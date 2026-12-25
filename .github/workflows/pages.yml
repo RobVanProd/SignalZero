@@ -33,6 +33,7 @@ jobs:
         run: |
           mkdir -p _site
           cp dist/signal-zero.html _site/index.html
+          cp docs/brand/social-card.jpg _site/social-card.jpg
           touch _site/.nojekyll
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
