@@ -5,6 +5,12 @@ import { MISSIONS, buildMissionStart } from '../../src/content/missions.js';
 import { buildDistrict } from '../../src/content/district.js';
 import { Engine } from '../../src/engine/engine.js';
 import { MAP, PLACE, ZONES, onTable, placeOf, strands } from '../../src/content/topology.js';
+import { buildHealthy, randomParams, rngFrom } from '../../src/content/challenges.js';
+import { l3Ifaces } from '../../src/engine/routing.js';
+import { l3Ifaces6 } from '../../src/engine/net6.js';
+import { fmtIp, inSubnet, parseIp } from '../../src/engine/ipv4.js';
+import { fmtIp6 } from '../../src/engine/ipv6.js';
+import { ipamRows } from '../../src/ui/mapview.js';
 
 const [BW, BH] = MAP.box;
 const box = ([x, y], pad = 0) => ({ x0: x - BW / 2 - pad, x1: x + BW / 2 + pad, y0: y - BH / 2 - pad, y1: y + BH / 2 + pad });
@@ -67,5 +73,29 @@ test('each frame encloses the devices that stand in it, and the table drawing st
     const r = box(p);
     assert.ok(r.x0 > z[0].x && r.x1 < z[0].x + z[0].w && r.y0 > z[0].y + 18 && r.y1 < z[0].y + z[0].h, `${id} pokes out of ${z[0].id}`);
     assert.ok(Math.hypot(...onTable({ id })) <= 1.0001, `${id} floats off the table`);
+  }
+});
+
+test('the address sheet describes the network as it is meant to be, also in a Night Shift with other addresses', () => {
+  for (const from of ['M01', 'M12', 5, 77]) {
+    const eng = typeof from === 'string' ? buildMissionStart(buildDistrict, Engine, MISSIONS.findIndex(m => m.id === from)) : buildHealthy(randomParams(rngFrom(from)));
+    const has = new Map(); // address -> device and port
+    for (const d of Object.values(eng.s.devices)) {
+      for (const i of l3Ifaces(eng, d)) has.set(fmtIp(i.addr), `${d.id} ${i.name}`);
+      for (const i of l3Ifaces6(eng, d)) for (const a of i.addrs) has.set(fmtIp6(a.addr), `${d.id} ${i.name}`);
+    }
+    const rows = ipamRows(eng.s.params, eng);
+    for (const r of rows) {
+      const gw = r.gw.split(' ')[0];
+      const planned = from === 'M01' && r.what.startsWith('IPv6'); // documented from the start, switched on in incident 11
+      if (gw && !planned) assert.ok(has.has(gw), `${r.what}: nobody has the gateway ${gw}`);
+      const v4 = /^(\d+\.\d+\.\d+\.\d+)(?:\/(\d+))?$/.exec(r.subnet);
+      if (v4 && gw) assert.ok(inSubnet(parseIp(gw), parseIp(v4[1]), +v4[2]), `${r.what}: ${gw} is not in ${r.subnet}`);
+      for (const [, dev, port, tail] of r.notes.matchAll(/((?:EDGE|BRANCH)-RTR) (Gi\d\/\d) = ([\d.]+)/g)) {
+        const full = tail.startsWith('.') ? v4[1].replace(/\d+$/, '') + tail.slice(1) : tail;
+        assert.equal(has.get(full.replace(/\.$/, '')), `${dev} ${port}`, `${r.what}: ${dev} ${port} is not ${full}`);
+      }
+    }
+    for (const n of ['BRANCH LAN', 'Branch internet line', ...(from === 'M01' ? [] : ['Private WAN'])]) assert.ok(rows.some(r => r.what === n), `${from}: ${n} is in the sheet`);
   }
 });

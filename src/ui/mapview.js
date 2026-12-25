@@ -6,7 +6,7 @@ import { hostAddr, l3Ifaces } from '../engine/routing.js';
 import { l3Ifaces6 } from '../engine/net6.js';
 import { fmtIp6 } from '../engine/ipv6.js';
 import { STATIONS } from '../world/layout.js';
-import { net } from '../content/district.js';
+import { BRANCH, bnet, branchSite, net } from '../content/district.js';
 import { BOX_NOTE, MAP, ZONES, placeOf, strands } from '../content/topology.js';
 import { wallClock } from '../engine/engine.js';
 
@@ -28,6 +28,10 @@ export function ipamRows(p, eng) {
     { what: `VLAN ${p.vlans.cams} CAMERAS`, subnet: camIf?.ip ? `${fmtIp(camIf.ip.addr & ((0xffffffff << (32 - camIf.ip.len)) >>> 0))}/${camIf.ip.len}` : `${net(p, 'cams', 0)}/27`, gw: camIf?.ip ? fmtIp(camIf.ip.addr) : net(p, 'cams', 1), notes: 'Sector B PoE cameras (50)' },
     { what: `VLAN ${p.vlans.doors} DOORS`, subnet: `${net(p, 'cams', 64)}/27`, gw: net(p, 'cams', 65), notes: 'Door controllers — do not renumber' },
     { what: 'WAN', subnet: '198.51.100.0/30', gw: '198.51.100.1 (ISP)', notes: 'EDGE-RTR Gi0/0 = .2, PAT to the internet' },
+    { what: 'BRANCH LAN', subnet: `${bnet(p, 0)}/24`, gw: bnet(p, 1), notes: `Branch clinic (site ${branchSite(p)}), BRANCH-RTR Gi0/2` },
+    // the line between the two sites goes into service with the last incident
+    ...(eng.s.flows.some(f => f.id === 'branch') ? [{ what: 'Private WAN', subnet: `${BRANCH.wanNet}/30`, gw: '', notes: `EDGE-RTR Gi0/3 = ${BRANCH.edgeWan}, BRANCH-RTR Gi0/0 = ${BRANCH.branchWan}, over the carrier line` }] : []),
+    { what: 'Branch internet line', subnet: '198.51.100.8/30', gw: `${BRANCH.ispInet} (ISP)`, notes: `BRANCH-RTR Gi0/1 = ${BRANCH.inet}, PAT to the internet` },
     { what: 'CORE-SRV', subnet: net(p, 'clinic', 10), gw: '', notes: 'DHCP (isc-dhcp-server) + DNS (BIND), zone ops.example' },
     { what: 'CLINIC-APP', subnet: net(p, 'clinic', 20), gw: '', notes: 'clinic.ops.example (nginx, HTTPS)' },
     { what: 'CCTV-NVR', subnet: net(p, 'clinic', 30), gw: '', notes: 'RTSP ingest TCP 554' },

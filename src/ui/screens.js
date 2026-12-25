@@ -188,7 +188,7 @@ export function challengeDone(app, res) {
     info: [['Time', fmtDuration(r.simSeconds)], ['Changes', String(r.changes)], ['Hints', String(r.hints)], ['Extra breakage', String(r.collateral)]],
   }, [
     h('h4', {}, 'What was broken'), h('ul', { class: 'clean' }, app.challenge.ch.faults.map(f => h('li', {}, f.title, h('span', { class: 'muted' }, ` · ${f.objectives.join(', ')}`)))),
-    h('p', { class: 'muted' }, r.unguided ? 'Counts as unguided evidence for these objectives. Another unguided success at least 24 hours from your first one on an objective counts as delayed recall.' : 'Hints were used, so this does not count as unguided evidence.'),
+    h('p', { class: 'muted' }, r.unguided ? 'Counts as unguided evidence for these objectives. An unguided success at least 24 hours after your first success on an objective, guided or not, counts as delayed recall.' : 'Hints were used, so this does not count as unguided evidence.'),
     pagesFor(app, [...new Set(app.challenge.ch.faults.flatMap(f => f.objectives))].sort()),
   ], [h('button', { class: 'btn', onclick: () => { ov.remove(); app.goHome(); } }, app.homeLabel()), h('button', { class: 'btn primary', onclick: () => { ov.remove(); app.openChallengeSetup(); } }, 'Another shift', icon('go'))]);
   const ov = overlay(card, { dismissable: false });
@@ -210,7 +210,7 @@ export function skills(app) {
   const close = () => { ov.remove(); app.afterMenu(); };
   const shown = OBJECTIVES.filter(o => level(p.objectives[o.id]) > 0).length;
   const card = sheet({ form: 'practice', width: 1000, eyebrow: 'On shift · mapped to Network+ N10-009 (unofficial)', title: 'What you have shown, not what you have read', info: [['With evidence', `${shown} / ${OBJECTIVES.length}`], ['Unguided', String(OBJECTIVES.filter(o => level(p.objectives[o.id]) > 1).length)]] }, [
-    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomised challenge with no hints. DELAYED: did it again unguided at least a day later. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', app.courseOn ? ' "No incident" means that the shift does not touch it: the exam course does.' : ''),
+    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomised challenge with no hints. DELAYED: an unguided success at least a day after the first success of any kind. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', app.courseOn ? ' "No incident" means that the shift does not touch it: the exam course does.' : ''),
     h('div', { class: 'ladder' }, ['ID', 'Objective', 'Guided', 'Unguided', 'Delayed', 'Transfer'].map(x => h('div', { class: 'lh' }, x)), rows),
     h('h4', {}, 'Transfer labs (outside the game)'),
     h('div', { class: 'labs' }, Object.entries(TRANSFER_LABS).map(([id, text]) => h('div', { class: 'sideblock' }, h('b', { class: 'mono' }, id), ' ', h('span', { class: 'muted' }, objTitle(id)), h('p', {}, text),
@@ -229,7 +229,7 @@ export function guide(app) {
     h('h4', {}, 'The method'),
     h('ol', { class: 'clean' }, h('li', {}, h('b', {}, 'Reproduce'), ' the symptom from where the user is.'), h('li', {}, h('b', {}, 'Scope'), ': who is affected, who is not? What changed? (change log, logs)'), h('li', {}, h('b', {}, 'Isolate by layer'), ': link → address → path → name → service.'), h('li', {}, h('b', {}, 'Change one thing'), ' that your evidence points to.'), h('li', {}, h('b', {}, 'Verify'), ' the user-facing service, and check you broke nothing else.')),
     h('h4', {}, 'Controls'),
-    h('p', {}, kbd('WASD'), ' move · mouse look · ', kbd('E'), ' use · ', kbd('M'), ' map & quick travel · ', kbd('T'), ' fast-forward time ×8 (waiting on timers) · ', kbd('Esc'), ' close / menu. Touch: left stick, drag right side to look, USE button.'),
+    h('p', {}, kbd('WASD'), ' move · mouse look (without a mouse the arrow keys turn, and ', kbd('PgUp'), ' ', kbd('PgDn'), ' look up and down) · ', kbd('E'), ' use · ', kbd('M'), ' map & quick travel · ', kbd('T'), ' fast-forward time ×8 (waiting on timers) · ', kbd('Esc'), ' close / menu. Touch: left stick, drag right side to look, USE button.'),
     h('h4', {}, 'Where things are and how to use them'),
     h('table', { class: 'table' }, h('tbody', {},
       [['Racks A–F (left wall)', 'A: EDGE-RTR, the router to the internet · B: ACCESS-SW, the switch every clinic device plugs into · C: the patch panel · D: CORE-SRV (DHCP + DNS) and the app servers on a KVM screen · E: storage · F: battery power. Aim at a device and press E for its console.'],

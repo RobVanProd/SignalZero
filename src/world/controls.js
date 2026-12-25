@@ -1,5 +1,7 @@
-// First-person movement: pointer-lock mouse look + WASD on desktop, virtual stick + drag-look on touch.
+// First-person movement: pointer-lock mouse look + WASD on desktop, arrow keys without a mouse, virtual stick + drag-look on touch.
 import * as THREE from 'three';
+
+const TURN = 1.8; // radians a second, with the arrow keys
 
 export class Controls {
   constructor(camera, dom) {
@@ -85,7 +87,11 @@ export class Controls {
     } else if (this.enabled) {
       const k = this.keys;
       let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - this.stick.y;
-      let s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + this.stick.x;
+      // While the mouse looks around, the arrow keys step sideways. Without it they turn, so the keyboard alone is enough.
+      const mouse = document.pointerLockElement === this.dom;
+      let s = (k.KeyD || (mouse && k.ArrowRight) ? 1 : 0) - (k.KeyA || (mouse && k.ArrowLeft) ? 1 : 0) + this.stick.x;
+      if (!mouse) this.yaw += ((k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)) * TURN * dt;
+      this.pitch = Math.max(-1.25, Math.min(1.2, this.pitch + ((k.PageUp ? 1 : 0) - (k.PageDown ? 1 : 0)) * TURN * 0.5 * dt));
       const len = Math.hypot(f, s);
       if (len > 1) { f /= len; s /= len; }
       const speed = (k.ShiftLeft || k.ShiftRight ? 5.2 : 3.2);
