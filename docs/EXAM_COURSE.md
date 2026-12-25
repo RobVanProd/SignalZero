@@ -216,7 +216,11 @@ Never: that somebody will pass.
 
 ## When the exam changes
 
-N10-009 started on 20 June 2024. CompTIA gives 2027 as the estimated year in which it retires. When a new version is published: compare its objectives with `src/exam/syllabus.js`, change the points, and `node scripts/exam-lint.mjs` lists every point that is not taught, not asked about or no longer asked for. What players hold is stored by point, so it survives where the point does.
+N10-009 started on 20 June 2024. CompTIA gives 2027 as the estimated year in which it retires, and no date.
+
+Its successor is under way. On 25 December 2026 CompTIA had a draft of the objectives for Network+ V10, exam N10-010, [on its site](https://www.comptia.org/en-us/resources/comptia-exam-objectives-under-development/) (document version 1.2). It has the same five domains with other weights (20, 19, 21, 17 and 23 %), the same pass mark, and an objective of its own on the use of AI. Not in this course are, among other things, AI, privileged access management, ways of dealing with risk, GraphQL, SOAP and MLAG. When V10 starts, CompTIA does not say; the dates to be found are guesses by others. Nothing here was built for it: it is a draft, and content stands still until the tests above are done. Whoever starts now should look on CompTIA's page which of the two can be booked before planning a date.
+
+When a new version is published: compare its objectives with `src/exam/syllabus.js`, change the points, and `node scripts/exam-lint.mjs` lists every point that is not taught, not asked about or no longer asked for. What players hold is stored by point, so it survives where the point does.
 
 ## If something is wrong
 
