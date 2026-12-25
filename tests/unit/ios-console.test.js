@@ -217,3 +217,20 @@ test('the exam writes some commands in its own way: the console answers as a dev
   assert.match(text(sw.run('show lldp ?')), /neighbors +LLDP neighbor entries/);
   assert.match(text(sw.run('show cdp ?')), /neighbors +CDP neighbor entries/);
 });
+
+test('show power inline: the desk phone takes class 2 from the switch, and nothing once its port is down', () => {
+  const { run } = consoleOn('DIST-SW-B', 11);
+  const power = () => text(run('show power inline'));
+  assert.match(power(), /^Available:370\.0\(w\) {2}Used:7\.0\(w\) {2}Remaining:363\.0\(w\)$/m);
+  assert.match(power(), /^Gi0\/6 {5}auto {3}on {9}7\.0 {5}Ieee PD {13}2 {5}15\.4$/m);
+  assert.equal(power().match(/ off /g).length, 23);
+  run('enable', 'configure terminal', 'interface g0/6', 'shutdown', 'end');
+  assert.match(power(), /Used:0\.0\(w\)/);
+  assert.match(power(), /^Gi0\/6 {5}auto {3}off/m);
+});
+
+test('show arp on a switch without an address is empty, and says who has the answer', () => {
+  const r = consoleOn('ACCESS-SW').run('show arp');
+  assert.match(text(r), /^Protocol +Address[^\n]*Interface$/);
+  assert.match(notes(r), /router/);
+});

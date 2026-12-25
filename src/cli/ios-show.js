@@ -437,8 +437,10 @@ export function showMacTable(eng, sw, filter = {}) {
   return L;
 }
 
+export const ARP_HEAD = `${pad('Protocol', 10)}${pad('Address', 17)}${pad('Age (min)', 11)}${pad('Hardware Addr', 16)}${pad('Type', 7)}Interface`;
+
 export function showArp(eng, d, only = null) {
-  const L = [`${pad('Protocol', 10)}${pad('Address', 17)}${pad('Age (min)', 11)}${pad('Hardware Addr', 16)}${pad('Type', 7)}Interface`];
+  const L = [ARP_HEAD];
   for (const i of l3Ifaces(eng, d)) {
     if (!i.up) continue;
     L.push(`${pad('Internet', 10)}${pad(fmtIp(i.addr), 17)}${pad('-', 11)}${pad(macCisco(d.ports[i.port].mac), 16)}${pad('ARPA', 7)}${longIf(i.name)}`);
@@ -493,6 +495,23 @@ export function showCdp(eng, d) {
   }
   L.push('', `Total cdp entries displayed : ${L.length - 5}`);
   return L;
+}
+
+/** What a powered device of each class is granted, in watts (IEEE 802.3af). The WS-C3560G-24PS has 370 W for all its ports. */
+const POE = { 1: 4, 2: 7, 3: 15.4 }, POE_ALL = 370;
+
+export function showPowerInline(eng, d) {
+  const w = x => x.toFixed(1), rows = [];
+  let used = 0;
+  for (const p of Object.values(d.ports)) {
+    if (p.kind !== 'eth') continue;
+    const l = eng.linkAt(d.id, p.name), peer = l && (l.a.dev === d.id && l.a.port === p.name ? l.b : l.a);
+    const cls = peer && eng.linkStatus(l.id).up ? eng.s.devices[peer.dev].poe : null;
+    if (cls) used += POE[cls];
+    rows.push(`${pad(p.name, 10)}${pad('auto', 7)}${pad(cls ? 'on' : 'off', 11)}${pad(w(cls ? POE[cls] : 0), 8)}${pad(cls ? 'Ieee PD' : 'n/a', 20)}${pad(cls || 'n/a', 6)}${w(POE[3])}`);
+  }
+  return ['', `Available:${w(POE_ALL)}(w)  Used:${w(used)}(w)  Remaining:${w(POE_ALL - used)}(w)`, '', 'Interface Admin  Oper       Power   Device              Class Max', `${' '.repeat(28)}(Watts)`,
+    '--------- ------ ---------- ------- ------------------- ----- ----', ...rows, ''];
 }
 
 const LLDP_OFF = '% LLDP is not enabled';

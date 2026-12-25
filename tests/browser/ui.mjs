@@ -394,7 +394,7 @@ const GROUPS = {
     await p.click('text=Field notes');
     await look('field notes', '#ui > .overlay');
     await p.keyboard.press('Escape');
-    await type('ACCESS-SW', 'enable', 'show vlan brief', 'show power inline', 'configure terminal', 'mls qos');
+    await type('ACCESS-SW', 'enable', 'show vlan brief', 'show port-security', 'configure terminal', 'mls qos');
     await p.keyboard.press('Escape');
     await app(p, () => window.__SZ__.open('PATCH'));
     await look('patch panel', '#ui > .overlay');

@@ -239,13 +239,16 @@ function buildGrammar(kind) {
     unimpl(ex, 'show spanning-tree blockedports', 'show spanning-tree vlan <id>');
     unimpl(ex, 'show ip dhcp snooping binding', 'show ip dhcp snooping');
     unimpl(ex, 'show vlan id <VLAN>', 'show vlan brief');
-    for (const t of ['show interfaces switchport', 'show arp', 'show ip arp', 'show mac address-table count', 'show mac address-table aging-time', 'show port-security', 'show etherchannel summary', 'show power inline', 'show storm-control']) unimpl(ex, t);
+    for (const t of ['show interfaces switchport', 'show mac address-table count', 'show mac address-table aging-time', 'show port-security', 'show etherchannel summary', 'show storm-control']) unimpl(ex, t);
     unimpl('exec', 'clear mac address-table dynamic', 'show mac address-table');
     for (const t of ['ip default-gateway <IP>', 'errdisable recovery cause <LINE:rest>', 'spanning-tree portfast default', 'mac address-table aging-time <NUM:s>']) unimpl('config', t);
     for (const t of ['switchport port-security', 'switchport port-security <LINE:rest>', 'switchport voice vlan <VLAN>', 'channel-group <LINE:rest>', 'storm-control <LINE:rest>', 'ip dhcp snooping limit rate <NUM:pps>']) unimpl('if', t);
     unimpl(ex, 'show errdisable recovery', 'show interfaces status err-disabled');
     g.add(ex, 'show ip dhcp snooping', 'sh-snoop');
     g.add(ex, 'show vtp status', 'sh-vtp');
+    g.add(ex, 'show power inline', 'sh-power');
+    g.add(ex, 'show arp', 'sh-arp-none');
+    g.add(ex, 'show ip arp', 'sh-arp-none');
     // Both TDR commands are privileged EXEC on Catalyst IOS: in user mode "cable-diagnostics" is invalid input.
     g.add('exec', 'test cable-diagnostics tdr interface <IF>', 'tdr-run');
     g.add('exec', 'show cable-diagnostics tdr interface <IF>', 'tdr-show');
@@ -595,6 +598,8 @@ function run(handler, ctx) {
       return done();
     }
     case 'sh-cdp': L.push(...S.showCdp(eng, dev)); return done();
+    case 'sh-power': L.push(...S.showPowerInline(eng, dev)); return done();
+    case 'sh-arp-none': L.push(S.ARP_HEAD); note('trainer: a switch without an IP address of its own has no ARP entries. The router knows which MAC address belongs to which IP address: type show arp there'); return done();
     case 'sh-lldp': L.push(...S.showLldp(eng, dev)); return done();
     case 'sh-lldp-nei': L.push(...S.showLldpNeighbors(eng, dev)); return done();
     case 'lldp': if (/^no/i.test(ctx.line)) delete dev.lldp; else dev.lldp = true; mut(ctx); return done();
