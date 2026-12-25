@@ -199,8 +199,9 @@ export class TerminalWindow {
     side.append(h('h5', {}, 'QUICK COMMANDS'), h('div', { class: 'chips' }, q.map(cmd => h('button', { class: 'chip', title: cmd.endsWith(' ') || cmd.endsWith('//') ? 'fills the prompt; add a target' : 'click to fill, Enter to run', onclick: () => { this.input.value = cmd; if (!app.touch) this.input.focus(); } }, cmd))));
     if (m && app.hintsAllowed()) {
       const hint = app.currentHint();
-      side.append(h('h5', {}, 'STUCK?'), h('button', { class: 'btn small', onclick: () => { app.useHint(); this.renderSide(); } }, hint.next ? hint.label : 'All hints shown'));
-      if (hint.text) side.append(h('div', { class: 'hintbox slip' }, hint.text));
+      // the new button gets the focus of the old one; described by the hint, it reads it out
+      side.append(h('h5', {}, 'STUCK?'), h('button', { class: 'btn small hintbtn', 'aria-describedby': hint.text ? 'hint-text' : null, onclick: () => { app.useHint(); this.renderSide(); this.side.querySelector('.hintbtn')?.focus(); } }, hint.next ? hint.label : 'All hints shown'));
+      if (hint.text) side.append(h('div', { class: 'hintbox slip', id: 'hint-text' }, hint.text));
     }
   }
 

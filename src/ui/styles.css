@@ -114,7 +114,11 @@ textarea.note{min-height:80px;font-family:var(--sans)}
 .brand b em{font-style:normal;color:var(--sodium)}
 .brand span:last-child{font:600 10px var(--mono);letter-spacing:.14em;color:var(--muted)}
 /* the order you carry: the carbon copy of the work order on the desk */
-.mission{width:min(420px,46vw);padding:12px 16px 14px 32px;position:relative}
+.mission{width:min(420px,46vw);padding:12px 16px 14px 32px;position:relative;display:flex;flex-direction:column;max-height:calc(100vh - 114px)}
+.mission>*{flex:none}
+/* on a low screen the order and its list scroll, so that the instruction stays whole */
+.mission .order{flex:0 1000 auto;min-height:44px;overflow:auto;overscroll-behavior:contain;position:relative}
+.mission .order.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
 .mission:before{content:"";position:absolute;left:0;top:0;bottom:0;width:20px;border-right:1.5px dashed var(--rule);background:radial-gradient(circle at 9px 10px,var(--night) 3px,transparent 3.6px) 0 0/20px 19px repeat-y}
 .mission .code{font:600 10.5px var(--mono);letter-spacing:.12em;color:var(--sodium)}
 .mission .title{font:900 27px/1 var(--display);letter-spacing:.02em;text-transform:uppercase;margin:4px 0 7px}
@@ -153,15 +157,17 @@ textarea.note{min-height:80px;font-family:var(--sans)}
 .svc.warn .dot,.svc.warn em{color:var(--sodium)}
 .svc.bad em{color:var(--fault)}
 .svc em{font:600 11px var(--mono);font-style:normal;white-space:nowrap}
-/* the radio: what the shift lead said, on a message slip */
-#radio{position:absolute;left:16px;bottom:70px;width:min(520px,44vw);max-height:42vh;overflow:auto;padding:11px 16px 13px;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .25s,transform .25s,visibility 0s .25s}
+/* the radio: what the shift lead said, on a message slip. It stands beside the order, like a subtitle, and what is aimed
+   at moves up above it. 452px: where the order ends */
+#radio{position:absolute;left:max(452px,calc(50% - 320px));right:16px;max-width:640px;bottom:70px;max-height:170px;overflow:auto;padding:11px 16px 13px;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .25s,transform .25s,visibility 0s .25s}
 #radio.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
 #radio .who{font:600 10.5px var(--mono);letter-spacing:.12em;color:var(--rust);display:flex;align-items:center;gap:8px}
 #radio .who:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--stampBad)}
 #radio .msg{margin-top:5px;line-height:1.5;font-size:15px}
 @keyframes blink{50%{opacity:.25}}
-#prompt{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);padding:10px 18px 12px;text-align:center;opacity:0;visibility:hidden;transition:opacity .15s;pointer-events:none;min-width:280px;max-width:min(620px,92vw)}
+#prompt{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);padding:10px 18px 12px;text-align:center;opacity:0;visibility:hidden;transition:opacity .15s;pointer-events:none;min-width:280px;max-width:min(620px,calc(100vw - 892px))}
 #prompt.on{opacity:1;visibility:visible}
+#radio.on + #prompt{bottom:252px}
 #prompt b{display:block;font:900 22px/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
 #prompt small{display:block;margin-top:5px;color:var(--paper2);font-size:13px;line-height:1.35}
 #prompt .act{margin-top:8px;display:inline-block;padding:3px 8px;background:var(--sodium);color:var(--bg);font:600 11.5px var(--mono);letter-spacing:.04em}
@@ -174,10 +180,12 @@ textarea.note{min-height:80px;font-family:var(--sans)}
 #brackets i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
 #brackets i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}
 #brackets i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
-#lookhint{position:fixed;left:50%;top:58%;transform:translateX(-50%);padding:10px 16px;font:600 13.5px var(--sans);pointer-events:none;z-index:3;white-space:nowrap}
+#lookhint{position:fixed;left:50%;bottom:calc(50% + 24px);transform:translateX(-50%);padding:10px 16px;font:600 13.5px var(--sans);pointer-events:none;z-index:3;white-space:nowrap}
 .hint-bar{position:absolute;left:16px;bottom:18px;font:600 11.5px var(--mono);color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;padding:8px 12px}
 /* the coach: a slip clipped to the order */
 .coach{margin:14px -4px 0 -6px;padding:10px 13px 12px;position:relative;box-shadow:3px 3px 0 var(--shade)}
+.mission .coach{flex:0 1 auto;min-height:74px;overflow:auto;overscroll-behavior:contain}
+#radio.more:after,.mission .coach.more:after{content:"";display:block;position:sticky;bottom:-1px;height:26px;margin-top:-26px;background:linear-gradient(transparent,var(--stock) 82%);pointer-events:none}
 .coach.pulse{animation:coachpulse .8s ease-out}
 @keyframes coachpulse{0%{box-shadow:0 0 0 3px var(--green)}100%{box-shadow:0 0 0 14px transparent}}
 .coach .pips{display:flex;gap:3px;margin-bottom:8px}
@@ -496,14 +504,6 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
 #touch .knob{position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:var(--paper);border:2px solid var(--shade);pointer-events:none;box-shadow:var(--drop-sm)}
 #touch .tbtns{pointer-events:auto;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
 #touch .use{width:80px;height:80px;border-radius:50%;border:2px solid var(--shade);background:var(--sodium);color:var(--bg);font:900 22px var(--display);box-shadow:var(--drop-sm)}
-@media (pointer:coarse){#touch{display:flex}.hint-bar{display:none}#prompt,#radio{bottom:calc(164px + env(safe-area-inset-bottom))}#radio{width:min(520px,92vw)}}
-@media (pointer:coarse) and (max-height:520px){
-  #prompt,#radio{bottom:14px;left:170px;right:120px;width:auto;min-width:0;max-width:none;transform:none}
-  /* held sideways: the incident ends above the stick; a long step scrolls inside its slip */
-  .hud-top .brand{display:none}
-  .mission{display:flex;flex-direction:column;width:min(400px,46vw);max-height:calc(100dvh - 176px - env(safe-area-inset-bottom))}
-  .mission .coach{flex:0 1 auto;min-height:74px;overflow:auto;overscroll-behavior:contain}
-}
 .mobile-only{display:none}
 
 /* ---------------- apprenticeship bench: a printed worksheet next to a live network */
@@ -604,6 +604,7 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
 .bn-fctl .eyebrow .muted{letter-spacing:0;text-transform:none;font-family:var(--mono)}
 .bn-fbtns{display:flex;gap:4px;align-items:center}
 .bn-fbtns select{background:var(--panel);border:1.5px solid var(--rule2);padding:4px}
+.bn-frest{flex:1;min-height:0;display:flex;flex-direction:column}
 .bn-flist{list-style:none;margin:0;padding:0;flex:1;min-height:0}
 .bn-frow{border-left:3px solid var(--rule2);background:var(--panel);margin:0 0 4px;padding:6px 9px;cursor:pointer}
 .bn-frow.cur{border-color:var(--data);background:var(--panel2)}
@@ -634,6 +635,21 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
 @media (max-width:1340px){.two .tt-menu small{display:none}}
 @media (max-width:1100px){.tt-menu{grid-template-columns:max-content}.tt-menu .btn{padding:6px 0}}
 @media (max-width:1060px){.tt-act.two{grid-template-columns:repeat(2,minmax(0,1fr))}.two .tt-menu{grid-column:1/-1;grid-template-columns:repeat(3,max-content)}}
+/* a low window: the whole menu stays on the screen */
+@media (max-height:700px) and (min-width:861px),(max-height:800px) and (min-width:861px) and (max-width:1060px){
+  #title{gap:12px;padding-top:14px;padding-bottom:10px}
+  .logo{font-size:clamp(56px,min(12vw,23vh),200px)}
+  .lede{margin-top:10px;font-size:16px;line-height:1.4;max-width:48em}
+  .stub{padding:10px 18px 12px 42px}
+  .stub .fh{margin-bottom:6px;padding-bottom:4px}
+  .stub h2{font-size:32px}
+  .stub p{margin:4px 0 8px;font-size:14.5px;line-height:1.38}
+  .stub .xsky.line{width:78%;margin:0 0 6px}
+  .stub .btn{padding:9px 14px}
+  .tt-act.two{gap:12px clamp(18px,2.6vw,44px)}
+  .tt-menu{padding:4px 18px}
+  .title-foot{line-height:1.35}
+}
 @media (max-width:860px){
   .mobile-only{display:inline-flex}
   .wbody{grid-template-columns:1fr}
@@ -675,6 +691,80 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
   .tt-menu,.two .tt-menu{grid-template-columns:minmax(0,1fr)}
   .two .tt-menu small{display:inline}
   .tt-menu .btn{justify-content:space-between;border-bottom:1px solid var(--rule);padding:10px 0}
+}
+/* The room's cards on smaller screens. Whatever the size: no card lies over another one, the aim stays free, and the
+   instruction of the coach can be read without scrolling (tests/browser/ui.mjs, group "cards", measures it). */
+@media (max-width:1180px),(max-height:720px){
+  .svc.ok{display:none} /* what is well is counted above and stands on the skyline */
+  #radio .msg{font-size:14.5px;line-height:1.42}
+}
+@media (max-width:1180px) and (min-width:861px){
+  #prompt,#lookhint{left:calc(50% + 218px)} /* the middle of what the order leaves */
+  #prompt{max-width:calc(100vw - 484px)}
+}
+@media (max-width:860px) and (min-width:785px){
+  #radio{left:392px}
+  #prompt,#lookhint{left:calc(50% + 188px)}
+  #prompt{max-width:calc(100vw - 424px)}
+}
+@media (max-width:784px){ /* the order and the aim stand one below the other */
+  .mission{max-height:calc(50dvh - 66px)}
+  #radio{left:16px}
+  #prompt{max-width:calc(100vw - 32px)}
+  #lookhint{bottom:auto;top:calc(50% + 20px);padding:6px 12px}
+  #hud:has(#radio.on)~#lookhint{visibility:hidden} /* the message lifts the prompt to where the hint stands */
+}
+@media (max-height:720px){
+  #radio{max-height:158px}
+  #radio.on + #prompt{bottom:238px}
+  #radio.on + #prompt small{display:none}
+}
+@media (pointer:coarse){
+  #touch{display:flex}
+  .hint-bar{display:none}
+  .mission{max-height:calc(100dvh - 226px - env(safe-area-inset-bottom))} /* it ends above the stick */
+  #radio{right:120px;bottom:calc(18px + env(safe-area-inset-bottom))}
+  #radio.on{pointer-events:auto} /* it can be scrolled, and a tap puts it away */
+  #radio .who:after{content:"CLOSE ×";content:"CLOSE ×"/"";margin-left:auto;padding-left:8px;white-space:nowrap;color:var(--type)}
+  #radio.on + #prompt{bottom:calc(200px + env(safe-area-inset-bottom))}
+}
+/* phone and tablet held upright: under the aim first the message, then what is aimed at, then stick and button */
+@media (pointer:coarse) and (max-width:860px) and (min-height:521px){
+  #prompt,#radio.on + #prompt{left:50%;bottom:calc(164px + env(safe-area-inset-bottom));max-width:calc(100vw - 32px);padding:8px 14px 10px}
+  #prompt b{font-size:18px}
+  #prompt small{margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #prompt .act{margin-top:6px}
+  #radio{left:16px;right:16px;bottom:calc(252px + env(safe-area-inset-bottom));max-height:calc(50dvh - 268px)}
+  #radio .msg{font-size:14px;line-height:1.36}
+}
+@media (max-width:784px),(pointer:coarse) and (max-height:520px){
+  .mission{max-height:calc(50dvh - 66px)}
+  .mission.coached .order{min-height:0}
+  .mission.coached .order li:not(.next){display:none}
+  .coach{margin-top:10px;padding:8px 11px 10px}
+  .coach .pips{display:none}
+  .coach .t{font-size:19px;margin:2px 0 3px}
+  .coach .how{font-size:13px;line-height:1.36}
+}
+/* a small phone: while the coach speaks the order is his slip alone, and a message takes the place of the prompt */
+@media (pointer:coarse) and (max-width:784px) and (max-height:720px),(pointer:coarse) and (max-height:520px){
+  .mission.coached{padding-top:8px;padding-bottom:10px}
+  .mission.coached>:not(.coach,.brk){display:none}
+  .mission.coached .coach{margin-top:0}
+  #radio.on + #prompt{visibility:hidden}
+  #radio{bottom:calc(164px + env(safe-area-inset-bottom));max-height:calc(50dvh - 176px);padding:8px 14px 9px}
+  #radio .msg{margin-top:3px;font-size:14px;line-height:1.36}
+}
+/* held sideways: the order ends above the stick */
+@media (pointer:coarse) and (max-height:520px){
+  .hud-top .brand{display:none}
+  .mission{width:min(400px,46vw);max-height:calc(100dvh - 176px - env(safe-area-inset-bottom))}
+  #prompt,#radio{left:170px;right:120px;bottom:12px;max-width:none}
+  #prompt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:7px 12px;transform:none}
+  #prompt b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #prompt small{display:none}
+  #prompt .act{margin:0;white-space:nowrap}
+  #radio{max-height:calc(100dvh - 212px)}
 }
 /* bench on a tablet or a small laptop: the network keeps its size above the console, instead of being squeezed between two columns */
 .bn-fbtns{flex-wrap:wrap}

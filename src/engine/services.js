@@ -335,7 +335,11 @@ export function dhcpClient(eng, client, opts = {}) {
     if (isc?.active) ans = serverRequest(eng, srv, { mac, name, cip: current.addr, kind: 'renewing', giaddr: null, via: srv.nic });
     else if (srv.services?.['rogue-dhcp']?.active) ans = rogueRequest(eng, srv, mac, current.addr);
     else {
-      notes.push(`${srv.hostname} has nothing listening on UDP 67 (it answers with ICMP port unreachable)`);
+      // nothing is listening on UDP 67, and the server's kernel says so, unless a filter keeps it from answering
+      const no = client.kind !== 'fleet' && there.service === 'udp-closed' ? sendPacket(eng, { from: srv.id, dst: current.addr, proto: 'icmp', icmpType: 'port-unreachable' }) : null;
+      const said = no?.outcome === 'delivered' && no.at === client.id;
+      if (said) frames.push({ t: eng.s.t, src: fmtIp(current.server), dst: fmtIp(current.addr), proto: 'ICMP', info: 'Destination unreachable (Port unreachable)' });
+      notes.push(`${srv.hostname} has nothing listening on UDP 67${said ? ' (it answers with ICMP port unreachable)' : ''}`);
       return done({ ok: false, error: 'timeout', keepLease: true });
     }
     if (ans.silent) { notes.push(`${srv.hostname} ignored the renewal (${ans.silent})`); return done({ ok: false, error: 'timeout', keepLease: true }); }
@@ -756,6 +760,9 @@ export function queryDns(eng, client, name, type, opts = {}) {
   const refused = tried.every(t => t.status === 'ok' && t.kind === 'port-unreachable');
   return { ok: false, error: refused ? 'refused' : 'timeout', qname, answers: [], tried, serverIp: servers[0] };
 }
+
+/** The packet of the last question that was sent for `r` (a result of queryDns or resolveName), for the capture. */
+export const lastAsked = r => r.probe ?? r.tried?.[r.tried.length - 1]?.probe ?? null;
 
 /**
  * Client-side resolution.

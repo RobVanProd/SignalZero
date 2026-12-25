@@ -80,6 +80,11 @@ export const STATIONS = [
   { id: 'CCTV', type: 'cctv', label: 'CCTV WALL', sub: '50 camera feeds', stand: [26.6, -6.5, -Math.PI / 2], zone: 'sectorb' },
 ];
 
+/** Devices that can be aimed at but not worked on: what the prompt says about them. */
+export const CLOSED = {
+  'CLINIC-OLD': { type: 'closed', label: 'CLINIC-OLD', sub: 'Decommissioned on October 1, still powered, waiting to be removed. It has no console anymore.' },
+};
+
 // ------------------------------------------------------------------ cable trays & routing
 // Overhead cable-ladder graph. Cables rise from a device to the nearest node, follow trays, then drop.
 export const TRAY_NODES = {

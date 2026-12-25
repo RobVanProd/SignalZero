@@ -6,7 +6,7 @@ import { fmtIp, parseIp, broadcastOf } from '../engine/ipv4.js';
 import { fmtIp6, parseIp6, fmtAddr, isLinkLocal6 } from '../engine/ipv6.js';
 import { hostAddr } from '../engine/routing.js';
 import { hostAddr6 } from '../engine/net6.js';
-import { lookupHost, resolveName, resolveName6, queryDns, reverseName, parseUrl } from '../engine/services.js';
+import { lookupHost, resolveName, resolveName6, queryDns, reverseName, lastAsked, parseUrl } from '../engine/services.js';
 import { pidOf, wallClock } from '../engine/engine.js';
 import { unixOptions, recentTcp } from './shell.js';
 import { curlRun, curlOutput, curlTimeout, curlNoAnswer, hostHeader, httpReason } from './curl.js';
@@ -305,6 +305,7 @@ export function digCmd(eng, d, args) {
   if (!asked.length) return { lines: [simNote('"dig" without a name asks for the root name servers. The simulated internet has none; give it a name.')], code: 0 };
   const O = [...pre];
   let code = 0;
+  let trace;
   let banner = whole.cmd && !whole.short;
   for (const x of asked) {
     if (x.server === null) {
@@ -319,8 +320,9 @@ export function digCmd(eng, d, args) {
     const r = digOne(eng, d, x, srv, whole.short, head);
     O.push(...r.lines);
     code = Math.max(code, r.code);
+    trace = r.trace;
   }
-  return { lines: [...O, ...L], code };
+  return { lines: [...O, ...L], trace, code };
 }
 
 /** One question of a dig command: what it prints, `head` being the lines on the command itself. */
@@ -328,14 +330,15 @@ function digOne(eng, d, show, srv, short, head) {
   const { name } = show;
   const type = show.type ?? 'A';
   const r = queryDns(eng, d, name, type, { server: srv, suffix: show.search });
+  const trace = lastAsked(r);
   if (r.error === 'timeout' || r.error === 'refused') {
     eng.event({ type: 'dns', host: d.id, name, ok: false, error: r.error });
     const why = `;; communications error to ${fmtAddr(srv)}#53: ${r.error === 'refused' ? 'connection refused' : 'timed out'}`;
-    return { lines: [why, why, why, ...head, ';; no servers could be reached'], code: 9 };
+    return { lines: [why, why, why, ...head, ';; no servers could be reached'], trace, code: 9 };
   }
   const answers = r.answers || [];
   eng.event({ type: 'dns', host: d.id, name, server: srv, ok: !!r.ok, addr: answers.find(x => x.type === 'A')?.addr, rcode: r.rcode, aa: r.aa, qtype: type });
-  if (short) return { lines: answers.map(rdata), code: 0 };
+  if (short) return { lines: answers.map(rdata), trace, code: 0 };
   // the address of a name server or mail exchanger comes along when this server has it
   const extra = [];
   for (const x of answers) if (x.type === 'NS' || x.type === 'MX') for (const g of queryDns(eng, d, x.target, 'A', { server: srv, record: false }).answers) if (g.type === 'A') extra.push(g);
@@ -357,7 +360,7 @@ function digOne(eng, d, show, srv, short, head) {
   if (type === 'PTR' && r.rcode === 'NXDOMAIN') O.push(trainer('nobody published reverse names (PTR records) for this network. That is common, and no fault: it says nothing about whether the name-to-address records work.'));
   else if (type === 'A' && r.rcode === 'NXDOMAIN' && parseIp(name) !== null) O.push(trainer(`dig took "${name}" for a name and asked for its address. To ask which name belongs to an address, use "dig -x ${name}".`));
   else if (r.rcode === 'NXDOMAIN' && !name.includes('.') && !show.search) O.push(trainer(`dig asks for exactly the name you type and does not add the search domain. Other programs would try "${name}.ops.example"; use the full name or +search.`));
-  return { lines: O, code: 0 };
+  return { lines: O, trace, code: 0 };
 }
 
 /** The EDNS cookie BIND returns: the client's 8 bytes, then 16 from the server (RFC 7873). Only its length matters here. */
@@ -402,10 +405,11 @@ export function nslookupLinux(eng, d, args0) {
   const type = reverse ? 'PTR' : qt || 'A';
   const ask = (n, t) => queryDns(eng, d, n, t, { server: srv, suffix: !reverse });
   const r = ask(reverse ? reverseName(addr) : name, type);
+  const trace = lastAsked(r);
   if (r.error === 'timeout' || r.error === 'refused') {
     eng.event({ type: 'dns', host: d.id, name, ok: false, error: r.error });
     const why = `;; communications error to ${fmtAddr(srv)}#53: ${r.error === 'refused' ? 'connection refused' : 'timed out'}`;
-    return { lines: [...L, why, why, why, ';; no servers could be reached', ''], code: 1 };
+    return { lines: [...L, why, why, why, ';; no servers could be reached', ''], trace, code: 1 };
   }
   if (r.rcode === 'SERVFAIL') L.push(`;; Got SERVFAIL reply from ${fmtAddr(srv)}`);
   // a bare address prints no Server header (nor does a successful reverse lookup)
@@ -429,7 +433,7 @@ export function nslookupLinux(eng, d, args0) {
   else { L.push(`** server can't find ${reverse ? r.qname : name.replace(/(.)\.$/, '$1')}: ${r.rcode}`, ''); code = 1; }
   if (reverse && r.rcode === 'NXDOMAIN') L.push(trainer(`this was a reverse lookup (the PTR record of ${r.qname}). Nobody published reverse names for this network. That is common, and no fault.`));
   eng.event({ type: 'dns', host: d.id, name, server: srv, ok: good, addr: r.answers.find(x => x.type === 'A')?.addr, rcode: r.rcode, aa: r.aa, qtype: type });
-  return { lines: L, code };
+  return { lines: L, trace, code };
 }
 
 // ------------------------------------------------------------------ curl

@@ -106,7 +106,12 @@ export function buildRacks(root, M, B, faces, signs, leds, hits) {
         if (p.name !== 'Con0') leds.add(pos.clone().add(V(0.002, 0.003, 0.007)), `${rd.dev}|${p.name}`);
       }
     }
-    if (!rd.decor) hits.push(hitbox(root, 0.12, Math.max(0.1, f.h + 0.05), 0.56, V(f.x + 0.04, f.y, f.z), rd.face === 'patch' ? 'PATCH' : rd.dev));
+    if (!rd.decor) { // the plate above a device belongs to it
+      const low = f.y - Math.max(0.05, f.h / 2 + 0.025), high = f.y + f.h / 2 + 0.064;
+      const box = hitbox(root, 0.12, high - low, 0.56, V(f.x + 0.04, (low + high) / 2, f.z), rd.face === 'patch' ? 'PATCH' : rd.dev);
+      box.userData.front = f.x;
+      hits.push(box);
+    }
     if (rd.face === 'server') {
       anchors[`${rd.dev}|eth0`] = { p: V(f.x + 0.002, f.y - f.h * 0.2, f.z - f.w * 0.45), out: [1, 0, 0] };
       leds.add(V(f.x + 0.003, f.y + f.h * 0.25, f.z - f.w * 0.46), `${rd.dev}|power`);

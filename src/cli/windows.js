@@ -3,7 +3,7 @@
 import { fmtIp, fmtMask, parseIp, networkOf, broadcastOf, isApipa } from '../engine/ipv4.js';
 import { macWindows } from '../engine/model.js';
 import { hostAddr } from '../engine/routing.js';
-import { dhcpClient, applyDhcpResult, dhcpRelease, resolveName, queryDns, reverseName, parseUrl, leaseTimes, resolveName6, lookupHost, asksAaaa } from '../engine/services.js';
+import { dhcpClient, applyDhcpResult, dhcpRelease, resolveName, queryDns, reverseName, lastAsked, parseUrl, leaseTimes, resolveName6, lookupHost, asksAaaa } from '../engine/services.js';
 import { wallClock } from '../engine/engine.js';
 import { cut, winCommandWords, winOptions, throughFilter, runChain, recentTcp, remark } from './shell.js';
 import { curlRun, curlOutput, curlTimeout, curlNoAnswer, hostHeader, httpReason } from './curl.js';
@@ -264,7 +264,7 @@ function tracert(eng, d, args) {
     if (r.kind === 'reply') { reached = true; break; }
   }
   L.push('', 'Trace complete.', ...idleOptions('tracert', opt, 'jSR'));
-  eng.event({ type: 'trace', host: d.id, target, ip, ok: reached, ...(v6 ? { family: 6 } : {}) });
+  eng.event({ type: 'trace', host: d.id, target, ip, ok: reached, ...(/unreachable$/.test(last?.kind) ? { stop: last.kind } : {}), ...(v6 ? { family: 6 } : {}) });
   return { lines: L, trace: last, code: 0 };
 }
 
@@ -284,8 +284,9 @@ function pathping(eng, d, args) {
   const self = me.addr === null ? d.hostname : `${d.hostname} [${fmtIp(me.addr)}]`;
   const hops = [];
   let refused = null; // a router that answered "unreachable" instead of passing the packet on
+  let r;
   for (let ttl = 1; ttl <= max; ttl++) {
-    const r = eng.probe({ from: d.id, dst: ip, proto: 'icmp', ttl, record: true });
+    r = eng.probe({ from: d.id, dst: ip, proto: 'icmp', ttl, record: true });
     if (r.status !== 'ok') { hops.push(null); break; }
     if (/unreachable/.test(r.kind)) { refused = r; break; }
     hops.push(r);
@@ -310,7 +311,7 @@ function pathping(eng, d, args) {
   const end = hops[hops.length - 1];
   const reached = !!end && end.kind === 'reply';
   eng.event({ type: 'pathping', host: d.id, target, ip, ok: reached, loss: reached ? Math.round((1 - (end.pass ?? 1)) * 100) : 100 });
-  return { lines: L, code: 0 };
+  return { lines: L, trace: r, code: 0 };
 }
 
 function refusedNote(r) {
@@ -355,16 +356,17 @@ function nslookup(eng, d, args0) {
   const one = reverse ? 'PTR' : ['', 'A', 'AAAA'].includes(qt) ? null : qt;
   const r = one ? queryDns(eng, d, reverse ? reverseName(addr) : name, one, { server: srv, suffix: !reverse }) : only6 ? resolveName6(eng, d, name, { server: srv }) : resolveName(eng, d, name, { server: srv });
   const L = [];
+  const trace = lastAsked(r);
   if (r.error === 'timeout') {
     L.push('DNS request timed out.', '    timeout was 2 seconds.', 'Server:  UnKnown', `Address:  ${fmtAddr(srv)}`, '', 'DNS request timed out.', '    timeout was 2 seconds.', 'DNS request timed out.', '    timeout was 2 seconds.', '*** Request to UnKnown timed-out');
     eng.event({ type: 'dns', host: d.id, name, ok: false, error: 'timeout' });
-    return { lines: L };
+    return { lines: L, trace };
   }
   L.push('Server:  UnKnown', `Address:  ${fmtAddr(srv)}`, '');
   if (r.error === 'refused') {
     L.push(`*** UnKnown can't find ${name}: No response from server`, { t: 'note', text: refusedNote(r) });
     eng.event({ type: 'dns', host: d.id, name, ok: false, error: 'refused' });
-    return { lines: L };
+    return { lines: L, trace };
   }
   const no = { NXDOMAIN: 'Non-existent domain', SERVFAIL: 'Server failed', REFUSED: 'Query refused' }[r.rcode];
   if (one) {
@@ -381,7 +383,7 @@ function nslookup(eng, d, args0) {
     else L.push(`*** UnKnown can't find ${name}: No answer`, '');
     if (reverse && r.rcode === 'NXDOMAIN') L.push({ t: 'note', text: `trainer: this was a reverse lookup (the PTR record of ${reverseName(addr)}). Nobody published reverse names for this network. That is common, and no fault: it says nothing about whether ${name} works.` });
     eng.event({ type: 'dns', host: d.id, name, server: srv, ok: !!r.ok, rcode: r.rcode, aa: r.aa, qtype: one, addrs6: [] });
-    return { lines: L };
+    return { lines: L, trace };
   }
   // the AAAA query that accompanies the A query (only once a server answered)
   const r6 = !only6 && !qt && (r.ok || r.rcode === 'NOERROR') ? resolveName6(eng, d, name, { server: srv }) : null;
@@ -395,7 +397,7 @@ function nslookup(eng, d, args0) {
     } else if (no) L.push(`*** UnKnown can't find ${name}: ${no}`);
     else L.push(`*** UnKnown can't find ${name}: No answer`, '');
     eng.event({ type: 'dns', host: d.id, name, server: srv, ok: !!r.ok, addr: r.addr, rcode: r.rcode, aa: r.aa, qtype: qt, addrs6: v6 });
-    return { lines: L };
+    return { lines: L, trace };
   }
   if (r.ok || v6.length) {
     const src = r.ok ? r : r6;
@@ -412,7 +414,7 @@ function nslookup(eng, d, args0) {
   else L.push(`*** UnKnown can't find ${name}: No response from server`);
   L.push({ t: 'note', text: 'trainer: nslookup asks the DNS server directly and bypasses this PC\'s resolver cache (ping/curl use the cache).' });
   eng.event({ type: 'dns', host: d.id, name, server: srv, ok: !!r.ok || v6.length > 0, addr: r.addr, rcode: r.rcode, aa: r.aa, ...(v6.length ? { addrs6: v6 } : {}) });
-  return { lines: L };
+  return { lines: L, trace };
 }
 
 function curl(eng, d, args) {

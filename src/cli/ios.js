@@ -672,21 +672,23 @@ function run(handler, ctx) {
       let marks = '';
       let ok = 0;
       const rtts = [];
+      let r;
       for (let i = 0; i < 5; i++) {
-        const r = eng.probe({ from: dev.id, dst: args.ip, proto: 'icmp', record: true, srcIp });
+        r = eng.probe({ from: dev.id, dst: args.ip, proto: 'icmp', record: true, srcIp });
         if (r.status === 'ok' && r.kind === 'reply' && eng.rand() < r.pass) { marks += '!'; ok++; rtts.push(Math.max(1, Math.round(r.rttMs + eng.rand() * (r.jitter || 0.2)))); }
         else if (r.status === 'ok' && (r.kind === 'net-unreachable' || r.kind === 'host-unreachable')) marks += 'U';
         else marks += '.';
       }
       L.push(marks, `Success rate is ${ok * 20} percent (${ok}/5)${ok ? `, round-trip min/avg/max = ${Math.min(...rtts)}/${Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length)}/${Math.max(...rtts)} ms` : ''}`);
       eng.event({ type: 'ping', host: dev.id, ip: args.ip, ok: ok > 0, ...(srcIp !== undefined ? { src: srcIp } : {}) });
-      return done();
+      return done({ trace: r });
     }
     case 'trace': {
       L.push('Type escape sequence to abort.', `Tracing the route to ${fmtIp(args.ip)}`, 'VRF info: (vrf in name/id, vrf out name/id)');
+      let r;
       for (let ttl = 1; ttl <= 30; ttl++) {
         // IOS sends UDP to 33434 and up; the destination ends the trace with an ICMP port unreachable
-        const r = eng.probe({ from: dev.id, dst: args.ip, proto: 'udp', dport: 33434 + (ttl - 1) * 3, ttl, record: true });
+        r = eng.probe({ from: dev.id, dst: args.ip, proto: 'udp', dport: 33434 + (ttl - 1) * 3, ttl, record: true });
         if (r.status !== 'ok') {
           L.push(`  ${ttl} *  *  * `);
           if (ttl >= 3 && L.slice(-3).every(x => /\*  \*  \*/.test(x))) { note('(trainer: remaining hops also time out; output shortened)'); break; }
@@ -698,7 +700,7 @@ function run(handler, ctx) {
         if (r.kind !== 'ttl-exceeded') break;
       }
       eng.event({ type: 'trace', host: dev.id, ip: args.ip });
-      return done();
+      return done({ trace: r });
     }
 
     // ---------------- config

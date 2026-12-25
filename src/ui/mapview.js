@@ -19,14 +19,14 @@ function s(tag, attrs = {}, ...kids) {
   return el;
 }
 
-/** IPAM sheet = documentation of the intended design (not live state: documentation can be wrong). */
+/** IPAM sheet = documentation of the intended design (not live state: documentation can be wrong). Closing incident 8 files the new camera network. */
 export function ipamRows(p, eng) {
-  const camIf = eng.s.devices['EDGE-RTR'].subifs[`Gi0/1.${p.vlans.cams}`];
+  const cams = eng.s.ipam?.cams || { net: net(p, 'cams', 0), len: 27, gw: net(p, 'cams', 1) };
   return [
     { what: `VLAN ${p.vlans.clinic} CLINIC`, subnet: `${net(p, 'clinic', 0)}/24`, gw: net(p, 'clinic', 1), notes: `DHCP ${net(p, 'clinic', 100)}–199` },
     { what: `VLAN ${p.vlans.staff} STAFF`, subnet: `${net(p, 'staff', 0)}/24`, gw: net(p, 'staff', 1), notes: 'DHCP via relay' },
     { what: `VLAN ${p.vlans.guest} GUEST`, subnet: `${net(p, 'guest', 0)}/24`, gw: net(p, 'guest', 1), notes: 'Internet only. No access to 10.0.0.0/8.' },
-    { what: `VLAN ${p.vlans.cams} CAMERAS`, subnet: camIf?.ip ? `${fmtIp(camIf.ip.addr & ((0xffffffff << (32 - camIf.ip.len)) >>> 0))}/${camIf.ip.len}` : `${net(p, 'cams', 0)}/27`, gw: camIf?.ip ? fmtIp(camIf.ip.addr) : net(p, 'cams', 1), notes: 'Sector B cameras (50)' },
+    { what: `VLAN ${p.vlans.cams} CAMERAS`, subnet: `${cams.net}/${cams.len}`, gw: cams.gw, notes: 'Sector B cameras (50)' },
     { what: `VLAN ${p.vlans.doors} DOORS`, subnet: `${net(p, 'cams', 64)}/27`, gw: net(p, 'cams', 65), notes: 'Door controllers — do not renumber' },
     { what: 'WAN', subnet: '198.51.100.0/30', gw: '198.51.100.1 (ISP)', notes: 'EDGE-RTR Gi0/0 = .2, PAT to the internet' },
     { what: 'BRANCH LAN', subnet: `${bnet(p, 0)}/24`, gw: bnet(p, 1), notes: `Branch clinic (site ${branchSite(p)}), BRANCH-RTR Gi0/2` },
@@ -45,8 +45,23 @@ export function ipamRows(p, eng) {
   ];
 }
 
+/** Replace what a box shows, only if it is something else: scrolling, focus and a click in progress stay otherwise. */
+function redraw(box, next) {
+  if (box.innerHTML === next.innerHTML) return false;
+  const reach = b => [...b.querySelectorAll('[tabindex], button')];
+  const held = reach(box).indexOf(document.activeElement);
+  const down = [...box.querySelectorAll('.scroll')].map(x => x.scrollTop);
+  box.replaceChildren(...next.childNodes);
+  box.querySelectorAll('.scroll').forEach((x, i) => { x.scrollTop = down[i] || 0; });
+  if (held >= 0) reach(box)[held]?.focus({ preventScroll: true });
+  return true;
+}
+
 export class MapWindow {
-  constructor(app) { this.app = app; this.sel = null; this.tabName = 'topology'; }
+  constructor(app) { this.app = app; this.reset(); }
+
+  /** Another network: nothing in it is chosen yet. */
+  reset() { this.sel = null; this.tabName = 'topology'; }
 
   open(tab = 'topology') {
     const app = this.app;
@@ -67,12 +82,26 @@ export class MapWindow {
     this.app.coach?.noteOpen(`map:${k}`);
     this.tabs.select(k);
     clear(this.body);
-    if (k === 'topology') this.topology();
-    else if (k === 'ipam') this.ipam();
-    else if (k === 'services') this.services();
-    else if (k === 'changes') this.changes();
-    else this.travel();
-    this.renderSide();
+    this.refresh();
+  }
+
+  /** The open view follows the network: called on every choice, and twice a second by the game. */
+  refresh() {
+    if (!this.ov) return;
+    const next = h('div', {}, this[this.tabName]());
+    if (redraw(this.body, next) && this.tabName === 'topology') this.pan();
+    const side = this.renderSide();
+    redraw(this.side, side);
+    this.side.classList.toggle('show', !!this.device && this.tabName === 'topology'); // on a phone the details slide over the map
+  }
+
+  get device() { return this.sel ? this.app.eng.s.devices[this.sel] : null; }
+
+  /** Where the drawing is wider than the screen, start with the floor you stand on. */
+  pan() {
+    const pane = this.body.querySelector('.map-svg');
+    if (pane.scrollWidth > pane.clientWidth) pane.scrollLeft = this.scrolled ?? (pane.firstChild.clientWidth * ZONES.find(z => z.id === 'floor').x) / MAP.w;
+    pane.addEventListener('scroll', () => { this.scrolled = pane.scrollLeft; }, { passive: true });
   }
 
   topology() {
@@ -106,60 +135,58 @@ export class MapWindow {
       const sub = a ? (a.addr !== null ? fmtIp(a.addr) : 'no IP') : BOX_NOTE[d.id] || d.kind;
       const g = s('g', { class: `node ${this.sel === d.id ? 'sel' : ''} ${bad.has(d.id) ? 'bad' : ''}`, transform: `translate(${x},${y})`, tabindex: 0, role: 'button', 'data-dev': d.id, 'aria-pressed': this.sel === d.id, 'aria-label': `${d.hostname}, ${sub}${bad.has(d.id) ? ', a service is down for this user' : ''}` },
         s('rect', { x: -MAP.box[0] / 2, y: -MAP.box[1] / 2, width: MAP.box[0], height: MAP.box[1] }), s('text', { y: -2 }, d.hostname), s('text', { class: 'sub', y: 13 }, sub));
-      const select = () => { this.sel = d.id; this.show('topology'); this.body.querySelector(`[data-dev="${d.id}"]`)?.focus({ preventScroll: true }); };
+      const select = () => { this.sel = d.id; this.refresh(); this.body.querySelector(`[data-dev="${d.id}"]`)?.focus({ preventScroll: true }); };
       g.addEventListener('click', select);
       g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } });
       svg.append(g);
     }
     const sample = (cls, text) => h('span', {}, s('svg', { viewBox: '0 0 34 12', width: 34, height: 12, 'aria-hidden': 'true' }, s('line', { class: `edge ${cls}`, x1: 1, y1: 6, x2: 33, y2: 6 }), ...(cls === 'down' ? [s('path', { class: 'cut', d: 'M12 11l5 -10m1 10l5 -10' })] : [])), text);
-    this.body.append(h('div', { class: 'map-svg' }, svg), h('div', { class: 'legend' },
+    return [h('div', { class: 'map-svg' }, svg), h('div', { class: 'legend' },
       sample('', 'link up'), sample('down', 'link down'), sample('storm', 'loop: frames circling'), sample('mismatch', 'duplex mismatch'), sample('wifi', 'Wi-Fi'),
-      h('span', {}, h('i'), 'a user here has a broken service')));
-    const pane = svg.parentElement; // where the drawing is wider than the screen, start with the floor you stand on
-    if (pane.scrollWidth > pane.clientWidth) pane.scrollLeft = this.scrolled ?? (svg.clientWidth * ZONES.find(z => z.id === 'floor').x) / MAP.w;
-    pane.addEventListener('scroll', () => { this.scrolled = pane.scrollLeft; }, { passive: true });
+      h('span', {}, h('i'), 'a user here has a broken service'))];
   }
 
   ipam() {
     const app = this.app;
     const rows = ipamRows(app.eng.s.params, app.eng);
-    this.body.append(h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'IP ADDRESS MANAGEMENT · DOCUMENTED DESIGN'),
+    return h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'IP ADDRESS MANAGEMENT · DOCUMENTED DESIGN'),
       h('p', { class: 'muted small' }, 'This is documentation, not live state. When documentation and the network disagree, find out which one is wrong.'),
-      h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Item', 'Subnet / address', 'Gateway', 'Notes'].map(x => h('th', {}, x)))), h('tbody', {}, rows.map(r => h('tr', {}, h('td', {}, r.what), h('td', { class: 'mono' }, r.subnet), h('td', { class: 'mono' }, r.gw), h('td', {}, r.notes)))))));
+      h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Item', 'Subnet / address', 'Gateway', 'Notes'].map(x => h('th', {}, x)))), h('tbody', {}, rows.map(r => h('tr', {}, h('td', {}, r.what), h('td', { class: 'mono' }, r.subnet), h('td', { class: 'mono' }, r.gw), h('td', {}, r.notes))))));
   }
 
   services() {
     const eng = this.app.eng;
-    this.body.append(h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'USER-FACING SERVICES (tested every 5 s by the simulator)'),
+    return h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'USER-FACING SERVICES (tested every 5 s by the simulator)'),
       h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Service', 'From', 'Status', 'Detail'].map(x => h('th', {}, x)))),
-        h('tbody', {}, eng.s.flows.map(f => { const fs = eng.s.flowState[f.id] || {}; return h('tr', {}, h('td', {}, f.label), h('td', { class: 'mono' }, f.from), h('td', {}, h('span', { class: `pill ${!fs.ok ? 'bad' : fs.degraded ? 'warn' : 'ok'}` }, h('span', { class: 'dot' }), !fs.ok ? 'DOWN' : fs.degraded ? 'DEGRADED' : 'OK')), h('td', { class: 'mono' }, fs.detail || '')); })))));
+        h('tbody', {}, eng.s.flows.map(f => { const fs = eng.s.flowState[f.id] || {}; return h('tr', {}, h('td', {}, f.label), h('td', { class: 'mono' }, f.from), h('td', {}, h('span', { class: `pill ${!fs.ok ? 'bad' : fs.degraded ? 'warn' : 'ok'}` }, h('span', { class: 'dot' }), !fs.ok ? 'DOWN' : fs.degraded ? 'DEGRADED' : 'OK')), h('td', { class: 'mono' }, fs.detail || '')); }))));
   }
 
   changes() {
     const eng = this.app.eng;
     const fmt = t => { const w = wallClock(t); return `${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')}`; };
-    this.body.append(h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'CHANGE LOG · newest first'),
+    return h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'CHANGE LOG · newest first'),
       h('p', { class: 'muted small' }, 'Most outages start with a change. Check what changed before you change anything.'),
       h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Time', 'Who', 'Change'].map(x => h('th', {}, x)))),
-        h('tbody', {}, [...eng.s.changeLog].reverse().slice(0, 80).map(c => h('tr', {}, h('td', { class: 'mono' }, c.t < 0 ? 'earlier' : fmt(c.t)), h('td', {}, c.actor), h('td', { class: 'mono' }, c.desc)))))));
+        h('tbody', {}, [...eng.s.changeLog].reverse().slice(0, 80).map(c => h('tr', {}, h('td', { class: 'mono' }, c.t < 0 ? 'earlier' : fmt(c.t)), h('td', {}, c.actor), h('td', { class: 'mono' }, c.desc))))));
   }
 
   travel() {
     const app = this.app;
-    const zoneOpen = z => z !== 'sectorb' || app.world.doorUnlocked;
-    this.body.append(h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'QUICK TRAVEL'), h('p', { class: 'muted small' }, 'Walk, or jump straight to a station.'),
+    const zoneOpen = z => this.zoneOpen(z);
+    return h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'QUICK TRAVEL'), h('p', { class: 'muted small' }, 'Walk, or jump straight to a station.'),
       h('div', { class: 'mgrid' }, STATIONS.filter(st => st.type !== 'rogue' || app.world.rogue.visible).map(st => h('button', { class: `mtile ${zoneOpen(st.zone) ? '' : 'locked'}`, disabled: !zoneOpen(st.zone), onclick: () => { app.closeOverlay(); app.travelTo(st.id); } },
-        h('div', { class: 'c' }, { noc: 'OPERATIONS', lobby: 'LOBBY', sectorb: 'SECTOR B' }[st.zone] || st.zone.toUpperCase()), h('div', { class: 't' }, st.label), h('div', { class: 's' }, st.sub))))));
+        h('div', { class: 'c' }, { noc: 'OPERATIONS', lobby: 'LOBBY', sectorb: 'SECTOR B' }[st.zone] || st.zone.toUpperCase()), h('div', { class: 't' }, st.label), h('div', { class: 's' }, st.sub)))));
   }
+
+  zoneOpen(z) { return z !== 'sectorb' || this.app.world.doorUnlocked; }
 
   renderSide() {
     const app = this.app;
-    const side = clear(this.side);
-    const d = this.sel && app.eng.s.devices[this.sel];
-    side.classList.toggle('show', !!d && this.tabName === 'topology'); // on a phone the details slide over the map
+    const side = h('div');
+    const d = this.device;
     if (!d) {
       side.append(h('h5', {}, 'SELECT A DEVICE'), h('p', { class: 'muted small' }, 'Choose a device on the map to see its interfaces and addresses.'));
-      return;
+      return side;
     }
     side.append(h('h5', {}, d.kind.toUpperCase()), h('h3', {}, d.hostname), h('p', { class: 'muted small' }, d.role || ''));
     const ifs = l3Ifaces(app.eng, d);
@@ -167,9 +194,12 @@ export class MapWindow {
     const ifs6 = l3Ifaces6(app.eng, d).filter(i => i.addrs.length || i.ll);
     if (ifs6.length) side.append(h('h5', {}, 'IPv6'), h('table', { class: 'table' }, h('tbody', {}, ifs6.flatMap(i => [i.ll ? { name: i.name, a: `${fmtIp6(i.ll)} (link-local)` } : null, ...i.addrs.map(a => ({ name: i.name, a: `${fmtIp6(a.addr)}/${a.len}` }))].filter(Boolean).map(r => h('tr', {}, h('td', { class: 'mono' }, r.name), h('td', { class: 'mono', style: { wordBreak: 'break-all' } }, r.a)))))));
     const st = STATIONS.find(x => x.dev === d.id || x.id === d.id);
+    const open = st && this.zoneOpen(st.zone);
     side.append(h('div', { class: 'row' },
-      st ? h('button', { class: 'btn small', onclick: () => { app.closeOverlay(); app.travelTo(st.id); } }, 'Go to this device') : null,
-      h('button', { class: 'btn small ghost mobile-only', onclick: () => { this.sel = null; this.show('topology'); } }, 'Back to the map')));
+      open ? h('button', { class: 'btn small', onclick: () => { app.closeOverlay(); app.travelTo(st.id); } }, 'Go to this device') : null,
+      h('button', { class: 'btn small ghost mobile-only', onclick: () => { this.sel = null; this.refresh(); } }, 'Back to the map')));
+    if (st && !open) side.append(h('p', { class: 'muted small' }, 'It stands in Sector B, and the door there is still locked.'));
+    return side;
   }
 
   close() { if (this.ov) { this.ov.remove(); this.ov = null; } }

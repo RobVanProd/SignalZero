@@ -388,9 +388,10 @@ function runPing6(eng, dev, dst, srcIp, oif, L, done) {
   let marks = '';
   let ok = 0;
   const rtts = [];
+  let r;
   for (let i = 0; i < 5; i++) {
-    const r = eng.probe({ from: dev.id, dst, proto: 'icmp', record: true, srcIp, oif });
-    if (r.status === 'local-error' && r.reason === 'no-route') { L.push('% No valid route for destination', 'Success rate is 0 percent (0/1)'); eng.event({ type: 'ping', host: dev.id, ip: dst, ok: false, v6: true }); return done(); }
+    r = eng.probe({ from: dev.id, dst, proto: 'icmp', record: true, srcIp, oif });
+    if (r.status === 'local-error' && r.reason === 'no-route') { L.push('% No valid route for destination', 'Success rate is 0 percent (0/1)'); eng.event({ type: 'ping', host: dev.id, ip: dst, ok: false, v6: true }); return done({ trace: r }); }
     if (r.status === 'ok' && r.kind === 'reply' && eng.rand() < r.pass) { marks += '!'; ok++; rtts.push(Math.max(1, Math.round(r.rttMs + eng.rand() * (r.jitter || 0.2)))); }
     else if (r.status === 'ok' && /unreachable/.test(r.kind)) marks += 'U';
     else if (r.status === 'ok' && r.kind === 'ttl-exceeded') marks += '&';
@@ -398,15 +399,16 @@ function runPing6(eng, dev, dst, srcIp, oif, L, done) {
   }
   L.push(marks, `Success rate is ${ok * 20} percent (${ok}/5)${ok ? `, round-trip min/avg/max = ${Math.min(...rtts)}/${Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length)}/${Math.max(...rtts)} ms` : ''}`);
   eng.event({ type: 'ping', host: dev.id, ip: dst, ok: ok > 0, v6: true });
-  return done();
+  return done({ trace: r });
 }
 
 function trace6(ctx, L, note, done) {
   const { eng, dev, args } = ctx;
   const dst = args.ip6;
   L.push('Type escape sequence to abort.', `Tracing the route to ${U(dst)}`, '');
+  let r;
   for (let ttl = 1; ttl <= 30; ttl++) {
-    const r = eng.probe({ from: dev.id, dst, proto: 'udp', dport: 33434 + ttl, ttl, record: true });
+    r = eng.probe({ from: dev.id, dst, proto: 'udp', dport: 33434 + ttl, ttl, record: true });
     if (r.status === 'local-error') { L.push('% No valid route for destination'); break; }
     if (r.status !== 'ok') {
       L.push(`  ${ttl} *  *  * `);
@@ -419,5 +421,5 @@ function trace6(ctx, L, note, done) {
     if (r.kind !== 'ttl-exceeded') break;
   }
   eng.event({ type: 'trace', host: dev.id, ip: dst, v6: true });
-  return done();
+  return done({ trace: r });
 }

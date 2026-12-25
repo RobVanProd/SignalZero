@@ -84,6 +84,40 @@ test('coach M01: every step is reachable with the real commands, in order, with 
   assert.equal(said.filter(s => /^COACH · STEP/.test(s.who)).length, coach.steps.length - 1, 'one explanation per completed step');
 });
 
+test('coach: opening a later place early gives nothing away; every finding is still explained, in its turn', () => {
+  const h = harness(0);
+  h.coach.lookTravel = 2; h.coach.walkTravel = 2; h.coach.update();
+  h.open('map');
+  h.open('PATCH'); // the panel is right beside the switch
+  assert.equal(h.coach.current().id, 'open-sw');
+  assert.match(h.said.at(-1).text, /^This is PATCH\. The current step .* is at ACCESS-SW: follow the orange marker\.$/);
+  h.open('ACCESS-SW');
+  h.run('ACCESS-SW', 'enable', 'show interfaces status', 'test cable-diagnostics tdr interface g0/1', 'show cable-diagnostics tdr interface g0/1');
+  assert.equal(h.coach.current().id, 'go-patch', 'having looked at the panel before is not being there now');
+  assert.match(h.said.at(-1).text, /All four pairs are "Open"/);
+  for (const [i, place, step] of [[1, 'CORE-SRV', 'open-pc'], [2, 'map:ipam', 'lookup'], [3, 'EDGE-RTR', 'trace']]) {
+    const o = harness(i);
+    o.open(place);
+    assert.equal(o.coach.current().id, step, `${MISSIONS[i].id}: ${place} first`);
+    assert.ok(!o.said.some(s => /^COACH · STEP/.test(s.who)));
+  }
+});
+
+test('coach: whoever finds the switch without the lessons about the controls is not sent back to them', () => {
+  const h = harness(0);
+  h.open('ACCESS-SW');
+  assert.equal(h.coach.current().id, 'enable');
+});
+
+test('coach M04: only a trace that ends at the router is explained as one', () => {
+  const h = harness(3);
+  h.open('DISPATCH-01');
+  h.run('DISPATCH-01', 'tracert 10.42.10.10', 'tracert 10.42.30.77', 'tracert 198.51.100.2');
+  assert.equal(h.coach.current().id, 'trace');
+  assert.match(h.run('DISPATCH-01', 'tracert 203.0.113.20').lines.map(l => l.text ?? l).join('\n'), /^ {2}2 {2}10\.42\.10\.1 {2}reports: Destination host unreachable\./m);
+  assert.equal(h.coach.current().id, 'open-rtr');
+});
+
 test('coach M01: fixing it directly skips the diagnostic steps instead of getting stuck on them', () => {
   const { eng, coach } = harness(0);
   coach.lookTravel = 2; coach.walkTravel = 2; coach.update();

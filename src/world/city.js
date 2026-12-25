@@ -278,7 +278,8 @@ function signs(u) {
 }
 
 export class City {
-  constructor(scene, q) {
+  constructor(scene, q, calm = false) {
+    this.calm = calm; // reduced motion: the river, the traffic and the lights rest
     this.group = new THREE.Group();
     this.group.name = 'city';
     scene.add(this.group);
@@ -497,7 +498,7 @@ export class City {
    * LEDs, screens and the HUD show it at once.
    */
   frame(dt, { seen = true, hold = null } = {}) {
-    this.t += dt;
+    if (!this.calm) this.t += dt;
     this.u.time.value = this.t;
     DISTRICT_IDS.forEach((k, i) => {
       const want = LIT[this.states[k]];
@@ -505,7 +506,7 @@ export class City {
       if (want > now) { if (seen && !hold?.has(k)) this.levels[k] = Math.min(want, now + dt / 2.6); } else if (want < now) this.levels[k] = Math.max(want, now - dt / 0.7);
       let v = this.levels[k];
       // a degraded service wavers: slow (0.5 Hz) and shallow, never a strobe
-      if (this.states[k] === 'degraded') v *= 0.86 + 0.14 * Math.sin(this.t * 3.1 + i);
+      if (this.states[k] === 'degraded') v *= this.calm ? 0.86 : 0.86 + 0.14 * Math.sin(this.t * 3.1 + i);
       this.u.level.value[i] = v;
     });
     const g = this.glow;

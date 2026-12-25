@@ -81,7 +81,7 @@ There is no music. A healthy city hums a chord (D 6/9), one voice per district. 
 
 ## Motion
 
-A win is the only long movement: the camera turns to the window, the district comes back window by window, its voice joins, then the report. Any key skips it. Everything else is short and has a cause. With reduced motion (system setting or the game's own) states change and nothing travels.
+A win is the only long movement: the camera turns to the window, the district comes back window by window, its voice joins, then the report. Any key skips it. Everything else is short and has a cause. With reduced motion (system setting or the game's own) states change and nothing travels: river, traffic, rain and the hologram rest, a port light that would flicker changes once a second, and a packet the player sends shows as its lit path, with a red mark where it was lost.
 
 ## Checked, and not known
 

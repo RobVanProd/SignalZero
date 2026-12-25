@@ -239,9 +239,18 @@ void main() {
   gl_FragColor = vec4(vColor * (1.0 + core * 2.5), a);
 }`;
 
+/** Points along a path, close enough together to read as a line. */
+function dots(segs, step = 0.16, max = 320) {
+  const long = s => (s.sky ? 40 * step : s.length);
+  const k = Math.max(step, segs.reduce((n, s) => n + long(s), 0) / max);
+  return segs.flatMap(s => { const n = Math.max(2, Math.round(long(s) / k)); return Array.from({ length: n }, (_, i) => s.curve.getPointAt(i / (n - 1))); });
+}
+
 export class Packets {
-  constructor(parent, max = 1200) {
+  /** calm: reduced motion. A packet then shows as its whole path for a moment, a lost one as a mark at the end of it. */
+  constructor(parent, max = 1200, calm = false) {
     this.max = max;
+    this.calm = calm;
     this.items = [];
     this.free = [];
     const g = new THREE.BufferGeometry();
@@ -265,10 +274,12 @@ export class Packets {
   spawn(segs, opts = {}) {
     if (!segs.length) return;
     if (this.items.length > this.max / 5) return;
+    if (this.calm) { this.items.push({ kind: 'path', at: dots(segs), age: 0, life: 1.6, color: new THREE.Color(opts.color ?? 0x5ef1ff), size: opts.size ?? 0.05, then: opts.then || null }); return; }
     this.items.push({ kind: 'travel', segs, seg: 0, u: 0, color: new THREE.Color(opts.color ?? 0x5ef1ff), speed: opts.speed ?? 6, size: opts.size ?? 0.05, dieAt: opts.dieAt ?? null, trail: opts.trail ?? 3, then: opts.then || null, burst: opts.burst ?? null });
   }
 
   burst(p, color = 0xff3d5a, n = 14) {
+    if (this.calm) { this.items.push({ kind: 'path', at: [p.clone()], age: 0, life: 2.6, color: new THREE.Color(color), size: 0.24, then: null }); return; }
     for (let i = 0; i < n; i++) {
       const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).normalize().multiplyScalar(0.4 + Math.random() * 0.8);
       this.items.push({ kind: 'spark', p: p.clone(), v, life: 0.7 + Math.random() * 0.4, age: 0, color: new THREE.Color(color), size: 0.035 });
@@ -294,6 +305,13 @@ export class Packets {
         it.v.y -= 1.2 * dt;
         it.p.addScaledVector(it.v, dt);
         put(it.p, it.color, it.size, 1 - it.age / it.life);
+        keep.push(it);
+        continue;
+      }
+      if (it.kind === 'path') {
+        it.age += dt;
+        if (it.age >= it.life) { it.then?.(); continue; }
+        for (const p of it.at) put(p, it.color, it.size, 1);
         keep.push(it);
         continue;
       }

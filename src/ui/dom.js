@@ -26,6 +26,17 @@ export function esc(s) {
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
 let dialogs = 0;
 
+/** What goes on below the lower edge of `box` says so: `host` gets the class "more" (styles.css). */
+export function saysMore(box, host = box) {
+  const more = () => host.classList.toggle('more', box.scrollHeight - box.scrollTop - box.clientHeight > 8);
+  const watch = new ResizeObserver(more);
+  watch.observe(box);
+  for (const el of box.children) watch.observe(el);
+  box.addEventListener('scroll', more, { passive: true });
+  more();
+  return watch;
+}
+
 /**
  * A modal layer. The dialog itself takes the focus (never its main button: a key pressed for the console must not
  * confirm a card that has just appeared), Tab stays inside, Escape closes it if it can be closed, and the focus
@@ -52,11 +63,8 @@ export function overlay(content, { onClose, dismissable = true, cls = '' } = {})
   });
   document.getElementById('ui').append(ov);
   content.focus({ preventScroll: true });
-  // a form that goes on below its lower edge says so (.more, see styles.css)
   const bd = content.querySelector(':scope > .bd');
-  const more = () => content.classList.toggle('more', bd.scrollHeight - bd.scrollTop - bd.clientHeight > 8);
-  const watch = bd && new ResizeObserver(more);
-  if (bd) { bd.addEventListener('scroll', more, { passive: true }); watch.observe(bd); more(); }
+  const watch = bd && saysMore(bd, content);
   const rm = ov.remove.bind(ov);
   ov.remove = () => { watch?.disconnect(); rm(); if (before && before !== document.body && before.isConnected) before.focus({ preventScroll: true }); };
   return ov;
@@ -121,6 +129,14 @@ export class Transcript {
 export const cmdLine = l => h('div', { class: 'ln cmd' }, h('span', { class: 'pr' }, `${l.prompt} `), l.text);
 
 /** A strip of tabs (arrow keys move along it). onShow(name) runs for every choice; call select(name) to mark it. */
+/** One out of a few: a row of buttons, the chosen one pressed. The buttons stay, so the keyboard keeps its place on them. */
+export function segments(options, value, onPick, attrs = {}) {
+  const btns = options.map(([v, label]) => h('button', { type: 'button', onclick: () => { mark(v); onPick(v); } }, label));
+  const mark = v => btns.forEach((b, i) => { b.classList.toggle('on', options[i][0] === v); b.setAttribute('aria-pressed', String(options[i][0] === v)); });
+  mark(value);
+  return h('div', { class: 'seg', role: 'group', ...attrs }, btns);
+}
+
 export function tabBar(defs, onShow, label) {
   const btns = {};
   const el = h('div', { class: 'tabs', role: 'tablist', 'aria-label': label }, defs.map(([k, text]) => (btns[k] = h('button', { class: 'tab', role: 'tab', onclick: () => onShow(k) }, text))));

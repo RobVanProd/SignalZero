@@ -51,19 +51,33 @@ function describeFwd(app, fwd) {
   }
 }
 
+/** What the frames of a DHCP exchange show, in one sentence; nothing once a server has answered the last question. */
+export function leaseRemark(frames) {
+  const asked = frames.map(f => /^DHCP (Discover|Request)/.test(f.info)).lastIndexOf(true);
+  const after = frames.slice(asked + 1);
+  if (asked < 0 || after.some(f => f.proto === 'DHCP')) return '';
+  const { dst } = frames[asked];
+  if (dst === '255.255.255.255') return 'Only the client\'s broadcast left its network card: nothing answered.';
+  return `The request went straight to ${dst}, the server that gave out the lease. ${after.length ? 'That machine is up, but it refused the request.' : 'Nothing answered.'}`;
+}
+
+/** The commands whose packets are recorded, by system. */
+export const RECORDED = { windows: 'ping, tracert, pathping, nslookup, curl or ipconfig /renew', ios: 'ping or traceroute', linux: 'ping, traceroute, tracepath, dig, nslookup or curl' };
+
 export function renderCapture(el, app, devId) {
   clear(el);
   const cap = app.captures[devId];
   if (!cap) {
-    el.append(h('div', { class: 'cap-empty' }, 'Run ping, tracert, curl, nslookup or ipconfig /renew on this device.', h('br'), 'The capture shows the exact path the simulator computed: every switch port, VLAN tag, routing decision and where traffic stopped.'));
+    el.append(h('div', { class: 'cap-empty' }, `Run ${RECORDED[app.eng.s.devices[devId]?.os] || RECORDED.linux} on this device.`, h('br'), 'The capture shows the exact path the simulator computed: every switch port, VLAN tag, routing decision and where traffic stopped.'));
     return;
   }
   const withNotes = app.trainerNotes;
-  el.append(h('div', { class: 'eyebrow' }, 'LAST COMMAND'), h('div', { class: 'mono', style: { margin: '4px 0 12px', fontSize: '14px' } }, cap.cmd));
+  el.append(h('div', { class: 'eyebrow' }, 'LAST RECORDED COMMAND'), h('div', { class: 'mono', style: { margin: '4px 0 12px', fontSize: '14px' } }, cap.cmd));
   if (cap.frames?.length) {
     el.append(h('table', { class: 'frames' }, h('thead', {}, h('tr', {}, ['No.', 'Time', 'Source', 'Destination', 'Protocol', 'Info'].map(x => h('th', {}, x)))),
       h('tbody', {}, cap.frames.map((f, i) => h('tr', {}, h('td', {}, i + 1), h('td', {}, (f.t - cap.frames[0].t + i * 0.0021).toFixed(6)), h('td', {}, f.src), h('td', {}, f.dst), h('td', {}, f.proto), h('td', {}, f.info))))));
-    if (!cap.frames.some(f => /Offer|ACK|NAK/.test(f.info))) el.append(h('p', { class: 'muted' }, 'Only the client\'s broadcast left the NIC: nothing answered.'));
+    const remark = leaseRemark(cap.frames);
+    if (remark) el.append(h('p', { class: 'muted' }, remark));
   }
   const p = cap.probe;
   if (p && p.fwd) {

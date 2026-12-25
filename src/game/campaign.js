@@ -17,6 +17,8 @@ export function restoreShift({ s, camp, consoles = {} }) {
   const eng = whole ? new Engine(s) : buildMissionStart(buildDistrict, Engine, Math.min(camp.index + (won ? 1 : 0), MISSIONS.length - 1));
   eng.ensure();
   refreshFlows(eng);
+  // in a shift from before the address sheet was kept, the incidents that change it are closed already
+  if (!eng.s.ipam) for (const r of camp.results ?? []) MISSIONS.find(m => m.id === r.id)?.file?.(eng);
   if (whole) return { eng, camp, consoles };
   return { eng, camp: { ...camp, phase: won ? 'complete' : 'main', okSince: null, startT: eng.s.t, startChange: eng.s.changeSeq, startEvent: eng.s.eventSeq, coach: {} }, consoles: {} };
 }
@@ -132,6 +134,7 @@ export class Campaign {
     const cmds = eng.s.events.filter(e => e.seq > this.st.startEvent && e.type === 'command');
     const hints = this.st.hints[m.id] || 0;
     const outcome = m.outcome ? m.outcome(eng, { outage: this.st.outage }) : null;
+    m.file?.(eng);
     let rep = 500 - hints * 60;
     if (outcome?.outage !== undefined && outcome.outage !== null) rep += outcome.outage <= 5 ? 150 : outcome.outage <= 45 ? 60 : 0;
     const result = {

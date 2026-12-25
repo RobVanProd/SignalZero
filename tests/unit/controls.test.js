@@ -36,3 +36,15 @@ test('while the mouse looks around, the arrow keys step sideways as A and D do',
   assert.ok(arrow.x > 2 && arrow.turned === 0);
   assert.ok(walk(['KeyD'], 1).x > 2, 'A and D always step sideways');
 });
+
+test('a key held while a window opens or closes is let go', () => {
+  const c = new Controls(camera(), {});
+  document.pointerLockElement = null;
+  c.enabled = true;
+  c.keys.KeyA = true;
+  c.enabled = false; // a console opens; the release of the key is never reported
+  c.enabled = true;
+  c.pos.set(0, 0, 0);
+  for (let t = 0; t < 0.5; t += 1 / 60) c.update(1 / 60);
+  assert.deepEqual([c.pos.x, c.pos.z], [0, 0]);
+});

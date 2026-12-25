@@ -3,9 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Store, SAVE_KEY, PREFIX } from '../../src/game/store.js';
 import { Campaign, restoreShift } from '../../src/game/campaign.js';
-import { MISSIONS, buildMissionStart } from '../../src/content/missions.js';
-import { buildDistrict } from '../../src/content/district.js';
+import { MISSIONS, buildMissionStart, cli } from '../../src/content/missions.js';
+import { buildDistrict, dhcpdConf } from '../../src/content/district.js';
 import { Engine } from '../../src/engine/engine.js';
+import { saveFile } from '../../src/cli/index.js';
+import { ipamRows } from '../../src/ui/mapview.js';
+import { countLines } from '../../src/ui/editor.js';
 
 /** One browser's storage for several tabs. `full` refuses every write, as a full one does. */
 const browser = () => {
@@ -81,4 +84,40 @@ test('a shift with every device of today is taken as it is', () => {
   assert.equal(r.camp, sv.camp);
   assert.equal(r.consoles, sv.consoles);
   assert.equal(r.eng.s.t, eng.s.t);
+});
+
+// ------------------------------------------------------------------ the address sheet
+const cameras = eng => { const r = ipamRows(eng.s.params, eng).find(x => / CAMERAS$/.test(x.what)); return `${r.subnet} ${r.gw}`; };
+
+test('the address sheet is documentation: a wrong address on the router does not get into it, closing incident 8 does', () => {
+  const i = MISSIONS.findIndex(m => m.id === 'M08'), eng = buildMissionStart(buildDistrict, Engine, i), run = cli(eng);
+  assert.equal(cameras(eng), '10.42.40.0/27 10.42.40.1');
+  run('EDGE-RTR', 'enable', 'configure terminal', 'interface g0/1.40', 'ip address 172.31.9.1 255.255.255.0', 'end');
+  assert.equal(cameras(eng), '10.42.40.0/27 10.42.40.1', 'a mistake is not the plan');
+  run('EDGE-RTR', 'configure terminal', 'interface g0/1.40', 'ip address 10.42.40.1 255.255.255.224', 'end');
+  // another free block than the one the hints use
+  run('EDGE-RTR', 'configure terminal', 'interface g0/1.40', 'ip address 10.42.40.193 255.255.255.192', 'end');
+  const p = eng.s.params;
+  saveFile(eng, 'CORE-SRV', '/etc/dhcp/dhcpd.conf', dhcpdConf(p, { camNet: '10.42.40.192', camMask: '255.255.255.192', camRange: ['10.42.40.200', '10.42.40.253'], camGw: '10.42.40.193' }));
+  run('CORE-SRV', 'systemctl restart isc-dhcp-server');
+  run('DIST-SW-B', 'enable', 'configure terminal', 'interface g0/4', 'shutdown', 'no shutdown', 'end');
+  eng.advance(3);
+  const camp = new Campaign(eng, { index: i, phase: 'main', okSince: null, startT: 0, startChange: 0, startEvent: 0, hints: {}, results: [], done: false });
+  camp.evaluate('action');
+  run('CORE-SRV', 'dhcp-lease-list');
+  assert.equal(camp.evaluate('action').status, 'won');
+  assert.equal(cameras(eng), '10.42.40.192/26 10.42.40.193');
+  assert.equal(cameras(buildMissionStart(buildDistrict, Engine, i + 1)), '10.42.40.128/26 10.42.40.129', 'later incidents start with the sheet as it was filed');
+});
+
+test('a shift from before the sheet was kept gets it from the incidents that are closed', () => {
+  const eng = buildMissionStart(buildDistrict, Engine, 9), s = JSON.parse(JSON.stringify(eng.s));
+  delete s.ipam;
+  assert.equal(cameras(restoreShift({ s, camp: { index: 9, phase: 'main', results: [{ id: 'M07' }, { id: 'M08' }] } }).eng), '10.42.40.128/26 10.42.40.129');
+  const early = JSON.parse(JSON.stringify(buildMissionStart(buildDistrict, Engine, 3).s));
+  assert.equal(cameras(restoreShift({ s: early, camp: { index: 3, phase: 'main', results: [{ id: 'M01' }] } }).eng), '10.42.40.0/27 10.42.40.1');
+});
+
+test('nano counts lines as nano does', () => {
+  assert.deepEqual(['', 'a', 'a\n', 'a\nb', 'a\nb\n', 'a\n\n'].map(countLines), ['0 lines', '1 line', '1 line', '2 lines', '2 lines', '2 lines']);
 });

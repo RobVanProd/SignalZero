@@ -64,6 +64,7 @@ export class BenchScreen {
     this.card = h('div', { class: 'bn-card scroll', tabindex: -1 });
     this.svg = s('svg', { class: 'bn-svg', role: 'group', 'aria-label': 'bench network diagram' });
     this.frameBox = h('div', { class: 'bn-frames' });
+    this.buildFrames();
     this.term = h('div', { class: 'bn-term' });
     this.progress = h('div', { class: 'bn-progress' });
     const labels = h('div', { class: 'bn-labels' },
@@ -289,21 +290,21 @@ export class BenchScreen {
   }
 
   // ------------------------------------------------------------------ diagram
-  /** Networks and links are drawn once per bench; devices (addresses, gateways, ARP tables) are redrawn on every
-   * change and every second, without touching the links or the packet layer, so an animation keeps running. */
+  /** Networks, links and devices are drawn once per bench. What changes (addresses, gateways, ARP tables, the state of a
+   * link) is written into the same elements, every second and on every change: a click or the keyboard focus on a PC
+   * would be lost with an element that is replaced under it. */
   renderDiagram() {
     const eng = this.run.eng;
     const key = `${eng.s.bench}|${this.run.st.i}|${Object.keys(eng.s.links).join(',')}|${phone.matches}`;
     if (this.diagKey !== key || !this.devLayer) this.drawStatic(key);
-    this.heldDev = this.devLayer.contains(document.activeElement) ? document.activeElement.dataset.dev : null;
-    const layer = clear(this.devLayer);
     for (const l of Object.values(eng.s.links)) this.linkEls[l.id]?.classList.toggle('down', !eng.linkStatus(l.id).up);
-    this.drawDevices(layer);
+    this.updateHosts();
   }
 
   drawStatic(key) {
     this.diagKey = key;
     const eng = this.run.eng;
+    const held = this.svg.contains(document.activeElement) ? document.activeElement.dataset.dev : null;
     const svg = clear(this.svg);
     const v = this.run.v;
     const { view, near, far, at } = plan();
@@ -323,27 +324,25 @@ export class BenchScreen {
     this.devLayer = s('g', { class: 'bn-devs' });
     this.pktLayer = s('g', { class: 'bn-pkts' });
     svg.append(this.devLayer, this.pktLayer);
+    this.drawDevices(this.devLayer);
+    this.devLayer.querySelector(`[data-dev="${held}"]`)?.focus({ preventScroll: true });
   }
 
   drawDevices(layer) {
     const eng = this.run.eng;
-    const held = this.heldDev; // the PC that had the keyboard focus before the redraw
     const { at, arp, ports } = plan();
+    this.hosts = {};
     for (const [id, [x, y]] of Object.entries(at)) {
       const d = eng.s.devices[id];
       const g = s('g', { class: `bn-dev ${d.kind}`, transform: `translate(${x},${y})`, 'data-dev': id });
       if (d.kind === 'host') {
         for (const [k, v] of [['tabindex', 0], ['role', 'button'], ['aria-label', `Open the console of ${id}`]]) g.setAttribute(k, v);
-        const a = hostAddr(eng, d);
-        // troubleshooting steps show documentation only: gateways and ARP tables are evidence for the console
-        const docs = this.run.step?.diagram === 'docs';
-        const gw = docs ? 'gateway: check the host' : a.gw !== null && a.gw !== undefined ? `gw ${fmtIp(a.gw)}` : 'no default gateway';
-        g.append(s('rect', { x: -HOST[0] / 2, y: -HOST[1] / 2, width: HOST[0], height: HOST[1] }), s('text', { x: 0, y: -12, class: 'nm' }, id), s('text', { x: 0, y: 6, class: 'ad' }, `${fmtIp(a.addr)}/${a.len}`), s('text', { x: 0, y: 23, class: `gw ${a.gw === null || a.gw === undefined ? 'none' : ''}` }, gw));
-        const n = docs ? [] : neighbors(eng, d).slice(-3);
+        const ad = s('text', { x: 0, y: 6, class: 'ad' });
+        const gw = s('text', { x: 0, y: 23 });
         const [ax, ay, step, anchor] = arp[id];
-        const line = (k, state, text) => g.append(s('text', { x: ax, y: ay + k * step, 'text-anchor': anchor, class: `nb ${state}` }, text));
-        n.forEach((e, k) => line(k, e.state, `${fmtIp(e.ip)} → ${e.mac ? macLinux(e.mac).slice(-5) : '—'} ${e.state}`));
-        if (!n.length) line(0, 'empty', docs ? 'ARP table: use ip neigh' : 'ARP table empty');
+        const nb = [0, 1, 2].map(k => s('text', { x: ax, y: ay + k * step, 'text-anchor': anchor }));
+        g.append(s('rect', { x: -HOST[0] / 2, y: -HOST[1] / 2, width: HOST[0], height: HOST[1] }), s('text', { x: 0, y: -12, class: 'nm' }, id), ad, gw, ...nb);
+        this.hosts[id] = { ad, gw, nb };
         const openConsole = () => { this.dev = id; this.setTab('console'); this.renderTerm(); if (!this.app.touch) this.input.focus(); };
         g.addEventListener('click', openConsole);
         g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openConsole(); } });
@@ -354,35 +353,74 @@ export class BenchScreen {
         g.append(s('rect', { x: -32, y: -16, width: 64, height: 32 }), s('text', { x: 0, y: 5, class: 'nm sm' }, id));
       }
       layer.append(g);
-      if (held === id) g.focus({ preventScroll: true });
+    }
+  }
+
+  /** Address, gateway and ARP table of every PC. */
+  updateHosts() {
+    const eng = this.run.eng;
+    // troubleshooting steps show documentation only: gateways and ARP tables are evidence for the console
+    const docs = this.run.step?.diagram === 'docs';
+    const write = (el, cls, text) => { el.setAttribute('class', cls); if (el.textContent !== text) el.textContent = text; };
+    for (const [id, { ad, gw, nb }] of Object.entries(this.hosts)) {
+      const d = eng.s.devices[id];
+      const a = hostAddr(eng, d);
+      const none = a.gw === null || a.gw === undefined;
+      write(ad, 'ad', `${fmtIp(a.addr)}/${a.len}`);
+      write(gw, `gw ${none ? 'none' : ''}`, docs ? 'gateway: check the host' : none ? 'no default gateway' : `gw ${fmtIp(a.gw)}`);
+      const known = docs ? [] : neighbors(eng, d).slice(-3);
+      const rows = known.length ? known.map(e => [e.state, `${fmtIp(e.ip)} → ${e.mac ? macLinux(e.mac).slice(-5) : '—'} ${e.state}`]) : [['empty', docs ? 'ARP table: use ip neigh' : 'ARP table empty']];
+      nb.forEach((el, k) => write(el, `nb ${rows[k]?.[0] ?? ''}`, rows[k]?.[1] ?? ''));
     }
   }
 
   // ------------------------------------------------------------------ frames
+  /** The controls exist once, the rows once per command: they keep the focus and the click of whoever uses them. */
+  buildFrames() {
+    const btn = (label, onclick, attrs = {}) => h('button', { class: 'btn small', onclick, ...attrs }, label);
+    const count = () => this.run.lastFrames?.frames.length || 0;
+    this.playBtn = btn('Play', () => (this.playing ? this.pause() : this.play(this.frameIdx >= count() - 1 ? 0 : this.frameIdx)));
+    this.frameBtns = [btn(icon('prev', 15), () => this.stepFrame(-1), { title: 'Previous frame', 'aria-label': 'Previous frame' }), this.playBtn,
+      btn(icon('next', 15), () => this.stepFrame(1), { title: 'Next frame', 'aria-label': 'Next frame' }), btn('Replay', () => this.play(0))];
+    this.frameCmd = h('span', { class: 'muted' });
+    this.frameList = h('div', { class: 'bn-frest' });
+    this.frameBox.append(h('div', { class: 'bn-fctl' }, h('div', { class: 'eyebrow' }, 'FRAMES', this.frameCmd),
+      h('div', { class: 'bn-fbtns' }, this.frameBtns, h('select', { 'aria-label': 'speed', onchange: e => { this.speed = Number(e.target.value); } }, SPEEDS.map(x => h('option', { value: x, selected: x === this.speed }, `${x}×`))))), this.frameList);
+  }
+
   renderFrames() {
-    const box = clear(this.frameBox);
     const lf = this.run.lastFrames;
-    const ctl = h('div', { class: 'bn-fctl' },
-      h('div', { class: 'eyebrow' }, 'FRAMES', h('span', { class: 'muted' }, lf ? `  ·  ${lf.dev}$ ${lf.line}` : '')),
-      h('div', { class: 'bn-fbtns' },
-        h('button', { class: 'btn small', title: 'Previous frame', 'aria-label': 'Previous frame', onclick: () => this.stepFrame(-1), disabled: !lf?.frames.length }, icon('prev', 15)),
-        h('button', { class: 'btn small', onclick: () => (this.playing ? this.pause() : this.play(this.frameIdx >= (lf?.frames.length || 1) - 1 ? 0 : this.frameIdx)), disabled: !lf?.frames.length }, this.playing ? 'Pause' : 'Play'),
-        h('button', { class: 'btn small', title: 'Next frame', 'aria-label': 'Next frame', onclick: () => this.stepFrame(1), disabled: !lf?.frames.length }, icon('next', 15)),
-        h('button', { class: 'btn small', onclick: () => this.play(0), disabled: !lf?.frames.length }, 'Replay'),
-        h('select', { 'aria-label': 'speed', onchange: e => { this.speed = Number(e.target.value); } }, SPEEDS.map(x => h('option', { value: x, selected: x === this.speed }, `${x}×`)))));
-    box.append(ctl);
+    this.frameCmd.textContent = lf ? `  ·  ${lf.dev}$ ${lf.line}` : '';
+    for (const b of this.frameBtns) b.disabled = !lf?.frames.length;
+    this.playBtn.textContent = this.playing ? 'Pause' : 'Play';
+    if (this.framesOf !== lf || !this.frameList.firstChild) this.listFrames(lf);
+    if (!lf?.frames.length) return;
+    this.frameRows.forEach((row, i) => {
+      const cur = i === this.frameIdx;
+      row.classList.toggle('cur', cur);
+      const detail = row.querySelector('.bn-fdetail');
+      if (!cur) detail?.remove();
+      else if (!detail) { const f = lf.frames[i]; row.append(h('div', { class: 'bn-fdetail' }, h('p', {}, this.explain(f)), f.line ? h('div', { class: 'mono bn-fline' }, f.line) : null, this.fields(f))); }
+    });
+    requestAnimationFrame(() => this.frameRows[this.frameIdx]?.scrollIntoView({ block: 'nearest' }));
+  }
+
+  listFrames(lf) {
+    this.framesOf = lf;
+    this.frameRows = [];
+    const box = clear(this.frameList);
     if (!lf) { box.append(h('p', { class: 'muted small' }, 'Run a command that sends packets (ping) and every frame it caused appears here, step by step.')); return; }
     if (!lf.frames.length) { box.append(h('p', { class: 'bn-fnote' }, 'No frames. Nothing was sent.')); return; }
     const list = h('ol', { class: 'bn-flist scroll' });
     let laterShown = false;
     lf.frames.forEach((f, i) => {
       if (f.delayed && !laterShown) { laterShown = true; list.append(h('li', { class: 'bn-later' }, 'About 5 seconds later')); }
-      list.append(h('li', { class: `bn-frow ${f.note ? 'note' : f.kind} ${i === this.frameIdx ? 'cur' : ''}`, onclick: () => { this.pause(); this.show(i); } },
-        h('div', { class: 'bn-fhead' }, h('span', { class: 'bn-fn' }, f.note ? '•' : String(i + 1)), h('b', {}, this.frameTitle(f))),
-        i === this.frameIdx ? h('div', { class: 'bn-fdetail' }, h('p', {}, this.explain(f)), f.line ? h('div', { class: 'mono bn-fline' }, f.line) : null, this.fields(f)) : null));
+      const row = h('li', { class: `bn-frow ${f.note ? 'note' : f.kind}`, onclick: () => { this.pause(); this.show(i); } },
+        h('div', { class: 'bn-fhead' }, h('span', { class: 'bn-fn' }, f.note ? '•' : String(i + 1)), h('b', {}, this.frameTitle(f))));
+      this.frameRows.push(row);
+      list.append(row);
     });
     box.append(list);
-    requestAnimationFrame(() => list.querySelector('.cur')?.scrollIntoView({ block: 'nearest' }));
   }
 
   name(dev) { return dev; }
@@ -473,9 +511,14 @@ export class BenchScreen {
     this.renderFrames();
   }
 
-  pause() { this.playing = false; clearTimeout(this.timer); }
+  pause() {
+    this.playing = false;
+    clearTimeout(this.timer);
+    this.playBtn.textContent = 'Play';
+  }
 
-  /** Draw the frame moving: sender -> switch -> receiver(s), lighting the links it crosses. */
+  /** Draw the frame moving: sender -> switch -> receiver(s), lighting the links it crosses. With reduced motion it stands
+   * at the receiver(s) at once. */
   animate(f) {
     cancelAnimationFrame(this.raf);
     for (const el of Object.values(this.linkEls || {})) el.classList.remove('lit', 'bc');
@@ -501,19 +544,15 @@ export class BenchScreen {
     const dur = 1300 / this.speed;
     const t0 = performance.now();
     const step = now => {
-      const t = Math.min(1, (now - t0) / dur);
-      if (t < 0.5) {
-        const k = t / 0.5;
-        lead.setAttribute('cx', from[0] + (sw[0] - from[0]) * k); lead.setAttribute('cy', from[1] + (sw[1] - from[1]) * k);
-        for (const d of dots) d.setAttribute('cx', -50);
-      } else {
-        lead.setAttribute('cx', -50);
-        const k = (t - 0.5) / 0.5;
-        tos.forEach((p, j) => { dots[j].setAttribute('cx', sw[0] + (p[0] - sw[0]) * k); dots[j].setAttribute('cy', sw[1] + (p[1] - sw[1]) * k); });
-      }
+      const t = this.app.calm ? 1 : Math.min(1, Math.max(0, now - t0) / dur);
+      const [a, k] = t < 0.5 ? [from, t / 0.5] : [sw, (t - 0.5) / 0.5];
+      const go = (el, b) => { el.setAttribute('cx', a[0] + (b[0] - a[0]) * k); el.setAttribute('cy', a[1] + (b[1] - a[1]) * k); };
+      lead.classList.toggle('hidden', t >= 0.5);
+      for (const d of dots) d.classList.toggle('hidden', t < 0.5);
+      if (t < 0.5) go(lead, sw); else tos.forEach((p, j) => go(dots[j], p));
       if (t < 1) this.raf = requestAnimationFrame(step);
     };
-    this.raf = requestAnimationFrame(step);
+    step(t0);
   }
 
   // ------------------------------------------------------------------ consoles

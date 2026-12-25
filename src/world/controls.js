@@ -29,6 +29,11 @@ export class Controls {
     });
   }
 
+  get enabled() { return this.on; }
+
+  /** A key held while a window opens or closes is let go: its release may never be reported (macOS, with Cmd held). */
+  set enabled(on) { this.on = on; this.keys = {}; }
+
   look(dx, dy) {
     this.yaw -= dx * 0.0022 * this.sensitivity;
     this.pitch -= dy * 0.0021 * this.sensitivity * (this.invertY ? -1 : 1);

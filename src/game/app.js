@@ -3,7 +3,7 @@
 import { World } from '../world/world.js';
 import { detectQuality, QUALITY } from '../world/renderer.js';
 import { districtStates, cityGlow, DISTRICT_IDS } from '../brand/halden.js';
-import { STATIONS, PLACES } from '../world/layout.js';
+import { STATIONS, CLOSED, PLACES } from '../world/layout.js';
 import { Engine, wallClock } from '../engine/engine.js';
 import { buildDistrict, patchConnect, patchDisconnect, PATCH_PANEL } from '../content/district.js';
 import { MISSIONS, enableFlows, buildMissionStart } from '../content/missions.js';
@@ -243,9 +243,17 @@ export class App {
 
   homeLabel() { return this.back ? 'Back to the course' : 'Title screen'; }
 
+  /** Every incident begins at normal speed, with nothing chosen on the map. */
+  freshStart() {
+    this.toll.reset();
+    this.mapWin.reset();
+    this.warp = false;
+    this.hud.setWarp(false);
+  }
+
   startEngine(eng, mode) {
     this.endScene();
-    this.toll.reset();
+    this.freshStart();
     this.eng = eng;
     this.mode = mode;
     this.consoles = {};
@@ -301,13 +309,14 @@ export class App {
     this.coach.reset(MISSIONS[i]);
     this.goalsMet = new Set();
     this.telemetry.log('replay', { mission: MISSIONS[i].id, coach: this.coach.active });
-    S.briefing(this, MISSIONS[i], () => { this.telemetry.log('incident-go'); this.hud.say(MISSIONS[i].radioStart); this.evaluate('action'); });
+    this.world.controls.enabled = false;
+    S.briefing(this, MISSIONS[i], () => { this.telemetry.log('incident-go'); this.world.controls.enabled = true; this.hud.say(MISSIONS[i].radioStart); this.evaluate('action'); });
     this.evaluate('action');
   }
 
   beginMission(i) {
     const r = this.campaign.begin(i);
-    this.toll.reset();
+    this.freshStart();
     this.coach.reset(MISSIONS[i], this.campaign.st.coach?.[MISSIONS[i].id]);
     this.world.sync(this.eng, this.view());
     this.evaluate('action');
@@ -629,7 +638,7 @@ export class App {
       return;
     }
     const st = STATIONS.find(s => s.id === p.station);
-    if (!st) return;
+    if (!st) { const no = CLOSED[p.station]; if (no) { this.hud.say(`${no.label}: ${no.sub}`, 'SYSTEM', 6000); this.sound.deny(); } return; }
     if (st.dev && this.eng.s.devices[st.dev]?.powered === false) { this.hud.say(`${st.label} has no power yet.`, 'SYSTEM', 4000); this.sound.deny(); return; }
     this.sound.use();
     this.telemetry.log('station', { id: st.id });
@@ -803,9 +812,9 @@ export class App {
     const st = STATIONS.find(s => s.id === id);
     if (!st) return;
     const c = this.world.controls;
-    const [x, z, yaw] = st.stand;
-    if (!this.calm && Math.hypot(x - c.pos.x, z - c.pos.z) < 7) c.flyTo(x, z, yaw, -0.12);
-    else this.wipe(new Scene(), () => c.teleport(x, z, yaw, -0.12)); // no flying through walls
+    const to = this.world.standAt(st);
+    if (!this.calm && Math.hypot(to[0] - c.pos.x, to[1] - c.pos.z) < 7) c.flyTo(...to);
+    else this.wipe(new Scene(), () => c.teleport(...to)); // no flying through walls
   }
 
   toggleWarp() { this.warp = !this.warp; this.hud.setWarp(this.warp); }
@@ -920,7 +929,7 @@ export class App {
     const draw = !away && !(covered && now - (this.drawnAt || 0) < 48);
     this.world.frame(dt, { seen: !covered && !away, draw });
     if (!draw) return;
-    if (!covered && now - this.drawnAt < 500) this.world.pace(now - this.drawnAt);
+    if (!covered) this.world.pace(Math.min(now - this.drawnAt, 500)); // after a pause the first gap says nothing, and one does no harm
     this.drawnAt = now;
   }
 
@@ -949,6 +958,7 @@ export class App {
       this.sound.setStress(this.world.stormLinks.size ? 1 : (this.world.alarmTarget || 0));
       this.sound.setCity(this.audible());
       if (this.overlayKind === 'patch') this.patchWin.render();
+      if (this.overlayKind === 'map') this.mapWin.refresh();
     }
     if (this.acc.save >= 5) {
       this.acc.save = 0;
@@ -961,7 +971,7 @@ export class App {
       if (now - (this.pickedAt || 0) > 60) { this.pickedAt = now; this.pick = this.world.pick(); } // raycasts: 16 per second
       if (this.pick?.cable) this.hud.setPrompt(this.describeCable(this.pick.cable), null);
       else {
-        const st = this.pick && STATIONS.find(s => s.id === this.pick.station);
+        const st = this.pick && (STATIONS.find(s => s.id === this.pick.station) || CLOSED[this.pick.station]);
         const ok = st && (!st.dev || this.eng.s.devices[st.dev]?.powered !== false);
         this.hud.setPrompt(ok ? st : null, ok ? this.world.screenRect(this.pick.object) : null);
       }
@@ -1000,7 +1010,7 @@ export class App {
       get eng() { return app.eng; },
       mode: () => app.mode,
       cam: (x, z, yaw, pitch = -0.05) => app.world.controls.teleport(x, z, yaw, pitch),
-      travel: id => { const st = STATIONS.find(s => s.id === id); app.world.controls.teleport(st.stand[0], st.stand[1], st.stand[2], -0.12); },
+      travel: id => app.world.controls.teleport(...app.world.standAt(STATIONS.find(s => s.id === id))),
       run: (dev, line) => { const c = (app.consoles[dev] ||= { lines: [], hist: [] }); c.sess ||= createSession(app.eng, dev); return app.runCommand(dev, c.sess, line).lines.map(l => (typeof l === 'string' ? l : `[note] ${l.text}`)); },
       open: id => app.openStation(STATIONS.find(s => s.id === id)),
       status: () => ({ mode: app.mode, mission: app.campaign?.mission?.id, phase: app.campaign?.st.phase, eval: app.lastEval?.status, results: app.campaign?.st.results.length }),

@@ -14,7 +14,7 @@ export class Coach {
     this.mission = mission;
     this.steps = mission ? coachSteps(mission.id) : null;
     this.done = new Set(saved || []);
-    this.opened = new Set();
+    this.place = ''; // what is open, or was opened last
     this.lookTravel = 0;
     this.walkTravel = 0;
     this.lastYaw = null;
@@ -32,6 +32,11 @@ export class Coach {
     let far = -1;
     this.steps.forEach((s, i) => { if (this.done.has(s.id)) far = i; });
     return far + 1 < this.steps.length ? far + 1 : -1;
+  }
+
+  holds(step, c) {
+    if (step.open) return this.place === step.open || this.place.startsWith(`${step.open}:`);
+    try { return !!step.done(c); } catch { return false; }
   }
 
   current() { const i = this.nextIndex(); return i >= 0 ? this.steps[i] : null; }
@@ -69,9 +74,7 @@ export class Coach {
     // a step can only be ticked once the steps before it are done or skipped, so feedback arrives in order
     for (let i = this.nextIndex(); i >= 0 && i < this.steps.length; i = this.nextIndex()) {
       const s = this.steps[i];
-      let ok = false;
-      try { ok = s.done(c); } catch { ok = false; }
-      if (!ok) break;
+      if (!this.holds(s, c)) break;
       this.done.add(s.id);
       newest = s;
       this.app.telemetry.log('coach-step', { mission: this.mission.id, step: s.id });
@@ -81,14 +84,14 @@ export class Coach {
       this.app.saveProgress();
     }
     // Later steps can also be reached directly (e.g. the player fixed it without the diagnostics), but never past a
-    // repair (`must`) that has not been made: steps[i] is known not to be done here.
+    // repair (`must`) that has not been made: steps[i] is known not to be done here. Opening a place is no such step,
+    // unless only the lessons about the controls are left out.
     if (!newest) {
       const i = this.nextIndex();
       for (let k = i + 1; i >= 0 && !this.steps[i].must && k < this.steps.length; k++) {
         const s = this.steps[k];
-        let ok = false;
-        try { ok = s.done(c); } catch { ok = false; }
-        if (ok && !s.basic) {
+        const ok = this.holds(s, c);
+        if (ok && !s.basic && (!s.open || this.steps.slice(i, k).every(x => x.basic))) {
           for (let j = i; j <= k; j++) this.done.add(this.steps[j].id);
           newest = s;
           this.app.telemetry.log('coach-step', { mission: this.mission.id, step: s.id, skipped: k - i });
@@ -113,7 +116,7 @@ export class Coach {
 
   /** Station opened (or a map tab shown). Gently redirects when the player opened a different console. */
   noteOpen(id) {
-    this.opened.add(id);
+    this.place = id;
     if (!this.active) return;
     const s = this.current();
     if (s && s.where && id !== s.where && !id.startsWith('map') && s.where !== 'HOLO') {

@@ -14,6 +14,7 @@ import { cityChord, pitch } from '../../src/game/score.js';
 import { payoff, Scene, Toll } from '../../src/game/payoff.js';
 import { LOBBY, ROOM, VIEWS } from '../../src/world/layout.js';
 import { Governor, STEPS } from '../../src/world/governor.js';
+import { light } from '../../src/world/leds.js';
 import { Engine } from '../../src/engine/engine.js';
 import { buildDistrict } from '../../src/content/district.js';
 import { MISSIONS, buildMissionStart } from '../../src/content/missions.js';
@@ -224,6 +225,19 @@ test('picture: a fast machine keeps every line, a slow one finds its step, and n
   }
 });
 
+test('picture: a machine that is too slow even for the cheapest picture keeps the cheapest', () => {
+  const px = i => STEPS[i].scale ** 2 * (STEPS[i].bloom ? 1.5 : 1);
+  for (const load of [110, 160, 300]) {
+    const g = new Governor();
+    play(g, i => 4 + load * px(i), 240);
+    assert.equal(g.step, STEPS.length - 1, `load ${load}`);
+    assert.ok(!g.fixed, 'and it can still get better');
+  }
+  const capped = new Governor(); // the first cut helps a lot, the next two not at all
+  play(capped, i => [80, 40, 30, 29, 29, 29][i], 120);
+  assert.equal(capped.step, 2, 'what helped is not given back');
+});
+
 test('picture: when a machine gets its time back, the lines come back', () => {
   const g = new Governor();
   play(g, i => 4 + 90 * STEPS[i].scale ** 2, 60); // something else is using the machine
@@ -237,6 +251,29 @@ test('picture: when fewer pixels do not help, the quality comes back', () => {
   play(g, () => 33.4, 60); // a display or a processor capped at 30 frames per second
   assert.equal(g.step, 0);
   assert.equal(g.fixed, true);
+});
+
+test('port lights: a mismatch and a loop show green and amber by turns, also when nothing may flicker', () => {
+  let seed = 1;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const over = (state, calm, steps = 64) => Array.from({ length: steps }, (_, phase) => light(state, phase, rnd(), calm));
+  const shows = (state, calm) => [...new Set(over(state, calm))].sort().join(' ');
+  for (const calm of [false, true]) {
+    assert.equal(shows('up', calm), 'green');
+    assert.equal(shows('blocking', calm), 'amber');
+    assert.equal(shows('stp', calm), 'amber off');
+    assert.equal(shows('err', calm), 'amber off');
+    assert.equal(shows('mismatch', calm), 'amber green');
+    assert.match(shows('storm', calm), /^amber green/);
+    assert.equal(shows('nothing', calm), 'off');
+  }
+  // calm: a light changes at most once a second, and a busy port is as steady as a quiet one
+  for (const state of ['up', 'busy', 'storm', 'mismatch', 'stp', 'err', 'blocking', 'rec']) {
+    const l = over(state, true), changes = l.filter((c, i) => i && c !== l[i - 1]).length;
+    assert.ok(changes <= l.length / 8, `${state}: ${changes} changes in ${l.length / 8} seconds`);
+  }
+  assert.equal(shows('busy', true), 'green');
+  assert.equal(shows('busy', false), 'green off');
 });
 
 test('names: city, network and room are said in one place', () => {

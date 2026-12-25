@@ -114,6 +114,16 @@ const GROUPS = {
       assert.ok(act[1] <= foot[0], 'the menu ends above the footer');
       assert.ok(foot[1] <= 720, 'the footer is on the screen');
     });
+    await check('title: on a small laptop or a tablet held sideways nothing has to be scrolled either', async () => {
+      const wrong = [];
+      for (const [width, height] of [[1024, 640], [1024, 768], [1180, 620], [1366, 650], [900, 700]]) {
+        await p.setViewportSize({ width, height });
+        const hidden = await p.evaluate(() => { const t = document.querySelector('#title'); return t.scrollHeight - t.clientHeight; });
+        if (hidden > 0) wrong.push(`${width}×${height}: ${hidden} px`);
+      }
+      await p.setViewportSize({ width: 1280, height: 720 });
+      assert.deepEqual(wrong, []);
+    });
     await check('nothing asks for sound before the first click, and the first click starts it', async () => {
       assert.deepEqual(u.refused, [], 'what is asked for earlier would all sound at once at the first click');
       await p.mouse.click(4, 4);
@@ -536,7 +546,244 @@ const GROUPS = {
       assert.equal(new Set(names).size, names.length, 'and no two share one');
       await p.keyboard.press('Escape');
     });
+    await check('a choice made with the keyboard keeps its place: settings, ticket setup, hint', async () => {
+      const on = () => p.evaluate(() => { const e = document.activeElement; return `${e.textContent} ${e.getAttribute('aria-pressed') ?? ''}`.trim(); });
+      await app(p, a => a.openSettings());
+      await p.focus('.overlay .seg button:text-is("Low")');
+      await p.keyboard.press('Enter');
+      assert.equal(await on(), 'Low true');
+      assert.equal(await app(p, a => a.settings.quality), 'low');
+      assert.equal(await p.locator('.overlay .seg').first().locator('[aria-pressed=true]').count(), 1);
+      await p.keyboard.press('Escape');
+      await app(p, a => { a.worked = false; a.quitToTitle(); });
+      await app(p, a => { a.hideTitle(); a.openChallengeSetup(); });
+      await p.focus('.overlay .seg button:text-is("Two faults")');
+      await p.keyboard.press('Enter');
+      assert.equal(await on(), 'Two faults true');
+      await p.click('.overlay >> text=Back');
+      await app(p, a => a.replayMission(4));
+      await p.click('text=Start incident');
+      await app(p, () => window.__SZ__.open('EDGE-RTR'));
+      await p.focus('.wside .hintbtn');
+      await p.keyboard.press('Enter');
+      const hint = await p.evaluate(() => { const e = document.activeElement; return [e.className, document.getElementById(e.getAttribute('aria-describedby'))?.textContent.slice(0, 3)]; });
+      assert.deepEqual(hint, ['btn small hintbtn', '1. ']);
+      await p.keyboard.press('Escape');
+    });
     return u.errors;
+  },
+
+  /** What stands in the room can be reached, aimed at and used. The picture is not drawn, but the aim is computed as always. */
+  async room(check) {
+    const u = await player(undefined, { reducedMotion: 'reduce' });
+    const p = await u.tab();
+    await p.evaluate(() => {
+      const a = window.__SZ__.app, w = a.world;
+      a.settings.unlockAll = true;
+      window.aim = () => { w.controls.update(0); w.camera.updateMatrixWorld(); const k = w.pick(); return !k ? 'nothing' : k.cable ? 'a cable' : k.station; };
+      window.begin = i => { a.replayMission(i); document.querySelectorAll('.overlay').forEach(o => o.remove()); w.controls.enabled = true; w.sync(a.eng, a.view()); };
+    });
+    await check('quick travel ends in front of the chosen device, in every incident', async () => {
+      const r = await p.evaluate(() => {
+        const wrong = [];
+        let n = 0;
+        for (let i = 0; i < 12; i++) {
+          window.begin(i);
+          const a = window.__SZ__.app;
+          a.openMap();
+          a.mapWin.show('travel');
+          const ids = [...document.querySelectorAll('.mtile:not(:disabled) .t')].map(e => e.textContent);
+          a.closeOverlay();
+          for (const id of ['DISPATCH-01', 'EDGE-RTR', 'ACCESS-SW', 'PATCH', 'CORE-SRV', 'CLINIC-APP', 'CCTV-NVR', 'HOLO', 'WALL', 'GUEST-KIOSK', 'ROGUE-AP', 'DIST-SW-B', 'NURSE-STATION', 'VOIP-PHONE', 'STAFF-LAPTOP', 'CCTV']) {
+            if (id === 'ROGUE-AP' && !a.world.rogue.visible) continue;
+            window.__SZ__.travel(id);
+            n++;
+            if (window.aim() !== id) wrong.push(`incident ${i + 1}, ${id}: ${window.aim()}`);
+          }
+          if (ids.length < 10) wrong.push(`incident ${i + 1}: only ${ids.length} places offered`);
+        }
+        return { wrong, n };
+      });
+      assert.deepEqual(r.wrong, []);
+      assert.ok(r.n > 180, `${r.n} places`);
+    });
+    await check('servers above each other: the plate in the aim is the one that opens, from close and from afar', async () => {
+      const got = await p.evaluate(() => {
+        window.begin(9);
+        const c = window.__SZ__.app.world.controls, out = [];
+        for (const x of [-6.6, -6.05]) for (const [id, y] of [['CORE-SRV', 1.6], ['CLINIC-APP', 1.42], ['CLINIC-OLD', 1.26], ['CCTV-NVR', 1.06]]) {
+          c.teleport(x, -3.6, Math.PI / 2, 0);
+          c.teleport(x, -3.6, Math.PI / 2, Math.atan2(y - c.height, x + 7.69));
+          out.push([`${id} from ${x}`, window.aim()]);
+        }
+        return out;
+      });
+      for (const [want, is] of got) assert.equal(is, want.split(' ')[0], want);
+    });
+    await check('the old server: the prompt says what it is and offers nothing', async () => {
+      await p.evaluate(() => { window.begin(2); const c = window.__SZ__.app.world.controls; c.teleport(-6.6, -3.6, Math.PI / 2, Math.atan2(1.26 - c.height, 1.09)); window.aim(); });
+      await p.waitForFunction(() => /CLINIC-OLD/.test(document.querySelector('#prompt.on b')?.textContent));
+      assert.deepEqual(await p.evaluate(() => [document.querySelector('#prompt small').textContent.slice(0, 14), document.querySelector('#prompt .act').textContent]), ['Decommissioned', '']);
+      await p.keyboard.press('e');
+      await p.waitForSelector('#radio.on :text("Decommissioned")');
+      assert.equal(await p.locator('#ui > .overlay').count(), 0);
+    });
+    await check('incident 10: the unknown device can be travelled to, aimed at and unplugged, wherever the visitor has put it', async () => {
+      for (const jack of ['Gi0/9', 'Gi0/10']) {
+        await p.evaluate(j => {
+          window.begin(9);
+          const a = window.__SZ__.app, s = a.eng.s;
+          if (j === 'Gi0/10') { s.links.rogue2 = { ...s.links.rogue, id: 'rogue2', a: { ...s.links.rogue.a, port: j } }; delete s.links.rogue; a.eng.mutated('test: moved to the other jack'); a.world.sync(a.eng, a.view()); }
+        }, jack);
+        await p.keyboard.press('m');
+        await p.click('.tab:has-text("Quick travel")');
+        await p.click('.mtile:has-text("UNKNOWN DEVICE")');
+        await p.evaluate(() => { window.aim(); });
+        await p.waitForFunction(() => { window.aim(); return /UNKNOWN DEVICE/.test(document.querySelector('#prompt.on b')?.textContent); });
+        assert.equal(await p.evaluate(() => window.__SZ__.app.world.controls.pos.z > 6.5), jack === 'Gi0/10', 'in front of that jack');
+        assert.match(await p.textContent('#prompt .act'), /PRESS E/);
+        await p.keyboard.press('e');
+        await p.click('.overlay >> text=Unplug it');
+        assert.ok(await app(p, a => !a.eng.s.links.rogue && !a.eng.s.links.rogue2 && a.world.controls.enabled), jack);
+      }
+    });
+    return u.errors;
+  },
+
+  /** The map window while it is open, and what every incident starts with. */
+  async map(check) {
+    const u = await player(undefined, { reducedMotion: 'reduce' });
+    const p = await u.tab();
+    const start = async i => { await app(p, (a, i) => { a.settings.unlockAll = true; a.replayMission(i); }, i); await p.click('text=Start incident'); };
+    const side = () => p.evaluate(() => document.querySelector('.wside').innerText.replace(/\s+/g, ' ').trim());
+    await start(11);
+    await check('map: services and drawing follow the network while the window is open', async () => {
+      await p.keyboard.press('m');
+      await p.click('.tab:has-text("Services")');
+      const branch = () => p.evaluate(() => [...document.querySelectorAll('.wmain tbody tr')].filter(r => /ranch/.test(r.textContent)).map(r => r.children[2].textContent));
+      assert.deepEqual(await branch(), ['DOWN', 'DOWN']);
+      await app(p, a => { a.mission().reference(a.eng); });
+      await p.waitForFunction(() => [...document.querySelectorAll('.wmain tbody tr')].filter(r => /ranch/.test(r.textContent)).every(r => r.children[2].textContent === 'OK'));
+      await p.click('.tab:has-text("Topology")');
+      assert.equal(await p.locator('.map-svg .edge.down').count(), 0);
+      await p.focus('[data-dev="ACCESS-SW"]');
+      await p.keyboard.press('Enter');
+      await app(p, () => { for (const l of ['enable', 'configure terminal', 'interface gi0/1', 'shutdown']) window.__SZ__.run('ACCESS-SW', l); });
+      await p.waitForSelector('.map-svg .edge.down', { state: 'attached' });
+      assert.equal(await p.evaluate(() => document.activeElement.dataset.dev), 'ACCESS-SW', 'the chosen device keeps the focus');
+      assert.match(await side(), /^SWITCH ACCESS-SW .*GO TO THIS DEVICE$/i);
+    });
+    await check('map: as long as nothing changes, nothing is drawn anew', async () => {
+      await p.evaluate(() => { document.querySelector('[data-dev="EDGE-RTR"]').mark = 1; });
+      await p.waitForTimeout(1300);
+      assert.ok(await p.evaluate(() => document.querySelector('[data-dev="EDGE-RTR"]').mark === 1), 'a press on a device can never fall between two drawings');
+      await p.click('.tab:has-text("IPAM")');
+      await p.evaluate(() => { document.querySelector('.wmain .scroll').scrollTop = 90; });
+      await p.waitForTimeout(1100);
+      assert.equal(await p.evaluate(() => document.querySelector('.wmain .scroll').scrollTop), 90);
+      await p.keyboard.press('Escape');
+    });
+    await check('every incident starts at normal speed, with nothing chosen on the map', async () => {
+      await p.keyboard.press('t');
+      assert.equal(await app(p, a => a.warp), true);
+      await p.keyboard.press('m');
+      await p.click('[data-dev="NURSE-STATION"]');
+      assert.match(await side(), /NURSE-STATION/);
+      await p.keyboard.press('Escape');
+      await app(p, a => { a.worked = false; a.quitToTitle(); });
+      await start(0);
+      assert.equal(await app(p, a => a.warp), false);
+      await p.keyboard.press('m');
+      assert.match(await side(), /^SELECT A DEVICE/);
+      // the next incident of a shift does not go through the title
+      await p.keyboard.press('Escape');
+      const next = await app(p, async a => { a.worked = false; await a.quitToTitle(); await a.newCampaign(); document.querySelectorAll('.overlay').forEach(o => o.remove()); a.toggleWarp(); a.mapWin.sel = 'ACCESS-SW'; a.beginMission(1); return [a.warp, a.mapWin.sel]; });
+      assert.deepEqual(next, [false, null]);
+      await p.click('text=Start incident');
+    });
+    await check('map: nobody is sent behind the locked door', async () => {
+      await p.keyboard.press('m');
+      assert.equal(await app(p, a => a.world.doorUnlocked), false);
+      await p.evaluate(() => { const w = window.__SZ__.app.mapWin; w.sel = 'DIST-SW-B'; w.refresh(); });
+      assert.match(await side(), /DIST-SW-B.*door there is still locked\.$/);
+      assert.equal(await p.locator('.wside >> text=Go to this device').count(), 0);
+      await p.keyboard.press('Escape');
+    });
+    await check('nobody walks while the work order is read, and a key held when a window opens is let go', async () => {
+      await app(p, a => { a.worked = false; a.quitToTitle(); });
+      await app(p, a => a.replayMission(0));
+      assert.equal(await app(p, a => a.world.controls.enabled), false);
+      await p.click('text=Start incident');
+      assert.equal(await app(p, a => a.world.controls.enabled), true);
+      await p.keyboard.down('w');
+      await p.keyboard.press('m');
+      await p.waitForSelector('.map-svg svg');
+      await p.keyboard.press('Escape');
+      assert.equal(await app(p, a => !!a.world.controls.keys.KeyW), false);
+      await p.keyboard.up('w');
+    });
+    await check('packet capture: a refused renewal is not called a broadcast', async () => {
+      await app(p, a => { a.worked = false; a.quitToTitle(); });
+      await app(p, a => { a.hideTitle(); a.startChallenge({ seed: 6, faults: 1 }); }); // the DHCP service is stopped
+      await p.click('text=Take the ticket');
+      await app(p, () => window.__SZ__.open('DISPATCH-01'));
+      await typed(p, '.cmdline input', 'ipconfig /renew');
+      await p.click('.tab:has-text("Packet capture")');
+      const said = await p.textContent('.capture');
+      assert.match(said, /The request went straight to 10\.[\d.]+, the server that gave out the lease\. That machine is up, but it refused the request\./);
+      assert.match(said, /Port unreachable/);
+      await p.keyboard.press('Escape');
+    });
+    return u.errors;
+  },
+
+  /** Order, message and prompt share a small room: no step of the coached incidents may put one over another. */
+  async cards(check) {
+    for (const [w, h, touch] of [[1366, 650], [1024, 640], [390, 844, 1], [375, 667, 1], [844, 390, 1]]) {
+      await check(`${w}×${h}${touch ? ' (touch)' : ''}: order, message and prompt lie side by side in every step of the coached incidents`, async () => {
+        const u = await player({ width: w, height: h }, touch ? { isMobile: true, hasTouch: true } : {});
+        const p = await u.tab();
+        const r = await p.evaluate(async () => {
+          const z = window.__SZ__, a = z.app, $ = s => document.querySelector(s);
+          a.settings.unlockAll = true;
+          a.progress.coachBasics = false;
+          a.tick = () => {};
+          document.head.append(Object.assign(document.createElement('style'), { textContent: '*{transition:none!important;animation:none!important}' }));
+          const box = e => { const r = e?.getBoundingClientRect(); return r?.width && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
+          const wrong = [];
+          let looked = 0, cut = 0;
+          for (const i of [0, 3, 10, 11]) {
+            a.replayMission(i);
+            document.querySelectorAll('.overlay').forEach(o => o.remove());
+            const c = a.coach;
+            for (const [k, step] of c.steps.entries()) {
+              c.done = new Set(c.steps.slice(0, k).map(s => s.id));
+              a.hud.coachKey = null;
+              a.hud.setCoach(c);
+              for (const say of [false, true]) {
+                a.hud.radio.classList.remove('on');
+                if (say) { const l = c.steps[k - 1]?.learned; a.hud.say((typeof l === 'function' ? l(c.ctx()) : l) || a.mission().radioStart, 'COACH', 60000); }
+                a.hud.setPrompt({ type: 'console', label: 'NURSE-STATION', sub: 'Clinic workstation in Sector B, Windows 11' }, null);
+                a.hud.setLookHint(!a.touch);
+                await new Promise(r => requestAnimationFrame(() => setTimeout(r))); // the slip learns its size with the next picture
+                looked++;
+                const parts = Object.entries({ order: $('#hud .mission'), message: say ? $('#radio') : null, prompt: $('#prompt.on'), hint: $('#lookhint:not(.hidden)'), keys: $('.hint-bar'), tools: $('.toolbar'), stick: $('#touch .stick'), use: $('#touch .use') }).map(([n, e]) => [n, box(e)]).filter(x => x[1]);
+                for (const [n, r] of parts) if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) wrong.push(`${step.id}: ${n} is off the screen`);
+                for (let x = 0; x < parts.length; x++) for (let y = x + 1; y < parts.length; y++) { const [m, q] = [parts[x][1], parts[y][1]]; if (Math.min(m.right, q.right) - Math.max(m.left, q.left) > 2 && Math.min(m.bottom, q.bottom) - Math.max(m.top, q.top) > 2) wrong.push(`incident ${i + 1}, ${step.id}${say ? ', message on' : ''}: ${parts[x][0]} over ${parts[y][0]}`); }
+                if (!say) { const slip = $('#hud .coach'), last = [...slip.querySelectorAll('.how,.cmd')].at(-1); if (last.getBoundingClientRect().bottom > slip.getBoundingClientRect().bottom + 1) { cut++; if (!slip.classList.contains('more')) wrong.push(`${step.id}: the instruction is cut off and nothing says so`); } }
+              }
+            }
+          }
+          return { wrong: [...new Set(wrong)], looked, cut };
+        });
+        await u.ctx.close();
+        assert.deepEqual(r.wrong, []);
+        assert.ok(r.looked > 60, `${r.looked} situations looked at`);
+        assert.equal(touch ? r.cut < r.looked / 12 : r.cut === 0, true, `${r.cut} of ${r.looked / 2} instructions need scrolling`);
+        assert.deepEqual(u.errors.filter(e => !/GPU stall|swiftshader|GL Driver|AudioContext/i.test(e)), []);
+      });
+    }
+    return [];
   },
 
   async contrast(check) {
@@ -637,6 +884,53 @@ const GROUPS = {
       await u.ready(p);
       assert.equal(await app(p, a => a.calm), false);
     });
+    await check('reduced motion in the room: a still view stays still, the player\'s own packet is a lit path with a mark where it was lost', async () => {
+      const look = async motion => {
+        const v = await player({ width: 480, height: 300 }, { reducedMotion: motion });
+        const q = await v.tab();
+        const r = await q.evaluate(async () => {
+          const z = window.__SZ__, a = z.app, w = a.world, draw = (dt, o) => Object.getPrototypeOf(w).frame.call(w, dt, o);
+          a.settings.unlockAll = true;
+          a.tick = () => {};
+          a.replayMission(8); // a duplex mismatch between EDGE-RTR and ACCESS-SW
+          document.querySelectorAll('.overlay').forEach(o => o.remove());
+          w.settle();
+          const canvas = w.ctx.renderer.domElement, k = Object.assign(document.createElement('canvas'), { width: 240, height: 150 }), g = k.getContext('2d', { willReadFrequently: true });
+          const grab = () => { g.drawImage(canvas, 0, 0, 240, 150); return g.getImageData(0, 0, 240, 150).data; };
+          const moved = {};
+          for (const [name, at] of [['window', [0, -4.5, 0, 0.02]], ['table', [0, 5.2, 0, -0.35]]]) {
+            z.cam(...at);
+            for (let i = 0; i < 40; i++) draw(0.1, { draw: false });
+            draw(0.05);
+            const before = grab();
+            for (let i = 0; i < 5; i++) draw(0.1, { draw: false });
+            draw(0.05);
+            const after = grab();
+            let n = 0;
+            for (let i = 0; i < before.length; i += 4) if (Math.abs(before[i] - after[i]) + Math.abs(before[i + 1] - after[i + 1]) + Math.abs(before[i + 2] - after[i + 2]) > 6) n++;
+            moved[name] = Math.round(100 * n / (before.length / 4));
+          }
+          const colours = {}, set = w.leds.set;
+          w.leds.set = function (key, c) { (colours[w.ledState.get(key)] ||= {})[key] ||= new Set(); colours[w.ledState.get(key)][key].add(c.getHexString()); return set.call(this, key, c); };
+          for (let i = 0; i < 20; i++) draw(0.125);
+          w.leds.set = set;
+          const lights = Object.fromEntries(['up', 'mismatch'].map(s => [s, [...new Set(Object.values(colours[s]).map(c => c.size))]]));
+          w.packets.items = [];
+          z.run('GUEST-KIOSK', 'ping 10.42.10.10');
+          const shown = [];
+          for (let i = 0; i < 24; i++) { draw(0.2); const now = w.packets.items.map(x => (x.kind === 'path' ? (x.at.length > 20 ? 'path' : 'mark') : x.kind)).join(); if (now !== shown.at(-1)) shown.push(now); }
+          return { moved, lights, shown };
+        });
+        await v.ctx.close();
+        return r;
+      };
+      const [calm, full] = [await look('reduce'), await look('no-preference')];
+      assert.deepEqual(calm.moved, { window: 0, table: 0 }, 'per cent of the picture that changes within half a second');
+      assert.ok(full.moved.window > 3 && full.moved.table > 3, `the measure sees motion where there is some: ${JSON.stringify(full.moved)}`);
+      assert.deepEqual(calm.lights, { up: [1], mismatch: [2] }, 'a mismatch still shows two colours, a healthy port one');
+      assert.deepEqual(calm.shown, ['path', 'mark', '']);
+      assert.ok(full.shown[0].includes('travel'));
+    });
     return u.errors;
   },
 
@@ -683,6 +977,40 @@ const GROUPS = {
       await p.focus('.bn-term input');
       await p.keyboard.press('Shift+Tab');
       assert.ok(!await p.evaluate(() => document.activeElement.matches('.bn-term input')));
+    });
+    await check('lesson: the diagram, redrawn every second, loses neither a click nor the focus', async () => {
+      const box = await p.locator('.bn-svg [data-dev="PC-B"] rect').boundingBox();
+      await p.mouse.move(box.x + box.width / 2, box.y + 8);
+      await p.mouse.down();
+      await app(p, a => a.bench.renderDiagram()); // the clock strikes while the button is down
+      await p.mouse.up();
+      assert.equal(await app(p, a => a.bench.dev), 'PC-B');
+      await p.focus('.bn-svg [data-dev="PC-A"]');
+      await app(p, a => a.bench.renderDiagram());
+      assert.equal(await p.evaluate(() => document.activeElement.dataset.dev), 'PC-A');
+      await p.keyboard.press('Enter');
+      assert.equal(await app(p, a => a.bench.dev), 'PC-A');
+    });
+    await check('lesson: the frame buttons say what they do and keep the focus', async () => {
+      await typed(p, '.bn-term input', 'ping -c 1 10.20.30.126');
+      const play = p.locator('.bn-fbtns button').nth(1);
+      const at = () => app(p, a => a.bench.frameIdx);
+      assert.equal(await play.textContent(), 'Pause');
+      // a broadcast: one dot goes to the switch, then one to each receiver. None of them waits in a corner of the picture
+      const strays = await p.evaluate(async () => { const out = []; for (let i = 0; i < 12; i++) { for (const c of document.querySelectorAll('.bn-pkt')) if (getComputedStyle(c).display !== 'none' && +c.getAttribute('cx') < 0) out.push(c.getAttribute('cx')); await new Promise(r => setTimeout(r, 60)); } return out; });
+      assert.deepEqual(strays, []);
+      await play.click();
+      assert.equal(await play.textContent(), 'Play');
+      await p.selectOption('.bn-fbtns select', { index: 2 });
+      await p.click('.bn-fbtns button:text-is("Replay")');
+      await p.waitForFunction(() => window.__SZ__.app.bench.playing === false, null, { timeout: 40000 });
+      assert.equal(await play.textContent(), 'Play', 'after the last frame');
+      await p.locator('.bn-frow').first().click();
+      await p.focus('.bn-fbtns button[aria-label="Next frame"]');
+      for (const k of [1, 2, 3]) {
+        await p.keyboard.press('Enter');
+        assert.deepEqual([await at(), await p.evaluate(() => document.activeElement.getAttribute('aria-label')), await p.locator('.bn-frow.cur .bn-fdetail').count(), await p.locator('.bn-fdetail').count()], [k, 'Next frame', 1, 1]);
+      }
     });
     await check('lesson: "show me" and the time spent survive a reload', async () => {
       await p.click('text=I\'m stuck: show me');

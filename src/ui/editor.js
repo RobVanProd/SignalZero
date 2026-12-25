@@ -2,6 +2,9 @@
 // confirms), Ctrl+S writes at once, and Ctrl+X asks what to do with unsaved changes: Y, N or Ctrl+C.
 import { h, clear, overlay, focusSoon } from './dom.js';
 
+/** As nano counts: an empty last line, behind the final line break, is none. */
+export const countLines = text => { const n = text.split('\n').length - (/(^|\n)$/.test(text) ? 1 : 0); return `${n} line${n === 1 ? '' : 's'}`; };
+
 export function openEditor(app, { dev, path, text, isNew }, onDone) {
   let dirty = false;
   let asking = null; // the question on the message line: { keys: { y: fn, n: fn, c: fn, Enter: fn } }
@@ -9,7 +12,7 @@ export function openEditor(app, { dev, path, text, isNew }, onDone) {
   ta.value = text;
   const gutter = h('div', { class: 'ed-gutter', 'aria-hidden': 'true' });
   const status = h('span', {}, isNew ? '[ New File ]' : '');
-  const msg = h('div', { class: 'ed-msg', role: 'status' }, isNew ? '[ New File ]' : `[ Read ${text.split('\n').length} lines ]`);
+  const msg = h('div', { class: 'ed-msg', role: 'status' }, isNew ? '[ New File ]' : `[ Read ${countLines(text)} ]`);
   const top = h('div', { class: 'ed-top' }, h('span', {}, 'GNU nano 7.2'), h('span', {}, path), status);
   const lines = () => { gutter.textContent = ta.value.split('\n').map((_, i) => String(i + 1)).join('\n'); };
   lines();
@@ -30,7 +33,7 @@ export function openEditor(app, { dev, path, text, isNew }, onDone) {
     app.saveFile(dev, path, ta.value);
     dirty = false;
     status.textContent = '';
-    msg.textContent = `[ Wrote ${ta.value.split('\n').length} lines ]`;
+    msg.textContent = `[ Wrote ${countLines(ta.value)} ]`;
   };
   const writeOut = (then = null) => question(`File Name to Write: ${path}`, [['enter', 'Enter', 'Write this file', () => { answer(); save(); then?.(); }], ['c', '^C', 'Cancel', cancelled]]);
   const exit = () => {

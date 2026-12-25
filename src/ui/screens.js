@@ -1,7 +1,7 @@
 // Menus and cards: title, work order, incident report, record of practice, archive, Night Shift, field guide,
 // settings, about, pause, and the in-world dialogs (phone, CCTV, rogue device).
 // Forms (sheet) carry what people wrote; panels (glass) are the game's own controls and what devices say.
-import { h, clear, overlay, ask, fmtDuration } from './dom.js';
+import { h, clear, overlay, ask, fmtDuration, segments } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, stamp, skyline, lightMark, paperMark, formName } from './forms.js';
 import { cityLine } from '../exam/skyline.js';
@@ -162,9 +162,7 @@ export function missionSelect(app) {
 export function challengeSetup(app) {
   const focus = recommend(app.progress).filter(r => r.coverage === 'core').slice(0, 3).map(r => r.id);
   let faults = 1;
-  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Difficulty' });
-  const draw = () => { clear(seg); for (const [n, label] of [[1, 'One fault'], [2, 'Two faults']]) seg.append(h('button', { class: faults === n ? 'on' : '', 'aria-pressed': String(faults === n), onclick: () => { faults = n; draw(); } }, label)); };
-  draw();
+  const seg = segments([[1, 'One fault'], [2, 'Two faults']], faults, n => { faults = n; }, { 'aria-label': 'Difficulty' });
   const back = () => { ov.remove(); app.goHome(); };
   const card = sheet({ form: 'request', eyebrow: 'Night Shift challenge', title: 'Unseen faults, new addressing' }, [
     h('p', {}, 'A fully working district with a different addressing plan and VLAN numbers. Something breaks. You get a trouble ticket with user symptoms only. No trainer notes, no step hints, and the packet capture shows where traffic stopped but not why.'),
@@ -246,8 +244,8 @@ export function guide(app) {
         ['Editor (nano)', 'Opens from a Linux console ("nano FILE"). Ctrl+O then Enter saves (Ctrl+S saves at once), Ctrl+X exits; the buttons at the bottom do the same.']].map(([q, a]) => h('tr', {}, h('td', {}, h('b', {}, q)), h('td', {}, a))))),
     h('h4', {}, 'Reading the room'),
     h('ul', { class: 'clean' },
-      h('li', {}, 'Only live signal glows. Port LEDs: green = link up · flickering green = traffic · steady amber = spanning tree blocking · blinking amber = spanning tree still starting, or err-disabled · green/amber flicker = duplex mismatch or a loop · dark = no link.'),
-      h('li', {}, 'Packets you send (ping, curl, tracert) fly along the real path. Red sparks mark where a packet was dropped. The PACKET CAPTURE tab of a console lists every hop and the reason.'),
+      h('li', {}, 'Only live signal glows. Port LEDs: green = link up · flickering green = traffic · steady amber = spanning tree blocking · blinking amber = spanning tree still starting, or err-disabled · green and amber by turns = duplex mismatch or a loop · dark = no link.'),
+      h('li', {}, `Packets you send (ping, tracert, nslookup, curl) ${app.calm ? 'light up' : 'fly along'} the real path. ${app.calm ? 'A red mark shows' : 'Red sparks mark'} where a packet was dropped. The PACKET CAPTURE tab of a console lists every hop of the last one and where it ended.`),
       h('li', {}, 'Seven city districts stand outside the window. Each one lights up only when the services it depends on work, and wavers when they are degraded. The skyline strip at the top right shows the same seven.'),
       h('li', {}, 'The room runs on the network too: its ceiling lights need the link between EDGE-RTR and ACCESS-SW. In the dark, follow the lamps that are still on.')),
     h('h4', {}, 'How an incident is won'),
@@ -279,12 +277,7 @@ export function settingsCard(app) {
   const minutes = shiftMinutes(app.telemetry.data); // the clock of the playtest: whoever leads one reads it here
   let n = 0;
   const row = (label, control) => { const id = `set-${++n}`; control.setAttribute('aria-labelledby', id); return [h('span', { class: 'lab', id }, label), control]; };
-  const seg = (key, options, reload = false) => {
-    const wrap = h('div', { class: 'seg', role: 'group' });
-    const draw = () => { clear(wrap); for (const [v, label] of options) wrap.append(h('button', { class: s[key] === v ? 'on' : '', 'aria-pressed': String(s[key] === v), onclick: () => { s[key] = v; app.saveSettings(); draw(); if (reload) note.textContent = 'Picture and motion changes apply after reloading the page.'; } }, label)); };
-    draw();
-    return wrap;
-  };
+  const seg = (key, options, reload = false) => segments(options, s[key], v => { s[key] = v; app.saveSettings(); if (reload) note.textContent = 'Picture and motion changes apply after reloading the page.'; });
   const range = (key, min, max, step) => { const r = h('input', { type: 'range', min, max, step, value: s[key] }); r.addEventListener('input', () => { s[key] = Number(r.value); app.saveSettings(); }); return r; };
   const card = h('div', { class: 'card glass' },
     h('div', { class: 'hd' }, h('h2', {}, 'Settings')),

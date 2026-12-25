@@ -11,8 +11,9 @@ import { Holo } from './holo.js';
 import { City } from './city.js';
 import { Controls } from './controls.js';
 import { Governor } from './governor.js';
+import { light } from './leds.js';
 import { drawTerminal, drawDashboard, drawSkyline, drawNumber, drawLog, drawCctv, drawKiosk, drawPhone, SCR } from './screens.js';
-import { PLACES, STATIONS, RACK, RACK_DEVICES, ROOM, DOOR_B, SECTOR_B, CORRIDOR, VIEWS } from './layout.js';
+import { PLACES, STATIONS, RACK, RACK_DEVICES, ROOM, DOOR_B, SECTOR_B, CORRIDOR, VIEWS, LOBBY_JACKS } from './layout.js';
 import { districtStates, roomPower, ROOM_LEVEL } from '../brand/halden.js';
 import { PATCH_PANEL } from '../content/district.js';
 import { stpRecord, carries } from '../engine/switching.js';
@@ -79,6 +80,8 @@ export class World {
     const lobby = buildLobby(root, M, B, signs, leds, hits, this.anchors);
     this.kioskScreen = lobby.kioskScreen;
     this.rogue = lobby.rogue;
+    this.rogueHit = lobby.rogueHit;
+    hits.push(this.rogueHit);
     this.sb = buildSectorB(room.east, M, E, facesE, signsE, leds, hits, this.anchors);
     buildDemarc(M, B, signs, this.anchors);
     B.build(root);
@@ -92,9 +95,9 @@ export class World {
     signsE.build(room.east, signMat);
     leds.build(root);
 
-    this.city = new City(this.scene, this.q);
+    this.city = new City(this.scene, this.q, calm);
     this.cables = new Cables(this.scene, this.anchors, this.patchPorts);
-    this.packets = new Packets(this.scene, this.q.particles);
+    this.packets = new Packets(this.scene, this.q.particles, calm);
     this.holo = new Holo(this.scene);
     this.lights();
     this.dust();
@@ -238,8 +241,7 @@ export class World {
     this.doorBlock.active = !this.doorUnlocked;
     this.room.doorLamp.material.emissive.setHex(this.doorUnlocked ? INK.phosphor : INK.fault);
     this.rogue.visible = !!st.devices['ROGUE-AP'] && (!!st.links.rogue || !!st.links.rogue2);
-    if (st.links.rogue2) this.rogue.position.set(11.35, 0.5, 7.2);
-    else this.rogue.position.set(11.35, 0.5, 6.0);
+    for (const o of [this.rogue, this.rogueHit]) o.position.z = LOBBY_JACKS[st.links.rogue2 ? 'Gi0/10' : 'Gi0/9'][2]; // its visitor may move it
     // LEDs
     this.stormLinks = new Set();
     for (const [, set] of eng.storms()) for (const id of set) this.stormLinks.add(id);
@@ -420,22 +422,22 @@ export class World {
     this.M.powerLobby.emissiveIntensity = 0.02 + 0.6 * this.power.lobby * brown;
     this.M.powerEast.emissiveIntensity = 0.02 + 0.6 * this.power.east;
     // door to Sector B; behind it, everything is skipped until it opens
-    this.doorOpen = ease(this.doorOpen, this.doorUnlocked ? 1 : 0, dt * 1.8);
+    this.doorOpen = this.calm ? Number(this.doorUnlocked) : ease(this.doorOpen, this.doorUnlocked ? 1 : 0, dt * 1.8);
     this.room.door.position.z = (DOOR_B.z0 + DOOR_B.z1) / 2 - this.doorOpen * 1.55;
     this.room.east.visible = this.doorOpen > 0.01 || this.controls.pos.x > ROOM.x1;
     this.placeLamps(this.controls.pos.x > ROOM.x1 + 2 ? 'east' : 'noc');
     this.blink(t);
     this.traffic(dt, t);
     this.packets.update(dt);
-    this.holo.frame(dt);
-    if (!this.calm) { this.rainMat.uniforms.t.value = t; this.dustMat.uniforms.t.value = t; }
-    // beacon: only a switching loop starts it (half a turn per second, one flash per turn)
+    if (!this.calm) { this.holo.frame(dt); this.rainMat.uniforms.t.value = t; this.dustMat.uniforms.t.value = t; }
+    // beacon: only a switching loop starts it (half a turn per second, one flash per turn; with reduced motion it just shines)
+    const turn = this.calm ? 0 : t * 2.2;
     this.beacon = ease(this.beacon, this.stormLinks.size ? 1 : 0, dt * 2);
     this.lamps.beacon.intensity = this.beacon * 70;
-    this.lamps.beacon.target.position.set(ROOM.x0 + 0.35 + Math.cos(t * 2.2) * 5, 0, 0.8 + Math.sin(t * 2.2) * 5);
-    this.beaconBulb.material.color.setRGB(0.05 + this.beacon * (1.4 + Math.cos(t * 2.2)), 0.012, 0.02);
+    this.lamps.beacon.target.position.set(ROOM.x0 + 0.35 + Math.cos(turn) * 5, 0, 0.8 + Math.sin(turn) * 5);
+    this.beaconBulb.material.color.setRGB(0.05 + this.beacon * (1.4 + Math.cos(turn)), 0.012, 0.02);
     this.disorder = ease(this.disorder, this.stormLinks.size ? 1 : this.alarmTarget ? 0.45 : 0, dt * 1.5);
-    render(this.ctx, this.scene, this.camera, t, this.disorder);
+    render(this.ctx, this.scene, this.camera, this.calm ? 0 : t, this.disorder);
   }
 
   /** Title view: at the window, looking over the river to the clinic, drifting slowly. */
@@ -461,31 +463,13 @@ export class World {
     const phase = Math.floor(t * 8);
     if (phase === this.lastLedPhase) return;
     this.lastLedPhase = phase;
-    for (const [key, s] of this.ledState) {
-      let c = C.off;
-      const r = this.calm ? 1 : Math.random();
-      switch (s) {
-        case 'up': c = C.green; break;
-        case 'sys': c = C.sys; break;
-        case 'busy': c = r > 0.35 ? C.green : C.off; break;
-        case 'storm': c = r > 0.5 ? C.green : r > 0.25 ? C.amber : C.off; break;
-        case 'blocking': c = C.amber; break;
-        case 'stp': c = phase % 4 < 2 ? C.amber : C.off; break;
-        case 'err': c = phase % 4 < 2 ? C.amber : C.off; break;
-        case 'mismatch': c = r > 0.3 ? C.green : C.amber; break;
-        case 'amberSolid': c = C.amber; break;
-        case 'power': case 'apblue': c = C.blue; break;
-        case 'rec': c = phase % 8 < 6 ? C.red : C.off; break;
-        default: c = C.off;
-      }
-      this.leds.set(key, c);
-    }
+    for (const [key, s] of this.ledState) this.leds.set(key, C[light(s, phase, Math.random(), this.calm)]);
     this.leds.commit();
   }
 
   /** Packets on the wires: one traveller per monitored service, at the pace and in the colour of its health. */
   traffic(dt, t) {
-    if (!this.eng) return;
+    if (!this.eng || this.calm) return;
     const st = this.eng.s;
     for (const f of st.flows) {
       const fs = st.flowState[f.id];
@@ -499,7 +483,7 @@ export class World {
       this.packets.spawn(segs, { color, speed: 5.5, size: 0.045, trail: 3, then: fs.ok ? null : () => this.burstAtEnd(segs) });
     }
     if (!this.stormLinks.size) return;
-    if (!this.calm) this.cables.pulse(t);
+    this.cables.pulse(t);
     if (Math.random() < dt * 40) {
       const ids = [...this.stormLinks];
       const l = this.cables.links.get(ids[Math.floor(Math.random() * ids.length)]);
@@ -513,6 +497,12 @@ export class World {
     this.raycaster.far = 2.8;
     const visibleHits = this.hits.filter(h => h.userData.station !== 'ROGUE-AP' || this.rogue.visible);
     const hit = this.raycaster.intersectObjects(visibleHits, false)[0];
+    // In the racks the boxes stand out from the devices, or every cord would hide the device it is plugged into. Seen from
+    // above, the look enters one box and ends on the device below it: that one is meant.
+    if (hit?.object.userData.front) {
+      const at = this.raycaster.ray.at((hit.object.userData.front - this.raycaster.ray.origin.x) / this.raycaster.ray.direction.x, new THREE.Vector3());
+      hit.object = visibleHits.find(h => h.userData.front && Math.abs(h.position.z - at.z) < 0.3 && Math.abs(h.position.y - at.y) <= h.geometry.parameters.height / 2) || hit.object;
+    }
     // Cables are aimable through invisible fat proxies. A cable in front of a station wins; behind the patch
     // panel's box, a patch-panel cable also wins (both open the patch panel), but a device console keeps priority.
     this.raycaster.far = 3.4;
@@ -531,9 +521,27 @@ export class World {
       if (d > 2.2) continue;
       const dot = (dx * fwd.x + dz * fwd.y) / Math.max(d, 0.01);
       if (dot < 0.55) continue;
-      if (!best || d < best.d) best = { station: h.userData.station, object: h, d };
+      const off = Math.abs(h.position.y - this.camera.position.y - Math.tan(this.controls.pitch) * d); // in a rack: the one nearest to the aim
+      if (!best || d < best.d - 0.05 || (d < best.d + 0.05 && off < best.off)) best = { station: h.userData.station, object: h, d, off };
     }
     return best;
+  }
+
+  /**
+   * Where quick travel puts the player: x, z, yaw, pitch. The look goes slightly down, and as far up or down as it takes
+   * to have the device in the aim. At the patch panel it stays above the cords, or the prompt would name one of them.
+   */
+  standAt(st) {
+    let [x, z, yaw] = st.stand;
+    if (st.id === 'ROGUE-AP') z = this.rogueHit.position.z;
+    const box = this.hits.find(h => h.userData.station === st.id);
+    let pitch = -0.12;
+    if (box && st.id !== 'PATCH') {
+      const d = Math.hypot(box.position.x - x, box.position.z - z);
+      const to = k => Math.atan2(box.position.y + k * box.geometry.parameters.height - this.controls.height, d);
+      pitch = Math.max(to(-0.25), Math.min(to(0.25), pitch));
+    }
+    return [x, z, yaw, pitch];
   }
 
   /** Screen-space rectangle of a hit object (for selection brackets). */

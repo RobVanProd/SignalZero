@@ -1,12 +1,12 @@
 // Heads-up display: the order you carry, the skyline with its live services, the radio, the aim prompt and the
 // lower third that names what came back.
-import { h, clear } from './dom.js';
+import { h, clear, saysMore } from './dom.js';
 import { icon } from './icons.js';
 import { lightMark, skyline } from './forms.js';
 import { districtStates } from '../brand/halden.js';
 import { placeMarker } from './marker.js';
 
-const VERB = { console: 'OPEN CONSOLE', patch: 'WORK THE PATCH PANEL', map: 'VIEW NETWORK', phone: 'PICK UP PHONE', cctv: 'CHECK FEEDS', rogue: 'INSPECT DEVICE', 'cable-patch': 'OPEN THE PATCH PANEL', cable: 'INSPECT CABLE' };
+const VERB = { console: 'OPEN CONSOLE', patch: 'WORK THE PATCH PANEL', map: 'VIEW NETWORK', phone: 'PICK UP PHONE', cctv: 'CHECK FEEDS', rogue: 'INSPECT DEVICE', 'cable-patch': 'OPEN THE PATCH PANEL', cable: 'INSPECT CABLE', closed: null };
 export const tick = (ok, bad = false) => h('span', { class: 'ck' }, ok ? icon('check') : bad ? icon('alert') : null, h('span', { class: 'vh' }, ok ? 'Done: ' : bad ? 'Broken: ' : 'Open: '));
 const brk = () => h('span', { class: 'brk', 'aria-hidden': 'true' }, h('i'), h('i'));
 
@@ -21,7 +21,9 @@ export class Hud {
     this.list = h('ul', { class: 'checklist' });
     this.state = h('div', { class: 'state hidden' });
     this.coachEl = h('div', { class: 'coach slip canary hidden' });
-    this.mission = h('section', { class: 'mission glass area', 'aria-label': 'Incident' }, brk(), this.code, this.title, this.task, this.list, this.state, this.coachEl);
+    this.order = h('div', { class: 'order' }, this.task, this.list); // on a low screen this part scrolls: the instruction below it has to stay readable
+    this.mission = h('section', { class: 'mission glass area', 'aria-label': 'Incident' }, brk(), this.code, this.title, this.order, this.state, this.coachEl);
+    saysMore(this.order);
     this.clock = h('b', {}, '02:17');
     this.rep = h('b', {}, '0');
     const tool = (name, label, onclick) => h('button', { class: 'ibtn', title: label, 'aria-label': label, onclick }, icon(name));
@@ -36,10 +38,11 @@ export class Hud {
       h('div', { class: 'hud-right' }, h('div', { class: 'toolbar area' },
         h('div', { class: 'stat glass' }, this.clock, h('small', {}, 'SHIFT CLOCK')), h('div', { class: 'stat glass' }, this.rep, h('small', {}, 'REPUTATION')),
         this.warp, tool('map', 'Network map, IPAM and quick travel (M)', () => app.openMap()), tool('guide', 'Field guide (H)', () => app.openGuide()), tool('menu', 'Menu (Esc)', () => app.openMenu())), this.services)));
-    this.radio = h('div', { id: 'radio', class: 'slip', role: 'status' }, h('div', { class: 'who' }), h('div', { class: 'msg' }));
+    this.radio = h('div', { id: 'radio', class: 'slip', role: 'status', onclick: () => this.radio.classList.remove('on') }, h('div', { class: 'who' }), h('div', { class: 'msg' }));
     this.prompt = h('div', { id: 'prompt', class: 'glass' }, h('b'), h('small'), h('div', { class: 'act' }));
     this.hintBar = h('div', { class: 'hint-bar glass area' }, [['WASD', 'move'], ['E', 'use'], ['M', 'map'], ['H', 'guide'], ['T', 'fast-forward'], ['Esc', 'menu']].map(([k, t]) => h('span', {}, h('span', { class: 'kbd' }, k), ` ${t}`)));
     this.root.append(this.radio, this.prompt, this.hintBar);
+    for (const slip of [this.radio, this.coachEl]) saysMore(slip);
     this.lookHint = h('div', { id: 'lookhint', class: 'glass hidden' }, 'Click to look around · ', h('span', { class: 'kbd' }, 'Esc'), ' releases the mouse');
     this.reticle = h('div', { id: 'reticle', class: 'hidden' });
     this.waypoint = h('div', { id: 'waypoint', class: 'hidden' }, h('i', { class: 'pin' }), h('b'), h('small'));
@@ -88,9 +91,17 @@ export class Hud {
       this.list.append(h('li', { class: 'sep' }, 'VERIFY'));
       for (const e of ev.evidence) this.list.append(h('li', { class: `ev ${e.ok ? 'ok' : ''}` }, tick(e.ok), e.label));
     }
+    this.list.querySelector('li:not(.ok,.sep)')?.classList.add('next'); // the first thing that is still open
     const [cls, text] = { verify: ['verify', 'Fixed? Now prove it from where users are.'], armed: ['armed', 'Stand by: something is about to happen…'], after: ['armed', 'Aftershock: restore service.'] }[ev.status] || ['hidden', ''];
     this.state.className = `state ${cls}`;
     this.state.textContent = text;
+    this.showOpen();
+  }
+
+  /** Where the list has to scroll, it stands so that what is still open can be read. */
+  showOpen() {
+    const el = this.list.querySelector('.next');
+    this.order.scrollTop = el ? Math.min(el.offsetTop - 4, el.offsetTop + el.offsetHeight + 28 - this.order.clientHeight) : 0;
   }
 
   setServices(eng) {
@@ -116,6 +127,7 @@ export class Hud {
   say(text, who = 'SHIFT LEAD · RADIO', ms = 9000) {
     this.radio.querySelector('.who').textContent = who;
     this.radio.querySelector('.msg').textContent = text;
+    this.radio.scrollTop = 0;
     this.radio.classList.add('on');
     clearTimeout(this.radioT);
     this.radioT = setTimeout(() => this.radio.classList.remove('on'), Math.max(ms, 2500 + text.length * 55)); // long messages stay long enough to read
@@ -132,7 +144,7 @@ export class Hud {
       this.promptKey = key;
       this.prompt.querySelector('b').textContent = station.label;
       this.prompt.querySelector('small').textContent = station.sub;
-      this.prompt.querySelector('.act').textContent = `${this.app.touch ? 'TAP USE' : 'PRESS E'} · ${VERB[station.type] || 'USE'}`;
+      this.prompt.querySelector('.act').textContent = VERB[station.type] ? `${this.app.touch ? 'TAP USE' : 'PRESS E'} · ${VERB[station.type]}` : '';
     }
     if (rect) {
       const pad = 10;
@@ -160,6 +172,7 @@ export class Hud {
     const el = this.coachEl;
     const s = coach.active ? coach.current() : null;
     el.classList.toggle('hidden', !s);
+    this.mission.classList.toggle('coached', !!s);
     const key = s ? `${s.id}|${coach.done.size}` : '';
     if (!s || key === this.coachKey) { this.coachKey = key; return; }
     this.coachKey = key;
@@ -172,6 +185,8 @@ export class Hud {
       h('div', { class: 't' }, s.title),
       h('div', { class: 'how' }, how),
       s.cmd ? h('div', { class: 'cmd' }, h('small', {}, `on ${s.cmd.dev}`), h('code', {}, s.cmd.text)) : null].filter(Boolean));
+    el.scrollTop = 0;
+    this.showOpen(); // the slip has another height now
   }
 
   coachPulse() {
@@ -194,7 +209,7 @@ export class Hud {
     const now = performance.now();
     if (now - (this.cardsAt ?? -1e9) > 400) { // measuring on every frame would cost a layout each time
       this.cardsAt = now;
-      this.cards = [this.mission, this.services, this.hintBar].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }));
+      this.cards = [this.mission, this.services, this.hintBar, ...(this.radio.classList.contains('on') ? [this.radio] : [])].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }));
     }
     const m = placeMarker(w, this.wpSize, this.cards, { w: innerWidth, h: innerHeight });
     el.classList.toggle('edge', m.how === 'edge');

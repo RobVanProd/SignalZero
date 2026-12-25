@@ -53,16 +53,16 @@ export class Governor {
       this.probing = undefined;
       return this.step;
     }
+    if (this.step >= this.last) return null; // the cheapest picture there is: it stays, however slow the machine
     this.trail.push({ step: this.step, m });
-    // Two steps down without a tenth of improvement: the limit is not the picture (a capped display, a busy CPU).
-    // Give the quality back and leave it alone.
+    // Two steps down without a tenth of improvement: from here on the limit is not the picture (a capped display, a
+    // busy CPU). Give back what these two steps have cost and leave it alone.
     const k = this.trail.length;
     if (k >= 3 && this.trail[k - 1].m > this.trail[k - 3].m * 0.9) {
-      this.step = this.trail[0].step;
+      this.step = this.trail[k - 3].step;
       this.fixed = true;
       return this.step;
     }
-    if (this.step >= this.last) return null;
     this.step = Math.min(this.last, this.step + (m > VERY_SLOW ? 2 : 1));
     return this.step;
   }

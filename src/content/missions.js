@@ -2,7 +2,7 @@
 // actually flow / is it actually blocked?), never a check of one specific config line, so any correct
 // fix passes and a "fix" that breaks something else fails the constraints.
 import { saveAllConfigs } from '../cli/ios-show.js';
-import { parseIp as ip, inSubnet, fmtIp } from '../engine/ipv4.js';
+import { parseIp as ip, inSubnet, fmtIp, networkOf } from '../engine/ipv4.js';
 import { hostAddr, l3Ifaces, lookup } from '../engine/routing.js';
 import { httpRequest, resolveName, dhcpDryRun, dhcpClient, applyDhcpResult } from '../engine/services.js';
 import { device, addPort, link } from '../engine/model.js';
@@ -441,6 +441,11 @@ export const MISSIONS = [
       real: ['Cisco IOS refuses overlapping interface subnets ("% ... overlaps with ...").', 'ISC DHCP: subnet/netmask must match the relay\'s interface subnet (giaddr) and range must sit inside it. With "authoritative;" dhcpd NAKs a request for an address on the wrong network ("DHCPREQUEST for ... : wrong network."); without it, it stays silent ("ignored (not authoritative)") and clients only recover when their lease expires.', 'Renumbering in production: shorten the lease time well before the change, so clients come back quickly.', 'Update IPAM/documentation as part of the change.'],
       pitfalls: ['Changing the scope but not the router interface (clients get a gateway that does not exist).', 'Forgetting existing leases: clients keep their old addresses until the lease runs out or they re-request. Their unicast renewal through a gateway that no longer exists fails, so recovery waits for T2 rebinding unless you bounce the link.', 'Choosing a /25 that swallows the door-controller /27.'],
     },
+    /** What closing the incident writes into the address sheet. */
+    file(eng) {
+      const gw = l3Ifaces(eng, eng.s.devices['EDGE-RTR']).find(i => i.name === `Gi0/1.${V(eng, 'cams')}`);
+      if (gw) eng.s.ipam = { ...eng.s.ipam, cams: { net: fmtIp(networkOf(gw.addr, gw.len)), len: gw.len, gw: fmtIp(gw.addr) } };
+    },
     reference(eng) {
       const p = eng.s.params;
       const run = cli(eng);
@@ -449,6 +454,7 @@ export const MISSIONS = [
       run('CORE-SRV', 'systemctl restart isc-dhcp-server');
       run('DIST-SW-B', 'enable', 'configure terminal', 'interface g0/4', 'shutdown', 'no shutdown', 'end');
       eng.advance(3);
+      this.file(eng);
     },
   },
   {

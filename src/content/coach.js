@@ -4,6 +4,8 @@
 //
 // step = { id, title, how, where?, cmd?: { dev, text }, done(ctx) -> bool, learned, basic? }
 //   learned  what the result means: text, or (ctx) -> text when more than one repair is accepted
+//   open   instead of done: the place to open ('map:ipam' is a tab of the map). Being there is no finding, so this is
+//          ticked in its turn only: opening a later place early must not give away what the steps before it find out
 //   must   a repair: the coach never moves past it until it is made (diagnostic steps may be skipped)
 //   where  station id the HUD marker points at
 //   cmd    the exact command to type (shown as a fill-in chip in that device's console)
@@ -50,8 +52,8 @@ const B = {
   },
   map: {
     id: 'map', basic: true, title: 'Open the network map',
-    how: { desktop: 'Press M. The map shows every device and cable. Its QUICK TRAVEL tab walks you to any device. Close it with Esc.', touch: 'Tap MAP. The map shows every device and cable; QUICK TRAVEL walks you to any device. Close it with ×.' },
-    done: c => c.app.opened.has('map'),
+    how: { desktop: 'Press M. The map shows every device and cable. Its QUICK TRAVEL tab walks you to any device. Close it with Esc.', touch: 'Tap the network symbol at the top right. The map shows every device and cable; QUICK TRAVEL walks you to any device. Close it with ×.' },
+    open: 'map',
     learned: 'On the map, lines are cables: solid blue = working, red dashed = down. Look at EDGE-RTR, the router to the internet: no line joins it to ACCESS-SW, the switch every clinic device plugs into. That missing line is tonight\'s first problem.',
   },
 };
@@ -62,7 +64,7 @@ export const COACH = {
     {
       id: 'open-sw', title: 'Open the switch console', where: 'ACCESS-SW',
       how: 'Follow the orange marker to RACK B and point at the ACCESS-SW switch until it says "PRESS E", then press E. (Or: M → Quick travel → ACCESS-SW, then E.)',
-      done: c => c.app.opened.has('ACCESS-SW'),
+      open: 'ACCESS-SW',
       learned: 'You are on the switch\'s serial console, just as you would be with a console cable. Every device in the clinic plugs into this switch.',
     },
     {
@@ -92,7 +94,7 @@ export const COACH = {
     {
       id: 'go-patch', title: 'Go to the patch panel', where: 'PATCH',
       how: 'Close the console (Esc or ×). Turn to RACK C next to the switch, point at the PATCH PANEL and press E. (Or: M → Quick travel → Patch panel, then E.)',
-      done: c => c.app.opened.has('PATCH'),
+      open: 'PATCH',
       learned: 'Each port on the front of the panel is permanently wired, behind the panel, to the device on its label. You fix this by plugging a patch cord into the front.',
     },
     {
@@ -113,7 +115,7 @@ export const COACH = {
     {
       id: 'open-pc', title: 'Go to the dispatch PC', where: 'DISPATCH-01',
       how: 'Follow the marker to the dispatch desk in front of the window and press E on the PC.',
-      done: c => c.app.opened.has('DISPATCH-01'),
+      open: 'DISPATCH-01',
       learned: 'This is the user\'s Windows PC. Start troubleshooting where the user is: see what the PC itself thinks.',
     },
     {
@@ -125,7 +127,7 @@ export const COACH = {
     {
       id: 'open-srv', title: 'Open the DHCP server', where: 'CORE-SRV',
       how: 'Close the PC (Esc). Go to RACK D and press E on the server KVM screen, or M → Quick travel → CORE-SRV.',
-      done: c => c.app.opened.has('CORE-SRV'),
+      open: 'CORE-SRV',
       learned: 'CORE-SRV is an Ubuntu Linux server running two services: ISC DHCP (isc-dhcp-server) and DNS (named).',
     },
     {
@@ -181,7 +183,7 @@ export const COACH = {
     {
       id: 'ipam', title: 'Check the documentation', where: 'HOLO',
       how: 'Press M (or use the network table) and open the IPAM & DOCS tab. Find 10.42.10.99 and CLINIC-APP.',
-      done: c => c.app.opened.has('map:ipam'),
+      open: 'map:ipam',
       learned: '10.42.10.99 is CLINIC-OLD, decommissioned but still powered on. CLINIC-APP lives at 10.42.10.20. The DNS record is stale: it still points at the old server.',
     },
     {
@@ -229,13 +231,13 @@ export const COACH = {
     {
       id: 'trace', title: 'Trace the path to the backup service', where: 'DISPATCH-01', cmd: { dev: 'DISPATCH-01', text: 'tracert 203.0.113.20' },
       how: 'At DISPATCH-01 type tracert 203.0.113.20 (the backup service\'s address). Use the address, not the name: tonight even external names fail to resolve, because the DNS server also needs the internet to look them up.',
-      done: c => c.ev(e => e.type === 'trace' && e.host === 'DISPATCH-01' && e.ip !== undefined),
+      done: c => c.ev(e => e.type === 'trace' && e.host === 'DISPATCH-01' && e.stop === 'host-unreachable' && e.ip >>> 16 !== 0x0a2a), // not to a neighbour in 10.42
       learned: 'Hop 1 is the clinic gateway, EDGE-RTR (10.42.10.1). Hop 2: "10.42.10.1 reports: Destination host unreachable." The router itself has nowhere to send traffic for the internet.',
     },
     {
       id: 'open-rtr', title: 'Open the router console', where: 'EDGE-RTR',
       how: 'Go to RACK A and press E on EDGE-RTR (or M → Quick travel → EDGE-RTR).',
-      done: c => c.app.opened.has('EDGE-RTR'),
+      open: 'EDGE-RTR',
       learned: 'EDGE-RTR connects the clinic VLANs to the internet provider on Gi0/0.',
     },
     {
