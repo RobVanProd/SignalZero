@@ -7,7 +7,7 @@
 // what was typed. `keep: true` marks a task that is true from the start ("the others still work").
 // live(d, answers) -> blocks: a drawing that follows the answers. It is shown on mock papers too, so it may show what
 // was chosen, never whether that is right.
-import { norm, sameNumber } from './items.js';
+import { norm, tight, sameNumber } from './items.js';
 import { rngOf } from './rng.js';
 import { Engine } from '../engine/engine.js';
 import { saveAllConfigs } from '../cli/ios-show.js';
@@ -31,7 +31,7 @@ export function fieldsOf(form) {
   return out;
 }
 
-const tidy = s => norm(s).replace(/\s*([/:,.-])\s*/g, '$1');
+const tidy = s => tight(norm(s)).replace(/\s*([/:,.-])\s*/g, '$1');
 const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 
 /**
@@ -69,8 +69,13 @@ export class Attempt {
     this.key = def.key ? def.key(this.d) : {};
     this.why = def.why ? def.why(this.d) : {};
     this.tasks = def.tasks ? def.tasks(this.d) : [];
-    for (const f of this.fields) if (f.kind === 'order' && !this.answers[f.key]) this.answers[f.key] = rngOf(def.id, seed, f.key).shuffle(f.order);
-    for (const f of this.fields) if (f.kind === 'order' && f.order.length > 1 && accepts(f, this.key[f.key], this.answers[f.key])) this.answers[f.key] = [...f.order].reverse(); // never handed over solved
+    // the order in which a list is handed over: never the right one. What was sorted before a break stays sorted.
+    this.start = {};
+    for (const f of this.fields.filter(q => q.kind === 'order')) {
+      const first = rngOf(def.id, seed, f.key).shuffle(f.order);
+      this.start[f.key] = accepts(f, this.key[f.key], first) ? first.reverse() : first;
+      this.answers[f.key] ||= [...this.start[f.key]];
+    }
   }
 
   /** The network behind the consoles, built when it is first needed: a whole healthy district takes a quarter of a second. */
@@ -101,5 +106,6 @@ export class Attempt {
 
   /** Every field that one can leave empty has something in it. */
   filled() { return this.fields.every(f => f.kind === 'many' || f.kind === 'order' || !!String(this.answers[f.key] ?? '').trim()); }
-  touched() { return this.fields.some(f => f.kind !== 'order' && this.answers[f.key] !== undefined && this.answers[f.key] !== '' && !(Array.isArray(this.answers[f.key]) && !this.answers[f.key].length)); }
+  /** Is anything on the form that was not there at the start? What was taken back again does not count. */
+  touched() { return this.fields.some(f => { const v = this.answers[f.key]; return f.kind === 'order' ? v.join() !== this.start[f.key].join() : v !== undefined && v !== null && v.length !== 0; }); }
 }

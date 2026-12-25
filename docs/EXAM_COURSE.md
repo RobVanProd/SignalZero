@@ -52,7 +52,7 @@ The record card says "You meet the bar" when all four are true. The numbers are 
 | Two full papers in a row with at least 85 %, no domain below 75 %, and two thirds of the questions new. New: never shown, or not for 60 days | One good paper happens. The paper must measure knowledge, not recognition |
 | Five Night Shift tickets closed without a hint | Networks and faults nobody has explained before |
 
-The plan ("Next" on the record card) always names one thing to do. What waits to be repeated comes before anything new, and papers come a week apart, the one after a good one after three days.
+The plan ("Next" on the record card) always names one thing to do. From 15 waiting questions on, they come before anything new. Papers come a week apart, the one after a good one after three days. Once the last paper is a week old, or if there has been none, a full paper comes before the waiting questions, however many they are: someone who never gets to the end of them must still find out where they stand.
 
 ## What a computer can say about this
 
@@ -68,7 +68,7 @@ Two scripts put made-up students through the course. They show whether the rules
 
 Three things came out that are worth knowing before one trusts the bar.
 
-- **It lets people through who are not safe.** The slow student meets it with about 81 % expected on questions they have never seen. Papers run 3 to 6 points higher than that, because some of their questions have been seen, and because two good days in a row are partly luck.
+- **It lets people through who are not safe.** The slow student meets it with about 81 % expected on questions they have never seen. The two papers that let them through lie 4 to 10 points above that, 7 on average, because some of their questions have been seen, and because two good days in a row are partly luck.
 - **It goes stale.** Without repetition the expected score falls by several points within two weeks. The record card therefore says: book the exam for one of the next days, and keep answering until then.
 - **The first version of the plan did not work.** It repeated every question until it sat, which took over 150 hours or ended with no unseen questions left. The second one had a dead end for slow learners, which only showed with the complete question bank. Both are tests now (`tests/unit/exam-plan.test.js`).
 

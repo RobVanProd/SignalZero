@@ -302,6 +302,7 @@ td.x-cov{padding:3px 8px 3px 0!important}
 .x-inline{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:14px 0 18px}
 .x-inline .x-exh{padding-left:10px;padding-right:10px}
 .x-inline>*{min-width:0}
+.x-inline:empty{display:none}
 .x-exh{padding:12px 15px 14px;box-shadow:none}
 .x-exh>h4{margin:0 0 6px;font:600 14px var(--sans);color:var(--paper2)}
 .x-exh>*:first-child{margin-top:0}
@@ -426,5 +427,5 @@ details.x-whys summary{margin-top:0}
   .x-pair.right .x-v{top:auto;bottom:6px;height:39px}
   .x-words .x-table th:first-child{width:72px}
   .x-words tbody td:nth-child(2){width:31%}
-  .x-dbar{display:none}
+  .x-dbar,.x-dnote{display:none}
 }

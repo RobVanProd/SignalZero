@@ -1,15 +1,17 @@
 // Practice: questions one at a time, an explanation for every answer, and what was missed comes back a few questions
 // later and again on another day.
-import { h, fmtDuration } from '../dom.js';
+import { h, segments, fmtDuration } from '../dom.js';
 import { icon } from '../icons.js';
 import { paperMark, formName } from '../forms.js';
 import { PLACE } from '../../brand/halden.js';
 import { objective, SYLLABUS } from '../../exam/syllabus.js';
 import { choose, Session, dueList, missedList, standing, RULES } from '../../game/exam.js';
-import { seedOf } from '../../exam/rng.js';
+import { seedOf, rngOf } from '../../exam/rng.js';
+import { WORDS } from '../../exam/words.js';
 import { answered } from '../../exam/items.js';
 import { question, keyChoice, number } from './question.js';
 import { rich } from './blocks.js';
+import { pickWords } from './words.js';
 
 const SIZES = [10, 20, 40];
 
@@ -19,7 +21,7 @@ function setup(x) {
   const due = dueList(x.st, x.bank, now).length, missed = missedList(x.st, x.bank, now).length;
   const open = standing(x.st, x.bank, now).filter(o => o.read || x.st.tried[o.id]);
   let size = x.st.size || 20;
-  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Number of questions' }, SIZES.map(n => h('button', { type: 'button', class: n === size ? 'on' : '', 'aria-pressed': String(n === size), onclick: e => { size = x.st.size = n; for (const b of seg.children) { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); } } }, String(n))));
+  const seg = segments(SIZES.map(n => [n, String(n)]), size, n => { size = x.st.size = n; }, { 'aria-label': 'Number of questions' });
   const begun = x.desk.get('practice');
   const weak = open.filter(o => o.n.seen > 0).sort((a, b) => b.n.seen / b.total - a.n.seen / a.total).slice(0, 4);
   return h('div', { class: 'x-setup' },
@@ -33,17 +35,18 @@ function setup(x) {
         begun ? h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', begun.args) }, `Go on where you were: ${begun.view.session.left} to go`, icon('go')) : null)));
 }
 
-export function practice(x, { objective: obj = null, size = 20, news = false, start = false, ids = null } = {}) {
+/** `ids`: just these questions. `words`: abbreviations instead of questions about the points. */
+export function practice(x, { objective: obj = null, size = 20, news = false, start = false, ids = null, words = false } = {}) {
   if (!start && !ids) return { el: setup(x), title: 'Practice' };
   const now = x.now();
-  const list = ids || choose(x.st, x.bank, { size, objective: obj, news, now });
+  const list = words ? pickWords(x.st, now, size, rngOf('words', now)) : ids || choose(x.st, x.bank, { size, objective: obj, news, now });
   if (!list.length) return { el: h('div', { class: 'x-setup' }, h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('h2', {}, 'No questions here yet')), h('div', { class: 'bd' }, h('p', {}, 'Open a page of the manual first.')), h('div', { class: 'ft' }, h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('manual') }, 'To the manual')))), title: 'Practice' };
   const s = new Session(x.st, x.bank, list, { seed: seedOf(now), clock: x.now });
   x.log('exam-practice', { objective: obj, n: list.length });
   let since = now, left = 0;
   let answer = null;
   const el = h('div', { class: 'x-session' });
-  const name = obj ? `${obj} ${objective(obj).title}` : 'Mixed practice';
+  const name = words ? 'Abbreviations' : obj ? `${obj} ${objective(obj).title}` : 'Mixed practice';
 
   const submit = () => {
     if (!s.cur || s.cur.result || !answered(s.cur.item, answer)) return;
@@ -91,8 +94,8 @@ export function practice(x, { objective: obj = null, size = 20, news = false, st
       h('div', { class: 'bd' }, h('p', {}, `${fmtDuration(Math.max(sum.secs, 1))} of answering${sum.asked ? `, ${Math.round(sum.secs / Math.max(1, s.log.length))} seconds a question. The exam leaves you 60 on average, and its practical questions take more` : ''}.`),
         o && o.n.new ? h('p', {}, `${o.n.new} of ${o.total} points of ${obj} have not been asked yet.`) : null,
         sum.missed.length ? h('div', {}, h('h4', { 'aria-level': 3 }, 'To look at again'), h('ul', { class: 'clean' }, sum.missed.map(i => { const sec = x.bank.sectionFor(i); return h('li', {}, rich(i.q, { quiet: true }), sec ? [' ', h('button', { class: 'linkish', type: 'button', onclick: () => x.show('manual', { objective: sec.obj, section: sec.id }) }, `${sec.obj} ${sec.title}`)] : null); }))) : h('p', {}, 'Nothing missed. The real test is whether you still know it in a few days.'),
-        h('p', { class: 'small muted' }, `What you missed comes back tomorrow. What you knew is asked again after ${RULES.steps[1]} day at first, then after ${RULES.steps.slice(2, -1).join(', ')} and ${RULES.steps[RULES.steps.length - 1]} days, with another question where there is one.`)),
-      h('div', { class: 'ft' }, h('button', { class: 'btn', type: 'button', onclick: () => x.show('record') }, 'Where I stand'), h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { objective: obj, size: Math.max(size, 10), news, start: true }) }, 'Another round', icon('go')))));
+        h('p', { class: 'small muted' }, words ? `What you missed comes first in the rounds from tomorrow on. What you knew comes back once you have been asked all ${WORDS.length}.` : `What you missed comes back tomorrow. What you knew is asked again after ${RULES.steps[1]} day at first, then after ${RULES.steps.slice(2, -1).join(', ')} and ${RULES.steps[RULES.steps.length - 1]} days, with another question where there is one.`)),
+      h('div', { class: 'ft' }, h('button', { class: 'btn', type: 'button', onclick: () => x.show('record') }, 'Where I stand'), h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { objective: obj, words, size: Math.max(size, 10), news, start: true }) }, 'Another round', icon('go')))));
     el.querySelector('.x-card').tabIndex = -1;
     el.querySelector('.x-card').focus({ preventScroll: true });
   }

@@ -51,8 +51,11 @@ export const ORDER = COURSE.flatMap(c => c.objectives);
 const wait = step => (step ? RULES.steps[step] * DAY - (DAY - RULES.gap) : 0);
 const LAST_STEP = RULES.steps.length - 1;
 
-/** `read`: pages read to the end. `tried`: objectives practiced, with or without reading. Both open an objective. */
-export const emptyExam = (now = Date.now()) => ({ v: 1, created: now, items: {}, read: {}, tried: {}, jobs: {}, papers: [], days: {} });
+/**
+ * `read`: pages read to the end. `tried`: objectives practiced, with or without reading. Both open an objective.
+ * `parts`: the sections of a page that have been on the screen, until all of them have and the page counts as read.
+ */
+export const emptyExam = (now = Date.now()) => ({ v: 1, created: now, items: {}, read: {}, tried: {}, parts: {}, jobs: {}, papers: [], days: {} });
 const opened = st => new Set([...Object.keys(st.read), ...Object.keys(st.tried || {})]);
 
 /** What an entry of a paper looks like, as a number: a later version of the course may ask something else under its name. */
@@ -71,11 +74,11 @@ function looks(bank, q) {
 export function openRecord(saved, bank, now = Date.now()) {
   const st = { ...emptyExam(now), ...(saved?.v === 1 ? saved : null) };
   const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
-  for (const k of ['items', 'read', 'tried', 'jobs', 'days']) if (!plain(st[k])) st[k] = {};
+  for (const k of ['items', 'read', 'tried', 'parts', 'jobs', 'days']) if (!plain(st[k])) st[k] = {};
   if (!Array.isArray(st.papers)) st.papers = [];
   st.papers = st.papers.filter(p => plain(p) && Number.isFinite(p.score) && Array.isArray(p.domains));
   for (const [id, r] of Object.entries(st.items)) if (!plain(r) || !Array.isArray(r.log) || !Number.isFinite(r.due)) delete st.items[id];
-  for (const [id, a] of Object.entries(st.jobs)) if (!Array.isArray(a)) delete st.jobs[id];
+  for (const k of ['jobs', 'parts']) for (const [id, a] of Object.entries(st[k])) if (!Array.isArray(a)) delete st[k][id];
   const same = p => Array.isArray(p?.paper?.list) && p.paper.list.every(q => { try { return q.looks === looks(bank, q); } catch { return false; } });
   if (st.running && !same(st.running)) { st.running = null; st.lost = true; }
   if (st.last && !same(st.last)) st.last = null;
@@ -482,8 +485,9 @@ export function readiness(st, bank, { now, tickets = 0 }) {
 /**
  * One thing to do now. Reviews that have piled up come first, then the page being learned, then its practicals, then the
  * next page. A practical passed once is repeated a week later, as soon as possible when there is nothing left to read.
- * After the last page come full papers, a few days apart, with reviews in between. A paper that is due for a week goes
- * before the reviews: someone who never gets to the end of them must still find out where they stand.
+ * After the last page come full papers, a few days apart, with reviews in between. Once the last paper is a week old, or
+ * if there has been none, the paper goes before the reviews: someone who never gets to the end of them must still find
+ * out where they stand.
  */
 export function nextStep(st, bank, { now }) {
   const due = dueList(st, bank, now).length, missed = missedList(st, bank, now).length;

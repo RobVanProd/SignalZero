@@ -4,7 +4,7 @@
 // `scroll`: the part that the page keys move, where it is not the whole view.
 // `desk`: a view with this name stays on the desk while it is `busy()`: whoever looks something up in the manual finds it
 // as they left it.
-import { h, clear, ask, overlay } from '../dom.js';
+import { h, clear, ask, overlay, keepScroll } from '../dom.js';
 import { lightMark } from '../forms.js';
 import { EXAM } from '../../exam/syllabus.js';
 import { bank as course } from '../../exam/index.js';
@@ -26,10 +26,10 @@ export class ExamScreen {
     this.host = host;
     this.st = openRecord(host.load(), bank, this.now());
     this.bank = bank;
-    this.desk = new Map(); // name -> { name, args, view }, the one left last at the end
+    this.desk = new Map(); // name -> { name, args, view, place }, the one left last at the end; place() scrolls it back
     // what a view may use; nothing else of the screen
     this.x = {
-      host, bank, st: this.st, now: () => this.now(), lastPage: null, seen: {}, desk: this.desk,
+      host, bank, st: this.st, now: () => this.now(), lastPage: null, desk: this.desk,
       show: (v, a) => this.show(v, a), play: id => this.leaveTo(() => host.play(id)), log: (t, d) => host.log(t, d), save: () => host.save(this.st),
       minutes: m => addMinutes(this.st, this.now(), Math.round(m * 10) / 10), sound: n => host.sound?.(n),
       ctx: { bank, go: id => this.show('manual', { objective: id }), play: id => this.leaveTo(() => host.play(id)), incident: id => host.incident(id) },
@@ -86,7 +86,7 @@ export class ExamScreen {
   drop() {
     const v = this.view;
     v?.leave?.();
-    if (v?.desk) { this.desk.delete(v.desk); if (v.busy()) this.desk.set(v.desk, { name: this.name, args: v.back, view: v }); }
+    if (v?.desk) { this.desk.delete(v.desk); if (v.busy()) this.desk.set(v.desk, { name: this.name, args: v.back, view: v, place: keepScroll(this.body) }); }
     this.view = null;
   }
 
@@ -108,6 +108,7 @@ export class ExamScreen {
     this.body.tabIndex = -1;
     (this.view.scroll || this.body).focus({ preventScroll: true });
     this.view.shown?.();
+    kept?.place();
   }
 
   /** Another tab has recorded something: go on from there, but keep a paper that is being written here. */

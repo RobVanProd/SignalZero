@@ -47,26 +47,42 @@ export class PracticalPane {
     this.right = h('div', { class: 'x-ev scroll' });
     if (at.def.console && mode !== 'report') {
       this.con = new ConsolePane(at.eng, at.def.console, { host: x.host, onRun: (d, l) => { onRun(d, l); this.tasks(); } });
-      this.run();
+      this.right.append(this.con.el);
     }
     this.live = at.def.live ? h('div', { class: 'x-live' }) : null;
     // A report has no console any more. It says instead how it could have been done.
     const ways = at.def.console && mode === 'report' ? at.def.solve(at.d).filter(w => w.length > 1).map(([dev, ...cmds]) => ({ term: cmds.join('\n'), title: `One way that works, on ${dev}` })) : [];
     const shows = [...at.shows(), ...ways];
-    // On phones and small tablets everything is one column (exam.css, 900px), and what one has to look at stands between
-    // the task and the form.
-    const small = matchMedia('(max-width: 900px)').matches;
-    const exhibits = [this.live, ...shows.map(s => (s.body ? h('section', { class: 'x-exh glass' }, h('h4', { 'aria-level': 3 }, s.title), blocks(s.body, this.ctx)) : h('section', { class: 'x-exh glass' }, block(s, this.ctx))))].filter(Boolean);
-    this.inline = small && exhibits.length ? h('div', { class: 'x-inline' }, exhibits) : null;
-    const right = [...(small ? [] : exhibits), this.con?.el].filter(Boolean);
-    this.right.append(...right);
-    this.el = h('div', { class: `x-pane ${right.length ? '' : 'solo'} ${this.con ? 'con' : ''}` }, this.left, right.length ? this.right : null);
+    this.exhibits = [this.live, ...shows.map(s => (s.body ? h('section', { class: 'x-exh glass' }, h('h4', { 'aria-level': 3 }, s.title), blocks(s.body, this.ctx)) : h('section', { class: 'x-exh glass' }, block(s, this.ctx))))].filter(Boolean);
+    this.inline = h('div', { class: 'x-inline' });
+    this.el = h('div', { class: `x-pane ${this.con ? 'con' : ''}` }, this.left);
+    this.narrow = matchMedia('(max-width: 900px)');
+    this.turned = () => this.arrange();
+    this.arrange();
     this.draw();
   }
 
-  /** Time passes in the network only while one looks at it. */
-  run() { this.dispose(); if (this.at.eng) this.clock = setInterval(() => { this.at.eng.advance(1); }, 1000); }
-  dispose() { clearInterval(this.clock); }
+  /**
+   * On phones and small tablets everything is one column (exam.css, 900px), and what one has to look at stands between
+   * the task and the form. Elsewhere it stands beside them. The consoles stay where they are, with what is typed there.
+   */
+  arrange() {
+    if (this.small === this.narrow.matches) return;
+    this.small = this.narrow.matches;
+    if (this.small) this.inline.append(...this.exhibits); else this.right.prepend(...this.exhibits);
+    const beside = this.right.childElementCount > 0;
+    this.el.classList.toggle('solo', !beside);
+    if (!beside) this.right.remove(); else if (this.right.parentElement !== this.el) this.el.append(this.right);
+  }
+
+  /** From now on it is on the screen: time passes in the network, and turning the tablet moves the evidence. */
+  run() {
+    this.dispose();
+    this.arrange(); // it may have been turned while something else was on the screen
+    this.narrow.addEventListener('change', this.turned);
+    if (this.con) this.clock = setInterval(() => { this.at.eng.advance(1); }, 1000);
+  }
+  dispose() { clearInterval(this.clock); this.narrow.removeEventListener('change', this.turned); }
 
   /** Has anything been filled in or typed? */
   get touched() { return this.at.touched() || !!this.con?.used; }
@@ -106,7 +122,7 @@ export class PracticalPane {
     clear(this.left).append(h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), `Practical · ${at.def.obj}`), h('span', {}, `Form ${FORMS.practical[0]}`)), h('h2', {}, at.def.title), ...blocks(at.brief(), this.ctx));
     this.list = at.tasks.length ? h('ul', { class: 'checklist x-tasks' }) : null;
     if (this.list) { this.left.append(this.list); this.tasks(); }
-    if (this.inline) this.left.append(this.inline);
+    this.left.append(this.inline);
     if (at.form.length) this.left.append(h('div', { class: 'x-form' }, at.form.map(e => this.entry(e))));
     this.foot = h('div', { class: 'x-act' });
     this.left.append(this.foot);

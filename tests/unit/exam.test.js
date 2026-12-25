@@ -11,6 +11,7 @@ import { inline, plain, marked, unmarked } from '../../src/exam/markup.js';
 import { WORDS } from '../../src/exam/words.js';
 import { IPV4_DRILLS } from '../../src/exam/ipv4-drills.js';
 import { search } from '../../src/exam/search.js';
+import { pickWords } from '../../src/ui/exam/words.js';
 import { lab, reach } from '../../src/exam/lab.js';
 import { hostAddr } from '../../src/engine/routing.js';
 import { fmtIp } from '../../src/engine/ipv4.js';
@@ -241,6 +242,41 @@ test('a number counts however people write it, in questions and in practicals', 
   assert.ok(tried > 200, `${tried} tried`);
 });
 
+test('a space between a number and its unit never decides, nor does the unit that was asked for', () => {
+  const asks = (type, hint) => normalize({ id: 'u', on: ['dns'], q: 'How much?', type, hint, why: '.' }, '1.4');
+  for (const [type, hint, good, bad] of [
+    [['1440'], 'watts', ['1440', '1440W', '1440 w', '1,440W', '1440 watt', '1440watts'], ['1440 kW', '1440 V', '144 W']],
+    [['4:25 am'], 'a time', ['4:25 am', '4:25am', '4:25 AM'], ['4:25 pm', '4:25pm', '4:52am']],
+    [['7', '7 in', '7 inches', '7"'], 'inches', ['7in', '7 in', '7"', '7 "', '7inches'], ['7 cm', '70in']],
+  ]) {
+    const item = asks(type, hint);
+    for (const t of good) assert.ok(mark(item, t).right, `${t} for ${type[0]}`);
+    for (const t of bad) assert.ok(!mark(item, t).right, `${t} for ${type[0]}`);
+  }
+  const [field] = fieldsOf([{ key: 'a', type: 'text' }]);
+  assert.deepEqual(['7in', '7 IN', '7 cm'].map(t => accepts(field, '7 in', t)), [true, true, false]);
+  // whatever was accepted before is accepted still, and in its closed form too
+  for (const item of course.all().filter(id => !course.isGenerated(id)).map(id => course.item(id, 1)).filter(i => i.kind === 'type')) for (const a of item.accept) {
+    assert.ok(mark(item, a).right, `${item.id}: ${a}`);
+    if (/^[\d.,:]+ [a-z%"]+$/i.test(a)) assert.ok(mark(item, a.replace(' ', '')).right, `${item.id}: ${a} without its space`);
+  }
+});
+
+test('abbreviations: missed ones first when they are due, before that the ones never asked', () => {
+  const st = X.emptyExam(T0), pick = (now, n = 20) => pickWords(st, now, n, rngOf('w', now));
+  const answer = (ids, right, now) => { for (const id of ids) { X.record(st, id, { right, now }); if (!right) X.record(st, id, { right: true, first: false, now }); } };
+  const first = pick(T0), missed = first.slice(0, 7);
+  answer(missed, false, T0); answer(first.slice(7), true, T0);
+  const second = pick(T0 + HOUR);
+  assert.ok(second.every(id => !first.includes(id)), 'an hour later: twenty new ones');
+  answer(second, true, T0 + HOUR);
+  const next = pick(T0 + DAY);
+  assert.deepEqual(new Set(next.slice(0, 7)), new Set(missed), 'the next day: the missed ones');
+  assert.ok(next.slice(7).every(id => !st.items[id]), 'then new ones, before those that are known');
+  answer(WORDS.map(w => `word/${w.a}`).filter(id => !st.items[id]), true, T0 + DAY);
+  assert.ok(pick(T0 + DAY + HOUR).slice(7).every(id => st.items[id].due <= T0 + DAY + HOUR), 'when all have been asked: what is due');
+});
+
 test('the zone file exercise wants the dot after a full name, because leaving it out is one of the faults it teaches', () => {
   let tried = 0;
   for (let seed = 1; seed <= 40; seed++) {
@@ -435,10 +471,29 @@ test('practical fields: text is forgiving about form, lists are not about conten
 test('a practical never starts solved, and "nothing else broke" earns nothing by itself', () => {
   const def = { id: 't', make: () => ({}), brief: () => 'x', form: () => [{ key: 'o', order: ['a', 'b'] }], key: () => ({ o: ['a', 'b'] }), why: () => ({ o: '.' }) };
   for (let s = 0; s < 50; s++) assert.equal(new Attempt(def, s).mark().right, 0);
+  const four = { ...def, form: () => [{ key: 'o', order: ['d', 'c', 'b', 'a'] }], key: () => ({ o: ['a', 'b', 'c', 'd'] }) };
+  for (let s = 0; s < 3000; s++) assert.equal(new Attempt(four, s).mark().right, 0, `seed ${s}`);
   const net = { id: 'n', console: ['PC1'], make: () => ({}), brief: () => 'x', net: () => lab({ PC1: { pc: 'linux', ip: '10.0.0.1/24' }, PC2: { pc: 'linux', ip: '10.0.0.2/24' }, SW: { switch: {} } }, ['PC1 - SW Gi0/1', 'PC2 - SW Gi0/2']),
     tasks: () => [{ key: 'new', text: 'n', check: e => reach(e, 'PC1', '10.0.0.9'), why: '.' }, { key: 'old', keep: true, text: 'o', check: e => reach(e, 'PC1', '10.0.0.2'), why: '.' }] };
   const a = new Attempt(net, 1);
   assert.deepEqual(a.mark().parts.map(p => p.ok), [false, false]);
+});
+
+test('a list that has been sorted stays sorted over a break and in the report, and sorting counts as work', () => {
+  let lists = 0;
+  for (const def of course.practicals()) for (let seed = 1; seed <= 4; seed++) {
+    const at = new Attempt({ ...def, console: null }, seed);
+    for (const f of at.fields.filter(q => q.kind === 'order')) {
+      lists++;
+      assert.equal(at.touched(), false, `${def.id}: nothing done yet`);
+      at.answers[f.key] = [...at.key[f.key]];
+      assert.equal(at.touched(), true, `${def.id}: sorted`);
+      const later = new Attempt({ ...def, console: null }, seed, JSON.parse(JSON.stringify(at.answers)));
+      assert.deepEqual(later.answers[f.key], at.key[f.key]);
+      assert.equal(later.mark().parts.find(q => q.key === f.key).ok, true);
+    }
+  }
+  assert.ok(lists >= 4, `${lists} lists`);
 });
 
 test('the lab builder makes working networks: VLANs, trunks, routes, services', () => {
@@ -520,10 +575,12 @@ test('a stored record is usable whatever it looks like, and nothing valid is los
   hurt.items.broken = { n: 1 };
   hurt.items['9.9/gone'] = { n: 1, box: 1, due: T0, log: [T0] };
   hurt.jobs.broken = 'yes';
+  hurt.parts = { 1.4: ['osi'], 1.7: 'all' };
   const st = X.openRecord(hurt, bank, T0);
   assert.deepEqual([st.read, st.days, st.papers, st.running, st.last, st.lost], [{}, {}, [], null, null, true]);
   assert.deepEqual(Object.keys(st.items), [id, '9.9/gone'], 'an answer to a question that is gone stays on record');
   assert.deepEqual(Object.keys(st.jobs), ['job-14']);
+  assert.deepEqual(st.parts, { 1.4: ['osi'] });
   assert.doesNotThrow(() => { X.standing(st, bank, T0); X.readiness(st, bank, { now: T0 }); X.nextStep(st, bank, { now: T0 }); X.dueList(st, bank, T0 + 9 * DAY); X.buildPaper(st, bank, { seed: 1, now: T0 }); });
 });
 

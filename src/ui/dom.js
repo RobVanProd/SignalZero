@@ -128,7 +128,15 @@ export class Transcript {
 /** The line a command was typed on. */
 export const cmdLine = l => h('div', { class: 'ln cmd' }, h('span', { class: 'pr' }, `${l.prompt} `), l.text);
 
-/** A strip of tabs (arrow keys move along it). onShow(name) runs for every choice; call select(name) to mark it. */
+/**
+ * What is taken off the page forgets how far it was scrolled. Remember it for `root` and everything in it that scrolls;
+ * the function returned puts it back.
+ */
+export function keepScroll(root) {
+  const at = [root, ...root.querySelectorAll('.scroll')].filter(e => e.scrollTop || e.scrollLeft).map(e => [e, e.scrollTop, e.scrollLeft]);
+  return () => { for (const [e, top, left] of at) e.scrollTo({ top, left, behavior: 'instant' }); };
+}
+
 /** One out of a few: a row of buttons, the chosen one pressed. The buttons stay, so the keyboard keeps its place on them. */
 export function segments(options, value, onPick, attrs = {}) {
   const btns = options.map(([v, label]) => h('button', { type: 'button', onclick: () => { mark(v); onPick(v); } }, label));
@@ -137,6 +145,7 @@ export function segments(options, value, onPick, attrs = {}) {
   return h('div', { class: 'seg', role: 'group', ...attrs }, btns);
 }
 
+/** A strip of tabs (arrow keys move along it). onShow(name) runs for every choice; call select(name) to mark it. */
 export function tabBar(defs, onShow, label) {
   const btns = {};
   const el = h('div', { class: 'tabs', role: 'tablist', 'aria-label': label }, defs.map(([k, text]) => (btns[k] = h('button', { class: 'tab', role: 'tab', onclick: () => onShow(k) }, text))));

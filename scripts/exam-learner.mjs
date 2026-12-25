@@ -193,17 +193,19 @@ export class Learner {
     }, 0);
   }
 
+  /** `above`: by how much the two papers that opened the bar were better than what is to be expected of the next one. */
   report(days) {
+    const expected = [1, 14, 30].map(n => Math.round(this.expected(n) * 1000) / 10), last = this.st.papers.slice(-2).map(p => p.score * 100);
     const hours = Object.fromEntries(Object.entries(this.spent).map(([k, v]) => [k, Math.round(v / 6) / 10]));
     return {
       days, hours, total: Math.round(Object.values(this.spent).reduce((a, b) => a + b, 0) / 6) / 10, papers: this.st.papers.map(p => Math.round(p.score * 100)),
       answers: Object.values(this.st.days).reduce((a, d) => a + (d.q || 0), 0), different: Object.values(this.st.items).filter(r => r.n).length,
-      held: X.standing(this.st, this.bank, this.now).reduce((a, o) => a + o.n.held, 0), expected: [1, 14, 30].map(n => Math.round(this.expected(n) * 1000) / 10),
+      held: X.standing(this.st, this.bank, this.now).reduce((a, o) => a + o.n.held, 0), expected, above: days ? Math.round((last[0] + last[1]) * 5 - expected[0] * 10) / 10 : null,
     };
   }
 }
 
-export const inWords = (kind, r) => `${kind}: ${r.days ? `ready on day ${r.days}` : `not ready, ${r.held} points held`}, ${r.total} h ${JSON.stringify(r.hours)}, ${r.answers} answers to ${r.different} questions, papers ${r.papers.join(' ')}; unseen questions 1, 14, 30 days later: ${r.expected.join(' ')}%`;
+export const inWords = (kind, r) => `${kind}: ${r.days ? `ready on day ${r.days}` : `not ready, ${r.held} points held`}, ${r.total} h ${JSON.stringify(r.hours)}, ${r.answers} answers to ${r.different} questions, papers ${r.papers.join(' ')}; unseen questions 1, 14, 30 days later: ${r.expected.join(' ')}%${r.above === null ? '' : `, the last two papers ${r.above} points above that`}`;
 
 if (isMain(import.meta)) {
   const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : Number(process.argv[i + 1]); };

@@ -47,10 +47,17 @@ export function manual(x, { objective: id = null, section = null } = {}) {
   const mid = h('div', { class: 'x-mid scroll', tabindex: -1 }, page);
   const el = h('div', { class: 'x-manual' }, contents(x, id), mid, margin);
   const jump = sid => { const t = page.querySelector(`#s-${sid}`); if (t) { t.scrollIntoView({ block: 'start' }); t.focus({ preventScroll: true }); } };
-  // A page counts as read when all of it has been on the screen, in one visit or in several. Then its questions join the
-  // daily mix. Neither a jump to the last section counts nor the button beside the page: the plan still leads here later.
-  const seen = (x.seen[id] ||= new Set());
-  const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) seen.add(e.target.id); if (seen.size > pages.length) done(); });
-  for (const part of [...pages.map(s => page.querySelector(`#s-${s.id}`)), foot.querySelector('.bn-actions')]) io.observe(part);
-  return { el, title: `Manual ${id}`, scroll: mid, shown: () => { if (section) jump(section); }, leave: () => io.disconnect() };
+  // A page counts as read when all of it has been on the screen, in one visit or in several, on one day or on two. Then
+  // its questions join the daily mix. Neither a jump to the last section counts nor the button beside the page: the plan
+  // still leads here later. The record is compared with the sections of today: an update may have renamed one.
+  const parts = new Map([...pages.map(s => [page.querySelector(`#s-${s.id}`), s.id]), [foot.querySelector('.bn-actions'), '(end)']]);
+  const seen = new Set(x.st.parts[id]);
+  const io = new IntersectionObserver(es => {
+    for (const e of es) if (e.isIntersecting) seen.add(parts.get(e.target));
+    if (x.st.read[id]) return;
+    x.st.parts[id] = [...seen];
+    if ([...parts.values()].every(k => seen.has(k))) { delete x.st.parts[id]; done(); }
+  });
+  for (const part of parts.keys()) io.observe(part);
+  return { el, title: `Manual ${id}`, scroll: mid, shown: () => { if (section) jump(section); }, leave: () => { io.disconnect(); if (x.st.parts[id]) x.save(); } };
 }

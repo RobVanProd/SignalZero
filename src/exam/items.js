@@ -74,6 +74,11 @@ export function sameNumber(want, text, unit = '') {
   return as.some(x => /^-?\d+(\.\d+)?$/.test(x) && Number(x) === Number(want));
 }
 
+/** "7in" is 7 in and "4:25am" is 4:25 am: the space between a number and its unit never decides. */
+export const tight = s => (/^[\d.,:]+ [a-z%"]+$/.test(s) ? s.replace(' ', '') : s);
+/** Does a typed text say the same as an accepted one? `unit`: the one asked for, which may be left out or added. */
+export const sameText = (want, text, unit) => tight(norm(want)) === tight(norm(text)) || sameNumber(want, text, unit);
+
 /** @returns {{ right:boolean, parts:boolean[] }} parts: per option chosen / step / pair, for the marking on screen */
 export function mark(item, answer) {
   if (answer === null || answer === undefined) return { right: false, parts: [] };
@@ -84,7 +89,7 @@ export function mark(item, answer) {
   }
   if (item.kind === 'order') { const parts = item.steps.map((s, i) => answer[i] === s); return { right: parts.every(Boolean), parts }; }
   if (item.kind === 'match') { const parts = item.pairs.map(([l, r]) => answer[l] === r); return { right: parts.every(Boolean), parts }; }
-  const right = item.accept.some(a => norm(a) === norm(answer) || sameNumber(a, answer));
+  const right = item.accept.some(a => sameText(a, answer, item.hint));
   return { right, parts: [right] };
 }
 
