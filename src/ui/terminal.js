@@ -47,7 +47,7 @@ export class TerminalWindow {
     this.log = new Transcript(`os-${d.os}`, l => this.line(l));
     this.out = this.log.el;
     this.pr = h('span', { class: 'pr' });
-    this.input = h('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'command', placeholder: d.os === 'ios' ? 'type a command — ? for help, Tab to complete' : 'type a command — help lists supported commands' });
+    this.input = h('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'command', placeholder: innerWidth < 700 ? 'type a command' : d.os === 'ios' ? 'type a command — ? for help, Tab to complete' : 'type a command — help lists supported commands' });
     this.input.addEventListener('keydown', e => this.key(e));
     const form = h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.pr, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵'));
     this.capture = h('div', { class: 'capture scroll hidden' });

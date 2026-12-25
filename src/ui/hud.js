@@ -4,6 +4,7 @@ import { h, clear } from './dom.js';
 import { icon } from './icons.js';
 import { lightMark, skyline } from './forms.js';
 import { districtStates } from '../brand/halden.js';
+import { placeMarker } from './marker.js';
 
 const VERB = { console: 'OPEN CONSOLE', patch: 'WORK THE PATCH PANEL', map: 'VIEW NETWORK', phone: 'PICK UP PHONE', cctv: 'CHECK FEEDS', rogue: 'INSPECT DEVICE', 'cable-patch': 'OPEN THE PATCH PANEL', cable: 'INSPECT CABLE' };
 export const tick = (ok, bad = false) => h('span', { class: 'ck' }, ok ? icon('check') : bad ? icon('alert') : null, h('span', { class: 'vh' }, ok ? 'Done: ' : bad ? 'Broken: ' : 'Open: '));
@@ -179,17 +180,28 @@ export class Hud {
     this.coachEl.classList.add('pulse');
   }
 
-  /** Orange marker over the station the current step needs; clamped to the screen edge with an arrow. */
+  /** Orange marker over the station the current step needs, or an arrow towards it. It keeps off the cards. */
   setWaypoint(w) {
     const el = this.waypoint;
     el.classList.toggle('hidden', !w);
     if (!w) return;
-    el.classList.toggle('edge', !!w.edge);
-    el.style.left = `${w.x}px`;
-    el.style.top = `${w.y}px`;
-    el.style.setProperty('--ang', `${w.angle || 0}rad`);
-    el.querySelector('b').textContent = w.label;
-    el.querySelector('small').textContent = w.dist < 2 ? (this.app.touch ? 'here · tap USE' : 'here · aim + E') : `${w.dist.toFixed(0)} m`;
+    const small = w.dist < 2 ? (this.app.touch ? 'here · tap USE' : 'here · aim + E') : `${w.dist.toFixed(0)} m`;
+    if (small !== this.wpText || w.label !== this.wpLabel) {
+      el.querySelector('b').textContent = this.wpLabel = w.label;
+      el.querySelector('small').textContent = this.wpText = small;
+      this.wpSize = { w: el.offsetWidth, h: el.offsetHeight };
+    }
+    const now = performance.now();
+    if (now - (this.cardsAt ?? -1e9) > 400) { // measuring on every frame would cost a layout each time
+      this.cardsAt = now;
+      this.cards = [this.mission, this.services, this.hintBar].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }));
+    }
+    const m = placeMarker(w, this.wpSize, this.cards, { w: innerWidth, h: innerHeight });
+    el.classList.toggle('edge', m.how === 'edge');
+    el.classList.toggle('below', m.how === 'below');
+    el.style.left = `${m.x}px`;
+    el.style.top = `${m.y}px`;
+    el.style.setProperty('--ang', `${m.angle}rad`);
   }
 
   setLookHint(on) { this.lookHint.classList.toggle('hidden', !on); }

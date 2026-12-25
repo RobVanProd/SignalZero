@@ -198,6 +198,8 @@ textarea.note{min-height:80px;font-family:var(--sans)}
 #waypoint .pin{order:3;width:16px;height:16px;background:var(--sodium);transform:rotate(45deg);margin-top:4px;animation:pin 1.4s ease-in-out infinite}
 #waypoint b{font:900 16px/1 var(--display);letter-spacing:.05em;color:var(--bg);background:var(--sodium);padding:3px 7px}
 #waypoint small{font:600 10.5px var(--mono);color:var(--paper);background:var(--bg);padding:1px 5px}
+#waypoint.below{transform:translate(-50%,0)}
+#waypoint.below .pin{order:-1;margin:0 0 4px}
 #waypoint.edge{transform:translate(-50%,-50%)}
 #waypoint.edge .pin{order:0;width:0;height:0;background:none;border:10px solid transparent;border-left:16px solid var(--sodium);transform:rotate(var(--ang));animation:none;margin:0}
 @keyframes pin{50%{transform:rotate(45deg) translate(-3px,-3px)}}

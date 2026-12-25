@@ -12,6 +12,7 @@ import { level, recommend, TRANSFER_LABS } from '../game/progress.js';
 import { LESSONS } from '../content/lessons.js';
 import { COACH } from '../content/coach.js';
 import { wallClock } from '../engine/engine.js';
+import { objective as pageOf } from '../exam/syllabus.js';
 
 const objTitle = id => OBJECTIVES.find(o => o.id === id)?.title || '';
 const objShort = id => objTitle(id).split(' (')[0];
@@ -23,7 +24,7 @@ const COACHED = Object.keys(COACH).map(k => Number(k.slice(1))).sort((a, b) => a
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 export const clockText = t => { const w = wallClock(t); return `${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}`; };
 /** The pages of the exam course behind these objectives, where the course is part of the game. */
-const pagesFor = (app, ids) => (app.courseOn ? h('p', { class: 'pages' }, 'In the exam course: ', ids.map((id, i) => [i ? ' · ' : '', h('button', { class: 'linkish', type: 'button', onclick: () => app.openExam('manual', { objective: id }) }, `${id} ${objShort(id)}`)])) : null);
+const pagesFor = (app, ids) => (app.courseOn ? h('p', { class: 'pages' }, 'In the exam course: ', ids.map((id, i) => [i ? ' · ' : '', h('button', { class: 'linkish', type: 'button', onclick: () => app.openExam('manual', { objective: id }) }, `${id} ${pageOf(id).title}`)])) : null);
 const objectiveTags = (ids, after = '') => h('div', { class: 'tags' }, ids.map(o => h('span', { class: 'tag', title: objTitle(o) }, h('b', {}, o), ' ', after || objShort(o))));
 
 /** The name. The line runs in from the left, is cut by the two strokes, and carries on as far as the city is lit. */

@@ -1,0 +1,137 @@
+// Takes the pictures of the README and of docs/EXAM_COURSE.md from a build, so that they can be taken again whenever
+// the game changes.   npm run build && node scripts/screenshots.mjs [name …]
+// Names: title noc console debrief ticket-closed course mobile. Another build: SZ_HTML=<file>, another folder: OUT=<dir>
+import { chromium } from 'playwright';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { bank } from '../src/exam/index.js';
+import { EXAM_KEY, DAY } from '../src/game/exam.js';
+import { Learner } from './exam-learner.mjs';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = path.resolve(process.env.OUT || path.join(root, 'docs/screenshots'));
+const html = fs.readFileSync(process.env.SZ_HTML || path.join(root, 'dist/signal-zero.html'));
+const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html); });
+await new Promise(res => server.listen(0, res));
+const exe = process.env.CHROMIUM_PATH || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
+const browser = await chromium.launch({ executablePath: exe, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+
+/** A fresh page. phone: a phone's size and touch. exam: the state of a course. at: what the page takes for the present. */
+async function open({ phone, exam, at, query = '?q=high' } = {}) {
+  const ctx = await browser.newContext(phone ? { viewport: { width: 412, height: 860 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1366, height: 800 }, deviceScaleFactor: 1.5 });
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(60000);
+  if (at) await p.clock.setFixedTime(at);
+  if (exam) await p.addInitScript(([k, v]) => localStorage.setItem(k, v), [EXAM_KEY, JSON.stringify(exam)]);
+  await p.goto(`http://localhost:${server.address().port}/${query}`);
+  await p.waitForFunction(() => window.__SZ__ && !document.getElementById('loading'), null, { timeout: 120000 });
+  return p;
+}
+const still = (p, name) => p.screenshot({ path: path.join(OUT, `${name}.jpg`), type: 'jpeg', quality: 78 });
+/** Time passes in the network: nobody solves an incident in one second. */
+const later = (p, seconds) => p.evaluate(n => { for (let i = 0; i < n; i++) window.__SZ__.app.eng.advance(1); }, seconds);
+const type = async (p, ...lines) => { for (const l of lines) { await p.fill('.cmdline input', l); await p.press('.cmdline input', 'Enter'); } };
+/** The first incident, past the lesson on the controls. */
+async function incident(o) {
+  const p = await open(o);
+  await p.evaluate(() => { window.__SZ__.app.progress.coachBasics = true; });
+  await p.click('text=Begin night shift');
+  await p.click('text=Start incident');
+  return p;
+}
+/** Somebody made up, some weeks into the course; the picture's caption says so. */
+function learner() {
+  const l = new Learner(bank, { kind: 'steady', seed: 1 });
+  const r = l.run({ days: 32 });
+  return { exam: l.st, at: new Date(l.start + 32 * DAY), report: r };
+}
+
+const shots = {
+  async title() { const p = await open(); await p.waitForTimeout(6000); await still(p, 'title'); return p; },
+  async noc() {
+    const p = await incident();
+    await p.evaluate(() => window.__SZ__.cam(0, 6.5, 0, -0.04));
+    await p.waitForTimeout(6000);
+    await still(p, 'noc');
+    return p;
+  },
+  async console() {
+    const p = await incident({ query: '?q=low' });
+    await p.evaluate(() => window.__SZ__.open('ACCESS-SW'));
+    await type(p, 'enable', 'show interfaces status');
+    await p.waitForTimeout(1500);
+    await still(p, 'console');
+    return p;
+  },
+  async debrief() {
+    const p = await incident({ query: '?q=low' });
+    await p.evaluate(() => window.__SZ__.open('ACCESS-SW'));
+    await type(p, 'enable', 'show interfaces status', 'test cable-diagnostics tdr interface g0/1');
+    await later(p, 214);
+    await type(p, 'show cable-diagnostics tdr interface g0/1');
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => { const g = window.__SZ__; g.travel('PATCH'); g.app.patch('P01', 'P04'); g.open('ACCESS-SW'); });
+    await type(p, 'show interfaces status');
+    await p.waitForSelector('text=INCIDENT 01 RESOLVED');
+    await p.waitForTimeout(3000);
+    await still(p, 'debrief');
+    return p;
+  },
+  async 'ticket-closed'() {
+    const p = await open({ query: '?q=low' });
+    await p.evaluate(() => window.__SZ__.app.startChallenge({ faults: 1, seed: 38 }));
+    await p.click('text=Take the ticket');
+    await p.evaluate(() => { const g = window.__SZ__; g.run('DISPATCH-01', 'ping 10.42.10.20'); g.run('DISPATCH-01', 'nslookup clinic.ops.example'); });
+    await later(p, 178);
+    await p.evaluate(() => { const g = window.__SZ__; g.run('CORE-SRV', 'systemctl status named'); g.run('CORE-SRV', 'sudo systemctl start named'); g.run('DISPATCH-01', 'curl https://clinic.ops.example/health'); });
+    await p.waitForSelector('text=TICKET CLOSED');
+    await p.waitForTimeout(3000);
+    await still(p, 'ticket-closed');
+    return p;
+  },
+  async course() {
+    const { exam, at, report } = learner();
+    const p = await open({ exam, at, query: '?q=low' });
+    await p.evaluate(() => window.__SZ__.app.openExam('record'));
+    await p.waitForTimeout(1500);
+    await still(p, 'course');
+    console.log(`course: a simulated learner after 32 days, ${report.total} hours, ${report.held} points held`);
+    return p;
+  },
+  /** Two phones side by side: a question of the course, answered wrongly, and a console. */
+  async mobile() {
+    const a = await open({ phone: true, query: '?q=low' });
+    await a.evaluate(() => window.__SZ__.app.openExam('practice', { ids: ['1.4/mail'] }));
+    await a.waitForTimeout(600);
+    await a.evaluate(() => { const c = window.__SZ__.exam().view.session.cur; document.querySelectorAll('.x-opt button')[c.view.order.findIndex(i => !c.item.options[i].ok)].click(); });
+    await a.waitForTimeout(1000);
+    await a.evaluate(() => scrollTo(0, 0));
+    const one = await a.screenshot();
+    await a.context().close();
+    const p = await incident({ phone: true, query: '?q=low' });
+    await p.evaluate(() => window.__SZ__.open('DISPATCH-01'));
+    await type(p, 'ipconfig');
+    await p.waitForTimeout(1200);
+    const two = await p.screenshot();
+    const sheet = await (await browser.newContext({ viewport: { width: 880, height: 900 }, deviceScaleFactor: 1.5 })).newPage();
+    await sheet.setContent(`<body style="margin:0;background:#0b1626;display:flex;gap:16px;padding:20px;box-sizing:border-box">${[one, two].map(b => `<img style="width:412px;height:860px;border-radius:14px" src="data:image/png;base64,${b.toString('base64')}">`).join('')}`);
+    await sheet.waitForTimeout(300);
+    await still(sheet, 'mobile');
+    await sheet.context().close();
+    return p;
+  },
+};
+
+const names = process.argv.slice(2);
+const unknown = names.filter(n => !shots[n]);
+if (unknown.length) { console.error(`unknown: ${unknown.join(', ')}. There are ${Object.keys(shots).join(', ')}`); process.exit(2); }
+fs.mkdirSync(OUT, { recursive: true });
+try {
+  for (const n of names.length ? names : Object.keys(shots)) {
+    const t = Date.now();
+    await (await shots[n]()).context().close(); // one page at a time: the software renderer needs the whole machine
+    console.log(`${n}.jpg  ${(fs.statSync(path.join(OUT, `${n}.jpg`)).size / 1024).toFixed(0)} KB, ${((Date.now() - t) / 1000).toFixed(0)} s`);
+  }
+} finally { await browser.close(); server.close(); }

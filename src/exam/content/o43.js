@@ -22,7 +22,10 @@ const aclDrill = rng => {
 const wildDrill = rng => {
   const len = rng.pick([20, 21, 22, 23, 25, 26, 27, 28, 29, 30]), size = 2 ** (32 - len), wild = size - 1, mask = 2 ** 32 - size;
   const base = (((10 << 24) >>> 0) + (rng.int(16, 240) << 16) + (rng.int(0, 255) << 8) + rng.int(0, 255)) >>> 0, netw = (base & mask) >>> 0;
-  const x = [[octets(mask), 'This is the subnet mask. A wildcard mask is its reverse.'], [octets(wild * 2 + 1), `This covers twice as many addresses, a /${len - 1}.`], [octets((wild - 1) / 2), `This covers half of them, a /${len + 1}.`]];
+  const x = rng.near(wild, [
+    [mask, 'This is the subnet mask. A wildcard mask is its reverse.'], [wild * 2 + 1, `This covers twice as many addresses, a /${len - 1}.`], [size, 'One too many. The count starts at 0, so the last number is one less than the size.'],
+    [(wild - 1) / 2, `This covers half of them, a /${len + 1}.`], [(wild - 3) / 4, `This covers a quarter of them, a /${len + 2}.`], [wild - 1, 'The last bit has to match here, so only every second address fits.'],
+  ], octets);
   return { q: `An ACL line should fit exactly the network ${octets(netw)}/${len}. Which wildcard mask is right?`, a: octets(wild), x, why: `255.255.255.255 minus the subnet mask ${octets(mask)} is ${octets(wild)}. A 0 must match, the rest may vary.` };
 };
 
