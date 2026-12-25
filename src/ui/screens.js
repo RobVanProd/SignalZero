@@ -68,7 +68,7 @@ export function titleScreen(app) {
     h('main', { class: `tt-act ${course ? 'two' : ''}` },
       stub('Next', form, title, strip, text, go),
       course ? stub('Exam course', formName('qualification'), 'Network+ course', h('div', { html: cityLine(course.all) }),
-        [course.started ? `${held} of ${points} points held.${course.paper ? ' A mock exam is waiting for you.' : course.waiting ? ` ${plural(course.waiting, 'question')} came back.` : ''}` : `Everything the N10-009 exam may ask: ${course.all.length} objectives, ${points} points. Read, answer, set it up, and take a mock exam.`],
+        [course.started ? `${held} of ${points} points held.${course.paper ? ' A mock exam is waiting for you.' : course.waiting ? ` ${plural(course.waiting, 'question')} came back.` : ''}` : `All ${course.all.length} objectives of the N10-009 exam, in ${points} points. Read, answer, set it up, and take a mock exam.`],
         h('button', { class: 'btn', onclick: () => app.openExam() }, course.started ? 'Continue the course' : 'Open the course', icon('go')), 'course') : null,
       h('nav', { class: 'tt-menu', 'aria-label': 'Menu' },
         lead === 'begin' ? null : item(save ? 'New campaign' : 'Begin night shift', plural(MISSIONS.length, 'incident'), () => app.newCampaign()),
@@ -136,7 +136,7 @@ export function shiftComplete(app, results) {
   }, [
     h('p', {}, `${plural(results.length, 'incident')} resolved. That is guided practice: the incidents were scripted and hints were available.`),
     h('p', {}, 'The next step is the one that matters for real skill: Night Shift challenges reshuffle the addressing plan, inject faults you have not seen in that combination, and remove the trainer notes. Come back tomorrow for the delayed-recall evidence.'),
-    app.courseOn ? h('p', {}, 'Preparing for Network+? A shift cannot show you everything the exam asks for. The exam course goes through all of it, objective by objective.') : null,
+    app.courseOn ? h('p', {}, 'Preparing for Network+? A shift cannot show you everything the exam asks for. The exam course goes through its whole list of objectives.') : null,
     h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Incident', 'Time', 'Hints', 'Changes'].map(x => h('th', {}, x)))), h('tbody', {}, results.map(r => h('tr', {}, h('td', {}, r.title), h('td', { class: 'mono' }, fmtDuration(r.simSeconds)), h('td', { class: 'mono' }, r.hints), h('td', { class: 'mono' }, r.changes))))),
   ], [h('button', { class: 'btn', onclick: () => { ov.remove(); app.showTitle(); } }, 'Title screen'), app.courseOn ? h('button', { class: 'btn', onclick: () => { ov.remove(); app.showTitle(); app.openExam(); } }, 'Open the exam course') : null, h('button', { class: 'btn primary', onclick: () => { ov.remove(); app.openChallengeSetup(); } }, 'Try a Night Shift challenge', icon('go'))]);
   const ov = overlay(card, { dismissable: false });

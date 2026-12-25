@@ -26,7 +26,7 @@ The goal the course was built for goes further: someone who has mastered it shou
 | Practicals | 47, with a new problem at every attempt, 7 of them on the game's own consoles |
 | Words of the exam | 245 abbreviations, and 442 words that exam questions are written in, all of them asked like flash cards |
 
-The structure follows the published objectives. Every text, question and practical is original. Questions from the real exam are not used, not wanted and not accepted: CompTIA withdraws the certificate of people who learn from them, and a course that contains them measures nothing.
+The structure follows the published objectives. CompTIA says itself that the examples listed there are not complete and that the exam may contain others. Of the 1,152 free questions we compared, 119 asked for something the list does not name. Every text, question and practical is original. Questions from the real exam are not used, not wanted and not accepted: CompTIA withdraws the certificate of people who learn from them, and a course that contains them measures nothing.
 
 What a screen cannot teach is not in it: how a crimping tool feels, how a crowded rack looks from behind. The pages explain these things and ask about them, because the exam does.
 
@@ -147,7 +147,7 @@ For comparison: 86 % of Professor Messer's free questions ask "Which of the foll
 - **A general list, *How the exam asks***, explains the words that decide a question (FIRST, BEST, MOST likely) and 54 others around them. Both lists can be asked like the abbreviations.
 - **The questions kept for mock exams speak that language.** Pages and practice questions keep their plain sentences, with the term of the trade for the thing itself. A test reports every term that no mock exam question prints.
 
-A reworded question can break without anybody noticing. Readers of the same kind as above therefore answered the changed questions, drills and practicals before they saw the key: 2,162 answers, and 2,162 agree with it. Reading everything again afterwards, they proposed 660 corrections. Most replace a phrase that sounded translated. Some repair what the rewording had broken, and some are slips that all earlier readers had passed over: a rule in the switch practical that was broken in every single task, or MAC addresses that no network card can have.
+A reworded question can break without anybody noticing. Readers of the same kind as above therefore answered the changed questions, drills and practicals before they saw the key: 2,162 answers, and 2,162 agree with it. Reading everything again afterwards, they still proposed 660 corrections, all of them made: 539 to the wording, 68 to the pages, 41 to facts, 11 where a second option could be defended, and 1 where the answer gave itself away. Some repair what the rewording had broken. Others are slips that all earlier readers had passed over, such as a rule in the switch practical that was broken in every single task, or MAC addresses that no network card can have.
 
 This says what free questions by others sound like. The course has been fitted to them, so they cannot measure it any more, and nobody here has seen the exam itself. Whether the words help on exam day is part of what step 1 below measures.
 

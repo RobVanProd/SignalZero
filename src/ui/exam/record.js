@@ -44,7 +44,7 @@ function bar(x) {
       return h('div', { class: `x-crit ${r.ok ? 'ok' : ''}` }, h('div', { class: 'x-ck' }, r.ok ? icon('check', 13) : null), h('div', {}, h('b', {}, name), h('small', {}, how)), h('span', { class: 'mono' }, `${r.have}/${r.need}`),
         h('div', { class: 'x-meter', role: 'progressbar', 'aria-label': name, 'aria-valuemin': 0, 'aria-valuemax': r.need, 'aria-valuenow': r.have }, h('i', { style: { width: pct(share) } })));
     }),
-    h('p', { class: 'x-honest' }, 'We set this bar ourselves. Nobody has yet compared it with real exam results, so it is a judgment, not a promise.'));
+    h('p', { class: 'x-honest' }, 'We set this bar ourselves. Nobody has yet compared it with real exam results, so it is a judgment, not a promise. And the published list is not complete, says CompTIA: the exam may ask for something that is not on it.'));
 }
 
 /** Scores of past papers as dots over time, against the bar. One series, so no legend; the table below says it in words. */
@@ -94,7 +94,7 @@ export function record(x) {
     h('div', { class: 'x-top' },
       h('header', { class: 'x-hero' }, h('div', { class: 'eyebrow' }, 'Record of qualification'),
         h('h2', {}, held ? h('span', {}, String(held)) : null, held ? ` of ${POINTS.size} windows lit` : 'The whole exam is one city'),
-        h('p', {}, `${POINTS.size} windows, one for each thing the exam may ask about. A window lights when you get it right on two different days. Not when you have read about it.`)),
+        h('p', {}, `${POINTS.size} windows, one for each thing on the exam's published list. A window lights when you get it right on two different days. Not when you have read about it.`)),
       h('section', { class: 'stub sheet holes x-next' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), `Next · ${kind}`), due ? h('span', {}, `${due} waiting`) : null), h('h2', {}, title), h('p', {}, text), h('button', { class: 'btn primary', type: 'button', onclick: go }, label, icon('go'))),
       city, tip, bar(x), papers(x)),
     h('h3', { class: 'x-h' }, 'The course, in the order that makes sense'), course,
