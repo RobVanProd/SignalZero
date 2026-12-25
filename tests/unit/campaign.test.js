@@ -102,7 +102,7 @@ test('M04: a next hop outside the connected subnet is accepted but not installed
   const r = run('EDGE-RTR', 'enable', 'show ip route');
   assert.ok(r.lines.includes('Gateway of last resort is not set'));
   const t = run('DISPATCH-01', 'tracert 203.0.113.20');
-  assert.ok(t.lines.some(l => typeof l === 'string' && l.includes('Destination net unreachable')));
+  assert.ok(t.lines.some(l => typeof l === 'string' && l.includes('Destination host unreachable')));
 });
 
 test('M05: VLAN alone, ACL alone, ACL without DNS and ACL without permit-any all fail', () => {

@@ -1,0 +1,424 @@
+$ dig clinic.ops.example
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> clinic.ops.example
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 33376
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 7090f5f627a40729010000006b2ddef1b92c976787399dd9 (good)
+;; QUESTION SECTION:
+;clinic.ops.example.		IN	A
+
+;; ANSWER SECTION:
+clinic.ops.example.	300	IN	A	10.42.10.20
+
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 91
+
+
+[exit 0]
+$ dig clinic
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> clinic
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 19452
+;; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 23932d6ba14435d3010000006b2ddef13393750c51a2b88c (good)
+;; QUESTION SECTION:
+;clinic.				IN	A
+
+;; Query time: 4 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 63
+
+
+[exit 0]
+$ dig +search clinic
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> +search clinic
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 2160
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: ed252fb4d6dbb9f8010000006b2ddef112cf5a41906507a3 (good)
+;; QUESTION SECTION:
+;clinic.ops.example.		IN	A
+
+;; ANSWER SECTION:
+clinic.ops.example.	300	IN	A	10.42.10.20
+
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 91
+
+
+[exit 0]
+$ dig nope.ops.example
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> nope.ops.example
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 58358
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 3c00d032b462ee76010000006b2ddef1b89f47484e3ff105 (good)
+;; QUESTION SECTION:
+;nope.ops.example.		IN	A
+
+;; AUTHORITY SECTION:
+ops.example.		300	IN	SOA	core-srv.ops.example. hostmaster.ops.example. 2026101402 3600 900 604800 300
+
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 129
+
+
+[exit 0]
+$ dig ops.example
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> ops.example
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 26120
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 63c736af22456f72010000006b2ddef185d362f51851f862 (good)
+;; QUESTION SECTION:
+;ops.example.			IN	A
+
+;; AUTHORITY SECTION:
+ops.example.		300	IN	SOA	core-srv.ops.example. hostmaster.ops.example. 2026101402 3600 900 604800 300
+
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 124
+
+
+[exit 0]
+$ dig ops.example NS
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> ops.example NS
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 46067
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 2
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 67259a746c2d4cf8010000006b2ddef1373e513777d0b106 (good)
+;; QUESTION SECTION:
+;ops.example.			IN	NS
+
+;; ANSWER SECTION:
+ops.example.		300	IN	NS	core-srv.ops.example.
+
+;; ADDITIONAL SECTION:
+core-srv.ops.example.	300	IN	A	10.42.10.10
+
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 107
+
+
+[exit 0]
+$ dig ops.example SOA
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> ops.example SOA
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 44210
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 17c49cad1f92c1d8010000006b2ddef1f3ee4bc70a970c80 (good)
+;; QUESTION SECTION:
+;ops.example.			IN	SOA
+
+;; ANSWER SECTION:
+ops.example.		300	IN	SOA	core-srv.ops.example. hostmaster.ops.example. 2026101402 3600 900 604800 300
+
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 124
+
+
+[exit 0]
+$ dig ops.example MX
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> ops.example MX
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 55613
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 538d0aeb0f05ca41010000006b2ddef14a220e7d864c857a (good)
+;; QUESTION SECTION:
+;ops.example.			IN	MX
+
+;; AUTHORITY SECTION:
+ops.example.		300	IN	SOA	core-srv.ops.example. hostmaster.ops.example. 2026101402 3600 900 604800 300
+
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 124
+
+
+[exit 0]
+$ dig -t aaaa clinic.ops.example
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> -t aaaa clinic.ops.example
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 13706
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 8e52b73763173a31010000006b2ddef1ed345fab6ddea17b (good)
+;; QUESTION SECTION:
+;clinic.ops.example.		IN	AAAA
+
+;; AUTHORITY SECTION:
+ops.example.		300	IN	SOA	core-srv.ops.example. hostmaster.ops.example. 2026101402 3600 900 604800 300
+
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 131
+
+
+[exit 0]
+$ dig @10.42.10.10 clinic.ops.example
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> @10.42.10.10 clinic.ops.example
+; (1 server found)
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 31447
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: cd1011650c7a0bc7010000006b2ddef130d076bb86f61992 (good)
+;; QUESTION SECTION:
+;clinic.ops.example.		IN	A
+
+;; ANSWER SECTION:
+clinic.ops.example.	300	IN	A	10.42.10.20
+
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 91
+
+
+[exit 0]
+$ dig @203.0.113.53 backup.example.net +noall +answer
+backup.example.net.	300	IN	A	203.0.113.20
+
+[exit 0]
+$ dig backup.example.net +noall +question +answer
+;backup.example.net.		IN	A
+backup.example.net.	300	IN	A	203.0.113.20
+
+[exit 0]
+$ dig www.nosuch.example +noall +comments
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 58026
+;; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 1c818b08f3df71d7010000006b2ddef161bd2ff17567e550 (good)
+
+[exit 0]
+$ dig +short clinic.ops.example
+10.42.10.20
+
+[exit 0]
+$ dig +short nope.ops.example
+
+[exit 0]
+$ dig +short ops.example SOA
+core-srv.ops.example. hostmaster.ops.example. 2026101402 3600 900 604800 300
+
+[exit 0]
+$ dig +noall +answer clinic.ops.example nvr.ops.example
+clinic.ops.example.	300	IN	A	10.42.10.20
+nvr.ops.example.	300	IN	A	10.42.10.30
+
+[exit 0]
+$ dig +nocmd +nostats edge-rtr.ops.example
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 39660
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: b1eb55f270c87981010000006b2ddef1c794f677d317c983 (good)
+;; QUESTION SECTION:
+;edge-rtr.ops.example.		IN	A
+
+;; ANSWER SECTION:
+edge-rtr.ops.example.	300	IN	A	10.42.10.1
+
+
+[exit 0]
+$ dig +noall +stats clinic.ops.example
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 91
+
+
+[exit 0]
+$ dig -x 10.42.10.20
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> -x 10.42.10.20
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 6914
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: ffd4b428b1262e09010000006b2ddef14a941e6f2a3dbbf6 (good)
+;; QUESTION SECTION:
+;20.10.42.10.in-addr.arpa.	IN	PTR
+
+;; AUTHORITY SECTION:
+10.IN-ADDR.ARPA.	86400	IN	SOA	10.IN-ADDR.ARPA. . 0 28800 7200 604800 86400
+
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 131
+
+
+[exit 0]
+$ dig -x 203.0.113.20 +noall +comments +authority
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 28084
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 9c6a42a86786e2f1010000006b2ddef1d3c2e3ace5f7f198 (good)
+;; AUTHORITY SECTION:
+113.0.203.IN-ADDR.ARPA.	86400	IN	SOA	113.0.203.IN-ADDR.ARPA. . 0 28800 7200 604800 86400
+
+
+[exit 0]
+$ dig -x 10.42.10
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> -x 10.42.10
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 44517
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 3bd27b672534be79010000006b2ddef17a669e07b9e83046 (good)
+;; QUESTION SECTION:
+;10.42.10.in-addr.arpa.		IN	PTR
+
+;; AUTHORITY SECTION:
+10.IN-ADDR.ARPA.	86400	IN	SOA	10.IN-ADDR.ARPA. . 0 28800 7200 604800 86400
+
+;; Query time: 0 msec
+;; SERVER: 10.42.10.10#53(10.42.10.10) (UDP)
+;; WHEN: Fri Dec 25 03:11:45 UTC 2026
+;; MSG SIZE  rcvd: 128
+
+
+[exit 0]
+$ dig 10.42.10.20 +noall +comments +question
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 10030
+;; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 82147ed734fa3cb0010000006b2ddef15d3939c793635278 (good)
+;; QUESTION SECTION:
+;10.42.10.20.			IN	A
+
+
+[exit 0]
+$ dig @nosuch clinic.ops.example
+dig: couldn't get address for 'nosuch': not found
+
+[exit 1]
+$ dig @10.42.10.1 clinic.ops.example
+;; communications error to 10.42.10.1#53: connection refused
+;; communications error to 10.42.10.1#53: connection refused
+;; communications error to 10.42.10.1#53: connection refused
+
+; <<>> DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu <<>> @10.42.10.1 clinic.ops.example
+; (1 server found)
+;; global options: +cmd
+;; no servers could be reached
+
+[exit 9]
+$ dig @10.42.10.1 +short clinic.ops.example
+;; communications error to 10.42.10.1#53: connection refused
+;; communications error to 10.42.10.1#53: connection refused
+;; communications error to 10.42.10.1#53: connection refused
+;; no servers could be reached
+
+[exit 9]
+$ dig +foo clinic.ops.example
+Invalid option: +foo
+Usage:  dig [@global-server] [domain] [q-type] [q-class] {q-opt}
+            {global-d-opt} host [@local-server] {local-d-opt}
+            [ host [@local-server] {local-d-opt} [...]]
+
+Use "dig -h" (or "dig -h | more") for complete list of options
+
+[exit 1]
+$ dig -Z clinic.ops.example
+Invalid option: -Z
+Usage:  dig [@global-server] [domain] [q-type] [q-class] {q-opt}
+            {global-d-opt} host [@local-server] {local-d-opt}
+            [ host [@local-server] {local-d-opt} [...]]
+
+Use "dig -h" (or "dig -h | more") for complete list of options
+
+[exit 1]
+$ dig -t bogus clinic.ops.example +noall +answer
+;; Warning, ignoring invalid type bogus
+clinic.ops.example.	300	IN	A	10.42.10.20
+
+[exit 0]
+$ dig CLINIC.ops.example +noall +question +answer
+;CLINIC.ops.example.		IN	A
+clinic.ops.example.	300	IN	A	10.42.10.20
+
+[exit 0]

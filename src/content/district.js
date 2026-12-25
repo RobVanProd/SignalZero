@@ -4,6 +4,7 @@
 import { device, addPort, link, resetDeviceCounter } from '../engine/model.js';
 import { parseIp as ip } from '../engine/ipv4.js';
 import { parseIp6 } from '../engine/ipv6.js';
+import { parseDhcpd, dhcpdRefusal } from '../engine/parsers/dhcpd.js';
 
 export const DEFAULT_PARAMS = {
   site: 42,
@@ -246,11 +247,10 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
   core.files['/etc/bind/named.conf.local'] = NAMED_CONF;
   core.files['/etc/bind/named.conf.options'] = NAMED_OPTIONS;
   core.files['/etc/hostname'] = 'core-srv\n';
+  const refusal = dhcpdRefusal(parseDhcpd(core.files['/etc/dhcp/dhcpd.conf'], '/etc/dhcp/dhcpd.conf'));
   core.journalSeed = [
-    ['dhcpd', '/etc/dhcp/dhcpd.conf line 14: semicolon expected.'],
-    ['dhcpd', '}'],
-    ['dhcpd', '^'],
-    ['dhcpd', 'Configuration file errors encountered -- exiting'],
+    ['systemd', 'Started isc-dhcp-server.service - ISC DHCP IPv4 server.'],
+    ...refusal.map(l => ['dhcpd', l]),
     ['systemd', 'isc-dhcp-server.service: Main process exited, code=exited, status=1/FAILURE'],
     ['systemd', "isc-dhcp-server.service: Failed with result 'exit-code'."],
   ];

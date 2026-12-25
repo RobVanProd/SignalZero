@@ -1,0 +1,65 @@
+$ named-checkzone ops.example bad-address
+dns_rdata_fromtext: bad-address:14: near '10.42.10.320': bad dotted quad
+zone ops.example/IN: loading from master file bad-address failed: bad dotted quad
+zone ops.example/IN: not loaded due to errors.
+[exit 1]
+$ named-checkzone ops.example cname-and-a
+dns_master_load: cname-and-a:15: clinic.ops.example: CNAME and other data
+zone ops.example/IN: loading from master file cname-and-a failed: CNAME and other data
+zone ops.example/IN: not loaded due to errors.
+[exit 1]
+$ named-checkzone ops.example good
+zone ops.example/IN: loaded serial 2026101402
+OK
+[exit 0]
+$ named-checkzone ops.example hash-comment
+hash-comment:15: unknown RR type 'the'
+zone ops.example/IN: loading from master file hash-comment failed: unknown class/type
+zone ops.example/IN: not loaded due to errors.
+[exit 1]
+$ named-checkzone ops.example m03-start
+zone ops.example/IN: loaded serial 2026101401
+OK
+[exit 0]
+$ named-checkzone ops.example missing-type
+missing-type:14: unknown RR type '10.42.10.20'
+zone ops.example/IN: loading from master file missing-type failed: unknown class/type
+zone ops.example/IN: not loaded due to errors.
+[exit 1]
+$ named-checkzone ops.example missing-value
+dns_rdata_fromtext: missing-value:14: near eol: unexpected end of input
+zone ops.example/IN: loading from master file missing-value failed: unexpected end of input
+zone ops.example/IN: not loaded due to errors.
+[exit 1]
+$ named-checkzone ops.example no-final-dot
+zone ops.example/IN: NS 'core-srv.ops.example.ops.example' has no address records (A or AAAA)
+zone ops.example/IN: not loaded due to errors.
+[exit 1]
+$ named-checkzone ops.example no-ns
+zone ops.example/IN: has no NS records
+zone ops.example/IN: not loaded due to errors.
+[exit 1]
+$ named-checkzone ops.example no-soa
+zone ops.example/IN: has 0 SOA records
+zone ops.example/IN: not loaded due to errors.
+[exit 1]
+$ named-checkzone ops.example open-parenthesis
+dns_rdata_fromtext: open-parenthesis:10: near 'IN': extra input text
+zone ops.example/IN: loading from master file open-parenthesis failed: extra input text
+zone ops.example/IN: not loaded due to errors.
+[exit 1]
+$ named-checkzone ops.example outside-name
+outside-name:15: ignoring out-of-zone data (www.example.net)
+zone ops.example/IN: loaded serial 2026101402
+OK
+[exit 0]
+$ named-checkzone ops.example short-address
+dns_rdata_fromtext: short-address:14: near '10.42.10': bad dotted quad
+zone ops.example/IN: loading from master file short-address failed: bad dotted quad
+zone ops.example/IN: not loaded due to errors.
+[exit 1]
+$ named-checkzone ops.example unknown-type
+unknown-type:14: unknown RR type 'AX'
+zone ops.example/IN: loading from master file unknown-type failed: unknown class/type
+zone ops.example/IN: not loaded due to errors.
+[exit 1]

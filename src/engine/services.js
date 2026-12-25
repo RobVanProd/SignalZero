@@ -1,11 +1,12 @@
 // Application services: DHCP (server, relay, client), DNS (authoritative + forwarding, Windows cache), HTTP(S).
+import { flushNeigh } from './neighbor.js';
 import { fmtIp, parseIp, inSubnet, isApipa } from './ipv4.js';
-import { parseDhcpd, subnetOptions, isAuthoritative, networkKey } from './parsers/dhcpd.js';
+import { parseDhcpd, dhcpdRefusal, subnetOptions, isAuthoritative, networkKey } from './parsers/dhcpd.js';
 import { parseZone, zoneLoadFailure } from './parsers/zone.js';
 import { hostAddr, l3Ifaces, evalAcl } from './routing.js';
 import { sendPacket, probe } from './trace.js';
 import { macLinux } from './model.js';
-import { parseIp6, isGlobal6 } from './ipv6.js';
+import { parseIp6, isGlobal6, LOOPBACK6 } from './ipv6.js';
 import { hostAddr6, hostV6Enabled, v6Usable } from './net6.js';
 
 // ------------------------------------------------------------------ DHCP server (ISC dhcpd 4.4 behaviour)
@@ -21,8 +22,7 @@ export function dhcpdStart(eng, dev) {
   if (!res.ok) {
     svc.active = false;
     svc.failed = true;
-    lines.push(...res.errors);
-    lines.push('Configuration file errors encountered -- exiting');
+    lines.push(...dhcpdRefusal(res));
     for (const l of lines) eng.journal(dev, 'dhcpd', l);
     eng.journal(dev, 'systemd', 'isc-dhcp-server.service: Main process exited, code=exited, status=1/FAILURE');
     eng.journal(dev, 'systemd', 'isc-dhcp-server.service: Failed with result \'exit-code\'.');
@@ -480,7 +480,7 @@ export function applyDhcpResult(eng, client, res) {
     client.lease = res.lease;
     client.released = false;
     client.apipa = null;
-    if (moved) client.dnsCache = {};
+    if (moved) { client.dnsCache = {}; flushNeigh(client); }
   } else if (!res.keepLease) {
     client.lease = null;
     if (res.error !== 'media' && client.os === 'windows') client.apipa = apipaFor(client);
@@ -508,6 +508,7 @@ export function dhcpRelease(eng, client) {
   }
   client.lease = null;
   client.released = true;
+  flushNeigh(client);
   client.apipa = null;
   eng.changed('dhcp-release');
   return { delivered };
@@ -583,29 +584,64 @@ export function fleetDhcp(eng, fleet, opts = {}) {
 // ------------------------------------------------------------------ DNS
 
 /**
- * Load named's primary zones. opts.reload (rndc reload / systemctl reload): a zone that fails to load keeps
- * serving the last copy that loaded, as BIND does. On start/restart there is no previous copy: the zone is
- * simply not loaded, and named answers SERVFAIL for names in it (it never forwards them).
+ * Load named's primary zones and log what named logs. `reload`: a zone that fails to load keeps its previous copy, and
+ * a file that did not change is passed over without a word. `zone`: this zone only.
  */
-export function namedLoad(eng, dev, opts = {}) {
+export function namedLoad(eng, dev, { reload = false, zone = null } = {}) {
   const svc = dev.services.named;
-  const prev = opts.reload ? svc.loaded || {} : {};
-  const loaded = {};
+  const say = t => eng.journal(dev, 'named', t);
+  const before = reload ? svc.loaded || {} : {};
+  const loaded = { ...before };
   const errors = [];
   for (const z of svc.zones) {
-    const res = parseZone(dev.files[z.file] ?? '', z.zone, z.file);
-    if (res.ok) {
-      loaded[z.zone] = res;
-      eng.journal(dev, 'named', `zone ${z.zone}/IN: loaded serial ${res.serial}`);
-    } else {
-      for (const e of [...res.errors, ...zoneLoadFailure(res)]) eng.journal(dev, 'named', e);
-      if (prev[z.zone]) loaded[z.zone] = prev[z.zone];
-      errors.push(...res.errors);
+    if (zone && z.zone !== zone) continue;
+    const text = dev.files[z.file] ?? '';
+    const old = before[z.zone];
+    if (old && old.source === text) continue;
+    const res = parseZone(text, z.zone, z.file, { strict: true }); // named refuses names named-checkzone only warns about
+    res.log.forEach(say);
+    if (!res.ok) {
+      zoneLoadFailure(res).forEach(say);
+      errors.push(...(res.errors.length ? res.errors : [res.why]));
+      continue;
     }
+    // Secondary servers copy a zone only when its serial number has gone up.
+    if (old && res.serial === old.serial) say(`zone ${z.zone}/IN: zone serial (${res.serial}) unchanged. zone may fail to transfer to secondaries.`);
+    else if (old && ((res.serial - old.serial) | 0) < 0) say(`zone ${z.zone}/IN: zone serial (${res.serial}/${old.serial}) has gone backwards`);
+    say(`zone ${z.zone}/IN: loaded serial ${res.serial}`);
+    const { log, why, ...kept } = res;
+    loaded[z.zone] = { ...kept, source: text };
   }
   svc.loaded = loaded;
   return { ok: errors.length === 0, errors };
 }
+
+/**
+ * `rndc reload [zone]` and `rndc reconfig`; `systemctl reload named` runs the first. A full reload reads the zone files
+ * in the background, after named has said that it succeeded. `reconfig` reads only the configuration and new zones.
+ * (named also logs its ports, keys and about 100 automatic empty zones here; those lines are left out.)
+ */
+export function namedReload(eng, dev, word = 'reload', zone = null) {
+  const say = t => eng.journal(dev, 'named', t);
+  say(`received control channel command '${word}${zone ? ` ${zone}` : ''}'`);
+  if (!zone) {
+    say("loading configuration from '/etc/bind/named.conf'");
+    say('reloading configuration succeeded');
+    (word === 'reload' ? ['reloading zones succeeded', 'all zones loaded'] : ['scheduled loading new zones', 'any newly configured zones are now loaded']).forEach(say);
+    say('running');
+  }
+  return word === 'reload' ? namedLoad(eng, dev, { reload: true, zone }) : { ok: true, errors: [] };
+}
+
+/** Reverse name of an address: 10.42.10.20 -> 20.10.42.10.in-addr.arpa, IPv6 as 32 nibbles under ip6.arpa. */
+export function reverseName(addr) {
+  if (typeof addr === 'string') return `${[...addr].reverse().join('.')}.ip6.arpa`;
+  return `${fmtIp(addr).split('.').reverse().join('.')}.in-addr.arpa`;
+}
+
+// Reverse zones BIND answers from built-in empty zones, so that lookups for private and documentation addresses never
+// leave the server (named "automatic empty zone"; the subset that covers every address used here).
+const EMPTY_ZONES = ['10.in-addr.arpa', '168.192.in-addr.arpa', '254.169.in-addr.arpa', '127.in-addr.arpa', '100.51.198.in-addr.arpa', '113.0.203.in-addr.arpa', '8.b.d.0.1.0.0.2.ip6.arpa', ...['8', '9', 'a', 'b'].map(x => `${x}.e.f.ip6.arpa`)];
 
 /** Most specific zone this server is configured as primary for (loaded or not). */
 function zoneFor(svc, qname) {
@@ -616,61 +652,103 @@ function zoneFor(svc, qname) {
   return best;
 }
 
+const rr = (name, r) => ({ name, type: r.type, ttl: r.ttl, addr: r.addr, addr6: r.addr6, target: r.target, pref: r.pref, text: r.text, ...(r.type === 'SOA' ? { soa: { mname: r.mname, rname: r.rname, serial: r.serial, refresh: r.refresh, retry: r.retry, expire: r.expire, minimum: r.minimum } } : {}) });
+
 /**
- * Answer a query at a server device. Returns { rcode, answers:[{name,type,ttl,addr|target}], aa }
- * Assumes the query packet already reached the server.
+ * Answer a query at a server device. Returns { rcode, answers:[{name,type,ttl,addr|addr6|target|text|soa}], aa,
+ * authority } where authority is the zone's SOA record that comes with an authoritative "no".
+ * Assumes the query packet already reached the server. `record`: see Engine.probe().
  */
-export function serverAnswer(eng, server, qname, qtype = 'A', depth = 0) {
+export function serverAnswer(eng, server, qname, qtype = 'A', depth = 0, record = false) {
   qname = qname.toLowerCase().replace(/\.$/, '');
   if (server.services['public-dns']?.active) {
     const rec = eng.s.internet.names[qname];
     const rec6 = eng.s.internet.names6?.[qname]; // ---- ipv6: AAAA records
     if (!rec && !rec6) return { rcode: 'NXDOMAIN', answers: [], aa: false };
     if (qtype === 'AAAA') return { rcode: 'NOERROR', answers: rec6 ? [{ name: qname, type: 'AAAA', ttl: 300, addr6: parseIp6(rec6) }] : [], aa: false };
-    if (!rec) return { rcode: 'NOERROR', answers: [], aa: false }; // the name exists, but has no A record (NODATA)
+    if (!rec || qtype !== 'A') return { rcode: 'NOERROR', answers: [], aa: false }; // the name exists, but not with this type (NODATA)
     return { rcode: 'NOERROR', answers: [{ name: qname, type: 'A', ttl: 300, addr: parseIp(rec) }], aa: false };
   }
   const svc = server.services.named;
   if (!svc?.active) return { rcode: 'NOSERVICE', answers: [] };
   const z = zoneFor(svc, qname);
   if (z && !svc.loaded?.[z]) return { rcode: 'SERVFAIL', answers: [], aa: false };
+  if (!z && svc.recursion) {
+    const empty = EMPTY_ZONES.find(e => qname === e || qname.endsWith(`.${e}`));
+    if (empty) {
+      const own = empty.toUpperCase();
+      return { rcode: 'NXDOMAIN', answers: [], aa: true, authority: { name: own, type: 'SOA', ttl: 86400, soa: { mname: own, rname: '', serial: 0, refresh: 28800, retry: 7200, expire: 604800, minimum: 86400 } } };
+    }
+  }
   if (z) {
+    const soaRec = svc.loaded[z].soa;
+    const authority = soaRec ? rr(z, { ...soaRec, ttl: Math.min(soaRec.ttl ?? soaRec.minimum, soaRec.minimum) }) : null;
     const recs = svc.loaded[z].records;
     const answers = [];
     let name = qname;
     for (let hop = 0; hop < 8; hop++) {
       const here = recs.filter(r => r.name === name);
-      if (!here.length) return answers.length ? { rcode: 'NOERROR', answers, aa: true } : { rcode: 'NXDOMAIN', answers: [], aa: true, soaTtl: svc.loaded[z].soa?.minimum };
+      if (!here.length) return answers.length ? { rcode: 'NOERROR', answers, aa: true } : { rcode: 'NXDOMAIN', answers: [], aa: true, authority };
       const cname = here.find(r => r.type === 'CNAME');
-      if (cname && qtype !== 'CNAME') {
+      if (cname && qtype !== 'CNAME' && qtype !== 'ANY') {
         answers.push({ name, type: 'CNAME', ttl: cname.ttl, target: cname.target });
         name = cname.target;
         if (zoneFor(svc, name) !== z) break;
         continue;
       }
-      for (const r of here.filter(r => r.type === qtype)) answers.push({ name, type: r.type, ttl: r.ttl, addr: r.addr, addr6: r.addr6, target: r.target, pref: r.pref, text: r.text });
-      return { rcode: 'NOERROR', answers, aa: true };
+      for (const r of here.filter(r => r.type === qtype || qtype === 'ANY')) answers.push(rr(name, r));
+      return { rcode: 'NOERROR', answers, aa: true, ...(answers.length ? {} : { authority }) };
     }
     if (answers.length && depth < 3) {
       const last = answers[answers.length - 1];
-      const rest = serverAnswer(eng, server, last.target, qtype, depth + 1);
+      const rest = serverAnswer(eng, server, last.target, qtype, depth + 1, record);
       return { ...rest, answers: [...answers, ...rest.answers], aa: false };
     }
     return { rcode: 'NOERROR', answers, aa: true };
   }
   if (!svc.recursion) return { rcode: 'REFUSED', answers: [] };
   for (const fwd of svc.forwarders || []) {
-    const p = probe(eng, { from: server.id, dst: fwd, proto: 'udp', dport: 53, sport: 33000 + (depth * 7) });
-    if (p.status !== 'ok' || p.kind !== 'udp-reply') {
-      eng.journal(server, 'named', `timed out resolving '${qname}/${qtype}/IN': ${fmtIp(fwd)}#53`);
-      continue;
-    }
+    const p = eng.probe({ from: server.id, dst: fwd, proto: 'udp', dport: 53, sport: 33000 + (depth * 7), record: record && 'app' });
+    if (p.status !== 'ok' || p.kind !== 'udp-reply') continue; // named logs nothing about it at its default level
     const target = eng.s.devices[p.fwd.at];
-    const r = serverAnswer(eng, target, qname, qtype, depth + 1);
-    return { ...r, aa: false };
+    const r = serverAnswer(eng, target, qname, qtype, depth + 1, record);
+    return { ...r, aa: false, authority: undefined };
   }
-  eng.journal(server, 'named', `client: query failed (SERVFAIL) for ${qname}/IN/${qtype} at query.c`);
   return { rcode: 'SERVFAIL', answers: [], aa: false };
+}
+
+const LOOPBACK = parseIp('127.0.0.1');
+
+/** A single-label name gets the search domain: from the DHCP lease, or `search ops.example` in a server's resolv.conf. */
+function withSuffix(client, a, name) {
+  const q = name.toLowerCase();
+  if (q.endsWith('.')) return q.slice(0, -1);
+  const domain = a.domain || (client.os === 'linux' && client.ipcfg?.static && a.dns?.length ? 'ops.example' : null);
+  return q.includes('.') || !domain ? q : `${q}.${domain}`;
+}
+
+/**
+ * One DNS question exactly as asked: any record type, no cache, no search domain (unless opts.suffix), no shortcut for
+ * addresses. This is what nslookup and dig do. opts: { server, record, suffix }
+ * Returns { ok (an answer of this type came back), rcode, answers, authority, aa, error, qname, serverIp, tried, probe }
+ */
+export function queryDns(eng, client, name, type, opts = {}) {
+  const a = hostAddr(eng, client);
+  const qname = opts.suffix ? withSuffix(client, a, name) : name.toLowerCase().replace(/\.$/, '');
+  const servers = opts.server !== undefined ? [opts.server] : (a.dns || []);
+  if (!servers.length) return { ok: false, error: 'no-dns-servers', qname, answers: [], tried: [] };
+  const tried = [];
+  for (const srvIp of servers) {
+    const p = eng.probe({ from: client.id, dst: srvIp, proto: 'udp', dport: 53, sport: 50060, record: opts.record ?? true });
+    tried.push({ ip: srvIp, status: p.status, kind: p.kind, probe: p });
+    if (p.status !== 'ok' || p.kind !== 'udp-reply') continue;
+    const server = eng.s.devices[p.fwd.at];
+    const ans = serverAnswer(eng, server, qname, type, 0, opts.record ?? true);
+    if (ans.rcode === 'NOSERVICE') continue;
+    return { ok: ans.rcode === 'NOERROR' && ans.answers.some(x => x.type === type || type === 'ANY'), rcode: ans.rcode, answers: ans.answers, authority: ans.authority, aa: ans.aa, qname, serverIp: srvIp, server, tried, probe: p };
+  }
+  const refused = tried.every(t => t.status === 'ok' && t.kind === 'port-unreachable');
+  return { ok: false, error: refused ? 'refused' : 'timeout', qname, answers: [], tried, serverIp: servers[0] };
 }
 
 /**
@@ -681,9 +759,11 @@ export function serverAnswer(eng, server, qname, qtype = 'A', depth = 0) {
 export function resolveName(eng, client, name, opts = {}) {
   let qname = name.toLowerCase().replace(/\.$/, '');
   const a = hostAddr(eng, client);
-  if (!qname.includes('.') && a.domain) qname = `${qname}.${a.domain}`;
+  // both systems answer `localhost` themselves (RFC 6761 6.3); nslookup and dig name a server and really ask it
+  if (qname === 'localhost' && opts.server === undefined) return { ok: true, addr: LOOPBACK, literal: true, qname };
   const literal = parseIp(qname);
   if (literal !== null) return { ok: true, addr: literal, literal: true, qname };
+  qname = withSuffix(client, a, name);
   if (opts.useCache) {
     const c = client.dnsCache?.[qname];
     if (c && c.expires > eng.s.t) return { ok: true, addr: c.addr, fromCache: true, qname, ttlLeft: Math.round(c.expires - eng.s.t) };
@@ -692,11 +772,11 @@ export function resolveName(eng, client, name, opts = {}) {
   if (!servers.length) return { ok: false, error: 'no-dns-servers', qname };
   const tried = [];
   for (const srvIp of servers) {
-    const p = probe(eng, { from: client.id, dst: srvIp, proto: 'udp', dport: 53, sport: 50000 + Math.floor(eng.rand() * 9999) });
+    const p = eng.probe({ from: client.id, dst: srvIp, proto: 'udp', dport: 53, sport: 50000 + Math.floor(eng.rand() * 9999), record: opts.record ?? true });
     tried.push({ ip: srvIp, status: p.status, kind: p.kind, probe: p });
     if (p.status !== 'ok' || p.kind !== 'udp-reply') continue;
     const server = eng.s.devices[p.fwd.at];
-    const ans = serverAnswer(eng, server, qname, opts.type || 'A');
+    const ans = serverAnswer(eng, server, qname, opts.type || 'A', 0, opts.record ?? true);
     if (ans.rcode === 'NOSERVICE') continue;
     const aRec = ans.answers.filter(x => x.type === 'A').pop();
     if (ans.rcode === 'NOERROR' && aRec) {
@@ -726,8 +806,9 @@ export function resolveName6(eng, client, name, opts = {}) {
   let qname = name.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
   const lit = parseIp6(qname.split('%')[0]);
   if (lit !== null) return { ok: true, addrs: [lit], literal: true, qname };
+  if (qname === 'localhost' && opts.server === undefined) return { ok: true, addrs: [LOOPBACK6], literal: true, qname };
   const a = hostAddr(eng, client);
-  if (!qname.includes('.') && a.domain) qname = `${qname}.${a.domain}`;
+  qname = withSuffix(client, a, name.replace(/^\[|\]$/g, ''));
   if (opts.useCache) {
     const c = client.dnsCache?.[aaaaKey(qname)];
     if (c && c.expires > eng.s.t) return { ok: true, addrs: c.addrs, fromCache: true, qname, ttlLeft: Math.round(c.expires - eng.s.t) };
@@ -736,11 +817,11 @@ export function resolveName6(eng, client, name, opts = {}) {
   if (!servers.length) return { ok: false, error: 'no-dns-servers', qname };
   const tried = [];
   for (const srvIp of servers) {
-    const p = probe(eng, { from: client.id, dst: srvIp, proto: 'udp', dport: 53, sport: 50053 });
+    const p = eng.probe({ from: client.id, dst: srvIp, proto: 'udp', dport: 53, sport: 50053, record: opts.record ?? true });
     tried.push({ ip: srvIp, status: p.status, kind: p.kind, probe: p });
     if (p.status !== 'ok' || p.kind !== 'udp-reply') continue;
     const server = eng.s.devices[p.fwd.at];
-    const ans = serverAnswer(eng, server, qname, 'AAAA');
+    const ans = serverAnswer(eng, server, qname, 'AAAA', 0, opts.record ?? true);
     if (ans.rcode === 'NOSERVICE') continue;
     const recs = ans.answers.filter(x => x.type === 'AAAA' && x.addr6);
     if (ans.rcode === 'NOERROR' && recs.length) {
@@ -788,8 +869,8 @@ export function lookupHost(eng, client, name, opts = {}) {
     const ok = !fam || order[0].family === fam;
     return { ok, literal: true, qname: bare, order: ok ? order : [], v4: lit4 !== null ? [lit4] : [], v6: lit6 !== null ? [lit6] : [], error: ok ? null : 'family' };
   }
-  const r4 = fam === 6 ? null : resolveName(eng, client, name, { useCache: opts.useCache });
-  const r6 = fam === 4 ? null : (fam === 6 || asksAaaa(eng, client, r4)) ? resolveName6(eng, client, name, { useCache: opts.useCache }) : null;
+  const r4 = fam === 6 ? null : resolveName(eng, client, name, { useCache: opts.useCache, record: opts.record });
+  const r6 = fam === 4 ? null : (fam === 6 || asksAaaa(eng, client, r4)) ? resolveName6(eng, client, name, { useCache: opts.useCache, record: opts.record }) : null;
   const v4 = r4?.ok ? [r4.addr] : [];
   const v6 = r6?.ok ? r6.addrs : [];
   const l4 = v4.map(addr => ({ family: 4, addr }));
@@ -818,11 +899,13 @@ export function parseUrl(url) {
  * Dual stack (curl's "Happy Eyeballs", RFC 8305): the first address family in getaddrinfo order is tried first; if that
  * connection fails (at once or after curl's 200 ms head start) the other family is tried. When both fail, curl reports
  * the first family's error (lib/connect.c, "all eyeballers failed"). opts.family 4 | 6 = curl -4 / -6.
+ * opts.host: the Host header (curl -H "Host: name"), which is what a web server picks the site by.
+ * opts.sport: a fixed source port. opts.record: see Engine.probe().
  */
 export function httpRequest(eng, client, url, opts = {}) {
   const u = parseUrl(url);
   if (!u) return { stage: 'parse', ok: false, error: { code: 3, msg: 'URL rejected: Malformed input to a URL function' } };
-  const look = lookupHost(eng, client, u.host, { useCache: client.os === 'windows' && !opts.noCache, family: opts.family });
+  const look = lookupHost(eng, client, u.host, { useCache: client.os === 'windows' && !opts.noCache, family: opts.family, record: opts.record });
   const res = look.literal ? { ok: look.ok, addr: look.order[0]?.addr, literal: true, qname: look.qname } : (look.r4 ?? look.r6);
   if (!look.ok) return { stage: 'resolve', ok: false, url: u, resolve: res, lookup: look, error: { code: 6, msg: `Could not resolve host: ${u.host}` } };
   const families = [];
@@ -833,8 +916,9 @@ export function httpRequest(eng, client, url, opts = {}) {
   for (let i = 0; i < families.length; i++) {
     const { family, addr } = families[i];
     // The first attempt draws its source port exactly as before; a fallback attempt uses the next port.
-    const sport = i === 0 ? 51000 + Math.floor(eng.rand() * 9000) : attempts[0].sport + 1;
-    const pr = probe(eng, { from: client.id, dst: addr, proto: 'tcp', dport: u.port, sport, record: true });
+    const drawn = i === 0 ? 51000 + Math.floor(eng.rand() * 9000) : attempts[0].sport + 1;
+    const sport = i === 0 ? opts.sport ?? drawn : drawn;
+    const pr = eng.probe({ from: client.id, dst: addr, proto: 'tcp', dport: u.port, sport, record: opts.record ?? true });
     const ok = pr.status === 'ok' && pr.kind === 'syn-ack';
     attempts.push({ family, addr, sport, probe: pr, ok });
     if (!p) p = pr;
@@ -858,11 +942,12 @@ export function httpRequest(eng, client, url, opts = {}) {
   const famOk = site => !site.family || site.family === fam;
   const web = Object.values(server.services).find(s => s.kind === 'web' && s.active && s.listen.some(l => l.port === u.port && (!l.family || l.family === fam)));
   if (!web) return { ...base, stage: 'connect', ok: false, error: { code: 7, msg: 'Could not connect to server' } };
-  const host = u.host.replace(/^\[|\]$/g, '');
+  const host = (opts.host?.toLowerCase().replace(/:\d+$/, '') || u.host).replace(/^\[|\]$/g, '');
   const site = web.sites.find(s => s.names.includes(host) && famOk(s)) || web.sites.find(s => s.default && famOk(s)) || web.sites.find(famOk) || web.sites[0];
   if (u.scheme === 'https') {
     const names = site.cert?.names || [];
-    const okName = names.some(n => n === host || (n.startsWith('*.') && host.endsWith(n.slice(1)) && host.split('.').length === n.split('.').length));
+    const asked = u.host.replace(/^\[|\]$/g, ''); // the certificate must match the name in the URL, whatever the Host header says
+    const okName = names.some(n => n === asked || (n.startsWith('*.') && asked.endsWith(n.slice(1)) && asked.split('.').length === n.split('.').length));
     if (!okName && !opts.insecure) return { ...base, stage: 'tls', ok: false, server, site, error: { code: 60, msg: 'certificate name mismatch', certNames: names } };
   }
   const route = site.routes?.[u.path] || site.routes?.['*'] || { status: 404, body: '<html><head><title>404 Not Found</title></head></html>', type: 'text/html' };

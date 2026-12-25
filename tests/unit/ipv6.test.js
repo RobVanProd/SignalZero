@@ -298,7 +298,7 @@ test('Ubuntu after SLAAC: ip -6 addr / route show the RA-learned address and def
   assert.match(text(run('CORE-SRV', 'ip a')), /inet 10\.42\.10\.10\/24[^\n]*\n {7}valid_lft forever preferred_lft forever\n {4}inet6 2001:db8:42:10:/, 'both families in "ip a"');
   assert.doesNotMatch(text(run('CORE-SRV', 'ip -4 a')), /inet6/);
   assert.match(text(run('CORE-SRV', 'ping -6 -c 1 backup6.example.net')), /^PING backup6\.example\.net \(2001:db8:203::20\) 56 data bytes\n64 bytes from 2001:db8:203::20: icmp_seq=1 ttl=62 time=/);
-  assert.match(text(run('CORE-SRV', 'ss -tulpn')), /tcp {3}LISTEN 0 {6}4096 {14}\[::\]:22 {15}\[::\]:\*/);
+  assert.match(text(run('CORE-SRV', 'ss -tulpn')), /^tcp +LISTEN +0 +4096 +\[::\]:22 +\[::\]:\* /m); // ss fits its columns to the terminal, so only the order is fixed
   assert.doesNotMatch(text(run('CORE-SRV', 'ss -tulpn')), /\[::\]:67/, 'ISC dhcpd (DHCPv4) has no IPv6 socket');
 });
 
@@ -343,7 +343,7 @@ test('resolvers: Windows asks for AAAA only with a global IPv6 address; glibc al
   assert.match(text(run('DISPATCH-01', 'nslookup backup6.example.net')), /Name: {4}backup6\.example\.net\nAddress: {2}2001:db8:203::20\n/);
   assert.match(text(run('DISPATCH-01', 'nslookup -type=AAAA backup6.example.net')), /backup6\.example\.net\tAAAA IPv6 address = 2001:db8:203::20/);
   const v = text(run('CORE-SRV', 'curl -v https://backup6.example.net/health'));
-  assert.match(v, /\* IPv6: 2001:db8:203::20\n\* IPv4: \(none\)\n\* {3}Trying \[2001:db8:203::20\]:443\.\.\.\n\* Immediate connect fail for 2001:db8:203::20: Network is unreachable\ncurl: \(7\) Failed to connect to backup6\.example\.net port 443 after 0 ms: Couldn't connect to server/, 'glibc returned the AAAA; connect() fails at once');
+  assert.match(v, /\* IPv6: 2001:db8:203::20\n\* IPv4: \(none\)\n\* {3}Trying \[2001:db8:203::20\]:443\.\.\.\n\* Immediate connect fail for 2001:db8:203::20: Network is unreachable\n\* Failed to connect to backup6\.example\.net port 443 after 0 ms: Couldn't connect to server\n\* Closing connection\ncurl: \(7\) Failed to connect to backup6\.example\.net port 443 after 0 ms: Couldn't connect to server/, 'glibc returned the AAAA; connect() fails at once');
   assert.match(text(run('CORE-SRV', 'ping -4 backup6.example.net')), /ping: backup6\.example\.net: No address associated with hostname/);
   assert.match(text(run('DISPATCH-01', 'ping -4 backup6.example.net')), /Ping request could not find host backup6\.example\.net/);
   assert.match(text(run('DISPATCH-01', 'ping -6 backup6.example.net')), /PING: transmit failed\. General failure\./, '-6 asks for AAAA; there is no IPv6 route');

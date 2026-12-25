@@ -1,0 +1,154 @@
+$ traceroute 203.0.113.20
+traceroute to 203.0.113.20 (203.0.113.20), 30 hops max, 60 byte packets
+ 1  10.42.10.1 (10.42.10.1)  0.045 ms  0.006 ms  0.004 ms
+ 2  198.51.100.1 (198.51.100.1)  0.081 ms  0.007 ms  0.005 ms
+ 3  203.0.113.20 (203.0.113.20)  0.236 ms  0.009 ms  0.006 ms
+
+[exit 0]
+$ traceroute -n 203.0.113.20
+traceroute to 203.0.113.20 (203.0.113.20), 30 hops max, 60 byte packets
+ 1  10.42.10.1  0.024 ms  0.015 ms  0.004 ms
+ 2  198.51.100.1  0.011 ms  0.005 ms  0.004 ms
+ 3  * * *
+ 4  * * *
+ 5  * * *
+ 6  * * *
+ 7  * * *
+ 8  * 203.0.113.20  0.071 ms  0.011 ms
+
+[exit 0]
+$ traceroute -n -q 1 203.0.113.20
+traceroute to 203.0.113.20 (203.0.113.20), 30 hops max, 60 byte packets
+ 1  10.42.10.1  0.035 ms
+ 2  198.51.100.1  0.014 ms
+ 3  *
+ 4  *
+ 5  *
+ 6  *
+ 7  *
+ 8  *
+ 9  *
+10  *
+11  *
+12  *
+13  *
+14  *
+15  *
+16  *
+17  *
+18  *
+19  203.0.113.20  0.061 ms
+
+[exit 0]
+$ traceroute -n -m 1 203.0.113.20
+traceroute to 203.0.113.20 (203.0.113.20), 1 hops max, 60 byte packets
+ 1  10.42.10.1  0.087 ms  0.006 ms  0.004 ms
+
+[exit 0]
+$ traceroute -n -m 2 203.0.113.20
+traceroute to 203.0.113.20 (203.0.113.20), 2 hops max, 60 byte packets
+ 1  10.42.10.1  0.029 ms  0.003 ms  0.004 ms
+ 2  198.51.100.1  0.010 ms  0.005 ms  0.005 ms
+
+[exit 0]
+$ traceroute -n -I 203.0.113.20
+traceroute to 203.0.113.20 (203.0.113.20), 30 hops max, 60 byte packets
+ 1  10.42.10.1  0.027 ms  0.004 ms  0.004 ms
+ 2  198.51.100.1  0.011 ms  0.004 ms  0.005 ms
+ 3  203.0.113.20  0.012 ms  0.005 ms  0.005 ms
+
+[exit 0]
+$ traceroute -n -T -p 80 10.42.10.20
+traceroute to 10.42.10.20 (10.42.10.20), 30 hops max, 60 byte packets
+ 1  10.42.10.20  0.037 ms  0.007 ms  0.005 ms
+
+[exit 0]
+$ traceroute clinic
+traceroute to clinic (10.42.10.20), 30 hops max, 60 byte packets
+ 1  10.42.10.20 (10.42.10.20)  0.026 ms  0.006 ms  0.005 ms
+
+[exit 0]
+$ traceroute -n 203.0.113.20 100
+traceroute to 203.0.113.20 (203.0.113.20), 30 hops max, 100 byte packets
+ 1  10.42.10.1  0.024 ms  0.004 ms  0.003 ms
+ 2  198.51.100.1  0.010 ms  0.005 ms  0.004 ms
+ 3  * * *
+ 4  * * *
+ 5  * * *
+ 6  * * *
+ 7  * * *
+ 8  * 203.0.113.20  0.067 ms  0.008 ms
+
+[exit 0]
+$ traceroute -Z clinic
+Bad option `-Z' (argc 1)
+
+[exit 2]
+$ traceroute --nope clinic
+Bad option `--nope' (argc 1)
+
+[exit 2]
+$ traceroute -m 300 clinic
+max hops cannot be more than 255
+
+[exit 2]
+$ traceroute -q 11 clinic
+no more than 10 probes per hop
+
+[exit 2]
+$ traceroute -m abc clinic
+Cannot handle `-m' option with arg `abc' (argc 2)
+
+[exit 2]
+$ traceroute -m
+Option `-m' (argc 1) requires an argument: `-m max_ttl'
+
+[exit 2]
+$ traceroute -n
+Specify "host" missing argument.
+
+[exit 2]
+$ traceroute nosuch
+nosuch: Name or service not known
+Cannot handle "host" cmdline arg `nosuch' on position 1 (argc 1)
+
+[exit 2]
+$ tracepath -n 203.0.113.20
+ 1?: [LOCALHOST]                      pmtu 1500
+ 1:  10.42.10.1                                            0.031ms 
+ 1:  10.42.10.1                                            0.005ms 
+ 2:  198.51.100.1                                          0.009ms 
+ 3:  203.0.113.20                                          0.084ms reached
+     Resume: pmtu 1500 hops 3 back 3 
+
+[exit 0]
+$ tracepath -n clinic
+ 1?: [LOCALHOST]                      pmtu 1500
+ 1:  10.42.10.20                                           0.060ms reached
+ 1:  10.42.10.20                                           0.007ms reached
+     Resume: pmtu 1500 hops 1 back 1 
+
+[exit 0]
+$ tracepath -n -m 1 203.0.113.20
+ 1?: [LOCALHOST]                      pmtu 1500
+ 1:  10.42.10.1                                            0.042ms 
+ 1:  10.42.10.1                                            0.006ms 
+     Too many hops: pmtu 1500
+     Resume: pmtu 1500 
+
+[exit 0]
+$ tracepath nosuch
+tracepath: nosuch: Name or service not known
+
+[exit 1]
+$ traceroute -n 10.42.10.77
+traceroute to 10.42.10.77 (10.42.10.77), 30 hops max, 60 byte packets
+ 1  10.42.10.10  3051.540 ms !H  3051.510 ms !H  3051.506 ms !H
+
+[exit 0]
+$ tracepath -n 10.42.10.77
+ 1?: [LOCALHOST]                      pmtu 1500
+ 1:  10.42.10.10                                         3062.828ms !H
+     Resume: pmtu 1500 
+
+[exit 0]

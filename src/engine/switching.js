@@ -169,7 +169,7 @@ export function computeStpRoles(eng, v, pvid = pvidInconsistencies(eng)) {
       const op = od.ports[other.port];
       const ls = eng.linkStatus(l.id);
       const cost = portCost(ls.speed);
-      const att = { dev: d.id, port: me.port, cost, edgeCfg: p.portfast, p2p: ls.duplexA === 'full' && ls.duplexB === 'full' };
+      const att = { dev: d.id, port: me.port, cost, edgeCfg: p.portfast === 'trunk' || (!!p.portfast && p.mode !== 'trunk'), p2p: ls.duplexA === 'full' && ls.duplexB === 'full' };
       if (isSpeaker(od)) {
         if (!consistentCarriage(d, p, od, op, v)) { segments.push({ atts: [att], edge: true }); continue; }
         // two-speaker segment keyed by link id; add once per side

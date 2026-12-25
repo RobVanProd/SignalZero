@@ -1,6 +1,7 @@
 // The night-shift campaign. Every goal is a behavioural check against the engine (does the traffic
 // actually flow / is it actually blocked?), never a check of one specific config line, so any correct
 // fix passes and a "fix" that breaks something else fails the constraints.
+import { saveAllConfigs } from '../cli/ios-show.js';
 import { parseIp as ip, inSubnet, fmtIp } from '../engine/ipv4.js';
 import { hostAddr, l3Ifaces, lookup } from '../engine/routing.js';
 import { httpRequest, dhcpDryRun, dhcpClient, applyDhcpResult } from '../engine/services.js';
@@ -33,7 +34,7 @@ export function cli(eng) {
 export function httpOk(eng, from, url) {
   const d = eng.s.devices[from];
   if (!d || d.powered === false) return false;
-  return !!httpRequest(eng, d, url, { noCache: true }).ok;
+  return !!httpRequest(eng, d, url, { noCache: true, record: false }).ok;
 }
 
 export function reaches(eng, from, dst, proto = 'icmp', port) {
@@ -125,12 +126,12 @@ export const MISSIONS = [
     evidence: [{ label: 'Confirm the lease on DISPATCH-01 (ipconfig)', match: ev => (ev.type === 'dhcp' && ev.host === 'DISPATCH-01' && ev.ok) || (ev.type === 'command' && ev.host === 'DISPATCH-01' && /^ipconfig/i.test(ev.line)) }],
     hints: [
       'At DISPATCH-01 run "ipconfig /all". An "Autoconfiguration IPv4 Address" in 169.254.0.0/16 (APIPA) means the PC asked for DHCP and nobody answered.',
-      'The DHCP server is CORE-SRV. Check it: "systemctl status isc-dhcp-server", and read why it stopped: "journalctl -u isc-dhcp-server". Logs usually name the exact file and line.',
+      'The DHCP server is CORE-SRV. Check it: "systemctl status isc-dhcp-server", and read why it stopped: "journalctl -u isc-dhcp-server". Logs usually name the exact file and line. With several errors, fix the first one and test again: the others are often its fallout.',
       'Open the file with "nano /etc/dhcp/dhcpd.conf". A parser reports where it noticed the error, which for a missing ";" is the next token: the log names line 14 (a "}"), so the statement missing its ";" ends on line 13. Fix it, save, test with "dhcpd -t -cf /etc/dhcp/dhcpd.conf", then "systemctl start isc-dhcp-server" and "ipconfig /renew" on DISPATCH-01.',
     ],
     debrief: {
       failure: 'isc-dhcp-server had crashed on a config syntax error (missing semicolon), so DISCOVER broadcasts went unanswered and Windows fell back to APIPA.',
-      evidence: '169.254.x.x address with no gateway; "systemctl status" = failed; journal: "dhcpd.conf line 14: semicolon expected." pointing at the "}" that followed the unterminated "option routers" line 13.',
+      evidence: '169.254.x.x address with no gateway; "systemctl status" = failed; journal: first error "dhcpd.conf line 14: semicolon expected.", at the "}" that follows the unterminated "option routers" on line 13. The later errors disappear with it.',
       fix: 'Correct the config, validate it with dhcpd -t before restarting, start the service, renew the client.',
       why: 'DHCP is DORA: Discover (broadcast) → Offer → Request → Ack. No Offer means no lease; the client self-assigns a link-local address that cannot leave the subnet.',
       real: ['Windows: ipconfig /all · ipconfig /release · ipconfig /renew', 'Linux: systemctl status · journalctl -u · dhcpd -t -cf <file>', 'Ports: client UDP 68 ↔ server UDP 67'],
@@ -191,12 +192,12 @@ export const MISSIONS = [
     evidence: [{ label: 'Prove the backup API answers: curl https://backup.example.net/health (200) from an inside host', match: ev => ev.type === 'http' && /backup\.example\.net/.test(ev.url) && ev.status === 200 }],
     hints: [
       'At DISPATCH-01: "tracert 203.0.113.20". Which device reports the failure, and what does it say?',
-      'EDGE-RTR replies "Destination net unreachable": it has no route out. On EDGE-RTR, compare "show ip route" (Gateway of last resort?) with "show running-config | include ip route" and the WAN subnet in "show ip interface brief". Is the configured next hop on any connected network?',
+      'EDGE-RTR replies "Destination host unreachable": it has no route out. On EDGE-RTR, compare "show ip route" (Gateway of last resort?) with "show running-config | include ip route" and the WAN subnet in "show ip interface brief". Is the configured next hop on any connected network?',
       'The provider end of the /30 is 198.51.100.1. In config mode: "no ip route 0.0.0.0 0.0.0.0 198.51.100.5", then "ip route 0.0.0.0 0.0.0.0 198.51.100.1". Verify with "curl https://backup.example.net/health" at DISPATCH-01.',
     ],
     debrief: {
       failure: 'The default route pointed at 198.51.100.5, a typo outside the 198.51.100.0/30 WAN subnet. IOS accepted the command but could not install the route, so there was no gateway of last resort.',
-      evidence: 'tracert listed EDGE-RTR (10.42.10.1) at hop 1, then hop 2 "10.42.10.1 reports: Destination net unreachable.": the gateway itself had no route onward. "show ip route": "Gateway of last resort is not set" while running-config showed the route.',
+      evidence: 'tracert listed EDGE-RTR (10.42.10.1) at hop 1, then hop 2 "10.42.10.1 reports: Destination host unreachable.": the gateway itself had no route onward. "show ip route": "Gateway of last resort is not set" while running-config showed the route.',
       fix: 'Replace the static default route with the provider next hop 198.51.100.1 and verify end to end at the application.',
       why: 'A static route is only installed if its next hop is reachable via a connected (or recursively resolved) route. Configured ≠ installed: always check the routing table, not just the config.',
       real: ['Cisco: show ip route · show running-config | include ip route · traceroute', 'Windows: tracert · pathping', 'PAT translated inside addresses to 198.51.100.2 on the way out (show ip nat translations).'],
@@ -360,7 +361,7 @@ export const MISSIONS = [
     evidence: [{ label: 'From STAFF-LAPTOP, curl the clinic health check (200)', match: ev => ev.type === 'http' && ev.host === 'STAFF-LAPTOP' && /clinic\.ops\.example/.test(ev.url) && ev.status === 200 }],
     hints: [
       'At STAFF-LAPTOP, "ipconfig /all": APIPA. Yet CORE-SRV is running and dispatch renews fine. What is different about VLAN 20?',
-      'A DHCP Discover is a broadcast; routers do not forward broadcasts. On CORE-SRV, "journalctl -u isc-dhcp-server" never shows a Discover via 10.42.20.1. On EDGE-RTR compare "show running-config | section Gi0/1.20" with "show running-config | section Gi0/1.30".',
+      'A DHCP Discover is a broadcast; routers do not forward broadcasts. On CORE-SRV, "journalctl -u isc-dhcp-server" never shows a Discover via 10.42.20.1. On EDGE-RTR compare "show running-config interface g0/1.20" with "show running-config interface g0/1.30".',
       'Add a relay on the staff gateway: "interface g0/1.20", "ip helper-address 10.42.10.10". Then "ipconfig /renew" on STAFF-LAPTOP. The server chooses the scope from the relay address (giaddr).',
     ],
     debrief: {
@@ -530,7 +531,7 @@ export const MISSIONS = [
     hints: [
       'At GUEST-KIOSK, "ipconfig /all". Look at "DHCP Server" and "Default Gateway". Do they belong to this network?',
       'Something on the guest VLAN answers DHCP before our relay can. Find its port from the switch: "show mac address-table vlan 30" (or "interface g0/9", "g0/10"...). The rogue\'s MAC will be on a lobby jack, not on Gi0/1 or Gi0/6.',
-      'Contain: shut that port. Prevent: DHCP snooping on ACCESS-SW: "ip dhcp snooping", "ip dhcp snooping vlan 30", then trust only the uplink where legitimate offers arrive: "interface g0/1", "ip dhcp snooping trust". Our server sits behind an IOS relay (EDGE-RTR), and snooping inserts option 82 with giaddr 0, which that relay drops by default: also enter "no ip dhcp snooping information option" on ACCESS-SW. Then "ipconfig /release" and "ipconfig /renew" on the kiosk.',
+      'Contain: shut that port. Prevent: DHCP snooping on ACCESS-SW: "ip dhcp snooping", "ip dhcp snooping vlan 30", "no ip dhcp snooping information option" (our server sits behind an IOS relay, EDGE-RTR; snooping inserts option 82 with giaddr 0, which that relay drops by default), then trust only the uplink where legitimate offers arrive: "interface g0/1", "ip dhcp snooping trust". Then "ipconfig /release" and "ipconfig /renew" on the kiosk.',
     ],
     debrief: {
       failure: 'A consumer travel router running its own DHCP server was plugged into a guest-VLAN wall jack. It answered Discovers faster than the relayed server, handing guests its own gateway and DNS: a classic on-path position.',
@@ -716,6 +717,7 @@ export function buildMissionStart(buildDistrict, Engine, i, params) {
   }
   MISSIONS[i].setup?.(eng);
   eng.evaluateFlows();
+  saveAllConfigs(eng);
   return eng;
 }
 

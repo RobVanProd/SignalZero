@@ -1,8 +1,9 @@
 // The network engine: one source of truth for every CLI, the 3D world, the HUD and mission checks.
 import { linkStatus } from './link.js';
 import { applyStp, tickStp, detectStorms, flood, carries } from './switching.js';
-import { routeTable } from './routing.js';
+import { routeTable, l3Ifaces } from './routing.js';
 import { probe, sendPacket } from './trace.js';
+import { natRemember } from './nat.js';
 import { dhcpClient, applyDhcpResult, fleetDhcp, dhcpHostTick, httpRequest, namedLoad, dhcpdStart } from './services.js';
 import { longIf, macCisco } from './model.js';
 import { routeTable6, v6AfterChange, v6Periodic, RA_INTERVAL } from './net6.js';
@@ -30,6 +31,10 @@ export function estimateMos(delay, jitter, lossPct) {
   const r = Math.max(0, Math.min(100, 93.2 - id - ie));
   return Math.max(1, Math.min(4.5, 1 + 0.035 * r + 7e-6 * r * (r - 60) * (100 - r)));
 }
+
+const FIRST_PID = { dhcpd: 812, named: 702, nginx: 911, sshd: 655 };
+/** The process id of a daemon: the one it got at boot, and a new one after every start since. */
+export function pidOf(dev, proc) { return (FIRST_PID[proc] ?? 1000) + (dev.restarts?.[proc] || 0) * 1119; }
 
 export class Engine {
   constructor(state) {
@@ -146,18 +151,20 @@ export class Engine {
     return { loss: Math.min(loss, 0.99), latency, jitter };
   }
 
+  /**
+   * Send a packet and wait for the answer. req.record says who sends it:
+   *   true    the player's own command: ARP tables, ACL counters, the PAT table and the frame view all see it
+   *   'app'   an application that runs in the building anyway: the same, except the player's frame view
+   *   (none)  the game checking a goal: leaves no trace on any device
+   */
   probe(req) {
     this.ensure();
     const r = probe(this, req);
-    if (req.record) {
+    if (req.record === true) {
       this.traffic.push({ seq: ++this.trafficSeq, t: this.s.t, req, r });
       if (this.traffic.length > 60) this.traffic.splice(0, this.traffic.length - 60);
     }
-    if (req.record && r.fwd?.nat?.length) {
-      const log = (this.s.natLog ||= []);
-      for (const n of r.fwd.nat) log.push({ ...n, remote: req.dst, remotePort: req.dport ?? n.port, t: this.s.t });
-      if (log.length > 40) log.splice(0, log.length - 40);
-    }
+    if (req.record && r.fwd?.nat?.length) natRemember(this, r.fwd.nat, req);
     return r;
   }
   send(req) { this.ensure(); return sendPacket(this, req); }
@@ -184,7 +191,7 @@ export class Engine {
 
   journal(dev, unit, msg) {
     if (!dev || !dev.journal) return;
-    dev.journal.push({ t: this.s.t, unit, msg });
+    dev.journal.push({ t: this.s.t, unit, msg, pid: pidOf(dev, unit) });
     if (dev.journal.length > 500) dev.journal.splice(0, dev.journal.length - 500);
   }
 
@@ -244,7 +251,7 @@ export class Engine {
         const d = s.devices[end.dev];
         if (!silent && (d.os === 'ios') && d.logging) {
           const adminDown = !d.ports[end.port].adminUp;
-          this.syslog(d, '%LINK-' + (adminDown ? '5' : '3') + '-UPDOWN', `Interface ${longIf(end.port)}, changed state to ${up ? 'up' : adminDown ? 'administratively down' : 'down'}`);
+          this.syslog(d, adminDown ? '%LINK-5-CHANGED' : '%LINK-3-UPDOWN', `Interface ${longIf(end.port)}, changed state to ${up ? 'up' : adminDown ? 'administratively down' : 'down'}`);
           this.syslog(d, '%LINEPROTO-5-UPDOWN', `Line protocol on Interface ${longIf(end.port)}, changed state to ${up ? 'up' : 'down'}`);
         }
         if (up) ups.push(end);
@@ -401,14 +408,25 @@ export class Engine {
           sws.get(d.id).push(end.port);
         }
       }
-      const host = Object.values(s.devices).find(d => d.kind === 'host' && this.hostVlan(d) === v);
+      const mac = this.macInVlan(v);
+      if (!mac) continue; // nobody sends in this VLAN: there is no address to flap
       for (const [id, ports] of sws) {
         const uniq = [...new Set(ports)].sort();
         if (uniq.length < 2) continue;
-        const mac = host ? macCisco(host.ports[host.nic].mac) : '0000.0c07.ac0a';
-        this.syslog(s.devices[id], '%SW_MATM-4-MACFLAP_NOTIF', `Host ${mac} in vlan ${v} is flapping between port ${uniq[0]} and port ${uniq[1]}`);
+        this.syslog(s.devices[id], '%SW_MATM-4-MACFLAP_NOTIF', `Host ${macCisco(mac)} in vlan ${v} is flapping between port ${uniq[0]} and port ${uniq[1]}`);
       }
     }
+  }
+
+  /** MAC of something that really sends in VLAN v: a host, else one of the cameras, else a router interface. */
+  macInVlan(v) {
+    const all = Object.values(this.s.devices);
+    const host = all.find(d => d.kind === 'host' && d.powered !== false && this.hostVlan(d) === v);
+    if (host) return host.ports[host.nic].mac;
+    const fleet = all.find(d => d.kind === 'fleet' && this.hostVlan(d) === v);
+    if (fleet) return fleet.leases[0]?.mac ?? fleet.ports[fleet.nic].mac;
+    for (const d of all) if (d.kind === 'router') for (const i of l3Ifaces(this, d)) if (i.tag === v && i.up) return d.ports[i.port].mac;
+    return null;
   }
 
   cdpLogs() {
@@ -450,9 +468,10 @@ export class Engine {
   }
 
   // ------------------------------------------------------------ service flows (the "living city")
-  evaluateFlows() {
+  /** opts.record false: the game checks a goal; the devices must not notice (see probe()). */
+  evaluateFlows({ record = 'app' } = {}) {
     const s = this.s;
-    for (const f of s.flows) {
+    for (const [n, f] of s.flows.entries()) {
       const from = s.devices[f.from];
       if (!from || from.powered === false) { s.flowState[f.id] = { ok: false, detail: 'device offline', t: s.t, links: [] }; continue; }
       let ok = false;
@@ -461,7 +480,8 @@ export class Engine {
       let degraded = false;
       let metric = null;
       if (f.kind === 'http') {
-        const r = httpRequest(this, from, f.url, {});
+        // one long-lived client per flow, so one source port and one row in the PAT table
+        const r = httpRequest(this, from, f.url, { record, sport: 52100 + n });
         ok = r.ok;
         detail = r.ok ? `HTTP ${r.status}` : r.status ? `HTTP ${r.status}` : r.error?.msg || r.stage;
         hops = [...(r.connect?.fwd?.hops || []), ...(r.connect?.rep?.hops || [])];
@@ -471,7 +491,7 @@ export class Engine {
         let reach = 0;
         let sample = null;
         for (const m of from.leases) {
-          const r = this.probe({ from: from.id, member: m, dst: f.dst, proto: f.proto || 'tcp', dport: f.port });
+          const r = this.probe({ from: from.id, member: m, dst: f.dst, proto: f.proto || 'tcp', dport: f.port, sport: 40000 + m.n, record });
           if (!sample) sample = r;
           if (r.status === 'ok' && r.kind === 'syn-ack' && r.pass >= 0.5) reach++;
         }
@@ -480,7 +500,7 @@ export class Engine {
         metric = { reach, total: from.count, leased: n };
         hops = sample ? [...(sample.fwd?.hops || []), ...(sample.rep?.hops || [])] : [];
       } else if (f.kind === 'voice') {
-        const r = this.probe({ from: from.id, dst: f.dst, proto: 'udp', dport: f.port });
+        const r = this.probe({ from: from.id, dst: f.dst, proto: 'udp', sport: f.port, dport: f.port, record });
         const up = r.status === 'ok' && r.kind === 'udp-reply';
         const loss = up ? (1 - r.pass) * 100 : 100;
         const mos = up ? estimateMos(r.rttMs / 2, r.jitter || 0, loss) : 1;
@@ -500,9 +520,6 @@ export class Engine {
       s.flowState[f.id] = { ok, degraded, detail, metric, t: s.t, links: hops.filter(h => h.kind === 'l2').map(h => ({ link: h.link, from: h.from.dev, to: h.to.dev })) };
     }
   }
-
-  // ------------------------------------------------------------ high level checks used by missions
-  httpCheck(fromId, url) { this.ensure(); return httpRequest(this, this.s.devices[fromId], url, {}); }
 
   snapshot() { return JSON.parse(JSON.stringify(this.s)); }
 }

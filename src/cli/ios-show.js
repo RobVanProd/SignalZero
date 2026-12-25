@@ -89,7 +89,7 @@ export function interfaceConfig(d, name) {
     if (p.speed !== 'auto') body.push(` speed ${p.speed}`);
     if (p.duplex !== 'auto') body.push(` duplex ${p.duplex}`);
     if (!p.adminUp) body.push(' shutdown');
-    if (p.portfast) body.push(p.mode === 'trunk' ? ' spanning-tree portfast trunk' : ' spanning-tree portfast');
+    if (p.portfast) body.push(p.portfast === 'trunk' ? ' spanning-tree portfast trunk' : ' spanning-tree portfast');
     if (p.bpduguard) body.push(' spanning-tree bpduguard enable');
     if (p.snoopTrust) body.push(' ip dhcp snooping trust');
   } else if (d.kind === 'router' && p.kind === 'eth') {
@@ -118,9 +118,15 @@ export function runningConfigInterface(eng, d, name) {
   return ['Building configuration...', '', `Current configuration : ${body.join('\n').length} bytes`, ...body];
 }
 
+/** A scenario starts with every IOS device saved: startup-config equals running-config until the player changes something. */
+export function saveAllConfigs(eng) {
+  eng.s.savedAt = eng.s.t;
+  for (const d of Object.values(eng.s.devices)) if (d.os === 'ios') { delete d.cfgAt; d.startup = runningConfig(eng, d).slice(2); }
+}
+
 export function runningConfig(eng, d) {
   const L = [];
-  const w = wallClock(eng.s.t);
+  const w = wallClock(d.cfgAt ?? eng.s.savedAt ?? eng.s.t);
   L.push('Building configuration...', '');
   const body = [];
   body.push('!', `! Last configuration change at ${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')} UTC ${w.dow.slice(0, 3)} ${w.mon} ${w.day} ${w.year}`, '!');
@@ -395,6 +401,11 @@ export function macTable(eng, sw) {
       }
     }
   }
+  // While a VLAN loops, every MAC in it moves between this switch's looping ports (the MACFLAP log lines).
+  for (const [v, links] of eng.storms()) {
+    const loop = [...new Set([...links].flatMap(id => { const l = eng.s.links[id]; return [[l.a, l.b], [l.b, l.a]]; }).filter(([me, far]) => me.dev === sw.id && ['switch', 'bridge'].includes(eng.s.devices[far.dev].kind)).map(([me]) => me.port))].sort();
+    if (loop.length > 1) for (const r of rows) if (r.vlan === v) r.port = loop[(Math.floor(eng.s.t) + parseInt(r.mac.slice(-2), 16)) % loop.length];
+  }
   rows.sort((a, b) => a.vlan - b.vlan || a.port.localeCompare(b.port, undefined, { numeric: true }));
   return rows;
 }
@@ -410,21 +421,19 @@ export function showMacTable(eng, sw, filter = {}) {
   return L;
 }
 
-export function showArp(eng, d) {
+export function showArp(eng, d, only = null) {
   const L = [`${pad('Protocol', 10)}${pad('Address', 17)}${pad('Age (min)', 11)}${pad('Hardware Addr', 16)}${pad('Type', 7)}Interface`];
   for (const i of l3Ifaces(eng, d)) {
     if (!i.up) continue;
     L.push(`${pad('Internet', 10)}${pad(fmtIp(i.addr), 17)}${pad('-', 11)}${pad(macCisco(d.ports[i.port].mac), 16)}${pad('ARPA', 7)}${longIf(i.name)}`);
-    const fl = eng.flood(d.id, i.port, i.tag);
-    for (const ep of fl.endpoints) {
-      const od = eng.s.devices[ep.dev];
-      if (od.kind !== 'host') continue;
-      const a = hostAddr(eng, od);
-      if (a.addr === null || !inSubnet(a.addr, i.addr, i.len)) continue;
-      L.push(`${pad('Internet', 10)}${pad(fmtIp(a.addr), 17)}${pad(String(1 + (od.index % 9)), 11)}${pad(macCisco(od.ports[od.nic].mac), 16)}${pad('ARPA', 7)}${longIf(i.name)}`);
+    // learned entries: what this router resolved itself or saw in a request (IOS keeps them for 4 hours, no NUD)
+    for (const e of Object.values(d.neigh || {}).filter(x => x.iface === i.name)) {
+      const inc = e.state === 'FAILED';
+      if (!inc && eng.s.t - e.t > 14400) continue;
+      L.push(`${pad('Internet', 10)}${pad(fmtIp(e.ip), 17)}${pad(inc ? '0' : Math.floor((eng.s.t - e.t) / 60), 11)}${pad(inc ? 'Incomplete' : macCisco(e.mac), 16)}${inc ? 'ARPA' : `${pad('ARPA', 7)}${longIf(i.name)}`}`);
     }
   }
-  return L;
+  return only === null ? L : [L[0], ...L.slice(1).filter(x => x.includes(` ${fmtIp(only)} `))];
 }
 
 export function showCdp(eng, d) {
@@ -514,10 +523,14 @@ export function showIpRoute(eng, d, only = null) {
   return { lines: L, notInstalled };
 }
 
+const classful = ip => (ip >>> 24 < 128 ? ip >>> 24 : ip >>> 24 < 192 ? ip >>> 16 : ip >>> 8);
+
 /** show ip route <address>: the longest-match entry, trimmed to the lines that matter. */
 export function showIpRouteEntry(eng, d, ip) {
-  const best = lookup(eng.routes(d.id).table, ip);
-  if (!best) return ['% Network not in table'];
+  const table = eng.routes(d.id).table;
+  const best = lookup(table, ip);
+  // IOS does not report the default route for a specific address: only `show ip route 0.0.0.0` prints that entry.
+  if (!best || (best.len === 0 && ip !== 0)) return [table.some(r => r.len > 0 && classful(r.net) === classful(ip)) ? '% Subnet not in table' : '% Network not in table'];
   if (best.type === 'O') return ospfRouteEntry(eng, d, best);
   const pfx = best.len === 0 ? '0.0.0.0/0, supernet' : `${fmtIp(best.net)}/${best.len}`;
   const via = best.nh !== null && best.nh !== undefined ? `${fmtIp(best.nh)}${best.exitIf ? `, via ${longIf(best.iface)}` : ''}` : `directly connected, via ${longIf(best.iface)}`;

@@ -11,7 +11,7 @@
 // Simplifications: ACL denies are silent drops (as in IPv4); no Packet Too Big (one MTU everywhere); no ICMPv6 rate
 // limiting; no extension headers; no redirects.
 import { hostAddr6, hostNextHop6, selectSource6, l3Ifaces6, lookup6, evalAcl6, ndResolve, routerOwns6, routerSource6, hostOwns6 } from './net6.js';
-import { fmtIp6, isLinkLocal6 } from './ipv6.js';
+import { fmtIp6, isLinkLocal6, isLoopback6 } from './ipv6.js';
 import { hostService, pathImpairment } from './trace.js';
 
 const MAX_L3_HOPS = 32;
@@ -47,6 +47,11 @@ export function sendPacket6(eng, opts) {
   let cur = src;
   let egressIf = null;
   let nh = null;
+  if (src.kind === 'host' && isLoopback6(pkt.dst)) { // ::1 never leaves the host (RFC 4291 2.5.3)
+    if (!hostAddr6(eng, src).enabled) return fail('local-error', src.id, 'no-address');
+    pkt.src = pkt.dst;
+    return { outcome: 'delivered', at: src.id, service: hostService(src, pkt), pkt, hops, notes, pass, latency, jitter, nat: [] };
+  }
   if (src.kind === 'host') {
     if (!eng.portUp(src.id, src.nic)) return fail('local-error', src.id, 'media-disconnected');
     const a = hostAddr6(eng, src);
@@ -108,7 +113,7 @@ export function sendPacket6(eng, opts) {
     if (cur.kind !== 'router') return fail('dropped', cur.id, 'not an IPv6 node');
     ingress = l3Ifaces6(eng, cur).find(i => i.name === nd.ep.l3if);
     if (ingress.cfg.ipv6.filterIn) {
-      const r = evalAcl6(cur, ingress.cfg.ipv6.filterIn, pkt, opts.record);
+      const r = evalAcl6(cur, ingress.cfg.ipv6.filterIn, pkt, !!opts.record);
       if (!r.permit) {
         notes.push({ dev: cur.id, layer: 3, text: `${ingress.name} inbound IPv6 traffic-filter ${ingress.cfg.ipv6.filterIn} ${r.implicit ? 'implicit deny ipv6 any any (no line matched)' : `denied by sequence ${r.entry.seq}`}` });
         return fail('dropped', cur.id, `denied inbound by IPv6 ACL ${ingress.cfg.ipv6.filterIn} on ${ingress.name}`, { acl: { name: ingress.cfg.ipv6.filterIn, implicit: !!r.implicit, seq: r.entry?.seq, v6: true } });
@@ -134,7 +139,7 @@ export function sendPacket6(eng, opts) {
       return fail('scope-unreachable', cur.id, 'beyond scope of source address', { icmpFrom: ingress.ll, ingress: ingress.name, code: 2 });
     }
     if (egress.cfg.ipv6.filterOut) {
-      const ar = evalAcl6(cur, egress.cfg.ipv6.filterOut, pkt, opts.record);
+      const ar = evalAcl6(cur, egress.cfg.ipv6.filterOut, pkt, !!opts.record);
       if (!ar.permit) {
         notes.push({ dev: cur.id, layer: 3, text: `${egress.name} outbound IPv6 traffic-filter ${egress.cfg.ipv6.filterOut} ${ar.implicit ? 'implicit deny' : `denied by sequence ${ar.entry.seq}`}` });
         return fail('dropped', cur.id, `denied outbound by IPv6 ACL ${egress.cfg.ipv6.filterOut} on ${egress.name}`, { acl: { name: egress.cfg.ipv6.filterOut, implicit: !!ar.implicit, seq: ar.entry?.seq, v6: true } });

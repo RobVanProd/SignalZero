@@ -136,7 +136,7 @@ export const COACH = {
       id: 'journal', title: 'Read why it stopped', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'journalctl -u isc-dhcp-server' },
       how: 'Type journalctl -u isc-dhcp-server to read the service\'s log.',
       done: c => c.ev(e => e.type === 'journal' && e.host === 'CORE-SRV' && /dhcp/.test(e.unit || '')),
-      learned: '"dhcpd.conf line 14: semicolon expected." Line 14 is only a "}". Parsers report where they noticed the problem, so the statement missing its ";" is the one that ends on line 13.',
+      learned: 'Read from the top: the first error counts. "dhcpd.conf line 14: semicolon expected." Line 14 is only a "}". A parser reports where it noticed the problem, so the ";" is missing at the end of line 13. The errors after it are usually fallout: without that ";" the parser lost its place.',
     },
     {
       id: 'edit', title: 'Fix the config file', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'nano /etc/dhcp/dhcpd.conf' },
@@ -223,7 +223,7 @@ export const COACH = {
       id: 'trace', title: 'Trace the path to the backup service', where: 'DISPATCH-01', cmd: { dev: 'DISPATCH-01', text: 'tracert 203.0.113.20' },
       how: 'At DISPATCH-01 type tracert 203.0.113.20 (the backup service\'s address). Use the address, not the name: tonight even external names fail to resolve, because the DNS server also needs the internet to look them up.',
       done: c => c.ev(e => e.type === 'trace' && e.host === 'DISPATCH-01' && e.ip !== undefined),
-      learned: 'Hop 1 is the clinic gateway, EDGE-RTR (10.42.10.1). Hop 2: "10.42.10.1 reports: Destination net unreachable." The router itself has nowhere to send traffic for the internet.',
+      learned: 'Hop 1 is the clinic gateway, EDGE-RTR (10.42.10.1). Hop 2: "10.42.10.1 reports: Destination host unreachable." The router itself has nowhere to send traffic for the internet.',
     },
     {
       id: 'open-rtr', title: 'Open the router console', where: 'EDGE-RTR',

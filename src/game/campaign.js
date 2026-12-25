@@ -1,5 +1,6 @@
 // Campaign runtime: evaluates the active mission against the engine after every action and tick.
 // Pure logic (no DOM) so it can be tested headless.
+import { saveAllConfigs } from '../cli/ios-show.js';
 import { MISSIONS } from '../content/missions.js';
 
 export class Campaign {
@@ -27,6 +28,7 @@ export class Campaign {
     this.st.trigger = null;
     MISSIONS[i].setup?.(eng);
     eng.evaluateFlows();
+    saveAllConfigs(eng);
     this.st.startChange = eng.s.changeSeq;
     return { radio: MISSIONS[i].radioStart };
   }

@@ -199,8 +199,8 @@ test('teaching text matches the simulator: M02 parser line, M04 tracert, M08 sub
   eng = start(3);
   const tr = text(cli(eng)('DISPATCH-01', 'tracert 203.0.113.20'));
   assert.match(tr, /^ +1 .*10\.42\.10\.1$/m);
-  assert.match(tr, /^ +2 {2}10\.42\.10\.1 {2}reports: Destination net unreachable\.$/m);
-  assert.match(MISSIONS[3].debrief.evidence, /hop 2 "10\.42\.10\.1 reports: Destination net unreachable\."/);
+  assert.match(tr, /^ +2 {2}10\.42\.10\.1 {2}reports: Destination host unreachable\.$/m);
+  assert.match(MISSIONS[3].debrief.evidence, /hop 2 "10\.42\.10\.1 reports: Destination host unreachable\."/);
   assert.doesNotMatch(MISSIONS[3].debrief.evidence, /ended at hop 1/);
   // M08: 10.42.40.0/26 (.0-.63) does not overlap the door /27 (.64-.95); 10.42.40.0/25 does.
   eng = start(7);
@@ -277,7 +277,8 @@ test('valid IOS show/ping commands work or answer with a labelled training-image
   assert.match(sw('show interfaces g0/1 switchport'), /Operational Mode: trunk[\s\S]*Trunking VLANs Enabled: 10,20,30,40-41/);
   assert.match(sw('show interfaces g0/2 status'), /^Gi0\/2 +DISPATCH-01 +connected/m);
   assert.match(rt('show ip access-lists GUEST-IN'), /^Extended IP access list GUEST-IN$/m);
-  assert.match(rt('show ip route 203.0.113.20'), /^Routing entry for 0\.0\.0\.0\/0, supernet\n {2}Known via "static", distance 1, metric 0, candidate default path\n[\s\S]*\* 198\.51\.100\.1$/m);
+  assert.match(rt('show ip route 203.0.113.20'), /^% Network not in table$/m);
+  assert.match(rt('show ip route 0.0.0.0'), /^Routing entry for 0\.0\.0\.0\/0, supernet\n {2}Known via "static", distance 1, metric 0, candidate default path\n[\s\S]*\* 198\.51\.100\.1$/m);
   assert.match(rt('show ip route 10.42.30.7'), /Routing entry for 10\.42\.30\.0\/24[\s\S]*directly connected, via GigabitEthernet0\/1\.30/);
   assert.match(rt('show ip route static'), /^S\* {4}0\.0\.0\.0\/0/m);
   assert.doesNotMatch(rt('show ip route static'), /^C /m);

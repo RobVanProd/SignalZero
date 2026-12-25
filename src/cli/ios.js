@@ -147,7 +147,7 @@ function buildGrammar(kind) {
   });
   const ex = ['user', 'exec'];
   // exec
-  g.add('user', 'enable', 'enable');
+  g.add(['user', 'exec'], 'enable', 'enable');
   g.add('exec', 'disable', 'disable');
   g.add(ex, 'exit', 'logout');
   g.add(ex, 'logout', 'logout');
@@ -176,6 +176,9 @@ function buildGrammar(kind) {
   g.add('exec', 'show running-config interface <IF>', 'sh-run-if');
   // Valid IOS that this image does not simulate: answer with a labelled note, never a fake syntax error.
   const unimpl = (modes, template, alt) => g.add(modes, template, 'unimpl', { alt });
+  for (const t of ['show interfaces description', 'show protocols', 'show users', 'show privilege', 'show history', 'show inventory', 'show lldp neighbors', 'show line', 'show ntp status', 'show ip ssh', 'terminal monitor']) unimpl(ex, t);
+  for (const t of ['show memory', 'reload', 'debug ip <LINE:rest>', 'telnet <LINE:rest>', 'clear arp-cache']) unimpl('exec', t);
+  for (const t of ['username <LINE:rest>', 'enable secret <LINE:rest>', 'banner motd <LINE:rest>', 'service password-encryption', 'logging buffered <LINE:rest>', 'ntp server <LINE:rest>', 'snmp-server <LINE:rest>', 'ip name-server <LINE:rest>', 'interface loopback <NUM:n>', 'interface vlan <VLAN>']) unimpl('config', t);
   if (kind === 'switch') {
     g.add(ex, 'show interfaces status', 'sh-int-status');
     g.add(ex, 'show interfaces trunk', 'sh-int-trunk');
@@ -200,6 +203,10 @@ function buildGrammar(kind) {
     unimpl(ex, 'show spanning-tree blockedports', 'show spanning-tree vlan <id>');
     unimpl(ex, 'show ip dhcp snooping binding', 'show ip dhcp snooping');
     unimpl(ex, 'show vlan id <VLAN>', 'show vlan brief');
+    for (const t of ['show interfaces switchport', 'show arp', 'show ip arp', 'show mac address-table count', 'show mac address-table aging-time', 'show port-security', 'show etherchannel summary', 'show power inline', 'show storm-control']) unimpl(ex, t);
+    unimpl('exec', 'clear mac address-table dynamic', 'show mac address-table');
+    for (const t of ['ip default-gateway <IP>', 'errdisable recovery cause <LINE:rest>', 'spanning-tree portfast default', 'mac address-table aging-time <NUM:s>']) unimpl('config', t);
+    for (const t of ['switchport port-security', 'switchport port-security <LINE:rest>', 'switchport voice vlan <VLAN>', 'channel-group <LINE:rest>', 'storm-control <LINE:rest>', 'ip dhcp snooping limit rate <NUM:pps>']) unimpl('if', t);
     unimpl(ex, 'show errdisable recovery', 'show interfaces status err-disabled');
     g.add(ex, 'show ip dhcp snooping', 'sh-snoop');
     g.add(ex, 'show vtp status', 'sh-vtp');
@@ -216,12 +223,15 @@ function buildGrammar(kind) {
     g.add(ex, 'show ip interface <IF>', 'sh-ipint');
     g.add(ex, 'show ip access-lists <WORD:name>', 'sh-acl');
     g.add(ex, 'ping <IP> source <NH:src>', 'ping');
+    for (const t of ['show ip route summary', 'show ip dhcp binding', 'show ip cef', 'show tcp brief', 'ping <IP> repeat <LINE:rest>', 'ping <IP> size <LINE:rest>']) unimpl(ex, t);
     unimpl(ex, 'show ip nat statistics', 'show ip nat translations');
     unimpl('exec', 'clear ip nat translation *', 'show ip nat translations');
     unimpl(ex, 'show standby', 'show ip interface brief (no HSRP is configured here)');
     unimpl(ex, 'show standby brief', 'show ip interface brief (no HSRP is configured here)');
     g.add(ex, 'show ip arp', 'sh-arp');
     g.add(ex, 'show arp', 'sh-arp');
+    g.add(ex, 'show ip arp <IP>', 'sh-arp');
+    g.add(ex, 'show arp <IP>', 'sh-arp');
     g.add(ex, 'show access-lists', 'sh-acl');
     g.add(ex, 'show access-lists <WORD:name>', 'sh-acl');
     g.add(ex, 'show ip access-lists', 'sh-acl');
@@ -403,7 +413,12 @@ export function iosExecute(eng, sess, raw) {
   let pipe = null;
   const bar = line.indexOf('|');
   if (bar >= 0 && /^\s*(sh|show|do)/i.test(line)) { pipe = line.slice(bar + 1); line = line.slice(0, bar); }
-  const m = g.match(sess.mode, line);
+  let m = g.match(sess.mode, line);
+  // IOS falls back to global configuration when a sub-mode does not know the command (that is how a pasted config works).
+  if (m.error === 'invalid' && !['user', 'exec', 'config'].includes(sess.mode)) {
+    const up = g.match('config', line);
+    if (!up.error) { m = up; sess.mode = 'config'; sess.ctx = {}; }
+  }
   if (m.error) {
     if (m.error === 'ambiguous') return { lines: [`% Ambiguous command:  "${line.trim()}"`], prompt };
     if (m.error === 'incomplete') return { lines: ['% Incomplete command.', ''], prompt };
@@ -417,6 +432,7 @@ export function iosExecute(eng, sess, raw) {
 }
 
 function mut(ctx, what) {
+  ctx.dev.cfgAt = ctx.eng.s.t;
   ctx.eng.mutated(`${ctx.dev.hostname}: ${what ?? ctx.line}`);
   ctx.changed = true;
 }
@@ -511,7 +527,7 @@ function run(handler, ctx) {
       eng.event({ type: 'show', host: dev.id, what: 'route' });
       return done({ meta: { notInstalled: r.notInstalled } });
     }
-    case 'sh-arp': L.push(...S.showArp(eng, dev)); return done();
+    case 'sh-arp': L.push(...S.showArp(eng, dev, args.ip ?? null)); return done();
     case 'sh-acl': L.push(...S.showAccessLists(eng, dev, args.name)); return done();
     case 'sh-nat': L.push(...S.showNat(eng, dev)); return done();
     case 'sh-snoop': L.push(...S.showSnooping(eng, dev)); return done();
@@ -543,7 +559,7 @@ function run(handler, ctx) {
       for (let i = 0; i < 5; i++) {
         const r = eng.probe({ from: dev.id, dst: args.ip, proto: 'icmp', record: true, srcIp });
         if (r.status === 'ok' && r.kind === 'reply' && eng.rand() < r.pass) { marks += '!'; ok++; rtts.push(Math.max(1, Math.round(r.rttMs + eng.rand() * (r.jitter || 0.2)))); }
-        else if (r.status === 'ok' && r.kind === 'net-unreachable') marks += 'U';
+        else if (r.status === 'ok' && (r.kind === 'net-unreachable' || r.kind === 'host-unreachable')) marks += 'U';
         else marks += '.';
       }
       L.push(marks, `Success rate is ${ok * 20} percent (${ok}/5)${ok ? `, round-trip min/avg/max = ${Math.min(...rtts)}/${Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length)}/${Math.max(...rtts)} ms` : ''}`);
@@ -560,7 +576,7 @@ function run(handler, ctx) {
           continue;
         }
         const ms = () => Math.max(1, Math.round(r.rttMs + eng.rand()));
-        const flag = r.kind === 'net-unreachable' ? ' !N' : '';
+        const flag = r.kind === 'net-unreachable' ? ' !N' : r.kind === 'host-unreachable' ? ' !H' : '';
         L.push(`  ${ttl} ${fmtIp(r.responderIp)} ${ms()} msec${flag} ${ms()} msec${flag} ${ms()} msec${flag}`);
         if (r.kind !== 'ttl-exceeded') break;
       }
@@ -572,6 +588,11 @@ function run(handler, ctx) {
     case 'interface': {
       const name = args.if;
       const parent = parentIf(name);
+      if (/^(Vl|Lo)/.test(name) && !dev.ports[parent]) { // real interface, not modelled: leave the previous interface so its lines cannot land there
+        sess.mode = 'config'; sess.ctx = {};
+        note(`training image: "${ctx.line}" is valid IOS but is not simulated here.`);
+        return done();
+      }
       if (!dev.ports[parent] || dev.ports[parent].kind === 'console') return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.toLowerCase().indexOf(' ') + 1) };
       if (name !== parent) {
         if (dev.kind !== 'router') return { lines: ['% Subinterfaces are not supported on this switch port.'] };
@@ -808,7 +829,8 @@ function run(handler, ctx) {
     case 'sw-native': for (const p of ifTargets(ctx)) p.native = args.vlan; mut(ctx); return done();
     case 'sw-native-default': for (const p of ifTargets(ctx)) p.native = 1; mut(ctx); return done();
     case 'portfast': {
-      for (const p of ifTargets(ctx)) p.portfast = true;
+      const trunkForm = /\btr\w*\s*$/i.test(ctx.line);
+      for (const p of ifTargets(ctx)) p.portfast = trunkForm ? 'trunk' : true;
       L.push('%Warning: portfast should only be enabled on ports connected to a single', ' host. Connecting hubs, concentrators, switches, bridges, etc... to this', ' interface  when portfast is enabled, can cause temporary bridging loops.', ' Use with CAUTION');
       mut(ctx);
       return done();

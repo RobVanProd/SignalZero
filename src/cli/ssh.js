@@ -85,7 +85,7 @@ export function sshConnect(eng, dev, { user, host, client, port = 22 }) {
     const why = p.replyLost ? `the SYN reached ${fmtIp(ip)} but its SYN-ACK never came back (${p.lostReason}): the far end has no working route back to this source.` : `nothing answered (${p.lostReason || 'no reply'}).`;
     return fail('connect', '% Connection timed out; remote host not responding', 'Connection timed out', why);
   }
-  if (p.kind === 'net-unreachable') return fail('connect', '% Destination unreachable; gateway or host down', 'Network is unreachable', `${fmtIp(p.responderIp)} reported "network unreachable".`);
+  if (p.kind === 'net-unreachable' || p.kind === 'host-unreachable') return fail('connect', '% Destination unreachable; gateway or host down', p.kind === 'host-unreachable' ? 'No route to host' : 'Network is unreachable', `${fmtIp(p.responderIp)} reported "${p.kind === 'host-unreachable' ? 'host' : 'network'} unreachable".`);
   if (p.kind !== 'syn-ack') return fail('refused', '% Connection refused by remote host', 'Connection refused', 'the host answered with a TCP reset: it is up, but no SSH server listens on port 22.');
   const target = eng.s.devices[p.fwd.at];
   const server = sshServerKind(target);

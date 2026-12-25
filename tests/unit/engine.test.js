@@ -73,9 +73,9 @@ test('dhcpd.conf parser: real error wording and semantic checks', () => {
   const semi = parseDhcpd('subnet 10.1.1.0 netmask 255.255.255.0 {\n option routers 10.1.1.1\n}\n', 'x.conf');
   assert.match(semi.errors[0], /x\.conf line 3: semicolon expected\./);
   const range = parseDhcpd('subnet 10.1.1.0 netmask 255.255.255.224 {\n range 10.1.1.10 10.1.1.100;\n}\n');
-  assert.match(range.errors[0], /not on net 10\.1\.1\.0\/255\.255\.255\.224!/);
-  const bad = parseDhcpd('subnet 10.1.1.5 netmask 255.255.255.0 {\n}\n');
-  assert.match(bad.errors[0], /bad subnet number\/mask combination/);
+  assert.match(range.errors[0], /bad range, address 10\.1\.1\.100 not in subnet 10\.1\.1\.0 netmask 255\.255\.255\.224/);
+  const bad = parseDhcpd('subnet 10.1.1.5 netmask 255.255.255.0 {\n}\n', 'x.conf');
+  assert.match(bad.errors[0], /x\.conf line 1: subnet 10\.1\.1\.5 netmask 255\.255\.255\.0: bad subnet number\/mask combination\./);
 });
 
 test('zone parser: SOA/NS required, bad dotted quad, CNAME conflicts, relative names', () => {
@@ -85,7 +85,7 @@ test('zone parser: SOA/NS required, bad dotted quad, CNAME conflicts, relative n
   assert.equal(z.records.find(r => r.type === 'CNAME').target, 'ns1.ex.test');
   assert.match(parseZone(base + 'x IN A 10.0.0.999\n', 'ex.test').errors[0], /bad dotted quad/);
   assert.match(parseZone(base + 'ns1 IN CNAME www\n', 'ex.test').errors[0], /CNAME and other data/);
-  assert.match(parseZone('$TTL 1\nx IN A 1.2.3.4\n', 'ex.test').errors[0], /no SOA/);
+  assert.match(parseZone('$TTL 1\nx IN A 1.2.3.4\n', 'ex.test').errors[0], /zone ex\.test\/IN: has 0 SOA records/);
 });
 
 test('netplan parser', () => {

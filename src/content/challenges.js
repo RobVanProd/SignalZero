@@ -64,7 +64,7 @@ export function buildHealthy(params) {
 }
 
 export function healthReport(eng) {
-  eng.evaluateFlows();
+  eng.evaluateFlows({ record: false });
   const flows = eng.s.flows.map(f => ({ id: f.id, label: f.label, ok: !!eng.s.flowState[f.id]?.ok && !eng.s.flowState[f.id]?.degraded, detail: eng.s.flowState[f.id]?.detail }));
   const storm = eng.storms().size > 0;
   return { ok: flows.every(f => f.ok) && !storm, flows, storm };

@@ -4,7 +4,7 @@
 // side returns to the local one. All of it is plain JSON so a saved game keeps open sessions.
 import { iosSession, iosExecute, iosPrompt, iosComplete } from './ios.js';
 import { winSession, winExecute, winPrompt, WIN_COMMANDS } from './windows.js';
-import { linuxSession, linuxExecute, linuxPrompt, linuxSaveFile, LINUX_COMMANDS } from './linux.js';
+import { linuxSession, linuxExecute, linuxPrompt, linuxSaveFile, linuxComplete } from './linux.js';
 import { passwordPrompt, sshAuth, loginBanner, closeLines, sshPathOk, lostLines } from './ssh.js';
 
 export function createSession(eng, devId) {
@@ -111,8 +111,8 @@ export function complete(eng, sess, line) {
   const s = activeSession(sess);
   if (s.ssh?.pending) return null;
   if (s.os === 'ios') return iosComplete(eng, s, line);
-  const pool = s.os === 'windows' ? WIN_COMMANDS : LINUX_COMMANDS;
-  const hits = pool.filter(c => c.startsWith(line.trim()) && c !== line.trim());
+  if (s.os !== 'windows') return linuxComplete(eng, s, line);
+  const hits = WIN_COMMANDS.filter(c => c.startsWith(line.trim()) && c !== line.trim());
   return hits.length === 1 ? hits[0] + ' ' : null;
 }
 

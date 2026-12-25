@@ -54,6 +54,7 @@ export function buildBench(variant = 'A', opts = {}) {
     d.stp.disabled = [[1, 4094]]; // unmanaged: no spanning tree, ports forward at once (like the lab's Linux bridges)
   }
   const r = add(device('R1', 'router', 'ios', { role: 'Router (IPv4 forwarding, proxy ARP off)' }));
+  r.noRoute = 'net-unreachable'; // the lab's router is a Linux host: no route -> ICMP code 0 (a Cisco router sends code 1)
   addPort(r, 'eth0', { ip: { addr: ip(v['R1-lan']), len: v.lan.len }, mac: BENCH_MAC['R1-lan'], proxyArp: false });
   addPort(r, 'eth1', { ip: { addr: ip(v['R1-far']), len: v.far.len }, mac: BENCH_MAC['R1-far'], proxyArp: false });
   const L = {};

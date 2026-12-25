@@ -31,15 +31,17 @@ export function neighState(eng, d, e, now = eng.s.t) {
     if (now - e.t < DELAY_FIRST_PROBE) return 'DELAY';
     // the unicast probe: answered only if that MAC still owns the address on the segment
     const still = e.port ? arpResolve(eng, d.id, e.port, e.tag ?? null, e.ip) : null;
-    const mac = still?.ep ? macOfEndpoint(eng, still.ep) : null;
+    const mac = still?.ep ? macOfEndpoint(eng, still.ep, e.ip) : null;
     if (mac !== e.mac) return 'FAILED';
     return now - e.t - DELAY_FIRST_PROBE < REACHABLE_TIME ? 'REACHABLE' : 'STALE';
   }
   return now - e.t < REACHABLE_TIME ? 'REACHABLE' : 'STALE';
 }
 
-export function macOfEndpoint(eng, ep) {
+export function macOfEndpoint(eng, ep, ip = null) {
   const d = eng.s.devices[ep.dev];
+  // fifty cameras share one drawn port: each has its own address and MAC
+  if (d?.kind === 'fleet') return d.leases.find(l => l.addr === ip)?.mac ?? d.ports[ep.port]?.mac ?? null;
   return d?.ports?.[ep.port]?.mac ?? null;
 }
 
@@ -76,7 +78,7 @@ export function neighRecord(eng, d, egress, nh, res) {
   const table = neighTable(d);
   const before = neighBefore(eng, d, egress, nh);
   const k = key(egress.name, nh);
-  const srcMac = d.ports[egress.port]?.mac;
+  const srcMac = egress.mac ?? d.ports[egress.port]?.mac;
   if (!res.ep) {
     // echoes sent while the same resolution is still running wait for it (lab: one round of 3 requests covered
     // `ping -c 4`; the simulator runs a command's echoes at one instant, so "same instant" means "same round")
@@ -84,7 +86,7 @@ export function neighRecord(eng, d, egress, nh, res) {
     table[k] = { ip: nh, iface: egress.name, port: egress.port, tag: egress.tag, mac: null, state: 'FAILED', t: now };
     return { dev: d.id, iface: egress.name, port: egress.port, nh, how: 'failed', srcMac, srcIp: egress.addr, tries: ARP_TRIES };
   }
-  const mac = macOfEndpoint(eng, res.ep);
+  const mac = macOfEndpoint(eng, res.ep, nh);
   const note = { dev: d.id, iface: egress.name, port: egress.port, nh, mac, srcMac, srcIp: egress.addr, target: res.ep.dev, proxy: !!res.proxy };
   if (before === 'reachable' && table[k].mac === mac) return { ...note, how: 'cached' };
   if (before === 'stale' && table[k].mac === mac) {

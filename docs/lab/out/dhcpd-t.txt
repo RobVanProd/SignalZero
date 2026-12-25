@@ -1,0 +1,234 @@
+$ dhcpd -t -cf bad-address
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+bad-address line 13: expecting numeric value.
+  option routers 10.42.10.;
+                          ^
+bad-address line 17: semicolon expected.
+subnet 10.
+        ^
+bad-address line 23: subnet declarations not allowed here.
+subnet 
+^
+bad-address line 30: subnet declarations not allowed here.
+subnet 
+^
+bad-address line 34: unexpected end of file
+}
+ ^
+Configuration file errors encountered -- exiting
+
+If you think you have received this message due to a bug rather
+than a configuration issue please read the section on submitting
+bugs on either our web page at www.isc.org or in the README file
+before submitting a bug.  These pages explain the proper
+process and the information we find helpful for debugging.
+
+exiting.
+[exit 1]
+$ dhcpd -t -cf extra-brace
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+extra-brace line 14: expecting a declaration
+}
+ ^
+Configuration file errors encountered -- exiting
+
+If you think you have received this message due to a bug rather
+than a configuration issue please read the section on submitting
+bugs on either our web page at www.isc.org or in the README file
+before submitting a bug.  These pages explain the proper
+process and the information we find helpful for debugging.
+
+exiting.
+[exit 1]
+$ dhcpd -t -cf good
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+Config file: good
+Database file: /dev/null
+PID file: /var/run/dhcpd.pid
+[exit 0]
+$ dhcpd -t -cf m02-start
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+m02-start line 14: semicolon expected.
+}
+ ^
+m02-start line 23: subnet declarations not allowed here.
+subnet 
+^
+m02-start line 30: subnet declarations not allowed here.
+subnet 
+^
+m02-start line 34: unexpected end of file
+}
+ ^
+Configuration file errors encountered -- exiting
+
+If you think you have received this message due to a bug rather
+than a configuration issue please read the section on submitting
+bugs on either our web page at www.isc.org or in the README file
+before submitting a bug.  These pages explain the proper
+process and the information we find helpful for debugging.
+
+exiting.
+[exit 1]
+$ dhcpd -t -cf missing-brace
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+missing-brace line 17: subnet declarations not allowed here.
+subnet 
+^
+missing-brace line 23: subnet declarations not allowed here.
+subnet 
+^
+missing-brace line 30: subnet declarations not allowed here.
+subnet 
+^
+missing-brace line 34: unexpected end of file
+}
+ ^
+Configuration file errors encountered -- exiting
+
+If you think you have received this message due to a bug rather
+than a configuration issue please read the section on submitting
+bugs on either our web page at www.isc.org or in the README file
+before submitting a bug.  These pages explain the proper
+process and the information we find helpful for debugging.
+
+exiting.
+[exit 1]
+$ dhcpd -t -cf missing-semicolon
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+missing-semicolon line 14: semicolon expected.
+}
+ ^
+missing-semicolon line 23: subnet declarations not allowed here.
+subnet 
+^
+missing-semicolon line 30: subnet declarations not allowed here.
+subnet 
+^
+missing-semicolon line 34: unexpected end of file
+}
+ ^
+Configuration file errors encountered -- exiting
+
+If you think you have received this message due to a bug rather
+than a configuration issue please read the section on submitting
+bugs on either our web page at www.isc.org or in the README file
+before submitting a bug.  These pages explain the proper
+process and the information we find helpful for debugging.
+
+exiting.
+[exit 1]
+$ dhcpd -t -cf missing-semicolon-range
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+missing-semicolon-range line 13: semicolon expected.
+  option 
+   ^
+Configuration file errors encountered -- exiting
+
+If you think you have received this message due to a bug rather
+than a configuration issue please read the section on submitting
+bugs on either our web page at www.isc.org or in the README file
+before submitting a bug.  These pages explain the proper
+process and the information we find helpful for debugging.
+
+exiting.
+[exit 1]
+$ dhcpd -t -cf misspelled-keyword
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+misspelled-keyword line 12: semicolon expected.
+  rnage 10.
+         ^
+Configuration file errors encountered -- exiting
+
+If you think you have received this message due to a bug rather
+than a configuration issue please read the section on submitting
+bugs on either our web page at www.isc.org or in the README file
+before submitting a bug.  These pages explain the proper
+process and the information we find helpful for debugging.
+
+exiting.
+[exit 1]
+$ dhcpd -t -cf misspelled-option
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+misspelled-option line 13: unknown option dhcp.router
+  option router 10.
+          ^
+Configuration file errors encountered -- exiting
+
+If you think you have received this message due to a bug rather
+than a configuration issue please read the section on submitting
+bugs on either our web page at www.isc.org or in the README file
+before submitting a bug.  These pages explain the proper
+process and the information we find helpful for debugging.
+
+exiting.
+[exit 1]
+$ dhcpd -t -cf net-not-on-mask
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+net-not-on-mask line 11: subnet 10.42.10.5 netmask 255.255.255.0: bad subnet number/mask combination.
+subnet 10.42.10.5 netmask 255.255.255.0 
+                                      ^
+Configuration file errors encountered -- exiting
+
+If you think you have received this message due to a bug rather
+than a configuration issue please read the section on submitting
+bugs on either our web page at www.isc.org or in the README file
+before submitting a bug.  These pages explain the proper
+process and the information we find helpful for debugging.
+
+exiting.
+[exit 1]
+$ dhcpd -t -cf range-backwards
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+Config file: range-backwards
+Database file: /dev/null
+PID file: /var/run/dhcpd.pid
+[exit 0]
+$ dhcpd -t -cf range-outside
+Internet Systems Consortium DHCP Server 4.4.3-P1
+Copyright 2004-2022 Internet Systems Consortium.
+All rights reserved.
+For info, please visit https://www.isc.org/software/dhcp/
+bad range, address 10.42.11.100 not in subnet 10.42.10.0 netmask 255.255.255.0
+
+If you think you have received this message due to a bug rather
+than a configuration issue please read the section on submitting
+bugs on either our web page at www.isc.org or in the README file
+before submitting a bug.  These pages explain the proper
+process and the information we find helpful for debugging.
+
+exiting.
+[exit 1]

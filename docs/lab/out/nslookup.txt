@@ -1,0 +1,208 @@
+$ nslookup clinic
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+Name:	clinic.ops.example
+Address: 10.42.10.20
+
+
+[exit 0]
+$ nslookup clinic.ops.example
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+Name:	clinic.ops.example
+Address: 10.42.10.20
+
+
+[exit 0]
+$ nslookup clinic.ops.example 10.42.10.10
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+Name:	clinic.ops.example
+Address: 10.42.10.20
+
+
+[exit 0]
+$ nslookup clinic.
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+** server can't find clinic: NXDOMAIN
+
+
+[exit 1]
+$ nslookup nope
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+** server can't find nope: NXDOMAIN
+
+
+[exit 1]
+$ nslookup nope.ops.example
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+** server can't find nope.ops.example: NXDOMAIN
+
+
+[exit 1]
+$ nslookup www.nosuch.example
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+** server can't find www.nosuch.example: NXDOMAIN
+
+
+[exit 1]
+$ nslookup backup.example.net
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+Non-authoritative answer:
+Name:	backup.example.net
+Address: 203.0.113.20
+
+
+[exit 0]
+$ nslookup backup.example.net 203.0.113.53
+Server:		203.0.113.53
+Address:	203.0.113.53#53
+
+Non-authoritative answer:
+Name:	backup.example.net
+Address: 203.0.113.20
+
+
+[exit 0]
+$ nslookup 10.42.10.20
+** server can't find 20.10.42.10.in-addr.arpa: NXDOMAIN
+
+
+[exit 1]
+$ nslookup 203.0.113.20
+** server can't find 20.113.0.203.in-addr.arpa: NXDOMAIN
+
+
+[exit 1]
+$ nslookup 300.1.1.1
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+** server can't find 300.1.1.1: NXDOMAIN
+
+
+[exit 1]
+$ nslookup -type=ns ops.example
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+ops.example	nameserver = core-srv.ops.example.
+
+
+[exit 0]
+$ nslookup -type=soa ops.example
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+ops.example
+	origin = core-srv.ops.example
+	mail addr = hostmaster.ops.example
+	serial = 2026101402
+	refresh = 3600
+	retry = 900
+	expire = 604800
+	minimum = 300
+
+
+[exit 0]
+$ nslookup -type=mx ops.example
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+*** Can't find ops.example: No answer
+
+
+[exit 0]
+$ nslookup -type=any ops.example
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+ops.example
+	origin = core-srv.ops.example
+	mail addr = hostmaster.ops.example
+	serial = 2026101402
+	refresh = 3600
+	retry = 900
+	expire = 604800
+	minimum = 300
+ops.example	nameserver = core-srv.ops.example.
+
+
+[exit 0]
+$ nslookup -type=aaaa clinic.ops.example
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+*** Can't find clinic.ops.example: No answer
+
+
+[exit 0]
+$ nslookup -type=ptr 10.42.10.20
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+** server can't find 20.10.42.10.in-addr.arpa: NXDOMAIN
+
+
+[exit 1]
+$ nslookup -type=a 10.42.10.20
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+** server can't find 20.10.42.10.in-addr.arpa: NXDOMAIN
+
+
+[exit 1]
+$ nslookup -type=ptr clinic
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+*** Can't find clinic: No answer
+
+
+[exit 0]
+$ nslookup -type=bogus clinic
+unknown query type: bogus
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+Name:	clinic.ops.example
+Address: 10.42.10.20
+
+
+[exit 0]
+$ nslookup -x clinic
+*** Invalid option: x
+Server:		10.42.10.10
+Address:	10.42.10.10#53
+
+Name:	clinic.ops.example
+Address: 10.42.10.20
+
+
+[exit 0]
+$ nslookup clinic nosuch
+nslookup: couldn't get address for 'nosuch': not found
+
+[exit 1]
+$ nslookup clinic 10.42.10.1
+;; communications error to 10.42.10.1#53: connection refused
+;; communications error to 10.42.10.1#53: connection refused
+;; communications error to 10.42.10.1#53: connection refused
+;; no servers could be reached
+
+
+[exit 1]
