@@ -1,6 +1,6 @@
 # SIGNAL//ZERO v0.3 — QA status and next decision gate
 
-Date: 15 October 2026. The v0.2 QA document is preserved in [`prototype/v0.2/QA_AND_NEXT_ITERATION.md`](../prototype/v0.2/QA_AND_NEXT_ITERATION.md).
+Date: 15 October 2026, with an [amendment of 25 December 2026](#amendment-25-december-2026-v04). The v0.2 QA document is preserved in [`prototype/v0.2/QA_AND_NEXT_ITERATION.md`](../prototype/v0.2/QA_AND_NEXT_ITERATION.md).
 
 ## What changed since v0.2 (and which v0.2 limitations it addresses)
 
@@ -79,6 +79,47 @@ Decision rule: the repeat gate and the transfer gate are the two that decide whe
 ## Smallest falsifiable next step
 
 Run the 10-player session above on v0.3 as built, with the thresholds fixed in advance. Cost: about one day. It can falsify the two claims everything else rests on: that this loop is enjoyable, and that it transfers. Until then, the right engineering work is fixing what the session exposes, not adding objectives.
+
+## Amendment, 25 December 2026 (v0.4)
+
+Nothing above was changed. No playtest has been run, so every gate is as open as on the day it was proposed, and every threshold stands.
+
+### A course for the exam beside the campaign
+
+The owner's goal, stated on this day: the game should teach everything needed to pass the Network+ exam, and someone who has mastered it should have no problems with the test. The game was far from that. Of the exam's 25 objectives it practised 10 properly, 12 in part and 3 not at all (cloud, wireless, disaster recovery), and it never asked a question in the form the exam uses.
+
+This collides with the decision rule above: no new missions or objectives before the repeat gate and the transfer gate are passed. It was resolved like this, for the owner to confirm or to overrule:
+
+- The rule stands for what it was written for. There are no new incidents and no Lesson 2 to 6.
+- The exam material is a separate mode with its own claim, its own bar and its own test: [`EXAM_COURSE.md`](EXAM_COURSE.md). Passing that test says nothing about the campaign, and the other way round.
+- `?playtest` hides the course. **Participants of both playtests get that link**, or the logs measure the course as well. If somebody opened it all the same, the report says so.
+
+What the rule was meant to prevent has not gone away: 25 chapters were written before one person had learned from them. Step 0 of the course's own test takes an afternoon, needs six people and can already show that its papers are no good. It should come before any further work on content.
+
+### The instrument was wrong, the thresholds were not touched
+
+Made-up logs of players whose behaviour was known showed that the log of v0.3 could not answer the questions in the table above. Someone who followed the coach to the letter failed the gate for hypothesis-driven work, and someone who was stuck for an hour had no stuck period. It was corrected before anybody was measured. New logs carry `inst: 2`, and the report warns about older ones.
+
+| Measure | v0.3 counted | v0.4 counts |
+|---|---|---|
+| First useful action | from the moment the page loaded, with the title screen in it | from "Begin night shift" |
+| Changes | every command that does not only look, so `enable` and typing errors too, but no cable that was plugged in | what changed the network: commands, cables, edited files |
+| Unknown commands | as a share of all lines, empty ones included | as a share of all commands |
+| Stuck | only gaps between two successes. Reading a work order for four minutes counted, giving up for an hour did not | every gap until the end of the session, while somebody is at the screen, without the time for reading |
+| Voluntary repeat | every use of "Incident replay", even for an incident not yet solved | incidents solved before, and Night Shift after the first win |
+| Full log | forgot its beginning, and with it the start of the campaign | keeps its beginning and says that it is full |
+
+`node scripts/playtest-report.mjs <roster.json>` turns the exported logs into gates and a decision. A player whose log ends early counts as open, not as failed. `tests/unit/playtest.test.js` holds the thresholds.
+
+**One gate cannot tell what it is meant to tell.** Someone who types exactly what the coach says in incidents 1 to 4 looks 16 times and changes 8 things: a ratio of 2.00, which is the threshold. While the coach is on, this gate cannot distinguish investigating from copying. The gate was left as it is. The report shows the ratio for the incidents without a coach beside it, as information. Whether that number should become the gate has to be decided before the first session, not after.
+
+### Lesson 1
+
+One thing was changed: the player's own explanation now comes before the multiple-choice question about the same thing. The playtest scores that explanation, and until now its answer had been on the screen a moment earlier. In addition, "show me" and the time spent on a step now survive a reload. What the lesson teaches, and in which order, is as it was.
+
+### Which build
+
+The session was proposed "on v0.3 as built". The look, the consoles and the scene after a win have changed since. Run both playtests on one build and write its commit down with the results.
 
 ## Known issues / risks
 

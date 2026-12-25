@@ -1,0 +1,134 @@
+# The Network+ course
+
+![The course: twenty-five buildings, one for each exam objective. A window lights for each thing that has been shown twice.](screenshots/course.jpg)
+
+*The picture shows the record of a simulated student after 32 days (`scripts/screenshots.mjs`), not that of a person.*
+
+A course for the CompTIA Network+ exam, N10-009, inside the game. This document says what the course claims, what stands behind the claim today, and how it is going to be tested. How a chapter is written is in [`exam/AUTHORING.md`](exam/AUTHORING.md).
+
+## The claim, and where it stands
+
+> Someone who has reached the course's bar passes the real exam at the first attempt.
+
+**Nobody has tested this yet.** No one has sat the exam after this course, and as far as we know no certified engineer has read it. Everything below is either something a computer can check or our own judgement, and it says which. Until the test at the end of this document has been passed, neither the game nor this repository says that anybody will pass.
+
+The goal the course was built for goes further: someone who has mastered it should have *no problems* with the exam. That is a statement about those who get to the bar, not about how many do. A bar that nobody reaches would make the claim true and the course useless. So two numbers always belong together: how many of those who began reached the bar, and how many of those passed.
+
+## What is in it
+
+| | |
+|---|---|
+| Exam objectives | 25, all of the published list (N10-009, document version 6.0) |
+| Points | 416, one for each thing the list names: the smallest unit that is taught, asked about and counted |
+| Manual | 25 pages in 164 sections, with 107 drawings |
+| Questions for practice | 967 written ones, and 305 drills that make a new question every time |
+| Questions kept for mock papers | 468, never shown in practice |
+| Practicals | 44, with a new problem at every attempt, 6 of them on the game's own consoles |
+| Abbreviations | 208 |
+
+The structure follows the published objectives. Every text, question and practical is our own. Questions from the real exam are not used, not wanted and not accepted: CompTIA withdraws the certificate of people who learn from them, and a course that contains them measures nothing.
+
+What a screen cannot teach is not in it: how a crimping tool feels, how a crowded rack looks from behind. The pages explain these things and ask about them, because the exam does.
+
+## How it teaches
+
+The owner's finding of 27 October 2026 was that the game throws people into broken networks before teaching the ideas needed to fix them, and that an incident can be won by copying commands. The course answers to that.
+
+1. **The idea first.** A page explains one idea at a time in a case from the city, says why it is so, and only then names the term. Questions come afterwards.
+2. **Then answer for it.** Reading feels like knowing. A window lights only after two right answers on two different days, and "I guessed" counts as wrong. Of the ten common study techniques that Dunlosky and others compared in 2013 ([doi:10.1177/1529100612453266](https://doi.org/10.1177/1529100612453266)), testing oneself and spreading it over days are the two they rate as highly useful.
+3. **The point comes back, the question does not.** A point is asked about again after 1, 3, 7, 16 and 35 days, each time with another question where there is one. Whoever remembers the question instead of the matter gets no credit for it.
+4. **Every wrong answer has its reason.** Not "wrong", but what one would have to believe to choose it, and why that is not so.
+5. **With your own hands.** Practicals hand over a plan to fill in, a port to set up, evidence to sort out. The twelve incidents and the Night Shift are part of the course wherever they show what a page explains.
+6. **Then a paper, as on the day.** 90 questions in 90 minutes, practical ones first, in the published weights of the five domains, without marks or reasons until the end.
+
+## The bar
+
+The record card says "You meet the bar" when all four are true. The numbers are `RULES` in `src/game/exam.js`. They are a judgement: CompTIA does not publish how answers turn into the 720 points of 900 that pass, so nobody outside can calculate them.
+
+| Condition | Why |
+|---|---|
+| 95 % of the 416 points held, and at least 90 % of every objective. Held: right on two different days, and shown within the last 45 days | A gap must not hide behind a good average |
+| Every practical passed twice, on two days, without help, with at least 90 % | Once can be luck, or the memory of an hour ago |
+| Two full papers in a row with at least 85 %, no domain below 75 %, and two thirds of the questions new. New: never shown, or not for 60 days | One good paper happens. The paper must measure knowledge, not recognition |
+| Five Night Shift tickets closed without a hint | Networks and faults nobody has explained before |
+
+The plan ("Next" on the record card) always names one thing to do. What waits to be repeated comes before anything new, and papers come a week apart, the one after a good one after three days.
+
+## What a computer can say about this
+
+Two scripts put made-up students through the course. They show whether the rules hang together. They say nothing about people, because a student who behaves as we programmed them can only confirm what we believed.
+
+**Can one get there by guessing?** `node scripts/exam-odds.mjs`: students who truly know a share of the points and guess the rest sit our papers. "Informed" guessers can always rule out one wrong option first.
+
+<!-- odds -->
+
+**Does the plan lead anywhere, and how long does it take?** `node scripts/exam-learner.mjs`: a simulated student whose memory follows FSRS-5 with its published default parameters does each day what the course suggests. Reading speed, how much sticks from a page and how well knowledge carries over to a new question are our estimates.
+
+<!-- learner -->
+
+Three things came out that are worth knowing before one trusts the bar.
+
+- **It lets people through who are not safe.** The slow student meets it with about 81 % expected on questions they have never seen. Papers run 3 to 6 points higher than that, because some of their questions have been seen, and because two good days in a row are partly luck.
+- **It goes stale.** Without repetition the expected score falls by several points within two weeks. The record card therefore says: book the exam for one of the next days, and keep answering until then.
+- **The first version of the plan did not work.** It repeated every question until it sat, which took over 150 hours or ended with no unseen questions left. The second one had a dead end for slow learners, which only showed with the complete question bank. Both are tests now (`tests/unit/exam-plan.test.js`).
+
+## How the content was made, and what its checks are worth
+
+Pages, questions and practicals were written by AI agents and read a second time by other agents of the same kind, who had not written them. The same kind means: they may share blind spots. This is why step 0 below needs people.
+
+**The second reader answers first and looks at the key afterwards**, questions, drills and practicals alike, then settles every difference with a primary source: RFCs, IEEE summaries, vendor documents. Then they check the statements that would hurt most if they were wrong, whether the page teaches what the questions ask, and whether an answer gives itself away.
+
+<!-- readers -->
+
+**Agreement is not proof.** In chapter 1.7 the second reader agreed with the key in all 223 answers, and one key was still wrong: both had made the same mistake about a PC that calls a 169.254 address. A second key had been right once and is no longer true for today's browsers. Both were found by the reading afterwards, not by the comparison. Most of what was wrong stood in explanations, where no comparison looks.
+
+What a machine checks in every test run: that every point is taught, asked about in practice and kept for papers; that every one of 400 variants of each drill has one right answer and three different wrong ones; that every practical can be solved and is not solved from the start; that console practicals are solved by the commands we say solve them; that the right option is not the longest one, nor always in the same place; that no text is cut off, hidden or printed as "undefined". `python3 scripts/ipv4-check.py` works out all IPv4 questions a second time without the game's code; to show that it would notice, `--break` falsifies every key first, and it catches all of them.
+
+What no machine here can check is whether a sentence is true.
+
+## The test
+
+Proposed on 25 December 2026. Change the thresholds before the first person takes part, not after.
+
+**Step 0. Does a paper measure what it should?** One afternoon, six people: three who hold Network+ or have worked as network engineers for years, three who have never dealt with networks. Each sits one full paper in a fresh browser (`Mock exam`), without opening the course. Afterwards the engineers go through what they got wrong and say where they would defend their answer.
+
+| | Passed if | If not |
+|---|---|---|
+| Order | every engineer scores higher than every novice. By chance that happens once in 20 times | the paper measures something else. Stop |
+| Level | every engineer reaches 70 % | the paper is harder than the job, or strange. Look at what they missed before anything else |
+| Keys | an engineer can defend their answer in at most 3 of the 270 questions | the chapters need a reading by people before anybody learns from them |
+
+Even without a single defended answer, 270 questions only show that at most 1.1 % of all are wrong (95 % confidence): up to 19 of 1,740.
+
+One engineer and 90 minutes are enough to fail the last two. **This is the smallest next step, and it needs no preparation.**
+
+**Step 1. Does it carry over to questions we did not write?** Ten people who reached the bar sit a complete practice test by a publisher who has nothing to do with this project, once, on the clock, never seen before. Which test, and its pass mark, is written down here before the first of them begins. Passed if at least 8 of 10 reach that pass mark. If the course gets nine of ten people there, this step succeeds with a probability of 93 %; if only six of ten, with 17 %.
+
+**Step 2. The exam.** Twenty people who reached the bar, had not sat the exam before and would take it anyway do so within 14 days. At least ten of them have worked with networks for less than a year. Passed if at least 18 of 20 pass at the first attempt. The third failure ends the step.
+
+- 18 of 20 show that at least 72 % of such people pass (95 % confidence, one-sided). They do not show 90 %. That would take 29 of 29, or 45 of 46.
+- If the true rate is 95 %, this step succeeds with 92 %; at 90 % with 68 %; at 80 % with 21 %; at 70 % with 4 %. So a course that is really good can fail here, one that is not good hardly passes.
+
+Who takes part is written down when they begin the course, not when they reach the bar. Reported are all of them: how many began, how many reached the bar, after how many hours, and what they had known before. Someone who reaches the bar and does not go to the exam within the 14 days is replaced and counted; with more than four of them the step is void.
+
+**Decision rule.** Steps are taken in this order, and none begins before the one before it is passed. If step 1 or 2 fails, the course is changed and tested with new people. After an exam, CompTIA's score report shows [in which areas a candidate needs to improve](https://comptia.org/testing/testing-options/after-your-exam): these are the chapters to look at first. The bar may be raised after a failure. It is not lowered after a success.
+
+**What may be said, and when.**
+
+| After | The game may say |
+|---|---|
+| today | Nobody has yet compared this bar with real exam results |
+| step 1 | *n* of 10 people who reached the bar passed a practice test by someone else at the first try |
+| step 2, whatever its result | *n* of 20 people who reached the bar passed the exam at the first attempt |
+
+Never: that somebody will pass.
+
+**While this is open,** the course stays out of the playtests of the campaign and of Lesson 1: links for participants carry `?playtest`, which hides it. Those tests ask what the game itself teaches ([`QA_AND_NEXT_ITERATION.md`](QA_AND_NEXT_ITERATION.md), [`apprenticeship/PLAYTEST.md`](apprenticeship/PLAYTEST.md)).
+
+## When the exam changes
+
+N10-009 started on 20 June 2024. CompTIA gives 2027 as the estimated year in which it retires. When a new version is published: compare its objectives with `src/exam/syllabus.js`, change the points, and `node scripts/exam-lint.mjs` lists every point that is not taught, not asked about or no longer asked for. What players hold is stored by point, so it survives where the point does.
+
+## If something is wrong
+
+A question shows its number once it is answered. Send the number and what is wrong to the [issues of this repository](https://github.com/RobVanProd/SignalZero/issues). `node scripts/exam-view.mjs question 1.4/x-udp` shows a written question again, `question gen/fit --seed 2871634001` a drill with the same numbers. A question whose key is wrong is corrected or removed at once. A question that two people read differently is wrong too.

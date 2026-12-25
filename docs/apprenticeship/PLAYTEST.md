@@ -27,6 +27,8 @@ Explanation rubric (score 0–3, one point each):
 
 ## Session (about 35 minutes)
 
+*Added on 25 December 2026: start from `<game URL>?playtest`. It hides the exam course, which explains the same ideas in other words. At step 10 the game now asks for your explanation before it shows the multiple-choice question. The thresholds are unchanged.*
+
 1. Fresh start: Settings → Reset → Delete all local data, or use a private browser window.
 2. Before playing, write one sentence: "When my PC sends a packet to a server on another network, what does it do?" Keep it for later comparison.
 3. Title screen → **Apprenticeship · Lesson 1**. Play normally. Do **not** use the placement check the first time.
