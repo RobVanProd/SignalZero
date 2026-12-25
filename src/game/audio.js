@@ -6,7 +6,10 @@ import { DISTRICTS } from '../brand/halden.js';
 export class Sound {
   constructor() { this.ctx = null; this.volume = 0.6; this.stress = 0; this.bedLevel = 1; this.states = null; }
 
-  /** Create the audio graph on the first user gesture (browsers refuse earlier). */
+  /** Browsers let nothing sound before the first gesture. Whatever was asked for until then would sound all at once at that moment. */
+  get heard() { return !!this.ctx || navigator.userActivation?.hasBeenActive !== false; }
+
+  /** Create the audio graph on the first user gesture. */
   ensure() {
     if (this.ctx) { if (this.ctx.state === 'suspended' && !this.asleep) this.ctx.resume(); return this.ctx; }
     try {
@@ -92,7 +95,7 @@ export class Sound {
   }
 
   tone(freq, dur = 0.08, type = 'sine', vol = 0.06, when = 0) {
-    const ctx = this.ensure();
+    const ctx = this.heard && this.ensure();
     if (!ctx) return;
     const t = ctx.currentTime + when;
     const o = ctx.createOscillator();
@@ -109,7 +112,7 @@ export class Sound {
 
   /** A burst of filtered noise: keys, taps, cloth, air. */
   noise({ dur = 0.014, freq = 1800, type = 'highpass', vol = 0.12, when = 0, q = 0.7, to = null, decay = 6 } = {}) {
-    const ctx = this.ensure();
+    const ctx = this.heard && this.ensure();
     if (!ctx) return;
     const t = ctx.currentTime + when;
     const n = Math.max(64, Math.floor(ctx.sampleRate * dur));

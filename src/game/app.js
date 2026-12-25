@@ -760,6 +760,7 @@ export class App {
   // ---------------------------------------------------------------- input
   bindInput() {
     const dom = this.world.ctx.renderer.domElement;
+    addEventListener('click', () => this.sound.ensure(), { once: true, capture: true }); // wherever the first click lands, the room begins to hum
     dom.addEventListener('click', () => {
       this.sound.ensure();
       if (this.overlayKind === 'scene') { this.skipScene(); return; }

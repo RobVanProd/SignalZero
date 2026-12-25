@@ -7,7 +7,7 @@ function tag() {
   const plain = [['to', 84], ['from', 84], ['type', 52], ['data, up to 1,500 bytes', 276], ['check', 64]];
   const tagged = [['to', 84], ['from', 84], ['tag', 64, 'fa'], ['type', 52], ['data, up to 1,500 bytes', 276], ['check', 64]];
   const tx = X + 168, tw = 64;
-  return svg(640, 268, 'A frame as a PC sends it has a destination, a source, a type, data and a check sum. On a trunk the switch adds a tag of four bytes behind the source address. The tag holds a mark, a priority and the VLAN number.',
+  return svg(640, 268, 'A frame as a PC sends it has a destination, a source, a type, data and a checksum. On a trunk the switch adds a tag of four bytes behind the source address. The tag holds a mark, a priority and the VLAN number.',
     text(X, 18, 'On the cable of a PC: no tag', { anchor: 'start', b: true, size: 13.5 }), strip(X, 26, 560, 32, plain),
     text(X, 88, 'On the trunk: four bytes more', { anchor: 'start', b: true, size: 13.5 }), strip(X, 96, W, 32, tagged),
     path(`M${tx} 128L60 178M${tx + tw} 128L580 178`, 'a', true),

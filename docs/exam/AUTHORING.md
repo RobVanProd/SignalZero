@@ -61,7 +61,7 @@ Blocks:
 | `{ rule: '…' }` | The sentence to remember. One or two per page. |
 | `{ game: 'M06', text: 'What that incident shows about this.' }` | Link to an incident (`M01` to `M12`, `L01` for the lesson "Next hop", `shift` for the Night Shift). Only where it truly fits. |
 
-Inline: `**bold**` for a term where it is explained, `` `code` `` for what one types or reads on a device, `[[1.5]]` or `[[1.5|the page on cables]]` to point to another chapter, `[[M06]]` to an incident.
+Inline: `**bold**` for a term where it is explained, `` `code` `` for what one types or reads on a device, `[[1.5]]` or `[[1.5|the page on cables]]` to point to another chapter, `[[M06]]` to an incident. Do not nest them: `**` around machine text prints the signs. The choices of `pick` and the right sides of `match` are browser lists and take plain text only.
 
 Begin with something concrete: a situation, a question, a piece of evidence. Say what goes wrong without the thing, then what the thing does about it. Give the exam's own word for everything, in bold, with the everyday or older word next to it once: "**on-path attack** (formerly man-in-the-middle)".
 

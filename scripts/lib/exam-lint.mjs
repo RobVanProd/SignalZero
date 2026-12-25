@@ -51,7 +51,10 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
       for (const x of inline(s)) if (x.t === 'ref' && !objective(x.to) && !INCIDENT.test(x.to)) bad.push(`${at}: reference to "${x.to}" leads nowhere`);
       if ((s.match(/\*\*/g) || []).length % 2) bad.push(`${at}: ** not closed`);
       if ((s.match(/`/g) || []).length % 2) bad.push(`${at}: backtick not closed`);
+      if (inline(s).some(x => x.t === 'b' && /[`[\]]/.test(x.v))) bad.push(`${at}: ** around machine text or a reference prints the signs themselves`);
     };
+    // a choice list belongs to the browser and prints every sign as it stands
+    const choices = (at, list) => { for (const s of list) if (/`|\*\*|\[\[/.test(s)) bad.push(`${at}: the choice "${s}" shows its markup. Choice lists print plain text`); };
     const figure = (at, markup) => {
       if (!markup) { bad.push(`${at}: figure missing`); return; }
       if (/undefined|NaN/.test(markup)) bad.push(`${at}: the drawing contains ${/undefined|NaN/.exec(markup)[0]}`);
@@ -130,6 +133,7 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
       if (it.kind === 'order' && (it.steps.length < 3 || it.steps.length > 8 || new Set(it.steps).size !== it.steps.length)) bad.push(`${at}: 3 to 8 different steps`);
       if (it.kind === 'match') { if (it.pairs.length < 3 || it.pairs.length > 7) bad.push(`${at}: 3 to 7 pairs`); if (new Set(it.pairs.map(p => p[0])).size !== it.pairs.length) bad.push(`${at}: a left side appears twice`); if (it.extra.some(e => it.pairs.some(p => p[1] === e))) bad.push(`${at}: an extra entry is also a right answer`); it.pairs.flat().concat(it.extra).forEach(s => prose(`${at} pair`, s, 90)); }
       if (it.kind === 'order') it.steps.forEach(s => prose(`${at} step`, s, 110));
+      if (it.kind === 'match') choices(at, [...it.pairs.map(p => p[1]), ...it.extra]);
       if (it.kind === 'type' && (!it.accept.length || !it.hint)) bad.push(`${at}: needs accepted answers and a hint about the form`);
       if (!mark(it, solution(it)).right) bad.push(`${at}: its own solution is marked wrong`);
       present(it, rngOf('lint', at));
@@ -210,6 +214,7 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
             const k = a.key[f.key];
             if (k === undefined) { bad.push(`${at} (seed ${s}): no key for field "${f.key}"`); continue; }
             if (!a.why[f.key]) bad.push(`${at} (seed ${s}): no reason (why) for field "${f.key}"`); else prose(`${at} why ${f.key}`, a.why[f.key], 420);
+            choices(`${at} ${f.key}`, f.pick || []);
             if (f.kind === 'pick') { const miss = [k].flat().filter(x => !f.pick.includes(x)); if (miss.length) bad.push(`${at} (seed ${s}): right answer "${miss[0]}" is not among the choices of "${f.key}"`); if (new Set(f.pick).size !== f.pick.length) bad.push(`${at} (seed ${s}): "${f.key}" offers a choice twice`); if (f.pick.length < 2) bad.push(`${at} (seed ${s}): "${f.key}" offers no choice`); }
             if (f.kind === 'many') { const miss = k.filter(x => !f.many.includes(x)); if (miss.length) bad.push(`${at} (seed ${s}): "${miss[0]}" is not among the choices of "${f.key}"`); if (!k.length) warn.push(`${at} (seed ${s}): "${f.key}" is right when left empty`); }
             if (f.kind === 'order' && [...k].sort().join('|') !== [...f.order].sort().join('|')) bad.push(`${at} (seed ${s}): the key of "${f.key}" does not hold the same steps`);

@@ -5,5 +5,5 @@ import assert from 'node:assert/strict';
 import { bank, CONTENTS } from '../../src/exam/index.js';
 import { lint } from '../../scripts/lib/exam-lint.mjs';
 
-const only = CONTENTS.filter(c => c.items.length && c.id[0] === '3').map(c => c.id);
+const only = CONTENTS.filter(c => c.id[0] === '3').map(c => c.id);
 for (const report of lint(bank, { only, drills: 400 })) test(`chapter ${report.obj} ${report.title} follows the rules`, () => assert.deepEqual(report.bad, []));

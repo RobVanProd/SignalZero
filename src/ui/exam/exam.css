@@ -276,7 +276,8 @@ td.x-cov{padding:3px 8px 3px 0!important}
 .x-rev[open]{padding-bottom:18px}
 .x-rev .x-stem{display:none}
 .x-wtop{display:flex;gap:10px;margin-top:12px}
-.x-wtop .field{margin:0}
+.x-wtop .field{margin:0;min-width:0}
+.x-wtop .btn{flex:none;white-space:nowrap}
 .x-words .x-table th:first-child{width:90px}
 .x-words tbody td:nth-child(2){width:34%;font-weight:600}
 
@@ -418,5 +419,7 @@ details.x-whys summary{margin-top:0}
   .x-pair .x-full{grid-column:1}
   .x-v{grid-column:1}
   .x-pair.right .x-v{top:auto;bottom:6px;height:39px}
+  .x-words .x-table th:first-child{width:72px}
+  .x-words tbody td:nth-child(2){width:31%}
   .x-dbar{display:none}
 }

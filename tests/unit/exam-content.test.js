@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bank, CONTENTS } from '../../src/exam/index.js';
+import { SYLLABUS } from '../../src/exam/syllabus.js';
 import { Bank } from '../../src/exam/bank.js';
 import { lint } from '../../scripts/lib/exam-lint.mjs';
 import { layoutFaults } from '../../scripts/lib/labels.mjs';
@@ -14,6 +15,16 @@ import { mark } from '../../src/exam/items.js';
 const good = (id, o = {}) => ({ id, on: ['tier3'], lv: 2, q: `Question ${id}?`, a: 'right one', x: [['wrong one', 'Because.'], ['wrong two', 'Because.'], ['wrong three', 'Because.']], why: 'So it is.', ...o });
 const faults = (items, extra = {}) => lint(new Bank({ contents: [{ id: '1.6', manual: [], items, drills: [], ...extra.content }], practicals: extra.practicals, figures: extra.figures }), { only: ['1.6'], seeds: 6, drills: extra.drills })[0].bad;
 
+test('every objective of the exam has a page, questions to practice and questions kept for mock papers', () => {
+  assert.equal(SYLLABUS.length, 25);
+  assert.deepEqual(CONTENTS.map(c => c.id), SYLLABUS.map(o => o.id));
+  for (const { id } of SYLLABUS) {
+    const mine = [...bank.items.values()].filter(i => i.obj === id);
+    assert.ok(bank.manual(id).length >= 5 && mine.some(i => i.exam) && mine.some(i => !i.exam), id);
+    assert.ok([...bank.drills.values()].some(d => d.obj === id) && bank.practicalsOf(id).length, id);
+  }
+});
+
 test('the checker notices every kind of mistake in a question', () => {
   assert.ok(!faults([good('fine')]).some(b => b.startsWith('1.6/fine')), faults([good('fine')]).join('\n'));
   const CASES = [
@@ -22,7 +33,7 @@ test('the checker notices every kind of mistake in a question', () => {
     [{ a: ['p', 'q'], x: [['a', 'b'], ['c', 'd'], ['e', 'f']] }, /must say "\(Choose two\.\)"/], [{ a: ['p', 'q'], q: 'Which? (Choose three.)' }, /must say "\(Choose two\.\)"/], [{ q: 'Which? (Choose two.)' }, /but has one right answer/],
     [{ q: 'What colour is it?' }, /American spelling/], [{ q: 'A real exam question?' }, /claims something about the real exam/], [{ q: 'An arrow \u2192 here?' }, /not in the game's fonts/], [{ q: 'This \u2014 or that?' }, /no dashes/],
     [{ q: 'See [[9.9]]?' }, /leads nowhere/], [{ q: 'A **bold start?' }, /not closed/], [{ q: 'It is undefined?' }, /prints undefined/], [{ see: 'nowhere' }, /is not a section/], [{ show: { terminal: 'x' } }, /exactly one of/],
-    [{ show: { fig: 'missing' } }, /figure missing/], [{ order: ['a', 'b'] }, /3 to 8/], [{ match: [['a', '1'], ['a', '2'], ['b', '3']] }, /left side appears twice/], [{ match: [['a', '1'], ['b', '2'], ['c', '3']], extra: ['1'] }, /extra entry is also a right answer/], [{ type: ['x'] }, /a hint about the form/],
+    [{ show: { fig: 'missing' } }, /figure missing/], [{ order: ['a', 'b'] }, /3 to 8/], [{ match: [['a', '1'], ['a', '2'], ['b', '3']] }, /left side appears twice/], [{ match: [['a', '1'], ['b', '2'], ['c', '3']], extra: ['1'] }, /extra entry is also a right answer/], [{ match: [['a', '1'], ['b', '`ip a`'], ['c', '3']] }, /the choice "`ip a`" shows its markup/], [{ q: 'What does **`ip a`** show?' }, /around machine text/], [{ type: ['x'] }, /a hint about the form/],
   ];
   for (const [change, want] of CASES) assert.ok(faults([good('it', change)]).some(b => want.test(b)), `${JSON.stringify(change)} is not noticed:\n${faults([good('it', change)]).join('\n')}`);
   assert.ok(faults([good('a', { q: 'Same?' }), good('b', { q: 'Same?' })]).some(b => /the same question as/.test(b)));
@@ -40,6 +51,7 @@ test('the checker notices practicals that cannot be solved, solve themselves, or
   const CASES = [
     [{ key: d => ({ n: String(d.n) }) }, /no key for field "p"/], [{ key: d => ({ n: String(d.n), p: 'z' }) }, /not among the choices/], [{ why: () => ({ n: 'So.' }) }, /no reason \(why\) for field "p"/], [{ make: () => ({ n: ++calls }) }, /two different problems/],
     [{ make: () => ({ n: 4 }) }, /only 1 different problems/], [{ minutes: 90 }, /minutes between/], [{ form: () => [] }, /nothing to do/], [{ key: d => ({ n: { test: () => false, show: String(d.n) }, p: 'y' }) }, /own key is marked wrong/],
+    [{ form: () => [{ key: 'n', label: 'Number', type: 'number' }, { key: 'p', label: 'Pick', pick: ['x', 'y', '`z`'] }] }, /shows its markup/],
     [{ console: ['PC'], net: () => ({ advance() {} }), tasks: () => [{ key: 't', text: 'T', check: () => true, why: 'W' }], form: undefined, key: undefined, why: undefined }, /right without doing anything/],
   ];
   for (const [change, want] of CASES) assert.ok(run(change).some(b => want.test(b)), `${String(want)} is not noticed:\n${run(change).join('\n')}`);

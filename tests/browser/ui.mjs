@@ -21,17 +21,17 @@ const results = [];
 async function player(viewport = { width: 1280, height: 720 }, extra = {}) {
   const ctx = await browser.newContext({ viewport, ...extra });
   ctx.setDefaultTimeout(15000);
-  const errors = [];
+  const errors = [], refused = [];
   const ready = async p => {
     await p.waitForFunction(() => window.__SZ__ && !document.getElementById('loading'), null, { timeout: 90000 });
     await p.evaluate(() => { window.__SZ__.app.world.frame = () => {}; });
   };
   return {
-    ctx, errors, ready,
+    ctx, errors, refused, ready,
     async tab(query = '') {
       const p = await ctx.newPage();
       p.on('pageerror', e => errors.push(String(e.stack || e)));
-      p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+      p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); else if (/AudioContext/.test(m.text())) refused.push(m.text()); });
       await p.goto(`${url}?q=low${query}`);
       await ready(p);
       return p;
@@ -111,6 +111,11 @@ const GROUPS = {
       const [act, foot] = await p.evaluate(() => ['.tt-act', '.title-foot'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom]; }));
       assert.ok(act[1] <= foot[0], 'the menu ends above the footer');
       assert.ok(foot[1] <= 720, 'the footer is on the screen');
+    });
+    await check('nothing asks for sound before the first click, and the first click starts it', async () => {
+      assert.deepEqual(u.refused, [], 'what is asked for earlier would all sound at once at the first click');
+      await p.mouse.click(4, 4);
+      assert.equal(await p.evaluate(() => window.__SZ__.app.sound.ctx?.state), 'running');
     });
     for (const [name, open] of [['Incident replay', 'text=Incident replay'], ['Night Shift challenge', 'text=Night Shift challenge'], ['Skill evidence', 'text=Skill evidence'], ['Settings', '.tt-menu >> text=Settings'], ['About', '.title-foot button']]) {
       await check(`card "${name}": above the title, named, holds the focus, Escape brings the title back`, async () => {

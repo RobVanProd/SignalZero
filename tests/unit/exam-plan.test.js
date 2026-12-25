@@ -3,19 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SYLLABUS, POINTS } from '../../src/exam/syllabus.js';
-import { Bank } from '../../src/exam/bank.js';
-import { CONTENTS, PRACTICALS } from '../../src/exam/index.js';
+import { bank } from '../../src/exam/index.js';
 import { Learner, chance, review, firstTime } from '../../scripts/exam-learner.mjs';
 import * as X from '../../src/game/exam.js';
 
 const { DAY } = X;
-// chapters still being written are filled up with made-up questions
-const contents = SYLLABUS.map(o => {
-  const c = CONTENTS.find(x => x.id === o.id);
-  if (c.items.length) return c;
-  return { id: o.id, manual: [{ id: 'all', title: o.title, on: o.points.map(p => p.id), body: ['word '.repeat(1300)] }], items: o.points.flatMap(p => [0, 1, 'x0', 'x1'].map(k => ({ id: `${p.id.slice(o.id.length + 1)}-${k}`, on: [p.id], lv: k === 0 ? 1 : 2, exam: String(k).startsWith('x'), q: `${p.id} ${k} ${'word '.repeat(35)}`, a: 'right', x: [['a', '.'], ['b', '.'], ['c', '.']], why: '.' }))) };
-});
-const bank = new Bank({ contents, practicals: PRACTICALS });
 
 test('the memory behaves as FSRS-5 describes it', () => {
   const m = firstTime(3);

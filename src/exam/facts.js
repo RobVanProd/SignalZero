@@ -24,7 +24,7 @@ export const PORTS = [
   { id: 'ldap', name: 'LDAP', long: 'Lightweight Directory Access Protocol', ports: [389], l4: 'TCP', does: 'asks the directory, the central list of users and groups', twin: 'ldaps', group: 'Directory and data' },
   { id: 'ldaps', name: 'LDAPS', long: 'Lightweight Directory Access Protocol over SSL', ports: [636], l4: 'TCP', does: 'asks the directory inside TLS', twin: 'ldap', group: 'Directory and data' },
   { id: 'sql', name: 'SQL Server', long: 'Structured Query Language Server', ports: [1433], l4: 'TCP', does: 'takes queries for the Microsoft SQL Server database', group: 'Directory and data' },
-  { id: 'sip', name: 'SIP', long: 'Session Initiation Protocol', ports: [5060, 5061], l4: 'UDP or TCP', does: 'sets up and ends phone calls; 5061 is the encrypted one', group: 'Voice' },
+  { id: 'sip', name: 'SIP', long: 'Session Initiation Protocol', ports: [5060, 5061], l4: 'UDP or TCP', does: 'sets up and ends phone calls over the network (VoIP); 5061 is the encrypted one', group: 'Voice' },
 ];
 export const portOf = id => PORTS.find(p => p.id === id);
 export const portText = p => p.ports.join('/');
