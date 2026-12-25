@@ -1392,17 +1392,22 @@ const GROUPS = {
       assert.deepEqual([await says(), await bars()], [[true, false], 0]);
     });
     await check('desk: turning a tablet moves the evidence between the task and the form, and back beside it', async () => {
-      const turn = async up => { await p.setViewportSize(up ? { width: 820, height: 1180 } : { width: 1180, height: 820 }); await p.waitForTimeout(40); };
+      const turn = up => p.setViewportSize(up ? { width: 820, height: 1180 } : { width: 1180, height: 820 });
       const order = () => p.evaluate(() => { const e = [...document.querySelectorAll('.ex .x-pane .x-exh')], b = document.querySelector('.ex .x-act'); return [e.length, e.filter(x => x.getBoundingClientRect().top > b.getBoundingClientRect().top).length, e.filter(x => x.closest('.x-ev')).length]; });
+      // The page follows as soon as it hears of the new size: within 30 ms on an idle machine, later on a busy one. Not
+      // when, but whether it follows is the question here: a page that has not after two seconds is reported as it stands.
+      const settled = async ok => { let o = await order(); for (let i = 0; i < 50 && !ok(o); i++) { await p.waitForTimeout(40); o = await order(); } return o; };
+      const upright = ([, below, side]) => !below && !side, flat = ([n, , side]) => side === n;
       const wrong = [];
       for (const d of course.practicals()) {
         await turn(false);
         await exam((e, id) => e.show('practical', { id, seed: 5 }), d.id);
-        const [n, , beside] = await order();
+        const [n, , beside] = await settled(flat);
         if (beside !== n) wrong.push(`${d.id}: ${beside} of ${n} beside the form at first`);
         await turn(true);
-        const [m, below, side] = await order();
+        const [m, below, side] = await settled(upright);
         if (m !== n || below || side) wrong.push(`${d.id}: ${below} of ${m} below the button`);
+        if (wrong.length > 2) break; // a page that never follows would keep each of the others waiting as well
       }
       assert.deepEqual(wrong, []);
       // turned while the manual is open, with a command half typed
@@ -1414,10 +1419,10 @@ const GROUPS = {
       await turn(true);
       await p.click('.ex-nav >> text=Practicals');
       await p.waitForSelector('.ex .cmdline input');
-      assert.deepEqual((await order()).slice(1), [0, 0]);
+      assert.deepEqual((await settled(upright)).slice(1), [0, 0]);
       assert.equal(await p.inputValue('.ex .cmdline input'), 'show ip int');
       await turn(false);
-      const [n, , beside] = await order();
+      const [n, , beside] = await settled(flat);
       assert.equal(beside, n);
       await exam(e => { e.view.lost = false; e.view.busy = () => false; });
     });
