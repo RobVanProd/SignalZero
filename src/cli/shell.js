@@ -168,9 +168,13 @@ export function runChain(parts, run) {
   return { ...last, lines };
 }
 
-/** TCP connections this host opened with the player's own commands, newest last (for netstat and ss: TIME_WAIT). */
+/**
+ * TCP connections this host opened with the player's own commands, newest last (for netstat and ss: TIME_WAIT).
+ * The packet that arrived may carry the address a router gave it on the way. The host never sees that one: its own
+ * table holds the address it sent from, which is what the first translation started with.
+ */
 export function recentTcp(eng, d, seconds) {
   return eng.traffic
     .filter(x => x.req.from === d.id && x.req.proto === 'tcp' && x.r.status === 'ok' && x.r.kind === 'syn-ack' && eng.s.t - x.t < seconds)
-    .map(x => ({ src: x.r.fwd.pkt.src, sport: x.req.sport, dst: x.req.dst, dport: x.req.dport }));
+    .map(x => ({ src: x.r.fwd.nat?.[0]?.inside ?? x.r.fwd.pkt.src, sport: x.req.sport, dst: x.req.dst, dport: x.req.dport }));
 }

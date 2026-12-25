@@ -304,7 +304,7 @@ export function about(app) {
     h('ul', { class: 'clean' },
       h('li', {}, 'One deterministic network engine drives every console, the 3D world and every win condition.'),
       h('li', {}, 'Layer 1: links, speed/duplex auto-negotiation and parallel detection (duplex mismatch), cut cables, console vs Ethernet ports.'),
-      h('li', {}, 'Layer 2: 802.1Q access/trunk ports, native VLAN, per-VLAN spanning tree (PVST+ timers, Rapid PVST+), loop/broadcast-storm detection, PortFast, BPDU guard, DHCP snooping, MAC tables learned from the frames that pass.'),
+      h('li', {}, 'Layer 2: 802.1Q access/trunk ports, native VLAN, per-VLAN spanning tree (PVST+ timers, Rapid PVST+), loop/broadcast-storm detection, PortFast, BPDU guard, DHCP snooping. MAC tables are worked out from where a frame would arrive: they do not age, and they list silent hosts too.'),
       h('li', {}, 'Layer 3: connected/static routes with recursive next-hop resolution, longest-prefix match, TTL, ICMP unreachables, Cisco extended/standard ACL semantics (first match, implicit deny), PAT. A subset of OSPFv2 between the two sites (incident 12).'),
       h('li', {}, 'IPv6: router advertisements, SLAAC, link-local addresses, neighbor discovery and static routes (incident 11).'),
       h('li', {}, 'Services: ISC DHCP (scopes, relay/giaddr, NAK, pool exhaustion, T1/T2 renewal, config parsing), BIND (zone parsing, reload, forwarding), Windows DNS client cache, HTTPS with certificate name checks, nginx up/down.')),

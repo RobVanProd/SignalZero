@@ -124,6 +124,37 @@ export function parseAce(kind, toks) {
 
 // ------------------------------------------------------------------ grammar
 
+/**
+ * Real IOS commands around the topics of the exam that this image does not simulate, by mode. They get a labelled
+ * note: calling a command a syntax error that works on every switch would teach something false.
+ */
+export const NOT_SIMULATED = {
+  help: {
+    snmp: 'snmp statistics', ntp: 'Network time protocol', lldp: 'LLDP information', controllers: 'Interface controller status', environment: 'Environmental monitor statistics', 'flash:': 'display information about flash: file system', file: 'Show filesystem information',
+    boot: 'show boot attributes', aaa: 'Authentication, Authorization and Accounting', ssh: 'Status of SSH server connections', sessions: 'Information about Telnet connections', hosts: 'IP domain-name, lookup style, nameservers, and host table', 'tech-support': 'Show system information for Tech-Support', license: 'Show license information',
+    'policy-map': 'Show QoS Policy Map', vrrp: 'VRRP information', crypto: 'Encryption module', calendar: 'Display the hardware calendar', archive: 'Archive functions', radius: 'Shows radius information', tacacs: 'Shows tacacs+ server statistics', flow: 'Flow information',
+    debugging: 'State of each debugging option', power: 'Switch Power', 'port-security': 'Show secure port information', monitor: 'SPAN information and configuration', dot1x: 'Dot1x information', authentication: 'Shows Auth Manager registrations or sessions', etherchannel: 'EtherChannel information', lacp: 'Port channel information', mls: 'Show MultiLayer Switching information', udld: 'UDLD information',
+    tcp: 'Status of TCP connections', glbp: 'GLBP information', standby: 'Hot Standby Router Protocol (HSRP) information', users: 'Display information about terminal lines', privilege: 'Show current privilege level', history: 'Display the session command history', inventory: 'Show the physical inventory', line: 'TTY line information', memory: 'Memory statistics', 'storm-control': 'Show storm control configuration', errdisable: 'Error disable',
+    mtu: 'Set the interface Maximum Transmission Unit (MTU)', bandwidth: 'Set bandwidth informational parameter', delay: 'Specify interface throughput delay', 'load-interval': 'Specify interval for load calculation for an interface', 'service-policy': 'Configure CPL Service Policy', mab: 'MAC Authentication Bypass Interface Config Commands', mdix: 'Set Media Dependent Interface with Crossover', 'channel-group': 'Etherchannel/port bundling configuration', keepalive: 'Enable keepalive',
+    username: 'Establish User Name Authentication', banner: 'Define a login banner', service: 'Modify use of network based services', 'snmp-server': 'Modify SNMP engine parameters', 'radius-server': 'Modify RADIUS query parameters', 'tacacs-server': 'Modify TACACS query parameters', key: 'Key management', 'class-map': 'Configure CPL Class Map', system: 'Set the system configuration', 'port-channel': 'EtherChannel configuration', 'route-map': 'Create route-map or enter route-map command mode', reload: 'Halt and perform a cold restart', telnet: 'Open a telnet connection', debug: 'Debugging functions', logout: 'Exit from the EXEC', 'startup-config': 'Contents of startup configuration', protocols: 'Active network routing protocols', router: 'Enable a routing process', version: 'System hardware and software status',
+  },
+  both: {
+    show: ['snmp', 'snmp <LINE:rest>', 'ntp associations', 'lldp', 'lldp neighbors detail', 'lldp interface <IF>', 'controllers', 'environment', 'flash:', 'file systems', 'boot', 'aaa servers', 'ssh', 'sessions', 'hosts', 'tech-support', 'license', 'policy-map', 'policy-map interface <IF>', 'vrrp', 'vrrp brief', 'ip traffic', 'crypto key mypubkey rsa', 'calendar', 'archive', 'radius statistics', 'tacacs', 'flow monitor', 'ip sla statistics', 'interfaces counters', 'interfaces summary'],
+    config: ['ntp master', 'ntp master <NUM:n>', 'logging host <LINE:rest>', 'logging trap <LINE:rest>', 'logging <IP>', 'logging on', 'aaa new-model', 'aaa authentication <LINE:rest>', 'aaa authorization <LINE:rest>', 'aaa accounting <LINE:rest>', 'radius server <WORD:name>', 'radius-server <LINE:rest>', 'tacacs server <WORD:name>', 'tacacs-server <LINE:rest>', 'crypto key generate rsa', 'crypto key generate rsa <LINE:rest>', 'lldp run', 'cdp run', 'ip http server', 'ip http secure-server', 'clock timezone <LINE:rest>', 'archive', 'policy-map <WORD:name>', 'class-map <LINE:rest>', 'ip sla <NUM:n>', 'flow exporter <WORD:name>', 'flow monitor <WORD:name>', 'key chain <WORD:name>', 'boot system <LINE:rest>'],
+    if: ['mtu <NUM:n>', 'no mtu', 'delay <NUM:n>', 'no delay', 'load-interval <NUM:n>', 'no load-interval', 'cdp enable', 'lldp transmit', 'lldp receive', 'service-policy <LINE:rest>'],
+  },
+  switch: {
+    show: ['debugging', 'interfaces transceiver', 'interfaces <IF> transceiver', 'interfaces counters errors', 'interfaces <IF> counters errors', 'interfaces <IF> capabilities', 'power inline <IF>', 'port-security interface <IF>', 'port-security address', 'monitor', 'monitor session <WORD:n>', 'dot1x', 'dot1x all', 'authentication sessions', 'ip arp inspection', 'etherchannel', 'etherchannel port-channel', 'lacp neighbor', 'spanning-tree detail', 'spanning-tree active', 'mac address-table static', 'mls qos', 'udld', 'vtp password', 'interfaces port-channel <NUM:n>'],
+    config: ['monitor session <LINE:rest>', 'dot1x system-auth-control', 'vtp domain <WORD:name>', 'vtp mode server', 'vtp mode client', 'vtp password <WORD:name>', 'ip arp inspection vlan <VLIST>', 'port-channel load-balance <WORD:how>', 'interface port-channel <NUM:n>', 'mls qos', 'errdisable recovery interval <NUM:s>', 'spanning-tree portfast bpduguard default', 'spanning-tree loopguard default', 'system mtu <NUM:n>', 'system mtu jumbo <NUM:n>'],
+    if: ['bandwidth <NUM:n>', 'no bandwidth', 'power inline <LINE:rest>', 'dot1x <LINE:rest>', 'authentication <LINE:rest>', 'mab', 'ip arp inspection trust', 'ip verify source', 'mdix auto', 'spanning-tree guard root', 'spanning-tree cost <NUM:n>', 'spanning-tree port-priority <NUM:n>', 'switchport mode dynamic auto', 'switchport mode dynamic desirable', 'switchport protected', 'switchport block unicast', 'mls qos trust <WORD:what>', 'udld port'],
+  },
+  router: {
+    show: ['ip eigrp neighbors', 'ip bgp', 'ip bgp summary', 'crypto ipsec sa', 'crypto isakmp sa', 'ip dhcp pool', 'ip dhcp conflict', 'glbp brief', 'interfaces tunnel <NUM:n>', 'ip route eigrp', 'ip route bgp', 'ip nat statistics detail'],
+    config: ['router rip', 'router eigrp <NUM:n>', 'router bgp <NUM:n>', 'ip dhcp pool <WORD:name>', 'ip dhcp excluded-address <LINE:rest>', 'interface tunnel <NUM:n>', 'ip nat inside source static <LINE:rest>', 'ip nat pool <LINE:rest>', 'ip prefix-list <LINE:rest>', 'route-map <LINE:rest>', 'crypto isakmp <LINE:rest>', 'crypto ipsec <LINE:rest>', 'crypto map <LINE:rest>'],
+    if: ['standby <LINE:rest>', 'vrrp <LINE:rest>', 'glbp <LINE:rest>', 'ip tcp adjust-mss <NUM:n>', 'ip address dhcp', 'ip flow ingress', 'crypto map <WORD:name>', 'keepalive <NUM:n>', 'no keepalive'],
+  },
+};
+
 function buildGrammar(kind) {
   const g = new Grammar();
   g.kwHelp({
@@ -198,6 +229,7 @@ function buildGrammar(kind) {
     g.add(ex, 'show interfaces <IF> switchport', 'sh-int-sw');
     g.add(ex, 'show interfaces <IF> status', 'sh-int-status');
     g.add(ex, 'show interfaces status err-disabled', 'sh-int-errdis');
+    g.add(ex, 'show spanning-tree interface <IF> portfast', 'sh-stp-pf');
     unimpl(ex, 'show spanning-tree interface <IF>', 'show spanning-tree vlan <id>');
     unimpl(ex, 'show spanning-tree root', 'show spanning-tree vlan <id>');
     unimpl(ex, 'show spanning-tree blockedports', 'show spanning-tree vlan <id>');
@@ -370,6 +402,12 @@ function buildGrammar(kind) {
     addIpv6Grammar(g); // ---- ipv6
     addOspfGrammar(g); // ---- ospf (Act II): router ospf, ip ospf ..., show ip ospf ..., line vty, ssh
   } else addLineGrammar(g);
+  // Last, because the first match wins: a command that this image does simulate is never hidden by its note.
+  g.kwHelp(NOT_SIMULATED.help);
+  for (const set of [NOT_SIMULATED.both, NOT_SIMULATED[kind]]) {
+    for (const t of set.show) unimpl(ex, `show ${t}`);
+    for (const m of ['config', 'if']) for (const t of set[m]) { unimpl(m, t); if (!t.startsWith('no ')) unimpl(m, `no ${t}`); }
+  }
   return g;
 }
 
@@ -524,6 +562,7 @@ function run(handler, ctx) {
     case 'sh-int-trunk': L.push(...S.showIntTrunk(eng, dev)); return done();
     case 'sh-vlan': L.push(...S.showVlanBrief(eng, dev)); return done();
     case 'sh-stp': L.push(...S.showSpanningTree(eng, dev, args.vlan)); eng.event({ type: 'show', host: dev.id, what: 'stp' }); return done();
+    case 'sh-stp-pf': L.push(...S.showPortfast(eng, dev, args.if)); return done();
     case 'sh-stp-sum': {
       L.push(`Switch is in ${dev.stp.mode} mode`, `Root bridge for: ${Object.keys(dev.vlans).filter(v => eng.stpInfo?.[v]?.rootOf?.[dev.id] === dev.id).map(v => 'VLAN' + String(v).padStart(4, '0')).join(', ') || 'none'}`);
       const dis = (dev.stp.disabled || []).map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(',');

@@ -376,6 +376,14 @@ export function showSpanningTree(eng, d, vlan) {
   return L;
 }
 
+/** Whether PortFast is in effect, which is not the same as configured: the plain command does nothing on a trunk. */
+export function showPortfast(eng, d, port) {
+  eng.ensure();
+  const rows = Object.keys(d.vlans).map(Number).map(v => [v, stpRecord(eng, d.id, v, port)]).filter(([, r]) => r);
+  if (!rows.length) return [`no spanning tree info available for ${longIf(port)}`];
+  return rows.map(([v, r]) => `${pad(`VLAN${String(v).padStart(4, '0')}`, 20)}${r.edge ? 'enabled' : 'disabled'}`);
+}
+
 // ------------------------------------------------------------------ MAC / ARP / CDP
 
 /** Derive the MAC table from real flooding: where would frames from each endpoint arrive? */
