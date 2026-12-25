@@ -1,0 +1,195 @@
+$ rndc reload
+server reload successful
+
+[exit 0]
+$ (named log)
+received control channel command 'reload'
+loading configuration from '/etc/bind/named.conf'
+the working directory is now '/var/cache/bind'
+unable to open '/etc/bind/bind.keys'; using built-in keys instead
+no IPv6 interfaces found
+sizing zone task pool based on 1 zones
+configuring command channel from '/etc/bind/rndc.key'
+not using config file logging statement for logging due to -g option
+reloading configuration succeeded
+resolver priming query complete: operation canceled
+reloading zones succeeded
+all zones loaded
+running
+
+[exit 0]
+[zone same-serial]
+$ rndc reload
+server reload successful
+
+[exit 0]
+$ (named log)
+received control channel command 'reload'
+loading configuration from '/etc/bind/named.conf'
+the working directory is now '/var/cache/bind'
+unable to open '/etc/bind/bind.keys'; using built-in keys instead
+no IPv6 interfaces found
+sizing zone task pool based on 1 zones
+configuring command channel from '/etc/bind/rndc.key'
+not using config file logging statement for logging due to -g option
+reloading configuration succeeded
+reloading zones succeeded
+all zones loaded
+running
+zone ops.example/IN: zone serial (2026101402) unchanged. zone may fail to transfer to secondaries.
+zone ops.example/IN: loaded serial 2026101402
+
+[exit 0]
+[zone bad-address]
+$ rndc reload
+server reload successful
+
+[exit 0]
+$ (named log)
+received control channel command 'reload'
+loading configuration from '/etc/bind/named.conf'
+the working directory is now '/var/cache/bind'
+unable to open '/etc/bind/bind.keys'; using built-in keys instead
+no IPv6 interfaces found
+sizing zone task pool based on 1 zones
+configuring command channel from '/etc/bind/rndc.key'
+not using config file logging statement for logging due to -g option
+reloading configuration succeeded
+reloading zones succeeded
+dns_rdata_fromtext: /etc/bind/db.ops.example:14: near '10.42.10.320': bad dotted quad
+zone ops.example/IN: loading from master file /etc/bind/db.ops.example failed: bad dotted quad
+zone ops.example/IN: not loaded due to errors.
+all zones loaded
+running
+
+[exit 0]
+[zone underscore-name]
+$ named-checkzone ops.example /etc/bind/db.ops.example
+/etc/bind/db.ops.example:15: my_host.ops.example: bad owner name (check-names)
+zone ops.example/IN: loaded serial 2027010101
+OK
+
+[exit 0]
+$ (named log)
+
+[exit 0]
+$ named-checkconf -z
+/etc/bind/db.ops.example:15: my_host.ops.example: bad owner name (check-names)
+zone ops.example/IN: loading from master file /etc/bind/db.ops.example failed: bad owner name (check-names)
+zone ops.example/IN: not loaded due to errors.
+_default/ops.example/IN: bad owner name (check-names)
+
+[exit 1]
+$ (named log)
+
+[exit 0]
+$ rndc reload ops.example
+zone reload queued
+
+[exit 0]
+$ (named log)
+received control channel command 'reload ops.example'
+/etc/bind/db.ops.example:15: my_host.ops.example: bad owner name (check-names)
+zone ops.example/IN: loading from master file /etc/bind/db.ops.example failed: bad owner name (check-names)
+zone ops.example/IN: not loaded due to errors.
+
+[exit 0]
+[zone no-final-dot]
+$ named-checkconf -z
+zone ops.example/IN: NS 'core-srv.ops.example.ops.example' has no address records (A or AAAA)
+zone ops.example/IN: not loaded due to errors.
+_default/ops.example/IN: bad zone
+
+[exit 1]
+$ (named log)
+
+[exit 0]
+[zone m03-start]
+$ rndc reload
+server reload successful
+
+[exit 0]
+$ (named log)
+received control channel command 'reload'
+loading configuration from '/etc/bind/named.conf'
+the working directory is now '/var/cache/bind'
+unable to open '/etc/bind/bind.keys'; using built-in keys instead
+no IPv6 interfaces found
+sizing zone task pool based on 1 zones
+configuring command channel from '/etc/bind/rndc.key'
+not using config file logging statement for logging due to -g option
+reloading configuration succeeded
+reloading zones succeeded
+all zones loaded
+running
+zone ops.example/IN: zone serial (2026101401/2026101402) has gone backwards
+zone ops.example/IN: loaded serial 2026101401
+
+[exit 0]
+[zone good]
+$ rndc reload ops.example
+zone reload queued
+
+[exit 0]
+$ (named log)
+received control channel command 'reload ops.example'
+zone ops.example/IN: loaded serial 2026101402
+
+[exit 0]
+$ named-checkconf -z
+zone ops.example/IN: loaded serial 2026101402
+
+[exit 0]
+$ (named log)
+
+[exit 0]
+$ named-checkconf
+
+[exit 0]
+$ (named log)
+
+[exit 0]
+$ rndc reload nosuch
+rndc: 'reload' failed: not found
+no matching zone 'nosuch' in any view
+
+[exit 1]
+$ (named log)
+received control channel command 'reload nosuch'
+
+[exit 0]
+$ rndc nope
+rndc: 'nope' failed: unknown command
+
+[exit 1]
+$ (named log)
+received control channel command 'nope'
+unknown control channel command 'nope'
+
+[exit 0]
+$ rndc flush
+
+[exit 0]
+$ (named log)
+received control channel command 'flush'
+flushing caches in all views succeeded
+
+[exit 0]
+$ rndc reconfig
+
+[exit 0]
+$ (named log)
+received control channel command 'reconfig'
+loading configuration from '/etc/bind/named.conf'
+the working directory is now '/var/cache/bind'
+unable to open '/etc/bind/bind.keys'; using built-in keys instead
+no IPv6 interfaces found
+sizing zone task pool based on 1 zones
+configuring command channel from '/etc/bind/rndc.key'
+not using config file logging statement for logging due to -g option
+reloading configuration succeeded
+scheduled loading new zones
+any newly configured zones are now loaded
+running
+
+[exit 0]

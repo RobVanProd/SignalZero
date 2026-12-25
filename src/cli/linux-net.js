@@ -221,7 +221,7 @@ export function tracepathLinux(eng, d, args) {
     }
     miss = 0;
     const tag = { 'net-unreachable': '!N', 'host-unreachable': '!H', 'addr-unreachable': '!H' }[r.kind] ?? (r.kind === 'ttl-exceeded' ? '' : 'reached');
-    for (let i = 0; i < (ttl === 1 && r.kind !== 'port-unreachable' ? 2 : 1); i++) L.push(row(ttl, F(r.responderIp), r.rttMs + eng.rand() * 0.3, tag));
+    for (let i = 0; i < (ttl === 1 ? 2 : 1); i++) L.push(row(ttl, F(r.responderIp), r.rttMs + eng.rand() * 0.3, tag));
     if (r.kind !== 'ttl-exceeded') { end = null; if (tag === 'reached') last.hopsBack = ttl; break; }
   }
   if (end) L.push(end);
@@ -253,23 +253,29 @@ function rdata(x) {
 /** dig pads the owner name with tabs so that the TTL starts at column 24, or right after a longer name. */
 const owner = (name, at = 24) => `${name}${'\t'.repeat(Math.max(1, Math.ceil((at - name.length) / 8)))}`;
 
+/**
+ * dig asks one question per name. What stands before the first name holds for all of them, what follows a name only for
+ * that one; +short and +cmd are settings of the whole command.
+ */
 export function digCmd(eng, d, args) {
-  const show = { cmd: true, comments: true, question: true, answer: true, authority: true, additional: true, stats: true, short: false, search: false };
-  let server;
-  let serverText = null;
-  let name = null;
-  let type = null;
+  const usage = opt => ({ lines: [`Invalid option: ${opt}`, ...DIG_USAGE], code: 1 });
+  const SECTIONS = ['comments', 'question', 'answer', 'authority', 'additional', 'stats'];
+  const whole = { cmd: true, short: false };
+  const common = { name: null, type: null, server: undefined, serverText: null, search: false, ...Object.fromEntries(SECTIONS.map(k => [k, true])) };
+  const asked = [];
+  let q = common; // the question that the next option belongs to
+  const ask = name => { q = { ...common, name }; asked.push(q); };
   const pre = [];
   const L = [];
-  const usage = opt => ({ lines: [`Invalid option: ${opt}`, ...DIG_USAGE], code: 1 });
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (a.startsWith('@')) { serverText = a.slice(1); server = parseIp(serverText) ?? parseIp6(serverText) ?? null; continue; } // ---- ipv6: @2001:db8::53
+    if (a.startsWith('@')) { q.serverText = a.slice(1); q.server = parseIp(q.serverText) ?? parseIp6(q.serverText) ?? null; continue; } // ---- ipv6: @2001:db8::53
     if (a.startsWith('+')) {
       if (!DIG_PLUS.test(a.slice(1))) return usage(a);
       const on = !/^\+no/.test(a) || /^\+nssearch/.test(a);
       const k = a.replace(/^\+(?:no(?!ssearch))?/, '').replace(/=.*/, '');
-      if (k === 'all') { for (const x of ['cmd', 'comments', 'question', 'answer', 'authority', 'additional', 'stats']) show[x] = on; } else if (k in show) show[k] = on;
+      if (k === 'all') { whole.cmd = on; for (const x of SECTIONS) q[x] = on; } else if (k in whole) whole[k] = on;
+      else if (SECTIONS.includes(k) || k === 'search') q[k] = on;
       else if (k === 'trace' && on) L.push(simNote('dig +trace follows the delegation from the root servers. The simulated internet has no root servers, so this is a normal query.'));
       continue;
     }
@@ -278,51 +284,64 @@ export function digCmd(eng, d, args) {
       if (v === undefined) return usage(a);
       const addr = parseIp(v) ?? parseIp6(v);
       // anything that is no complete address is reversed label by label, like dig does for "-x 10.42.10"
-      name = addr !== null && addr !== undefined ? reverseName(addr) : `${v.split('.').reverse().join('.')}.in-addr.arpa`;
-      type ??= 'PTR';
+      ask(addr !== null && addr !== undefined ? reverseName(addr) : `${v.split('.').reverse().join('.')}.in-addr.arpa`);
+      q.type ??= 'PTR';
       continue;
     }
-    if (/^-[tqcpbkyfm]/.test(a)) {
+    if (/^-[tqcpbkyf]/.test(a)) {
       const v = a.length > 2 ? a.slice(2) : args[++i];
       if (v === undefined) return usage(a);
-      if (a[1] === 't') { if (DNS_TYPES.includes((v || '').toUpperCase())) type = v.toUpperCase(); else pre.push(`;; Warning, ignoring invalid type ${v ?? ''}`); } else if (a[1] === 'q') name = v;
+      if (a[1] === 't') { if (DNS_TYPES.includes(v.toUpperCase())) q.type = v.toUpperCase(); else pre.push(`;; Warning, ignoring invalid type ${v}`); } else if (a[1] === 'q') ask(v);
       continue;
     }
-    if (/^-[46ru]$/.test(a)) continue;
+    if (/^-[46rum]$/.test(a)) continue;
     if (a === '-v') return { lines: [DIG], code: 0 };
     if (a === '-h') return { lines: DIG_USAGE.slice(0, 3), code: 0 };
     if (a.startsWith('-')) return usage(a);
-    if (DNS_TYPES.includes(a.toUpperCase())) { type = a.toUpperCase(); continue; }
+    if (DNS_TYPES.includes(a.toUpperCase())) { q.type = a.toUpperCase(); continue; }
     if (/^(IN|CH|HS)$/i.test(a)) continue;
-    if (name === null) name = a;
-    else L.push(simNote(`real dig would now also look up "${a}". The simulator answers one question per command.`));
+    ask(a);
   }
-  if (name === null) return { lines: [simNote('"dig" without a name asks for the root name servers. The simulated internet has none; give it a name.')], code: 0 };
-  if (server === null) {
-    const s = lookupHost(eng, d, serverText, {});
-    if (!s.ok) return { lines: [`dig: couldn't get address for '${serverText}': ${s.rcode === 'NXDOMAIN' ? 'not found' : 'failure'}`], code: 1 };
-    server = s.order[0].addr;
+  if (!asked.length) return { lines: [simNote('"dig" without a name asks for the root name servers. The simulated internet has none; give it a name.')], code: 0 };
+  const O = [...pre];
+  let code = 0;
+  let banner = whole.cmd && !whole.short;
+  for (const x of asked) {
+    if (x.server === null) {
+      const s = lookupHost(eng, d, x.serverText, {});
+      if (!s.ok) return { lines: [`dig: couldn't get address for '${x.serverText}': ${s.rcode === 'NXDOMAIN' ? 'not found' : 'failure'}`], code: 1 };
+      x.server = s.order[0].addr;
+    }
+    const srv = x.server ?? (hostAddr(eng, d).dns || [])[0];
+    const head = banner ? ['', `; <<>> ${DIG} <<>> ${args.join(' ')}`, ...(x.serverText !== null ? ['; (1 server found)'] : []), ';; global options: +cmd'] : [];
+    banner = false;
+    if (srv === undefined) { O.push(';; communications error to 127.0.0.53#53: connection refused', ...head, ';; no servers could be reached'); code = 9; continue; }
+    const r = digOne(eng, d, x, srv, whole.short, head);
+    O.push(...r.lines);
+    code = Math.max(code, r.code);
   }
-  type ??= 'A';
-  const srv = server ?? (hostAddr(eng, d).dns || [])[0];
-  if (srv === undefined) return { lines: [';; communications error to 127.0.0.53#53: connection refused', '', `; <<>> ${DIG} <<>> ${args.join(' ')}`, ';; global options: +cmd', ';; no servers could be reached'], code: 9 };
+  return { lines: [...O, ...L], code };
+}
+
+/** One question of a dig command: what it prints, `head` being the lines on the command itself. */
+function digOne(eng, d, show, srv, short, head) {
+  const { name } = show;
+  const type = show.type ?? 'A';
   const r = queryDns(eng, d, name, type, { server: srv, suffix: show.search });
-  const banner = [`; <<>> ${DIG} <<>> ${args.join(' ')}`, ...(serverText !== null ? ['; (1 server found)'] : []), ';; global options: +cmd'];
   if (r.error === 'timeout' || r.error === 'refused') {
     eng.event({ type: 'dns', host: d.id, name, ok: false, error: r.error });
     const why = `;; communications error to ${fmtAddr(srv)}#53: ${r.error === 'refused' ? 'connection refused' : 'timed out'}`;
-    return { lines: [...pre, why, why, why, ...(show.short || !show.cmd ? [] : ['', ...banner]), ';; no servers could be reached', ...L], code: 9 };
+    return { lines: [why, why, why, ...head, ';; no servers could be reached'], code: 9 };
   }
   const answers = r.answers || [];
   eng.event({ type: 'dns', host: d.id, name, server: srv, ok: !!r.ok, addr: answers.find(x => x.type === 'A')?.addr, rcode: r.rcode, aa: r.aa, qtype: type });
-  if (show.short) return { lines: [...pre, ...answers.map(rdata), ...L], code: 0 };
+  if (short) return { lines: answers.map(rdata), code: 0 };
   // the address of a name server or mail exchanger comes along when this server has it
   const extra = [];
   for (const x of answers) if (x.type === 'NS' || x.type === 'MX') for (const g of queryDns(eng, d, x.target, 'A', { server: srv, record: false }).answers) if (g.type === 'A') extra.push(g);
   const authority = r.authority ? [r.authority] : [];
-  const q = `${r.qname}.`;
-  const O = [...pre];
-  if (show.cmd) O.push('', ...banner);
+  const q = `${show.search ? r.qname : name.replace(/\.$/, '')}.`; // spelled as typed
+  const O = [...head];
   if (show.comments) {
     const id = 1 + Math.floor(eng.rand() * 65534);
     O.push(';; Got answer:', `;; ->>HEADER<<- opcode: QUERY, status: ${r.rcode}, id: ${id}`, `;; flags: qr${r.aa ? ' aa' : ''} rd ra; QUERY: 1, ANSWER: ${answers.length}, AUTHORITY: ${authority.length}, ADDITIONAL: ${1 + extra.length}`, '', ';; OPT PSEUDOSECTION:', '; EDNS: version: 0, flags:; udp: 1232', `; COOKIE: ${cookie(id)} (good)`);
@@ -334,11 +353,11 @@ export function digCmd(eng, d, args) {
   section(show.authority, 'AUTHORITY', authority.map(rec));
   section(show.additional, 'ADDITIONAL', extra.map(rec));
   const w = wallClock(eng.s.t);
-  if (show.stats) O.push(`;; Query time: ${Math.max(0, Math.round(r.probe?.rttMs || 0))} msec`, `;; SERVER: ${fmtAddr(srv)}#53(${fmtAddr(srv)}) (UDP)`, `;; WHEN: ${w.dow.slice(0, 3)} ${w.mon} ${p2(w.day)} ${p2(w.hh)}:${p2(w.mm)}:${p2(w.ss)} UTC ${w.year}`, `;; MSG SIZE  rcvd: ${messageSize(q, answers, authority, extra)}`);
+  if (show.stats) O.push(`;; Query time: ${Math.max(0, Math.round(r.probe?.rttMs || 0))} msec`, `;; SERVER: ${fmtAddr(srv)}#53(${fmtAddr(srv)}) (UDP)`, `;; WHEN: ${w.dow.slice(0, 3)} ${w.mon} ${p2(w.day)} ${p2(w.hh)}:${p2(w.mm)}:${p2(w.ss)} UTC ${w.year}`, `;; MSG SIZE  rcvd: ${messageSize(q, answers, authority, extra)}`, '');
   if (type === 'PTR' && r.rcode === 'NXDOMAIN') O.push(trainer('nobody published reverse names (PTR records) for this network. That is common, and no fault: it says nothing about whether the name-to-address records work.'));
   else if (type === 'A' && r.rcode === 'NXDOMAIN' && parseIp(name) !== null) O.push(trainer(`dig took "${name}" for a name and asked for its address. To ask which name belongs to an address, use "dig -x ${name}".`));
   else if (r.rcode === 'NXDOMAIN' && !name.includes('.') && !show.search) O.push(trainer(`dig asks for exactly the name you type and does not add the search domain. Other programs would try "${name}.ops.example"; use the full name or +search.`));
-  return { lines: [...O, ...L], code: 0 };
+  return { lines: O, code: 0 };
 }
 
 /** The EDNS cookie BIND returns: the client's 8 bytes, then 16 from the server (RFC 7873). Only its length matters here. */
@@ -407,7 +426,7 @@ export function nslookupLinux(eng, d, args0) {
     }
     L.push('');
   } else if (r.rcode === 'NOERROR') L.push(`*** Can't find ${name}: No answer`, '');
-  else { L.push(`** server can't find ${reverse ? r.qname : name}: ${r.rcode}`, ''); code = 1; }
+  else { L.push(`** server can't find ${reverse ? r.qname : name.replace(/(.)\.$/, '$1')}: ${r.rcode}`, ''); code = 1; }
   if (reverse && r.rcode === 'NXDOMAIN') L.push(trainer(`this was a reverse lookup (the PTR record of ${r.qname}). Nobody published reverse names for this network. That is common, and no fault.`));
   eng.event({ type: 'dns', host: d.id, name, server: srv, ok: good, addr: r.answers.find(x => x.type === 'A')?.addr, rcode: r.rcode, aa: r.aa, qtype: type });
   return { lines: L, code };
@@ -455,7 +474,10 @@ export function curlLinux(eng, d, args) {
   }
   const out = curlOutput(o, r, part);
   eng.event({ type: 'http', host: d.id, url: url.toLowerCase(), hostname: u?.host, ip: r.ip, ok: !!r.ok, status: r.status ?? null, stage: r.stage, code: r.error?.code ?? null, ...(r.family === 6 ? { family: 6 } : {}) });
-  return { lines: [...V, ...out.lines, ...(o.v && r.stage === 'http' && r.status ? [`* Connection #0 to host ${u.host} left intact`] : [])], trace: r.connect, code: out.code };
+  const L = [...V, ...out.lines];
+  // -v talks on stderr. A body that does not end its line waits in the output buffer until curl ends, so it comes last.
+  if (o.v && r.stage === 'http' && r.status) L.splice(part.body !== null && o.o === undefined && !o.O ? V.length + part.head.length : L.length, 0, `* Connection #0 to host ${u.host} left intact`);
+  return { lines: L, trace: r.connect, code: out.code };
 }
 
 // ------------------------------------------------------------------ ss (iproute2)

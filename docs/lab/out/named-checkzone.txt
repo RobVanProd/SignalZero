@@ -53,11 +53,20 @@ outside-name:15: ignoring out-of-zone data (www.example.net)
 zone ops.example/IN: loaded serial 2026101402
 OK
 [exit 0]
+$ named-checkzone ops.example same-serial
+zone ops.example/IN: loaded serial 2026101402
+OK
+[exit 0]
 $ named-checkzone ops.example short-address
 dns_rdata_fromtext: short-address:14: near '10.42.10': bad dotted quad
 zone ops.example/IN: loading from master file short-address failed: bad dotted quad
 zone ops.example/IN: not loaded due to errors.
 [exit 1]
+$ named-checkzone ops.example underscore-name
+underscore-name:15: my_host.ops.example: bad owner name (check-names)
+zone ops.example/IN: loaded serial 2027010101
+OK
+[exit 0]
 $ named-checkzone ops.example unknown-type
 unknown-type:14: unknown RR type 'AX'
 zone ops.example/IN: loading from master file unknown-type failed: unknown class/type

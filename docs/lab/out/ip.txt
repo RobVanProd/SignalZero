@@ -1,20 +1,20 @@
 $ ip -br -4 a
 lo               UNKNOWN        127.0.0.1/8 
-eth0@if5         UP             10.42.10.10/24 
+eth0@if21        UP             10.42.10.10/24 
 
 [exit 0]
 $ ip -4 addr show dev eth0
-6: eth0@if5: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000 link-netns sz-rtr
+22: eth0@if21: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000 link-netns sz-rtr
     inet 10.42.10.10/24 brd 10.42.10.255 scope global eth0
        valid_lft forever preferred_lft forever
 
 [exit 0]
 $ ip -br link show dev eth0
-eth0@if5         UP             be:61:c4:d8:99:d1 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+eth0@if21        UP             9a:d6:7a:9d:19:2d <BROADCAST,MULTICAST,UP,LOWER_UP> 
 
 [exit 0]
 $ ip -4 a s eth0
-6: eth0@if5: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000 link-netns sz-rtr
+22: eth0@if21: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000 link-netns sz-rtr
     inet 10.42.10.10/24 brd 10.42.10.255 scope global eth0
        valid_lft forever preferred_lft forever
 
@@ -36,12 +36,12 @@ Option "-z" is unknown, try "ip -help".
 
 [exit 255]
 $ ip r
-default via 10.42.10.1 dev eth0 
+default via 10.42.10.1 dev eth0 proto static 
 10.42.10.0/24 dev eth0 proto kernel scope link src 10.42.10.10 
 
 [exit 0]
 $ ip r s
-default via 10.42.10.1 dev eth0 
+default via 10.42.10.1 dev eth0 proto static 
 10.42.10.0/24 dev eth0 proto kernel scope link src 10.42.10.10 
 
 [exit 0]

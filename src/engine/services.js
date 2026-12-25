@@ -617,9 +617,10 @@ export function namedLoad(eng, dev, { reload = false, zone = null } = {}) {
 }
 
 /**
- * `rndc reload [zone]` and `rndc reconfig`; `systemctl reload named` runs the first. A full reload reads the zone files
- * in the background, after named has said that it succeeded. `reconfig` reads only the configuration and new zones.
- * (named also logs its ports, keys and about 100 automatic empty zones here; those lines are left out.)
+ * `rndc reload [zone]` and `rndc reconfig`; `systemctl reload named` runs the first. "reloading zones succeeded" and "all
+ * zones loaded" come even when a zone was refused: they mean that named is done, not that every file was good.
+ * `reconfig` reads only the configuration and new zones. (Left out: what named logs about its ports, keys and about 100
+ * automatic empty zones.)
  */
 export function namedReload(eng, dev, word = 'reload', zone = null) {
   const say = t => eng.journal(dev, 'named', t);
@@ -627,10 +628,14 @@ export function namedReload(eng, dev, word = 'reload', zone = null) {
   if (!zone) {
     say("loading configuration from '/etc/bind/named.conf'");
     say('reloading configuration succeeded');
-    (word === 'reload' ? ['reloading zones succeeded', 'all zones loaded'] : ['scheduled loading new zones', 'any newly configured zones are now loaded']).forEach(say);
+    say(word === 'reload' ? 'reloading zones succeeded' : 'scheduled loading new zones');
+  }
+  const res = word === 'reload' ? namedLoad(eng, dev, { reload: true, zone }) : { ok: true, errors: [] };
+  if (!zone) {
+    say(word === 'reload' ? 'all zones loaded' : 'any newly configured zones are now loaded');
     say('running');
   }
-  return word === 'reload' ? namedLoad(eng, dev, { reload: true, zone }) : { ok: true, errors: [] };
+  return res;
 }
 
 /** Reverse name of an address: 10.42.10.20 -> 20.10.42.10.in-addr.arpa, IPv6 as 32 nibbles under ip6.arpa. */

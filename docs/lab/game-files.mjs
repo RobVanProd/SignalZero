@@ -41,6 +41,8 @@ export function configCases() {
       'hash-comment': swap(z, 'nvr ', '# the recorder\nnvr '),
       'missing-value': swap(z, 'clinic   IN A    10.42.10.20', 'clinic   IN A'),
       'outside-name': swap(z, 'nvr ', 'www.example.net. IN A 10.42.10.20\nnvr '),
+      'same-serial': swap(z, '10.42.10.30', '10.42.10.31'),
+      'underscore-name': swap(z, 'nvr ', 'my_host  IN A    10.42.10.77\nnvr ').replace(/\d{10} ; serial/, '2027010101 ; serial'),
     },
     dhcp: {
       good: d,

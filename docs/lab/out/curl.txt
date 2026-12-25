@@ -4,7 +4,7 @@ $ curl -s https://clinic.ops.example/health
 $ curl -sS -i https://clinic.ops.example/health
 HTTP/1.1 200 OK
 Server: nginx/1.24.0 (Ubuntu)
-Date: Fri, 25 Dec 2026 03:11:45 GMT
+Date: Fri, 25 Dec 2026 03:37:05 GMT
 Content-Type: application/json
 Content-Length: 56
 Connection: keep-alive
@@ -14,56 +14,12 @@ Connection: keep-alive
 $ curl -sS -I https://clinic.ops.example/health
 HTTP/1.1 200 OK
 Server: nginx/1.24.0 (Ubuntu)
-Date: Fri, 25 Dec 2026 03:11:45 GMT
+Date: Fri, 25 Dec 2026 03:37:05 GMT
 Content-Type: application/json
 Content-Length: 56
 Connection: keep-alive
 
 
-[exit 0]
-$ curl -sS -v http://clinic.ops.example/health
-* Host clinic.ops.example:80 was resolved.
-* IPv6: (none)
-* IPv4: 10.42.10.20
-*   Trying 10.42.10.20:80...
-* Connected to clinic.ops.example (10.42.10.20) port 80
-> GET /health HTTP/1.1
-> Host: clinic.ops.example
-> User-Agent: curl/8.5.0
-> Accept: */*
-> 
-< HTTP/1.1 200 OK
-< Server: nginx/1.24.0 (Ubuntu)
-< Date: Fri, 25 Dec 2026 03:11:45 GMT
-< Content-Type: application/json
-< Content-Length: 56
-< Connection: keep-alive
-< 
-{ [56 bytes data]
-* Connection #0 to host clinic.ops.example left intact
-{"service":"clinic-records","state":"healthy","db":"ok"}
-[exit 0]
-$ curl -sS -v http://clinic/
-* Host clinic:80 was resolved.
-* IPv6: (none)
-* IPv4: 10.42.10.20
-*   Trying 10.42.10.20:80...
-* Connected to clinic (10.42.10.20) port 80
-> GET / HTTP/1.1
-> Host: clinic
-> User-Agent: curl/8.5.0
-> Accept: */*
-> 
-< HTTP/1.1 200 OK
-< Server: nginx/1.24.0 (Ubuntu)
-< Date: Fri, 25 Dec 2026 03:11:45 GMT
-< Content-Type: text/html
-< Content-Length: 42
-< Connection: keep-alive
-< 
-{ [42 bytes data]
-* Connection #0 to host clinic left intact
-<html><title>Clinic Records</title></html>
 [exit 0]
 $ curl -sS https://10.42.10.20/health
 curl: (60) SSL: no alternative certificate subject name matches target host name '10.42.10.20'
@@ -98,17 +54,6 @@ curl: (7) Failed to connect to clinic.ops.example port 81 after 0 ms: Couldn't c
 
 [exit 7]
 $ curl -s http://clinic.ops.example:81/
-
-[exit 7]
-$ curl -v -sS http://clinic.ops.example:81/
-* Host clinic.ops.example:81 was resolved.
-* IPv6: (none)
-* IPv4: 10.42.10.20
-*   Trying 10.42.10.20:81...
-* connect to 10.42.10.20 port 81 from 10.42.10.10 port 33246 failed: Connection refused
-* Failed to connect to clinic.ops.example port 81 after 0 ms: Couldn't connect to server
-* Closing connection
-curl: (7) Failed to connect to clinic.ops.example port 81 after 0 ms: Couldn't connect to server
 
 [exit 7]
 $ curl -sS -m 2 http://203.0.113.99/
@@ -165,3 +110,56 @@ curl: (22) The requested URL returned error: 404
 $ curl -fs https://clinic.ops.example/nothing
 
 [exit 22]
+$ curl -sS -v http://clinic.ops.example/health
+* Host clinic.ops.example:80 was resolved.
+* IPv6: (none)
+* IPv4: 10.42.10.20
+*   Trying 10.42.10.20:80...
+* Connected to clinic.ops.example (10.42.10.20) port 80
+> GET /health HTTP/1.1
+> Host: clinic.ops.example
+> User-Agent: curl/8.5.0
+> Accept: */*
+> 
+< HTTP/1.1 200 OK
+< Server: nginx/1.24.0 (Ubuntu)
+< Date: Fri, 25 Dec 2026 03:37:08 GMT
+< Content-Type: application/json
+< Content-Length: 56
+< Connection: keep-alive
+< 
+* Connection #0 to host clinic.ops.example left intact
+{"service":"clinic-records","state":"healthy","db":"ok"}
+[exit 0]
+$ curl -sS -v http://clinic/
+* Host clinic:80 was resolved.
+* IPv6: (none)
+* IPv4: 10.42.10.20
+*   Trying 10.42.10.20:80...
+* Connected to clinic (10.42.10.20) port 80
+> GET / HTTP/1.1
+> Host: clinic
+> User-Agent: curl/8.5.0
+> Accept: */*
+> 
+< HTTP/1.1 200 OK
+< Server: nginx/1.24.0 (Ubuntu)
+< Date: Fri, 25 Dec 2026 03:37:08 GMT
+< Content-Type: text/html
+< Content-Length: 42
+< Connection: keep-alive
+< 
+* Connection #0 to host clinic left intact
+<html><title>Clinic Records</title></html>
+[exit 0]
+$ curl -v -sS http://clinic.ops.example:81/
+* Host clinic.ops.example:81 was resolved.
+* IPv6: (none)
+* IPv4: 10.42.10.20
+*   Trying 10.42.10.20:81...
+* connect to 10.42.10.20 port 81 from 10.42.10.10 port 56206 failed: Connection refused
+* Failed to connect to clinic.ops.example port 81 after 0 ms: Couldn't connect to server
+* Closing connection
+curl: (7) Failed to connect to clinic.ops.example port 81 after 0 ms: Couldn't connect to server
+
+[exit 7]

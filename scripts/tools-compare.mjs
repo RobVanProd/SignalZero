@@ -2,7 +2,8 @@
 // (docs/lab/out/*.txt, produced by docs/lab/server-tools.sh) on CORE-SRV after M10 and compare line by line.
 //
 // Normalisation removes only what cannot be equal: measured times, random ids, cookies and source ports, the wall
-// clock, the exact BIND package version, and MAC addresses and interface numbers of the lab's veth pairs.
+// clock, the exact BIND package version, and MAC addresses and interface numbers of the lab's veth pairs. In named's log,
+// "all zones loaded" and "running" may come before or after the zones, because named reads them in threads of their own.
 // Usage: node scripts/tools-compare.mjs [file|-v]      (prints the differences, -v also the matches)
 //        import { compareTools } from it               (used by tests/unit/tools-conformance.test.js)
 import fs from 'node:fs';
@@ -21,8 +22,11 @@ export const KNOWN_DIFFERENCES = {
 export function parseTools(text) {
   const blocks = [];
   let cur = null;
+  let zone = null; // a line "[zone X]": this file is in place before the next command
   for (const line of text.split('\n')) {
-    if (line.startsWith('$ ') && !cur) { cur = { cmd: line.slice(2), out: [], exit: null }; blocks.push(cur); continue; }
+    const z = !cur && /^\[zone (\S+)\]$/.exec(line);
+    if (z) { zone = z[1]; continue; }
+    if (line.startsWith('$ ') && !cur) { cur = { cmd: line.slice(2), out: [], exit: null, zone }; zone = null; blocks.push(cur); continue; }
     const e = /^\[exit (\d+)\]$/.exec(line);
     if (e && cur) { cur.exit = Number(e[1]); cur = null; continue; }
     if (cur) cur.out.push(line);
@@ -47,15 +51,19 @@ export function normalise(lines) {
     .replace(/ after \d+ (ms|milliseconds)/, ' after N $1')
     .replace(/^\d+: (\w+)(@if\d+)?:/, 'N: $1:')
     .replace(/^(\w+)(?:@if\d+)?( +(?:UP|DOWN|UNKNOWN) )/, (m, n, rest) => `${n}${rest.replace(/ +/, ' ')}`)
-    .replace(/ link-netnsid \d+/, '')
+    .replace(/ link-netns(id)? \S+/, '')
     .replace(/qdisc \w+/, 'qdisc Q')
     .replace(/(?:[0-9a-f]{2}:){5}[0-9a-f]{2} (?!brd)/, 'MAC ')
     .replace(/link\/ether \S+/, 'link/ether MAC')
     .replace(/^Database file: .*/, 'Database file: F')
+    .replace(/^pipe \d$/, 'pipe N')
     .trimEnd());
   while (L.length && L[L.length - 1] === '') L.pop();
   return L;
 }
+
+/** What named also logs when it reads its configuration, about itself and its machine; the simulator leaves it out. */
+const NAMED_ASIDE = /^(the working directory is now|not using config file logging|unable to open '\/etc\/bind\/bind\.keys'|no IPv6 interfaces found|sizing zone task pool|configuring command channel|resolver priming query)/;
 
 /** Replay everything. Returns [{ file, cmd, lab, sim, exit, code, match }]. */
 export function compareTools() {
@@ -70,10 +78,18 @@ export function compareTools() {
       for (const [name, text] of Object.entries(configCases()[kind[0]])) core.files[`${dir}/${name}`] = text;
       execute(eng, sess, `cd ${dir}`);
     }
+    let logged = core.journal.length;
     for (const b of parseTools(fs.readFileSync(path.join(TOOLS_OUT, file), 'utf8'))) {
-      const r = execute(eng, sess, b.cmd);
-      const lab = normalise(b.out);
-      const sim = normalise((r.lines || []).filter(l => typeof l === 'string').flatMap(l => l.split('\n')));
+      if (b.zone) core.files[ZONE] = configCases().zone[b.zone];
+      let r;
+      if (b.cmd === '(named log)') {
+        r = { lines: core.journal.slice(logged).filter(j => j.unit === 'named').map(j => j.msg) };
+        logged = core.journal.length;
+        b.out = b.out.filter(l => !NAMED_ASIDE.test(l));
+      } else r = execute(eng, sess, b.cmd);
+      const last = L => (b.cmd === '(named log)' ? [...L.filter(l => !/^(all zones loaded|running)$/.test(l)), ...L.filter(l => /^(all zones loaded|running)$/.test(l))] : L);
+      const lab = last(normalise(b.out));
+      const sim = last(normalise((r.lines || []).filter(l => typeof l === 'string').flatMap(l => l.split('\n'))));
       results.push({ file, cmd: b.cmd, lab, sim, exit: b.exit, code: r.code ?? 0, match: JSON.stringify(lab) === JSON.stringify(sim) && b.exit === (r.code ?? 0) });
     }
   }

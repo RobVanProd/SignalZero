@@ -6,7 +6,9 @@
 #   core 10.42.10.10 (named) ─┐
 #   clinic 10.42.10.20 (nginx)┴─ br ── 10.42.10.1 rtr 198.51.100.2 ── 198.51.100.1 isp 203.0.113.1 ── .20 backup, .53 DNS
 #
-# Run as root (about 60 s):  sudo ./server-tools.sh
+# Inside the core namespace /etc/bind and /etc/dhcp hold the game's files; the host's own are not touched.
+#
+# Run as root (about 30 s):  sudo ./server-tools.sh
 # Needs: iproute2 iputils-ping iputils-tracepath traceroute bind9 bind9-dnsutils isc-dhcp-server nginx-light curl openssl node
 # tests/unit/tools-conformance.test.js replays the transcripts in the simulator and compares them line by line.
 set -u
@@ -18,7 +20,7 @@ N() { ip netns exec "sz-$1" "${@:2}"; }
 cleanup() { for n in $NS; do for p in $(ip netns pids "sz-$n" 2>/dev/null); do kill "$p" 2>/dev/null; done; done; sleep 0.3; for n in $NS; do ip netns del "sz-$n" 2>/dev/null; done; rm -rf /etc/netns/sz-core; }
 trap 'cleanup; rm -rf "$W"' EXIT
 cleanup
-for n in $NS; do ip netns add "sz-$n"; N $n sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 2>/dev/null; N $n ip link set lo up; done
+for n in $NS; do ip netns add "sz-$n"; N $n sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 2>/dev/null; N $n sysctl -qw net.ipv4.icmp_ratelimit=0; N $n ip link set lo up; done
 
 # link <ns> <if> <addr/len> <ns> <if> <addr/len>
 link() { ip link add szt0 type veth peer name szt1; ip link set szt0 netns "sz-$1"; ip link set szt1 netns "sz-$4"; N $1 ip link set szt0 name $2; N $4 ip link set szt1 name $5; N $1 ip link set $2 up; N $4 ip link set $5 up; [ "$3" = - ] || N $1 ip addr add $3 brd + dev $2; [ "$6" = - ] || N $4 ip addr add $6 brd + dev $5; }
@@ -28,17 +30,19 @@ N rtr ip link add br0 type bridge; N rtr ip link set p1 master br0; N rtr ip lin
 link rtr wan 198.51.100.2/30 isp wan 198.51.100.1/30
 link isp lan 203.0.113.1/24 far eth0 203.0.113.20/24
 N far ip addr add 203.0.113.53/24 dev eth0
-for n in rtr isp; do N $n sysctl -qw net.ipv4.ip_forward=1 net.ipv4.icmp_ratelimit=0; done
-N core ip route add default via 10.42.10.1; N clinic ip route add default via 10.42.10.1; N rtr ip route add default via 198.51.100.1; N isp ip route add 10.42.0.0/16 via 198.51.100.2; N far ip route add default via 203.0.113.1
+for n in rtr isp; do N $n sysctl -qw net.ipv4.ip_forward=1; done
+N core ip route add default via 10.42.10.1 proto static; N clinic ip route add default via 10.42.10.1; N rtr ip route add default via 198.51.100.1; N isp ip route add 10.42.0.0/16 via 198.51.100.2; N far ip route add default via 203.0.113.1
 
-# the game's files; only paths change, and DNSSEC validation is off because the lab has no signed root
+# the game's files; only the working directory changes, and DNSSEC validation is off because the lab has no signed root
 node "$HERE/game-files.mjs" "$W"
-sed -i -e "s|/var/cache/bind|$W|" -e 's/dnssec-validation auto/dnssec-validation no/' "$W/named.conf.options"
-sed -i "s|/etc/bind/db.ops.example|$W/db.ops.example|" "$W/named.conf.local"
-printf 'include "%s/named.conf.options";\ninclude "%s/named.conf.local";\ncontrols { };\n' "$W" "$W" > "$W/named.conf"
-N core named -g -c "$W/named.conf" -u root > "$W/named.log" 2>&1 &
+E=/etc/netns/sz-core; mkdir -p $E/bind $E/dhcp
+cp "$W"/named.conf.* "$W"/db.ops.example $E/bind/; cp "$W/dhcp/good" $E/dhcp/dhcpd.conf
+sed -i -e "s|/var/cache/bind|$W|" -e 's/dnssec-validation auto/dnssec-validation no/' $E/bind/named.conf.options
+printf 'include "/etc/bind/named.conf.options";\ninclude "/etc/bind/named.conf.local";\n' > $E/bind/named.conf
+rndc-confgen -a -c $E/bind/rndc.key > /dev/null 2>&1
+printf 'nameserver 10.42.10.10\nsearch ops.example\n' > $E/resolv.conf
+N core named -g -c /etc/bind/named.conf -u root > "$W/named.log" 2>&1 &
 N far node "$HERE/public-dns.mjs" &
-mkdir -p /etc/netns/sz-core; printf 'nameserver 10.42.10.10\nsearch ops.example\n' > /etc/netns/sz-core/resolv.conf
 # a certificate authority, and the certificate the clinic application uses
 ( cd "$W"; openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -subj '/CN=Lab CA' -days 2; openssl req -newkey rsa:2048 -nodes -keyout c.key -out c.csr -subj '/CN=clinic.ops.example'; printf 'subjectAltName=DNS:clinic.ops.example' > san; openssl x509 -req -in c.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out c.pem -days 2 -extfile san ) > /dev/null 2>&1
 cat > "$W/nginx.conf" <<CONF
@@ -52,9 +56,10 @@ CONF
 N clinic nginx -c "$W/nginx.conf" &
 sleep 1.5
 
-E() { env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 CURL_CA_BUNDLE="$W/ca.pem" "$@"; }
 run() { local f="$1"; shift; { printf '$ %s\n' "$*"; ip netns exec sz-core env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 CURL_CA_BUNDLE="$W/ca.pem" timeout 12 bash -c "$*" 2>&1 < /dev/null; printf '\n[exit %s]\n' "$?"; } >> "$OUT/$f.txt"; }
-{ uname -sr; ping -V | head -1; traceroute -V 2>&1 | head -1; dig -v 2>&1; curl -V | head -1 | cut -d' ' -f1-2; ip -V; nginx -v 2>&1; named -v; dhcpd --version 2>&1; } > "$OUT/00-versions.txt"
+# the same on a terminal: some programs print less there, and in another order
+tty() { local f="$1"; shift; { printf '$ %s\n' "$*"; ip netns exec sz-core env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 TERM=dumb CURL_CA_BUNDLE="$W/ca.pem" script -qec "$*" /dev/null < /dev/null | tr -d '\r'; printf '\n[exit %s]\n' "${PIPESTATUS[0]}"; } >> "$OUT/$f.txt"; }
+{ uname -r | sed 's/-.*//;s/^/Linux /'; ping -V | head -1; traceroute -V 2>&1 | head -1; dig -v 2>&1; curl -V | head -1 | cut -d' ' -f1-2; ip -V; nginx -v 2>&1; named -v; dhcpd --version 2>&1; } > "$OUT/00-versions.txt"
 
 ( while read -r c; do run dig "$c"; done <<'LIST'
 dig clinic.ops.example
@@ -87,6 +92,10 @@ dig +foo clinic.ops.example
 dig -Z clinic.ops.example
 dig -t bogus clinic.ops.example +noall +answer
 dig CLINIC.ops.example +noall +question +answer
+dig clinic.ops.example nvr.ops.example
+dig clinic.ops.example +short nvr.ops.example
+dig +short clinic.ops.example A ops.example NS
+dig nope.ops.example clinic.ops.example +noall +comments
 LIST
 ) &
 ( while read -r c; do run nslookup "$c"; done <<'LIST'
@@ -176,8 +185,6 @@ run trace "tracepath -n 10.42.10.77"
 curl -s https://clinic.ops.example/health
 curl -sS -i https://clinic.ops.example/health
 curl -sS -I https://clinic.ops.example/health
-curl -sS -v http://clinic.ops.example/health
-curl -sS -v http://clinic/
 curl -sS https://10.42.10.20/health
 curl -k -sS https://10.42.10.20/health
 curl -s -o /dev/null -w '%{http_code}\n' https://clinic.ops.example/health
@@ -186,7 +193,6 @@ curl -s -w '%{http_code}\n' https://clinic.ops.example/health
 curl -s -o /dev/null -w '%{http_code}\n' http://clinic.ops.example:81/
 curl -sS http://clinic.ops.example:81/
 curl -s http://clinic.ops.example:81/
-curl -v -sS http://clinic.ops.example:81/
 curl -sS -m 2 http://203.0.113.99/
 curl -sS http://nosuch.ops.example/
 curl -sS http://nosuch/
@@ -201,6 +207,9 @@ curl -sS http://clinic:99999/
 curl -fsS https://clinic.ops.example/nothing
 curl -fs https://clinic.ops.example/nothing
 LIST
+tty curl "curl -sS -v http://clinic.ops.example/health"
+tty curl "curl -sS -v http://clinic/"
+tty curl "curl -v -sS http://clinic.ops.example:81/"
 ) &
 ( while read -r c; do run ip "$c"; done <<'LIST'
 ip -br -4 a
@@ -221,5 +230,30 @@ LIST
 ( cd "$W/zone"; for f in *; do { printf '$ named-checkzone ops.example %s\n' "$f"; named-checkzone ops.example "$f" 2>&1; printf '[exit %s]\n' "$?"; } >> "$OUT/named-checkzone.txt"; done ) &
 ( cd "$W/dhcp"; for f in *; do { printf '$ dhcpd -t -cf %s\n' "$f"; dhcpd -t -cf "$f" -lf /dev/null 2>&1; printf '[exit %s]\n' "$?"; } >> "$OUT/dhcpd-t.txt"; done ) &
 for j in $(jobs -p | tail -8); do wait "$j"; done
+
+# Zone reloads, one after the other: what the command says and what named writes to its log. Left out of the log: the
+# time stamps, and about 100 lines per reload on the server's own empty zones.
+at=$(wc -l < "$W/named.log")
+reload() { # <zone file or -> <command>
+  [ "$1" = - ] || { cp "$W/zone/$1" $E/bind/db.ops.example; printf '[zone %s]\n' "$1" >> "$OUT/rndc.txt"; }
+  run rndc "$2"; sleep 0.5
+  { printf '$ (named log)\n'; tail -n +$((at + 1)) "$W/named.log" | cut -c26- | grep -vE 'automatic empty zone|max-cache-size|port range|GeoIP'; printf '\n[exit 0]\n'; } >> "$OUT/rndc.txt"
+  at=$(wc -l < "$W/named.log")
+}
+reload - 'rndc reload'
+reload same-serial 'rndc reload'
+reload bad-address 'rndc reload'
+reload underscore-name 'named-checkzone ops.example /etc/bind/db.ops.example'
+reload - 'named-checkconf -z'
+reload - 'rndc reload ops.example'
+reload no-final-dot 'named-checkconf -z'
+reload m03-start 'rndc reload'
+reload good 'rndc reload ops.example'
+reload - 'named-checkconf -z'
+reload - 'named-checkconf'
+reload - 'rndc reload nosuch'
+reload - 'rndc nope'
+reload - 'rndc flush'
+reload - 'rndc reconfig'
 # where the lab ran is nobody's business
-sed -i "s|$W|/etc/bind|g" "$OUT"/*.txt
+sed -i "s|$W|/var/cache/bind|g" "$OUT"/*.txt

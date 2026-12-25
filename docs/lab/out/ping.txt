@@ -1,73 +1,73 @@
 $ ping -c 2 clinic
 PING clinic.ops.example (10.42.10.20) 56(84) bytes of data.
-64 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.326 ms
-64 bytes from 10.42.10.20: icmp_seq=2 ttl=64 time=0.083 ms
+64 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.124 ms
+64 bytes from 10.42.10.20: icmp_seq=2 ttl=64 time=0.063 ms
 
 --- clinic.ops.example ping statistics ---
 2 packets transmitted, 2 received, 0% packet loss, time 1001ms
-rtt min/avg/max/mdev = 0.083/0.204/0.326/0.121 ms
+rtt min/avg/max/mdev = 0.063/0.093/0.124/0.030 ms
 
 [exit 0]
 $ ping -c 1 clinic.ops.example
 PING clinic.ops.example (10.42.10.20) 56(84) bytes of data.
-64 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.028 ms
+64 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.020 ms
 
 --- clinic.ops.example ping statistics ---
 1 packets transmitted, 1 received, 0% packet loss, time 0ms
-rtt min/avg/max/mdev = 0.028/0.028/0.028/0.000 ms
+rtt min/avg/max/mdev = 0.020/0.020/0.020/0.000 ms
 
 [exit 0]
 $ ping -c 1 10.42.10.20
 PING 10.42.10.20 (10.42.10.20) 56(84) bytes of data.
-64 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.026 ms
+64 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.022 ms
 
 --- 10.42.10.20 ping statistics ---
 1 packets transmitted, 1 received, 0% packet loss, time 0ms
-rtt min/avg/max/mdev = 0.026/0.026/0.026/0.000 ms
+rtt min/avg/max/mdev = 0.022/0.022/0.022/0.000 ms
 
 [exit 0]
 $ ping -c 1 203.0.113.20
 PING 203.0.113.20 (203.0.113.20) 56(84) bytes of data.
-64 bytes from 203.0.113.20: icmp_seq=1 ttl=62 time=0.134 ms
+64 bytes from 203.0.113.20: icmp_seq=1 ttl=62 time=0.053 ms
 
 --- 203.0.113.20 ping statistics ---
 1 packets transmitted, 1 received, 0% packet loss, time 0ms
-rtt min/avg/max/mdev = 0.134/0.134/0.134/0.000 ms
+rtt min/avg/max/mdev = 0.053/0.053/0.053/0.000 ms
 
 [exit 0]
 $ ping -c 1 10.42.10.10
 PING 10.42.10.10 (10.42.10.10) 56(84) bytes of data.
-64 bytes from 10.42.10.10: icmp_seq=1 ttl=64 time=0.092 ms
+64 bytes from 10.42.10.10: icmp_seq=1 ttl=64 time=0.279 ms
 
 --- 10.42.10.10 ping statistics ---
 1 packets transmitted, 1 received, 0% packet loss, time 0ms
-rtt min/avg/max/mdev = 0.092/0.092/0.092/0.000 ms
+rtt min/avg/max/mdev = 0.279/0.279/0.279/0.000 ms
 
 [exit 0]
 $ ping -c 1 127.0.0.1
 PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
-64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0.112 ms
+64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0.073 ms
 
 --- 127.0.0.1 ping statistics ---
 1 packets transmitted, 1 received, 0% packet loss, time 0ms
-rtt min/avg/max/mdev = 0.112/0.112/0.112/0.000 ms
+rtt min/avg/max/mdev = 0.073/0.073/0.073/0.000 ms
 
 [exit 0]
 $ ping -c 1 localhost
 PING localhost (127.0.0.1) 56(84) bytes of data.
-64 bytes from localhost (127.0.0.1): icmp_seq=1 ttl=64 time=0.011 ms
+64 bytes from localhost (127.0.0.1): icmp_seq=1 ttl=64 time=0.008 ms
 
 --- localhost ping statistics ---
 1 packets transmitted, 1 received, 0% packet loss, time 0ms
-rtt min/avg/max/mdev = 0.011/0.011/0.011/0.000 ms
+rtt min/avg/max/mdev = 0.008/0.008/0.008/0.000 ms
 
 [exit 0]
 $ ping -q -c 2 clinic
 PING clinic.ops.example (10.42.10.20) 56(84) bytes of data.
 
 --- clinic.ops.example ping statistics ---
-2 packets transmitted, 2 received, 0% packet loss, time 1001ms
-rtt min/avg/max/mdev = 0.025/0.040/0.055/0.015 ms
+2 packets transmitted, 2 received, 0% packet loss, time 1000ms
+rtt min/avg/max/mdev = 0.020/0.033/0.047/0.013 ms
 
 [exit 0]
 $ ping -c 1 -t 1 203.0.113.20
@@ -90,11 +90,11 @@ From 198.51.100.1 icmp_seq=1 Time to live exceeded
 [exit 1]
 $ ping -c 1 -s 1472 -M do clinic
 PING clinic.ops.example (10.42.10.20) 1472(1500) bytes of data.
-1480 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.022 ms
+1480 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.020 ms
 
 --- clinic.ops.example ping statistics ---
 1 packets transmitted, 1 received, 0% packet loss, time 0ms
-rtt min/avg/max/mdev = 0.022/0.022/0.022/0.000 ms
+rtt min/avg/max/mdev = 0.020/0.020/0.020/0.000 ms
 
 [exit 0]
 $ ping -c 2 -s 1473 -M do clinic
@@ -103,26 +103,26 @@ ping: local error: message too long, mtu=1500
 ping: local error: message too long, mtu=1500
 
 --- clinic.ops.example ping statistics ---
-2 packets transmitted, 0 received, +2 errors, 100% packet loss, time 1030ms
+2 packets transmitted, 0 received, +2 errors, 100% packet loss, time 1001ms
 
 
 [exit 1]
 $ ping -c 1 -s 2000 clinic
 PING clinic.ops.example (10.42.10.20) 2000(2028) bytes of data.
-2008 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.051 ms
+2008 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.041 ms
 
 --- clinic.ops.example ping statistics ---
 1 packets transmitted, 1 received, 0% packet loss, time 0ms
-rtt min/avg/max/mdev = 0.051/0.051/0.051/0.000 ms
+rtt min/avg/max/mdev = 0.041/0.041/0.041/0.000 ms
 
 [exit 0]
 $ ping -c 1 -I eth0 clinic
 PING clinic.ops.example (10.42.10.20) from 10.42.10.10 eth0: 56(84) bytes of data.
-64 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.029 ms
+64 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.021 ms
 
 --- clinic.ops.example ping statistics ---
 1 packets transmitted, 1 received, 0% packet loss, time 0ms
-rtt min/avg/max/mdev = 0.029/0.029/0.029/0.000 ms
+rtt min/avg/max/mdev = 0.021/0.021/0.021/0.000 ms
 
 [exit 0]
 $ ping -c 1 -I eth9 clinic
@@ -131,11 +131,11 @@ ping: SO_BINDTODEVICE eth9: No such device
 [exit 2]
 $ ping -c 1 -I 10.42.10.10 clinic
 PING clinic.ops.example (10.42.10.20) from 10.42.10.10 : 56(84) bytes of data.
-64 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.025 ms
+64 bytes from 10.42.10.20: icmp_seq=1 ttl=64 time=0.026 ms
 
 --- clinic.ops.example ping statistics ---
 1 packets transmitted, 1 received, 0% packet loss, time 0ms
-rtt min/avg/max/mdev = 0.025/0.025/0.025/0.000 ms
+rtt min/avg/max/mdev = 0.026/0.026/0.026/0.000 ms
 
 [exit 0]
 $ ping -c 1 -I 1.2.3.4 clinic
@@ -186,7 +186,7 @@ From 10.42.10.10 icmp_seq=3 Destination Host Unreachable
 From 10.42.10.10 icmp_seq=4 Destination Host Unreachable
 
 --- 10.42.10.77 ping statistics ---
-4 packets transmitted, 0 received, +4 errors, 100% packet loss, time 3024ms
-pipe 4
+4 packets transmitted, 0 received, +4 errors, 100% packet loss, time 3004ms
+pipe 3
 
 [exit 1]
