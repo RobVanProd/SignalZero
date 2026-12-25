@@ -70,10 +70,10 @@ function ttlDrill(rng) {
   }
   const start = rng.pick([64, 128]), n = rng.int(2, 9), sw = rng.int(1, 3), who = start === 64 ? 'a Linux server' : 'a Windows PC';
   if (rng.chance(0.5)) {
-    const opts = [[String(start - n - sw), `That also counts the ${sw === 1 ? 'switch' : 'switches'}. A switch does not touch the TTL.`], [String(start), 'That would be the value in the same network, without a router.'], [String(start - n + 1), 'One router too few. The first one counts as well.']];
+    const opts = rng.near(start - n, [[start - n - sw, `That also counts the ${sw === 1 ? 'switch' : 'switches'}. A switch does not touch the TTL.`], [start, 'That would be the value in the same network, without a router.'], [start - n + 1, 'One router too few. The first one counts as well.'], [start - n - 1, 'One too many. Only the routers on the way take off 1, not the device that receives.'], [n, 'That is the number of routers.'], [start + n, 'Routers take off, they do not add.']]);
     return { q: `A packet from ${who} starts with a TTL of ${start}. It passes ${n} routers and ${sw} layer 2 ${sw === 1 ? 'switch' : 'switches'}. With which TTL does it arrive?`, a: String(start - n), x: opts, why: `Each router takes off 1: ${start} − ${n} = ${start - n}. Switches pass frames on and do not touch the packet.` };
   }
-  return { q: `A reply from ${who} arrives with TTL ${start - n}. It was sent with ${start}. How many routers did it pass?`, a: String(n), x: [[String(start - n), 'That is what is left over.'], [String(n + 1), 'One too many. Each router takes off exactly 1.'], [String(n - 1), 'One too few. The first router also takes off 1.']], why: `${start} − ${start - n} = ${n}. Each router takes off 1.` };
+  return { q: `A reply from ${who} arrives with TTL ${start - n}. It was sent with ${start}. How many routers did it pass?`, a: String(n), x: rng.near(n, [[start - n, 'That is what is left over.'], [n + 1, 'One too many. Each router takes off exactly 1.'], [n - 1, 'One too few. The first router also takes off 1.'], ...(n % 2 ? [] : [[n / 2, 'Nothing has to be halved. The number counts one way only, that of the reply.']]), [start, 'That was the value at the start.']]), why: `${start} − ${start - n} = ${n}. Each router takes off 1.` };
 }
 
 export default {

@@ -9,6 +9,7 @@ import { recordJob, jobState, RULES } from '../../game/exam.js';
 import { blocks, block, rich, sideways } from './blocks.js';
 import { choice, columnWidths } from './choice.js';
 import { ConsolePane } from './console.js';
+import { number } from './question.js';
 
 /** One field. `res`: its marking, or null while it can still be changed. */
 function control(f, at, res, change) {
@@ -132,7 +133,7 @@ export function practical(x, { id = null, seed = null } = {}) {
   const act = () => {
     const m = pane.result ? at.mark() : null;
     clear(pane.foot).append(...[
-      m ? h('div', { class: `x-res ${m.score >= RULES.practical ? 'ok' : 'no'}`, role: 'status', tabindex: -1 }, h('b', {}, `${m.right} of ${m.total} right.`), ' ', aided ? 'With help, so it does not count. Take new numbers and do it alone.' : m.score >= RULES.practical ? 'Passed. Do it again on another day with new numbers, and it counts as held.' : 'Not passed. Read the reasons, then try again with new numbers.') : null,
+      m ? h('div', { class: `x-res ${m.score >= RULES.practical ? 'ok' : 'no'}`, role: 'status', tabindex: -1 }, h('b', {}, `${m.right} of ${m.total} right.`), ' ', aided ? 'With help, so it does not count. Take new numbers and do it alone.' : m.score >= RULES.practical ? 'Passed. Do it again on another day with new numbers, and it counts as held.' : 'Not passed. Read the reasons, then try again with new numbers.', number(`${id} ${s0}`)) : null,
       h('div', { class: 'bn-actions' }, m ? [h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practical', { id, seed: s0 + 1 }) }, 'New numbers', icon('go')), at.eng ? h('button', { class: 'btn', type: 'button', onclick: () => { pane.reopen(); act(); } }, 'Keep working') : null, h('button', { class: 'btn ghost', type: 'button', onclick: () => x.show('practical') }, 'All practicals')]
         : [h('button', { class: 'btn primary', type: 'button', onclick: check }, 'Check my work'), checked ? null : h('button', { class: 'btn ghost', type: 'button', onclick: help }, 'Show me')]),
     ].filter(Boolean));

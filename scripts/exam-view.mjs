@@ -80,7 +80,8 @@ if (what === 'manual') {
   } else fail(`no such figure: ${name}`);
 } else if (what === 'question') {
   if (await page.evaluate(n => examPreview.bank.has(n), name)) {
-    await page.evaluate(n => { examPreview.open('practice', { ids: [n], start: true }); }, name);
+    // --seed takes the number a player quotes ("gen/fit 123"): the same question comes back
+    await page.evaluate(([n, s]) => { examPreview.open('practice', { ids: [n], start: true }); if (s === null) return; const { session } = screen0.view; session.queue[0].seed = s; session.load(); screen0.view.shown(); }, [name, asked === null ? null : seed]);
     await long(`question-${name}`, '.x-view');
     await page.evaluate(() => { const s = screen0.view.session; const it = s.cur.item; s.answer(it.kind === 'one' ? it.options.findIndex(o => !o.ok) : examPreview.solution(it)); screen0.view.shown(); });
     await long(`question-${name}-answered`, '.x-view');

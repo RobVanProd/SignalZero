@@ -53,6 +53,8 @@ export class Bank {
 
   has(id) { return this.items.has(id) || this.drills.has(id) || this.words.has(id); }
   isGenerated(id) { return this.drills.has(id); }
+  /** What to quote when something is wrong with a question. The number behind a drill is its seed: exam-view question gen/fit --seed 123 shows it again. */
+  numberOf(id, seed) { return this.isGenerated(id) ? `${id} ${seed}` : id; }
   isReserve(id) { return !!this.items.get(id)?.exam || this.drills.has(id); }
   pointsOf(id) { return this.items.get(id)?.points || this.drills.get(id)?.points || []; }
   objectiveOf(id) { return this.items.get(id)?.obj || this.drills.get(id)?.obj || null; }

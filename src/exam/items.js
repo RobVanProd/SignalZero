@@ -24,8 +24,9 @@ export function normalize(raw, obj) {
   return it;
 }
 
-/** The size of "400,000 hours"; "192.168.1.0/26" is compared by its first number and then as text. */
-const numeric = t => parseFloat(t.replace(/(\d),(?=\d{3}\b)/g, '$1'));
+/** Numbers in the order a person would write them: "/8" before "/16", "9,000 hours" before "12,000 hours", 10.0.9.0 before 10.0.20.0. */
+const sizes = t => (/^\d+\.\d+\.\d+\.\d+/.test(t) ? t.split(/[./]/).map(Number) : [parseFloat(t.replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/^\//, ''))]);
+const bySize = (a, b) => { const x = sizes(a), y = sizes(b), i = x.findIndex((v, k) => v !== y[k]); return i < 0 ? x.length - y.length || a.localeCompare(b) : x[i] - (y[i] ?? -1); };
 
 /**
  * What is shown for one asking of a question: options in a new order. `at` is what the answer refers to:
@@ -36,7 +37,7 @@ export function present(item, rng) {
     const sorted = item.options.every(o => /^-?[\d.,:/ ]+( ?(%|GHz|MHz|Gbps|Mbps|ms|m|km|W|V|dBm|dB|hours?|minutes?|days?))?$/.test(o.t));
     const idx = item.options.map((_, i) => i);
     // numbers stand in order, as on the real paper; everything else is shuffled
-    return { order: sorted ? idx.sort((a, b) => numeric(item.options[a].t) - numeric(item.options[b].t) || item.options[a].t.localeCompare(item.options[b].t)) : rng.shuffle(idx) };
+    return { order: sorted ? idx.sort((a, b) => bySize(item.options[a].t, item.options[b].t)) : rng.shuffle(idx) };
   }
   if (item.kind === 'order') {
     let steps = rng.shuffle(item.steps);

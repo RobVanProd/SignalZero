@@ -59,6 +59,9 @@ export function question(item, view, opts) {
     item.kind === 'order' && !opts.result ? h('p', { class: 'x-how' }, 'Tap the steps one after the other, first step first. Tap again to take one out.') : null, body);
 }
 
+/** The number to quote when a question is wrong. Shown once it is answered. */
+export const number = no => h('small', { class: 'x-no' }, `No. ${no}`);
+
 /** Is there something to confirm? */
 export function complete(item, answer) {
   if (item.kind === 'one') return Number.isInteger(answer);

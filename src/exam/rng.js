@@ -31,6 +31,21 @@ export function rngOf(...seed) {
     },
     /** n different entries of the list */
     some: (list, n) => rng.shuffle(list).slice(0, n),
+    /**
+     * Three wrong numbers around the right one, as [text, reason]. Numbers are shown in order, so with the same mistakes
+     * every time the right one would always stand in the same place. How many of the three are smaller changes here.
+     */
+    around(smaller, bigger) {
+      const n = rng.int(Math.max(0, 3 - bigger.length), Math.min(3, smaller.length));
+      return [...rng.some(smaller, n), ...rng.some(bigger, 3 - n)];
+    },
+    /** The same for plain numbers: [number, reason] in any order. What equals the right one, or came before, is left out. */
+    near(right, list, fmt = String) {
+      const seen = new Set([right]);
+      const own = list.filter(([v]) => v > 0 && !seen.has(v) && seen.add(v));
+      const say = ([v, why]) => [fmt(v), why];
+      return rng.around(own.filter(([v]) => v < right).map(say), own.filter(([v]) => v > right).map(say));
+    },
   };
   return rng;
 }

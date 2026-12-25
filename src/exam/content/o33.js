@@ -38,15 +38,12 @@ function nightDrill(rng, key) {
 const THING = ['The router of the harbor office', 'A firewall of the tram depot', 'The mail server of the city hall', 'A switch in the museum', 'The controller of the bridge', 'The web server of the library'];
 const AVAIL = [[990, 10, '99%'], [495, 5, '99%'], [998, 2, '99.8%'], [1998, 2, '99.9%'], [999, 1, '99.9%'], [480, 20, '96%'], [190, 10, '95%'], [760, 40, '95%'], [1980, 20, '99%'], [392, 8, '98%'], [585, 15, '97.5%'], [1194, 6, '99.5%'], [1592, 8, '99.5%'], [796, 4, '99.5%'], [294, 6, '98%']];
 const pct = n => `${Math.round(n * 100) / 100}%`;
-/** Three wrong values around the right one. How many of them are smaller changes, so its place in the row tells nothing. */
-const around = (rng, low, high) => { const n = rng.int(Math.max(0, 3 - high.length), Math.min(3, low.length)); return [...rng.some(low, n), ...rng.some(high, 3 - n)]; };
-
 function averageDrill(rng, key) {
   const thing = rng.pick(THING);
   if (key === 'mtbf') {
     const fails = rng.int(3, 6), mtbf = 60 * rng.int(4, 34), mttr = rng.int(2, 9), all = fails * mtbf;
     return { q: `${thing} worked for ${all} hours, failed ${fails} times and was under repair for ${fails * mttr} hours in total. What is its MTBF?`, a: `${mtbf} hours`,
-      x: around(rng, [[`${mttr} hours`, 'Repair hours divided by repairs: that is the MTTR.'], [`${Math.round(mtbf / mttr)} hours`, 'Working hours divided by repair hours. What counts is how many failures there were.'], [`${mtbf - mttr} hours`, `The repairs are not part of the ${all} working hours, so nothing is taken off for them.`]],
+      x: rng.around([[`${mttr} hours`, 'Repair hours divided by repairs: that is the MTTR.'], [`${Math.round(mtbf / mttr)} hours`, 'Working hours divided by repair hours. What counts is how many failures there were.'], [`${mtbf - mttr} hours`, `The repairs are not part of the ${all} working hours, so nothing is taken off for them.`]],
         [[`${all} hours`, 'All the working hours together. Divide them by the number of failures.'], [`${Math.round(all / (fails - 1))} hours`, `There were ${fails} failures, not ${fails - 1}. The working time before the first one counts too.`]]),
       why: `${all} working hours divided by ${fails} failures.` };
   }
@@ -56,13 +53,13 @@ function averageDrill(rng, key) {
       if (sum % t.length || !differ([mean, sum, mid, top, least]) || least < 2) continue;
       const middle = [`${mid} hours`, 'That is the repair in the middle of the list. "Mean" is the sum divided by the number.'];
       return { q: `${thing} was repaired ${t.length} times. The repairs took ${t.slice(0, -1).join(', ')} and ${t[t.length - 1]} hours. What is its MTTR?`, a: `${mean} hours`,
-        x: around(rng, [[`${least} hours`, 'That is the shortest repair. The others count too.'], ...(mid < mean ? [middle] : [])], [[`${top} hours`, 'That is the longest repair. Good to know for a promise, but it is not the mean.'], [`${sum} hours`, `All repairs together. Divide them by ${t.length}.`], ...(mid > mean ? [middle] : [])]), why: `${t.join(' + ')} = ${sum} hours, divided by ${t.length} repairs.` };
+        x: rng.around([[`${least} hours`, 'That is the shortest repair. The others count too.'], ...(mid < mean ? [middle] : [])], [[`${top} hours`, 'That is the longest repair. Good to know for a promise, but it is not the mean.'], [`${sum} hours`, `All repairs together. Divide them by ${t.length}.`], ...(mid > mean ? [middle] : [])]), why: `${t.join(' + ')} = ${sum} hours, divided by ${t.length} repairs.` };
     }
   }
   if (rng.chance(0.5)) {
     const [up, rep, a] = rng.pick(AVAIL), v = parseFloat(a);
     return { q: `${thing} has an MTBF of ${up} hours and an MTTR of ${rep} ${rep === 1 ? 'hour' : 'hours'}. What is its availability?`, a,
-      x: around(rng, [[pct(100 - rep), `${rep} ${rep === 1 ? 'hour is' : 'hours are'} not ${rep} percent. They have to be compared with ${up + rep} hours.`], [pct(100 - v), 'That is the part of the time in which it does not work.']], [[pct(100 - (100 - v) / 10), 'Ten times too good: the decimal point is one place off.'], [pct(100 - (100 - v) / 2), 'That would be right if the repairs took half as long.']]),
+      x: rng.around([[pct(100 - rep), `${rep} ${rep === 1 ? 'hour is' : 'hours are'} not ${rep} percent. They have to be compared with ${up + rep} hours.`], [pct(100 - v), 'That is the part of the time in which it does not work.']], [[pct(100 - (100 - v) / 10), 'Ten times too good: the decimal point is one place off.'], [pct(100 - (100 - v) / 2), 'That would be right if the repairs took half as long.']]),
       why: `MTBF / (MTBF + MTTR) = ${up} / ${up + rep} = ${v / 100}.` };
   }
   for (;;) { // four devices: the one that is there most of the time is neither the most robust nor the fastest to repair

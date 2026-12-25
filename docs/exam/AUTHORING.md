@@ -112,6 +112,8 @@ drills: [
 
 `rng` has `int(lo, hi)`, `pick(list)`, `chance(p)`, `shuffle(list)`, `some(list, n)`. Never use `Math.random`. Every variant must have one right answer and three different wrong ones; the lint tries 40 seeds, try more yourself.
 
+Options that are numbers are shown in order of size. With the same three mistakes every time, the right one would always stand in the same place, and the player would learn the place. So offer more than three wrong numbers, on both sides of the right one, and let the seed choose: `x: rng.near(right, [[number, reason], …], n => \`${n} ms\`)`, or `rng.around([[text, reason], …smaller], [[text, reason], …bigger])` if they are not plain numbers. The lint complains if one place holds the right option too often.
+
 ## Practicals
 
 Practicals are the course's performance-based questions: evidence on one side, something to decide, fill in, arrange or configure on the other. They are made from a seed; "new numbers" gives the same skill in another problem, so vary the **problem**, not only the numbers: which fault, which device, which requirement. Someone who has done one should not be able to do the next one from memory.

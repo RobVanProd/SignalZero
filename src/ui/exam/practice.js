@@ -7,7 +7,7 @@ import { PLACE } from '../../brand/halden.js';
 import { objective, SYLLABUS } from '../../exam/syllabus.js';
 import { choose, Session, dueList, missedList, standing, RULES } from '../../game/exam.js';
 import { seedOf } from '../../exam/rng.js';
-import { question, complete, keyChoice } from './question.js';
+import { question, complete, keyChoice, number } from './question.js';
 import { rich } from './blocks.js';
 
 const SIZES = [10, 20, 40];
@@ -69,7 +69,7 @@ export function practice(x, { objective: obj = null, size = 20, news = false, st
         h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), name), h('span', {}, c.turn > 1 ? 'Once more' : `${s.i + 1} of ${s.queue.length}`)),
         question(item, view, { answer: result ? result.value : answer, change, result, ctx: { ...x.ctx, quiet: !result } }),
         result ? h('div', { class: `x-res ${miss ? 'no' : 'ok'}`, role: 'status' }, h('b', {}, miss ? 'Not yet.' : 'Right.'), ' ', rich(item.why, x.ctx),
-          sec ? h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => x.show('manual', { objective: sec.obj, section: sec.id }) }, `Read it up: ${sec.obj} ${sec.title}`)) : null) : null,
+          sec ? h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => x.show('manual', { objective: sec.obj, section: sec.id }) }, `Read it up: ${sec.obj} ${sec.title}`)) : null, number(x.bank.numberOf(c.id, c.seed))) : null,
         h('div', { class: 'bn-actions' },
           result ? [h('button', { class: 'btn primary x-next', type: 'button', onclick: () => go(true) }, s.left > 1 || miss ? 'Next' : 'Finish', icon('go')), miss ? null : h('button', { class: 'btn ghost x-guess', type: 'button', title: 'Counts as not known, and comes back', onclick: () => go(false) }, 'I guessed')]
             : item.kind === 'one' ? h('p', { class: 'x-how' }, x.host.touch ? 'Tap an answer.' : 'Click an answer, or press its letter.') : h('button', { class: 'btn primary x-submit', type: 'button', disabled: !complete(item, answer), onclick: submit }, 'Answer'))));

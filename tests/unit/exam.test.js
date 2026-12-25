@@ -70,6 +70,10 @@ test('options are shuffled, numbers stand in order, steps are never handed over 
   assert.deepEqual(present(nums, rngOf(3)).order.map(i => nums.options[i].t), ['30', '62', '64', '126']);
   const big = normalize({ id: 'big', on: ['routing'], lv: 1, q: '?', a: '400,000 hours', x: [['50,000 hours', '.'], ['1,000,000 hours', '.'], ['900 hours', '.']], why: '.' }, '2.1');
   assert.deepEqual(present(big, rngOf(3)).order.map(i => big.options[i].t), ['900 hours', '50,000 hours', '400,000 hours', '1,000,000 hours']);
+  for (const row of [['/8', '/16', '/20', '/24'], ['10.0.9.0', '10.0.20.0', '10.0.100.0', '192.168.1.0'], ['10.5.0.0/16', '10.5.8.0/21', '10.5.8.0/22', '10.5.12.0/22']]) {
+    const nets = normalize({ id: 'n', on: ['dns'], q: '?', a: row[2], x: [row[3], row[0], row[1]].map(t => [t, '.']), why: '.' }, '1.4');
+    assert.deepEqual(present(nets, rngOf(3)).order.map(i => nets.options[i].t), row);
+  }
   const order = normalize({ id: 'c', on: ['dns'], q: '?', order: ['1', '2', '3'], why: '.' }, '1.4');
   for (let s = 0; s < 200; s++) assert.equal(mark(order, present(order, rngOf(s)).steps).right, false);
 });

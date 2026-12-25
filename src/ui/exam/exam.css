@@ -250,6 +250,9 @@ td.x-cov{padding:3px 8px 3px 0!important}
 .x-res>b{font-size:16.5px}
 .x-res p{margin:6px 0 0}
 .x-res .linkish{font-size:14.5px}
+.x-no{display:block;margin-top:8px;font:400 12px/1.4 var(--mono);color:var(--muted)}
+.x-legal+.x-legal{margin-top:8px}
+.x-legal a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .x-card .bn-actions{margin-bottom:0}
 
 /* setting up a round, reports, word list */

@@ -5,9 +5,6 @@ const two = n => String(n).padStart(2, '0');
 const at = m => `${two(Math.floor(m / 60) % 24)}:${two(m % 60)}`;
 const COMPANY = ['harbor', 'library', 'museum', 'tram', 'waterworks', 'archive', 'market', 'theater'];
 
-/** Three wrong values around the right one. How many of them are smaller changes, so its place in the row tells nothing. */
-const around = (rng, low, high) => { const n = rng.int(Math.max(0, 3 - high.length), Math.min(3, low.length)); return [...rng.some(low, n), ...rng.some(high, 3 - n)]; };
-
 /** What a record type does. Every reason next to a wrong type is made from this. */
 const TYPE = {
   A: 'It gives a name its IPv4 address.', AAAA: 'It gives a name its IPv6 address.', CNAME: 'It says that a name is only another name for a second one.', MX: 'It says which machine receives the mail of a domain.',
@@ -61,13 +58,13 @@ function recordDrill(rng, key) {
 function leaseDrill(rng, key) {
   const L = rng.pick([4, 6, 8]) * 60, t0 = 5 * rng.int(72, L === 480 ? 95 : 132), who = rng.pick(['DISPATCH-01', 'NURSE-STATION', 'STAFF-LAPTOP', 'A PC in the library', 'A laptop in the tram depot']); // early enough that no time falls on the next day
   const got = `${who} gets its address at ${at(t0)}. The lease time is ${L / 60} hours.`;
-  if (key === 'half') return { q: `${got} When does it ask for the first time whether it may keep the address?`, a: at(t0 + L / 2), x: around(rng, [[at(t0 + L / 4), 'After a quarter of the time nothing happens yet.'], [at(t0 + L / 3), 'After a third of the time nothing happens yet.']],
+  if (key === 'half') return { q: `${got} When does it ask for the first time whether it may keep the address?`, a: at(t0 + L / 2), x: rng.around([[at(t0 + L / 4), 'After a quarter of the time nothing happens yet.'], [at(t0 + L / 3), 'After a third of the time nothing happens yet.']],
     [[at(t0 + (L * 3) / 4), 'Three quarters are over by then. The first question came earlier.'], [at(t0 + (L * 7) / 8), 'At seven eighths it asks every server. That happens only if its own server has not answered before.'], [at(t0 + L), 'Then the lease is over. A PC that asks this late would lose its address for a moment.']]), why: `It asks at half of the lease time: ${L / 120} hours after ${at(t0)}. So there is plenty of time left if the server does not answer.` };
   const late = rng.chance(0.5), fail = t0 + (late ? L / 2 + 5 * rng.int(6, L / 10 - 6) : 5 * rng.int(6, L / 10 - 6));
   const end = late ? t0 + L / 2 + L : t0 + L;
   const gone = [at(fail), 'The address is lent for a fixed time. Until then nobody needs the server.'], any = 'By then seven eighths of the lease are over and the PC asks every server. It keeps the address until the end.';
-  const x = late ? around(rng, [[at(t0 + L), `That was the end of the first lease. At ${at(t0 + L / 2)} the PC renewed it, and the time began again.`], gone, [at(t0 + (L * 11) / 8), any]], [[at(fail + L), 'The time runs from the last renewal, not from the failure.'], [at(t0 + 2 * L), `The renewal at ${at(t0 + L / 2)} started the time again. It did not add a second lease to the end of the first.`]])
-    : around(rng, [[at(t0 + L / 2), 'At half time the PC asks for the first time. Nobody answers, but the address stays valid.'], gone, [at(t0 + (L * 7) / 8), any]], [[at(fail + L), 'The time runs from the moment the address was given, not from the failure.'], [at(t0 + (L * 3) / 2), `That would be right after a renewal at ${at(t0 + L / 2)}. By then the server was down.`]]);
+  const x = late ? rng.around([[at(t0 + L), `That was the end of the first lease. At ${at(t0 + L / 2)} the PC renewed it, and the time began again.`], gone, [at(t0 + (L * 11) / 8), any]], [[at(fail + L), 'The time runs from the last renewal, not from the failure.'], [at(t0 + 2 * L), `The renewal at ${at(t0 + L / 2)} started the time again. It did not add a second lease to the end of the first.`]])
+    : rng.around([[at(t0 + L / 2), 'At half time the PC asks for the first time. Nobody answers, but the address stays valid.'], gone, [at(t0 + (L * 7) / 8), any]], [[at(fail + L), 'The time runs from the moment the address was given, not from the failure.'], [at(t0 + (L * 3) / 2), `That would be right after a renewal at ${at(t0 + L / 2)}. By then the server was down.`]]);
   return { q: `${got} At ${at(fail)} the DHCP server fails and stays down. Until when can the PC keep its address?`, a: at(end), x, why: late ? `The last renewal was at half time, at ${at(t0 + L / 2)}. From then on the full ${L / 60} hours count.` : `The failure came before the first renewal. The lease from ${at(t0)} runs for ${L / 60} hours.` };
 }
 
@@ -75,7 +72,7 @@ function poolDrill(rng) {
   const net = `10.${rng.int(1, 60)}.${rng.int(1, 90)}`, lo = 10 * rng.int(3, 10), size = 10 * rng.int(8, 14), hi = lo + size - 1, ex = 5 * rng.int(2, 5), one = lo + ex + rng.int(8, size - ex - 8);
   const right = size - ex - 1;
   return { q: `A scope hands out ${net}.${lo} to ${net}.${hi}. Excluded are ${net}.${lo} to ${net}.${lo + ex - 1}, and ${net}.${one}. How many devices can have an address from it at the same time?`, a: String(right),
-    x: around(rng, [[String(right - 1), `From .${lo} to .${hi} there are ${size} addresses, not ${size - 1}: the first and the last both count.`], [String(right - 2), 'The network address and the broadcast address are not in this range. Nothing is taken off for them.']],
+    x: rng.around([[String(right - 1), `From .${lo} to .${hi} there are ${size} addresses, not ${size - 1}: the first and the last both count.`], [String(right - 2), 'The network address and the broadcast address are not in this range. Nothing is taken off for them.']],
       [[String(size), 'That is the whole range. The excluded addresses are never handed out.'], [String(right + 1), `The single address ${net}.${one} is excluded too.`], [String(size - 1), `The ${ex} addresses at the start of the range are excluded too.`]]),
     why: `${size} addresses in the range, minus ${ex} and minus 1.` };
 }
@@ -103,7 +100,7 @@ function stratumDrill(rng) {
   const src = rng.pick(['a GPS receiver', 'an atomic clock']), chain = rng.some(['CORE-SRV', 'the server in the city hall', 'the server of the tram depot', 'the time server of the hospital', 'EDGE-RTR'], rng.int(2, 4));
   const n = 1 + chain.length;
   const text = [`A time server is connected to ${src}.`, ...chain.map((c, i) => `${c[0].toUpperCase()}${c.slice(1)} gets the time from ${i ? chain[i - 1] : 'this time server'}.`)].join(' ');
-  return { q: `${text} Which stratum does ${chain[chain.length - 1]} have?`, a: String(n), x: around(rng, [[String(n - 1), 'The time server itself is stratum 1. The clock it is connected to is stratum 0.'], ['1', 'Only the time server that is connected to the clock has stratum 1.']], [[String(n + 1), 'One step too many. The time server at the clock is stratum 1, not 2.'], ['16', 'That means: not synchronized.']]), why: `The time server is stratum 1. ${chain.length} further steps make ${n}.` };
+  return { q: `${text} Which stratum does ${chain[chain.length - 1]} have?`, a: String(n), x: rng.around([[String(n - 1), 'The time server itself is stratum 1. The clock it is connected to is stratum 0.'], ['1', 'Only the time server that is connected to the clock has stratum 1.']], [[String(n + 1), 'One step too many. The time server at the clock is stratum 1, not 2.'], ['16', 'That means: not synchronized.']]), why: `The time server is stratum 1. ${chain.length} further steps make ${n}.` };
 }
 
 // ------------------------------------------------------------------ evidence printed by the simulator

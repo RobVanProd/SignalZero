@@ -9,7 +9,7 @@ import { PAPERS, RULES, buildPaper, markPaper, recordPaper, recordJob, isNew, pa
 import { mark, answered, present } from '../../exam/items.js';
 import { rngOf } from '../../exam/rng.js';
 import { Attempt } from '../../exam/practical.js';
-import { question, keyChoice } from './question.js';
+import { question, keyChoice, number } from './question.js';
 import { PracticalPane } from './practical.js';
 import { rich } from './blocks.js';
 
@@ -158,10 +158,10 @@ function report(x) {
     d.addEventListener('toggle', () => {
       if (!d.open || d.childElementCount > 1) return;
       const { q, i } = w;
-      if (q.job) { const at = new Attempt(x.bank.practical(q.job), q.seed, L.answers[i] || {}); const pane = new PracticalPane(x, at, {}); pane.mark(); pane.draw(); pane.dispose(); d.append(pane.el); return; }
+      if (q.job) { const at = new Attempt(x.bank.practical(q.job), q.seed, L.answers[i] || {}); const pane = new PracticalPane(x, at, {}); pane.mark(); pane.draw(); pane.dispose(); d.append(pane.el, number(`${q.job} ${q.seed}`)); return; }
       const item = x.bank.item(q.id, q.seed);
       const sec = x.bank.sectionFor(item);
-      d.append(h('div', {}, question(item, present(item, rngOf('view', q.seed)), { answer: L.answers[i], result: mark(item, L.answers[i]), change() {}, ctx: x.ctx }), h('div', { class: 'x-res no' }, rich(item.why, x.ctx), sec ? h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => x.show('manual', { objective: sec.obj, section: sec.id }) }, `Read it up: ${sec.obj} ${sec.title}`)) : null)));
+      d.append(h('div', {}, question(item, present(item, rngOf('view', q.seed)), { answer: L.answers[i], result: mark(item, L.answers[i]), change() {}, ctx: x.ctx }), h('div', { class: 'x-res no' }, rich(item.why, x.ctx), sec ? h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => x.show('manual', { objective: sec.obj, section: sec.id }) }, `Read it up: ${sec.obj} ${sec.title}`)) : null, number(x.bank.numberOf(q.id, q.seed)))));
     });
     return d;
   });

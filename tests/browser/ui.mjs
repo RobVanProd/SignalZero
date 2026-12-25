@@ -540,7 +540,7 @@ const GROUPS = {
       for (let i = 0; i < 3; i++) {
         await p.waitForSelector('.ex .x-card');
         await p.keyboard.press('b'); // an answer by its letter; the focus moves on to "Next"
-        await p.waitForSelector('.ex .x-res');
+        assert.equal(await p.textContent('.ex .x-res .x-no'), `No. ${await p.evaluate(() => window.__SZ__.exam().view.session.cur.id)}`, 'the number to quote in an error report');
         await p.keyboard.press('Enter');
       }
       const before = Object.keys((await st()).items).length;

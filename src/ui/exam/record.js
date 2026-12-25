@@ -6,6 +6,7 @@ import { SYLLABUS, DOMAINS, EXAM, objective, POINTS } from '../../exam/syllabus.
 import { cityBlocks } from '../../exam/skyline.js';
 import { standing, readiness, nextStep, dueList, missedList, COURSE, RULES, paperPasses, PAPERS } from '../../game/exam.js';
 
+const ISSUES = 'https://github.com/RobVanProd/SignalZero/issues';
 const pct = x => `${Math.round(x * 100)}%`;
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 export const when = (t, now) => { const d = Math.round((t - now) / 60000); return d < 60 ? `in ${Math.max(1, d)} minutes` : d < 36 * 60 ? `in ${Math.round(d / 60)} hours` : `in ${Math.round(d / 1440)} days`; };
@@ -96,5 +97,6 @@ export function record(x) {
       h('section', { class: 'stub sheet holes x-next' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), `Next · ${kind}`), due ? h('span', {}, `${due} waiting`) : null), h('h2', {}, title), h('p', {}, text), h('button', { class: 'btn primary', type: 'button', onclick: go }, label, icon('go'))),
       bar(x), papers(x)),
     h('h3', { class: 'x-h' }, 'The course, in the order that makes sense'), course,
-    h('p', { class: 'x-legal' }, `Unofficial. Not affiliated with or endorsed by CompTIA. The structure follows the published ${EXAM.code} objectives (${EXAM.source.toLowerCase()}, checked ${EXAM.checked}); every text, question and practical is our own, and none of them comes from the real exam.`));
+    h('p', { class: 'x-legal' }, `Unofficial. Not affiliated with or endorsed by CompTIA. The structure follows the published ${EXAM.code} objectives (${EXAM.source.toLowerCase()}, checked ${EXAM.checked}); every text, question and practical is our own, and none of them comes from the real exam.`),
+    h('p', { class: 'x-legal' }, 'Found a mistake? A question shows its number once it is answered. Send us the number and what is wrong: ', h('a', { href: ISSUES, target: '_blank', rel: 'noopener' }, ISSUES.replace('https://', '')), '.'));
 }

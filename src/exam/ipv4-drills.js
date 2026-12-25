@@ -61,7 +61,11 @@ function hosts(rng) {
   const shown = rng.chance(0.5) ? `the prefix /${len}` : `the subnet mask ${fmtMask(len)}`;
   return {
     q: `A network has ${shown}. How many devices can get an address in it?`, a: fmt(n),
-    x: [[fmt(all), 'Two of these cannot be given to a device: the network address and the broadcast address.'], [fmt(2 * all - 2), `That is a /${len - 1}, twice the size.`], len < 30 ? [fmt(all / 2 - 2), `That is a /${len + 1}, half the size.`] : [fmt(14), 'That is a /28.']],
+    x: rng.near(n, [
+      [all, 'Two of these cannot be given to a device: the network address and the broadcast address.'], [all - 1, 'Two addresses cannot be given to a device, not one: the network address and the broadcast address.'],
+      [all - 3, 'Only two addresses are taken off. The gateway needs one as well, but it is a device like the others.'],
+      ...[[-1, 'twice the size'], [1, 'half the size'], [2, 'a quarter of the size'], [-2, 'four times the size']].filter(([d]) => len + d <= 30).map(([d, size]) => [2 ** (32 - len - d) - 2, `That is a /${len + d}, ${size}.`]),
+    ], fmt),
     why: `/${len} leaves ${32 - len} bits for hosts: 2 to the power of ${32 - len} is ${fmt(all)}, minus network and broadcast address.`,
   };
 }
@@ -74,7 +78,11 @@ function fit(rng) {
   const what = rng.pick(['cameras', 'phones', 'sensors', 'laptops', 'card readers']);
   return {
     q: `${fmt(need - 1)} ${what} and their gateway need a network of their own. Which is the smallest one that is large enough?`, a: `/${len}`,
-    x: [[`/${len + 1}`, `It has room for ${fmt(room(len + 1))}, and ${fmt(need)} are needed: the gateway counts too.`], [`/${len - 1}`, `It is large enough, but half of its ${fmt(room(len - 1))} addresses would do.`], [`/${len + 2}`, len + 2 > 30 ? 'That leaves two addresses, enough only for a line between two routers.' : `It has room for only ${fmt(room(len + 2))}.`]],
+    x: rng.near(len, [
+      [len + 1, `It has room for ${fmt(room(len + 1))}, and ${fmt(need)} are needed: the gateway counts too.`], [len - 1, `It is large enough, but half of its ${fmt(room(len - 1))} addresses would do.`],
+      [len - 2, `It is large enough, but a quarter of its ${fmt(room(len - 2))} addresses would do.`],
+      ...[len + 2, len + 3].filter(l => l < 32).map(l => [l, l > 30 ? 'That leaves two addresses, enough only for a line between two routers.' : `It has room for only ${fmt(room(l))}.`]),
+    ], l => `/${l}`),
     why: `${fmt(need)} addresses are needed. /${len + 1} offers ${fmt(room(len + 1))}, /${len} offers ${fmt(room(len))}.`,
   };
 }
@@ -111,7 +119,10 @@ function cut(rng) {
   if (rng.chance(0.5)) {
     return {
       q: `${fmtIp(base)}/${from} is cut into equal networks with the prefix /${to}. How many are there?`, a: fmt(n),
-      x: [[fmt(n * 2), `That would take /${to + 1}.`], [fmt(n === 2 ? 1 : n / 2), n === 2 ? 'Then nothing would have been cut.' : `That would be the result of /${to - 1}.`], [fmt(2 ** (32 - to)), `That is the number of addresses in one /${to}.`]].filter(([v], i, l) => v !== fmt(n) && l.findIndex(y => y[0] === v) === i).concat([[fmt(n * 4), `That would take /${to + 2}.`]]).slice(0, 3),
+      x: rng.near(n, [
+        [n * 2, `That would take /${to + 1}.`], [n / 2, n === 2 ? 'Then nothing would have been cut.' : `That would be the result of /${to - 1}.`], [2 ** (32 - to), `That is the number of addresses in one /${to}.`], [n * 4, `That would take /${to + 2}.`],
+        [bits, `The prefix grows by ${bits} bits. Each of them doubles the number.`], [n - 2, 'Nothing is taken off here. Only the hosts of a network are two fewer than its addresses.'],
+      ], fmt),
       why: `The prefix grows by ${bits} ${bits === 1 ? 'bit' : 'bits'}, and every bit doubles the number: ${bits > 1 ? `${Array.from({ length: bits }, () => 2).join(' x ')} = ` : ''}${n}.`,
     };
   }
@@ -120,7 +131,10 @@ function cut(rng) {
   const nth = ['', 'first', 'second', 'third', 'fourth', 'fifth'];
   return {
     q: `${fmtIp(base)}/${from} is cut into /${to} networks. Which one is the ${nth[k]}?`, a: at(k),
-    x: [[at(k + 1), `Counting starts with ${at(1)}, so this is one further.`], [at(k + (k === 2 ? 2 : -1)), k === 2 ? 'That is two further.' : 'That is the one before.'], [`${fmtIp(base + (k - 1) * step * 2)}/${to}`, `The step is ${fmt(step)} addresses here, not ${fmt(step * 2)}.`]].filter(([v], i, l) => v !== at(k) && l.findIndex(y => y[0] === v) === i).concat([k + 3, k + 4].map(j => [at(j), j > n ? `It lies outside ${fmtIp(base)}/${from}.` : 'Too far along the row.'])).slice(0, 3),
+    x: rng.near(k, [
+      [k - 1, k === 2 ? 'That is the first. It begins where the old network begins.' : 'That is the one before.'], [k + 1, `Counting starts with ${at(1)}, so this is one further.`], ...(k > 2 ? [[1, 'That is the first. It begins where the old network begins.']] : []),
+      [2 * k - 1, `The step is ${fmt(step)} addresses here, not ${fmt(step * 2)}.`], [k + 2, k + 2 > n ? `It lies outside ${fmtIp(base)}/${from}.` : 'That is two further.'], [k + 3, k + 3 > n ? `It lies outside ${fmtIp(base)}/${from}.` : 'Too far along the row.'],
+    ], at),
     why: `Each /${to} has ${fmt(step)} addresses. ${n === 2 ? `The two are ${at(1)} and ${at(2)}` : `The row starts ${[1, 2, 3].map(at).join(', ')}`}.`,
   };
 }
@@ -131,11 +145,16 @@ function summary(rng) {
   const base = rng.pick([`10.${rng.int(1, 250)}`, `172.${rng.int(16, 31)}`, '192.168']);
   const list = Array.from({ length: n }, (_, i) => `${base}.${third + i}.0/24`);
   const len = 24 - bits;
-  const wide = networkOf(parseIp(`${base}.${third}.0`), len - 1);
+  const wide = networkOf(parseIp(`${base}.${third}.0`), len - 1), words = { 2: 'two', 4: 'four', 8: 'eight' };
   return {
     q: `${n === 2 ? 'Two' : n === 4 ? 'Four' : 'Eight'} networks lie side by side: ${n === 8 ? `${list[0]}, ${list[1]} and so on up to ${list[7]}` : list.join(', ')}. Which single route covers all of them and nothing else?`,
     a: `${base}.${third}.0/${len}`,
-    x: [[`${base}.${third}.0/${len + 1}`, n === 2 ? 'That is only the first of the two.' : `It ends after ${base}.${third + n / 2 - 1}.255.`], [`${fmtIp(wide)}/${len - 1}`, `It covers twice as many networks, also ones that are not yours.`], [`${base}.0.0/16`, 'It covers all 256 networks that begin like this.']],
+    x: rng.around([
+      [`${base}.0.0/16`, 'It covers all 256 networks that begin like this.'], [`${fmtIp(wide)}/${len - 1}`, 'It covers twice as many networks, also ones that are not yours.'], [`${base}.${third - n}.0/${len}`, `It has the right size, but it covers the ${words[n]} networks before these.`],
+    ], [
+      [`${base}.${third + n}.0/${len}`, `It has the right size, but it covers the ${words[n]} networks after these.`], [`${base}.${third}.0/24`, `That is only the first of the ${words[n]}.`],
+      [`${base}.${third + n / 2}.0/${len + 1}`, n === 2 ? 'That is only the second of the two.' : `It begins too late: ${list[0]} is missing.`], ...(n > 2 ? [[`${base}.${third}.0/${len + 1}`, `It ends after ${base}.${third + n / 2 - 1}.255.`]] : []),
+    ]),
     why: `${n} networks are ${bits} ${bits === 1 ? 'bit' : 'bits'}, so the prefix gets shorter by ${bits}: /24 becomes /${len}. It works because ${third} is a multiple of ${n}.`,
   };
 }
