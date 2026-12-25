@@ -175,8 +175,11 @@ export function jobState(st, id) {
 }
 
 // ------------------------------------------------------------------ choosing questions
-/** Missed questions waiting to be asked again. */
-export const missedList = (st, bank, now) => bank.practice().filter(id => { const r = st.items[id]; return r && r.box === 0 && r.due <= now; });
+/** Missed questions waiting to be asked again. A drill missed on a paper waits until somebody has opened its page. */
+export function missedList(st, bank, now) {
+  const open = opened(st);
+  return bank.practice().filter(id => { const r = st.items[id]; return r && r.box === 0 && r.due <= now && open.has(bank.objectiveOf(id)); });
+}
 
 /**
  * One question for every point whose day has come, the most overdue (in proportion to its wait) first. A question never

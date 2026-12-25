@@ -72,6 +72,16 @@ test('someone who forgets everything overnight is not called ready, and the plan
   assert.ok(r.held < POINTS.size / 2, `${r.held} points held`);
 });
 
+test('whoever sits a paper before anything else is led to the first page, and reaches the bar as well', () => {
+  const l = new Learner(bank, { kind: 'steady', seed: 3 });
+  const paper = X.buildPaper(l.st, bank, { kind: 'full', seed: 1, now: l.start }), wrong = paper.list.map(() => 0);
+  X.recordPaper(l.st, bank, paper, wrong, X.markPaper(paper, wrong), { now: l.start, secs: 5400, finished: true });
+  assert.deepEqual(X.nextStep(l.st, bank, { now: l.start + DAY }), { do: 'read', objective: X.ORDER[0] });
+  l.start += DAY;
+  const r = l.run({ days: 150 });
+  assert.ok(r.days && r.days < 100, `the bar after ${r.days} days`);
+});
+
 test('when there is nothing to do, the course says when to come back', () => {
   const l = new Learner(bank, { kind: 'steady', seed: 2 });
   let rests = 0;

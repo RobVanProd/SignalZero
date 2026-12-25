@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SYLLABUS, DOMAINS, POINTS, EXAM } from '../../src/exam/syllabus.js';
 import { Bank } from '../../src/exam/bank.js';
+import { bank as course } from '../../src/exam/index.js';
 import { normalize, present, mark, solution, answered } from '../../src/exam/items.js';
 import { Attempt, fieldsOf, accepts } from '../../src/exam/practical.js';
 import { rngOf } from '../../src/exam/rng.js';
@@ -175,10 +176,15 @@ test('a missed question that was put right waits until the next day; one that wa
 });
 
 test('what a paper asked about pages nobody has opened does not turn into reviews', () => {
-  const bank = madeUp(), st = X.emptyExam(T0);
-  const paper = X.buildPaper(st, bank, { kind: 'full', seed: 1, now: T0 });
-  X.recordPaper(st, bank, paper, paper.list.map(() => 0), X.markPaper(paper, paper.list.map(() => 0)), { now: T0, secs: 1, finished: true });
-  assert.deepEqual([X.dueList(st, bank, T0 + 2 * DAY), X.missedList(st, bank, T0 + 2 * DAY), X.nextStep(st, bank, { now: T0 + 2 * DAY })], [[], [], { do: 'read', objective: X.ORDER[0] }]);
+  const sat = bank => {
+    const st = X.emptyExam(T0), paper = X.buildPaper(st, bank, { kind: 'full', seed: 1, now: T0 });
+    X.recordPaper(st, bank, paper, paper.list.map(() => 0), X.markPaper(paper, paper.list.map(() => 0)), { now: T0, secs: 1, finished: true });
+    assert.deepEqual([X.dueList(st, bank, T0 + 2 * DAY), X.missedList(st, bank, T0 + 2 * DAY), X.nextStep(st, bank, { now: T0 + 2 * DAY })], [[], [], { do: 'read', objective: X.ORDER[0] }]);
+    return { st, paper };
+  };
+  // the real bank as well: its papers hold drills, which practice asks too
+  assert.ok(sat(course).paper.list.some(x => course.isGenerated(x.id)));
+  const bank = madeUp(), { st, paper } = sat(bank);
   st.read['1.4'] = T0;
   const missed = paper.list.filter(x => x.obj === '1.4').flatMap(x => bank.pointsOf(x.id));
   assert.deepEqual(X.dueList(st, bank, T0 + 2 * DAY).flatMap(id => bank.pointsOf(id)).sort(), [...new Set(missed)].sort(), 'once the page is open they do');
