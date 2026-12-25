@@ -104,7 +104,7 @@ export function execute(eng, sess, line) {
 
 function isUnknown(r) {
   const first = (r.lines || []).map(l => (typeof l === 'string' ? l : l.text)).join('\n');
-  return /not recognized as an internal|command not found|Invalid input detected|Unrecognized command/.test(first);
+  return /not recognized as an internal|command not found|Invalid input detected|Unrecognized command|^% (Incomplete|Ambiguous|Unrecognized) command|^% Unknown command|^Unknown command verb|unrecognized or incomplete command line/m.test(first);
 }
 
 export function complete(eng, sess, line) {

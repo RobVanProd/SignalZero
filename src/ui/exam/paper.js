@@ -2,7 +2,8 @@
 // interrupted (closed tab, reload) goes on where it stopped, and the report says so.
 import { h, clear, ask, fmtDuration } from '../dom.js';
 import { icon } from '../icons.js';
-import { paperMark, stamp } from '../forms.js';
+import { paperMark, stamp, formName } from '../forms.js';
+import { PLACE } from '../../brand/halden.js';
 import { DOMAINS, EXAM } from '../../exam/syllabus.js';
 import { PAPERS, RULES, buildPaper, markPaper, recordPaper, recordJob, wasSeen, paperPasses } from '../../game/exam.js';
 import { mark, answered, present } from '../../exam/items.js';
@@ -26,9 +27,11 @@ function intro(x) {
   const about = h('p', {});
   const say = () => { const p = PAPERS[kind]; about.replaceChildren(h('b', {}, `${p.questions} questions in ${p.minutes} minutes`), `, ${p.practicals} of them practical. ${kind === 'full' ? 'This is the size of the real exam, and the only one that counts for the bar.' : 'Good for getting used to the clock. It does not count for the bar.'}`); };
   say();
+  const lost = x.st.lost;
+  delete x.st.lost;
   const begin = () => { x.st.running = { paper: buildPaper(x.st, x.bank, { kind, seed: x.now() % 1e9 }), answers: {}, flags: [], times: {}, used: 0, breaks: 0, i: 0 }; x.log('exam-paper-start', { kind }); x.save(); x.show('paper', { run: true }); };
-  return h('div', { class: 'x-setup' }, h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), 'Halden Municipal Networks'), h('span', {}, 'Form HMN-25 · Examination paper')), h('h2', {}, run ? 'A paper is waiting' : 'Mock exam')),
-    h('div', { class: 'bd' }, run ? h('p', {}, `${PAPERS[run.paper.kind].name}, question ${run.i + 1} of ${run.paper.list.length}, ${clock(run.paper.minutes * 60 - run.used)} left on the clock.`) : [
+  return h('div', { class: 'x-setup' }, h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), PLACE.org), h('span', {}, formName('paper'))), h('h2', {}, run ? 'A paper is waiting' : 'Mock exam')),
+    h('div', { class: 'bd' }, lost ? h('p', {}, h('b', {}, 'The paper you had begun cannot go on.'), ' Some of its questions have changed since in an update of the game. It was not marked.') : null, run ? h('p', {}, `${PAPERS[run.paper.kind].name}, question ${run.i + 1} of ${run.paper.list.length}, ${clock(run.paper.minutes * 60 - run.used)} left on the clock.`) : [
       h('div', { class: 'form' }, h('div', { class: 'lab' }, 'Length'), seg), about,
       h('h4', {}, 'As on the day'), h('ul', { class: 'clean' }, h('li', {}, 'Practical questions come first. Stuck on one? Flag it, move on, come back: they take the most time.'), h('li', {}, 'You can go back and change answers until you hand in. An empty answer is always wrong, so guess rather than leave a gap.'), h('li', {}, 'No marks, no reasons and no manual until the end.')),
       h('p', {}, `The real exam has at most ${EXAM.questions} questions in ${EXAM.minutes} minutes and is passed with ${EXAM.pass} on a scale from ${EXAM.scale[0]} to ${EXAM.scale[1]}. How answers turn into that number is not published, so this paper reports plain percent, and our bar of ${pct(RULES.paper.overall)} is deliberately high.`),
@@ -48,7 +51,16 @@ function sit(x) {
   const flag = h('button', { class: 'btn small', type: 'button', onclick: () => { R.flags = R.flags.includes(R.i) ? R.flags.filter(k => k !== R.i) : [...R.flags, R.i]; status(); x.save(); } });
   const back = h('button', { class: 'btn', type: 'button', onclick: () => go(R.i - 1) }, 'Back');
   const fwd = h('button', { class: 'btn primary', type: 'button', onclick: () => (R.i + 1 < list.length ? go(R.i + 1) : hand()) });
-  let pane = null, t0 = x.now(), over = false;
+  let pane = null, last = x.now(), over = false;
+  // The clock measures; it does not count ticks, because a browser slows the timers of a hidden tab. A gap of more than
+  // 90 seconds means that the computer slept: that is a break, and the report says so.
+  const lap = () => {
+    const now = x.now(), s = (now - last) / 1000;
+    last = now;
+    if (s > 90) { R.breaks++; return; }
+    R.used += s;
+    R.times[R.i] = (R.times[R.i] || 0) + s;
+  };
 
   const isDone = i => { const q = list[i]; if (q.job) return !!R.answers[i] && Object.entries(R.answers[i]).some(([, v]) => v && v.length); return answered(x.bank.item(q.id, q.seed), R.answers[i]); };
   const status = () => {
@@ -78,15 +90,18 @@ function sit(x) {
     if (!keep) { main.scrollTop = 0; (main.querySelector('.x-card') || main).focus?.({ preventScroll: true }); }
     status();
   };
-  const spend = () => { const s = Math.round((x.now() - t0) / 1000); R.times[R.i] = (R.times[R.i] || 0) + s; t0 = x.now(); };
-  const go = i => { if (i < 0 || i >= list.length) return; spend(); pane?.dispose(); pane = null; R.i = i; draw(); x.save(); };
+  const go = i => { if (i < 0 || i >= list.length) return; lap(); pane?.dispose(); pane = null; R.i = i; draw(); x.save(); };
   const hand = async () => {
     const open = list.filter((_, i) => !isDone(i)).length;
     if (!await ask({ title: 'Hand in the paper?', text: open ? `${open} ${open === 1 ? 'question has' : 'questions have'} no answer yet, and an empty answer is wrong.` : R.flags.length ? `Everything is answered. ${R.flags.length} still flagged.` : 'Everything is answered.', ok: 'Hand in', cancel: 'Back to the paper' })) return;
     finish(true);
   };
+  let closed = false;
   const finish = by => {
-    spend();
+    if (closed) return; // the clock can run out while "Hand in the paper?" is open
+    closed = true;
+    for (const o of document.querySelectorAll('#ui > .ask-ov')) o.remove();
+    lap();
     clearInterval(tick);
     const results = list.map((q, i) => (q.job ? new Attempt(x.bank.practical(q.job), q.seed, R.answers[i] || {}).mark().score : mark(x.bank.item(q.id, q.seed), R.answers[i]).right ? 1 : 0));
     const res = markPaper(R.paper, results);
@@ -100,12 +115,13 @@ function sit(x) {
     x.save();
     x.show('paper', { report: true });
   };
+  let saved = 0;
   const tick = setInterval(() => {
-    R.used++;
+    lap();
     const left = minutes * 60 - R.used;
     time.textContent = clock(Math.max(0, left));
     time.classList.toggle('low', left <= 300);
-    if (R.used % 5 === 0) x.save();
+    if (R.used - saved >= 5) { saved = R.used; x.save(); }
     if (left <= 0 && !over) { over = true; ask({ title: 'Time is up', text: 'On the day the paper would close now, so it is handed in as it is.', ok: 'See the report', cancel: null }).then(() => finish(false)); }
   }, 1000);
   time.textContent = clock(minutes * 60 - R.used);
@@ -123,7 +139,7 @@ function sit(x) {
     draw(true);
     return true;
   };
-  return { el, title: 'Mock exam', keys, wide: true, shown: () => draw(), leave: () => { clearInterval(tick); pane?.dispose(); if (x.st.running) { spend(); x.save(); } }, running: true, finish };
+  return { el, title: 'Mock exam', keys, wide: true, shown: () => draw(), leave: () => { clearInterval(tick); pane?.dispose(); if (x.st.running) { lap(); x.save(); } }, running: true, finish };
 }
 
 function report(x) {
@@ -150,7 +166,7 @@ function report(x) {
     return d;
   });
   return h('div', { class: 'x-setup wide' }, h('section', { class: 'card sheet holes' },
-    h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, 1), 'Halden Municipal Networks'), h('span', {}, 'Form HMN-26 · Examination report')), stamp(pct(res.score), P.name.toUpperCase(), !pass && res.score < RULES.paper.overall), h('div', { class: 'eyebrow' }, new Date(L.t).toLocaleString()), h('h2', {}, pass ? 'At the bar' : res.score >= RULES.paper.overall ? 'A strong paper' : 'Not there yet')),
+    h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, 1), PLACE.org), h('span', {}, formName('result'))), stamp(pct(res.score), P.name.toUpperCase(), !pass && res.score < RULES.paper.overall), h('div', { class: 'eyebrow' }, new Date(L.t).toLocaleString()), h('h2', {}, pass ? 'At the bar' : res.score >= RULES.paper.overall ? 'A strong paper' : 'Not there yet')),
     h('div', { class: 'bd' },
       h('p', {}, h('b', {}, `${Math.round(res.score * res.n * 10) / 10} of ${res.n}`), ` in ${fmtDuration(L.used)}${L.breaks ? `, with ${L.breaks === 1 ? 'one interruption' : `${L.breaks} interruptions`}` : ''}${L.byHand ? '' : ', closed by the clock'}. ${answered0 ? `${answered0} left empty. ` : ''}`, pct(res.unseen), ' of the questions were new to you', res.unseenScore !== null ? `, and you got ${pct(res.unseenScore)} of those` : '', '.'),
       rec?.kind === 'full' ? null : h('p', { class: 'small' }, 'Only a full paper counts for the bar.'),

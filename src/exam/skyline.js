@@ -23,6 +23,21 @@ export function building(o, k) {
   return { w, svg: `<g class="xb${full ? ' full' : ''}" data-obj="${o.id}" tabindex="0" role="button" aria-label="${esc(state)}"><rect x="-3" y="${-h - 16}" width="${w + 6}" height="${h + 38}" class="hit"/><path d="${ROOFS[k % ROOFS.length](w)}" transform="translate(0 ${-h})" class="roof"/><rect x="0" y="${-h}" width="${w}" height="${h}" class="b"/>${win}<text x="${w / 2}" y="15">${o.id}</text></g>` };
 }
 
+/** The whole city in one line, small: for the title screen. Decoration with one sentence of its own. */
+export function cityLine(standing) {
+  let x = 1;
+  const parts = standing.map((o, k) => {
+    const c = across(o.total), floors = Math.ceil(o.total / c), w = c * 6 + 2, h = floors * 6 + 3;
+    const pts = [...o.points].sort((a, b) => RANK[a.state] - RANK[b.state]);
+    const lit = pts.map((p, i) => (p.state === 'new' ? '' : `<rect x="${2 + (i % c) * 6}" y="${-h + 2.4 + (floors - 1 - Math.floor(i / c)) * 6}" width="4" height="4" class="w ${p.state}"/>`)).join('');
+    const g = `<g transform="translate(${x} 0)"><rect y="${-h}" width="${w}" height="${h}" class="b"/>${k % 3 === 1 ? `<path d="M${w / 2} ${-h}v-7" class="roof"/>` : ''}${lit}</g>`;
+    x += w + 3;
+    return g;
+  });
+  const held = standing.reduce((a, o) => a + o.n.held, 0), all = standing.reduce((a, o) => a + o.total, 0);
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="xsky line" viewBox="0 -76 ${x} 78" role="img" aria-label="${held} of ${all} windows lit">${parts.join('')}<path d="M0 .75H${x}" class="g"/></svg>`;
+}
+
 /** The five blocks of the city, one drawing each, so they can stand side by side or below one another. */
 export function cityBlocks(standing, domains) {
   let k = 0;

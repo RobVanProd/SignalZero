@@ -203,3 +203,54 @@ test('facilitator start: a playtest can open the transfer case with a chosen fau
     assert.equal(run.st.facilitated, 'transfer');
   }
 });
+
+test('the last case is explained in the learner\'s own words before the answers are shown', () => {
+  const run = new LessonRun(L, { seed: 1, startAt: 'transfer' });
+  assert.equal(run.st.transferFault, 'no-return');
+  run.run('SRV', 'ip route add default via 10.20.31.1');
+  run.run('PC-A', 'ping -c 1 10.20.31.25');
+  assert.ok(run.finishTask());
+  assert.equal(run.afterResult(), 'explain');
+  run.answerExplain('the server had no route back');
+  assert.equal(run.phase, 'check');
+  assert.deepEqual(L.steps.filter(s => s.explain && s.check).map(s => s.id), ['transfer'], 'the only step that has both');
+});
+
+test('hints run out quietly, and what was shown is still there after a reload', () => {
+  const log = [];
+  const run = new LessonRun(L, { seed: 0, log: (type, data) => log.push({ type, ...data }) });
+  at(run, 'practice');
+  const all = run.step.hints.length;
+  for (let i = 0; i < all; i++) assert.ok(run.hint());
+  assert.equal(run.hint(), null);
+  assert.equal(log.filter(e => e.type === 'lesson-hint').length, all, 'only real hints are counted');
+  const again = new LessonRun(L, { resume: JSON.parse(JSON.stringify(run.save())) });
+  assert.equal(again.step.id, 'practice');
+  assert.equal(again.hintIdx, all);
+});
+
+test('"show me" is counted once and survives a reload, as does the time spent', () => {
+  const log = [];
+  const run = new LessonRun(L, { seed: 0, startAt: 'transfer', log: (type, data) => log.push({ type, ...data }) });
+  assert.equal(run.revealed, null);
+  assert.ok(run.showMe());
+  run.showMe();
+  assert.equal(log.filter(e => e.type === 'lesson-giveup').length, 1);
+  run.t0 -= 90000; // a minute and a half at the screen
+  const again = new LessonRun(L, { resume: JSON.parse(JSON.stringify(run.save())) });
+  assert.equal(again.revealed, run.revealed);
+  again.t0 -= 30000;
+  again.run('PC-A', 'ip route replace default via 10.20.30.126');
+  again.run('PC-A', 'ping -c 1 10.20.31.25');
+  assert.ok(again.finishTask());
+  assert.equal(again.st.stepTimes.transfer, 120);
+  assert.deepEqual(again.summary().gaveUp, ['transfer']);
+});
+
+test('the bench can still be used after the last step', () => {
+  const run = walk(0);
+  assert.ok(run.finished);
+  assert.match(run.run('PC-A', 'ip route').lines.join('\n'), /default via/);
+  assert.equal(run.hint(), null);
+  assert.equal(run.revealed, null);
+});

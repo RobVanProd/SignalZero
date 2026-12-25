@@ -311,3 +311,42 @@ test('generated IPv4 questions: 250 variants of each have exactly one right answ
     if (d.id === 'private') { const want = /is private/.test(q.q) ? 'Private' : 'Public'; assert.equal(kindOf(a), want, at); for (const w of wrong) assert.notEqual(kindOf(w), want, `${at} / ${w}`); }
   }
 });
+
+test('a stored record is usable whatever it looks like, and nothing valid is lost', () => {
+  const bank = madeUp();
+  for (const bad of [null, undefined, 'x', 7, [], {}, { v: 2, items: { a: 1 } }]) assert.deepEqual(X.openRecord(bad, bank, T0), X.emptyExam(T0));
+  const id = bank.practice()[0];
+  const good = X.emptyExam(T0);
+  X.record(good, id, { right: true, now: T0 });
+  X.recordJob(good, 'job-14', { seed: 1, score: 1, aided: false, now: T0, secs: 9 });
+  assert.deepEqual(X.openRecord(JSON.parse(JSON.stringify(good)), bank, T0 + DAY), good);
+  const hurt = { ...JSON.parse(JSON.stringify(good)), read: null, days: [], papers: [null, { score: 'high' }], running: { answers: {} }, last: 5 };
+  hurt.items.broken = { n: 1 };
+  hurt.items['9.9/gone'] = { n: 1, box: 1, due: T0, hits: [T0], miss: 0 };
+  hurt.jobs.broken = 'yes';
+  const st = X.openRecord(hurt, bank, T0);
+  assert.deepEqual([st.read, st.days, st.papers, st.running, st.last, st.lost], [{}, {}, [], null, null, true]);
+  assert.deepEqual(Object.keys(st.items), [id, '9.9/gone'], 'an answer to a question that is gone stays on record');
+  assert.deepEqual(Object.keys(st.jobs), ['job-14']);
+  assert.doesNotThrow(() => { X.standing(st, bank, T0); X.readiness(st, bank, { now: T0 }); X.nextStep(st, bank, { now: T0 }); X.dueList(st, bank, T0 + 9 * DAY); X.buildPaper(st, bank, { seed: 1 }); });
+});
+
+test('a begun paper goes on after a reload, but not after its questions have changed', () => {
+  const bank = madeUp();
+  const run = kind => { const st = X.emptyExam(T0); st[kind] = { paper: X.buildPaper(st, bank, { kind: 'short', seed: 4 }), answers: {}, results: [] }; return JSON.parse(JSON.stringify(st)); };
+  for (const kind of ['running', 'last']) {
+    const same = X.openRecord(run(kind), bank, T0);
+    assert.ok(same[kind], `${kind}: unchanged, so it goes on`);
+    assert.equal(same.lost, undefined);
+    const st = run(kind), q = st[kind].paper.list.find(x => !x.job);
+    const other = madeUp();
+    other.items.set(q.id, { ...other.items.get(q.id), options: [...other.items.get(q.id).options].reverse() });
+    assert.equal(X.openRecord(st, other, T0)[kind], null, `${kind}: the same question with its answers in another order`);
+    const gone = madeUp();
+    gone.items.delete(q.id);
+    assert.equal(X.openRecord(run(kind), gone, T0)[kind], null, `${kind}: a question is gone`);
+    const job = madeUp(), j = st[kind].paper.list.find(x => x.job).job;
+    job.jobs.set(j, { ...job.jobs.get(j), key: d => ({ n: String(d.n), m: 'x' }) });
+    assert.equal(X.openRecord(run(kind), job, T0)[kind], null, `${kind}: a practical has another key`);
+  }
+});

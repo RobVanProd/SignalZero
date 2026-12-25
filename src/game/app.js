@@ -12,6 +12,8 @@ import { Campaign } from './campaign.js';
 import { Coach } from './coach.js';
 import { execute, saveFile as cliSave, createSession } from '../cli/index.js';
 import { emptyProgress, recordMission, recordChallenge, recordTransfer, PROGRESS_KEY } from './progress.js';
+import { Store, PREFIX, SAVE_KEY, SETTINGS_KEY, LESSON_KEY } from './store.js';
+import { EXAM_KEY, openRecord, standing, dueList, missedList } from './exam.js';
 import { Telemetry, TELEMETRY_KEY } from './telemetry.js';
 import { Sound } from './audio.js';
 import { Hud } from '../ui/hud.js';
@@ -20,34 +22,30 @@ import { PatchWindow } from '../ui/patch.js';
 import { MapWindow } from '../ui/mapview.js';
 import { openEditor } from '../ui/editor.js';
 import { BenchScreen } from '../ui/bench.js';
+import { ExamScreen } from '../ui/exam/screen.js';
+import { bank } from '../exam/index.js';
 import { LESSONS, lessonById } from '../content/lessons.js';
 import * as S from '../ui/screens.js';
 import { h, ask } from '../ui/dom.js';
 import { payoff, Scene, Toll } from './payoff.js';
 
-const SAVE_KEY = 'signalzero.save.v3';
-const SETTINGS_KEY = 'signalzero.settings.v1';
-const LESSON_KEY = 'signalzero.lessons.v1';
-
-function load(key, fallback) {
-  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
-}
-function store(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
-}
-
 export class App {
   constructor() {
     this.touch = matchMedia('(pointer: coarse)').matches;
-    this.settings = { quality: null, motion: null, sensitivity: 1, invertY: false, trainerNotes: true, coach: true, volume: 0.6, unlockAll: false, ...load(SETTINGS_KEY, {}) };
+    this.store = new Store();
+    this.settings = { quality: null, motion: null, sensitivity: 1, invertY: false, trainerNotes: true, coach: true, volume: 0.6, unlockAll: false, ...this.store.load(SETTINGS_KEY, {}) };
     const params = new URLSearchParams(location.search);
+    // The two pre-registered playtests measure the campaign and Lesson 1 alone. Their links leave the exam course out:
+    // ?playtest and ?lesson=L01.
+    this.courseOn = !params.has('playtest') && !params.has('lesson');
     // An explicit choice (link or setting) is kept as it is; otherwise the picture adapts to the machine.
     const chosen = [params.get('q'), this.settings.quality].find(q => q && QUALITY[q]);
     this.calm = this.settings.motion ? this.settings.motion === 'reduced' : matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.documentElement.classList.toggle('calm', this.calm);
     this.world = new World(document.getElementById('view'), chosen || detectQuality(), { auto: !chosen, calm: this.calm });
-    this.progress = load(PROGRESS_KEY, null) || emptyProgress();
-    this.telemetry = new Telemetry(load(TELEMETRY_KEY, null));
+    this.progress = this.store.load(PROGRESS_KEY) || emptyProgress();
+    this.telemetry = new Telemetry(this.store.load(TELEMETRY_KEY));
+    if (params.has('playtest')) this.telemetry.session.playtest = true;
     this.sound = new Sound();
     this.sound.setVolume(this.settings.volume);
     this.hud = new Hud(this);
@@ -80,7 +78,7 @@ export class App {
   }
 
   // ---------------------------------------------------------------- settings / persistence
-  saveSettings() { store(SETTINGS_KEY, this.settings); this.applySettings(); }
+  saveSettings() { this.store.save(SETTINGS_KEY, this.settings); this.applySettings(); }
 
   applySettings() {
     const c = this.world.controls;
@@ -90,11 +88,11 @@ export class App {
     this.trainerNotes = this.mode === 'challenge' ? false : this.settings.trainerNotes;
   }
 
-  hasSave() { return !!load(SAVE_KEY, null); }
+  hasSave() { return !!this.store.load(SAVE_KEY); }
 
   /** The saved shift for the title screen: the incident it continues with, its clock and the state of the city. */
   saveInfo() {
-    const sv = load(SAVE_KEY, null);
+    const sv = this.store.load(SAVE_KEY);
     const i = sv?.camp?.index ?? 0;
     if (!sv?.s || !MISSIONS[i]) return null;
     const mission = sv.camp?.phase === 'complete' && MISSIONS[i + 1] ? MISSIONS[i + 1] : MISSIONS[i];
@@ -109,24 +107,52 @@ export class App {
     return this.settings.quality ? `The picture is fixed at ${now}. Auto lets it adapt to this device.` : `The address of this page asks for ${now} (?q=).`;
   }
 
+  /** Keep something. When the browser's storage is full, old playtest logs make room for it. */
+  keep(key, value) {
+    while (!this.store.save(key, value)) {
+      if (!this.store.load(TELEMETRY_KEY) || !this.telemetry.dropOldest()) { this.warnStorage(); return false; }
+      this.store.save(TELEMETRY_KEY, this.telemetry.data);
+    }
+    return true;
+  }
+
+  warnStorage() {
+    if (this.saveWarned) return;
+    this.saveWarned = true;
+    const text = 'This browser does not let the game store anything. What you do here is lost when you close this tab.';
+    if (this.exam) ask({ title: 'Nothing can be saved', text, cancel: null });
+    else this.hud.say(text, 'SYSTEM');
+  }
+
+  /**
+   * Another tab has stored something. What it wrote is newer than what this tab holds, so it is taken over; a shift that
+   * went on over there is not saved from here any more.
+   */
+  onOtherTab(key, value) {
+    if (this.store.wiped || (key !== null && !key.startsWith(PREFIX))) return;
+    if (key === null || value === null) { this.store.wiped = true; location.reload(); return; } // everything was deleted there
+    const now = this.store.load(key);
+    if (!now) return;
+    if (key === PROGRESS_KEY) this.progress = now;
+    else if (key === TELEMETRY_KEY) this.telemetry.absorb(now);
+    else if (key === SETTINGS_KEY) { Object.assign(this.settings, now); this.applySettings(); }
+    else if (key === EXAM_KEY) this.exam?.replace(now);
+    else if (key === SAVE_KEY && this.mode === 'campaign' && !this.elsewhere) { this.elsewhere = true; this.hud.say('This shift is being played in another tab. From now on only that one is saved.', 'SYSTEM', 20000); }
+  }
+
   save() {
-    if (this.mode !== 'campaign' || !this.campaign) return;
+    if (this.mode !== 'campaign' || !this.campaign || this.elsewhere) return;
     const consoles = {};
     for (const [k, c] of Object.entries(this.consoles)) consoles[k] = { lines: c.lines.slice(-150), hist: c.hist.slice(-40), sess: c.sess };
-    const ok = store(SAVE_KEY, { v: 3, s: this.eng.s, camp: this.campaign.st, consoles, savedAt: Date.now() });
-    if (!ok && !this.saveWarned) { this.saveWarned = true; this.hud.say('Browser storage is unavailable: progress will not be saved when you close this tab.', 'SYSTEM'); }
+    this.keep(SAVE_KEY, { v: 3, s: this.eng.s, camp: this.campaign.st, consoles, savedAt: Date.now() });
   }
 
-  saveProgress() {
-    store(PROGRESS_KEY, this.progress);
-    // storage full: old logs make room, the campaign and the progress never do
-    while (!store(TELEMETRY_KEY, this.telemetry.data) && this.telemetry.dropOldest());
-  }
+  saveProgress() { this.keep(PROGRESS_KEY, this.progress); this.keep(TELEMETRY_KEY, this.telemetry.data); }
 
-  resetAll() {
-    for (const k of [SAVE_KEY, PROGRESS_KEY, TELEMETRY_KEY, LESSON_KEY]) { try { localStorage.removeItem(k); } catch { /* ignore */ } }
-    location.reload();
-  }
+  /** The page is hidden or closed. */
+  saveAll() { this.save(); this.bench?.keep(); this.exam?.keep(); this.saveProgress(); }
+
+  resetAll() { this.store.wipe(); location.reload(); }
 
   exportTelemetry() {
     const blob = new Blob([this.telemetry.export()], { type: 'application/json' });
@@ -142,6 +168,10 @@ export class App {
   showTitle() {
     this.endScene();
     this.mode = 'title';
+    this.campaign = null;
+    this.challenge = null;
+    this.coach.reset(null);
+    this.telemetry.log('title');
     this.titleCity = this.saveInfo()?.states || null;
     this.attractTick = null;
     this.hud.show(false);
@@ -153,6 +183,16 @@ export class App {
   }
 
   hideTitle() { this.titleEl?.remove(); this.titleEl = null; }
+
+  /** Where a replay, a ticket or the lesson leads when it is over: the title, or the page of the course it came from. */
+  goHome() {
+    const page = this.back;
+    this.back = null;
+    this.showTitle();
+    if (page) this.openExam(page.view, page.args);
+  }
+
+  homeLabel() { return this.back ? 'Back to the course' : 'Title screen'; }
 
   startEngine(eng, mode) {
     this.endScene();
@@ -181,18 +221,24 @@ export class App {
     eng.s.flows = [];
     enableFlows(eng, ['clinic', 'backup']);
     this.campaign = new Campaign(eng);
+    this.elsewhere = false;
     this.startEngine(eng, 'campaign');
     this.telemetry.log('campaign-start');
     this.beginMission(0);
   }
 
   continueCampaign() {
-    const sv = load(SAVE_KEY, null);
-    if (!sv) return this.newCampaign();
+    const sv = this.store.load(SAVE_KEY);
+    if (!sv?.s || !MISSIONS[sv.camp?.index]) return this.newCampaign();
     this.hideTitle();
-    const eng = new Engine(sv.s);
+    // A shift saved by an older version may lack devices that today's incidents need. Then the incident starts again from
+    // a clean copy of the network; results and hints stay.
+    const whole = Object.keys(buildDistrict().devices).every(id => sv.s.devices[id]);
+    const eng = whole ? new Engine(sv.s) : buildMissionStart(buildDistrict, Engine, sv.camp.index);
     eng.ensure();
+    if (!whole) { Object.assign(sv.camp, { phase: sv.camp.phase === 'complete' ? 'complete' : 'main', okSince: null, startT: eng.s.t, startChange: eng.s.changeSeq, startEvent: eng.s.eventSeq }); sv.consoles = {}; }
     this.campaign = new Campaign(eng, sv.camp);
+    this.elsewhere = false;
     this.startEngine(eng, 'campaign');
     for (const [k, c] of Object.entries(sv.consoles || {})) this.consoles[k] = { lines: c.lines || [], hist: c.hist || [], sess: c.sess || createSession(eng, k) };
     this.telemetry.log('campaign-continue', { mission: this.campaign.mission?.id });
@@ -208,7 +254,7 @@ export class App {
     this.coach.reset(MISSIONS[i]);
     this.goalsMet = new Set();
     this.telemetry.log('replay', { mission: MISSIONS[i].id, coach: this.coach.active });
-    S.briefing(this, MISSIONS[i], () => { this.hud.say(MISSIONS[i].radioStart); this.evaluate('action'); });
+    S.briefing(this, MISSIONS[i], () => { this.telemetry.log('incident-go'); this.hud.say(MISSIONS[i].radioStart); this.evaluate('action'); });
     this.evaluate('action');
   }
 
@@ -221,7 +267,7 @@ export class App {
     this.goalsMet = new Set();
     this.telemetry.log('mission-start', { id: MISSIONS[i].id, coach: this.coach.active });
     this.world.controls.enabled = false;
-    S.briefing(this, MISSIONS[i], () => { this.world.controls.enabled = true; this.hud.say(r.radio); this.sound.radio(); this.save(); });
+    S.briefing(this, MISSIONS[i], () => { this.telemetry.log('incident-go'); this.world.controls.enabled = true; this.hud.say(r.radio); this.sound.radio(); this.save(); });
   }
 
   startChallenge(opts) {
@@ -230,12 +276,13 @@ export class App {
     let ch;
     try { ch = generateChallenge(seed, opts); } catch (e) { this.showTitle(); ask({ title: 'No shift this time', text: `The generator could not build a solvable challenge (${e.message}). Try again: every attempt uses a new seed.`, cancel: null }); return; }
     this.challenge = new ChallengeRun(ch);
+    this.challengeHint = '';
     this.campaign = null;
     this.coach.reset(null);
     this.startEngine(ch.eng, 'challenge');
     this.telemetry.log('challenge-start', { seed, faults: ch.faults.map(f => f.id) });
     this.world.controls.enabled = false;
-    S.ticket(this, ch, () => { this.world.controls.enabled = true; this.hud.say('Ticket accepted. Users are waiting. Start where they are.', 'NIGHT SHIFT'); this.evaluate('action'); });
+    S.ticket(this, ch, () => { this.telemetry.log('incident-go'); this.world.controls.enabled = true; this.hud.say('Ticket accepted. Users are waiting. Start where they are.', 'NIGHT SHIFT'); this.evaluate('action'); });
     this.evaluate('action');
   }
 
@@ -243,10 +290,7 @@ export class App {
     this.save();
     this.endScene();
     this.closeOverlay();
-    this.coach.reset(null);
-    this.campaign = null;
-    this.challenge = null;
-    this.showTitle();
+    this.goHome();
   }
 
   modeLabel() { return { campaign: 'Night shift campaign', replay: 'Incident replay', challenge: 'Night Shift challenge' }[this.mode] || 'SIGNAL//ZERO'; }
@@ -300,12 +344,13 @@ export class App {
     const r = ev.result;
     recordMission(this.progress, m, r);
     this.saveProgress();
-    this.telemetry.log('mission-win', { id: m.id, sec: r.simSeconds, hints: r.hints, changes: r.changes });
+    this.telemetry.log('mission-win', { id: m.id, mode: this.mode, sec: r.simSeconds, hints: r.hints, changes: r.changes });
     this.world.sync(this.eng, this.view());
     this.save();
     this.showPayoff(m, r.simSeconds, () => S.debrief(this, m, ev, {
       last: this.mode === 'campaign' && this.campaign.st.index === MISSIONS.length - 1,
-      onNext: () => { if (this.mode === 'campaign') this.advanceCampaign(); else this.showTitle(); },
+      next: this.mode === 'campaign' ? null : this.homeLabel(),
+      onNext: () => { if (this.mode === 'campaign') this.advanceCampaign(); else this.goHome(); },
       onReplay: () => this.replayMission(MISSIONS.indexOf(m)),
     }));
   }
@@ -417,6 +462,7 @@ export class App {
   }
 
   useHint() {
+    if (!this.currentHint().next) return; // all shown
     if (this.challenge) { this.challengeHint = this.challenge.hint(); this.telemetry.log('hint', { mode: 'challenge' }); return; }
     const r = this.campaign.useHint();
     this.telemetry.log('hint', { mission: this.campaign.mission.id, tier: r.tier });
@@ -578,7 +624,7 @@ export class App {
   openMissionSelect() { this.hideTitle(); S.missionSelect(this); }
 
   // ---------------------------------------------------------------- apprenticeship (2D bench, no 3D play)
-  lessonSaves() { return load(LESSON_KEY, {}); }
+  lessonSaves() { return this.store.load(LESSON_KEY, {}); }
 
   lessonLabel(id) {
     const sv = this.lessonSaves()[id];
@@ -607,7 +653,7 @@ export class App {
     const all = this.lessonSaves();
     const { snapshot, ...rest } = st;
     all[id] = { ...rest, snapshot };
-    if (!store(LESSON_KEY, all)) { delete all[id].snapshot; store(LESSON_KEY, all); }
+    this.keep(LESSON_KEY, all);
     this.saveProgress();
   }
 
@@ -620,9 +666,70 @@ export class App {
 
   leaveLesson() {
     this.bench = null;
-    this.showTitle();
+    this.goHome();
   }
   openChallengeSetup() { this.hideTitle(); S.challengeSetup(this); }
+
+  // ---------------------------------------------------------------- the exam course (a screen of its own)
+  /** Open the course at a page. It lies over the title or over a paused incident, and leaving it goes back there. */
+  openExam(view, args) {
+    if (!this.courseOn || this.exam) return;
+    document.exitPointerLock?.();
+    this.world.controls.enabled = false;
+    this.hideTitle();
+    this.sound.setBed(0);
+    this.telemetry.log('exam-open', { from: this.mode, view: view || 'record' });
+    this.exam = new ExamScreen(this.examHost(), { view, args });
+  }
+
+  /** The course on the title screen: what is held and what has come back. Null where the course is left out. */
+  courseInfo() {
+    if (!this.courseOn) return null;
+    const now = Date.now();
+    const st = openRecord(this.store.load(EXAM_KEY), bank, now);
+    return { all: standing(st, bank, now), waiting: dueList(st, bank, now).length + missedList(st, bank).length, started: Object.keys(st.items).length + Object.keys(st.read).length > 0, paper: !!st.running };
+  }
+
+  /** What the course may know about the game around it. */
+  examHost() {
+    const app = this;
+    const free = () => this.mode === 'title'; // nobody is taken out of an incident to play another one
+    return {
+      load: () => this.store.load(EXAM_KEY),
+      save: st => this.keep(EXAM_KEY, st),
+      log: (type, data) => this.telemetry.log(type, data),
+      exit: () => this.leaveExam(),
+      play: id => this.playFromCourse(id),
+      incident: id => {
+        if (id === 'L01') return { name: 'Lesson 1 · Next hop', go: free() && 'Open the lesson' };
+        if (id === 'shift') return { name: 'Night Shift', go: free() && 'Take a ticket' };
+        const m = MISSIONS.find(x => x.id === id);
+        return m ? { name: `Incident ${id.slice(1)} · ${m.title}`, go: free() && 'Play it' } : null;
+      },
+      get tickets() { return app.progress.challenges.filter(c => c.unguided).length; },
+      touch: this.touch, calm: this.calm,
+    };
+  }
+
+  leaveExam() {
+    this.exam = null;
+    this.saveProgress();
+    if (this.mode === 'title') { this.showTitle(); return; }
+    this.sound.setBed(1);
+    if (!document.querySelector('#ui > .overlay')) this.afterMenu();
+  }
+
+  /** An incident, the lesson or a ticket, opened from a page of the course. Afterwards that page is open again. */
+  playFromCourse(id) {
+    const page = this.exam.at;
+    this.exam.dispose();
+    this.exam = null;
+    this.back = page;
+    this.mode = 'title';
+    if (id === 'L01') this.openLesson('L01');
+    else if (id === 'shift') this.openChallengeSetup();
+    else this.replayMission(MISSIONS.findIndex(m => m.id === id));
+  }
 
   prepMenu() {
     document.exitPointerLock?.();
@@ -660,7 +767,7 @@ export class App {
     });
     addEventListener('keydown', e => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (this.mode === 'lesson') return; // the bench screen handles its own keys
+      if (this.mode === 'lesson' || this.exam) return; // those screens handle their own keys
       this.sound.ensure();
       if (this.overlayKind === 'scene') { if (!e.repeat) this.skipScene(); return; }
       // Escape inside a card is handled by the card. This is for when the focus has fallen back to the page.
@@ -673,14 +780,16 @@ export class App {
         return;
       }
       if (this.mode === 'title' || this.overlayKind || modal) return;
+      if (e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space')) return; // the button with the focus does what it says
       if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); this.interact(); }
       else if (e.code === 'KeyM') { e.preventDefault(); this.openMap(); }
       else if (e.code === 'KeyH') { e.preventDefault(); this.openGuide(); }
       else if (e.code === 'KeyT') { e.preventDefault(); this.toggleWarp(); }
     });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === dom; });
-    addEventListener('visibilitychange', () => { this.sound.sleep(document.hidden); this.telemetry.log(document.hidden ? 'hide' : 'show'); if (document.hidden) { this.save(); this.saveProgress(); } });
-    addEventListener('pagehide', () => { this.save(); this.saveProgress(); });
+    addEventListener('visibilitychange', () => { this.sound.sleep(document.hidden); this.telemetry.log(document.hidden ? 'hide' : 'show'); if (document.hidden) this.saveAll(); });
+    addEventListener('pagehide', () => this.saveAll());
+    addEventListener('storage', e => this.onOtherTab(e.key, e.newValue));
   }
 
   touchControls() {
@@ -732,14 +841,17 @@ export class App {
     const ms = now - this.last;
     const dt = Math.min(0.05, ms / 1000);
     this.last = now;
-    const lesson = this.mode === 'lesson';
-    const covered = (!!this.overlayKind && this.overlayKind !== 'scene') || !!document.querySelector('#ui > .overlay');
-    if (this.mode === 'title') this.attract(now / 1000);
-    else if (!lesson) this.play(dt, covered, now);
-    // The lesson bench hides the whole view, so nothing is drawn. Behind a window the view is a backdrop: 20 frames
-    // per second are plenty.
-    const draw = !lesson && !(covered && now - (this.drawnAt || 0) < 48);
-    this.world.frame(dt, { seen: !covered && !lesson, draw });
+    const away = this.mode === 'lesson' || !!this.exam;
+    const card = !!document.querySelector('#ui > .overlay');
+    const covered = (!!this.overlayKind && this.overlayKind !== 'scene') || card;
+    // The shift stands still behind the menu, and while a work order or a report is being read. Behind a console it goes on.
+    this.still = this.overlayKind === 'menu' || (card && !this.overlayKind);
+    if (away) { /* nothing moves */ } else if (this.mode === 'title') this.attract(now / 1000);
+    else this.play(dt, covered, now);
+    // The lesson and the course hide the whole view, so nothing is drawn. Behind a window the view is a backdrop:
+    // 20 frames per second are plenty.
+    const draw = !away && !(covered && now - (this.drawnAt || 0) < 48);
+    this.world.frame(dt, { seen: !covered && !away, draw });
     if (!draw) return;
     if (!covered && now - this.drawnAt < 500) this.world.pace(now - this.drawnAt);
     this.drawnAt = now;
@@ -747,7 +859,7 @@ export class App {
 
   play(dt, covered, now) {
     if (!covered && !this.scene) this.world.easeFov(72, dt);
-    this.eng.advance(dt * (this.warp && !this.scene ? 8 : 1));
+    if (!this.still) this.eng.advance(dt * (this.warp && !this.scene ? 8 : 1));
     this.acc.sync += dt;
     this.acc.eval += dt;
     this.acc.save += dt;
@@ -826,6 +938,7 @@ export class App {
       open: id => app.openStation(STATIONS.find(s => s.id === id)),
       status: () => ({ mode: app.mode, mission: app.campaign?.mission?.id, phase: app.campaign?.st.phase, eval: app.lastEval?.status, results: app.campaign?.st.results.length }),
       places: PLACES,
+      exam: () => app.exam || null,
       lesson: () => app.bench?.run || null,
       bench: () => app.bench || null,
     };

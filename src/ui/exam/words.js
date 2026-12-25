@@ -1,7 +1,8 @@
 // The glossary: every abbreviation of the objectives, what it stands for and what it means, to look up or to be asked.
 import { h, clear } from '../dom.js';
 import { icon } from '../icons.js';
-import { paperMark } from '../forms.js';
+import { paperMark, formName } from '../forms.js';
+import { PLACE } from '../../brand/halden.js';
 import { WORDS } from '../../exam/words.js';
 import { rngOf } from '../../exam/rng.js';
 import { table } from './blocks.js';
@@ -22,7 +23,7 @@ export function words(x) {
   draw('');
   const known = WORDS.filter(w => (x.st.items[`word/${w.a}`]?.box || 0) > 0).length;
   return { title: 'Words', el: h('div', { class: 'x-setup wide' }, h('section', { class: 'card sheet holes' },
-    h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), 'Halden Municipal Networks'), h('span', {}, 'Form HMN-24 · Abbreviations')), h('h2', {}, 'Words'), h('p', {}, `The exam uses abbreviations without spelling them out. ${known ? `${known} of ${WORDS.length} known so far.` : ''}`),
+    h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), PLACE.org), h('span', {}, formName('words'))), h('h2', {}, 'Words'), h('p', {}, `The exam uses abbreviations without spelling them out. ${known ? `${known} of ${WORDS.length} known so far.` : ''}`),
       h('div', { class: 'x-wtop' }, h('input', { class: 'field', type: 'search', placeholder: 'Find an abbreviation', 'aria-label': 'Find an abbreviation', oninput: e => draw(e.target.value) }), h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { ids: pickWords(x.st, x.now(), 20, rngOf('words', x.now())), start: true }) }, 'Ask me 20', icon('go')))),
     h('div', { class: 'bd' }, out))) };
 }

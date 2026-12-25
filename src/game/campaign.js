@@ -17,6 +17,7 @@ export class Campaign {
   begin(i) {
     const eng = this.eng;
     this.st.index = i;
+    this.st.done = false;
     this.st.phase = 'main';
     this.st.okSince = null;
     this.st.startT = eng.s.t;

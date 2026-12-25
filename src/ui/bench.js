@@ -146,12 +146,12 @@ export class BenchScreen {
       c.append(h('div', { class: 'bn-goal' }, h('div', { class: 'eyebrow' }, 'DO'), h('p', {}, st.goal)));
       if (st.commands) c.append(this.commandList(st));
       const tools = h('div', { class: 'bn-actions' });
-      if (st.support === 'supported') tools.append(h('button', { class: 'btn small', onclick: () => { const hint = run.hint(); if (hint) { (this.hints ||= []).push(hint); this.renderCard(); } } }, run.hintIdx >= (st.hints?.length || 0) ? 'All hints shown' : `Hint ${run.hintIdx + 1} of ${st.hints?.length || 0}`));
-      if (st.support === 'independent') tools.append(h('button', { class: 'btn small ghost', onclick: () => { const t = run.showMe(); this.revealed = t; this.renderCard(); } }, 'I\'m stuck: show me'));
+      if (st.support === 'supported') tools.append(h('button', { class: 'btn small', disabled: run.hintIdx >= (st.hints?.length || 0), onclick: () => { if (run.hint()) { this.keep(); this.renderCard(); } } }, run.hintIdx >= (st.hints?.length || 0) ? 'All hints shown' : `Hint ${run.hintIdx + 1} of ${st.hints?.length || 0}`));
+      if (st.support === 'independent') tools.append(h('button', { class: 'btn small ghost', onclick: () => { run.showMe(); this.keep(); this.renderCard(); } }, 'I\'m stuck: show me'));
       tools.append(h('button', { class: 'btn small ghost', title: 'Undo your changes in this step', onclick: () => { run.reset(); this.renderAll(); } }, 'Reset bench'));
       c.append(tools);
-      for (const hint of (this.hints || []).filter(x => st.hints?.includes(x))) c.append(h('div', { class: `bn-hint ${hint.kind}` }, h('b', {}, { concept: 'IDEA', evidence: 'EVIDENCE', action: 'ACTION' }[hint.kind]), ' ', hint.text));
-      if (this.revealed && st.support === 'independent') c.append(h('div', { class: 'bn-hint action' }, h('b', {}, 'EXPLAINED '), this.revealed));
+      for (const hint of (st.hints || []).slice(0, run.hintIdx)) c.append(h('div', { class: `bn-hint ${hint.kind}` }, h('b', {}, { concept: 'IDEA', evidence: 'EVIDENCE', action: 'ACTION' }[hint.kind]), ' ', hint.text));
+      if (run.revealed) c.append(h('div', { class: 'bn-hint action' }, h('b', {}, 'EXPLAINED '), run.revealed));
       if (this.notDone) c.append(h('div', { class: 'bn-warn' }, this.notDone));
       return;
     }
@@ -212,7 +212,7 @@ export class BenchScreen {
       h('h4', {}, 'What you can now do'), h('ul', { class: 'clean' }, L.summary.map(t => h('li', {}, t))),
       h('h4', {}, 'Your run'), h('p', {}, `Predictions right: ${sum.predictionsRight} of ${sum.predictions} · hints used: ${sum.hints} · commands: ${sum.commands}${sum.gaveUp.length ? ' · used "show me" on the last case' : ''}`),
       h('p', { class: 'muted' }, `Your last case was: ${{ 'gateway-is-host': 'the default gateway pointed at another PC', 'no-return': 'the server had no route back' }[sum.transferFault] || sum.transferFault}.`),
-      h('h4', {}, 'Network+ N10-009 objectives practised'), h('table', { class: 'table' }, h('tbody', {}, L.objectives.map(id => h('tr', {}, h('td', { class: 'mono' }, id), h('td', {}, OBJECTIVES.find(o => o.id === id)?.title || ''), h('td', { class: 'muted' }, L.objectiveNotes[id] || ''))))),
+      h('h4', {}, 'Network+ N10-009 objectives practiced'), h('table', { class: 'table' }, h('tbody', {}, L.objectives.map(id => h('tr', {}, h('td', { class: 'mono' }, id), h('td', {}, OBJECTIVES.find(o => o.id === id)?.title || ''), h('td', { class: 'muted' }, L.objectiveNotes[id] || ''))))),
       h('p', { class: 'muted' }, `This is what incidents ${L.prepares.join(', ')} assume you know. A DHCP lease, for example, hands a host exactly the settings you worked with here: address, prefix length and default gateway.`),
       h('p', { class: 'muted small' }, 'Playtest: your predictions, answers and hints are in the local playtest log (Settings → Playtest log → Export JSON).'),
       h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => this.exit() }, 'Back to the title screen')));
@@ -270,13 +270,14 @@ export class BenchScreen {
     this.after();
   }
 
+  /** Save where the learner is: hints, "show me" and the time spent must survive a reload. */
+  keep() { this.app.saveLesson?.(this.lesson.id, this.run.save()); }
+
   after() {
-    this.hints = [];
-    this.revealed = null;
     this.notDone = null;
     if (!this.run.finished && this.run.st.i >= 0) this.dev = this.defaultDev();
     this.renderAll();
-    this.app.saveLesson?.(this.lesson.id, this.run.save());
+    this.keep();
     if (this.placementMsg) { const m = this.placementMsg; this.placementMsg = null; this.card.prepend(h('div', { class: 'bn-hint concept' }, m)); }
   }
 
@@ -581,6 +582,7 @@ export class BenchScreen {
   }
 
   exit() {
+    this.keep();
     clearInterval(this.clock);
     this.pause();
     cancelAnimationFrame(this.raf);

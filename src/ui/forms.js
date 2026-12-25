@@ -19,7 +19,15 @@ export const FORMS = {
   guide: ['HMN-15', 'Field guide'],
   scope: ['HMN-16', 'Statement of scope'],
   placement: ['HMN-17', 'Placement check'],
+  qualification: ['HMN-20', 'Record of qualification'],
+  manual: ['HMN-21', 'Field manual'],
+  drill: ['HMN-22', 'Practice sheet'],
+  practical: ['HMN-23', 'Practical examination'],
+  words: ['HMN-24', 'Abbreviations'],
+  paper: ['HMN-25', 'Examination paper'],
+  result: ['HMN-26', 'Examination report'],
 };
+export const formName = key => `Form ${FORMS[key][0]} · ${FORMS[key][1]}`;
 
 /** The mark on paper: ring in type ink, strokes in rust. */
 export const paperMark = (size, closed = 0) => h('span', { class: 'mk', html: markSvg({ size, closed, heavy: true, ring: UI.type, stroke: UI.rust }) });
@@ -37,10 +45,9 @@ export const stamp = (text, sub, bad) => h('div', { class: `stamp ${bad ? 'bad' 
  * side: element at the right of the head, stamp, width }, then the body and the buttons.
  */
 export function sheet({ form, tone = '', eyebrow, title, info, side, stamp: st, width }, body, foot) {
-  const [no, name] = FORMS[form];
   return h('div', { class: `card sheet holes ${tone}`, style: width ? { width: `min(${width}px,96vw)` } : null },
     h('div', { class: 'hd' },
-      h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, st ? 1 : 0), PLACE.org), h('span', {}, `Form ${no} · ${name}`)),
+      h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, st ? 1 : 0), PLACE.org), h('span', {}, formName(form))),
       st || null,
       eyebrow ? h('div', { class: 'eyebrow' }, eyebrow) : null, h('h2', {}, title),
       info || side ? h('div', { class: 'fr' }, info ? fields(info) : null, side || null) : null),

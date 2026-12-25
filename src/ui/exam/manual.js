@@ -2,7 +2,8 @@
 // paper, right what the page covers and what the player holds of it.
 import { h, clear } from '../dom.js';
 import { icon } from '../icons.js';
-import { paperMark } from '../forms.js';
+import { paperMark, FORMS } from '../forms.js';
+import { PLACE } from '../../brand/halden.js';
 import { objective, SYLLABUS } from '../../exam/syllabus.js';
 import { texts, plain, unmarked } from '../../exam/markup.js';
 import { standing, COURSE, ORDER } from '../../game/exam.js';
@@ -55,7 +56,7 @@ export function manual(x, { objective: id = null, section = null } = {}) {
   const foot = h('div', { class: 'x-foot' }, h('h3', {}, 'Now answer for it'), h('p', {}, 'Reading feels like knowing. Close the page in your head and find out.'),
     h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: practice }, `Practice ${id}`, icon('go')), jobs.map(j => h('button', { class: 'btn', type: 'button', onclick: () => { done(); x.show('practical', { id: j.id }); } }, `Practical: ${j.title}`)), after ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { done(); x.show('manual', { objective: after }); } }, `Next page: ${after}`) : null));
   const page = h('article', { class: 'x-page sheet holes', 'aria-label': `${id} ${o.title}` },
-    h('header', {}, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), 'Halden Municipal Networks'), h('span', {}, `Form HMN-21 · Manual ${id}`)), h('h2', {}, o.title), h('p', { class: 'x-verb' }, VERB[o.verb])),
+    h('header', {}, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), PLACE.org), h('span', {}, `Form ${FORMS.manual[0]} · Manual ${id}`)), h('h2', {}, o.title), h('p', { class: 'x-verb' }, VERB[o.verb])),
     pages.length ? pages.map(s => h('section', { id: `s-${s.id}`, tabindex: -1 }, h('h3', {}, s.title), blocks(s.body, x.ctx))) : h('p', {}, 'This page is still being written.'), foot);
   const marks = h('ul', { class: 'x-points' }, st.points.map(p => h('li', { class: p.state }, h('i', { 'aria-hidden': 'true' }), p.text, h('span', { class: 'vh' }, { held: ', held', once: ', shown once', seen: ', missed or guessed', fading: ', fading', new: ', not asked yet' }[p.state]))));
   const margin = h('aside', { class: 'x-margin scroll' }, h('h4', {}, 'On this page'), h('div', { class: 'x-jump' }, pages.map(s => h('button', { class: 'linkish', type: 'button', onclick: () => jump(s.id) }, s.title))), h('button', { class: 'btn primary small', type: 'button', onclick: practice }, `Practice ${id}`, icon('go')),

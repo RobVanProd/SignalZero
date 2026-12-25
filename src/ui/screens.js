@@ -3,19 +3,27 @@
 // Forms (sheet) carry what people wrote; panels (glass) are the game's own controls and what devices say.
 import { h, clear, overlay, ask, fmtDuration } from './dom.js';
 import { icon } from './icons.js';
-import { sheet, stamp, skyline, lightMark, paperMark, FORMS } from './forms.js';
+import { sheet, stamp, skyline, lightMark, paperMark, formName } from './forms.js';
+import { cityLine } from '../exam/skyline.js';
 import { PLACE, districtStates } from '../brand/halden.js';
 import { MISSIONS, ACTS } from '../content/missions.js';
 import { OBJECTIVES, DOMAINS } from '../content/objectives.js';
 import { level, recommend, TRANSFER_LABS } from '../game/progress.js';
 import { LESSONS } from '../content/lessons.js';
+import { COACH } from '../content/coach.js';
 import { wallClock } from '../engine/engine.js';
 
 const objTitle = id => OBJECTIVES.find(o => o.id === id)?.title || '';
 const objShort = id => objTitle(id).split(' (')[0];
 const num = m => m.id.slice(1);
+/** The coached incidents in words: "1–4, 11 and 12". */
+const COACHED = Object.keys(COACH).map(k => Number(k.slice(1))).sort((a, b) => a - b)
+  .reduce((runs, n) => { const r = runs[runs.length - 1]; if (r && n === r[1] + 1) r[1] = n; else runs.push([n, n]); return runs; }, [])
+  .flatMap(([a, b]) => (b - a > 1 ? [`${a}–${b}`] : a === b ? [a] : [a, b])).join(', ').replace(/, ([^,]*)$/, ' and $1');
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 export const clockText = t => { const w = wallClock(t); return `${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}`; };
+/** The pages of the exam course behind these objectives, where the course is part of the game. */
+const pagesFor = (app, ids) => (app.courseOn ? h('p', { class: 'pages' }, 'In the exam course: ', ids.map((id, i) => [i ? ' · ' : '', h('button', { class: 'linkish', type: 'button', onclick: () => app.openExam('manual', { objective: id }) }, `${id} ${objShort(id)}`)])) : null);
 const objectiveTags = (ids, after = '') => h('div', { class: 'tags' }, ids.map(o => h('span', { class: 'tag', title: objTitle(o) }, h('b', {}, o), ' ', after || objShort(o))));
 
 /** The name. The line runs in from the left, is cut by the two strokes, and carries on as far as the city is lit. */
@@ -34,27 +42,34 @@ export function titleScreen(app) {
 
   // One thing to do next, written on a form; everything else is a quiet list beside it.
   const stubs = {
-    campaign: () => [`Form ${FORMS.workOrder[0]} · ${FORMS.workOrder[1]}`, save.mission.title, [`Incident ${num(save.mission)} of ${MISSIONS.length}. The shift clock stopped at ${clockText(save.t)}.`], skyline(save.states),
+    campaign: () => [formName('workOrder'), save.mission.title, [`Incident ${num(save.mission)} of ${MISSIONS.length}. The shift clock stopped at ${clockText(save.t)}.`], skyline(save.states),
       h('button', { class: 'btn primary', onclick: () => app.continueCampaign() }, 'Continue night shift', icon('go'))],
-    begin: () => [`Form ${FORMS.workOrder[0]} · ${FORMS.workOrder[1]}`, MISSIONS[0].title, [`You know the next hop. Tonight's shift has ${MISSIONS.length} incidents, and the first one is a cable.`], null,
+    begin: () => [formName('workOrder'), MISSIONS[0].title, [`You know the next hop. Tonight's shift has ${MISSIONS.length} incidents, and the first one is a cable.`], null,
       h('button', { class: 'btn primary', onclick: () => app.newCampaign() }, 'Begin night shift', icon('go'))],
     lesson: () => ['Apprenticeship · Lesson 1', L.title, ['Start here. See a working network from the inside before you repair a broken one. About 25 minutes, with real Linux commands.'], null,
       h('button', { class: 'btn primary apprentice', onclick: openLesson }, lesson ? 'Continue the lesson' : 'Start the lesson', icon('go'))],
   };
   const [form, title, text, strip, go] = stubs[lead]();
+  const stub = (label, form, title, strip, text, go, cls = '') => h('section', { class: `stub sheet holes ${cls}`, 'aria-label': label }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), form)), h('h2', {}, title), strip, text.map(t => h('p', {}, t)), go);
+  const course = app.courseInfo();
+  const points = course?.all.reduce((a, o) => a + o.total, 0);
+  const held = course?.all.reduce((a, o) => a + o.n.held, 0);
   const el = h('div', { id: 'title' },
     h('header', {},
       h('div', { class: 'tt-top' }, lightMark(26), h('span', {}, PLACE.org), h('span', {}, 'Network operations simulator')),
       h('div', { style: { height: 'clamp(10px,3.4vh,44px)' } }), logo('h1'),
       h('p', { class: 'lede' }, 'Half the city is dark and you are the only engineer on shift. Find the fault from evidence, fix it, and prove it works. Every district you can see from this window is lit by a service you keep alive.')),
-    h('main', { class: 'tt-act' },
-      h('section', { class: 'stub sheet holes', 'aria-label': 'Next' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), form)), h('h2', {}, title), strip, text.map(t => h('p', {}, t)), go),
+    h('main', { class: `tt-act ${course ? 'two' : ''}` },
+      stub('Next', form, title, strip, text, go),
+      course ? stub('Exam course', formName('qualification'), 'Network+ course', h('div', { html: cityLine(course.all) }),
+        [course.started ? `${held} of ${points} points held.${course.paper ? ' A mock paper is waiting for you.' : course.waiting ? ` ${plural(course.waiting, 'question')} came back.` : ''}` : `Everything the N10-009 exam may ask: ${course.all.length} objectives, ${points} points. Read, answer, set it up, and sit a mock paper.`],
+        h('button', { class: 'btn', onclick: () => app.openExam() }, course.started ? 'Go on with the course' : 'Open the course', icon('go')), 'course') : null,
       h('nav', { class: 'tt-menu', 'aria-label': 'Menu' },
         lead === 'begin' ? null : item(save ? 'New campaign' : 'Begin night shift', plural(MISSIONS.length, 'incident'), () => app.newCampaign()),
         lead === 'lesson' ? null : item('Lesson 1: Next hop', lesson || 'learn it working first', openLesson, 'apprentice'),
         item('Incident replay', 'any solved incident', () => app.openMissionSelect()),
         item('Night Shift challenge', 'randomised, unguided', () => app.openChallengeSetup()),
-        item('Skill evidence', 'N10-009 map', () => app.openSkills()),
+        item('Skill evidence', 'what you have shown', () => app.openSkills()),
         item('Settings', '', () => app.openSettings()))),
     h('footer', { class: 'title-foot' }, 'Unofficial training game. Not affiliated with or endorsed by CompTIA or Cisco. Network+ is a trademark of CompTIA. Device shells imitate real output formats but are a bounded simulation. ', h('button', { onclick: () => app.openAbout() }, 'About the simulation: what is and is not real')));
   document.getElementById('ui').append(el);
@@ -81,7 +96,7 @@ export function briefing(app, m, onGo) {
   return ov;
 }
 
-export function debrief(app, m, res, { onNext, onReplay, last }) {
+export function debrief(app, m, res, { onNext, onReplay, last, next }) {
   const r = res.result;
   const d = m.debrief;
   const o = r.outcome;
@@ -99,9 +114,9 @@ export function debrief(app, m, res, { onNext, onReplay, last }) {
     h('h4', {}, 'Use it on real gear'), h('ul', { class: 'clean' }, d.real.map(x => h('li', {}, x))),
     h('h4', {}, 'Common mistakes'), h('ul', { class: 'clean' }, d.pitfalls.map(x => h('li', {}, x))),
     r.changeList?.length ? h('details', {}, h('summary', {}, `Your ${plural(r.changeList.length, 'change')}`), h('ul', { class: 'clean mono small' }, r.changeList.map(c => h('li', {}, c)))) : null,
-    objectiveTags(m.objectives, 'guided evidence'),
+    objectiveTags(m.objectives, 'guided evidence'), pagesFor(app, m.objectives),
   ], [h('button', { class: 'btn ghost', onclick: () => { ov.remove(); onReplay(); } }, 'Replay incident'),
-    h('button', { class: 'btn primary', onclick: () => { ov.remove(); onNext(); } }, last ? 'Finish the shift' : 'Next incident', icon('go'))]);
+    h('button', { class: 'btn primary', onclick: () => { ov.remove(); onNext(); } }, next || (last ? 'Finish the shift' : 'Next incident'), icon('go'))]);
   const ov = overlay(card, { dismissable: false });
   return ov;
 }
@@ -143,7 +158,7 @@ export function challengeSetup(app) {
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Difficulty' });
   const draw = () => { clear(seg); for (const [n, label] of [[1, 'One fault'], [2, 'Two faults']]) seg.append(h('button', { class: faults === n ? 'on' : '', 'aria-pressed': String(faults === n), onclick: () => { faults = n; draw(); } }, label)); };
   draw();
-  const back = () => { ov.remove(); app.showTitle(); };
+  const back = () => { ov.remove(); app.goHome(); };
   const card = sheet({ form: 'request', eyebrow: 'Night Shift challenge', title: 'Unseen faults, new addressing' }, [
     h('p', {}, 'A fully working district with a different addressing plan and VLAN numbers. Something breaks. You get a trouble ticket with user symptoms only. No trainer notes, no step hints, and the packet capture shows where traffic stopped but not why.'),
     h('p', { class: 'muted' }, 'Before handing it to you, the generator proves the challenge is solvable: it breaks a healthy copy and repairs it with a reference fix.'),
@@ -171,7 +186,8 @@ export function challengeDone(app, res) {
   }, [
     h('h4', {}, 'What was broken'), h('ul', { class: 'clean' }, app.challenge.ch.faults.map(f => h('li', {}, f.title, h('span', { class: 'muted' }, ` · ${f.objectives.join(', ')}`)))),
     h('p', { class: 'muted' }, r.unguided ? 'Counts as unguided evidence for these objectives. Another unguided success at least 24 hours from your first one on an objective counts as delayed recall.' : 'Hints were used, so this does not count as unguided evidence.'),
-  ], [h('button', { class: 'btn', onclick: () => { ov.remove(); app.showTitle(); } }, 'Title screen'), h('button', { class: 'btn primary', onclick: () => { ov.remove(); app.openChallengeSetup(); } }, 'Another shift', icon('go'))]);
+    pagesFor(app, [...new Set(app.challenge.ch.faults.flatMap(f => f.objectives))].sort()),
+  ], [h('button', { class: 'btn', onclick: () => { ov.remove(); app.goHome(); } }, app.homeLabel()), h('button', { class: 'btn primary', onclick: () => { ov.remove(); app.openChallengeSetup(); } }, 'Another shift', icon('go'))]);
   const ov = overlay(card, { dismissable: false });
 }
 
@@ -183,14 +199,15 @@ export function skills(app) {
     rows.push(h('div', { class: 'dom' }, `Domain ${dom} · ${DOMAINS[dom].name} · ${DOMAINS[dom].weight}% of the exam`));
     for (const o of OBJECTIVES.filter(x => x.domain === dom)) {
       const lv = level(p.objectives[o.id]);
-      rows.push(h('div', { class: 'mono' }, o.id), h('div', { title: o.note || '' }, h('span', {}, o.title, h('span', { class: 'vh' }, `. Evidence: ${NAMES[lv]}.`)), h('span', { class: `cov ${o.coverage}` }, o.coverage === 'none' ? 'not in game' : o.coverage)));
+      const page = app.courseOn && h('button', { class: 'linkish', type: 'button', onclick: () => app.openExam('manual', { objective: o.id }) }, 'course page');
+      rows.push(h('div', { class: 'mono' }, o.id), h('div', { title: o.note || '' }, h('span', {}, o.title, h('span', { class: 'vh' }, `. Evidence: ${NAMES[lv]}.`)), h('span', {}, h('span', { class: `cov ${o.coverage}` }, o.coverage === 'none' ? 'no incident' : o.coverage), page ? ' ' : null, page)));
       for (let k = 1; k <= 4; k++) rows.push(h('div', { 'aria-hidden': 'true' }, h('div', { class: `lv ${lv >= k ? 'on' : ''}` })));
     }
   }
   const close = () => { ov.remove(); app.afterMenu(); };
   const shown = OBJECTIVES.filter(o => level(p.objectives[o.id]) > 0).length;
-  const card = sheet({ form: 'practice', width: 1000, eyebrow: 'CompTIA Network+ N10-009 (unofficial map)', title: 'What you have shown, not what you have read', info: [['With evidence', `${shown} / ${OBJECTIVES.length}`], ['Unguided', String(OBJECTIVES.filter(o => level(p.objectives[o.id]) > 1).length)]] }, [
-    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomised challenge with no hints. DELAYED: did it again unguided at least a day later. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.'),
+  const card = sheet({ form: 'practice', width: 1000, eyebrow: 'On shift · mapped to Network+ N10-009 (unofficial)', title: 'What you have shown, not what you have read', info: [['With evidence', `${shown} / ${OBJECTIVES.length}`], ['Unguided', String(OBJECTIVES.filter(o => level(p.objectives[o.id]) > 1).length)]] }, [
+    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomised challenge with no hints. DELAYED: did it again unguided at least a day later. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', app.courseOn ? ' "No incident" means that the shift does not touch it: the exam course does.' : ''),
     h('div', { class: 'ladder' }, ['ID', 'Objective', 'Guided', 'Unguided', 'Delayed', 'Transfer'].map(x => h('div', { class: 'lh' }, x)), rows),
     h('h4', {}, 'Transfer labs (outside the game)'),
     h('div', { class: 'labs' }, Object.entries(TRANSFER_LABS).map(([id, text]) => h('div', { class: 'sideblock' }, h('b', { class: 'mono' }, id), ' ', h('span', { class: 'muted' }, objTitle(id)), h('p', {}, text),
@@ -230,7 +247,7 @@ export function guide(app) {
     h('ul', { class: 'clean' },
       h('li', {}, 'The simulator checks behaviour (does the traffic actually flow?), never a specific command. Any correct fix works; breaking something else fails the "do not break" checks.'),
       h('li', {}, 'After the fix you must prove it from where users are, e.g. curl from the PC. The checklist shows VERIFY when that is the last thing missing.'),
-      h('li', {}, 'Incidents 1–4 have a coach: the NEXT STEP slip and an orange marker. Later incidents have hints only (each costs reputation). T fast-forwards time when something needs to wait (spanning tree, DHCP retries).')),
+      h('li', {}, `Incidents ${COACHED} have a coach: the NEXT STEP slip and an orange marker. The others have hints only (each costs reputation). T fast-forwards time when something needs to wait (spanning tree, DHCP retries).`)),
     h('h4', {}, 'Which tool answers which question'),
     h('table', { class: 'table' }, h('tbody', {},
       [['Is there a link? At what speed/duplex?', 'show interfaces status · show interfaces g0/x · patch panel LEDs · TDR'],
@@ -269,12 +286,12 @@ export function settingsCard(app) {
         row('Motion', seg('motion', [[null, 'As the system'], ['full', 'Full'], ['reduced', 'Reduced']], true)),
         row('Mouse sensitivity', range('sensitivity', 0.3, 2.5, 0.05)),
         row('Invert look Y', seg('invertY', [[false, 'Off'], [true, 'On']])),
-        row('Step-by-step coach (incidents 1–4)', seg('coach', [[true, 'On'], [false, 'Off']])),
+        row(`Step-by-step coach (incidents ${COACHED})`, seg('coach', [[true, 'On'], [false, 'Off']])),
         row('Trainer notes (campaign)', seg('trainerNotes', [[true, 'On'], [false, 'Off']])),
         row('Sound volume', range('volume', 0, 1, 0.05)),
         row('Unlock all incidents', seg('unlockAll', [[false, 'No'], [true, 'Yes']])),
         row('Playtest log', h('div', { role: 'group' }, h('button', { class: 'btn small', onclick: () => app.exportTelemetry() }, 'Export JSON'), h('span', { class: 'muted small', style: { marginLeft: '10px' } }, 'Local only. Nothing is uploaded.'))),
-        row('Reset', h('div', { role: 'group' }, h('button', { class: 'btn small danger', onclick: async () => { if (await ask({ title: 'Delete everything?', text: 'This removes your saved shift, lesson progress, skill evidence and playtest log from this browser. It cannot be undone.', ok: 'Delete it all', cancel: 'Keep it', danger: true })) app.resetAll(); } }, 'Delete all local data')))),
+        row('Reset', h('div', { role: 'group' }, h('button', { class: 'btn small danger', onclick: async () => { if (await ask({ title: 'Delete everything?', text: 'This removes everything the game has stored in this browser: the saved shift, lesson, exam course, skill evidence, settings and playtest log. It cannot be undone.', ok: 'Delete it all', cancel: 'Keep it', danger: true })) app.resetAll(); } }, 'Delete all local data')))),
       note),
     h('div', { class: 'ft' }, h('button', { class: 'btn primary', onclick: close }, 'Done')));
   const ov = overlay(card, { onClose: close });
@@ -287,17 +304,19 @@ export function about(app) {
     h('ul', { class: 'clean' },
       h('li', {}, 'One deterministic network engine drives every console, the 3D world and every win condition.'),
       h('li', {}, 'Layer 1: links, speed/duplex auto-negotiation and parallel detection (duplex mismatch), cut cables, console vs Ethernet ports.'),
-      h('li', {}, 'Layer 2: 802.1Q access/trunk ports, native VLAN, per-VLAN spanning tree (PVST+ timers, Rapid PVST+), loop/broadcast-storm detection, PortFast, BPDU guard, DHCP snooping, MAC tables derived from forwarding.'),
+      h('li', {}, 'Layer 2: 802.1Q access/trunk ports, native VLAN, per-VLAN spanning tree (PVST+ timers, Rapid PVST+), loop/broadcast-storm detection, PortFast, BPDU guard, DHCP snooping, MAC tables learned from the frames that pass.'),
       h('li', {}, 'Layer 3: connected/static routes with recursive next-hop resolution, longest-prefix match, TTL, ICMP unreachables, Cisco extended/standard ACL semantics (first match, implicit deny), PAT. A subset of OSPFv2 between the two sites (incident 12).'),
       h('li', {}, 'IPv6: router advertisements, SLAAC, link-local addresses, neighbor discovery and static routes (incident 11).'),
       h('li', {}, 'Services: ISC DHCP (scopes, relay/giaddr, NAK, pool exhaustion, T1/T2 renewal, config parsing), BIND (zone parsing, reload, forwarding), Windows DNS client cache, HTTPS with certificate name checks, nginx up/down.')),
     h('h4', {}, 'Simplified or missing'),
     h('ul', { class: 'clean' },
       h('li', {}, 'Command shells are subsets. Output imitates Cisco IOS 15/IOS-XE, Windows 11 and Ubuntu 24.04 formats closely, but is not byte-identical.'),
-      h('li', {}, 'No wireless RF, VPN, NTP, SNMP, cloud, link aggregation, QoS or real TCP state machines. ACL denies are silent drops. Windows negative DNS caching is not modelled.'),
+      h('li', {}, 'On shift: no wireless RF, VPN, NTP, SNMP, cloud, link aggregation, QoS or real TCP state machines. ACL denies are silent drops. Windows negative DNS caching is not modelled.'),
       h('li', {}, 'Packet loss, latency and voice MOS are modelled per link and are illustrative, not measured.'),
       h('li', {}, 'The city and the room lights are a display of service health, not a model of a power grid.'),
-      h('li', {}, 'This has not been validated with learners yet. Finishing it is not evidence that you are ready for the Network+ exam.')),
+      app.courseOn ? h('li', {}, 'What the shift cannot simulate (radio, cloud, VPN, monitoring, recovery) is taught in the exam course with questions and practicals. They are our own; none comes from the real exam.') : null,
+      h('li', {}, app.courseOn ? 'This has not been validated with learners yet. Neither finishing the shift nor meeting the bar of the exam course is proof that you will pass the Network+ exam: nobody has compared them with exam results so far.'
+        : 'This has not been validated with learners yet. Finishing it is not evidence that you are ready for the Network+ exam.')),
     h('p', { class: 'muted' }, 'See docs/SIMULATION_MODEL.md and docs/QA_AND_NEXT_ITERATION.md in the repository for details and the playtest protocol.'),
     h('h4', {}, 'Credits'),
     h('p', { class: 'muted small' }, 'Rendering: three.js (MIT). Type: Big Shoulders Display, IBM Plex Mono and IBM Plex Sans Condensed, all under the SIL Open Font License 1.1. Full notices: docs/THIRD_PARTY.md.'),
@@ -315,8 +334,9 @@ export function pauseMenu(app) {
       app.mission() ? h('button', { class: 'btn', onclick: go(() => app.showBriefingAgain()) }, 'Incident briefing') : null,
       h('button', { class: 'btn', onclick: go(() => guide(app)) }, 'Field guide'),
       h('button', { class: 'btn', onclick: go(() => skills(app)) }, 'Skill evidence'),
+      app.courseOn ? h('button', { class: 'btn', onclick: go(() => app.openExam('manual')) }, 'Look something up in the manual') : null,
       h('button', { class: 'btn', onclick: go(() => settingsCard(app)) }, 'Settings'),
-      h('button', { class: 'btn ghost', onclick: go(() => app.quitToTitle()) }, app.mode === 'campaign' ? 'Save & quit to title' : 'Quit to title'))));
+      h('button', { class: 'btn ghost', onclick: go(() => app.quitToTitle()) }, app.mode === 'campaign' ? 'Save & quit to title' : app.back ? 'Back to the course' : 'Quit to title'))));
   const ov = overlay(card, { onClose: close });
   return ov;
 }

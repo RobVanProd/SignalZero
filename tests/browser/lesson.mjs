@@ -53,16 +53,16 @@ async function predictRight(p) {
 }
 
 async function continueThrough(p) {
-  // result -> (check) -> next
+  // result -> (explain) -> (check) -> next
   await p.click('.bn-card button:has-text("Continue")');
+  if ((await phase(p)) === 'explain') {
+    await p.fill('.bn-card textarea', 'ip route showed the default gateway was not the router, and ping got no replies.');
+    await p.click('.bn-card button:has-text("Submit")');
+  }
   if ((await phase(p)) === 'check') {
     const k = await p.evaluate(() => { const r = window.__SZ__.lesson(); return r.step.check.options.findIndex(o => o.correct || o.fault === r.st.transferFault); });
     await p.locator('.bn-card .bn-opt').nth(k).click();
     await p.click('.bn-card button:has-text("Continue")');
-  }
-  if ((await phase(p)) === 'explain') {
-    await p.fill('.bn-card textarea', 'ip route showed the default gateway was not the router, and ping got no replies.');
-    await p.click('.bn-card button:has-text("Submit")');
   }
   // a refresher card can appear when a misconception was seen twice
   while (await p.locator('.bn-card button:has-text("Got it")').count()) await p.click('.bn-card button:has-text("Got it")');

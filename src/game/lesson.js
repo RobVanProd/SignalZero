@@ -25,8 +25,9 @@ export class LessonRun {
     this.st = opts.resume ? clone(opts.resume) : {
       i: 0, transferFault: TRANSFER_FAULTS[Math.abs(seed) % TRANSFER_FAULTS.length], predictions: {}, checks: {}, explains: {},
       hints: {}, misconceptions: {}, taught: [], completed: [], skipped: [], gaveUp: {}, placement: null, startedAt: Date.now(),
-      stepTimes: {}, commands: 0,
+      stepTimes: {}, spent: {}, commands: 0,
     };
+    this.st.spent ||= {}; // saved by an earlier version
     if (!opts.resume && opts.transferFault && TRANSFER_FAULTS.includes(opts.transferFault)) this.st.transferFault = opts.transferFault;
     if (!opts.resume && opts.startAt) { const k = lesson.steps.findIndex(s => s.id === opts.startAt); if (k > 0) { this.st.i = k; this.st.skipped.push(...lesson.steps.slice(0, k).map(s => s.id)); this.st.facilitated = opts.startAt; } }
     this.consoles = {};
@@ -99,7 +100,7 @@ export class LessonRun {
     const out = textOf(r);
     if (/Error:|RTNETLINK answers|Unreachable|not found|unknown, try/.test(out)) this.errorsInStep++;
     this.observe(dev, line, out);
-    const tips = this.step?.support === 'independent' ? [] : this.remediation(dev, line, out);
+    const tips = !this.step || this.step.support === 'independent' ? [] : this.remediation(dev, line, out); // the bench stays usable after the last step
     this.log('lesson-cmd', { lesson: this.lesson.id, step: this.step?.id, dev, line: line.slice(0, 80), err: /Error:|RTNETLINK|Unreachable/.test(out) });
     return { ...r, frames, tips };
   }
@@ -188,17 +189,21 @@ export class LessonRun {
   finishTask() {
     if (!this.isDone()) return false;
     const s = this.step;
-    this.st.stepTimes[s.id] = Math.round((Date.now() - this.t0) / 1000);
+    this.keepTime();
+    this.st.stepTimes[s.id] = Math.round(this.st.spent[s.id]);
     this.phase = 'result';
     this.log('lesson-task-done', { lesson: this.lesson.id, step: s.id, sec: this.st.stepTimes[s.id], cmds: this.cmdsInStep, hints: this.hintIdx });
     return true;
   }
 
-  /** After the result: the explain-back question(s), then the next step. */
+  /**
+   * After the result: first in their own words, then the multiple-choice question, then the next step. The other way
+   * round the options would dictate the explanation, and the playtest scores the explanation.
+   */
   afterResult() {
     const s = this.step;
-    if (s.check && this.st.checks[s.id] === undefined) this.phase = 'check';
-    else if (s.explain && this.st.explains[s.id] === undefined) this.phase = 'explain';
+    if (s.explain && this.st.explains[s.id] === undefined) this.phase = 'explain';
+    else if (s.check && this.st.checks[s.id] === undefined) this.phase = 'check';
     else this.phase = 'next';
     return this.phase;
   }
@@ -233,9 +238,9 @@ export class LessonRun {
 
   hint() {
     const s = this.step;
-    if (s.support !== 'supported' || !s.hints) return null;
-    const h = s.hints[Math.min(this.hintIdx, s.hints.length - 1)];
-    this.hintIdx = Math.min(this.hintIdx + 1, s.hints.length);
+    const h = s?.support === 'supported' ? s.hints?.[this.hintIdx] : null;
+    if (!h) return null; // nothing to give, or all given
+    this.hintIdx++;
     this.st.hints[s.id] = this.hintIdx;
     this.log('lesson-hint', { lesson: this.lesson.id, step: s.id, n: this.hintIdx, kind: h.kind });
     return h;
@@ -244,9 +249,9 @@ export class LessonRun {
   /** Transfer only: explain the case (recorded as a give-up). */
   showMe() {
     const s = this.step;
+    if (!this.st.gaveUp[s.id]) this.log('lesson-giveup', { lesson: this.lesson.id, step: s.id, fault: this.st.transferFault });
     this.st.gaveUp[s.id] = true;
-    this.log('lesson-giveup', { lesson: this.lesson.id, step: s.id, fault: this.st.transferFault });
-    return s.reveal?.[this.st.transferFault] || null;
+    return this.revealed;
   }
 
   next() {
@@ -283,6 +288,16 @@ export class LessonRun {
     };
   }
 
+  /** Seconds spent on this step so far, across page loads. */
+  keepTime() {
+    const now = Date.now();
+    if (this.step) this.st.spent[this.step.id] = (this.st.spent[this.step.id] || 0) + (now - this.t0) / 1000;
+    this.t0 = now;
+  }
+
+  /** The explanation of the last case, if the learner has asked for it. */
+  get revealed() { return this.step && this.st.gaveUp[this.step.id] ? this.step.reveal?.[this.st.transferFault] || null : null; }
+
   /** Plain JSON for saving (the engine snapshot is the current step's start; the live bench is not kept). */
-  save() { return clone(this.st); }
+  save() { this.keepTime(); return clone(this.st); }
 }

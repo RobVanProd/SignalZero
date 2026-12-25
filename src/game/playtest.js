@@ -38,6 +38,37 @@ export function timeline(raw) {
 
 const presentBetween = (present, a, b) => present.reduce((t, [x, y]) => t + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0);
 
+/**
+ * Spans in which a work order or a report lay on the screen: from the start of an incident until "Start incident", and
+ * from a win until the next thing begins. Reading for four minutes is not being stuck.
+ */
+function reading(events, end) {
+  const spans = [];
+  let from = null;
+  for (const e of events) {
+    const opens = ['mission-start', 'replay', 'challenge-start', 'mission-win', 'challenge-win'].includes(e.type);
+    if (from !== null && (opens || e.type === 'incident-go' || e.type === 'title')) { spans.push([from, e.at]); from = null; }
+    if (opens) from = e.at;
+  }
+  if (from !== null) spans.push([from, end]);
+  return spans;
+}
+const without = (spans, holes) => holes.reduce((all, [a, b]) => all.flatMap(([x, y]) => [[x, Math.min(y, a)], [Math.max(x, b), y]].filter(([p, q]) => q > p)), spans);
+
+/**
+ * The part of the events that belongs to incidents worked without the coach. Copying every step of the coach gives
+ * exactly 2.0 diagnostic commands per change in incidents 1-4 (tests/unit/playtest.test.js), which is the threshold of
+ * the evidence gate: there the ratio says what the coach asked for. What the player does alone is reported beside it.
+ */
+function alone(events) {
+  let on = true;
+  return events.filter(e => {
+    if (e.type === 'mission-start' || e.type === 'replay') on = !!e.coach;
+    if (e.type === 'challenge-start') on = false;
+    return !on;
+  });
+}
+
 /** One player's campaign: the first 45 minutes from "Begin night shift", and what they did after that. */
 export function campaignReport(raw) {
   const { events, present, inst, full, last } = timeline(raw);
@@ -48,16 +79,20 @@ export function campaignReport(raw) {
   const end = Math.min(stop, last);
   const during = events.filter(e => e.at >= t0 && e.at <= stop);
   const complete = last - t0 >= (CAMPAIGN_MIN - 1) * MIN;
-  const cmds = during.filter(e => e.type === 'command');
+  const cmds = during.filter(e => e.type === 'command' && e.kind !== 'empty');
   const look = events.find(e => e.at >= t0 && isLook(e));
   const wins = during.filter(e => e.type === 'mission-win');
   const firstWin = events.find(e => e.at >= t0 && e.type === 'mission-win');
   // a stuck period: more than 3 minutes at the screen without a diagnostic command or a completed step
   const marks = [t0, ...during.filter(e => isLook(e) || ['goal', 'coach-step', 'mission-win'].includes(e.type)).map(e => e.at), end];
+  const working = without(present, reading(during, end));
   let stuckPeriods = 0;
-  for (let i = 1; i < marks.length; i++) if (presentBetween(present, marks[i - 1], marks[i]) > STUCK_MIN * MIN) stuckPeriods++;
-  const again = events.filter(e => e.at >= t0 && (e.type === 'replay' || (e.type === 'challenge-start' && firstWin && e.at > firstWin.at)));
-  const onwards = events.some(e => e.type === 'mission-start' && e.at > stop);
+  for (let i = 1; i < marks.length; i++) if (presentBetween(working, marks[i - 1], marks[i]) > STUCK_MIN * MIN) stuckPeriods++;
+  // doing it again: an incident that was already won, or a Night Shift ticket after the first win
+  const wonBefore = e => events.some(w => w.type === 'mission-win' && w.id === e.mission && w.at < e.at);
+  const again = events.filter(e => e.at >= t0 && ((e.type === 'replay' && wonBefore(e)) || (e.type === 'challenge-start' && firstWin && e.at > firstWin.at)));
+  const own = alone(during);
+  const onwards = events.some(e => e.at > stop && (e.type === 'mission-start' || (e.type === 'replay' && !wonBefore(e))));
   return {
     instrument: inst, logFull: full, observedMin: +((last - t0) / MIN).toFixed(1), complete,
     firstUsefulActionSec: look ? Math.round((look.at - t0) / 1000) : null,
@@ -69,9 +104,11 @@ export function campaignReport(raw) {
     hints: during.filter(e => e.type === 'hint').length,
     missionsWon: [...new Set(wins.map(w => w.id))],
     coached: [...new Set(during.filter(e => e.type === 'mission-start' && e.coach).map(e => e.id))],
+    uncoached: { diagnostic: own.filter(isLook).length, changes: own.filter(isChange).length }, // information, not a gate
     stuckPeriods,
     voluntaryReplays: again.length,
     startedNextAfter45: onwards,
+    courseOpened: during.some(e => e.type.startsWith('exam-')), // the exam course teaches outside the campaign: use the ?playtest link
     continued: again.length > 0 || onwards ? true : complete ? false : null, // null: the log ends before the free choice
   };
 }

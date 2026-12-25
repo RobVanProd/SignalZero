@@ -12,7 +12,8 @@ const LOOKS = new RegExp(`^(${[
   'sh|sho|show', 'ping6?', 'trace\\w*', 'pathping', 'mtr', 'nslookup', 'dig', 'host', 'curl', 'wget',
   'ipconfig(\\s+/(all|displaydns))?\\s*$', 'route\\s+print', 'arp(?!.*\\s-[ds]\\b)', 'netstat', 'getmac', 'hostname', 'netsh\\s.*\\bshow',
   'cat|less|more|head|tail|grep|ls', 'journalctl', 'systemctl\\s+(status|is-active|is-enabled|list-\\S+|cat)', 'ss', 'tcpdump', 'rdisc6', 'resolvectl(\\s+(status|query))?',
-  'ip(\\s+-\\S+)*\\s+(a|addr|address|l|link|r|ro|route|n|neigh|neighbor)\\b(?!.*\\b(add|del|delete|change|replace|append|flush|set)\\b)',
+  // Linux "ip route" looks; "ip route 0.0.0.0 ..." and "ip address 10.0.0.1 ..." are Cisco configuration
+  'ip(\\s+-\\S+)*\\s+(a|addr|address|l|link|r|ro|route|n|neigh|neighbor)\\b(?!\\s+(\\d|dhcp))(?!.*\\b(add|del|delete|change|replace|append|flush|set)\\b)',
   'dhcpd\\s+-t', 'dhcp-lease-list', 'named-check\\w+', 'nginx\\s+-t', 'test\\s+cable\\S*',
 ].join('|')})(\\s|$)`, 'i');
 
@@ -26,10 +27,13 @@ export function classify(line, { unknown = false, changed = false } = {}) {
   return LOOKS.test(l) ? 'diagnostic' : 'other';
 }
 
+/** The sessions of a stored log that can be read; one damaged entry must not stop the game. */
+const intact = saved => (saved?.v === 1 && Array.isArray(saved.sessions) ? saved.sessions.filter(s => s && s.id && Number.isFinite(s.start) && Array.isArray(s.events)) : []);
+
 export class Telemetry {
   constructor(saved, clock = Date.now) {
     this.clock = clock;
-    this.data = saved && saved.v === 1 && Array.isArray(saved.sessions) ? saved : { v: 1, sessions: [] };
+    this.data = { v: 1, sessions: intact(saved) };
     this.session = { id: Math.random().toString(36).slice(2, 10), start: clock(), inst: INSTRUMENT, last: 0, ua: typeof navigator !== 'undefined' ? navigator.userAgent : 'node', events: [] };
     this.data.sessions.push(this.session);
     if (this.data.sessions.length > 30) this.data.sessions.splice(0, this.data.sessions.length - 30);
@@ -47,8 +51,20 @@ export class Telemetry {
 
   command(host, line, { unknown = false, changed = false } = {}) { this.log('command', { host, kind: classify(line, { unknown, changed }), unknown, len: line.length }); }
 
+  /** What another tab of the same browser has written. Its sessions are taken over, this page's own one is not touched. */
+  absorb(saved) {
+    const other = intact(saved).filter(s => s.id !== this.session.id);
+    const seen = new Set([...other.map(s => s.id), this.session.id]);
+    this.data.sessions = [...this.data.sessions.filter(s => !seen.has(s.id)), ...other, this.session].sort((a, b) => a.start - b.start);
+  }
+
   /** Make room when the browser's storage is full: the oldest page load goes first. */
-  dropOldest() { if (this.data.sessions.length < 2) return false; this.data.sessions.shift(); return true; }
+  dropOldest() {
+    const i = this.data.sessions.findIndex(s => s !== this.session);
+    if (i < 0) return false;
+    this.data.sessions.splice(i, 1);
+    return true;
+  }
 
   export() {
     return JSON.stringify({

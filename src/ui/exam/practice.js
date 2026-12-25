@@ -2,7 +2,8 @@
 // later and again on another day.
 import { h, fmtDuration } from '../dom.js';
 import { icon } from '../icons.js';
-import { paperMark } from '../forms.js';
+import { paperMark, formName } from '../forms.js';
+import { PLACE } from '../../brand/halden.js';
 import { objective, SYLLABUS } from '../../exam/syllabus.js';
 import { choose, Session, dueList, missedList, standing, RULES } from '../../game/exam.js';
 import { seedOf } from '../../exam/rng.js';
@@ -20,7 +21,7 @@ function setup(x) {
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Number of questions' }, SIZES.map(n => h('button', { type: 'button', class: n === size ? 'on' : '', 'aria-pressed': String(n === size), onclick: e => { size = x.st.size = n; for (const b of seg.children) { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); } } }, String(n))));
   const weak = open.filter(o => o.n.seen > 0).sort((a, b) => b.n.seen / b.total - a.n.seen / a.total).slice(0, 4);
   return h('div', { class: 'x-setup' },
-    h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), 'Halden Municipal Networks'), h('span', {}, 'Form HMN-22 · Practice sheet')), h('h2', {}, 'Practice')),
+    h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), PLACE.org), h('span', {}, formName('drill'))), h('h2', {}, 'Practice')),
       h('div', { class: 'bd' },
         h('p', {}, due || missed ? `${due} ${due === 1 ? 'question is' : 'questions are'} due, ${missed} ${missed === 1 ? 'was' : 'were'} missed. The mix takes those first and fills up with new ones from the pages you have opened.` : open.length ? 'Nothing is due. The mix brings new questions from the pages you have opened.' : 'You have not opened a page of the manual yet. You can still start: pick an objective below and find out what you already know.'),
         h('div', { class: 'form' }, h('div', { class: 'lab' }, 'Questions'), seg),
@@ -83,7 +84,7 @@ export function practice(x, { objective: obj = null, size = 20, start = false, i
     const now2 = x.now();
     const o = obj ? standing(x.st, x.bank, now2).find(q => q.id === obj) : null;
     const comes = Math.min(...s.log.map(q => x.st.items[q.id].due).filter(t => t > now2));
-    el.replaceChildren(h('section', { class: 'card sheet holes x-card' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, 1), name), h('span', {}, 'Form HMN-22 · Practice sheet')), h('h2', {}, `${sum.right} of ${sum.asked} at the first try`)),
+    el.replaceChildren(h('section', { class: 'card sheet holes x-card' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, 1), name), h('span', {}, formName('drill'))), h('h2', {}, `${sum.right} of ${sum.asked} at the first try`)),
       h('div', { class: 'bd' }, h('p', {}, `${fmtDuration(Math.max(sum.secs, 1))} of answering${sum.asked ? `, ${Math.round(sum.secs / Math.max(1, s.log.length))} seconds a question. The exam leaves you about 60` : ''}.`),
         o && o.n.new ? h('p', {}, `${o.n.new} of ${o.total} points of ${obj} have not been asked yet.`) : null,
         sum.missed.length ? h('div', {}, h('h4', {}, 'To look at again'), h('ul', { class: 'clean' }, sum.missed.map(i => { const sec = x.bank.sectionFor(i); return h('li', {}, rich(i.q, { quiet: true }), sec ? [' ', h('button', { class: 'linkish', type: 'button', onclick: () => x.show('manual', { objective: sec.obj, section: sec.id }) }, `${sec.obj} ${sec.title}`)] : null); }))) : h('p', {}, 'Nothing missed. The real test is whether you still know it in a few days.'),

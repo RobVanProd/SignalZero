@@ -5,7 +5,7 @@ import { h, clear, ask, overlay } from '../dom.js';
 import { lightMark } from '../forms.js';
 import { EXAM } from '../../exam/syllabus.js';
 import { bank as course } from '../../exam/index.js';
-import { emptyExam, addMinutes, dueList, missedList } from '../../game/exam.js';
+import { openRecord, addMinutes, dueList, missedList } from '../../game/exam.js';
 import { record } from './record.js';
 import { manual } from './manual.js';
 import { practice } from './practice.js';
@@ -21,7 +21,7 @@ const VIEWS = {
 export class ExamScreen {
   constructor(host, { view = 'record', args = {}, bank = course } = {}) {
     this.host = host;
-    this.st = host.load() || emptyExam(this.now());
+    this.st = openRecord(host.load(), bank, this.now());
     this.bank = bank;
     // what a view may use; nothing else of the screen
     this.x = {
@@ -74,6 +74,7 @@ export class ExamScreen {
 
   open(name, args = {}) {
     this.name = name;
+    this.at = { view: name, args }; // where to come back to after an incident
     const v = VIEWS[name][1](this.x, args);
     this.view = v instanceof Node ? { el: v } : v;
     clear(this.body).append(this.view.el);
@@ -88,6 +89,16 @@ export class ExamScreen {
     this.body.focus({ preventScroll: true });
     this.view.shown?.();
   }
+
+  /** Another tab has recorded something: go on from there, but keep a paper that is being written here. */
+  replace(st) {
+    const paper = this.view?.running ? this.st.running : null;
+    for (const k of Object.keys(this.st)) delete this.st[k];
+    Object.assign(this.st, openRecord(st, this.bank, this.now()), paper && { running: paper });
+  }
+
+  /** The page is being hidden or closed: keep what is on it. */
+  keep() { this.host.save(this.st); }
 
   /** Take the screen away. The host is told, so that the game can show what comes next. */
   close() { this.dispose(); this.host.exit(); }

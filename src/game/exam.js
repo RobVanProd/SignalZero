@@ -7,6 +7,7 @@
 import { SYLLABUS, DOMAINS, POINTS, objective, objectiveOf } from '../exam/syllabus.js';
 import { rngOf, seedOf } from '../exam/rng.js';
 import { present, mark } from '../exam/items.js';
+import { Attempt } from '../exam/practical.js';
 
 export const EXAM_KEY = 'signalzero.exam.v1';
 export const HOUR = 3600e3;
@@ -38,6 +39,34 @@ export const COURSE = [
 export const ORDER = COURSE.flatMap(c => c.objectives);
 
 export const emptyExam = (now = Date.now()) => ({ v: 1, created: now, items: {}, read: {}, jobs: {}, papers: [], days: {} });
+
+/** What an entry of a paper looks like, as a number: a later version of the course may ask something else under its name. */
+function looks(bank, q) {
+  if (!q.job) { const item = bank.item(q.id, q.seed); return item && seedOf(JSON.stringify(item)); }
+  const def = bank.practical(q.job);
+  if (!def) return null;
+  const at = new Attempt({ ...def, console: null }, q.seed);
+  return seedOf(JSON.stringify([at.d, at.form, at.key, at.tasks.map(t => t.text)]));
+}
+
+/**
+ * A stored record as this version of the course can use it. Damaged parts are left out. Answers to questions that no
+ * longer exist stay on record, they just count for nothing. A paper that was made with questions that have changed
+ * since can be neither continued nor shown: marking it against new answers would be wrong. `lost` tells the player.
+ */
+export function openRecord(saved, bank, now = Date.now()) {
+  const st = { ...emptyExam(now), ...(saved?.v === 1 ? saved : null) };
+  const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  for (const k of ['items', 'read', 'jobs', 'days']) if (!plain(st[k])) st[k] = {};
+  if (!Array.isArray(st.papers)) st.papers = [];
+  st.papers = st.papers.filter(p => plain(p) && Number.isFinite(p.score) && Array.isArray(p.domains));
+  for (const [id, r] of Object.entries(st.items)) if (!plain(r) || !Array.isArray(r.hits) || !Number.isFinite(r.due)) delete st.items[id];
+  for (const [id, a] of Object.entries(st.jobs)) if (!Array.isArray(a)) delete st.jobs[id];
+  const same = p => Array.isArray(p?.paper?.list) && p.paper.list.every(q => { try { return q.looks === looks(bank, q); } catch { return false; } });
+  if (st.running && !same(st.running)) { st.running = null; st.lost = true; }
+  if (st.last && !same(st.last)) st.last = null;
+  return st;
+}
 
 const dayKey = t => new Date(t).toISOString().slice(0, 10);
 function tally(st, now, what, n = 1) { const d = (st.days[dayKey(now)] ||= { q: 0, right: 0, min: 0 }); d[what] = (d[what] || 0) + n; }
@@ -288,7 +317,7 @@ export function buildPaper(st, bank, { kind = 'full', seed, only = null }) {
       for (const id of take) picked.push({ id, obj: o.id, domain: d.id, seed: seedOf(seed, id), unseen: bank.isGenerated(id) || !wasSeen(st, id) });
     });
   }
-  return { v: 1, kind, seed, minutes: P.minutes, list: [...jobs, ...rng.shuffle(picked)] };
+  return { v: 1, kind, seed, minutes: P.minutes, list: [...jobs, ...rng.shuffle(picked)].map(q => ({ ...q, looks: looks(bank, q) })) };
 }
 
 /** Marks a finished paper. A practical gives credit per field, as the exam may; a question is right or wrong. */

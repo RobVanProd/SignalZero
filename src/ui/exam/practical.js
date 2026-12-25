@@ -2,7 +2,7 @@
 // serves practice (marked at once, with reasons) and mock papers (silent until the paper is handed in).
 import { h, clear } from '../dom.js';
 import { icon } from '../icons.js';
-import { paperMark } from '../forms.js';
+import { paperMark, FORMS } from '../forms.js';
 import { Attempt } from '../../exam/practical.js';
 import { objective, SYLLABUS } from '../../exam/syllabus.js';
 import { recordJob, jobState, RULES } from '../../game/exam.js';
@@ -92,7 +92,7 @@ export class PracticalPane {
   draw() {
     const { at, x } = this;
     const top = this.left.scrollTop;
-    clear(this.left).append(h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), `Practical · ${at.def.obj}`), h('span', {}, 'Form HMN-23')), h('h2', {}, at.def.title), ...blocks(at.brief(), this.ctx));
+    clear(this.left).append(h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), `Practical · ${at.def.obj}`), h('span', {}, `Form ${FORMS.practical[0]}`)), h('h2', {}, at.def.title), ...blocks(at.brief(), this.ctx));
     this.list = at.tasks.length ? h('ul', { class: 'checklist x-tasks' }) : null;
     if (this.list) { this.left.append(this.list); this.tasks(); }
     if (this.inline) this.left.append(this.inline);

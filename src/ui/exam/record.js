@@ -85,7 +85,7 @@ export function record(x) {
   const stateBar = o => h('div', { class: 'x-seg', role: 'img', 'aria-label': Object.entries(WORDS).filter(([k]) => o.n[k]).map(([k, w]) => `${o.n[k]} ${w}`).join(', ') }, ['held', 'fading', 'once', 'seen', 'new'].filter(k => o.n[k]).map(k => h('i', { class: k, style: { flexGrow: o.n[k] } })));
   const course = h('div', { class: 'x-course' }, COURSE.map((part, i) => h('section', {}, h('h4', {}, h('span', {}, `Part ${i + 1}`), part.title),
     part.objectives.map(id => { const o = by[id]; return h('button', { class: `x-row ${o.read ? 'read' : ''}`, type: 'button', onclick: () => x.show('manual', { objective: id }) }, h('b', { class: 'mono' }, id), h('span', {}, o.title), stateBar(o), h('em', { class: 'mono' }, `${o.n.held}/${o.total}`)); }),
-    part.play.length ? h('div', { class: 'x-play' }, h('small', {}, 'In the game'), part.play.map(id => { const m = x.host.incident(id); return m ? h('button', { class: 'chip', type: 'button', onclick: () => x.play(id) }, m.name) : null; })) : null)));
+    part.play.length ? h('div', { class: 'x-play' }, h('small', {}, 'In the game'), part.play.map(id => { const m = x.host.incident(id); return m?.go ? h('button', { class: 'chip', type: 'button', onclick: () => x.play(id) }, m.name) : m ? h('span', { class: 'muted' }, m.name) : null; })) : null)));
 
   return h('div', { class: 'x-record' },
     h('header', { class: 'x-hero' }, h('div', { class: 'eyebrow' }, 'Record of qualification'),

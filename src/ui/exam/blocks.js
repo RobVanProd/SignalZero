@@ -14,7 +14,7 @@ export function rich(text, ctx = {}) {
     if (x.t !== 'ref') return x.v;
     const o = objective(x.to);
     const label = x.v !== x.to ? x.v : o ? `${o.id} ${o.title}` : ctx.incident?.(x.to)?.name || x.to;
-    if (ctx.quiet) return label;
+    if (ctx.quiet || (!o && !ctx.incident?.(x.to)?.go)) return label;
     return h('button', { class: 'linkish', type: 'button', onclick: () => (o ? ctx.go?.(o.id) : ctx.play?.(x.to)) }, label);
   });
 }
@@ -70,7 +70,7 @@ function think(b, ctx) {
 
 function played(b, ctx) {
   const m = ctx.incident?.(b.game);
-  return h('div', { class: 'x-game' }, h('div', { class: 'x-k' }, m ? m.name : b.game), h('p', {}, rich(b.text, ctx)), m && !ctx.quiet ? h('button', { class: 'btn small', type: 'button', onclick: () => ctx.play(b.game) }, m.go, icon('go')) : null);
+  return h('div', { class: 'x-game' }, h('div', { class: 'x-k' }, m ? m.name : b.game), h('p', {}, rich(b.text, ctx)), m?.go && !ctx.quiet ? h('button', { class: 'btn small', type: 'button', onclick: () => ctx.play(b.game) }, m.go, icon('go')) : null);
 }
 
 export function block(b, ctx = {}) {
