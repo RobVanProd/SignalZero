@@ -367,7 +367,8 @@ export class App {
     const p = payoff({ worst: this.toll.worst, now, flows: this.eng.s.flows, mission, seconds });
     const hold = (this.world.hold = new Set(p.back));
     await scene.wait(1300); // time to read the answer that proved it
-    while (this.editorOpen && !scene.cancelled) await scene.wait(400);
+    // whoever is typing in a file, in the menu or reading the manual finishes that first
+    while ((this.editorOpen || this.exam || this.overlayKind === 'menu') && !scene.cancelled) await scene.wait(400);
     if (scene.cancelled) return;
     this.closeOverlay();
     this.overlayKind = 'scene';
@@ -606,6 +607,7 @@ export class App {
     this.term.close();
     this.patchWin.close();
     this.mapWin.close();
+    for (const card of document.querySelectorAll('#ui > .overlay.station')) card.remove(); // phone, camera wall, unknown device
     this.overlayKind = null;
     if (this.mode !== 'title') this.world.controls.enabled = true;
   }
@@ -797,9 +799,7 @@ export class App {
     const knob = h('div', { class: 'knob' });
     const stick = h('div', { class: 'stick' }, knob);
     const use = h('button', { class: 'use', onclick: () => this.interact() }, 'USE');
-    const map = h('button', { class: 'mini', onclick: () => this.openMap() }, 'MAP');
-    const menu = h('button', { class: 'mini', onclick: () => this.openMenu() }, 'MENU');
-    wrap.append(stick, h('div', { class: 'tbtns' }, menu, map, use));
+    wrap.append(stick, h('div', { class: 'tbtns' }, use)); // map, manual and menu are in the toolbar
     this.hud.root.append(wrap); // part of the instruments: gone on the title screen, in a lesson and while the city is the message
     let sid = null;
     const move = e => {

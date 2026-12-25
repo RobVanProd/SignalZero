@@ -86,7 +86,7 @@ export class PatchWindow {
       this.sel = null;
       const r = app.patch(a, id);
       const ls = r.ok ? app.eng.linkStatus(r.id) : null;
-      this.outEl.textContent = !r.ok ? r.msg : ls.up ? `Patched ${a} ↔ ${id}. Link light: ON (${ls.speed} Mb/s ${ls.duplexA}-duplex).` : `Patched ${a} ↔ ${id}. Link light: OFF (${ls.fault === 'incompatible' ? 'no Ethernet signal on one end' : 'no link'}).`;
+      this.outEl.textContent = !r.ok ? r.msg : ls.up ? `Patched ${a} ↔ ${id}. Link light: ON (${ls.speed} Mb/s ${ls.duplexA}-duplex).` : `Patched ${a} ↔ ${id}. Link light: OFF (${ls.fault === 'incompatible' ? `no Ethernet signal on ${/^two console/.test(ls.reason) ? 'either' : 'one'} end` : 'no link'}).`;
     }
     this.render();
   }

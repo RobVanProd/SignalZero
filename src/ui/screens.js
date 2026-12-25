@@ -353,7 +353,7 @@ export function phoneDialog(app) {
     h('div', { class: 'hd' }, h('div', { class: 'eyebrow' }, 'Ward B dispatch line'), h('h2', {}, 'SIP desk phone')),
     h('div', { class: 'bd' }, out, h('p', { class: 'muted small' }, 'Call quality is estimated with a simplified ITU-T E-model from the simulated path loss, jitter and delay. MOS 4.0+ is good; below 3.6 most people complain.')),
     h('div', { class: 'ft' }, h('button', { class: 'btn', onclick: close }, 'Hang up'), h('button', { class: 'btn primary', disabled: !powered, onclick: call }, 'Test call')));
-  const ov = overlay(card, { onClose: close });
+  const ov = overlay(card, { onClose: close, cls: 'station' });
 }
 
 export function cctvDialog(app) {
@@ -367,7 +367,7 @@ export function cctvDialog(app) {
     h('div', { class: 'hd' }, h('div', { class: 'eyebrow' }, 'Sector B · CCTV'), h('h2', {}, `${live} / ${cams.count} feeds recording`)),
     h('div', { class: 'bd' }, h('p', {}, cams.powered === false ? 'The camera bank is not installed yet.' : `${cams.leases.length} cameras hold an IP address. ${live} reach the recorder on TCP 554.`), h('p', { class: 'muted small' }, 'The wall shows NO SIGNAL for cameras that cannot stream.')),
     h('div', { class: 'ft' }, h('button', { class: 'btn primary', onclick: close }, 'OK')));
-  const ov = overlay(card, { onClose: close });
+  const ov = overlay(card, { onClose: close, cls: 'station' });
 }
 
 export function rogueDialog(app) {
@@ -377,5 +377,5 @@ export function rogueDialog(app) {
     h('div', { class: 'hd' }, h('div', { class: 'eyebrow' }, 'Unknown device'), h('h2', {}, 'Pocket travel router')),
     h('div', { class: 'bd' }, h('p', {}, 'A small white travel router is plugged into a lobby wall jack. The sticker on the bottom reads:'), h('div', { class: 'slip mono hintbox' }, `MAC ${mac}\nDefault LAN 192.168.8.1 · DHCP on`), h('p', { class: 'muted small', style: { marginTop: '12px' } }, 'Unplugging it removes the immediate problem. It does not stop the next one.')),
     h('div', { class: 'ft' }, h('button', { class: 'btn', onclick: close }, 'Leave it'), h('button', { class: 'btn danger', onclick: () => { ov.remove(); app.unplugRogue(); app.afterMenu(); } }, 'Unplug it')));
-  const ov = overlay(card, { onClose: close });
+  const ov = overlay(card, { onClose: close, cls: 'station' });
 }

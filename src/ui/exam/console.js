@@ -1,5 +1,5 @@
 // Consoles inside a practical: the same shells as in the game, on a network of their own.
-import { h, clear, outLine } from '../dom.js';
+import { h, clear, outLine, cmdLine, Transcript } from '../dom.js';
 import { createSession, execute, complete, saveFile, prompt as promptOf } from '../../cli/index.js';
 import { openEditor } from '../editor.js';
 
@@ -14,17 +14,28 @@ export class ConsolePane {
     this.render();
   }
 
+  /** Another device gets a new console; the same one only gets what is new. */
   render(focus) {
     const c = this.state[this.dev];
-    const d = this.eng.s.devices[this.dev];
-    this.out = h('div', { class: `term scroll os-${d.os}`, role: 'log', 'aria-live': 'polite', tabindex: 0 }, c.lines.slice(-300).map(l => (l.t === 'cmd' ? h('div', { class: 'ln cmd' }, h('span', { class: 'pr' }, `${l.prompt} `), l.text) : l.t === 'note' ? h('span', { class: `note ${l.sim ? 'sim' : ''}` }, l.text) : outLine(l.text))));
+    if (this.shown !== this.dev) this.build(c);
+    this.log.show(c.lines);
+    this.promptEl.textContent = promptOf(this.eng, c.sess);
+    this.input.value = '';
+    this.hist = c.hist.length;
+    if (focus && !this.host.touch) this.input.focus({ preventScroll: true });
+  }
+
+  build(c) {
+    this.shown = this.dev;
+    this.log = new Transcript(`os-${this.eng.s.devices[this.dev].os}`, l => (l.t === 'cmd' ? cmdLine(l) : l.t === 'note' ? h('span', { class: `note ${l.sim ? 'sim' : ''}` }, l.text) : outLine(l.text)), 300);
+    this.log.el.tabIndex = 0;
+    this.log.show(c.lines); // before it is on the page: what was printed earlier is not announced again
+    this.promptEl = h('span', { class: 'pr' });
     this.input = h('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': `Command on ${this.dev}`, placeholder: 'type a command', onkeydown: e => this.key(e) });
     clear(this.el).append(
       h('div', { class: 'bn-devtabs', role: 'group', 'aria-label': 'Consoles' }, this.devs.map(id => h('button', { class: `bn-devtab ${id === this.dev ? 'on' : ''}`, type: 'button', 'aria-pressed': String(id === this.dev), onclick: () => { this.dev = id; this.render(true); } }, id, h('small', {}, ` ${OS[this.eng.s.devices[id].os]}`)))),
-      this.out, h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(this.input.value); } }, h('span', { class: 'pr' }, promptOf(this.eng, c.sess)), this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵')));
-    this.out.scrollTop = this.out.scrollHeight;
-    this.hist = c.hist.length;
-    if (focus && !this.host.touch) this.input.focus({ preventScroll: true });
+      this.log.el,
+      h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(this.input.value); } }, this.promptEl, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵')));
   }
 
   submit(line) {

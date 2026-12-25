@@ -1,6 +1,6 @@
 // Device console window: a real-feeling shell (history, Tab completion, IOS "?" help), a packet-capture tab,
 // field notes, and a sidebar with the live mission checklist, quick commands and hints.
-import { h, clear, overlay, tabBar, outLine } from './dom.js';
+import { h, clear, overlay, tabBar, outLine, cmdLine, Transcript } from './dom.js';
 import { icon } from './icons.js';
 import { tick } from './hud.js';
 import { createSession, execute, complete, prompt as promptOf } from '../cli/index.js';
@@ -44,7 +44,8 @@ export class TerminalWindow {
     if (!c.lines.length) this.banner(d, c);
     this.histIdx = c.hist.length;
     const osBadge = { ios: 'IOS', windows: 'WIN', linux: 'LNX' }[d.os] || d.os;
-    this.out = h('div', { class: `term scroll os-${d.os}`, role: 'log', 'aria-live': 'polite' });
+    this.log = new Transcript(`os-${d.os}`, l => this.line(l));
+    this.out = this.log.el;
     this.pr = h('span', { class: 'pr' });
     this.input = h('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'command', placeholder: d.os === 'ios' ? 'type a command — ? for help, Tab to complete' : 'type a command — help lists supported commands' });
     this.input.addEventListener('keydown', e => this.key(e));
@@ -60,6 +61,7 @@ export class TerminalWindow {
         h('button', { class: 'btn small ghost mobile-only', onclick: () => this.side.classList.toggle('show') }, 'Goals'),
         h('button', { class: 'wclose', 'aria-label': 'Close', onclick: () => app.closeOverlay() }, icon('close'))),
       body);
+    this.log.show(c.lines); // before the window is on the page: what was printed earlier is not announced again
     this.ov = overlay(win, { onClose: () => app.closeOverlay() });
     this.render();
     this.renderSide();
@@ -95,18 +97,17 @@ export class TerminalWindow {
     if (k === 'console' && !this.app.touch) this.input.focus();
   }
 
+  line(l) {
+    if (l.t === 'cmd') return cmdLine(l);
+    if (l.t !== 'note') return outLine(l.text);
+    // simulator notes (a real command that is not modelled, a disclosed simplification) always show
+    const shown = l.sim || (l.coach ? this.app.coach.active : this.app.trainerNotes);
+    return shown ? h('span', { class: `note${l.coach ? ' coach' : ''}${l.sim ? ' sim' : ''}` }, l.text) : null;
+  }
+
   render() {
     const c = this.console(this.devId);
-    clear(this.out);
-    const frag = document.createDocumentFragment();
-    for (const l of c.lines.slice(-400)) {
-      // simulator notes (a real command that is not modelled, a disclosed simplification) always show
-      if (l.t === 'note') { if (l.sim || (l.coach ? this.app.coach.active : this.app.trainerNotes)) frag.append(h('span', { class: `note${l.coach ? ' coach' : ''}${l.sim ? ' sim' : ''}` }, l.text)); continue; }
-      if (l.t === 'cmd') { frag.append(h('div', { class: 'ln cmd' }, h('span', { class: 'pr' }, l.prompt + ' '), l.text)); continue; }
-      frag.append(outLine(l.text));
-    }
-    this.out.append(frag);
-    this.out.scrollTop = this.out.scrollHeight;
+    this.log.show(c.lines);
     this.pr.textContent = promptOf(this.app.eng, c.sess);
   }
 

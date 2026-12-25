@@ -2,7 +2,7 @@
 // Everything shown is read from the one bench engine the lesson runtime owns (src/game/lesson.js): the diagram's
 // addresses, routes and ARP tables, the frames (derived from the probes the last command really sent) and the
 // step's completion (a live check of the network, re-checked before any "done" is shown).
-import { h, clear, overlay, ask, outLine } from './dom.js';
+import { h, clear, overlay, ask, outLine, cmdLine, Transcript } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, lightMark } from './forms.js';
 import { fmtIp, networkOf } from '../engine/ipv4.js';
@@ -517,24 +517,28 @@ export class BenchScreen {
   }
 
   // ------------------------------------------------------------------ consoles
+  /** The console of the chosen PC. Another PC gets a new one; the same PC only gets what is new. */
   renderTerm() {
-    const box = clear(this.term);
-    const devs = HOSTS;
-    box.append(h('div', { class: 'bn-devtabs' }, devs.map(id => h('button', { class: `bn-devtab ${id === this.dev ? 'on' : ''}`, 'aria-pressed': String(id === this.dev), onclick: () => { this.dev = id; this.renderTerm(); if (!this.app.touch) this.input.focus(); } }, id, h('small', {}, ' Ubuntu')))));
     const c = this.run.console(this.dev);
     if (!c.lines.length) c.lines.push({ t: 'note', sim: true, text: `${this.dev}: Ubuntu 24.04, logged in as root. Type a command and press Enter; help lists the supported ones.` });
-    this.out = h('div', { class: 'term scroll os-linux bn-out', role: 'log', 'aria-live': 'polite' });
-    for (const l of c.lines.slice(-300)) {
-      if (l.t === 'cmd') this.out.append(h('div', { class: 'ln cmd' }, h('span', { class: 'pr' }, `${l.prompt} `), l.text));
-      else if (l.t === 'note') this.out.append(h('span', { class: `note ${l.sim ? 'sim' : ''} ${l.lesson ? 'lesson' : ''}` }, l.text));
-      else this.out.append(outLine(l.text));
-    }
+    if (this.termDev !== this.dev) this.buildTerm(c);
+    this.log.show(c.lines);
+    this.promptEl.textContent = promptOf(this.run.eng, c.sess);
+    this.input.value = '';
+    this.histIdx = c.hist.length;
+  }
+
+  buildTerm(c) {
+    this.termDev = this.dev;
+    this.log = new Transcript('os-linux bn-out', l => (l.t === 'cmd' ? cmdLine(l) : l.t === 'note' ? h('span', { class: `note ${l.sim ? 'sim' : ''} ${l.lesson ? 'lesson' : ''}` }, l.text) : outLine(l.text)), 300);
+    this.log.show(c.lines); // before it is on the page: what was printed earlier is not announced again
+    this.promptEl = h('span', { class: 'pr' });
     this.input = h('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': `command on ${this.dev}`, placeholder: 'type a command' });
     this.input.addEventListener('keydown', e => this.key(e));
-    const form = h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, h('span', { class: 'pr' }, promptOf(this.run.eng, c.sess)), this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵'));
-    box.append(this.out, form);
-    this.out.scrollTop = this.out.scrollHeight;
-    this.histIdx = c.hist.length;
+    clear(this.term).append(
+      h('div', { class: 'bn-devtabs' }, HOSTS.map(id => h('button', { class: `bn-devtab ${id === this.dev ? 'on' : ''}`, 'aria-pressed': String(id === this.dev), onclick: () => { this.dev = id; this.renderTerm(); if (!this.app.touch) this.input.focus(); } }, id, h('small', {}, ' Ubuntu')))),
+      this.log.el,
+      h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.promptEl, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵')));
   }
 
   fill(dev, text) {

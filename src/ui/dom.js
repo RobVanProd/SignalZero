@@ -82,6 +82,36 @@ export function ask({ title, text, ok = 'OK', cancel = 'Cancel', danger = false,
 /** One line of console output. Lines in columns keep them on a phone and scroll sideways there. */
 export const outLine = text => h('div', { class: /\S {2,}\S/.test(text) ? 'ln columnar' : 'ln' }, text);
 
+/**
+ * What a console has printed. It is a live region, so only new lines are added: a screen reader announces the answer to
+ * a command and not the whole session again. A line is an object that stays the same between two calls of show();
+ * `draw` makes its element, or null for a line that is not shown.
+ */
+export class Transcript {
+  constructor(cls, draw, max = 400) {
+    this.el = h('div', { class: `term scroll ${cls}`, role: 'log', 'aria-live': 'polite' });
+    this.draw = draw;
+    this.max = max;
+    this.nodes = new Map();
+  }
+
+  show(lines) {
+    const list = lines.slice(-this.max);
+    const keep = new Set(list);
+    for (const [l, el] of this.nodes) if (!keep.has(l)) { el?.remove(); this.nodes.delete(l); }
+    for (const l of list) {
+      if (this.nodes.has(l)) continue;
+      const el = this.draw(l);
+      this.nodes.set(l, el);
+      if (el) this.el.append(el);
+    }
+    this.el.scrollTop = this.el.scrollHeight;
+  }
+}
+
+/** The line a command was typed on. */
+export const cmdLine = l => h('div', { class: 'ln cmd' }, h('span', { class: 'pr' }, `${l.prompt} `), l.text);
+
 /** A strip of tabs (arrow keys move along it). onShow(name) runs for every choice; call select(name) to mark it. */
 export function tabBar(defs, onShow, label) {
   const btns = {};

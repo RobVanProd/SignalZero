@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../../src/engine/engine.js';
-import { buildDistrict, zoneFile, net } from '../../src/content/district.js';
+import { buildDistrict, patchConnect, zoneFile, net } from '../../src/content/district.js';
 import { MISSIONS, buildMissionStart } from '../../src/content/missions.js';
 import { FAULTS, ChallengeRun, buildHealthy, generateChallenge, healthReport, randomParams, rngFrom } from '../../src/content/challenges.js';
 import { Campaign } from '../../src/game/campaign.js';
@@ -45,6 +45,16 @@ test('a router without a route answers "host unreachable", and both Windows tool
   const t = on('DISPATCH-01', 'tracert 203.0.113.20');
   assert.match(t, /^ {2}2 {2}10\.42\.10\.1 {2}reports: Destination host unreachable\.$/m);
   assert.doesNotMatch(t, /net unreachable/i);
+});
+
+test('a cord from console port to console port gives no link light, and neither does console to Ethernet', () => {
+  for (const [a, b] of [['P03', 'P06'], ['P03', 'P04']]) {
+    const eng = at(1);
+    const r = patchConnect(eng, a, b);
+    assert.equal(r.ok, true, 'it fits: the same connector');
+    assert.equal(eng.linkStatus(r.id).up, false, `${a} to ${b}`);
+    assert.equal(eng.linkStatus(r.id).fault, 'incompatible');
+  }
 });
 
 test('IOS takes a global command inside a submode; what the submode owns stays there', () => {

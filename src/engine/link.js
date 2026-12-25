@@ -59,6 +59,7 @@ export function linkStatus(state, link) {
   if (pa.kind !== pb.kind) {
     return { up: false, reason: `incompatible ports (${pa.kind} ↔ ${pb.kind}); a console port does not carry Ethernet`, fault: 'incompatible' };
   }
+  if (pa.kind === 'console') return { up: false, reason: 'two console ports: serial lines, no Ethernet and no link light', fault: 'incompatible' };
   if (pa.media !== pb.media || (link.media !== pa.media && link.media !== 'wifi')) {
     return { up: false, reason: 'media mismatch', fault: 'media' };
   }
