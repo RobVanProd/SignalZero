@@ -29,6 +29,9 @@ function fontFaces() {
   return out;
 }
 
+/** All styles of the page: fonts, inks, the interface, the exam course. */
+export const pageStyles = () => `${fontFaces()}${cssInks()}\n${['src/ui/styles.css', 'src/ui/exam/exam.css'].map(f => readFileSync(join(root, f), 'utf8')).join('\n')}`;
+
 async function build() {
   const t0 = Date.now();
   const res = await esbuild.build({
@@ -44,7 +47,7 @@ async function build() {
   });
   const js = res.outputFiles[0].text;
   // The inks and the mark have one source, src/brand. (--watch does not re-read those two modules: restart it.)
-  const css = fontFaces() + cssInks() + '\n' + readFileSync(join(root, 'src/ui/styles.css'), 'utf8');
+  const css = pageStyles();
   let html = readFileSync(join(root, 'src/index.html'), 'utf8');
   html = html.replace('__INK__', INKS.ink).replace('__FAVICON__', () => faviconHref())
     .replace('/*__STYLES__*/', () => css).replace('/*__SCRIPT__*/', () => js.replace(/<\/script/gi, '<\\/script'));
@@ -53,8 +56,9 @@ async function build() {
   console.log(`Built dist/signal-zero.html  ${(html.length / 1024).toFixed(0)} KB  in ${Date.now() - t0} ms`);
 }
 
-await build();
-if (watch) {
+const main = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+if (main) await build();
+if (main && watch) {
   const { watch: fsWatch } = await import('node:fs');
   let timer = null;
   fsWatch(join(root, 'src'), { recursive: true }, () => {

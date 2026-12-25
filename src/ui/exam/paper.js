@@ -1,0 +1,167 @@
+// The mock exam: a paper with the real one's shape and clock. Nothing is marked before it is handed in. A paper that is
+// interrupted (closed tab, reload) goes on where it stopped, and the report says so.
+import { h, clear, ask, fmtDuration } from '../dom.js';
+import { icon } from '../icons.js';
+import { paperMark, stamp } from '../forms.js';
+import { DOMAINS, EXAM } from '../../exam/syllabus.js';
+import { PAPERS, RULES, buildPaper, markPaper, recordPaper, recordJob, wasSeen, paperPasses } from '../../game/exam.js';
+import { mark, answered, present } from '../../exam/items.js';
+import { rngOf } from '../../exam/rng.js';
+import { Attempt } from '../../exam/practical.js';
+import { question, keyChoice } from './question.js';
+import { PracticalPane } from './practical.js';
+import { rich } from './blocks.js';
+
+const pct = v => `${Math.round(v * 100)}%`;
+const clock = s => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`;
+
+/** Questions kept for papers that this player has never seen. */
+export const unseenLeft = (st, bank) => [...bank.items.values()].filter(i => i.exam && !wasSeen(st, i.id)).length;
+
+function intro(x) {
+  const left = unseenLeft(x.st, x.bank);
+  const run = x.st.running;
+  let kind = 'full';
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Length' }, Object.entries(PAPERS).map(([k, p]) => h('button', { type: 'button', class: k === kind ? 'on' : '', 'aria-pressed': String(k === kind), onclick: e => { kind = k; for (const b of seg.children) { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); } say(); } }, p.name)));
+  const about = h('p', {});
+  const say = () => { const p = PAPERS[kind]; about.replaceChildren(h('b', {}, `${p.questions} questions in ${p.minutes} minutes`), `, ${p.practicals} of them practical. ${kind === 'full' ? 'This is the size of the real exam, and the only one that counts for the bar.' : 'Good for getting used to the clock. It does not count for the bar.'}`); };
+  say();
+  const begin = () => { x.st.running = { paper: buildPaper(x.st, x.bank, { kind, seed: x.now() % 1e9 }), answers: {}, flags: [], times: {}, used: 0, breaks: 0, i: 0 }; x.log('exam-paper-start', { kind }); x.save(); x.show('paper', { run: true }); };
+  return h('div', { class: 'x-setup' }, h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), 'Halden Municipal Networks'), h('span', {}, 'Form HMN-25 · Examination paper')), h('h2', {}, run ? 'A paper is waiting' : 'Mock exam')),
+    h('div', { class: 'bd' }, run ? h('p', {}, `${PAPERS[run.paper.kind].name}, question ${run.i + 1} of ${run.paper.list.length}, ${clock(run.paper.minutes * 60 - run.used)} left on the clock.`) : [
+      h('div', { class: 'form' }, h('div', { class: 'lab' }, 'Length'), seg), about,
+      h('h4', {}, 'As on the day'), h('ul', { class: 'clean' }, h('li', {}, 'Practical questions come first. Stuck on one? Flag it, move on, come back: they take the most time.'), h('li', {}, 'You can go back and change answers until you hand in. An empty answer is always wrong, so guess rather than leave a gap.'), h('li', {}, 'No marks, no reasons and no manual until the end.')),
+      h('p', {}, `The real exam has at most ${EXAM.questions} questions in ${EXAM.minutes} minutes and is passed with ${EXAM.pass} on a scale from ${EXAM.scale[0]} to ${EXAM.scale[1]}. How answers turn into that number is not published, so this paper reports plain percent, and our bar of ${pct(RULES.paper.overall)} is deliberately high.`),
+      h('p', { class: 'small' }, left ? `${left} questions kept for papers are new to you. A full paper uses about 70 of them.` : 'You have seen every question that was kept for papers. Further papers mix old ones with newly generated ones, so their scores say less.')]),
+    h('div', { class: 'ft' }, x.st.last ? h('button', { class: 'btn ghost', type: 'button', onclick: () => x.show('paper', { report: true }) }, 'Last report') : null, run ? h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (await ask({ title: 'Throw the paper away?', text: 'It will not be marked or recorded.', ok: 'Throw away', cancel: 'Keep it', danger: true })) { x.st.running = null; x.save(); x.show('paper'); } } }, 'Throw away') : null,
+      h('button', { class: 'btn primary', type: 'button', onclick: run ? () => { run.breaks++; x.show('paper', { run: true }); } : begin }, run ? 'Go on' : 'Start the clock', icon('go')))));
+}
+
+function sit(x) {
+  const R = x.st.running;
+  const { list, minutes } = R.paper;
+  const el = h('div', { class: 'x-paper' });
+  const time = h('span', { class: 'x-time', role: 'timer' });
+  const main = h('div', { class: 'x-main scroll' });
+  const grid = h('div', { class: 'x-grid90', role: 'group', 'aria-label': 'Questions' });
+  const where = h('b', {});
+  const flag = h('button', { class: 'btn small', type: 'button', onclick: () => { R.flags = R.flags.includes(R.i) ? R.flags.filter(k => k !== R.i) : [...R.flags, R.i]; status(); x.save(); } });
+  const back = h('button', { class: 'btn', type: 'button', onclick: () => go(R.i - 1) }, 'Back');
+  const fwd = h('button', { class: 'btn primary', type: 'button', onclick: () => (R.i + 1 < list.length ? go(R.i + 1) : hand()) });
+  let pane = null, t0 = x.now(), over = false;
+
+  const isDone = i => { const q = list[i]; if (q.job) return !!R.answers[i] && Object.entries(R.answers[i]).some(([, v]) => v && v.length); return answered(x.bank.item(q.id, q.seed), R.answers[i]); };
+  const status = () => {
+    where.textContent = `${R.i + 1} of ${list.length}`;
+    const on = R.flags.includes(R.i);
+    flag.textContent = on ? 'Flagged' : 'Flag';
+    flag.setAttribute('aria-pressed', String(on));
+    flag.classList.toggle('on', on);
+    back.disabled = R.i === 0;
+    fwd.replaceChildren(R.i + 1 < list.length ? 'Next' : 'Hand in', icon('go'));
+    clear(grid).append(...list.map((q, i) => h('button', { type: 'button', class: `${i === R.i ? 'cur' : ''} ${isDone(i) ? 'done' : ''} ${R.flags.includes(i) ? 'flag' : ''}`, 'aria-label': `Question ${i + 1}${q.job ? ', practical' : ''}${isDone(i) ? ', answered' : ', open'}${R.flags.includes(i) ? ', flagged' : ''}`, onclick: () => go(i) }, String(i + 1))));
+  };
+  const draw = keep => {
+    const q = list[R.i];
+    if (q.job) {
+      if (keep) { status(); return; }
+      pane?.dispose();
+      pane = new PracticalPane(x, new Attempt(x.bank.practical(q.job), q.seed, R.answers[R.i] || {}), { mode: 'paper', onChange: () => { R.answers[R.i] = pane.at.answers; status(); } });
+      main.replaceChildren(pane.el);
+    } else {
+      const item = x.bank.item(q.id, q.seed);
+      const focus = keep && main.contains(document.activeElement) ? [...main.querySelectorAll('button,select,input')].indexOf(document.activeElement) : -1;
+      main.replaceChildren(h('article', { class: 'x-card sheet holes', tabindex: -1 }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), 'Mock exam'), h('span', {}, `Question ${R.i + 1}`)),
+        question(item, present(item, rngOf('view', q.seed)), { answer: R.answers[R.i], result: null, ctx: { ...x.ctx, quiet: true }, change: (v, quiet) => { R.answers[R.i] = v; if (quiet) status(); else draw(true); } })));
+      if (focus >= 0) [...main.querySelectorAll('button,select,input')][focus]?.focus({ preventScroll: true });
+    }
+    if (!keep) { main.scrollTop = 0; (main.querySelector('.x-card') || main).focus?.({ preventScroll: true }); }
+    status();
+  };
+  const spend = () => { const s = Math.round((x.now() - t0) / 1000); R.times[R.i] = (R.times[R.i] || 0) + s; t0 = x.now(); };
+  const go = i => { if (i < 0 || i >= list.length) return; spend(); pane?.dispose(); pane = null; R.i = i; draw(); x.save(); };
+  const hand = async () => {
+    const open = list.filter((_, i) => !isDone(i)).length;
+    if (!await ask({ title: 'Hand in the paper?', text: open ? `${open} ${open === 1 ? 'question has' : 'questions have'} no answer yet, and an empty answer is wrong.` : R.flags.length ? `Everything is answered. ${R.flags.length} still flagged.` : 'Everything is answered.', ok: 'Hand in', cancel: 'Back to the paper' })) return;
+    finish(true);
+  };
+  const finish = by => {
+    spend();
+    clearInterval(tick);
+    const results = list.map((q, i) => (q.job ? new Attempt(x.bank.practical(q.job), q.seed, R.answers[i] || {}).mark().score : mark(x.bank.item(q.id, q.seed), R.answers[i]).right ? 1 : 0));
+    const res = markPaper(R.paper, results);
+    const now = x.now();
+    recordPaper(x.st, x.bank, R.paper, results, res, { now, secs: R.used, finished: true });
+    list.forEach((q, i) => { if (q.job) recordJob(x.st, q.job, { seed: q.seed, score: results[i], aided: false, now, secs: R.times[i] || 0 }); });
+    x.st.last = { t: now, paper: R.paper, answers: R.answers, results, times: R.times, used: R.used, breaks: R.breaks, byHand: by };
+    x.st.running = null;
+    x.minutes(R.used / 60);
+    x.log('exam-paper', { kind: R.paper.kind, score: Math.round(res.score * 100), unseen: Math.round(res.unseen * 100), secs: R.used });
+    x.save();
+    x.show('paper', { report: true });
+  };
+  const tick = setInterval(() => {
+    R.used++;
+    const left = minutes * 60 - R.used;
+    time.textContent = clock(Math.max(0, left));
+    time.classList.toggle('low', left <= 300);
+    if (R.used % 5 === 0) x.save();
+    if (left <= 0 && !over) { over = true; ask({ title: 'Time is up', text: 'On the day the paper would close now, so it is handed in as it is.', ok: 'See the report', cancel: null }).then(() => finish(false)); }
+  }, 1000);
+  time.textContent = clock(minutes * 60 - R.used);
+  el.append(h('div', { class: 'x-ptop' }, where, time, flag, h('button', { class: 'btn small ghost', type: 'button', onclick: hand }, 'Hand in')), h('div', { class: 'x-pbody' }, main, h('aside', { class: 'x-pside scroll' }, h('h4', {}, 'All questions'), grid, h('p', { class: 'x-key small' }, h('i', { class: 'done' }), 'answered ', h('i', { class: 'flag' }), 'flagged'))), h('div', { class: 'x-pfoot' }, back, fwd));
+  const keys = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return false;
+    const q = list[R.i];
+    if (e.key === 'ArrowRight' || (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement))) { if (R.i + 1 < list.length) go(R.i + 1); return true; }
+    if (e.key === 'ArrowLeft') { go(R.i - 1); return true; }
+    if (q.job) return false;
+    const item = x.bank.item(q.id, q.seed);
+    const k = keyChoice(item, present(item, rngOf('view', q.seed)), e.key);
+    if (k === null) return false;
+    R.answers[R.i] = item.kind === 'one' ? k : (R.answers[R.i] || []).includes(k) ? R.answers[R.i].filter(y => y !== k) : [...(R.answers[R.i] || []), k];
+    draw(true);
+    return true;
+  };
+  return { el, title: 'Mock exam', keys, wide: true, shown: () => draw(), leave: () => { clearInterval(tick); pane?.dispose(); if (x.st.running) { spend(); x.save(); } }, running: true, finish };
+}
+
+function report(x) {
+  const L = x.st.last;
+  const res = markPaper(L.paper, L.results);
+  const rec = x.st.papers.find(p => p.t === L.t) || x.st.papers[x.st.papers.length - 1];
+  const pass = rec && paperPasses(rec);
+  const P = PAPERS[L.paper.kind];
+  const wrong = L.paper.list.map((q, i) => ({ q, i })).filter(({ i }) => L.results[i] < 1);
+  const missedPoints = new Set(wrong.flatMap(({ q }) => (q.job ? x.bank.practical(q.job).on : x.bank.pointsOf(q.id))));
+  const again = x.bank.practice().filter(id => x.bank.pointsOf(id).some(p => missedPoints.has(p))).slice(0, 20);
+  const answered0 = L.paper.list.filter((q, i) => L.answers[i] === undefined).length;
+  const detail = ({ q, i }) => h('details', { class: 'x-rev' }, h('summary', {}, h('b', { class: 'mono' }, `${i + 1}`), h('span', {}, q.job ? `Practical: ${x.bank.practical(q.job).title} (${pct(L.results[i])})` : rich(x.bank.item(q.id, q.seed).q, { quiet: true })), h('small', { class: 'mono' }, q.obj)));
+  const revs = wrong.map(w => {
+    const d = detail(w);
+    d.addEventListener('toggle', () => {
+      if (!d.open || d.childElementCount > 1) return;
+      const { q, i } = w;
+      if (q.job) { const at = new Attempt(x.bank.practical(q.job), q.seed, L.answers[i] || {}); const pane = new PracticalPane(x, at, {}); pane.mark(); pane.draw(); pane.dispose(); d.append(pane.el); return; }
+      const item = x.bank.item(q.id, q.seed);
+      const sec = x.bank.sectionFor(item);
+      d.append(h('div', {}, question(item, present(item, rngOf('view', q.seed)), { answer: L.answers[i], result: mark(item, L.answers[i]), change() {}, ctx: x.ctx }), h('div', { class: 'x-res no' }, rich(item.why, x.ctx), sec ? h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => x.show('manual', { objective: sec.obj, section: sec.id }) }, `Read it up: ${sec.obj} ${sec.title}`)) : null)));
+    });
+    return d;
+  });
+  return h('div', { class: 'x-setup wide' }, h('section', { class: 'card sheet holes' },
+    h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, 1), 'Halden Municipal Networks'), h('span', {}, 'Form HMN-26 · Examination report')), stamp(pct(res.score), P.name.toUpperCase(), !pass && res.score < RULES.paper.overall), h('div', { class: 'eyebrow' }, new Date(L.t).toLocaleString()), h('h2', {}, pass ? 'At the bar' : res.score >= RULES.paper.overall ? 'A strong paper' : 'Not there yet')),
+    h('div', { class: 'bd' },
+      h('p', {}, h('b', {}, `${Math.round(res.score * res.n * 10) / 10} of ${res.n}`), ` in ${fmtDuration(L.used)}${L.breaks ? `, with ${L.breaks === 1 ? 'one interruption' : `${L.breaks} interruptions`}` : ''}${L.byHand ? '' : ', closed by the clock'}. ${answered0 ? `${answered0} left empty. ` : ''}`, pct(res.unseen), ' of the questions were new to you', res.unseenScore !== null ? `, and you got ${pct(res.unseenScore)} of those` : '', '.'),
+      rec?.kind === 'full' ? null : h('p', { class: 'small' }, 'Only a full paper counts for the bar.'),
+      h('table', { class: 'table x-doms' }, h('thead', {}, h('tr', {}, ['Domain', 'Questions', 'Score', ''].map(c => h('th', {}, c)))), h('tbody', {}, res.domains.filter(d => d.n).map(d => h('tr', {}, h('td', {}, DOMAINS.find(q => q.id === d.id).title), h('td', { class: 'mono' }, d.n), h('td', { class: 'mono' }, pct(d.score)), h('td', { class: 'x-dbar' }, h('div', { class: `x-meter ${d.score < RULES.paper.domain ? 'low' : ''}` }, h('i', { style: { width: pct(d.score) } }), h('u', { style: { left: pct(RULES.paper.domain) } }))))))),
+      h('p', { class: 'small muted' }, `The mark in the bars is the ${pct(RULES.paper.domain)} every domain needs.`),
+      wrong.length ? [h('h4', {}, `What went wrong (${wrong.length})`), ...revs] : h('p', {}, 'Nothing went wrong.')),
+    h('div', { class: 'ft' }, h('button', { class: 'btn', type: 'button', onclick: () => x.show('record') }, 'Where I stand'), again.length ? h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { ids: again, start: true }) }, 'Practice what went wrong', icon('go')) : null)));
+}
+
+export function paper(x, { run = false, report: rep = false } = {}) {
+  if (run && x.st.running) return sit(x);
+  if (rep && x.st.last) return { el: report(x), title: 'Examination report' };
+  return { el: intro(x), title: 'Mock exam' };
+}

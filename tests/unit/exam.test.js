@@ -1,0 +1,313 @@
+// The exam course's machinery: marking, evidence, spacing, papers, the bar for "ready". The content has its own test.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SYLLABUS, DOMAINS, POINTS, EXAM } from '../../src/exam/syllabus.js';
+import { Bank } from '../../src/exam/bank.js';
+import { normalize, present, mark, solution, answered } from '../../src/exam/items.js';
+import { Attempt, fieldsOf, accepts } from '../../src/exam/practical.js';
+import { rngOf } from '../../src/exam/rng.js';
+import { inline, plain, marked, unmarked } from '../../src/exam/markup.js';
+import { WORDS } from '../../src/exam/words.js';
+import { IPV4_DRILLS } from '../../src/exam/ipv4-drills.js';
+import { lab, reach } from '../../src/exam/lab.js';
+import * as X from '../../src/game/exam.js';
+
+const { DAY, HOUR, RULES } = X;
+const T0 = Date.UTC(2027, 0, 4, 9);
+
+/** A bank with the real objectives and made-up questions: per point two for practice and two kept for papers. */
+function madeUp({ reserve = 2 } = {}) {
+  const contents = SYLLABUS.map(o => ({
+    id: o.id, manual: [{ id: 'all', title: o.title, on: o.points.map(p => p.id), body: ['.'] }],
+    items: o.points.flatMap(p => [0, 1, ...Array.from({ length: reserve }, (_, i) => `x${i}`)].map(k => ({
+      id: `${p.id.slice(o.id.length + 1)}-${k}`, on: [p.id], lv: k === 0 ? 1 : 2, exam: String(k).startsWith('x'), q: `${p.id} ${k}`, a: 'right', x: [['a', '.'], ['b', '.'], ['c', '.']], why: '.',
+    }))),
+  }));
+  const practicals = Object.fromEntries(SYLLABUS.filter(o => o.hands).map(o => [o.id, [{
+    id: `job-${o.id.replace('.', '')}`, title: `Job ${o.id}`, on: [o.points[0].id], minutes: 5, exam: true, make: rng => ({ n: rng.int(1, 99) }), brief: () => 'Do it.',
+    form: () => [{ key: 'n', label: 'Number', type: 'number' }, { key: 'm', label: 'Pick', pick: ['x', 'y'] }], key: d => ({ n: String(d.n), m: 'y' }), why: () => ({ n: '.', m: '.' }),
+  }]]));
+  return new Bank({ contents, practicals });
+}
+
+test('the syllabus has the published shape: 25 objectives, five weights that add up to 100, unique points', () => {
+  assert.equal(SYLLABUS.length, 25);
+  assert.equal(DOMAINS.reduce((a, d) => a + d.weight, 0), 100);
+  assert.deepEqual(DOMAINS.map(d => SYLLABUS.filter(o => o.domain === d.id).length), [8, 4, 5, 3, 5]);
+  assert.equal(POINTS.size, SYLLABUS.reduce((a, o) => a + o.points.length, 0));
+  assert.deepEqual([EXAM.questions, EXAM.minutes, EXAM.pass], [90, 90, 720]);
+  assert.deepEqual([...new Set(X.ORDER)].sort(), SYLLABUS.map(o => o.id), 'the learning order names every objective once');
+});
+
+test('every kind of question is marked by its key and by nothing else', () => {
+  const one = normalize({ id: 'a', on: ['dns'], q: '?', a: 'yes', x: [['no', 'w'], ['nah', 'w'], ['nope', 'w']], why: '.' }, '1.4');
+  assert.deepEqual([one.id, one.points, one.kind], ['1.4/a', ['1.4.dns'], 'one']);
+  assert.deepEqual([0, 1, 2, 3].map(i => mark(one, i).right), [true, false, false, false]);
+  const many = normalize({ id: 'b', on: ['dns'], q: '(Choose two.)', a: ['p', 'q'], x: [['r', 'w'], ['s', 'w'], ['t', 'w']], why: '.' }, '1.4');
+  assert.equal(mark(many, [1, 0]).right, true);
+  for (const bad of [[0], [0, 1, 2], [2, 3], []]) assert.equal(mark(many, bad).right, false, String(bad));
+  const order = normalize({ id: 'c', on: ['dns'], q: '?', order: ['1st', '2nd', '3rd'], why: '.' }, '1.4');
+  assert.equal(mark(order, ['1st', '2nd', '3rd']).right, true);
+  assert.deepEqual(mark(order, ['1st', '3rd', '2nd']).parts, [true, false, false]);
+  const match = normalize({ id: 'd', on: ['dns'], q: '?', match: [['A', '1'], ['B', '2'], ['C', '1']], extra: ['9'], why: '.' }, '1.4');
+  assert.equal(mark(match, { A: '1', B: '2', C: '1' }).right, true);
+  assert.equal(mark(match, { A: '1', B: '2' }).right, false);
+  assert.deepEqual(present(match, rngOf(1)).right.slice().sort(), ['1', '2', '9'], 'a right side used twice is offered once');
+  const type = normalize({ id: 'e', on: ['dns'], q: '?', type: ['show ip route'], hint: 'a command', why: '.' }, '1.4');
+  for (const ok of ['show ip route', '  Show  IP   route ', 'show ip route.']) assert.equal(mark(type, ok).right, true, ok);
+  for (const no of ['', 'show ip', null, undefined]) assert.equal(mark(type, no).right, false);
+  for (const it of [one, many, order, match, type]) { assert.equal(mark(it, solution(it)).right, true); assert.equal(answered(it, null), false); }
+});
+
+test('options are shuffled, numbers stand in order, steps are never handed over solved', () => {
+  const words = normalize({ id: 'a', on: ['dns'], q: '?', a: 'w', x: [['x', '.'], ['y', '.'], ['z', '.']], why: '.' }, '1.4');
+  const first = Array.from({ length: 400 }, (_, s) => present(words, rngOf(s)).order[0]);
+  for (const i of [0, 1, 2, 3]) assert.ok(first.filter(x => x === i).length > 60, `option ${i} comes first about as often as the others`);
+  const nums = normalize({ id: 'b', on: ['dns'], q: '?', a: '62', x: [['64', '.'], ['30', '.'], ['126', '.']], why: '.' }, '1.4');
+  assert.deepEqual(present(nums, rngOf(3)).order.map(i => nums.options[i].t), ['30', '62', '64', '126']);
+  const order = normalize({ id: 'c', on: ['dns'], q: '?', order: ['1', '2', '3'], why: '.' }, '1.4');
+  for (let s = 0; s < 200; s++) assert.equal(mark(order, present(order, rngOf(s)).steps).right, false);
+});
+
+test('inline markup and console marks', () => {
+  assert.deepEqual(inline('a **b** `c` [[1.5]] [[M03|that night]]').map(x => [x.t, x.v]), [['text', 'a '], ['b', 'b'], ['text', ' '], ['code', 'c'], ['text', ' '], ['ref', '1.5'], ['text', ' '], ['ref', 'that night']]);
+  assert.equal(plain('**x** and `y`'), 'x and y');
+  assert.deepEqual(marked('a{{b}}c').map(x => x.hit), [false, true, false]);
+  assert.equal(unmarked('a{{b}}c'), 'abc');
+});
+
+test('one good day is not evidence: a point is held after two right answers a day apart', () => {
+  const bank = madeUp(), st = X.emptyExam(T0);
+  const state = now => X.pointStates(st, bank, now).get('1.4.dns').state;
+  assert.equal(state(T0), 'new');
+  X.record(st, '1.4/dns-0', { right: true, now: T0 });
+  X.record(st, '1.4/dns-1', { right: true, now: T0 + 2 * HOUR });
+  assert.equal(state(T0 + 3 * HOUR), 'once', 'two different questions on the same day are one day');
+  X.record(st, '1.4/dns-0', { right: true, now: T0 + RULES.gap + HOUR });
+  assert.equal(state(T0 + DAY), 'held');
+  assert.equal(state(T0 + DAY + RULES.fresh + DAY), 'fading');
+  X.record(st, '1.4/dns-1', { right: false, now: T0 + 2 * DAY });
+  assert.equal(state(T0 + 2 * DAY), 'seen', 'a wrong answer after that opens the point again');
+  X.record(st, '1.4/dns-1', { right: true, now: T0 + 3 * DAY });
+  assert.equal(state(T0 + 3 * DAY), 'held');
+});
+
+test('a guess and a second try minutes later are not evidence', () => {
+  const bank = madeUp();
+  for (const second of [{ right: true, sure: false }, { right: true, first: false }]) {
+    const st = X.emptyExam(T0);
+    X.record(st, '1.4/dns-0', { right: true, now: T0 });
+    X.record(st, '1.4/dns-0', { ...second, now: T0 + 2 * DAY });
+    assert.notEqual(X.pointStates(st, bank, T0 + 2 * DAY).get('1.4.dns').state, 'held', JSON.stringify(second));
+  }
+});
+
+test('questions come back after 1, 3, 7, 16 and 35 days, at once when missed, and an early answer does not lengthen the step', () => {
+  const st = X.emptyExam(T0);
+  let now = T0;
+  const gaps = [];
+  for (let i = 0; i < 6; i++) { const r = X.record(st, 'q', { right: true, now }); gaps.push(Math.round((r.due - now) / DAY)); now = r.due; }
+  assert.deepEqual(gaps, [1, 3, 7, 16, 35, 35]);
+  const early = X.emptyExam(T0);
+  X.record(early, 'q', { right: true, now: T0 });
+  X.record(early, 'q', { right: true, now: T0 + DAY }); // on its day: from 1 to 3 days
+  X.record(early, 'q', { right: true, now: T0 + 2 * DAY }); // two days early: the step stays 3, counted from today
+  assert.deepEqual([early.items.q.box, early.items.q.due], [2, T0 + 5 * DAY]);
+  X.record(st, 'q', { right: false, now });
+  assert.deepEqual([st.items.q.box, st.items.q.due], [0, now]);
+});
+
+test('a session asks new points first, mixes objectives, and brings a missed question back', () => {
+  const bank = madeUp(), st = X.emptyExam(T0);
+  const ids = X.choose(st, bank, { size: 12, objective: '1.4', now: T0, seed: 5 });
+  assert.equal(ids.length, 12);
+  assert.equal(new Set(ids.flatMap(id => bank.pointsOf(id))).size, 12, 'twelve questions open twelve points');
+  assert.ok(ids.every(id => !bank.items.get(id).exam), 'questions kept for papers never come up in practice');
+  assert.deepEqual(X.choose(st, bank, { size: 12, now: T0 }), [], 'nothing has been opened yet');
+
+  st.read['1.4'] = st.read['1.1'] = T0;
+  const mixed = X.choose(st, bank, { size: 12, now: T0, seed: 1 }).map(id => bank.objectiveOf(id));
+  assert.deepEqual([...new Set(mixed)].sort(), ['1.1', '1.4']);
+  assert.ok(mixed.filter((o, i) => o === mixed[i - 1]).length <= Math.abs(12 - 2 * mixed.filter(o => o === '1.1').length), 'neighbors differ where possible');
+
+  let clock = T0;
+  const s = new X.Session(st, bank, ids.slice(0, 6), { seed: 9, clock: () => (clock += 1000) });
+  const missed = s.cur.id;
+  assert.equal(s.answer(1).right, false);
+  assert.equal(s.answer(0), null, 'an answer cannot be changed after it was marked');
+  s.next();
+  const turns = [];
+  while (!s.done) { turns.push(s.cur.id); assert.equal(s.answer(0).right, true); s.next(); }
+  assert.equal(turns.indexOf(missed), 3, 'it comes back after three others');
+  assert.deepEqual([s.summary().asked, s.summary().right, s.summary().missed.map(i => i.id)], [6, 5, [missed]]);
+  assert.equal(st.items[missed].box, 0, 'known on the second try is not known yet');
+});
+
+test('a paper has the published weights, no repeats, practicals first, and unseen questions while there are any', () => {
+  const bank = madeUp(), st = X.emptyExam(T0);
+  for (const kind of ['full', 'half', 'short']) {
+    const P = X.PAPERS[kind], paper = X.buildPaper(st, bank, { kind, seed: 3 });
+    assert.equal(paper.list.length, P.questions);
+    const jobs = paper.list.filter(x => x.job);
+    assert.equal(jobs.length, P.practicals);
+    assert.ok(paper.list.slice(0, jobs.length).every(x => x.job), 'practicals stand first');
+    assert.equal(new Set(paper.list.map(x => x.job || x.id)).size, P.questions);
+    const by = DOMAINS.map(d => paper.list.filter(x => x.domain === d.id).length);
+    by.forEach((n, i) => assert.ok(Math.abs(n - (P.questions * DOMAINS[i].weight) / 100) < 1, `${kind}: domain ${i + 1} has ${n}`));
+  }
+  assert.deepEqual(X.buildPaper(st, bank, { seed: 3 }), X.buildPaper(st, bank, { seed: 3 }), 'the same seed is the same paper');
+  const used = new Set();
+  for (let k = 0; k < 3; k++) {
+    const paper = X.buildPaper(st, bank, { kind: 'full', seed: 100 + k });
+    const fresh = paper.list.filter(x => !x.job && !used.has(x.id)).length;
+    assert.equal(fresh, paper.list.filter(x => !x.job).length, `paper ${k + 1} repeats nothing`);
+    for (const x of paper.list) if (!x.job) used.add(x.id);
+    X.recordPaper(st, bank, paper, paper.list.map(() => 1), X.markPaper(paper, paper.list.map(() => 1)), { now: T0 + k * DAY, secs: 1, finished: true });
+  }
+});
+
+test('a paper passes at 85% overall, 75% in every domain, mostly unseen, finished in time, and full length', () => {
+  const ok = { kind: 'full', finished: true, score: 0.85, domains: [0.75, 0.9, 0.9, 0.9, 0.9], unseen: 0.67 };
+  assert.equal(X.paperPasses(ok), true);
+  for (const change of [{ kind: 'half' }, { finished: false }, { score: 0.849 }, { domains: [0.74, 1, 1, 1, 1] }, { unseen: 0.6 }]) assert.equal(X.paperPasses({ ...ok, ...change }), false, JSON.stringify(change));
+  const bank = madeUp(), paper = X.buildPaper(X.emptyExam(T0), bank, { seed: 1 });
+  const res = X.markPaper(paper, paper.list.map((x, i) => (x.job ? 0.5 : i % 2)));
+  const want = paper.list.reduce((a, x, i) => a + (x.job ? 0.5 : i % 2), 0) / paper.list.length;
+  assert.ok(Math.abs(res.score - want) < 1e-9);
+  assert.equal(X.markPaper(paper, []).score, 0, 'what was not answered is wrong');
+});
+
+test('ready means all four conditions, and each of them alone can say no', () => {
+  const bank = madeUp(), st = X.emptyExam(T0);
+  const now = T0 + 3 * DAY;
+  const says = tickets => X.readiness(st, bank, { now, tickets }).map(c => c.ok);
+  assert.deepEqual(says(0), [false, false, false, false]);
+  for (const id of bank.practice()) for (const t of [T0, T0 + DAY]) X.record(st, id, { right: true, now: t });
+  assert.deepEqual(says(0), [true, false, false, false]);
+  for (const p of bank.practicals()) for (const t of [T0, T0 + DAY]) X.recordJob(st, p.id, { seed: 1, score: 1, aided: false, now: t, secs: 60 });
+  assert.deepEqual(says(0), [true, true, false, false]);
+  const good = { t: now, kind: 'full', finished: true, score: 0.9, domains: [0.9, 0.9, 0.9, 0.9, 0.9], unseen: 1 };
+  st.papers.push(good);
+  assert.deepEqual(says(9), [true, true, false, true], 'one paper is not two');
+  st.papers.push({ ...good, score: 0.5 }, good);
+  assert.deepEqual(says(9), [true, true, false, true], 'two good ones with a bad one between are not two in a row');
+  st.papers.push(good);
+  assert.deepEqual(says(9), [true, true, true, true]);
+  // one objective nobody practiced: 95% overall may still hold, but no objective may be left behind
+  for (const id of bank.practice()) if (bank.objectiveOf(id) === '1.6') delete st.items[id];
+  assert.equal(says(9)[0], false);
+  assert.deepEqual(X.readiness(st, bank, { now, tickets: 9 })[0].weak, ['1.6']);
+});
+
+test('a practical done with help, badly, or twice on one day does not count', () => {
+  const st = X.emptyExam(T0);
+  const run = (...tries) => { st.jobs = {}; for (const [score, aided, now] of tries) X.recordJob(st, 'j', { seed: 1, score, aided, now, secs: 1 }); return X.jobState(st, 'j').state; };
+  assert.equal(run([1, true, T0], [1, true, T0 + DAY]), 'seen');
+  assert.equal(run([0.89, false, T0], [0.89, false, T0 + DAY]), 'seen');
+  assert.equal(run([1, false, T0], [1, false, T0 + HOUR]), 'once');
+  assert.equal(run([1, false, T0], [0.9, false, T0 + DAY]), 'held');
+});
+
+test('someone who only guesses never gets there, someone who knows two thirds fails the papers', () => {
+  const bank = madeUp({ reserve: 3 });
+  const sit = (know, seed) => {
+    const rng = rngOf('student', know, seed), st = X.emptyExam(T0);
+    const paper = X.buildPaper(st, bank, { kind: 'full', seed });
+    // knows a point or guesses one of four; a practical is worth what is known
+    const got = paper.list.map(x => (x.job ? know : rng.chance(know) || rng.chance(0.25) ? 1 : 0));
+    const res = X.markPaper(paper, got);
+    return X.paperPasses({ kind: 'full', finished: true, score: res.score, domains: res.domains.map(d => d.score), unseen: res.unseen });
+  };
+  const rate = know => Array.from({ length: 200 }, (_, s) => sit(know, s)).filter(Boolean).length / 200;
+  assert.equal(rate(0), 0);
+  assert.ok(rate(0.67) < 0.05, `knows 67%: passes ${rate(0.67)}`);
+  assert.ok(rate(0.95) > 0.9, `knows 95%: passes ${rate(0.95)}`);
+});
+
+test('one step at a time: read, practice, then the practical, and piled-up reviews come first', () => {
+  const bank = madeUp(), st = X.emptyExam(T0);
+  assert.deepEqual(X.nextStep(st, bank, { now: T0 }), { do: 'read', objective: X.ORDER[0] });
+  st.read['1.1'] = T0;
+  assert.equal(X.nextStep(st, bank, { now: T0 }).do, 'practice');
+  for (const id of bank.practice().filter(i => bank.objectiveOf(i) === '1.1')) X.record(st, id, { right: true, now: T0 });
+  assert.deepEqual(X.nextStep(st, bank, { now: T0 }), { do: 'read', objective: '1.7' });
+  assert.equal(X.nextStep(st, bank, { now: T0 + 2 * DAY }).do, 'review');
+  st.read['1.7'] = T0;
+  for (const id of bank.practice().filter(i => bank.objectiveOf(i) === '1.7').slice(0, 14)) X.record(st, id, { right: true, now: T0 });
+  assert.equal(X.nextStep(st, bank, { now: T0 }).do, 'practice');
+  for (const id of bank.practice().filter(i => bank.objectiveOf(i) === '1.7')) X.record(st, id, { right: true, now: T0 });
+  assert.deepEqual(X.nextStep(st, bank, { now: T0 }), { do: 'practical', job: 'job-17', title: 'Job 1.7', objective: '1.7' });
+});
+
+test('practical fields: text is forgiving about form, lists are not about content', () => {
+  const [text, many, order] = fieldsOf([{ key: 'a', type: 'text' }, 'words', { grid: { cols: ['x'], rows: [[{ key: 'b', many: ['p', 'q', 'r'] }]] } }, { key: 'c', order: ['1', '2'] }]);
+  assert.deepEqual([text.kind, many.kind, order.kind], ['text', 'many', 'order']);
+  for (const s of ['10.0.0.0/8', ' 10.0.0.0 / 8 ', '10.0.0.0/8.']) assert.equal(accepts(text, '10.0.0.0/8', s), true, s);
+  assert.equal(accepts(text, ['a', 'b'], 'B'), true);
+  assert.equal(accepts(text, { test: s => Number(s) > 5, show: '6 or more' }, '7'), true);
+  assert.equal(accepts(many, ['p', 'q'], ['q', 'p']), true);
+  assert.equal(accepts(many, ['p', 'q'], ['p']), false);
+  assert.equal(accepts(order, ['1', '2'], ['2', '1']), false);
+});
+
+test('a practical never starts solved, and "nothing else broke" earns nothing by itself', () => {
+  const def = { id: 't', make: () => ({}), brief: () => 'x', form: () => [{ key: 'o', order: ['a', 'b'] }], key: () => ({ o: ['a', 'b'] }), why: () => ({ o: '.' }) };
+  for (let s = 0; s < 50; s++) assert.equal(new Attempt(def, s).mark().right, 0);
+  const net = { id: 'n', console: ['PC1'], make: () => ({}), brief: () => 'x', net: () => lab({ PC1: { pc: 'linux', ip: '10.0.0.1/24' }, PC2: { pc: 'linux', ip: '10.0.0.2/24' }, SW: { switch: {} } }, ['PC1 - SW Gi0/1', 'PC2 - SW Gi0/2']),
+    tasks: () => [{ key: 'new', text: 'n', check: e => reach(e, 'PC1', '10.0.0.9'), why: '.' }, { key: 'old', keep: true, text: 'o', check: e => reach(e, 'PC1', '10.0.0.2'), why: '.' }] };
+  const a = new Attempt(net, 1);
+  assert.deepEqual(a.mark().parts.map(p => p.ok), [false, false]);
+});
+
+test('the lab builder makes working networks: VLANs, trunks, routes, services', () => {
+  const eng = lab({
+    R1: { router: { 'Gi0/0': '203.0.113.2/30', 'Gi0/1.10': { vlan: 10, ip: '10.1.10.1/24' }, 'Gi0/1.20': { vlan: 20, ip: '10.1.20.1/24' } }, routes: [['0.0.0.0/0', '203.0.113.1']] },
+    R2: { router: { 'Gi0/0': '203.0.113.1/30', 'Gi0/1': '198.51.100.1/24' }, routes: [['10.1.0.0/16', '203.0.113.2']] },
+    SW1: { switch: { 'Gi0/1': { trunk: [10, 20] }, 'Gi0/5': { access: 10 }, 'Gi0/6': { access: 20 } }, vlans: { 10: 'OFFICE', 20: 'VOICE' } },
+    PC1: { pc: 'windows', ip: '10.1.10.20/24', gw: '10.1.10.1' },
+    SRV: { pc: 'linux', ip: '10.1.20.5/24', gw: '10.1.20.1', listen: ['tcp/443'] },
+    OUT: { pc: 'linux', ip: '198.51.100.7/24', gw: '198.51.100.1' },
+  }, ['R1 Gi0/1 - SW1 Gi0/1', 'PC1 - SW1 Gi0/5', 'SRV - SW1 Gi0/6', 'R1 Gi0/0 - R2 Gi0/0', 'OUT - R2 Gi0/1']);
+  assert.equal(reach(eng, 'PC1', '10.1.20.5'), true);
+  assert.equal(reach(eng, 'PC1', '10.1.20.5', 'tcp', 443), true);
+  assert.equal(reach(eng, 'PC1', '10.1.20.5', 'tcp', 80), false);
+  assert.equal(reach(eng, 'PC1', '198.51.100.7'), true);
+  assert.equal(reach(eng, 'PC1', '10.1.30.5'), false);
+});
+
+test('the abbreviations: each explained once, and every question has four different answers', () => {
+  assert.equal(new Set(WORDS.map(w => w.a)).size, WORDS.length);
+  const bank = new Bank({ contents: [], words: WORDS });
+  for (const w of WORDS) {
+    assert.ok(w.t && w.m && !/^the same/i.test(w.m), w.a);
+    for (let s = 0; s < 6; s++) { const it = bank.item(`word/${w.a}`, s); assert.equal(new Set(it.options.map(o => o.t)).size, 4, `${w.a} ${s}`); assert.equal(it.options.filter(o => o.ok).length, 1); }
+  }
+});
+
+// The answers are checked against sets of addresses written as strings of bits, not with the functions that made them.
+test('generated IPv4 questions: 250 variants of each have exactly one right answer', () => {
+  const num = s => s.split('.').reduce((a, b) => a * 256 + Number(b), 0);
+  const bits = s => num(s).toString(2).padStart(32, '0');
+  const same = (a, b, len) => bits(a).slice(0, len) === bits(b).slice(0, len);
+  const special = (a, len) => /^(0+|1+)$/.test(bits(a).slice(len));
+  const kindOf = v => { const [x, y] = v.split('.').map(Number); return x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168) ? 'Private' : x === 127 ? 'Loopback' : x === 169 && y === 254 ? 'Link-local (APIPA)' : x >= 224 && x <= 239 ? 'Multicast' : 'Public'; };
+  for (const d of IPV4_DRILLS) for (const arg of d.each ? Object.keys(d.each) : [null]) for (let s = 0; s < 250; s++) {
+    const q = d.make(rngOf('t', d.id, arg, s), arg), a = q.type ? q.type[0] : q.a, wrong = (q.x || []).map(x => x[0]), at = `${d.id} ${s}: ${q.q} ${a}`;
+    if (q.x) assert.equal(new Set([a, ...wrong]).size, 4, at);
+    assert.doesNotMatch(JSON.stringify(q), /undefined|NaN/, at);
+    const [, ip, len] = /address (\S+)\/(\d+)\./.exec(q.q) || /address (\S+)\/(\d+)\b/.exec(q.q) || [];
+    if (d.id === 'limits') {
+      const pre = bits(ip).slice(0, Number(len)), net = parseInt(pre.padEnd(32, '0'), 2), end = parseInt(pre.padEnd(32, '1'), 2);
+      assert.equal(num(a), /network address\?/.test(q.q) ? net : /broadcast/.test(q.q) ? end : /first/.test(q.q) ? net + 1 : end - 1, at);
+    }
+    if (d.id === 'neighbors') { assert.ok(same(a, ip, Number(len)) && !special(a, Number(len)), at); for (const w of wrong) assert.ok(!same(w, ip, Number(len)), `${at} / ${w}`); }
+    if (d.id === 'hosts') { const l = Number(/prefix \/(\d+)/.exec(q.q)?.[1] ?? bits(/mask (\S+)\./.exec(q.q)[1]).replace(/0+$/, '').length); assert.equal(Number(a.replace(/,/g, '')), 2 ** (32 - l) - 2, at); }
+    if (d.id === 'fit') { const need = Number(/^([\d,]+)/.exec(q.q)[1].replace(/,/g, '')) + 1, l = Number(a.slice(1)); assert.ok(2 ** (32 - l) - 2 >= need && 2 ** (31 - l) - 2 < need, at); }
+    if (d.id === 'mask') { const [l, m] = a.startsWith('/') ? [Number(a.slice(1)), /mask (\S+)\. /.exec(q.q)[1]] : [Number(/\/(\d+)/.exec(q.q)[1]), a]; assert.equal(bits(m), '1'.repeat(l).padEnd(32, '0'), at); }
+    if (d.id === 'summary') { const nets = q.q.match(/[\d.]+\/24/g), n = { Two: 2, Four: 4, Eight: 8 }[/^\w+/.exec(q.q)[0]]; const exact = r => { const [b, l] = r.split('/'); return nets.every(x => same(x.split('/')[0], b, Number(l))) && 2 ** (24 - l) === n && !/1/.test(bits(b).slice(Number(l))); }; assert.ok(exact(a), at); for (const w of wrong) assert.ok(!exact(w), `${at} / ${w}`); }
+    if (d.id === 'cut') { const [, b, f, t] = /^(\S+)\/(\d+) is cut into .*?\/(\d+)/.exec(q.q); if (/How many/.test(q.q)) assert.equal(Number(a.replace(/,/g, '')), 2 ** (t - f), at); else assert.equal(num(a.split('/')[0]) - num(b), ['first', 'second', 'third', 'fourth', 'fifth'].findIndex(w => q.q.includes(`the ${w}?`)) * 2 ** (32 - t), at); }
+    if (d.id === 'class') { const o = Number(/is (\d+)/.exec(q.q)[1]); assert.equal(a, `Class ${o < 128 ? 'A' : o < 192 ? 'B' : o < 224 ? 'C' : o < 240 ? 'D' : 'E'}`, at); assert.ok(o !== 0 && o !== 127, at); }
+    if (d.id === 'kind') assert.equal(kindOf(/is (\S+)\?/.exec(q.q)[1]), a, at);
+    if (d.id === 'private') { const want = /is private/.test(q.q) ? 'Private' : 'Public'; assert.equal(kindOf(a), want, at); for (const w of wrong) assert.notEqual(kindOf(w), want, `${at} / ${w}`); }
+  }
+});

@@ -1,0 +1,156 @@
+// Practicals on the screen: the job and the answer form on paper, the evidence and the consoles on glass. The same pane
+// serves practice (marked at once, with reasons) and mock papers (silent until the paper is handed in).
+import { h, clear } from '../dom.js';
+import { icon } from '../icons.js';
+import { paperMark } from '../forms.js';
+import { Attempt } from '../../exam/practical.js';
+import { objective, SYLLABUS } from '../../exam/syllabus.js';
+import { recordJob, jobState, RULES } from '../../game/exam.js';
+import { blocks, block, rich } from './blocks.js';
+import { ConsolePane } from './console.js';
+
+/** One field. `res`: its marking, or null while it can still be changed. */
+function control(f, at, res, change) {
+  const v = at.answers[f.key];
+  const label = f.label || f.name || f.key;
+  const set = (val, redraw) => { at.answers[f.key] = val; change(f.key, redraw); };
+  if (f.kind === 'pick') return h('select', { class: 'x-sel', 'aria-label': label, disabled: !!res, onchange: e => set(e.target.value) }, h('option', { value: '' }, f.empty || 'choose'), f.pick.map(o => h('option', { value: o, selected: v === o }, o)));
+  if (f.kind === 'many') return h('div', { class: 'x-many', role: 'group', 'aria-label': label }, f.many.map(o => h('label', { class: (v || []).includes(o) ? 'on' : '' }, h('input', { type: 'checkbox', checked: (v || []).includes(o), disabled: !!res, onchange: e => { set(e.target.checked ? [...(at.answers[f.key] || []), o] : (at.answers[f.key] || []).filter(q => q !== o)); e.target.parentElement.classList.toggle('on', e.target.checked); } }), h('span', {}, o))));
+  if (f.kind === 'order') {
+    const move = (i, d) => { const a = [...at.answers[f.key]]; [a[i], a[i + d]] = [a[i + d], a[i]]; set(a, true); };
+    return h('ol', { class: 'x-sort', 'aria-label': label }, v.map((s, i) => h('li', {}, h('b', {}, String(i + 1)), h('span', {}, s), res ? null : [h('button', { type: 'button', 'aria-label': `Move up: ${s}`, disabled: i === 0, 'data-m': `${f.key}|${s}|u`, onclick: () => move(i, -1) }, '↑'), h('button', { type: 'button', 'aria-label': `Move down: ${s}`, disabled: i === v.length - 1, 'data-m': `${f.key}|${s}|d`, onclick: () => move(i, 1) }, '↓')])));
+  }
+  return h('input', { class: `x-in ${f.wide ? 'wide' : ''}`, type: 'text', inputmode: f.type === 'number' ? 'decimal' : null, value: v ?? '', placeholder: f.hint || '', disabled: !!res, spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': label, oninput: e => set(e.target.value) });
+}
+
+/** In a table there is room for the right value only; the reasons stand below it, those for mistakes first. */
+const short = res => (res ? h('div', { class: `x-mark ${res.ok ? 'ok' : 'no'}` }, icon(res.ok ? 'check' : 'close', 13), h('span', {}, res.ok ? h('span', { class: 'vh' }, 'right') : h('b', {}, res.want))) : null);
+
+function reasons(cells, results, ctx) {
+  const list = cells.filter(c => results[c.key]?.why);
+  const line = c => h('li', {}, h('b', {}, `${c.name}: `), rich(results[c.key].why, ctx));
+  const bad = list.filter(c => !results[c.key].ok), good = list.filter(c => results[c.key].ok);
+  return [bad.length ? h('ul', { class: 'clean x-whys' }, bad.map(line)) : null, good.length ? h('details', { class: 'x-whys' }, h('summary', {}, bad.length ? 'Why the others are right' : 'Why this is right'), h('ul', { class: 'clean' }, good.map(line))) : null];
+}
+
+const verdict = (res, ctx) => (res ? h('div', { class: `x-mark ${res.ok ? 'ok' : 'no'}` }, icon(res.ok ? 'check' : 'close', 13), h('span', {}, res.ok ? h('span', { class: 'vh' }, 'right. ') : res.want !== null ? [h('b', {}, res.want), ' '] : null, res.why ? rich(res.why, ctx) : null)) : null);
+
+/** mode: practice | paper. `onChange` runs after every answer. */
+export class PracticalPane {
+  constructor(x, at, { mode = 'practice', onChange = () => {}, onRun = () => {} } = {}) {
+    Object.assign(this, { x, at, mode, onChange });
+    this.ctx = { ...x.ctx, quiet: mode === 'paper' };
+    this.result = null;
+    this.left = h('div', { class: 'x-job sheet holes scroll' });
+    this.right = h('div', { class: 'x-ev scroll' });
+    if (at.eng) {
+      this.con = new ConsolePane(at.eng, at.def.console, { host: x.host, onRun: (d, l) => { onRun(d, l); this.tasks(); } });
+      this.clock = setInterval(() => { at.eng.advance(1); }, 1000);
+    }
+    this.live = at.def.live ? h('div', { class: 'x-live' }) : null;
+    const shows = at.shows();
+    // On a phone everything is one column, and what one has to look at stands between the task and the form.
+    const small = matchMedia('(max-width: 760px)').matches;
+    const exhibits = [this.live, ...shows.map(s => (s.body ? h('section', { class: 'x-exh glass' }, h('h4', {}, s.title), blocks(s.body, this.ctx)) : h('section', { class: 'x-exh glass' }, block(s, this.ctx))))].filter(Boolean);
+    this.inline = small && exhibits.length ? h('div', { class: 'x-inline' }, exhibits) : null;
+    const right = [...(small ? [] : exhibits), this.con?.el].filter(Boolean);
+    this.right.append(...right);
+    this.el = h('div', { class: `x-pane ${right.length ? '' : 'solo'} ${this.con ? 'con' : ''}` }, this.left, right.length ? this.right : null);
+    this.draw();
+  }
+
+  dispose() { clearInterval(this.clock); }
+
+  mark() { const m = this.at.mark(); this.result = Object.fromEntries(m.parts.map(p => [p.key, p])); return m; }
+  reopen() { this.result = null; this.draw(); }
+
+  drawLive() { if (this.live) this.live.replaceChildren(h('section', { class: 'x-exh glass' }, blocks(this.at.def.live(this.at.d, this.at.answers), this.ctx))); }
+
+  changed(key, redraw) { this.onChange(key); this.drawLive(); if (redraw) { const m = document.activeElement?.dataset?.m; this.draw(); const next = m && [...this.left.querySelectorAll('[data-m]')].find(b => b.dataset.m === m); (next?.disabled ? next.previousElementSibling?.matches('button') ? next.previousElementSibling : next.nextElementSibling : next)?.focus({ preventScroll: true }); } }
+
+  field(f) { return control({ ...f, kind: f.pick ? 'pick' : f.many ? 'many' : f.order ? 'order' : 'text' }, this.at, this.result, (k, r) => this.changed(k, r)); }
+
+  entry(e) {
+    const { ctx } = this;
+    if (typeof e === 'string') return h('p', {}, rich(e, ctx));
+    if (e.grid) {
+      const cells = e.grid.rows.flatMap(r => r.map((c, i) => (c && typeof c === 'object' ? { key: c.key, name: [typeof r[0] === 'object' ? '' : r[0], e.grid.cols[i]].filter(Boolean).join(', ') } : null))).filter(Boolean);
+      return h('div', { class: 'x-table x-grid' }, h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, e.grid.cols.map(c => h('th', { scope: 'col' }, c)))),
+        h('tbody', {}, e.grid.rows.map(r => h('tr', {}, r.map((c, i) => (c && typeof c === 'object' ? h('td', { 'data-col': e.grid.cols[i], class: this.result ? (this.result[c.key].ok ? 'ok' : 'no') : null }, this.field({ label: `${typeof r[0] === 'string' ? `${r[0]}: ` : ''}${e.grid.cols[i]}`, ...c }), short(this.result?.[c.key])) : h(i === 0 ? 'th' : 'td', { scope: i === 0 ? 'row' : null, 'data-col': i ? e.grid.cols[i] : null }, rich(String(c ?? ''), ctx))))))))), this.result ? reasons(cells, this.result, ctx) : null);
+    }
+    if (e.spots) {
+      const markup = e.svg || this.x.bank.figure(e.fig, e.args);
+      const [, , w, hh] = /viewBox="([\d.-]+) ([\d.-]+) ([\d.]+) ([\d.]+)"/.exec(markup).slice(1).map(Number);
+      return h('div', { class: 'x-spots' }, h('div', { class: 'scroll' }, h('div', { class: 'x-map', style: { aspectRatio: `${w} / ${hh}` } }, h('div', { html: markup }), e.spots.map(s => h('div', { class: `x-spot ${this.result ? (this.result[s.key].ok ? 'ok' : 'no') : ''}`, style: { left: `${(s.x / w) * 100}%`, top: `${(s.y / hh) * 100}%`, width: s.w ? `${(s.w / w) * 100}%` : null } }, this.field(s))))),
+        this.result ? h('ul', { class: 'clean' }, e.spots.map(s => h('li', {}, h('b', {}, s.label), verdict(this.result[s.key], ctx)))) : null);
+    }
+    if (e.key) return h('div', { class: `x-field ${this.result ? (this.result[e.key].ok ? 'ok' : 'no') : ''}` }, h('div', { class: 'lab' }, rich(e.label || '', ctx)), this.field(e), verdict(this.result?.[e.key], ctx));
+    if (e.note) return h('p', { class: 'small' }, rich(e.note, ctx));
+    return block(e, ctx);
+  }
+
+  draw() {
+    const { at, x } = this;
+    const top = this.left.scrollTop;
+    clear(this.left).append(h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), `Practical · ${at.def.obj}`), h('span', {}, 'Form HMN-23')), h('h2', {}, at.def.title), ...blocks(at.brief(), this.ctx));
+    this.list = at.tasks.length ? h('ul', { class: 'checklist x-tasks' }) : null;
+    if (this.list) { this.left.append(this.list); this.tasks(); }
+    if (this.inline) this.left.append(this.inline);
+    if (at.form.length) this.left.append(h('div', { class: 'x-form' }, at.form.map(e => this.entry(e))));
+    this.foot = h('div', { class: 'x-act' });
+    this.left.append(this.foot);
+    this.left.scrollTop = top;
+    this.drawLive();
+    if (!x) return;
+  }
+
+  /** Goals on the network. While working they show no ticks: whether it works is the player's to find out. */
+  tasks() {
+    if (!this.list) return;
+    clear(this.list).append(...this.at.tasks.map(t => { const r = this.result?.[t.key]; return h('li', { class: r ? (r.ok ? 'ok' : 'con') : '' }, h('span', { class: 'ck' }, r ? icon(r.ok ? 'check' : 'close', 12) : null), h('span', {}, rich(t.text, this.ctx), r && !r.ok && t.why ? h('small', { class: 'x-tw' }, rich(t.why, this.ctx)) : null)); }));
+  }
+}
+
+const mins = m => `about ${m} min`;
+const STATE = { new: 'not tried', seen: 'not passed yet', once: 'passed once', held: 'passed on two days' };
+
+function list(x) {
+  return h('div', { class: 'x-list' }, h('header', { class: 'x-hero' }, h('div', { class: 'eyebrow' }, 'Practicals'), h('h2', {}, 'Do it, not just know it'), h('p', {}, `Some questions of the exam are little jobs: fill in a plan, set up a port, find the fault in the evidence. These are ours. Every attempt has new numbers, and only the first check counts. Passed means ${Math.round(RULES.practical * 100)}% without help.`)),
+    SYLLABUS.map(o => { const js = x.bank.practicalsOf(o.id); return js.length ? h('section', {}, h('h4', {}, h('span', { class: 'mono' }, o.id), ' ', o.title), h('div', { class: 'mgrid' }, js.map(j => { const s = jobState(x.st, j.id); return h('button', { class: `mtile ${s.state === 'held' ? 'done' : ''}`, type: 'button', onclick: () => x.show('practical', { id: j.id }) }, h('span', { class: 'c' }, j.console ? `Consoles · ${mins(j.minutes)}` : mins(j.minutes)), h('span', { class: 't' }, j.title), h('span', { class: 's' }, s.state === 'held' ? icon('check', 13) : null, STATE[s.state], s.best !== null ? ` · best ${Math.round(s.best * 100)}%` : '')); }))) : null; }));
+}
+
+export function practical(x, { id = null, seed = null } = {}) {
+  if (!id) return { el: list(x), title: 'Practicals' };
+  const def = x.bank.practical(id);
+  const s0 = seed ?? (x.now() % 1e9);
+  const at = new Attempt(def, s0);
+  const pane = new PracticalPane(x, at, {});
+  const t0 = x.now();
+  let aided = false, checked = false;
+  const act = () => {
+    const m = pane.result ? at.mark() : null;
+    clear(pane.foot).append(...[
+      m ? h('div', { class: `x-res ${m.score >= RULES.practical ? 'ok' : 'no'}`, role: 'status', tabindex: -1 }, h('b', {}, `${m.right} of ${m.total} right.`), ' ', aided ? 'With help, so it does not count. Take new numbers and do it alone.' : m.score >= RULES.practical ? 'Passed. Do it again on another day with new numbers, and it counts as held.' : 'Not passed. Read the reasons, then try again with new numbers.') : null,
+      h('div', { class: 'bn-actions' }, m ? [h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practical', { id, seed: s0 + 1 }) }, 'New numbers', icon('go')), at.eng ? h('button', { class: 'btn', type: 'button', onclick: () => { pane.reopen(); act(); } }, 'Keep working') : null, h('button', { class: 'btn ghost', type: 'button', onclick: () => x.show('practical') }, 'All practicals')]
+        : [h('button', { class: 'btn primary', type: 'button', onclick: check }, 'Check my work'), checked ? null : h('button', { class: 'btn ghost', type: 'button', onclick: help }, 'Show me')]),
+    ].filter(Boolean));
+  };
+  const check = () => {
+    const m = pane.mark();
+    if (!checked) { recordJob(x.st, id, { seed: s0, score: m.score, aided, now: x.now(), secs: Math.round((x.now() - t0) / 1000) }); x.log('exam-practical', { id, score: Math.round(m.score * 100), aided }); x.save(); }
+    checked = true;
+    x.sound?.(m.score >= RULES.practical ? 'ok' : 'miss');
+    pane.draw();
+    act();
+    pane.foot.querySelector('.x-res').focus({ preventScroll: true });
+    pane.foot.scrollIntoView({ block: 'nearest' });
+  };
+  const help = () => {
+    aided = true;
+    for (const f of at.fields) { const k = at.key[f.key]; at.answers[f.key] = f.kind === 'many' || f.kind === 'order' ? [...k] : typeof k === 'object' && !Array.isArray(k) ? k.show : [k].flat()[0]; }
+    if (at.eng && def.solve) for (const [dev, ...cmds] of def.solve(at.d)) for (const c of cmds) { pane.con.dev = dev; pane.con.submit(c); }
+    check();
+  };
+  act();
+  return { el: pane.el, title: def.title, leave: () => { pane.dispose(); x.minutes((x.now() - t0) / 60000); x.save(); }, busy: () => !checked && at.touched(), pane, attempt: at };
+}

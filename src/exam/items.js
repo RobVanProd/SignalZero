@@ -1,0 +1,79 @@
+// Questions. Authors write them in a short form (see docs/exam/AUTHORING.md); this file turns that into one shape,
+// shuffles what must be shuffled, and marks answers. No DOM.
+//
+//   one   { q, a: 'right', x: [['wrong', 'why it is wrong'], ...], why }
+//   many  { q: '... (Choose two.)', a: ['right', 'right'], x: [...], why }
+//   order { q, order: ['first', 'second', ...], why }
+//   match { q, match: [['left', 'right'], ...], extra: ['a right-hand entry nobody needs'], why }
+//   type  { q, type: ['accepted', 'also accepted'], hint, why }
+// plus id, on: [points], lv: 1 recall | 2 apply | 3 weigh evidence, show: a block, see: the manual section that explains
+// it (if it is not the one with the same points), exam: 1 (only in mock exams).
+
+export const NUMBER = { 2: 'two', 3: 'three', 4: 'four' };
+
+const full = (p, obj) => (/^\d\.\d\./.test(p) ? p : `${obj}.${p}`);
+
+export function normalize(raw, obj) {
+  const kind = raw.order ? 'order' : raw.match ? 'match' : raw.type ? 'type' : Array.isArray(raw.a) ? 'many' : 'one';
+  const it = { id: raw.id.includes('/') ? raw.id : `${obj}/${raw.id}`, obj, points: (raw.on || []).map(p => full(p, obj)), kind, lv: raw.lv || 1, q: raw.q, show: raw.show || null, why: raw.why, see: raw.see || null, exam: !!raw.exam };
+  if (kind === 'one' || kind === 'many') it.options = [...[raw.a].flat().map(t => ({ t: String(t), ok: true })), ...(raw.x || []).map(([t, why]) => ({ t: String(t), ok: false, why }))];
+  if (kind === 'many') it.need = raw.a.length;
+  if (kind === 'order') it.steps = raw.order;
+  if (kind === 'match') { it.pairs = raw.match.map(([l, r]) => [String(l), String(r)]); it.extra = (raw.extra || []).map(String); }
+  if (kind === 'type') { it.accept = raw.type.map(String); it.hint = raw.hint || ''; }
+  return it;
+}
+
+/**
+ * What is shown for one asking of a question: options in a new order. `at` is what the answer refers to:
+ * one/many: indexes into options; order: the list of steps as arranged; match: { left: right }; type: the text.
+ */
+export function present(item, rng) {
+  if (item.kind === 'one' || item.kind === 'many') {
+    const sorted = item.options.every(o => /^-?[\d.,:/ ]+( ?(%|GHz|MHz|Gbps|Mbps|ms|m|km|W|V|dBm|dB|hours?|minutes?|days?))?$/.test(o.t));
+    const idx = item.options.map((_, i) => i);
+    // numbers stand in order, as on the real paper; everything else is shuffled
+    return { order: sorted ? idx.sort((a, b) => parseFloat(item.options[a].t) - parseFloat(item.options[b].t) || item.options[a].t.localeCompare(item.options[b].t)) : rng.shuffle(idx) };
+  }
+  if (item.kind === 'order') {
+    let steps = rng.shuffle(item.steps);
+    if (steps.length > 1 && steps.every((s, i) => s === item.steps[i])) steps = [...steps.slice(1), steps[0]];
+    return { steps };
+  }
+  if (item.kind === 'match') return { left: item.pairs.map(p => p[0]), right: rng.shuffle([...new Set([...item.pairs.map(p => p[1]), ...item.extra])]) };
+  return {};
+}
+
+/** Typed answers: case, repeated spaces and a trailing dot or semicolon never decide. */
+export const norm = s => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.;]$/, '');
+
+/** @returns {{ right:boolean, parts:boolean[] }} parts: per option chosen / step / pair, for the marking on screen */
+export function mark(item, answer) {
+  if (answer === null || answer === undefined) return { right: false, parts: [] };
+  if (item.kind === 'one') { const right = !!item.options[answer]?.ok; return { right, parts: [right] }; }
+  if (item.kind === 'many') {
+    const set = new Set(answer);
+    return { right: item.options.every((o, i) => o.ok === set.has(i)), parts: item.options.map((o, i) => o.ok === set.has(i)) };
+  }
+  if (item.kind === 'order') { const parts = item.steps.map((s, i) => answer[i] === s); return { right: parts.every(Boolean), parts }; }
+  if (item.kind === 'match') { const parts = item.pairs.map(([l, r]) => answer[l] === r); return { right: parts.every(Boolean), parts }; }
+  const right = item.accept.some(a => norm(a) === norm(answer));
+  return { right, parts: [right] };
+}
+
+export function answered(item, answer) {
+  if (answer === null || answer === undefined) return false;
+  if (item.kind === 'many') return answer.length > 0;
+  if (item.kind === 'match') return Object.values(answer).some(Boolean);
+  if (item.kind === 'type') return norm(answer) !== '';
+  return true;
+}
+
+/** The right answer in the form `mark` takes. */
+export function solution(item) {
+  if (item.kind === 'one') return item.options.findIndex(o => o.ok);
+  if (item.kind === 'many') return item.options.map((o, i) => (o.ok ? i : -1)).filter(i => i >= 0);
+  if (item.kind === 'order') return [...item.steps];
+  if (item.kind === 'match') return Object.fromEntries(item.pairs);
+  return item.accept[0];
+}

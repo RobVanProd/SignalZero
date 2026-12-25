@@ -1,0 +1,109 @@
+// Practice: questions one at a time, an explanation for every answer, and what was missed comes back a few questions
+// later and again on another day.
+import { h, fmtDuration } from '../dom.js';
+import { icon } from '../icons.js';
+import { paperMark } from '../forms.js';
+import { objective, SYLLABUS } from '../../exam/syllabus.js';
+import { choose, Session, dueList, missedList, standing, RULES } from '../../game/exam.js';
+import { seedOf } from '../../exam/rng.js';
+import { question, complete, keyChoice } from './question.js';
+import { rich } from './blocks.js';
+
+const SIZES = [10, 20, 40];
+
+/** What to practice: the day's mix, one objective, or one kind of generated question. */
+function setup(x) {
+  const now = x.now();
+  const due = dueList(x.st, x.bank, now).length, missed = missedList(x.st, x.bank).length;
+  const open = standing(x.st, x.bank, now).filter(o => o.read || o.n.new < o.total);
+  let size = x.st.size || 20;
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Number of questions' }, SIZES.map(n => h('button', { type: 'button', class: n === size ? 'on' : '', 'aria-pressed': String(n === size), onclick: e => { size = x.st.size = n; for (const b of seg.children) { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); } } }, String(n))));
+  const weak = open.filter(o => o.n.seen > 0).sort((a, b) => b.n.seen / b.total - a.n.seen / a.total).slice(0, 4);
+  return h('div', { class: 'x-setup' },
+    h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), 'Halden Municipal Networks'), h('span', {}, 'Form HMN-22 · Practice sheet')), h('h2', {}, 'Practice')),
+      h('div', { class: 'bd' },
+        h('p', {}, due || missed ? `${due} ${due === 1 ? 'question is' : 'questions are'} due, ${missed} ${missed === 1 ? 'was' : 'were'} missed. The mix takes those first and fills up with new ones from the pages you have opened.` : open.length ? 'Nothing is due. The mix brings new questions from the pages you have opened.' : 'You have not opened a page of the manual yet. You can still start: pick an objective below and find out what you already know.'),
+        h('div', { class: 'form' }, h('div', { class: 'lab' }, 'Questions'), seg),
+        weak.length ? h('div', {}, h('h4', {}, 'Where you missed most'), h('div', { class: 'chips' }, weak.map(o => h('button', { class: 'chip', type: 'button', onclick: () => x.show('practice', { objective: o.id, size, start: true }) }, `${o.id} ${o.title}`)))) : null,
+        h('h4', {}, 'One objective'), h('div', { class: 'x-pick' }, SYLLABUS.map(o => h('button', { type: 'button', class: 'x-row', onclick: () => x.show('practice', { objective: o.id, size, start: true }) }, h('b', { class: 'mono' }, o.id), h('span', {}, o.title))))),
+      h('div', { class: 'ft' }, h('button', { class: 'btn primary', type: 'button', disabled: !open.length, onclick: () => x.show('practice', { size, start: true }) }, 'Start the mix', icon('go')))));
+}
+
+export function practice(x, { objective: obj = null, size = 20, start = false, ids = null } = {}) {
+  if (!start && !ids) return { el: setup(x), title: 'Practice' };
+  const now = x.now();
+  const list = ids || choose(x.st, x.bank, { size, objective: obj, now });
+  if (!list.length) return { el: h('div', { class: 'x-setup' }, h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('h2', {}, 'No questions here yet')), h('div', { class: 'bd' }, h('p', {}, 'Open a page of the manual first.')), h('div', { class: 'ft' }, h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('manual') }, 'To the manual')))), title: 'Practice' };
+  const s = new Session(x.st, x.bank, list, { seed: seedOf(now), clock: x.now });
+  x.log('exam-practice', { objective: obj, n: list.length });
+  const t0 = now;
+  let answer = null;
+  const el = h('div', { class: 'x-session' });
+  const name = obj ? `${obj} ${objective(obj).title}` : 'Mixed practice';
+
+  const submit = () => {
+    if (!s.cur || s.cur.result || !complete(s.cur.item, answer)) return;
+    const r = s.answer(answer);
+    x.sound?.(r.right ? 'ok' : 'miss');
+    draw();
+  };
+  const go = sure => { s.next({ sure }); answer = null; x.save(); draw(); };
+  const change = (v, quiet) => {
+    answer = v;
+    if (s.cur.item.kind === 'one') { submit(); return; }
+    if (quiet) { el.querySelector('.x-submit').disabled = !complete(s.cur.item, answer); return; }
+    draw(true);
+  };
+
+  function draw(keep) {
+    const held = keep && el.contains(document.activeElement) ? [...el.querySelectorAll('button,select,input')].indexOf(document.activeElement) : -1;
+    if (s.done) { x.st.read ||= {}; finish(); return; }
+    const c = s.cur;
+    const { item, view, result } = c;
+    const miss = result && !result.right;
+    const sec = x.bank.sectionFor(item);
+    el.replaceChildren(
+      h('div', { class: 'x-prog', role: 'img', 'aria-label': `${s.i} done, ${s.left} to go` }, s.log.map(q => h('i', { class: q.right && q.sure ? (q.first ? 'ok' : 'late') : 'no' })), h('i', { class: 'cur' }), Array.from({ length: s.left - 1 }, () => h('i'))),
+      h('article', { class: 'x-card sheet holes', tabindex: -1, 'aria-label': 'Question' },
+        h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), name), h('span', {}, c.turn > 1 ? 'Once more' : `${s.i + 1} of ${s.queue.length}`)),
+        question(item, view, { answer: result ? result.value : answer, change, result, ctx: { ...x.ctx, quiet: !result } }),
+        result ? h('div', { class: `x-res ${miss ? 'no' : 'ok'}`, role: 'status' }, h('b', {}, miss ? 'Not yet.' : 'Right.'), ' ', rich(item.why, x.ctx),
+          sec ? h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => x.show('manual', { objective: sec.obj, section: sec.id }) }, `Read it up: ${sec.obj} ${sec.title}`)) : null) : null,
+        h('div', { class: 'bn-actions' },
+          result ? [h('button', { class: 'btn primary x-next', type: 'button', onclick: () => go(true) }, s.left > 1 || miss ? 'Next' : 'Finish', icon('go')), miss ? null : h('button', { class: 'btn ghost x-guess', type: 'button', title: 'Counts as not known, and comes back', onclick: () => go(false) }, 'I guessed')]
+            : item.kind === 'one' ? h('p', { class: 'x-how' }, x.host.touch ? 'Tap an answer.' : 'Click an answer, or press its letter.') : h('button', { class: 'btn primary x-submit', type: 'button', disabled: !complete(item, answer), onclick: submit }, 'Answer'))));
+    if (held >= 0) [...el.querySelectorAll('button,select,input')][held]?.focus({ preventScroll: true });
+    else if (result) { el.querySelector('.x-next').focus({ preventScroll: true }); el.querySelector('.x-res').scrollIntoView({ block: 'nearest', behavior: x.host.calm ? 'auto' : 'smooth' }); }
+    else { el.querySelector('.x-card').focus({ preventScroll: true }); el.closest('.x-view')?.scrollTo(0, 0); if (item.kind === 'type' && !x.host.touch) el.querySelector('.field').focus(); }
+  }
+
+  function finish() {
+    const sum = s.summary();
+    if (!s.closed) { s.closed = true; x.log('exam-session', { objective: obj, asked: sum.asked, right: sum.right, secs: sum.secs }); }
+    const now2 = x.now();
+    const o = obj ? standing(x.st, x.bank, now2).find(q => q.id === obj) : null;
+    const comes = Math.min(...s.log.map(q => x.st.items[q.id].due).filter(t => t > now2));
+    el.replaceChildren(h('section', { class: 'card sheet holes x-card' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, 1), name), h('span', {}, 'Form HMN-22 · Practice sheet')), h('h2', {}, `${sum.right} of ${sum.asked} at the first try`)),
+      h('div', { class: 'bd' }, h('p', {}, `${fmtDuration(Math.max(sum.secs, 1))} of answering${sum.asked ? `, ${Math.round(sum.secs / Math.max(1, s.log.length))} seconds a question. The exam leaves you about 60` : ''}.`),
+        o && o.n.new ? h('p', {}, `${o.n.new} of ${o.total} points of ${obj} have not been asked yet.`) : null,
+        sum.missed.length ? h('div', {}, h('h4', {}, 'To look at again'), h('ul', { class: 'clean' }, sum.missed.map(i => { const sec = x.bank.sectionFor(i); return h('li', {}, rich(i.q, { quiet: true }), sec ? [' ', h('button', { class: 'linkish', type: 'button', onclick: () => x.show('manual', { objective: sec.obj, section: sec.id }) }, `${sec.obj} ${sec.title}`)] : null); }))) : h('p', {}, 'Nothing missed. The real test is whether you still know it in a few days.'),
+        Number.isFinite(comes) ? h('p', { class: 'small muted' }, `What you knew comes back after ${RULES.steps[1]} day at first, then after ${RULES.steps.slice(2).join(', ')} days. What you missed is in the next mix.`) : null),
+      h('div', { class: 'ft' }, h('button', { class: 'btn', type: 'button', onclick: () => x.show('record') }, 'Where I stand'), h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { objective: obj, size, start: true }) }, 'Another round', icon('go')))));
+    el.querySelector('.x-card').tabIndex = -1;
+    el.querySelector('.x-card').focus({ preventScroll: true });
+  }
+
+  const keys = e => {
+    if (s.done || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+    const c = s.cur;
+    if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) { if (c.result) go(true); else submit(); return true; }
+    if (typing || c.result) return false;
+    const k = keyChoice(c.item, c.view, e.key);
+    if (k === null) return false;
+    if (c.item.kind === 'one') change(k);
+    else change((answer || []).includes(k) ? answer.filter(q => q !== k) : [...(answer || []), k]);
+    return true;
+  };
+  return { el, title: name, keys, shown: () => draw(), leave: () => { x.minutes((x.now() - t0) / 60000); x.save(); }, session: s };
+}

@@ -1,0 +1,86 @@
+// Practicals: the course's performance-based questions. A practical is made from a seed, so every attempt is a new
+// problem with the same skill in it, and it is marked field by field, as on the exam. No DOM.
+//
+//   { id, title, on, minutes, exam, make(rng) -> d, brief(d), shows(d), form(d), key(d), why(d) }
+// A practical with consoles adds { console: ['ACCESS-SW'], net(d) -> engine, tasks(d) -> [{ key, text, check(eng, d),
+// why, keep }], solve(d) }: the network is the real simulator, and tasks are checked against its state, not against
+// what was typed. `keep: true` marks a task that is true from the start ("the others still work").
+import { norm } from './items.js';
+import { rngOf } from './rng.js';
+
+/** Seconds the network gets before it is checked: a port that was just moved needs half a minute of spanning tree. */
+const SETTLE = 45;
+
+const kindOf = f => (f.pick ? 'pick' : f.many ? 'many' : f.order ? 'order' : 'text');
+
+/** Every field of a form that takes an answer, in reading order. */
+export function fieldsOf(form) {
+  const out = [];
+  const walk = x => {
+    if (!x || typeof x !== 'object') return;
+    if (Array.isArray(x)) { x.forEach(walk); return; }
+    if (x.key) out.push({ ...x, kind: kindOf(x) });
+    if (x.grid) walk(x.grid.rows);
+    if (x.spots) walk(x.spots);
+  };
+  walk(form);
+  return out;
+}
+
+const tidy = s => norm(s).replace(/\s*([/:,.-])\s*/g, '$1');
+const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+
+/** Does this answer satisfy what the key wants? want: text | list of accepted texts | { test, show } */
+export function accepts(field, want, got) {
+  if (field.kind === 'many') return sameSet([...(got || [])], want);
+  if (field.kind === 'order') return Array.isArray(got) && got.length === want.length && want.every((w, i) => w === got[i]);
+  if (got === null || got === undefined || got === '') return false;
+  if (field.kind === 'pick') return [want].flat().includes(got);
+  if (typeof want === 'object' && !Array.isArray(want)) return !!want.test(tidy(got));
+  return [want].flat().some(w => tidy(w) === tidy(got));
+}
+
+/** The answer to print when a field was wrong. */
+export function wanted(field, want) {
+  if (field.kind === 'many') return want.length ? want.join(', ') : 'none of them';
+  if (field.kind === 'order') return want.map((w, i) => `${i + 1}. ${w}`).join('  ');
+  if (typeof want === 'object' && !Array.isArray(want)) return want.show;
+  return String([want].flat()[0]);
+}
+
+/** One attempt: the problem for a seed, its answers so far and its marking. */
+export class Attempt {
+  constructor(def, seed, answers = {}) {
+    this.def = def;
+    this.seed = seed;
+    this.d = def.make(rngOf(def.id, seed));
+    this.answers = answers;
+    this.form = def.form ? def.form(this.d) : [];
+    this.fields = fieldsOf(this.form);
+    this.key = def.key ? def.key(this.d) : {};
+    this.why = def.why ? def.why(this.d) : {};
+    this.tasks = def.tasks ? def.tasks(this.d) : [];
+    this.eng = def.console ? def.net(this.d) : null;
+    for (const f of this.fields) if (f.kind === 'order' && !this.answers[f.key]) this.answers[f.key] = rngOf(def.id, seed, f.key).shuffle(f.order);
+    for (const f of this.fields) if (f.kind === 'order' && f.order.length > 1 && accepts(f, this.key[f.key], this.answers[f.key])) this.answers[f.key] = [...f.order].reverse(); // never handed over solved
+  }
+
+  brief() { return [this.def.brief(this.d)].flat(); }
+  shows() { return this.def.shows ? [this.def.shows(this.d)].flat() : []; }
+
+  /** @returns {{ right:number, total:number, score:number, parts:{ key, label, ok, want, why }[] }} */
+  mark() {
+    this.eng?.advance(SETTLE);
+    const state = this.tasks.map(t => !!t.check(this.eng, this.d));
+    // "nothing else broke" is worth something only once something was done
+    const worked = this.tasks.some((t, i) => !t.keep && state[i]);
+    const parts = [
+      ...this.tasks.map((t, i) => ({ key: t.key, label: t.text, ok: state[i] && (!t.keep || worked), want: null, why: t.why })),
+      ...this.fields.map(f => ({ key: f.key, label: f.label || f.key, ok: accepts(f, this.key[f.key], this.answers[f.key]), want: wanted(f, this.key[f.key]), why: this.why[f.key] })),
+    ];
+    const right = parts.filter(p => p.ok).length;
+    return { right, total: parts.length, score: parts.length ? right / parts.length : 0, parts };
+  }
+
+  touched() { return this.fields.some(f => f.kind !== 'order' && this.answers[f.key] !== undefined && this.answers[f.key] !== '' && !(Array.isArray(this.answers[f.key]) && !this.answers[f.key].length)); }
+}
