@@ -65,15 +65,15 @@ export class Sound {
   /** No hum from a tab nobody is looking at. */
   sleep(on) { this.asleep = on; if (this.ctx) { if (on) this.ctx.suspend(); else this.ctx.resume(); } }
 
-  /** 0..1: fans spin up during storms and outages, and the chord drifts out of tune. */
+  /** 0..1: fans spin up during storms and outages, and the chord drifts out of tune. Measured: at 1 they still leave room for the signals below. */
   setStress(s) {
     if (s === this.stress && this.stressSet) return;
     this.stress = s;
     if (!this.ctx) return;
     this.stressSet = true;
     const t = this.ctx.currentTime;
-    this.fanGain.gain.setTargetAtTime(0.075 + s * 0.22, t, 0.6);
-    this.fanFilter.frequency.setTargetAtTime(420 + s * 1600, t, 0.6);
+    this.fanGain.gain.setTargetAtTime(0.075 + s * 0.13, t, 0.6);
+    this.fanFilter.frequency.setTargetAtTime(420 + s * 1000, t, 0.6);
     const drift = s >= 1 ? 38 : 3;
     for (const v of Object.values(this.voices)) v.osc.forEach((o, i) => o.detune.setTargetAtTime(i ? drift : -drift, t, 1.2));
   }
@@ -133,11 +133,11 @@ export class Sound {
   }
 
   key() { this.noise(); }
-  use() { this.noise({ freq: 900, type: 'bandpass', vol: 0.3, dur: 0.03 }); this.tone(660, 0.07, 'triangle', 0.035); }
-  deny() { this.tone(180, 0.12, 'square', 0.03); }
-  ok() { this.tone(pitch(24), 0.14, 'sine', 0.05); this.tone(pitch(31), 0.2, 'sine', 0.045, 0.09); }
+  use() { this.noise({ freq: 900, type: 'bandpass', vol: 0.5, dur: 0.03 }); this.tone(660, 0.07, 'triangle', 0.06); }
+  deny() { this.tone(180, 0.12, 'square', 0.045); }
+  ok() { this.tone(pitch(24), 0.14, 'sine', 0.075); this.tone(pitch(31), 0.2, 'sine', 0.065, 0.09); }
   alarm() { this.tone(880, 0.15, 'square', 0.025); this.tone(660, 0.15, 'square', 0.025, 0.18); }
-  radio() { this.tone(1400, 0.05, 'square', 0.02); this.tone(1100, 0.05, 'square', 0.02, 0.06); }
+  radio() { this.tone(1400, 0.05, 'square', 0.03); this.tone(1100, 0.05, 'square', 0.03, 0.06); }
 
   /** The name as a sound: tap, tap, and the line closes. Heard when a shift starts and when an incident is won. */
   win() {
