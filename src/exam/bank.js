@@ -4,6 +4,11 @@ import { SYLLABUS, objectiveOf } from './syllabus.js';
 import { normalize } from './items.js';
 import { rngOf } from './rng.js';
 import { askWord } from './words.js';
+import { plain, texts } from './markup.js';
+
+const FILLER = new Set('the and for that with this are not can you your its it one two has have was were from into they them their there then than but which what when who how why does did only all any each other more most some such will would could should may must out off over under between because been being also very just like same both many much'.split(' '));
+/** The words of a text that say what it is about, without their endings. */
+const stems = text => plain(text).toLowerCase().replace(/[^a-z0-9./:-]+/g, ' ').split(' ').map(w => w.replace(/^[./:-]+|[./:-]+$/g, '')).filter(w => w.length > 1 && !FILLER.has(w)).map(w => (w.length > 4 ? w.replace(/ies$/, 'y').replace(/(es|s|ed|ing)$/, '') : w));
 
 export class Bank {
   /** contents: [{ id, manual, items, drills }], practicals: { '1.7': [...] }, figures: { name: fn } */
@@ -63,19 +68,39 @@ export class Bank {
 
   manual(obj) { return this.pages.get(obj) || []; }
   section(ref) { const [obj, id] = ref.split('#'); return this.manual(obj).find(s => s.id === id) || null; }
-  /** The manual section to read again after a question: the one it names (`see`), or the one most about its points. */
+  /**
+   * The manual section to read again after a question: the one it names (`see`). Without that, among the sections that
+   * teach one of its points, the one that has most of its words, rare ones counting more.
+   */
   sectionFor(item) {
     if (item.see) { const [obj, id] = item.see.includes('#') ? item.see.split('#') : [item.obj, item.see]; const s = this.section(`${obj}#${id}`); if (s) return { obj, id, title: s.title }; }
-    let best = null, bestScore = 0;
-    for (const point of item.points) {
-      const obj = objectiveOf(point);
-      for (const s of this.manual(obj)) {
-        const on = (s.on || []).map(p => (/^\d\.\d\./.test(p) ? p : `${obj}.${p}`));
-        const score = on.length ? on.filter(p => item.points.includes(p)).length / on.length : 0;
-        if (score > bestScore) { bestScore = score; best = { obj, id: s.id, title: s.title }; }
-      }
+    const teaches = item.points.flatMap(p => { const obj = objectiveOf(p); return this.manual(obj).filter(s => (s.on || []).some(x => x === p || `${obj}.${x}` === p)).map(s => ({ obj, s })); });
+    if (!teaches.length) return null;
+    let best = teaches[0], bestScore = -1;
+    if (new Set(teaches.map(t => t.s)).size > 1) {
+      const said = [item.q, item.why, ...(item.options || []).filter(o => o.ok).map(o => o.t), ...(item.pairs || []).flat(), ...(item.steps || []), ...(item.accept || [])];
+      const asked = new Set(said.filter(x => typeof x === 'string').flatMap(stems));
+      for (const t of teaches) { const score = this.likeness(asked, t.obj, t.s); if (score > bestScore) { bestScore = score; best = t; } }
     }
-    return best;
+    return { obj: best.obj, id: best.s.id, title: best.s.title };
+  }
+
+  likeness(asked, obj, section) {
+    this.vocab ||= new Map();
+    if (!this.vocab.has(obj)) {
+      const pages = new Map(this.manual(obj).map(s => {
+        const n = new Map();
+        for (const w of [...texts(s.body)].flatMap(t => stems(t.v)).concat(stems(s.title), stems(s.title))) n.set(w, (n.get(w) || 0) + 1);
+        return [s, { n, size: Math.sqrt([...n.values()].reduce((a, k) => a + (1 + Math.log(k)) ** 2, 0)) }];
+      }));
+      const spread = new Map();
+      for (const p of pages.values()) for (const w of p.n.keys()) spread.set(w, (spread.get(w) || 0) + 1);
+      this.vocab.set(obj, { pages, spread });
+    }
+    const { pages, spread } = this.vocab.get(obj), p = pages.get(section);
+    let sum = 0;
+    for (const w of asked) if (p.n.has(w)) sum += (1 + Math.log(p.n.get(w))) * Math.log(1 + pages.size / spread.get(w));
+    return p.size ? sum / p.size : 0;
   }
 
   figure(name, args) { const f = this.figures[name]; return f ? f(args || {}) : null; }

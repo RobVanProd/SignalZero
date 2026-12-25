@@ -5,6 +5,8 @@
 // A practical with consoles adds { console: ['ACCESS-SW'], net(d) -> engine, tasks(d) -> [{ key, text, check(eng, d),
 // why, keep }], solve(d) }: the network is the real simulator, and tasks are checked against its state, not against
 // what was typed. `keep: true` marks a task that is true from the start ("the others still work").
+// live(d, answers) -> blocks: a drawing that follows the answers. It is shown on mock papers too, so it may show what
+// was chosen, never whether that is right.
 import { norm } from './items.js';
 import { rngOf } from './rng.js';
 

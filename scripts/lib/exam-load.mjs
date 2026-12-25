@@ -25,11 +25,13 @@ export async function loadBank(only) {
   return new Bank({ contents, practicals, figures, words: WORDS });
 }
 
-/** The objective whose files mention this figure or practical by name. */
+/** The objective whose files define this practical (`id: 'name'`) or, failing that, mention this figure by name. */
 export function whereIs(name) {
+  const own = new RegExp(`\\bid: *['"]${name}['"]`);
+  for (const f of readdirSync(join(dir, 'practicals'))) { const m = /^p(\d)(\d)\.js$/.exec(f); if (m && own.test(readFileSync(join(dir, 'practicals', f), 'utf8'))) return `${m[1]}.${m[2]}`; }
   for (const folder of ['practicals', 'figures']) for (const f of readdirSync(join(dir, folder))) {
     const m = /^[pf](\d)(\d)\.js$/.exec(f);
-    if (m && new RegExp(`(^|[^\\w-])['"]?${name}['"]?(?=['",:(\\s])`, 'm').test(readFileSync(join(dir, folder, f), 'utf8'))) return `${m[1]}.${m[2]}`;
+    if (m && new RegExp(`(^|[{,])\\s*['"]?${name}['"]?\\s*[:(]`, 'm').test(readFileSync(join(dir, folder, f), 'utf8'))) return `${m[1]}.${m[2]}`;
   }
   return null;
 }

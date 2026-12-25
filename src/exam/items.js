@@ -24,6 +24,9 @@ export function normalize(raw, obj) {
   return it;
 }
 
+/** The size of "400,000 hours"; "192.168.1.0/26" is compared by its first number and then as text. */
+const numeric = t => parseFloat(t.replace(/(\d),(?=\d{3}\b)/g, '$1'));
+
 /**
  * What is shown for one asking of a question: options in a new order. `at` is what the answer refers to:
  * one/many: indexes into options; order: the list of steps as arranged; match: { left: right }; type: the text.
@@ -33,7 +36,7 @@ export function present(item, rng) {
     const sorted = item.options.every(o => /^-?[\d.,:/ ]+( ?(%|GHz|MHz|Gbps|Mbps|ms|m|km|W|V|dBm|dB|hours?|minutes?|days?))?$/.test(o.t));
     const idx = item.options.map((_, i) => i);
     // numbers stand in order, as on the real paper; everything else is shuffled
-    return { order: sorted ? idx.sort((a, b) => parseFloat(item.options[a].t) - parseFloat(item.options[b].t) || item.options[a].t.localeCompare(item.options[b].t)) : rng.shuffle(idx) };
+    return { order: sorted ? idx.sort((a, b) => numeric(item.options[a].t) - numeric(item.options[b].t) || item.options[a].t.localeCompare(item.options[b].t)) : rng.shuffle(idx) };
   }
   if (item.kind === 'order') {
     let steps = rng.shuffle(item.steps);

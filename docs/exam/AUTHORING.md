@@ -75,8 +75,10 @@ Begin with something concrete: a situation, a question, a piece of evidence. Say
 { …, match: [['left', 'right'], …], extra: ['a right side nobody needs'] }
 { …, type: ['show ip route', 'sh ip route'], hint: 'a command' }   // typed answer; list every form that is right
 { …, show: block }                                              // evidence above the options: term, table, fig …
-{ …, see: 'channels' }                                          // the section that explains it, if not obvious from the points
+{ …, see: 'channels' }                                          // the section that explains it
 ```
+
+After a wrong answer the course offers "Read it up". Without `see` it takes, among the sections that name one of the question's points, the one that shares most words with the question and its explanation. That is right about nine times in ten, so where several sections name the point, give `see`.
 
 Per objective: at least 24 for practice, plus the number kept for papers that the lint asks for (8 in domain 1, 13 in 2, 10 in 3, 12 in 4, 13 in 5). Each point needs at least two practice questions and one kept back. A question may cover up to three points, but only those that one really must know to answer it: a right answer counts as evidence for each.
 
@@ -128,7 +130,9 @@ Practicals are the course's performance-based questions: evidence on one side, s
 }
 ```
 
-Fields: `{ key, label, pick: [choices] }`, `{ key, label, type: 'text' | 'number', hint }`, `{ key, label, many: [choices] }` (tick all that apply), `{ key, label, order: [steps] }`, `{ grid: { cols, rows: [[text or field, …]] } }`, and fields placed on a drawing: `{ svg or fig, args, spots: [{ key, label, x, y, w, pick }] }` with positions in the drawing's units. Strings between fields are paragraphs. A key is a string, a list of accepted strings, or `{ test: s => …, show: 'what to print' }`; for `many` and `order` a list. `live(d, answers)` may return blocks that are drawn again after every change, for example a heat map that follows the access points the player places.
+Fields: `{ key, label, pick: [choices] }`, `{ key, label, type: 'text' | 'number', hint }` (`wide: true` for a long line), `{ key, label, many: [choices] }` (tick all that apply), `{ key, label, order: [steps] }`, `{ grid: { cols, rows: [[text or field, …]] } }`, and fields placed on a drawing: `{ svg or fig, args, spots: [{ key, label, x, y, w, pick }] }` with positions in the drawing's units. Strings between fields are paragraphs. A key is a string, a list of accepted strings, or `{ test: s => …, show: 'what to print' }`; for `many` and `order` a list. `live(d, answers)` may return blocks that are drawn again after every change, for example a heat map that follows the access points the player places. It is drawn on mock papers too, so it shows what was chosen, never whether that is right.
+
+On a phone everything stands in one column: the brief, the evidence, the form. So write "the survey" or "the list", not "on the right". Keep choices short enough for their column, about 25 characters in a table with two choice columns. A longer one is printed in full below its field once it is chosen.
 
 Four to fourteen fields, five to twelve minutes. The evidence must be enough to answer every field, and every field must need the evidence. `why` for each field, always.
 
@@ -141,7 +145,7 @@ A practical with consoles uses the game's own engine:
   solve: d => [['SW1', 'enable', 'configure terminal', …]],
 ```
 
-`src/exam/lab.js` explains `lab()` and `reach()`. Tasks check the state of the network, never what was typed. Mark tasks that are true from the start with `keep: true` ("the others still work"). The lint runs `solve` and expects every task to be met, and nothing to be met before.
+`src/exam/lab.js` explains `lab()` and `reach()`. Tasks check the state of the network, never what was typed. Mark tasks that are true from the start with `keep: true` ("the others still work"). The lint runs `solve` for 20 seeds and expects every task to be met, and nothing to be met before. If your problem has rare cases, try more seeds yourself.
 
 What the consoles can do. **Switch**: VLANs and their names, access and trunk ports, allowed VLANs, native VLAN, descriptions, shutdown, speed, duplex, spanning tree with priorities, portfast and BPDU guard, DHCP snooping, cable test (TDR), CDP neighbors, MAC table, `show interfaces …`. **Router**: addresses, subinterfaces, static routes, OSPF, standard and extended ACLs, NAT and PAT, DHCP relay (`ip helper-address`), IPv6 addresses and routes, ARP. **Windows PC**: `ipconfig`, `ping`, `tracert`, `pathping`, `nslookup`, `arp -a`, `route print`, `netstat -ano`, `curl`, `ssh`. **Linux**: `ip`, `ss`, `ping`, `traceroute`, `dig`, `nslookup`, `curl`, `systemctl`, `journalctl`, editing files. Not simulated: port security, voice VLAN, link aggregation, storm control, SVIs, HSRP, 802.1X, SNMP. Such skills need a form practical.
 

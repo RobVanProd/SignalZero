@@ -9,7 +9,7 @@ const reports = lint(bank, { only: only.length ? only : null });
 let wrong = 0;
 for (const r of reports) {
   const n = r.n;
-  console.log(`${r.bad.length ? 'FIX' : 'ok '} ${r.obj} ${r.title}: ${n.sections} sections, ${n.practice} practice, ${n.reserve} for papers, ${n.drills} drills, ${n.practicals} practicals, ${n.points} points; right answer longest ${n.longest}%, beyond recall ${n.deep}%`);
+  console.log(`${r.bad.length ? 'FIX' : 'ok '} ${r.obj} ${r.title}: ${n.sections} sections (${n.words} words), ${n.practice} practice, ${n.reserve} for papers, ${n.drills} drills, ${n.practicals} practicals, ${n.points} points; right answer longest ${n.longest}%, beyond recall ${n.deep}%`);
   for (const b of r.bad) console.log(`     ✗ ${b}`);
   for (const w of r.warn) console.log(`     · ${w}`);
   wrong += r.bad.length;

@@ -10,10 +10,12 @@
 //
 // router ports: 'address/len' or { ip, desc, down, nat: 'inside'|'outside', helpers: ['10.1.1.5'] }
 // switch ports: { trunk: 'all' | [vlans], native, access, desc, down, speed, duplex }; ports not named exist and are free
-// pc: ip and gw, or dhcp: true. Give every device a name that says what it is.
+// pc: ip and gw, or dhcp: true (there is no DHCP server here, so such a PC ends up with a 169.254 address, or, with
+// Linux, without one). Give every device a name that says what it is.
 import { Engine } from '../engine/engine.js';
 import { device, addPort, link, resetDeviceCounter } from '../engine/model.js';
 import { parseIp, parseCidr } from '../engine/ipv4.js';
+import { dhcpClient, applyDhcpResult } from '../engine/services.js';
 
 const addr = text => { const [a, len] = text.split('/'); return { addr: parseIp(a), len: Number(len) }; };
 
@@ -63,6 +65,7 @@ export function lab(devices, cables, { ports = 12 } = {}) {
   const eng = new Engine({ devices: D, links: L, params: { site: 0, vlans: {} }, bench: 'lab' });
   eng.ensure();
   eng.converge();
+  for (const d of Object.values(eng.s.devices)) if (d.ipcfg?.dhcp) applyDhcpResult(eng, d, dhcpClient(eng, d, { mode: 'discover' }));
   eng.s.changeLog = [];
   return eng;
 }

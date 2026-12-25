@@ -22,6 +22,8 @@ const GLYPH = /[^\n\t\x20-\x7e\u00a0-\u00ff\u2026\u2191\u2193\u2212]/;
 
 const long = item => Math.max(...item.options.filter(o => o.ok).map(o => plain(o.t).length)) > Math.max(...item.options.filter(o => !o.ok).map(o => plain(o.t).length));
 const same = s => plain(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Options differ if a reader can tell them apart; in addresses and commands a single colon does that. */
+const alike = s => (/\d/.test(s) ? plain(s).toLowerCase().replace(/\s+/g, ' ').trim() : same(s) || s);
 
 /** @returns {{ obj:string, bad:string[], warn:string[], n:object }[]} one report per objective */
 export function lint(bank, { only = null, seeds = 40, whole = !only } = {}) {
@@ -78,6 +80,7 @@ export function lint(bank, { only = null, seeds = 40, whole = !only } = {}) {
         if (GLYPH.test(b.term)) bad.push(`${at}: character ${JSON.stringify(GLYPH.exec(b.term)[0])} in console text is not in the game's fonts`);
         if (marked(b.term).some(x => !x.hit && /\{\{|\}\}/.test(x.v))) bad.push(`${at}: {{ }} not closed`);
         if (/undefined|NaN/.test(b.term)) bad.push(`${at}: console text prints undefined`);
+        for (const l of b.term.replace(/\{\{|\}\}/g, '').split('\n')) if (/^ {3}[A-Z][\w -]+?[. ]+\. ?: ?/.test(l) && l.indexOf(':') !== 37) bad.push(`${at}: ipconfig puts the colon 34 characters after the label begins, not ${l.indexOf(':') - 3}: "${l.trim().slice(0, 48)}". Copy the line from the simulator again (its layout was wrong until December 25)`);
         if (Math.max(...b.term.replace(/\{\{|\}\}/g, '').split('\n').map(l => l.length)) > 96) warn.push(`${at}: console lines longer than 96 characters have to be scrolled`);
       }
       if (b.fig) figure(`${at} ${b.fig}`, bank.figure(b.fig, b.args));
@@ -107,7 +110,8 @@ export function lint(bank, { only = null, seeds = 40, whole = !only } = {}) {
 
     // ------------------------------------------------------------ the questions
     const items = [...bank.items.values()].filter(i => i.obj === o.id);
-    const n = { sections: pages.length, practice: items.filter(i => !i.exam).length, reserve: items.filter(i => i.exam).length, drills: [...bank.drills.values()].filter(d => d.obj === o.id).length, practicals: bank.practicalsOf(o.id).length, points: o.points.length };
+    const n = { sections: pages.length, practice: items.filter(i => !i.exam).length, reserve: items.filter(i => i.exam).length, drills: [...bank.drills.values()].filter(d => d.obj === o.id).length, practicals: bank.practicalsOf(o.id).length, points: o.points.length, words: pages.flatMap(s => [...texts(s.body)]).filter(t => !['td', 'th', 'term'].includes(t.in)).reduce((a, t) => a + plain(t.v).split(/\s+/).filter(Boolean).length, 0) };
+    if (n.words > 1600) warn.push(`the page has ${n.words} words besides its tables; 600 to 1,300 is what one reads in one go`);
     const check = (it, at) => {
       prose(`${at} question`, it.q, 520);
       if (!it.why) bad.push(`${at}: no explanation (why)`); else prose(`${at} why`, it.why, 420);
@@ -116,7 +120,7 @@ export function lint(bank, { only = null, seeds = 40, whole = !only } = {}) {
       if (it.options) {
         const rights = it.options.filter(x => x.ok).length, wrongs = it.options.length - rights;
         it.options.forEach(x => { prose(`${at} option`, x.t, 130); if (!x.ok) { if (!x.why) bad.push(`${at}: wrong option "${x.t}" has no reason`); else prose(`${at} reason`, x.why, 260); } });
-        if (new Set(it.options.map(x => same(x.t) || x.t)).size !== it.options.length) bad.push(`${at}: two options say the same`);
+        if (new Set(it.options.map(x => alike(x.t))).size !== it.options.length) bad.push(`${at}: two options say the same`);
         const say = /\(Choose (two|three|four)\.\)/.exec(it.q);
         if (it.kind === 'one') { if (wrongs !== 3) bad.push(`${at}: ${wrongs} wrong options, the exam has three`); if (say) bad.push(`${at}: says "${say[0]}" but has one right answer`); }
         else if (!say || say[1] !== NUMBER[rights]) bad.push(`${at}: ${rights} right answers, so the question must say "(Choose ${NUMBER[rights]}.)"`);
@@ -176,7 +180,7 @@ export function lint(bank, { only = null, seeds = 40, whole = !only } = {}) {
       for (const p of def.on) if (!POINTS.has(p)) bad.push(`${at}: unknown point "${p}"`);
       if (!(def.minutes >= 2 && def.minutes <= 20)) bad.push(`${at}: minutes between 2 and 20`);
       const variants = new Set();
-      const N = def.console ? Math.min(6, seeds) : seeds;
+      const N = def.console ? Math.min(20, seeds) : seeds;
       for (let s = 1; s <= N; s++) {
         const before = bad.length;
         try {

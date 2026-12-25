@@ -6,7 +6,8 @@ import { paperMark, FORMS } from '../forms.js';
 import { Attempt } from '../../exam/practical.js';
 import { objective, SYLLABUS } from '../../exam/syllabus.js';
 import { recordJob, jobState, RULES } from '../../game/exam.js';
-import { blocks, block, rich } from './blocks.js';
+import { blocks, block, rich, sideways } from './blocks.js';
+import { choice, columnWidths } from './choice.js';
 import { ConsolePane } from './console.js';
 
 /** One field. `res`: its marking, or null while it can still be changed. */
@@ -14,7 +15,7 @@ function control(f, at, res, change) {
   const v = at.answers[f.key];
   const label = f.label || f.name || f.key;
   const set = (val, redraw) => { at.answers[f.key] = val; change(f.key, redraw); };
-  if (f.kind === 'pick') return h('select', { class: 'x-sel', 'aria-label': label, disabled: !!res, onchange: e => set(e.target.value) }, h('option', { value: '' }, f.empty || 'choose'), f.pick.map(o => h('option', { value: o, selected: v === o }, o)));
+  if (f.kind === 'pick') return choice({ list: f.pick, value: v, label, empty: f.empty, disabled: !!res, change: set });
   if (f.kind === 'many') return h('div', { class: 'x-many', role: 'group', 'aria-label': label }, f.many.map(o => h('label', { class: (v || []).includes(o) ? 'on' : '' }, h('input', { type: 'checkbox', checked: (v || []).includes(o), disabled: !!res, onchange: e => { set(e.target.checked ? [...(at.answers[f.key] || []), o] : (at.answers[f.key] || []).filter(q => q !== o)); e.target.parentElement.classList.toggle('on', e.target.checked); } }), h('span', {}, o))));
   if (f.kind === 'order') {
     const move = (i, d) => { const a = [...at.answers[f.key]]; [a[i], a[i + d]] = [a[i + d], a[i]]; set(a, true); };
@@ -75,13 +76,14 @@ export class PracticalPane {
     if (typeof e === 'string') return h('p', {}, rich(e, ctx));
     if (e.grid) {
       const cells = e.grid.rows.flatMap(r => r.map((c, i) => (c && typeof c === 'object' ? { key: c.key, name: [typeof r[0] === 'object' ? '' : r[0], e.grid.cols[i]].filter(Boolean).join(', ') } : null))).filter(Boolean);
-      return h('div', { class: 'x-table x-grid' }, h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, e.grid.cols.map(c => h('th', { scope: 'col' }, c)))),
-        h('tbody', {}, e.grid.rows.map(r => h('tr', {}, r.map((c, i) => (c && typeof c === 'object' ? h('td', { 'data-col': e.grid.cols[i], class: this.result ? (this.result[c.key].ok ? 'ok' : 'no') : null }, this.field({ label: `${typeof r[0] === 'string' ? `${r[0]}: ` : ''}${e.grid.cols[i]}`, ...c }), short(this.result?.[c.key])) : h(i === 0 ? 'th' : 'td', { scope: i === 0 ? 'row' : null, 'data-col': i ? e.grid.cols[i] : null }, rich(String(c ?? ''), ctx))))))))), this.result ? reasons(cells, this.result, ctx) : null);
+      const wide = columnWidths(e.grid.cols, e.grid.rows);
+      return h('div', { class: 'x-table x-grid' }, sideways(h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, e.grid.cols.map((c, i) => h('th', { scope: 'col', style: { minWidth: wide[i] } }, c)))),
+        h('tbody', {}, e.grid.rows.map(r => h('tr', {}, r.map((c, i) => (c && typeof c === 'object' ? h('td', { 'data-col': e.grid.cols[i], class: this.result ? (this.result[c.key].ok ? 'ok' : 'no') : null }, this.field({ label: `${typeof r[0] === 'string' ? `${r[0]}: ` : ''}${e.grid.cols[i]}`, ...c }), short(this.result?.[c.key])) : h(i === 0 ? 'th' : 'td', { scope: i === 0 ? 'row' : null, 'data-col': i ? e.grid.cols[i] : null }, rich(String(c ?? ''), ctx)))))))))), this.result ? reasons(cells, this.result, ctx) : null);
     }
     if (e.spots) {
       const markup = e.svg || this.x.bank.figure(e.fig, e.args);
       const [, , w, hh] = /viewBox="([\d.-]+) ([\d.-]+) ([\d.]+) ([\d.]+)"/.exec(markup).slice(1).map(Number);
-      return h('div', { class: 'x-spots' }, h('div', { class: 'scroll' }, h('div', { class: 'x-map', style: { aspectRatio: `${w} / ${hh}` } }, h('div', { html: markup }), e.spots.map(s => h('div', { class: `x-spot ${this.result ? (this.result[s.key].ok ? 'ok' : 'no') : ''}`, style: { left: `${(s.x / w) * 100}%`, top: `${(s.y / hh) * 100}%`, width: s.w ? `${(s.w / w) * 100}%` : null } }, this.field(s))))),
+      return h('div', { class: 'x-spots' }, sideways(h('div', { class: 'scroll' }, h('div', { class: 'x-map', style: { aspectRatio: `${w} / ${hh}` } }, h('div', { html: markup }), e.spots.map(s => h('div', { class: `x-spot ${this.result ? (this.result[s.key].ok ? 'ok' : 'no') : ''}`, style: { left: `${(s.x / w) * 100}%`, top: `${(s.y / hh) * 100}%`, width: s.w ? `${(s.w / w) * 100}%` : null } }, this.field(s)))))),
         this.result ? h('ul', { class: 'clean' }, e.spots.map(s => h('li', {}, h('b', {}, s.label), verdict(this.result[s.key], ctx)))) : null);
     }
     if (e.key) return h('div', { class: `x-field ${this.result ? (this.result[e.key].ok ? 'ok' : 'no') : ''}` }, h('div', { class: 'lab' }, rich(e.label || '', ctx)), this.field(e), verdict(this.result?.[e.key], ctx));

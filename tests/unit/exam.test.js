@@ -10,6 +10,9 @@ import { inline, plain, marked, unmarked } from '../../src/exam/markup.js';
 import { WORDS } from '../../src/exam/words.js';
 import { IPV4_DRILLS } from '../../src/exam/ipv4-drills.js';
 import { lab, reach } from '../../src/exam/lab.js';
+import { hostAddr } from '../../src/engine/routing.js';
+import { fmtIp } from '../../src/engine/ipv4.js';
+import { createSession, execute } from '../../src/cli/index.js';
 import * as X from '../../src/game/exam.js';
 
 const { DAY, HOUR, RULES } = X;
@@ -65,6 +68,8 @@ test('options are shuffled, numbers stand in order, steps are never handed over 
   for (const i of [0, 1, 2, 3]) assert.ok(first.filter(x => x === i).length > 60, `option ${i} comes first about as often as the others`);
   const nums = normalize({ id: 'b', on: ['dns'], q: '?', a: '62', x: [['64', '.'], ['30', '.'], ['126', '.']], why: '.' }, '1.4');
   assert.deepEqual(present(nums, rngOf(3)).order.map(i => nums.options[i].t), ['30', '62', '64', '126']);
+  const big = normalize({ id: 'big', on: ['routing'], lv: 1, q: '?', a: '400,000 hours', x: [['50,000 hours', '.'], ['1,000,000 hours', '.'], ['900 hours', '.']], why: '.' }, '2.1');
+  assert.deepEqual(present(big, rngOf(3)).order.map(i => big.options[i].t), ['900 hours', '50,000 hours', '400,000 hours', '1,000,000 hours']);
   const order = normalize({ id: 'c', on: ['dns'], q: '?', order: ['1', '2', '3'], why: '.' }, '1.4');
   for (let s = 0; s < 200; s++) assert.equal(mark(order, present(order, rngOf(s)).steps).right, false);
 });
@@ -273,6 +278,20 @@ test('the lab builder makes working networks: VLANs, trunks, routes, services', 
   assert.equal(reach(eng, 'PC1', '10.1.20.5', 'tcp', 80), false);
   assert.equal(reach(eng, 'PC1', '198.51.100.7'), true);
   assert.equal(reach(eng, 'PC1', '10.1.30.5'), false);
+});
+
+test('a lab PC that waits for DHCP ends as a real one does: 169.254 on Windows, no address on Linux', () => {
+  const eng = lab({
+    SW1: { switch: {} },
+    WIN: { pc: 'windows', dhcp: true },
+    LIN: { pc: 'linux', dhcp: true },
+  }, ['WIN - SW1 Gi0/1', 'LIN - SW1 Gi0/2']);
+  const D = eng.s.devices;
+  assert.match(fmtIp(hostAddr(eng, D.WIN).addr), /^169\.254\./);
+  assert.ok(!hostAddr(eng, D.LIN)?.addr);
+  const said = execute(eng, createSession(eng, 'WIN'), 'ipconfig').lines.map(l => l.text ?? l).join('\n');
+  assert.match(said, /^ {3}Autoconfiguration IPv4 Address\. \. : 169\.254\.\d+\.\d+$/m);
+  assert.deepEqual(eng.s.changeLog, []);
 });
 
 test('the abbreviations: each explained once, and every question has four different answers', () => {

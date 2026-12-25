@@ -4,7 +4,9 @@
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
 import { solution, NUMBER } from '../../exam/items.js';
+import { plain } from '../../exam/markup.js';
 import { block, rich } from './blocks.js';
+import { choice } from './choice.js';
 
 export const LETTERS = 'ABCDEFGH';
 
@@ -38,7 +40,7 @@ function match(item, view, { answer, change, result, ctx }) {
   return h('div', { class: 'x-match' }, view.left.map(l => {
     const want = item.pairs.find(p => p[0] === l)[1];
     const ok = result && now[l] === want;
-    const sel = h('select', { class: 'x-sel', disabled: !!result, 'aria-label': l, onchange: e => change({ ...now, [l]: e.target.value }) }, h('option', { value: '' }, 'choose'), view.right.map(r => h('option', { value: r, selected: now[l] === r }, r)));
+    const sel = choice({ list: view.right, value: now[l], label: plain(l), disabled: !!result, change: r => change({ ...now, [l]: r }) });
     return h('div', { class: `x-pair ${result ? (ok ? 'right' : 'wrong') : ''}` }, h('span', { class: 'x-left' }, rich(l, ctx)), sel, result ? h('span', { class: 'x-v' }, icon(ok ? 'check' : 'close', 14), ok ? h('span', { class: 'vh' }, 'right') : want) : null);
   }));
 }

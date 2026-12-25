@@ -3,7 +3,7 @@
 // `quiet` is for questions and papers: no links that would lead away from them.
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
-import { inline, marked, plain } from '../../exam/markup.js';
+import { inline, marked, plain, unmarked } from '../../exam/markup.js';
 import { objective } from '../../exam/syllabus.js';
 
 /** Inline text to nodes. */
@@ -15,29 +15,42 @@ export function rich(text, ctx = {}) {
     const o = objective(x.to);
     const label = x.v !== x.to ? x.v : o ? `${o.id} ${o.title}` : ctx.incident?.(x.to)?.name || x.to;
     if (ctx.quiet || (!o && !ctx.incident?.(x.to)?.go)) return label;
-    return h('button', { class: 'linkish', type: 'button', onclick: () => (o ? ctx.go?.(o.id) : ctx.play?.(x.to)) }, label);
+    // a real link: unlike a button it can break across lines, so no bracket is left alone at the end of one
+    return h('a', { class: 'linkish', href: `#${x.to}`, onclick: e => { e.preventDefault(); if (o) ctx.go?.(o.id); else ctx.play?.(x.to); } }, label);
   });
 }
 
 const mark = text => marked(text).map(x => (x.hit ? h('mark', {}, x.v) : x.v));
 
-export function terminal(b) {
+/** Console output. The text gets a little smaller where that makes its longest line fit (see .x-term in exam.css). */
+export function terminal(b, ctx = {}) {
+  const chars = Math.max(20, ...unmarked(b.term).split('\n').map(l => l.length));
   return h('figure', { class: 'x-term' }, b.title ? h('figcaption', { class: 'x-tt' }, b.title) : null,
-    h('pre', { class: `scroll${b.os ? ` os-${b.os}` : ''}`, tabindex: 0 }, mark(b.term)), b.note ? h('p', { class: 'x-note' }, b.note) : null);
+    sideways(h('pre', { class: `scroll${b.os ? ` os-${b.os}` : ''}`, tabindex: 0, style: `--n:${chars}` }, mark(b.term))), b.note ? h('p', { class: 'x-note' }, rich(b.note, ctx)) : null);
+}
+
+/** Something wide in a narrow place: says so as long as there is more to the right than one can see. */
+export function sideways(box) {
+  const note = h('p', { class: 'x-more hidden' }, 'There is more to the right: scroll sideways.');
+  const look = () => note.classList.toggle('hidden', box.scrollWidth - box.clientWidth - box.scrollLeft < 12);
+  box.addEventListener('scroll', look, { passive: true });
+  new ResizeObserver(look).observe(box);
+  return [box, note];
 }
 
 export function figure(b, ctx) {
   const markup = b.svg || ctx.bank?.figure(b.fig, b.args);
-  return h('figure', { class: 'x-fig' }, h('div', { class: 'x-draw scroll', html: markup || '' }), b.cap ? h('figcaption', {}, rich(b.cap, ctx)) : null);
+  return h('figure', { class: 'x-fig' }, sideways(h('div', { class: 'x-draw scroll', html: markup || '' })), b.cap ? h('figcaption', {}, rich(b.cap, ctx)) : null);
 }
 
 /** A table. With `cover` one column can be hidden and turned up cell by cell: the oldest way to learn a list. */
 export function table(b, ctx) {
   const t = b.table;
   const mono = new Set(t.mono || []);
+  const tight = t.cols.map((_, i) => (i === 0 || mono.has(i)) && Math.max(0, ...t.rows.map(r => plain(String(r[i] ?? '')).length)) <= (i ? 24 : 20)); // longer cells have to break, or they push the others off the page
   const cells = [];
   const body = h('tbody', {}, t.rows.map(r => h('tr', {}, r.map((v, i) => {
-    const td = h(i === 0 && t.head !== false ? 'th' : 'td', { class: mono.has(i) ? 'mono' : null, scope: i === 0 && t.head !== false ? 'row' : null }, rich(String(v), ctx));
+    const td = h(i === 0 && t.head !== false ? 'th' : 'td', { class: [mono.has(i) ? 'mono' : '', tight[i] ? 'nw' : ''].filter(Boolean).join(' ') || null, scope: i === 0 && t.head !== false ? 'row' : null }, rich(String(v), ctx));
     if (i === t.cover) cells.push({ td, v: String(v) });
     return td;
   }))));
@@ -58,7 +71,7 @@ export function table(b, ctx) {
       }
     } }, `Cover "${name}"`);
   }
-  return h('div', { class: 'x-table' }, t.title || btn ? h('div', { class: 'x-th' }, h('b', {}, t.title || ''), btn) : null, h('div', { class: 'scroll' }, el), t.note ? h('p', { class: 'x-note' }, rich(t.note, ctx)) : null);
+  return h('div', { class: 'x-table' }, t.title || btn ? h('div', { class: 'x-th' }, h('b', {}, t.title || ''), btn) : null, sideways(h('div', { class: 'scroll' }, el)), t.note ? h('p', { class: 'x-note' }, rich(t.note, ctx)) : null);
 }
 
 /** A question to answer in one's head before reading on. */
@@ -79,7 +92,7 @@ export function block(b, ctx = {}) {
   if (b.ul) return h('ul', { class: 'clean' }, b.ul.map(x => h('li', {}, rich(x, ctx))));
   if (b.ol) return h('ol', { class: 'clean' }, b.ol.map(x => h('li', {}, rich(x, ctx))));
   if (b.table) return table(b, ctx);
-  if (b.term !== undefined) return terminal(b);
+  if (b.term !== undefined) return terminal(b, ctx);
   if (b.fig || b.svg) return figure(b, ctx);
   if (b.trap) return h('div', { class: 'x-trap slip pink' }, h('b', { class: 'x-k' }, 'Exam trap'), h('p', {}, rich(b.trap, ctx)));
   if (b.rule) return h('div', { class: 'x-rule' }, h('b', { class: 'x-k' }, 'Remember'), h('p', {}, rich(b.rule, ctx)));

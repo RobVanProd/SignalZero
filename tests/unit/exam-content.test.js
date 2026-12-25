@@ -7,6 +7,8 @@ import { Bank } from '../../src/exam/bank.js';
 import { lint } from '../../scripts/lib/exam-lint.mjs';
 import { layoutFaults } from '../../scripts/lib/labels.mjs';
 import { svg, text, box } from '../../src/exam/figures/kit.js';
+import { asked, read, keyOf } from '../../scripts/exam-blind.mjs';
+import { mark } from '../../src/exam/items.js';
 
 const written = CONTENTS.filter(c => c.items.length).map(c => c.id);
 
@@ -48,10 +50,38 @@ test('the checker notices practicals that cannot be solved, solve themselves, or
   for (const [change, want] of CASES) assert.ok(run(change).some(b => want.test(b)), `${String(want)} is not noticed:\n${run(change).join('\n')}`);
 });
 
+test('the checker tells addresses apart by their signs, and knows how ipconfig is laid out', () => {
+  const v6 = good('v6', { a: '`2001:db8:0:a0::1`', x: [['`2001:db8::a0::1`', 'Two double colons.'], ['`2001:db8:a0::1`', 'One group too few.'], ['`2001:db8:0:a::1`', 'A zero at the end counts.']] });
+  assert.ok(!faults([v6]).some(b => /say the same/.test(b)));
+  assert.ok(faults([good('twice', { x: [['10.0.0.1', 'x'], ['10.0.0.1', 'y'], ['e', 'f']] })]).some(b => /say the same/.test(b)));
+  const show = line => faults([good('ip', { show: { term: line } })]).filter(b => /ipconfig/.test(b));
+  assert.deepEqual(show('   IPv4 Address. . . . . . . . . . . : 10.42.10.100\n                                       10.42.10.1'), []);
+  assert.equal(show('   IPv4 Address. . . . . . . . . . : 10.42.10.100').length, 1);
+});
+
+// The authors named the section themselves where they saw that the rule chose badly, so these are its hard cases.
+test('"Read it up" leads to the section the author would have chosen in most cases', () => {
+  const named = [...bank.items.values()].filter(i => i.see);
+  const where = i => { const s = bank.sectionFor(i); return s && `${s.obj}#${s.id}`; };
+  const hit = named.filter(i => where({ ...i, see: undefined }) === where(i)).length;
+  assert.ok(named.length < 50 || hit / named.length >= 0.85, `${hit} of ${named.length}`);
+  for (const i of bank.items.values()) if (bank.manual(i.obj).length) assert.ok(where(i), `${i.id} leads nowhere`);
+});
+
 test('drawings: labels off the edge, on top of each other, or too wide for their box are noticed', () => {
   const L = 'A label that says at length what this shows';
   assert.deepEqual(layoutFaults(svg(500, 100, L, text(250, 50, 'in the middle'), box(10, 10, 90, 30, 'fits'))), []);
   assert.match(layoutFaults(svg(500, 100, L, text(480, 50, 'far too long for this place')))[0], /runs off/);
   assert.match(layoutFaults(svg(500, 100, L, text(200, 50, 'one label'), text(210, 54, 'another')))[0], /cover each other/);
   assert.match(layoutFaults(svg(500, 100, L, box(100, 10, 40, 30, 'much too wide')))[0], /its box 40/);
+});
+
+test('the second reader\'s tool: whoever answers with the key is right, whoever answers something else is not', () => {
+  let n = 0;
+  for (const obj of written) for (const q of asked(bank, [obj])) {
+    n++;
+    assert.ok(mark(q.item, read(q, keyOf(q))).right, `${q.name}: ${keyOf(q)}`);
+    if (q.item.kind === 'one') assert.ok(!mark(q.item, read(q, 'abcdef'.replace(keyOf(q), '')[0])).right, q.name);
+  }
+  assert.ok(n > 80, `${n} questions`);
 });

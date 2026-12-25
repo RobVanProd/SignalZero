@@ -19,7 +19,7 @@ const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(`--${name}`); if (i < 0) return dflt; const v = argv[i + 1]; argv.splice(i, 2); return v; };
 const flag = name => { const i = argv.indexOf(`--${name}`); if (i >= 0) argv.splice(i, 1); return i >= 0; };
 const phone = flag('phone');
-const seed = Number(opt('seed', 7));
+const asked = opt('seed', null), seed = Number(asked ?? 7);
 const out = opt('out', join(tmpdir(), 'exam-view'));
 const [what, name, part] = argv;
 if (!what) { console.error('usage: node scripts/exam-view.mjs manual 1.4 | figure <name> | question <id> | practical <id> | record'); process.exit(2); }
@@ -52,15 +52,25 @@ const shot = async (label, clip) => { const f = join(out, `${label.replace(/[^\w
 /** Everything a scrolling element holds, in pictures of at most 1500 lines each. */
 async function long(label, sel) {
   const total = await page.evaluate(s => { const e = document.querySelector(s); return e.scrollHeight + e.getBoundingClientRect().top; }, sel);
-  await page.setViewportSize({ width: W, height: Math.min(9000, Math.ceil(total)) });
-  const n = Math.ceil(total / 1500);
-  for (let i = 0; i < n; i++) await shot(n > 1 ? `${label}-${i + 1}` : label, { x: 0, y: i * 1500, width: W, height: Math.min(1500, Math.ceil(total) - i * 1500) });
+  const high = Math.min(16000, Math.ceil(total)); // the browser draws no higher than that
+  if (high < total) console.log(`cut at ${high} of ${Math.ceil(total)} pixels: ask for single sections to see the rest`);
+  await page.setViewportSize({ width: W, height: high });
+  const n = Math.ceil(high / 1500);
+  for (let i = 0; i < n; i++) await shot(n > 1 ? `${label}-${i + 1}` : label, { x: 0, y: i * 1500, width: W, height: Math.min(1500, high - i * 1500) });
 }
 const fail = m => { console.error(m); process.exitCode = 1; };
 
 if (what === 'manual') {
   await page.evaluate(([o, s]) => { examPreview.open('manual', { objective: o, section: s }); for (const b of document.querySelectorAll('.x-ask .btn')) b.click(); }, [name, part]);
-  if (part) { const box = await page.locator(`#s-${part}`).boundingBox(); await page.setViewportSize({ width: W, height: Math.min(4000, Math.ceil(box.height) + 200) }); const b = await page.locator(`#s-${part}`).boundingBox(); await shot(`manual-${name}-${part}`, { x: Math.max(0, b.x - 20), y: Math.max(0, b.y - 10), width: Math.min(W, b.width + 40), height: b.height + 20 }); } else await long(`manual-${name}`, phone ? '.x-manual' : '.x-mid');
+  if (part) {
+    const el = page.locator(`#s-${part}`);
+    const box = await el.boundingBox();
+    await page.setViewportSize({ width: W, height: Math.min(16000, Math.ceil(box.height) + 400) });
+    await el.scrollIntoViewIfNeeded();
+    const f = join(out, `manual-${name}-${part}${phone ? '-phone' : ''}.png`);
+    await el.screenshot({ path: f });
+    files.push(f);
+  } else await long(`manual-${name}`, phone ? '.x-manual' : '.x-mid');
 } else if (what === 'figure') {
   if (await page.evaluate(n => !!examPreview.bank.figures[n], name)) {
     await page.evaluate(n => examPreview.show({ fig: n }), name);
@@ -79,9 +89,9 @@ if (what === 'manual') {
   if (await page.evaluate(n => !!examPreview.bank.practical(n), name)) {
     const grow = async label => { const hgt = await page.evaluate(() => Math.max(...['.x-job', '.x-ev', '.x-pane'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.scrollHeight)) + 60); await page.setViewportSize({ width: phone ? W : 1360, height: Math.min(4500, Math.max(760, hgt)) }); await shot(label); };
     await page.evaluate(([n, s]) => examPreview.open('practical', { id: n, seed: s }), [name, seed]);
-    await grow(`practical-${name}`);
+    await grow(`practical-${name}${asked ? `-seed${asked}` : ''}`);
     await page.evaluate(() => [...document.querySelectorAll('.x-act button')].find(b => /Show me/.test(b.textContent)).click());
-    await grow(`practical-${name}-solved`);
+    await grow(`practical-${name}${asked ? `-seed${asked}` : ''}-solved`);
   } else fail(`no such practical: ${name}`);
 } else {
   await page.evaluate(v => examPreview.open(v, {}), what);
