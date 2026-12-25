@@ -1,6 +1,6 @@
 # Writing for the exam course
 
-The exam course teaches the whole of CompTIA Network+ N10-009: 25 objectives, cut into the points listed in `src/exam/syllabus.js`. Each objective is a chapter: a page to read, questions to practise with, questions kept back for mock papers, and practicals. This guide says how a chapter is built and how it should sound. `src/exam/content/o14.js` (chapter 1.4) is the model; when this guide and that file seem to disagree, follow the file and tell us.
+The exam course teaches the whole of CompTIA Network+ N10-009: 25 objectives, cut into the points listed in `src/exam/syllabus.js`. Each objective is a chapter: a page to read, questions to practise with, questions kept back for mock papers, and practicals. This guide says how a chapter is built and how it should sound. `src/exam/content/o14.js` (chapter 1.4) is the model for a page and its practice, `src/exam/content/o33.js` (3.3) for the language of questions kept for papers and for the word list; when this guide and those files seem to disagree, follow the files and tell us.
 
 The course is unofficial. It is not affiliated with or endorsed by CompTIA, and it never says that someone will pass.
 
@@ -16,7 +16,7 @@ For objective 2.3 you write three files and nothing else:
 
 | File | Holds |
 |---|---|
-| `src/exam/content/o23.js` | `export default { id: '2.3', manual, items, drills }` |
+| `src/exam/content/o23.js` | `export default { id: '2.3', terms, manual, items, drills }` |
 | `src/exam/practicals/p23.js` | `export default [ practical, … ]` |
 | `src/exam/figures/f23.js` | `export default { 'figure-name': args => svg(…) }` |
 
@@ -65,6 +65,19 @@ Inline: `**bold**` for a term where it is explained, `` `code` `` for what one t
 
 Begin with something concrete: a situation, a question, a piece of evidence. Say what goes wrong without the thing, then what the thing does about it. Give the exam's own word for everything, in bold, with the everyday or older word next to it once: "**on-path attack** (formerly man-in-the-middle)".
 
+## The words of the exam
+
+An exam is written in the language of the trade. Someone who has learned a thing under its everyday name only does not recognize it there. In December 2026 we compared our questions with free ones of 19 publishers and found that the course explained the ideas and hid the words: of 332 working words of such questions (`docs/exam/exam-language.txt`), 93 occurred in none of our 572 questions kept for papers, among them "network administrator", "unauthorized", "credentials", "mitigate" and "physical layer", and 198 in fewer than four. So the words are now part of the course. `node scripts/exam-words.mjs 2.3` shows which of them a chapter uses, and which the course as a whole still neglects.
+
+```js
+terms: [
+  ['fault tolerance', 'one part can fail, and the service goes on'],
+  ['production environment', 'the systems people work with every day, as opposed to test systems'],
+]
+```
+
+`terms` becomes the last section of the page, "In the words of the exam", and part of the word list. Ten to sixteen entries: words and phrases an exam question about this objective would use and that the page does not explain in bold. The term as the exam writes it, at most 44 characters, an abbreviation in parentheses: `electromagnetic interference (EMI)`. The meaning in plain words, at most 110 characters, without a capital at the beginning. Each term has to come up in at least one practice question and in at least one question kept for papers; the lint counts. Nobody else lists the same term: `grep -n "\['" src/exam/content/*.js` shows what is taken. The general language of exam questions ("cost-effective", "is unable to", "Which of the following should the technician do NEXT?") is in `src/exam/asks.js` and needs no entry here.
+
 ## Questions
 
 ```js
@@ -98,7 +111,17 @@ What makes a good question:
 - Numbers as options: pick values that come from real mistakes.
 - Do not test spelling, standards dates or vendor trivia.
 
-Practice questions use plain words and Halden's machines. Questions kept for papers sound like an exam: a short case about a company, then "Which of the following is the MOST likely cause?", "What should the technician do FIRST?", "Which of the following would BEST meet the requirement?". Write a third to a half of them that way, and vary the companies. The exam also asks short and direct questions. So keep three to five per objective for papers that have no story: fewer than 18 words, options of one to three words, all of the same kind.
+Practice questions use plain sentences and Halden's machines, but the word of the trade for the thing itself: backup, not copy; query, not question; interference, not disturbance; NIC or network adapter beside network card.
+
+Questions kept for papers are written in the exam's language, sentence by sentence:
+
+- A short case in the third person about a company and the person who has to act: a network administrator, a technician, an engineer, the help desk, a user who reports something. Then "Which of the following is the MOST likely cause?", "Which of the following should the technician do FIRST?", "Which of the following would BEST meet these requirements?". Three quarters of the questions or more ask "Which of the following", at least two thirds name a role or an organization. Vary the companies, and vary the beginning: not every question starts with "A network administrator".
+- The formal word for everything: users *are unable to access* a server, *report intermittent connectivity*, a host *fails to obtain an IP address*, an attacker *gains unauthorized access*, an administrator *implements*, *configures*, *verifies*, *mitigates*. Every chapter uses at least a dozen of the words in `src/exam/asks.js`, and all of its own `terms`.
+- Options are what an exam prints: *Incorrect subnet mask*, *Exhausted DHCP scope*, *Faulty transceiver*, *Configure port security*. Not a sentence where two words do.
+- Ten to forty-five words. Formal does not mean long.
+- The reasons and `why` stay in the plain voice of the course. They are read after the answer, by someone who wants to understand.
+
+The exam also asks short and direct questions. So keep three to five per objective for papers that have no story: fewer than 18 words, options of one to three words, all of the same kind.
 
 No question kept for papers is the twin of a practice question. The same idea in another case is what papers are for; the same case with other names measures memory.
 
@@ -167,6 +190,8 @@ Halden's network office writes like a calm colleague with experience: exact, sho
 - American spelling. Sentence case in titles.
 - Short sentences, common words, active verbs. Address the reader as "you". One comma less rather than one more.
 - No dashes between clauses; write two sentences. No exclamation marks. No rhetorical build-up, no "simply", "just", "obviously", "in today's world".
+- The word of the trade for the thing, plain words around it. "Another network on channel 6 **interferes**", not "disturbs". "The packet **matches** line 20", not "fits". "The query is **denied**", not "turned away". A reader who meets the word forty times here knows it on the day.
+- English that nobody has translated. A record *is* in the zone, it does not *stand* there; the server *is* in VLAN 10, it does not *lie* there. *The company*, *our network*, *the building*, not "the house". *You* or *the technician*, not "one". *Someone who*, more often than "whoever". *Missing from*, *replaced with*, *an email*.
 - Explain by cause and effect. Prefer "the switch does not know the port yet, so it sends the frame to all" to "unknown unicast flooding occurs".
 - People are "they". No jokes at anyone's expense, users least of all.
 - Characters: plain ASCII plus what western European languages need, `…`, `↑`, `↓` and the minus sign `−`. Other symbols are not in the game's fonts.

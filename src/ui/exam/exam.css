@@ -283,8 +283,11 @@ td.x-cov{padding:3px 8px 3px 0!important}
 .x-wtop{display:flex;gap:10px;margin-top:12px}
 .x-wtop .field{margin:0;min-width:0}
 .x-wtop .btn{flex:none;white-space:nowrap}
-.x-words .x-table th:first-child{width:90px}
-.x-words tbody td:nth-child(2){width:34%;font-weight:600}
+.x-words.short .x-table th:first-child{width:90px}
+.x-words.short tbody td:nth-child(2){width:34%;font-weight:600}
+.x-words.asks .x-table th:first-child{width:34%}
+.x-words.asks .x-table th:nth-child(3),.x-words.asks .x-table td:nth-child(3){width:76px;white-space:nowrap}
+.x-setup .hd .seg{margin:12px 0 10px}
 
 /* practicals: the job on paper, the evidence on glass */
 .x-list{max-width:1180px;margin:0 auto;padding:26px 28px 60px}
@@ -426,7 +429,7 @@ details.x-whys summary{margin-top:0}
   .x-pair .x-full{grid-column:1}
   .x-v{grid-column:1}
   .x-pair.right .x-v{top:auto;bottom:6px;height:39px}
-  .x-words .x-table th:first-child{width:72px}
-  .x-words tbody td:nth-child(2){width:31%}
+  .x-words.short .x-table th:first-child{width:72px}
+  .x-words.short tbody td:nth-child(2){width:31%}
   .x-dbar,.x-dnote{display:none}
 }

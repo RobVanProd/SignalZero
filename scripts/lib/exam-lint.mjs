@@ -25,6 +25,24 @@ const same = s => plain(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 /** Options differ if a reader can tell them apart; in addresses and commands a single colon does that. */
 const alike = s => (/\d/.test(s) ? plain(s).toLowerCase().replace(/\s+/g, ' ').trim() : same(s) || s);
 
+/** How many of the exam's own words a chapter lists in `terms`. */
+const TERMS = [8, 20];
+/** A word with its endings: "deploys", "deployed", "denies", "dropping". */
+const bent = w => {
+  const e = s => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+  if (!/^[a-z]{3,}$/.test(w)) return `${e(w)}(?:s|es)?`;
+  if (w.endsWith('e')) return `${w.slice(0, -1)}(?:e|es|ed|ing)`;
+  if (/[^aeiou]y$/.test(w)) return `${w.slice(0, -1)}(?:y|ies|ied|ying)`;
+  return `${w}(?:s|es|ed|ing|${w.at(-1)}ed|${w.at(-1)}ing)?`;
+};
+/** Finds a term of such a list in a text: "network interface card (NIC)" also as "NICs", "roll back" as "rolled back" and "rollback". Forms listed with a comma count one by one. */
+export const says = (term, flags = 'i') => {
+  const forms = term.split(/,\s*/).flatMap(f => { const short = /\(([^)]+)\)/.exec(f)?.[1]; return [f.replace(/\s*\([^)]*\)/g, '').trim(), ...(short && /[A-Z]{2}/.test(short) ? [short] : [])]; }).filter(Boolean);
+  return new RegExp(`(?<![A-Za-z0-9])(?:${forms.map(f => f.split(/[\s-]+/).map(bent).join('[\\s-]*')).join('|')})(?![A-Za-z0-9])`, flags);
+};
+/** Everything a question says, its evidence and its reasons included. */
+export const words = it => plain([it.q, it.why, ...(it.options || []).flatMap(x => [x.t, x.why || '']), ...(it.pairs || []).flat(), ...(it.extra || []), ...(it.steps || []), ...(it.accept || []), ...(it.show ? [...texts(it.show)].map(t => t.v) : [])].join(' · '));
+
 /** @returns {{ obj:string, bad:string[], warn:string[], n:object }[]} one report per objective */
 export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !only } = {}) {
   const out = [];
@@ -106,7 +124,7 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
       ids.add(s.id);
       prose(`${at} title`, s.title, 60);
       for (const p of s.on || []) if (known(p)) taught.add(full(p)); else bad.push(`${at}: unknown point "${p}"`);
-      if (!(s.on || []).length) bad.push(`${at}: names no points (on)`);
+      if (!(s.on || []).length && !s.words) bad.push(`${at}: names no points (on)`);
       (s.body || []).forEach((b, i) => block(`${at}[${i}]`, b));
       if (!(s.body || []).length) bad.push(`${at}: empty`);
     }
@@ -151,6 +169,22 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
       const twin = seenQ.get(same(it.q) + (it.show ? JSON.stringify(it.show) : ''));
       if (twin.length > 1 && twin[0] !== it.id) bad.push(`${at}: the same question as ${twin[0]}`);
     }
+    // ------------------------------------------------------------ the exam's own words
+    // A term that is only in the list is not learned: it has to come up in practice, and on a paper.
+    const terms = bank.terms.get(o.id) || [];
+    n.terms = terms.length;
+    if (!terms.length) warn.push('no "terms" yet: the exam\'s words for what the page explains');
+    else if (terms.length < TERMS[0] || terms.length > TERMS[1]) bad.push(`${terms.length} entries in "terms", the exam's words for what the page explains: ${TERMS[0]} to ${TERMS[1]} are wanted`);
+    if (new Set(terms.map(([t]) => t.toLowerCase())).size !== terms.length) bad.push('a term is listed twice');
+    for (const [t, m] of terms) {
+      if (t.length > 44) bad.push(`term "${t}": ${t.length} characters, at most 44`);
+      if (!m || m.length > 110) bad.push(`term "${t}": the meaning must have 1 to 110 characters`);
+      if (/^(An?|The|It|This|That)\b/.test(m || '')) bad.push(`term "${t}": the meaning begins with a small letter`);
+      const used = items.filter(i => says(t).test(words(i)));
+      const inP = used.filter(i => i.exam).length, inX = used.length - inP;
+      if (!inP || !inX) bad.push(`term "${t}": ${inX} practice questions and ${inP} questions for papers use it, each kind needs one`);
+    }
+
     for (const d of [...bank.drills.values()].filter(x => x.obj === o.id)) {
       for (const p of d.points) if (!POINTS.has(p)) bad.push(`${d.id}: unknown point "${p}"`);
       const variants = new Set(), keys = new Set(), at = {};

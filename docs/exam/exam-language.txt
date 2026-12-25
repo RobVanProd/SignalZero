@@ -1,0 +1,48 @@
+# The working vocabulary of Network+ questions: 332 words and phrases, put together by hand in December 2026 while
+# comparing the course with free practice questions of 19 publishers. Single words only; no question of theirs is here.
+# `node scripts/exam-words.mjs` counts how often the course uses each of them.
+
+[roles]
+network administrator, network technician, network engineer, technician, administrator, help desk, security analyst,
+systems administrator, end user, user reports, remote user, workstation, client, host, node, endpoint, data center,
+branch office, headquarters, corporate, organization, enterprise, small office, third-party, contractor, vendor,
+manufacturer, ISP, service provider, stakeholder, management, customer
+
+[actions]
+configure, reconfigure, deploy, implement, install, provision, troubleshoot, verify, validate, monitor, replace,
+upgrade, decommission, escalate, document, restrict, prevent, mitigate, ensure, determine, identify, isolate,
+segment, assign, allocate, enable, disable, establish, terminate, authenticate, authorize, encrypt, filter, inspect,
+forward, redistribute, advertise, negotiate, synchronize, replicate, restore, fail over, failover, load balance,
+aggregate, tag, mirror, capture, scan, respond, obtain, access, connect, communicate, transmit, route, resolve,
+reduce, increase, minimize, maximize, optimize, recommend, require, allow, deny, block, permit, exploit, intercept,
+impersonate, eavesdrop, flood, spoof
+
+[properties]
+intermittent, connectivity, latency, jitter, throughput, bandwidth, packet loss, congestion, bottleneck,
+availability, high availability, redundancy, redundant, fault tolerance, fault-tolerant, single point of failure,
+scalability, scalable, cost-effective, unauthorized, authorized, malicious, misconfigured, misconfiguration,
+incorrect, excessive, degraded, duplicate, exhausted, exhaustion, mismatch, mismatched, faulty, defective, outdated,
+legacy, compatible, incompatible, dedicated, centralized, on-premises, physical, logical, virtual, wired, wireless,
+internal, external, inbound, outbound, incoming, outgoing, dynamic, static, redundant path, secure, insecure,
+unencrypted, encrypted, sensitive, confidential, critical, minimal, sufficient, insufficient, adjacent, upstream,
+downstream, bidirectional, full duplex, half duplex
+
+[nouns]
+network traffic, traffic, network segment, segmentation, subnet, subnet mask, default gateway, IP address,
+MAC address, MAC address table, routing table, interface, uplink, trunk, circuit, cabling, transceiver, connector,
+NIC, network adapter, network card, switchport, switch port, firewall, ACL, access control list, policy, credentials,
+username, certificate, encryption, authentication, authorization, vulnerability, threat, social engineering,
+broadcast storm, switching loop, loop, broadcast domain, collision domain, interference,
+electromagnetic interference, EMI, crosstalk, attenuation, signal strength, coverage, channel overlap, roaming,
+access point, wireless network, SSID, wireless LAN controller, controller, configuration, firmware, patch,
+change request, maintenance window, rollback, backup, baseline, syslog, alert, threshold, documentation, diagram,
+inventory, asset, license, downtime, uptime, outage, incident, disaster recovery, compliance, audit, performance,
+quality of service, name resolution, DNS server, DNS record, DHCP server, DHCP scope, lease, address pool,
+web server, file server, database, hypervisor, virtual machine, public cloud, private cloud, hybrid cloud,
+network layer, data link layer, physical layer, transport layer, application layer, payload, header, encapsulation,
+protocol, port number, well-known port, query, request, response, session, connection, packet, frame, fiber optic,
+optical power, loopback, tone generator, cable tester, protocol analyzer, punchdown, crimper, patch panel, rack,
+power supply, UPS, PDU, generator, humidity, fire suppression, badge, biometric, mantrap, access control vestibule,
+video surveillance, IP camera, IoT, ICS, SCADA, guest network, captive portal, jump box, remote access, VPN,
+site-to-site, client-to-site, split tunnel, full tunnel, root cause, probable cause, theory, plan of action, symptom,
+error message, event log, network map

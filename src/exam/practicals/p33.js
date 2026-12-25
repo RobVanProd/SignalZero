@@ -47,18 +47,18 @@ export default [
       const past = rng.pick(PAST), total = list.reduce((a, s) => a + offer.copy[s.copy].cost + offer.site[s.site].cost, 0);
       return { offer, list, now, late, spare: 5 * rng.int(1, 5), total, past, pastOf: rng.pick(list).n, pairs: [{ n: pa.n, k: kinds[0], t: rng.pick(kinds[0] === 'aa' ? BOTH : ONE) }, { n: pb.n, k: kinds[1], t: rng.pick(kinds[1] === 'aa' ? BOTH : ONE) }] };
     },
-    brief: () => ['The council of Halden wants a recovery plan for four services. The departments have said what they can bear, and a provider has sent its prices.', 'Choose for every service **the cheapest copies and the cheapest site that keep its targets**. Then check the budget, decide how two pairs of servers share their work, and read this morning\'s report about the copies.'],
+    brief: () => ['The council of Halden wants a disaster recovery plan for four services. The departments have said how much downtime and data loss they can bear, and a service provider has sent its prices.', 'Choose for every service **the cheapest backups and the cheapest site that keep its targets**. Then check the budget, decide how two pairs of servers share their work, and read this morning\'s report about the backups.'],
     shows: d => [
       { title: 'What the departments can bear', body: [{ table: { cols: ['Service', 'May lose', 'Must work again within'], rows: d.list.map(s => [s.n, s.lose === 'nothing' ? 'nothing' : `${s.lose} of work`, s.wait]) } }] },
       { title: 'Offer of the provider, for one service and month', body: [
-        { table: { cols: ['Copies of the data', 'Price'], rows: ORDER.copy.map(k => [d.offer.copy[k].n, String(d.offer.copy[k].cost)]) } },
+        { table: { cols: ['Backups', 'Price'], rows: ORDER.copy.map(k => [d.offer.copy[k].n, String(d.offer.copy[k].cost)]) } },
         { table: { cols: ['Recovery site', 'Works after', 'Price'], rows: ORDER.site.map(k => [d.offer.site[k].n, d.offer.site[k].say, String(d.offer.site[k].cost)]) } }] },
       { title: 'Two departments get a second server', body: [{ ul: d.pairs.map(p => `**${p.n}**: "${p.t}"`) }] },
-      { title: `Copies today, report of ${stamp(d.now)}`, body: [{ table: { cols: ['Service', 'Newest good copy', 'State'], rows: d.list.map(s => [s.n, stamp(s.last), s.note]) } }] },
+      { title: `Backups today, report of ${stamp(d.now)}`, body: [{ table: { cols: ['Service', 'Newest good backup', 'State'], rows: d.list.map(s => [s.n, stamp(s.last), s.note]) } }] },
       { title: `The old server: ${low(d.pastOf)}`, body: [{ term: `worked        ${d.past[0]} h\nfailures      ${d.past[2]}\nunder repair  ${d.past[1]} h in total` }] },
     ],
     form: d => [
-      { grid: { cols: ['Service', 'Copies', 'Site'], rows: d.list.map((s, i) => [s.n, { key: `copy-${i}`, pick: ORDER.copy.map(k => d.offer.copy[k].n) }, { key: `site-${i}`, pick: ORDER.site.map(k => d.offer.site[k].n) }]) } },
+      { grid: { cols: ['Service', 'Backups', 'Site'], rows: d.list.map((s, i) => [s.n, { key: `copy-${i}`, pick: ORDER.copy.map(k => d.offer.copy[k].n) }, { key: `site-${i}`, pick: ORDER.site.map(k => d.offer.site[k].n) }]) } },
       { key: 'left', label: `The council gives ${d.total + d.spare} a month for all four services. How much does your plan leave over?`, type: 'number', hint: 'per month' },
       ...d.pairs.map((p, i) => ({ key: `pair-${i}`, label: `Two servers for the ${low(p.n)}: how do they share the work?`, pick: ['Active-active', 'Active-passive'] })),
       { key: 'late', label: 'If all four services failed at the time of the report, which one would lose more than it may?', pick: d.list.map(s => s.n) },
@@ -77,12 +77,12 @@ export default [
       return {
         ...Object.fromEntries(d.list.flatMap((s, i) => {
           const pc = before('copy', s.copy), ps = before('site', s.site);
-          return [[`copy-${i}`, `${s.lose === 'nothing' ? 'Nothing may be lost, so there must be no gap between two copies.' : `The RPO is ${s.lose}, so the copies must not be further apart than that.`} ${pc ? `The next cheaper offer, "${low(c[pc].n)}", can lose up to ${say(c[pc].every)}.` : 'The cheapest offer is good enough.'}`],
+          return [[`copy-${i}`, `${s.lose === 'nothing' ? 'Nothing may be lost, so there must be no gap between two backups.' : `The RPO is ${s.lose}, so the backups must not be further apart than that.`} ${pc ? `The next cheaper offer, "${low(c[pc].n)}", can lose up to ${say(c[pc].every)}.` : 'The cheapest offer is good enough.'}`],
             [`site-${i}`, `The RTO is ${s.wait}. The ${low(t[s.site].n)} works after ${t[s.site].say}. ${ps ? `The ${low(t[ps].n)} is cheaper but needs ${t[ps].say}.` : 'Nothing faster is needed.'}`]];
         })),
         left: `${d.list.map(s => `${c[s.copy].cost} + ${t[s.site].cost}`).join(', ')}: together ${d.total}. ${d.total + d.spare} minus ${d.total} leaves ${d.spare}. A more expensive choice than necessary does not fit.`,
         ...Object.fromEntries(d.pairs.map((p, i) => [`pair-${i}`, p.k === 'aa' ? 'Both work at the same time, and each can go on alone. That is active-active.' : 'Only one may work. The other watches it and takes over. That is active-passive.'])),
-        late: `The newest good copy of the ${low(L.n)} is ${say(d.now - L.last)} old, and ${L.lose === 'nothing' ? 'nothing' : `no more than ${L.lose}`} may be lost. A failed run alone breaks nothing as long as the copy before it is young enough.`,
+        late: `The newest good backup of the ${low(L.n)} is ${say(d.now - L.last)} old, and ${L.lose === 'nothing' ? 'nothing' : `no more than ${L.lose}`} may be lost. A failed run alone breaks nothing as long as the backup before it is young enough.`,
         avail: `It worked ${up} of ${up + rep} hours. Or by way of the averages: MTBF ${up / n} hours, MTTR ${rep / n} hours, and ${up / n} / (${up / n} + ${rep / n}).`,
       };
     },

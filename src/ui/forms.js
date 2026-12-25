@@ -23,7 +23,7 @@ export const FORMS = {
   manual: ['HMN-21', 'Field manual'],
   drill: ['HMN-22', 'Practice sheet'],
   practical: ['HMN-23', 'Practical examination'],
-  words: ['HMN-24', 'Abbreviations'],
+  words: ['HMN-24', 'Word list'],
   paper: ['HMN-25', 'Examination paper'],
   result: ['HMN-26', 'Examination report'],
 };

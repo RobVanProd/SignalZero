@@ -10,16 +10,27 @@ const FILLER = new Set('the and for that with this are not can you your its it o
 /** The words of a text that say what it is about, without their endings. */
 const stems = text => plain(text).toLowerCase().replace(/[^a-z0-9./:-]+/g, ' ').split(' ').map(w => w.replace(/^[./:-]+|[./:-]+$/g, '')).filter(w => w.length > 1 && !FILLER.has(w)).map(w => (w.length > 4 ? w.replace(/ies$/, 'y').replace(/(es|s|ed|ing)$/, '') : w));
 
+/**
+ * The last section of a page: the exam's own words for what the page has explained in plain ones. An exam is written in
+ * the language of the trade, and whoever knows a thing only by its everyday name does not recognize it there.
+ */
+const examWords = terms => ({ id: 'exam-words', title: 'In the words of the exam', on: [], words: true, body: [
+  'Exam questions are more formal than this page. These are the words they use for what you have just read.',
+  { table: { cols: ['The exam says', 'It means'], rows: terms, cover: 1 } },
+] });
+
 export class Bank {
-  /** contents: [{ id, manual, items, drills }], practicals: { '1.7': [...] }, figures: { name: fn } */
+  /** contents: [{ id, manual, terms, items, drills }], practicals: { '1.7': [...] }, figures: { name: fn } */
   constructor({ contents, practicals = {}, figures = {}, words = [] }) {
     this.items = new Map();
     this.drills = new Map();
     this.pages = new Map();
+    this.terms = new Map();
     this.jobs = new Map();
     this.figures = figures;
     for (const c of contents) {
-      this.pages.set(c.id, c.manual || []);
+      this.terms.set(c.id, c.terms || []);
+      this.pages.set(c.id, [...(c.manual || []), ...(c.terms?.length ? [examWords(c.terms)] : [])]);
       for (const raw of c.items || []) { const it = normalize(raw, c.id); this.items.set(it.id, it); }
       for (const d of c.drills || []) this.addDrill(d, c.id);
     }
@@ -96,7 +107,7 @@ export class Bank {
   likeness(asked, obj, section) {
     this.vocab ||= new Map();
     if (!this.vocab.has(obj)) {
-      const pages = new Map(this.manual(obj).map(s => {
+      const pages = new Map(this.manual(obj).filter(s => !s.words).map(s => {
         const n = new Map();
         for (const w of [...texts(s.body)].flatMap(t => stems(t.v)).concat(stems(s.title), stems(s.title))) n.set(w, (n.get(w) || 0) + 1);
         return [s, { n, size: Math.sqrt([...n.values()].reduce((a, k) => a + (1 + Math.log(k)) ** 2, 0)) }];
