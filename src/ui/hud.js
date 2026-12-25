@@ -173,7 +173,7 @@ export class Hud {
     const s = coach.active ? coach.current() : null;
     el.classList.toggle('hidden', !s);
     this.mission.classList.toggle('coached', !!s);
-    const key = s ? `${s.id}|${coach.done.size}` : '';
+    const key = s ? `${coach.mission.id}|${s.id}|${coach.done.size}` : '';
     if (!s || key === this.coachKey) { this.coachKey = key; return; }
     this.coachKey = key;
     clear(el);

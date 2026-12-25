@@ -183,7 +183,14 @@ export class TerminalWindow {
       const here = step.cmd && step.cmd.dev === this.devId;
       side.append(h('h5', {}, `NEXT STEP ${app.coach.steps.indexOf(step) + 1} OF ${app.coach.steps.length}`), h('div', { class: 'slip canary coachside' },
         h('div', { class: 't' }, step.title), h('div', { class: 'how' }, how),
-        here ? h('button', { class: 'chip go', title: 'Fill the prompt with this command, then press Enter', onclick: () => { this.input.value = step.cmd.text; if (!app.touch) this.input.focus(); } }, step.cmd.text) : null,
+        here ? (step.lines || [step.cmd.text]).map(line => [
+          step.lineNotes?.[line] ? h('div', { class: 'line-note' }, step.lineNotes[line]) : null,
+          h('button', { class: 'chip go', title: 'Fill the prompt with this command, then press Enter', onclick: () => {
+            this.input.value = line;
+            this.side.classList.remove('show');
+            if (!app.touch) this.input.focus();
+          } }, line),
+        ]) : null,
         step.cmd && !here ? h('div', { class: 'elsewhere' }, `This step runs on ${step.cmd.dev}. Close this window (Esc) and follow the orange marker.`) : null,
         step.where && step.where !== this.devId && !step.cmd ? h('div', { class: 'elsewhere' }, `Next: ${step.where === 'PATCH' ? 'the patch panel in RACK C' : step.where}. Close this window (Esc) and follow the orange marker.`) : null));
     }

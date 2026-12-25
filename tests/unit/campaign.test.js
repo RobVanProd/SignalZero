@@ -8,6 +8,14 @@ import { saveFile } from '../../src/cli/index.js';
 
 // Verification steps a careful player would run after fixing each mission.
 const VERIFY = {
+  M13: run => run('NURSE-STATION', 'curl https://clinic.ops.example/health'),
+  M14: run => run('NURSE-STATION', 'curl https://clinic.ops.example/health'),
+  M15: run => run('DISPATCH-01', 'curl https://clinic.ops.example/health'),
+  M16: run => run('DISPATCH-01', 'curl https://clinic.ops.example/health'),
+  M17: run => run('DISPATCH-01', 'curl https://backup.example.net/health'),
+  M18: run => run('STAFF-LAPTOP', 'curl https://clinic.ops.example/health'),
+  M19: run => run('CORE-SRV', 'curl -6 https://backup6.example.net/health'),
+  M20: run => { run('DISPATCH-01', 'curl https://clinic.ops.example/health'); run('NURSE-STATION', 'curl https://clinic.ops.example/health'); },
   M01: run => run('ACCESS-SW', 'enable', 'show interfaces status'),
   M02: run => run('DISPATCH-01', 'ipconfig /all'),
   M03: run => run('DISPATCH-01', 'curl https://clinic.ops.example/health'),

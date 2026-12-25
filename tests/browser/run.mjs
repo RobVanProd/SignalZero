@@ -83,7 +83,8 @@ try {
   await step('campaign starts with a briefing', async () => {
     await p.evaluate(() => { window.__SZ__.app.progress.coachBasics = true; }); // a returning player: skip the controls lesson
     await p.click('text=Begin night shift');
-    await p.waitForSelector('text=COACH IS ON');
+    await p.waitForSelector('text=BEFORE YOU START');
+    assert.match(await p.textContent('.coachbrief'), /link light/);
     await p.waitForSelector('text=THE BROKEN LINK');
     await p.screenshot({ path: path.join(OUT, '02-briefing.png') });
     await p.click('text=Start incident');

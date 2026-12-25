@@ -27,7 +27,8 @@ test('the README counts what there is', () => {
   assert.match(t, new RegExp(`on all ${compareTools().length} recorded commands`));
   assert.match(read('docs/SIMULATION_MODEL.md'), new RegExp(`all ${compareTools().length} commands`));
   const coached = MISSIONS.map((m, i) => (COACH[m.id] ? i + 1 : 0)).filter(Boolean);
-  assert.deepEqual(coached, [1, 2, 3, 4, 11, 12], 'the README says "incidents 1–4, 11 and 12 come with a step-by-step coach"');
+  assert.match(t, /optional step-by-step coaching throughout/);
+  assert.deepEqual(coached, MISSIONS.map((_, i) => i + 1));
   const pkg = JSON.parse(read('package.json'));
   for (const s of Object.keys(pkg.scripts)) assert.ok(t.includes(s === 'test' ? 'npm test' : `npm run ${s}`), `npm run ${s} is not in the README`);
   for (const d of fs.readdirSync(path.join(ROOT, 'src'), { withFileTypes: true }).filter(e => e.isDirectory())) assert.ok(t.includes(`src/${d.name}/ `), `src/${d.name} is not in the README's tree`);

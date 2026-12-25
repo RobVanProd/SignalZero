@@ -166,6 +166,52 @@ const GROUPS = {
     return u.errors;
   },
 
+  async handover(check) {
+    const u = await player();
+    const p = await u.tab();
+    await check('a completed 12-incident save reopens at handover and keeps its results', async () => {
+      await app(p, a => {
+        a.replayMission(12);
+        a.clearDesk();
+        window.__SZ__.run('DIST-SW-B', 'enable');
+        window.__SZ__.run('DIST-SW-B', 'configure terminal');
+        window.__SZ__.run('DIST-SW-B', 'interface g0/2');
+        window.__SZ__.run('DIST-SW-B', 'no shutdown');
+        a.eng.advance(5);
+        const camp = { ...a.campaign.st, coach: {}, index: 11, done: true, phase: 'complete', results: [{ id: 'M12', reputation: 500 }] };
+        localStorage.setItem('signalzero.save.v3', JSON.stringify({ v: 3, s: a.eng.s, camp, consoles: {} }));
+        a.showTitle();
+      });
+      assert.match(await p.textContent('#title .stub'), /Incident 13/);
+      await p.click('text=Continue night shift');
+      await p.waitForSelector('.coachbrief');
+      assert.match(await p.textContent('.coachbrief'), /unplugged cord/);
+      await p.click('text=Start incident');
+      assert.deepEqual(await app(p, a => [a.mission().id, a.campaign.st.results[0].id, a.lastEval.status]), ['M13', 'M12', 'open']);
+    });
+    await check('M13 walkthrough moves from switch evidence to user verification', async () => {
+      await app(p, () => window.__SZ__.open('DIST-SW-B'));
+      const input = '.cmdline input';
+      await typed(p, input, 'enable');
+      for (const line of ['show interfaces status', 'show interfaces g0/2', 'configure terminal', 'interface g0/2', 'no shutdown']) {
+        await p.locator('.coachside').getByRole('button', { name: line, exact: true }).click();
+        assert.equal(await p.inputValue(input), line);
+        await p.press(input, 'Enter');
+      }
+      await typed(p, input, 'end');
+      await p.waitForFunction(() => window.__SZ__.app.lastEval.status === 'verify');
+      await p.waitForSelector('.coachside .elsewhere');
+      assert.match(await p.textContent('.coachside'), /NURSE-STATION/);
+      await p.keyboard.press('Escape');
+      await app(p, () => window.__SZ__.open('NURSE-STATION'));
+      await p.click('.coachside button');
+      await p.press(input, 'Enter');
+      assert.equal(await app(p, a => a.campaign.st.results.at(-1).id), 'M13');
+    });
+    await u.ctx.close();
+    return u.errors;
+  },
+
   async shift(check) {
     const u = await player();
     const p = await u.tab();
@@ -418,10 +464,10 @@ const GROUPS = {
       assert.equal(await a.locator('#title').count(), 1);
     });
     await check('a finished shift offers its report, not to go on; Settings show the minutes at the screen', async () => {
-      await app(a, x => { x.continueCampaign(); x.campaign.st.index = 11; x.campaign.st.phase = 'complete'; x.advanceCampaign(); });
+      await app(a, x => { x.continueCampaign(); x.campaign.st.index = 19; x.campaign.st.phase = 'complete'; x.advanceCampaign(); });
       await a.click('.overlay >> text=Title screen');
       assert.equal(await a.locator('text=Continue night shift').count(), 0);
-      assert.match(await a.textContent('#title .stub'), /All 12 incidents of this shift are closed/);
+      assert.match(await a.textContent('#title .stub'), /All 20 incidents of this shift are closed/);
       await a.click('text=Read the shift report');
       await a.waitForSelector('text=SHIFT END');
       await a.click('.overlay >> text=Title screen');
@@ -588,7 +634,7 @@ const GROUPS = {
       const r = await p.evaluate(() => {
         const wrong = [];
         let n = 0;
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 20; i++) {
           window.begin(i);
           const a = window.__SZ__.app;
           a.openMap();
@@ -753,7 +799,7 @@ const GROUPS = {
           const box = e => { const r = e?.getBoundingClientRect(); return r?.width && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
           const wrong = [];
           let looked = 0, cut = 0;
-          for (const i of [0, 3, 10, 11]) {
+          for (let i = 0; i < 20; i++) {
             a.replayMission(i);
             document.querySelectorAll('.overlay').forEach(o => o.remove());
             const c = a.coach;
@@ -1117,7 +1163,7 @@ const GROUPS = {
       assert.equal(await p.locator('#title').count(), 1);
     });
     await check('course: the end of the shift leads to it, and from there back to the title', async () => {
-      await app(p, a => { a.newCampaign(); a.campaign.st.index = 11; document.querySelectorAll('.overlay').forEach(o => o.remove()); a.advanceCampaign(); });
+      await app(p, a => { a.newCampaign(); a.campaign.st.index = 19; document.querySelectorAll('.overlay').forEach(o => o.remove()); a.advanceCampaign(); });
       await p.click('.overlay >> text=Open the exam course');
       await p.waitForSelector('.ex .x-record');
       await p.keyboard.press('Escape');
@@ -1439,7 +1485,7 @@ const GROUPS = {
       await p.keyboard.press('Escape');
       assert.equal(await course(), false, 'menu');
       assert.equal(await app(p, a => { a.openExam(); return !!a.exam; }), false);
-      await app(p, a => { document.querySelectorAll('.overlay').forEach(o => o.remove()); a.campaign.st.index = 11; a.advanceCampaign(); });
+      await app(p, a => { document.querySelectorAll('.overlay').forEach(o => o.remove()); a.campaign.st.index = 19; a.advanceCampaign(); });
       await p.waitForSelector('text=SHIFT END');
       assert.equal(await course(), false, 'end of the shift');
       assert.equal(await app(p, a => a.telemetry.session.playtest), true);

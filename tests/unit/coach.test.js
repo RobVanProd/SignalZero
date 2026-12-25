@@ -168,3 +168,75 @@ test('coach is off in challenges and when the setting is off', () => {
   h.coach.app.mode = 'challenge';
   assert.equal(h.coach.active, false);
 });
+
+for (const m of MISSIONS.filter(m => ['M05','M06','M07','M08','M09','M10'].includes(m.id) || m.act === 3)) {
+  test(m.id + ': follow the coach through the consoles to fresh user evidence', () => {
+    const { eng, camp, coach, run, open } = harness(MISSIONS.indexOf(m));
+    const send = (dev, line) => {
+      camp.markBefore();
+      const r = run(dev, line);
+      const output = r.lines.map(l => l.text ?? l).join('\n');
+      assert.ok(!r.unknown && !r.unsimulated, line + ' ' + output);
+      assert.doesNotMatch(output, /% Invalid input|% Incomplete command|not recognized as an internal|command not found/, line);
+      camp.evaluate('command');
+      coach.update();
+    };
+    const enabled = new Set();
+    camp.evaluate();
+    coach.update();
+    for (const s of coach.steps) {
+      if (s.proof !== undefined && camp.evidenceStatus()[s.proof].ok) continue;
+      assert.equal(coach.current()?.id, s.id, m.id + ' expected ' + s.id);
+      if (s.open) { open(s.open); continue; }
+      const { dev, text } = s.cmd;
+      if (eng.s.devices[dev].os === 'ios' && !enabled.has(dev)) {
+        send(dev, 'enable');
+        enabled.add(dev);
+      }
+      for (const line of s.lines || [text]) {
+        send(dev, line);
+        if (line.startsWith('nano ')) {
+          const path = line.slice(5);
+          const original = eng.s.devices[dev].files[path];
+          const edited = m.id === 'M08' ? original.replace('10.42.40.0 netmask 255.255.255.224', '10.42.40.128 netmask 255.255.255.192')
+            .replace('10.42.40.10 10.42.40.30', '10.42.40.140 10.42.40.190').replace('routers 10.42.40.1;', 'routers 10.42.40.129;')
+            : original.replace('via: 10.42.10.254', 'via: 10.42.10.1');
+          saveFile(eng, dev, path, edited);
+          coach.update();
+        }
+      }
+      if (camp.st.phase === 'main') {
+        eng.advance(4);
+        camp.evaluate();
+        coach.update();
+      }
+    }
+    assert.ok(['armed', 'complete'].includes(camp.st.phase), JSON.stringify(camp.evaluate()));
+  });
+}
+
+test('M20 requires both repairs and discards stale proof even if the desks are tested out of order', () => {
+  const { run, camp, eng, coach } = harness(19);
+  const chart = 'curl https://clinic.ops.example/health';
+  run('CLINIC-APP', 'systemctl start nginx');
+  run('DISPATCH-01', chart);
+  assert.equal(camp.evaluate().status, 'open');
+  run('DIST-SW-B', 'enable', 'configure terminal', 'interface g0/2', 'no shutdown', 'end');
+  eng.advance(5);
+  assert.equal(camp.evaluate().status, 'verify');
+  assert.deepEqual(camp.evidenceStatus().map(e => e.ok), [false, false]);
+  run('NURSE-STATION', chart);
+  assert.equal(camp.evaluate().status, 'verify');
+  coach.update();
+  assert.equal(coach.current().where, 'DISPATCH-01');
+  run('CLINIC-APP', 'systemctl stop nginx');
+  assert.equal(camp.evaluate().status, 'open');
+  run('CLINIC-APP', 'systemctl start nginx');
+  assert.equal(camp.evaluate().status, 'verify');
+  run('DISPATCH-01', chart);
+  assert.equal(camp.evaluate().status, 'verify');
+  coach.update();
+  assert.equal(coach.current().where, 'NURSE-STATION');
+  run('NURSE-STATION', chart);
+  assert.equal(camp.evaluate().status, 'won');
+});

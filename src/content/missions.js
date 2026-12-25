@@ -7,7 +7,10 @@ import { hostAddr, l3Ifaces, lookup } from '../engine/routing.js';
 import { httpRequest, resolveName, dhcpDryRun, dhcpClient, applyDhcpResult } from '../engine/services.js';
 import { device, addPort, link } from '../engine/model.js';
 import { net, patchConnect, dhcpdConf, zoneFile, bnet, routerIds, BRANCH } from './district.js';
-import { createSession, execute, saveFile } from '../cli/index.js';
+import { HANDOVER } from './handover.js';
+import { cli, FAULTS } from './faults.js';
+export { cli };
+import { saveFile } from '../cli/index.js';
 // ---- ipv6 (Act II)
 import { parseIp6, inPrefix6 } from '../engine/ipv6.js';
 import { hostAddr6 } from '../engine/net6.js';
@@ -17,19 +20,6 @@ import { LAB_LOGIN } from '../cli/ssh.js';
 
 const A = (eng, role, host) => ip(net(eng.s.params, role, host));
 const V = (eng, role) => eng.s.params.vlans[role];
-
-/** Run CLI lines on a device (used by reference solutions and tests). */
-export function cli(eng) {
-  const S = {};
-  return (dev, ...lines) => {
-    let r;
-    for (const line of lines) {
-      S[dev] ||= createSession(eng, dev);
-      r = execute(eng, S[dev], line);
-    }
-    return r;
-  };
-}
 
 export function httpOk(eng, from, url) {
   const d = eng.s.devices[from];
@@ -106,6 +96,44 @@ function powerOn(eng, ids) {
 
 const isShow = ev => ev.type === 'command' && /^(sh|sho|show|do\s+sh)/i.test(ev.line || '');
 const clinicTarget = ev => /clinic\.ops\.example|\b10\.\d+\.\d+\.20\b/.test(`${ev.url || ''} ${ev.target || ''} ${ev.hostname || ''}`);
+
+function handoverMission(ticket) {
+  const { id, title, code, station, brief, radioWin, probes, checks, why, pitfall } = ticket;
+  const faults = ticket.faults.map(name => FAULTS.find(f => f.id === name));
+  const repairs = [ticket.repair, ticket.second].filter(Boolean);
+  const fix = repairs.map(([dev, lines]) => dev + ' — ' + lines).join('. ') + (ticket.edit ? '. ' + ticket.edit : '');
+  const task = 'Restore and verify ' + checks.map(([dev, url]) => url + ' from ' + dev).join(' and ') + '. Keep existing services running.';
+  return {
+    id, title, code, station, brief, radioWin, task, act: 3,
+    objectives: [...new Set([...faults.flatMap(f => f.objectives), '5.1'])],
+    radioStart: brief,
+    setup(eng) {
+      eng.evaluateFlows({ record: false });
+      (eng.s.flowBaseline ||= {})[id] = eng.s.flows.filter(f => eng.s.flowState[f.id]?.ok).map(f => f.id);
+      // Replace even a link-local default chosen in M11 during the maintenance window.
+      if (id === 'M19') {
+        const edge = eng.s.devices['EDGE-RTR'];
+        edge.routes6 = edge.routes6.filter(r => r.len !== 0);
+      }
+      for (const f of faults) f.inject(eng);
+    },
+    goals: checks.map(([host, url]) => ({ label: host + ' reaches ' + url, check: eng => httpOk(eng, host, url) })),
+    constraints: [{ label: 'Restore every previously working district service', check: eng => {
+      eng.evaluateFlows({ record: false });
+      return eng.s.flowBaseline[id].every(key => eng.s.flowState[key]?.ok);
+    } }],
+    evidence: checks.map(([host, url]) => ({
+      label: host + ' — curl ' + url + ' (200)',
+      match: ev => ev.type === 'http' && ev.host === host && ev.url === url && ev.status === 200,
+    })),
+    hints: [probes[0][2] + ' on ' + probes[0][0] + ' with ' + probes[0][1], probes.at(-1)[3], fix],
+    debrief: {
+      failure: faults.map(f => f.title).join(' + '), evidence: probes.map(p => p[3]).join(' '), fix, why,
+      real: probes.map(([dev, line]) => dev + ' — ' + line), pitfalls: [pitfall],
+    },
+    reference(eng) { for (const f of faults) f.fix(eng); },
+  };
+}
 
 export const MISSIONS = [
   // ------------------------------------------------------------------------------------------ ACT 0
@@ -733,12 +761,14 @@ export const MISSIONS = [
       eng.advance(40);
     },
   },
+  ...HANDOVER.map(handoverMission),
 ];
 
 export const ACTS = [
   { id: 0, title: 'ACT 0 · FIRST LIGHT', blurb: 'Five latent faults, one district. Each fix reveals the next layer.' },
   { id: 1, title: 'ACT I · GROWING PAINS', blurb: 'Sector B comes online: loops, relays, subnets, physics and an intruder.' },
   { id: 2, title: 'ACT II · NEW GROUND', blurb: 'The district grows: a second IP stack, and a branch clinic across the river that joins by dynamic routing.' },
+  { id: 3, title: 'ACT III · HANDOVER', blurb: 'Eight calls before dawn. Compare symptoms, isolate the fault and verify the repair from each desk.' },
 ];
 
 /** Build the canonical start state for mission index i (earlier missions solved by reference). */

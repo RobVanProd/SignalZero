@@ -42,12 +42,12 @@ export class Campaign {
     this.st.okSince = null;
     this.st.startT = eng.s.t;
     this.st.startChange = eng.s.changeSeq;
-    this.st.startEvent = eng.s.eventSeq;
     this.st.armAt = null;
     this.st.cutAt = null;
     this.st.outage = null;
     this.st.trigger = null;
     MISSIONS[i].setup?.(eng);
+    this.st.startEvent = eng.s.eventSeq; // Exclude CLI changes made by the incident itself.
     eng.evaluateFlows();
     saveAllConfigs(eng);
     this.st.startChange = eng.s.changeSeq;

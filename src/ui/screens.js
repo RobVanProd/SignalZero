@@ -11,6 +11,7 @@ import { OBJECTIVES, DOMAINS } from '../content/objectives.js';
 import { level, recommend, TRANSFER_LABS } from '../game/progress.js';
 import { shiftMinutes } from '../game/playtest.js';
 import { LESSONS } from '../content/lessons.js';
+import { FIELD_NOTES } from '../content/shift-coach.js';
 import { COACH } from '../content/coach.js';
 import { wallClock } from '../engine/engine.js';
 import { objective as pageOf } from '../exam/syllabus.js';
@@ -18,7 +19,7 @@ import { objective as pageOf } from '../exam/syllabus.js';
 const objTitle = id => OBJECTIVES.find(o => o.id === id)?.title || '';
 const objShort = id => objTitle(id).split(' (')[0];
 const num = m => m.id.slice(1);
-/** The coached incidents in words: "1–4, 11 and 12". */
+/** The coached incidents in words: "1–20". */
 const COACHED = Object.keys(COACH).map(k => Number(k.slice(1))).sort((a, b) => a - b)
   .reduce((runs, n) => { const r = runs[runs.length - 1]; if (r && n === r[1] + 1) r[1] = n; else runs.push([n, n]); return runs; }, [])
   .flatMap(([a, b]) => (b - a > 1 ? [`${a}–${b}`] : a === b ? [a] : [a, b])).join(', ').replace(/, ([^,]*)$/, ' and $1');
@@ -94,7 +95,9 @@ export function briefing(app, m, onGo) {
     h('h4', {}, 'Your task'), h('p', {}, m.task),
     h('h4', {}, 'How you win'), h('ul', { class: 'clean' }, m.goals.map(g => h('li', {}, g.label)), (m.constraints || []).map(c => h('li', { class: 'muted' }, `Without breaking: ${c.label}`))),
     untaught.length ? h('div', { class: 'hintbox' }, h('b', {}, 'New to this? '), `This incident assumes you know what ${untaught.map(L => `Apprenticeship ${L.code.split('· ')[1].toLowerCase()} ("${L.title}")`).join(', ')} teaches on a working network. You can play the incident anyway; the lesson is on the title screen.`) : null,
-    app.coach.steps && app.settings.coach !== false ? h('div', { class: 'hintbox coachbrief' }, h('b', {}, 'COACH IS ON. '), `This incident is broken into ${app.coach.steps.length} small steps. The NEXT STEP slip (top left) says what to do and where; an orange marker points at the place; each step is explained when you finish it. You can turn the coach off in Settings.`) : null,
+    app.coach.active ? h('div', { class: 'hintbox coachbrief' },
+      h('b', {}, 'BEFORE YOU START  /  '), FIELD_NOTES[m.id],
+      h('p', { class: 'small' }, `Follow the orange marker and NEXT STEP for ${app.coach.steps.length} steps. You can turn coaching off in Settings.`)) : null,
     h('p', { class: 'muted small' }, 'The simulator checks real behavior (does traffic actually flow?), not a specific command. Any correct fix works. After the fix you must verify it from where users are.'),
     objectiveTags(m.objectives),
   ], h('button', { class: 'btn primary', onclick: () => { ov.remove(); onGo(); } }, 'Start incident', icon('go')));
@@ -252,7 +255,7 @@ export function guide(app) {
     h('ul', { class: 'clean' },
       h('li', {}, 'The simulator checks behavior (does the traffic actually flow?), never a specific command. Any correct fix works; breaking something else fails the "do not break" checks.'),
       h('li', {}, 'After the fix you must prove it from where users are, e.g. curl from the PC. The checklist shows VERIFY when that is the last thing missing.'),
-      h('li', {}, `Incidents ${COACHED} have a coach: the NEXT STEP slip and an orange marker. The others have hints only (each costs reputation). T fast-forwards time when something needs to wait (spanning tree, DHCP retries).`)),
+      h('li', {}, `Incidents ${COACHED} have a coach: the NEXT STEP slip and an orange marker. Extra hints cost reputation. T fast-forwards time when something needs to wait (spanning tree, DHCP retries).`)),
     h('h4', {}, 'Which tool answers which question'),
     h('table', { class: 'table' }, h('tbody', {},
       [['Is there a link? At what speed/duplex?', 'show interfaces status · show interfaces g0/x · patch panel LEDs · TDR'],

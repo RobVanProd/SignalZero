@@ -97,7 +97,7 @@ export class App {
     const i = sv?.camp?.index ?? 0;
     if (!sv?.s || !MISSIONS[i]) return null;
     const mission = sv.camp?.phase === 'complete' && MISSIONS[i + 1] ? MISSIONS[i + 1] : MISSIONS[i];
-    return { mission, t: sv.s.t, states: districtStates(sv.s), done: !!sv.camp?.done || (sv.camp?.phase === 'complete' && !MISSIONS[i + 1]) };
+    return { mission, t: sv.s.t, states: districtStates(sv.s), done: !!(sv.camp?.done || sv.camp?.phase === 'complete') && !MISSIONS[i + 1] };
   }
 
   /** What the picture settings do right now, in words (settings card). */
@@ -368,7 +368,15 @@ export class App {
     // Player actions refresh the monitored flows at once, so the services panel agrees with the checklist
     // instead of lagging up to one 5 s flow tick behind it. This is the game looking: no device notices.
     if (source !== 'tick' && this.eng && this.mode !== 'title') { this.eng.evaluateFlows({ record: false }); this.hud.setServices(this.eng); }
-    if (this.campaign) { const ev = this.evalCampaign(source); this.coach.update(); this.hud.setCoach(this.coach); return ev; }
+    if (this.campaign) {
+      const before = this.coach.current();
+      const ev = this.evalCampaign(source);
+      this.coach.update();
+      this.hud.setCoach(this.coach);
+      // Timers and editor saves can advance the coach without a terminal submission.
+      if (source !== 'command' && this.term.ov && this.coach.current() !== before) this.term.renderSide();
+      return ev;
+    }
     if (this.challenge) return this.evalChallenge(source);
     return null;
   }

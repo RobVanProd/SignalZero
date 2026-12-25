@@ -1,3 +1,4 @@
+import { SHIFT_COACH } from './shift-coach.js';
 // Step-by-step coach for the first incidents. Each step says what to do, where, and why; it is ticked off by
 // observing what the player actually did (commands, opened stations, engine state), never by a button.
 // Steps are guidance, not gates: the incident is still won by the behavioural checks in missions.js.
@@ -59,6 +60,7 @@ const B = {
 };
 
 export const COACH = {
+  ...SHIFT_COACH,
   M01: [
     B.look, B.walk, B.map,
     {

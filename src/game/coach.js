@@ -51,6 +51,7 @@ export class Coach {
       app: this,
       ev: pred => evs.some(pred),
       ran: (dev, test) => evs.some(e => e.type === 'command' && e.host === dev && !e.unknown && test(e.line || '')),
+      proof: i => app.campaign?.evidenceStatus()[i]?.ok,
       goal: i => { const g = app.campaign?.mission.goals[i]; return !!(g && g.check(eng)); },
       file: (dev, path) => eng.s.devices[dev]?.files?.[path] ?? null,
     };
@@ -70,6 +71,19 @@ export class Coach {
   update() {
     if (!this.active) return;
     const c = this.ctx();
+    // A working alternative bypasses configuration instructions. Proof may go stale
+    // after a regression, so resume at the first missing check, even on a loaded save.
+    const firstProof = this.steps.findIndex(s => s.proof === 0);
+    if (firstProof >= 0 && this.app.campaign.st.okSince !== null) {
+      const missing = this.steps.findIndex(s => s.proof !== undefined && !c.proof(s.proof));
+      if (missing >= 0) for (const s of this.steps.slice(missing)) this.done.delete(s.id);
+      // Let the usual completion message play for a repair made in sequence.
+      // Otherwise avoid crediting a specific method the player may not have used.
+      const next = this.nextIndex();
+      if (next >= 0 && next < firstProof && (next < firstProof - 1 || !this.holds(this.steps[next], c))) {
+        for (const s of this.steps.slice(0, firstProof)) this.done.add(s.id);
+      }
+    }
     let newest = null;
     // a step can only be ticked once the steps before it are done or skipped, so feedback arrives in order
     for (let i = this.nextIndex(); i >= 0 && i < this.steps.length; i = this.nextIndex()) {
@@ -141,6 +155,9 @@ export class Coach {
     if (dev !== s.cmd.dev && same) return [{ t: 'note', text: `Right command, wrong device: this step runs on ${s.cmd.dev}. Close this console and follow the orange marker.` }];
     if (dev === s.cmd.dev && rejected && s.cmd.text === 'enable') {
       return [{ t: 'note', text: 'The prompt ends in ">": user EXEC mode. It shows a lot, but cable tests, the log, the configuration and every change need more rights. Type enable first; the prompt changes to "#".' }];
+    }
+    if (dev === s.cmd.dev && rejected && s.lines && os === 'ios') {
+      return [{ t: 'note', text: 'Check the prompt and the order of the lines in NEXT STEP. On IOS, use enable at > and configure terminal at #. Use end to leave configuration mode.' }];
     }
     if (dev === s.cmd.dev && rejected) {
       const why = /Incomplete/.test(out) ? 'IOS needs more words to know what you mean.' : /Ambiguous/.test(out) ? 'That abbreviation matches more than one command.' : /Invalid input/.test(out) ? 'The ^ marks the first word IOS did not accept.' : 'That command is not available here.';

@@ -197,10 +197,11 @@ textarea.note{min-height:80px;font-family:var(--sans)}
 .coach .how,.coachside .how{font-size:13.5px;line-height:1.45}
 .coach .cmd{margin-top:8px;display:flex;flex-direction:column;gap:3px}
 .coach .cmd small{font:600 10px var(--mono);letter-spacing:.1em;color:var(--type2);text-transform:uppercase}
-.coach .cmd code{display:block;font-size:13px;padding:5px 8px}
+.coach .cmd code{display:block;font-size:13px;padding:5px 8px;overflow-wrap:anywhere}
 .coachside{padding:10px 12px}
 .coachside .elsewhere{margin-top:8px;font:600 12.5px/1.45 var(--sans);color:var(--rust)}
-.coachside .chip.go{margin-top:9px;width:100%}
+.coachside .line-note{font:600 13px/1.4 var(--sans);margin-top:12px}
+.coachside .chip.go{margin-top:7px;width:100%;white-space:normal;overflow-wrap:anywhere}
 .lastres{font-size:13px;line-height:1.5;color:var(--paper2);border-left:4px solid var(--phos)}
 #waypoint{position:fixed;z-index:3;pointer-events:none;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;filter:drop-shadow(2px 2px 0 var(--shade))}
 #waypoint .pin{order:3;width:16px;height:16px;background:var(--sodium);transform:rotate(45deg);margin-top:4px;animation:pin 1.4s ease-in-out infinite}

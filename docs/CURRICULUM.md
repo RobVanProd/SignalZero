@@ -20,7 +20,7 @@ A level is evidence of practice inside this simulator. It is not an exam-readine
 
 ## Campaign incidents
 
-M01 to M04, M11 and M12 have the step-by-step coach.
+All 20 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network.
 
 | # | Incident | Fault | What a correct fix requires | N10-009 |
 |---|---|---|---|---|
@@ -36,6 +36,14 @@ M01 to M04, M11 and M12 have the step-by-step coach.
 | M10 | Someone Else's Network | Rogue DHCP on a lobby jack | Identify via lease details and MAC table, contain (shut/unplug), prevent (snooping + trusted uplink); aftershock tests prevention | 4.2, 4.3, 3.4, 5.3, 2.2 |
 | M11 | The Other Stack | IPv6 was never enabled; the backup vendor accepts uploads over IPv6 only | AAAA vs A, link-local vs global, WAN address, a /64 on the LAN so that hosts configure themselves, default route, no NAT, IPv4 left alone | 1.8, 3.4, 5.3, 5.5 |
 | M12 | The Branch Clinic | Two stacked faults: OSPF hello timers differ at the two ends, and a leftover static route beats the OSPF route | Compare both ends over SSH, match the timers, then see that a full adjacency is not yet a working path; administrative distance; prove both directions. The report says how long a silent failure would go unnoticed | 2.1, 1.6, 5.3, 5.5, 3.5 |
+| M13 | The Audit Tag | Ward port shut | Distinguish administrative state from carrier loss, enable the jack and verify records | 2.2, 5.2, 5.5, 5.1 |
+| M14 | The Missing Tag | VLAN pruned | Trace VLAN 10 across both trunks without dropping other VLANs | 2.2, 5.3, 5.1 |
+| M15 | No Answer | Resolver stopped | Compare ICMP with DNS, restore named and verify by name | 3.4, 5.3, 5.1 |
+| M16 | The Empty Desk | Web service stopped | Distinguish TCP refusal from DNS and TLS errors, restore nginx | 5.3, 1.4, 5.5, 5.1 |
+| M17 | One Public Address | Missing inside NAT role | Restore PAT and reach the IPv4 archive | 2.1, 5.3, 5.1 |
+| M18 | Return to Sender | Incorrect server gateway | Compare local and routed access, repair the return path in Netplan | 1.7, 5.3, 2.1, 5.1 |
+| M19 | The Phantom Hop | Unused IPv6 next hop | Compare the installed route with the provider address and verify IPv6 uploads can reach the endpoint | 2.1, 1.8, 5.3, 5.1 |
+| M20 | Two Calls at Dawn | Web outage plus shutdown jack | Repair both, then collect fresh HTTPS evidence at both desks | 5.3, 1.4, 5.5, 2.2, 5.2, 5.1 |
 
 ## Night Shift fault library (challenges)
 
