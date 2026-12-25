@@ -35,6 +35,7 @@ export function randomParams(rng) {
   const take = () => pool.splice(Math.floor(rng() * pool.length), 1)[0];
   const vlans = { clinic: take(), staff: take(), guest: take(), cams: take() };
   vlans.doors = vlans.cams + 1;
+  while ([vlans.clinic, vlans.staff, vlans.guest].includes(vlans.doors)) vlans.doors++;
   const used = new Set();
   const oct = () => { let o; do { o = 1 + Math.floor(rng() * 250); } while (used.has(o) || Object.values(vlans).includes(o)); used.add(o); return o; };
   return { site, vlans, octets: { clinic: oct(), staff: oct(), guest: oct(), cams: oct() }, wan: DEFAULT_PARAMS.wan };

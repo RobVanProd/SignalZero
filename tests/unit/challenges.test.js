@@ -12,6 +12,16 @@ test('healthy builds are healthy across randomised addressing plans', () => {
   }
 });
 
+test('no two parts of a network ever get the same VLAN number', () => {
+  const roles = ['clinic', 'staff', 'guest', 'cams', 'doors', 'mgmt', 'native'];
+  for (let seed = 1; seed <= 4000; seed++) {
+    const { vlans } = randomParams(rngFrom(seed)), ids = roles.map(r => vlans[r]).filter(v => v !== undefined);
+    assert.ok(ids.length >= 5, 'the roles are still called like this');
+    assert.equal(new Set(ids).size, ids.length, `seed ${seed}: ${JSON.stringify(vlans)}`);
+  }
+  for (const seed of [175, 242, 364, 1156187]) assert.ok(generateChallenge(seed, { faults: 1 }).faults.length, `ticket ${seed} can be made`);
+});
+
 test('every fault class breaks something users notice, and its reference repair restores everything', () => {
   const healthy = buildHealthy(randomParams(rngFrom(99)));
   for (const f of FAULTS) {
