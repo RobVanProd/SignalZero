@@ -87,8 +87,9 @@ export class World {
     B.build(root);
     E.build(room.east);
     const faceMat = (map, emissiveMap) => toonMaterial({ map, emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.6 });
-    // signs are battery-backed: they stay readable in a power cut
-    const signMat = map => toonMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.085, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+    // signs are battery-backed: they stay readable in a power cut. A label with a ground of its own writes depth, or the ink
+    // pass would draw the outlines of whatever is behind it across the name.
+    const signMat = (map, _, solid) => toonMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.085, transparent: !solid, depthWrite: solid, polygonOffset: true, polygonOffsetFactor: -1 });
     faces.build(root, faceMat);
     signs.build(root, signMat);
     facesE.build(room.east, faceMat);

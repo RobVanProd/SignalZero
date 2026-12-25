@@ -1,5 +1,5 @@
 // Furniture and equipment: racks with real faceplates, port LEDs, desks, monitors, kiosk, Sector B fit-out.
-// Static parts go into a Batcher (one draw call per material) and printed parts into an Atlas (one draw call);
+// Static parts go into a Batcher (one draw call per material) and printed parts into an Atlas (one or two draw calls);
 // only live screens, the sliding door and the rogue router are separate meshes.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -313,7 +313,8 @@ export function buildSectorB(root, M, B, faces, signs, leds, hits, anchors) {
     anchors[`DIST-SW-B|${p.name}`] = { p: pos.clone().add(V(0, -0.006, 0)), out: [0, 0, 1] };
     if (p.name !== 'Con0') leds.add(pos.clone().add(V(-0.007, 0.003, 0.002)), `DIST-SW-B|${p.name}`);
   }
-  signs.plane(signArt('SECTOR B', { w: 384, h: 104, sub: 'CLOSET IDF-1', bg: INKS.ink, bar: INKS.sodium, align: 'left' }), 0.6, 0.1625, placed(wr.x, 1.92, wr.z + 0.26));
+  // on the wall beside the cabinet: above it the cables would hang in front of the letters
+  signs.plane(signArt('SECTOR B', { w: 384, h: 104, sub: 'CLOSET IDF-1', bg: INKS.ink, bar: INKS.sodium, align: 'left' }), 0.6, 0.1625, placed(wr.x + 0.75, 1.74, SECTOR_B.z0 + 0.115));
   hits.push(hitbox(root, 0.7, 0.8, 0.5, V(wr.x, 1.45, wr.z + 0.25), 'DIST-SW-B'));
   anchors['CAMERAS|eth0'] = { p: V(wr.x + 0.3, 1.2, wr.z + 0.25), out: [0, 0, 1] };
   // nurse desk and phone

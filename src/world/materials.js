@@ -1,5 +1,5 @@
 // Shared materials, a static-geometry batcher (one draw call per material) and an atlas for signs and faceplates
-// (one draw call for all of them).
+// (one draw call for all of them, two where some are see-through and others are not).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvas, floorTexture, perforatedTexture, wallTexture, ceilingTexture } from './textures.js';
@@ -109,14 +109,17 @@ export class Batcher {
 export class Atlas {
   constructor(width = 2048) { this.w = width; this.items = []; }
 
-  /** art: { map: canvas, emissive?: canvas }. object: THREE.Object3D that carries the plane's position and rotation. */
+  /**
+   * art: { map: canvas, emissive?: canvas, solid?: true }. object: THREE.Object3D that carries the plane's position and
+   * rotation. `solid` art has no see-through parts. It becomes a mesh of its own, so that its material can write depth.
+   */
   plane(art, w, h, object) {
     object.updateMatrixWorld(true);
     this.items.push({ art, geo: new THREE.PlaneGeometry(w, h).toNonIndexed(), matrix: object.matrixWorld.clone() });
   }
 
   build(parent, make) {
-    if (!this.items.length) return null;
+    if (!this.items.length) return;
     const pad = 4;
     const slots = new Map();
     const arts = [...new Set(this.items.map(i => i.art))].sort((a, b) => b.map.height - a.map.height);
@@ -140,16 +143,20 @@ export class Atlas {
       t.anisotropy = 8;
       return t;
     };
-    const parts = this.items.map(it => {
+    const place = it => {
       const s = slots.get(it.art);
       const uv = it.geo.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (s.x + uv.getX(i) * s.w) / this.w, 1 - (s.y + (1 - uv.getY(i)) * s.h) / H);
       return it.geo.applyMatrix4(it.matrix);
-    });
-    const mesh = new THREE.Mesh(mergeGeometries(parts, false), make(sheet('map'), arts.some(a => a.emissive) ? sheet('emissive') : null));
-    mesh.matrixAutoUpdate = false;
-    parent.add(mesh);
+    };
+    const map = sheet('map'), emissive = arts.some(a => a.emissive) ? sheet('emissive') : null;
+    for (const solid of [true, false]) {
+      const items = this.items.filter(it => !!it.art.solid === solid);
+      if (!items.length) continue;
+      const mesh = new THREE.Mesh(mergeGeometries(items.map(place), false), make(map, emissive, solid));
+      mesh.matrixAutoUpdate = false;
+      parent.add(mesh);
+    }
     this.items = [];
-    return mesh;
   }
 }

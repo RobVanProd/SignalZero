@@ -164,7 +164,7 @@ export function signArt(text, { w = 512, h = 96, fg = INKS.paper, bg = null, siz
     x.fillStyle = subFg;
     x.fillText(sub, ax, h * 0.78, max);
   }
-  return { map: c };
+  return { map: c, solid: !!bg };
 }
 
 /** Paper label plate for a rack device: hostname and what it does, readable from the middle of the aisle. */
@@ -182,7 +182,7 @@ export function plateArt(name, role) {
   x.fillStyle = UI.type;
   x.textAlign = 'right';
   x.fillText(role, 498, 40, Math.max(60, 512 - w - 44));
-  return { map: c };
+  return { map: c, solid: true };
 }
 
 // ------------------------------------------------------------------ device faceplates
