@@ -58,11 +58,11 @@ def sentences(options, rules):
 
 
 def method(why, address, length):
-    """The way to the answer, as the page teaches it: 256 minus the last mask number gives the size of the blocks."""
+    """The way to the answer, as the page teaches it: 256 minus the last mask octet gives the size of the blocks."""
     n = net(address, length)
-    m = re.match(r'/(\d+) is ' + ADDR + r', and 256 \u2212 (\d+) = (\d+): networks start at multiples of (\d+)(?: in the (\w+) number)?\. (\d+) lies in the block (\d+) to (\d+)\.', why)
+    m = re.match(r'/(\d+) is ' + ADDR + r', and 256 \u2212 (\d+) = (\d+): networks start at multiples of (\d+)(?: in the (\w+) octet)?\. (\d+) is in the block from (\d+) to (\d+)\.', why)
     if not m:
-        m = re.match(r'/(\d+) ends exactly after the (\w+) number', why)
+        m = re.match(r'/(\d+) ends exactly after the (\w+) octet', why)
         return bool(m) and int(m[1]) == length == 8 * (NTH.index(m[2]) + 1)
     i = NTH.index(m[6]) if m[6] else 3
     last = octets(n.netmask)[i]
@@ -71,20 +71,21 @@ def method(why, address, length):
 
 
 def limits(q, right, wrong):
-    m = re.match(r'A host has the address ' + ADDR + r'/(\d+)\. (.*)', q['q'])
+    m = re.match(r'A host has the IP address ' + ADDR + r'/(\d+)\. (What|Which of the following) is (.*) of its subnet\?$', q['q'])
     address, length = m[1], int(m[2])
     n = net(address, length)
     need(ip.ip_address(address) not in (n.network_address, n.broadcast_address), 'the host has a network or broadcast address')
-    asked = {'What is the network address?': lambda v: v.network_address, 'What is the broadcast address of its network?': lambda v: v.broadcast_address,
-             'What is the first address a host in this network can have?': lambda v: v.network_address + 1, 'What is the last address a host in this network can have?': lambda v: v.broadcast_address - 1}[m[3]]
+    need((m[3] == 'What') == ('type' in q), 'asks for one of the following, and none follow')
+    asked = {'the network address': lambda v: v.network_address, 'the broadcast address': lambda v: v.broadcast_address,
+             'the first usable host address': lambda v: v.network_address + 1, 'the last usable host address': lambda v: v.broadcast_address - 1}[m[4]]
     need(right == str(asked(n)), f'should be {asked(n)}')
-    named = {'the network address': n.network_address, 'the broadcast address': n.broadcast_address, 'the first host address': n.network_address + 1, 'the last host address': n.broadcast_address - 1}
+    named = {'the network address': n.network_address, 'the broadcast address': n.broadcast_address, 'the first usable host address': n.network_address + 1, 'the last usable host address': n.broadcast_address - 1}
     sentences(wrong, [
-        (r'^Right for /(\d+), but the prefix is /(\d+)\.$', lambda s, o: int(s[2]) == length and str(asked(net(address, int(s[1])))) == o),
-        (r'^That is (.*) of this network\.$', lambda s, o: str(named[s[1]]) == o),
-        (r'^There the next network begins\.$', lambda s, o: str(n.broadcast_address + 1) == o),
+        (r'^That would be right for /(\d+), but the prefix is /(\d+)\.$', lambda s, o: int(s[2]) == length and str(asked(net(address, int(s[1])))) == o),
+        (r'^That is (the .*) of this subnet\.$', lambda s, o: str(named[s[1]]) == o),
+        (r'^That is where the next network begins\.$', lambda s, o: str(n.broadcast_address + 1) == o),
     ])
-    end = re.search(r'Network ' + ADDR + ', broadcast ' + ADDR + ', hosts in between', q['why'])
+    end = re.search(r'The network address is ' + ADDR + ', the broadcast address is ' + ADDR + ', and the hosts are in between', q['why'])
     need(method(q['why'], address, length) and (end[1], end[2]) == (str(n.network_address), str(n.broadcast_address)), 'the explanation')
 
 
@@ -96,31 +97,31 @@ def hosts(q, right, wrong):
     size = {'twice the size': -1, 'half the size': 1, 'four times the size': -2, 'a quarter of the size': 2}
     sentences(wrong, [
         (r'^That is a /(\d+), (.*)\.$', lambda s, o: int(s[1]) == length + size[s[2]] and num(o) == usable(int(s[1]))),
-        (r'^Two of these cannot be given', lambda s, o: num(o) == everything),
-        (r'^Two addresses cannot be given to a device, not one', lambda s, o: num(o) == everything - 1),
-        (r'^Only two addresses are taken off\.', lambda s, o: num(o) == everything - 3),
+        (r'^Two of these are not usable: the network address and the broadcast address', lambda s, o: num(o) == everything),
+        (r'^Two addresses are not usable, not one: the network address and the broadcast address', lambda s, o: num(o) == everything - 1),
+        (r'^Only two addresses are subtracted\.', lambda s, o: num(o) == everything - 3),
     ])
-    m = re.match(r'/(\d+) leaves (\d+) bits for hosts: 2 to the power of (\d+) is ([\d,]+), minus', q['why'])
-    need(int(m[1]) == length and int(m[2]) == int(m[3]) == 32 - length and num(m[4]) == everything, 'the explanation')
+    m = re.match(r'/(\d+) leaves (\d+) bits for the host portion, and 2 to the power of (\d+) is ([\d,]+)\. Without the network address and the broadcast address, ([\d,]+) are usable\.$', q['why'])
+    need(int(m[1]) == length and int(m[2]) == int(m[3]) == 32 - length and num(m[4]) == everything and num(m[5]) == usable(length), 'the explanation')
 
 
 def fit(q, right, wrong):
-    wanted = num(re.match(r'([\d,]+) ', q['q'])[1]) + 1  # the gateway
+    wanted = num(re.match(r'A new subnet must accommodate ([\d,]+) [a-z ]+ and their default gateway,', q['q'])[1]) + 1  # the gateway
     best = max(p for p in range(8, 31) if usable(p) >= wanted)
     need(right == f'/{best}', f'should be /{best}')
     part = {'half': 1, 'a quarter': 2}
     sentences(wrong, [
         (r'^It has room for ([\d,]+), and ([\d,]+) are needed', lambda s, o: num(s[1]) == usable(int(o[1:])) < num(s[2]) == wanted),
         (r'^It has room for only ([\d,]+)\.$', lambda s, o: num(s[1]) == usable(int(o[1:])) < wanted),
-        (r'^It is large enough, but (half|a quarter) of its ([\d,]+) addresses would do\.$', lambda s, o: int(o[1:]) == best - part[s[1]] and num(s[2]) == usable(int(o[1:])) and num(s[2]) / 2 ** part[s[1]] >= wanted),
-        (r'^That leaves two addresses, enough only for a line between two routers\.$', lambda s, o: o == '/31'),
+        (r'^It is large enough, but (half|a quarter) of its ([\d,]+) addresses would be sufficient\.$', lambda s, o: int(o[1:]) == best - part[s[1]] and num(s[2]) == usable(int(o[1:])) and num(s[2]) / 2 ** part[s[1]] >= wanted),
+        (r'^That leaves two addresses, enough only for a link between two routers\.$', lambda s, o: o == '/31'),
     ])
     m = re.match(r'([\d,]+) addresses are needed\. /(\d+) offers ([\d,]+), /(\d+) offers ([\d,]+)\.', q['why'])
     need(num(m[1]) == wanted and usable(int(m[2])) == num(m[3]) < wanted <= num(m[5]) == usable(int(m[4])), 'the explanation')
 
 
 def subnet_mask(q, right, wrong):
-    m = re.match(r'Which subnet mask belongs to /(\d+)', q['q'])
+    m = re.match(r'Which of the following subnet masks corresponds to the prefix /(\d+)\?$', q['q'])
     if m:
         length = int(m[1])
         need(right == mask(length), f'should be {mask(length)}')
@@ -129,26 +130,26 @@ def subnet_mask(q, right, wrong):
         length = prefix_of(re.search(ADDR, q['q'])[1])
         need(right == f'/{length}', f'should be /{length}')
         sentences(wrong, [(r'^/(\d+) is ' + ADDR + r'\.$', lambda s, o: o == f'/{s[1]}' != right and mask(int(s[1])) == s[2])])
-    m = re.match(r'(\d+) bits fill the first (?:(two|three) )?numbers? with 255\. (\d+) more (bit makes|bits make) (\d+) in the (\w+)\.', q['why'])
+    m = re.match(r'(\d+) bits fill the first (?:(two|three) )?octets? with 255\. (\d+) more (bit makes|bits make) (\d+) in the (\w+)\.', q['why'])
     full, o = {None: 1, 'two': 2, 'three': 3}[m[2]], octets(mask(length))
     need(int(m[1]) == 8 * full and int(m[3]) == length - 8 * full and o[full] == int(m[5]) and NTH[full] == m[6] and o[:full] == [255] * full and (m[3] == '1') == (m[4] == 'bit makes'), 'the explanation')
 
 
 def neighbors(q, right, wrong):
-    m = re.match(r'A PC has the address ' + ADDR + r'/(\d+)', q['q'])
+    m = re.match(r'A workstation has the IP address ' + ADDR + r'/(\d+)\.', q['q'])
     address, length = m[1], int(m[2])
     n = net(address, length)
     for o in [right, *wrong]:
         v = ip.ip_address(o)
         need((v in n) == (o == right), f'{o} and {n}')
         need(o != address and v not in (net(o, length).network_address, net(o, length).broadcast_address), f'{o} is no address of a neighbor')
-    sentences(wrong, [(r'^It lies (below|above) this network, so the packet goes to the gateway\.$', lambda s, o: (s[1] == 'below') == (ip.ip_address(o) < n.network_address))])
-    end = re.search(r'Neighbors have addresses from ' + ADDR + ' to ' + ADDR, q['why'])
+    sentences(wrong, [(r'^It is (before the start|after the end) of this subnet, so the packet goes to the default gateway\.$', lambda s, o: (s[1] == 'before the start') == (ip.ip_address(o) < n.network_address))])
+    end = re.search(r'The usable addresses of this subnet go from ' + ADDR + ' to ' + ADDR, q['why'])
     need(method(q['why'], address, length) and (end[1], end[2]) == (str(n.network_address + 1), str(n.broadcast_address - 1)), 'the explanation')
 
 
 def cut(q, right, wrong):
-    m = re.match(ADDR + r'/(\d+) is cut into equal networks with the prefix /(\d+)\. How many', q['q'])
+    m = re.match('A network administrator divides ' + ADDR + r'/(\d+) into subnets with the prefix /(\d+)\. How many subnets does this create\?$', q['q'])
     if m:
         old, new = ip.ip_network(f'{m[1]}/{m[2]}'), int(m[3])
         count = len(list(old.subnets(new_prefix=new)))
@@ -156,31 +157,31 @@ def cut(q, right, wrong):
         sentences(wrong, [
             (r'^That would (?:take|be the result of) /(\d+)\.$', lambda s, o: num(o) == 2 ** (int(s[1]) - old.prefixlen) != count),
             (r'^That is the number of addresses in one /(\d+)\.$', lambda s, o: int(s[1]) == new and num(o) == 2 ** (32 - new) != count),
-            (r'^Then nothing would have been cut\.$', lambda s, o: num(o) == 1 and count == 2),
-            (r'^The prefix grows by (\d+) bits\. Each of them doubles', lambda s, o: num(o) == int(s[1]) == new - old.prefixlen > 1),
-            (r'^Nothing is taken off here\.', lambda s, o: num(o) == count - 2),
+            (r'^Then nothing would have been divided\.$', lambda s, o: num(o) == 1 and count == 2),
+            (r'^This is how many bits are borrowed\. Each of them doubles', lambda s, o: num(o) == new - old.prefixlen > 1),
+            (r'^Nothing is subtracted here\.', lambda s, o: num(o) == count - 2),
         ])
-        m = re.search(r'grows by (\d+) (bits?), and every bit doubles the number: (?:([2x ]+) = )?(\d+)\.$', q['why'])
-        twos = m[3].split(' x ') if m[3] else ['2']
-        need(int(m[1]) == new - old.prefixlen == len(twos) and set(twos) == {'2'} and int(m[4]) == count and (m[1] == '1') == (m[2] == 'bit'), 'the explanation')
+        m = re.match(r'From /(\d+) to /(\d+), (\d+) (bit is|bits are) borrowed, and every borrowed bit doubles the number of subnets: (?:([2x ]+) = )?(\d+)\.$', q['why'])
+        twos = m[5].split(' x ') if m[5] else ['2']
+        need((int(m[1]), int(m[2])) == (old.prefixlen, new) and int(m[3]) == new - old.prefixlen == len(twos) and set(twos) == {'2'} and int(m[6]) == count and (m[3] == '1') == (m[4] == 'bit is'), 'the explanation')
         return
-    m = re.match(ADDR + r'/(\d+) is cut into /(\d+) networks\. Which one is the (\w+)\?', q['q'])
+    m = re.match('A network administrator divides ' + ADDR + r'/(\d+) into /(\d+) subnets\. Which of the following is the (\w+) subnet\?$', q['q'])
     old, new, k = ip.ip_network(f'{m[1]}/{m[2]}'), int(m[3]), NTH.index(m[4]) + 1
     row, step = list(old.subnets(new_prefix=new)), 2 ** (32 - new)
     need(k <= len(row) and right == str(row[k - 1]), f'should be {row[k - 1] if k <= len(row) else "nothing"}')
     place = lambda o: (int(ip.ip_network(o).network_address) - int(old.network_address)) // step + 1
     sentences(wrong, [
-        (r'^That is the first\. It begins where the old network begins\.$', lambda s, o: place(o) == 1 != k),
-        (r'^That is the one before\.$', lambda s, o: place(o) == k - 1),
-        (r'^Counting starts with ' + ADDR + r'/(\d+), so this is one further\.$', lambda s, o: place(o) == k + 1 and f'{s[1]}/{s[2]}' == str(row[0])),
+        (r'^That is the first\. It begins where the original network begins\.$', lambda s, o: place(o) == 1 != k),
+        (r'^That is the one before it\.$', lambda s, o: place(o) == k - 1),
+        (r'^Counting starts with ' + ADDR + r'/(\d+), so this is one too far\.$', lambda s, o: place(o) == k + 1 and f'{s[1]}/{s[2]}' == str(row[0])),
         (r'^The step is ([\d,]+) addresses here, not ([\d,]+)\.$', lambda s, o: num(s[1]) == step and num(s[2]) == 2 * step and place(o) == 2 * k - 1),
-        (r'^That is two further\.$', lambda s, o: place(o) == k + 2 <= len(row)),
-        (r'^It lies outside ' + ADDR + r'/(\d+)\.$', lambda s, o: f'{s[1]}/{s[2]}' == str(old) and not ip.ip_network(o).subnet_of(old)),
-        (r'^Too far along the row\.$', lambda s, o: k + 1 < place(o) <= len(row)),
+        (r'^That is two too far\.$', lambda s, o: place(o) == k + 2 <= len(row)),
+        (r'^It is outside ' + ADDR + r'/(\d+)\.$', lambda s, o: f'{s[1]}/{s[2]}' == str(old) and not ip.ip_network(o).subnet_of(old)),
+        (r'^That is three too far\.$', lambda s, o: place(o) == k + 3 <= len(row)),
     ])
-    m = re.match(r'Each /(\d+) has ([\d,]+) addresses\. (The row starts|The two are) (.*)\.$', q['why'])
+    m = re.match(r'Each /(\d+) has ([\d,]+) addresses\. (The first three|The two) subnets are (.*)\.$', q['why'])
     named = re.split(', | and ', m[4])
-    need(int(m[1]) == new and num(m[2]) == step and (m[3] == 'The two are') == (len(row) == 2) and named == [str(n) for n in row[:3]], 'the explanation')
+    need(int(m[1]) == new and num(m[2]) == step and (m[3] == 'The two') == (len(row) == 2) and named == [str(n) for n in row[:3]], 'the explanation')
 
 
 def summary(q, right, wrong):
@@ -195,15 +196,15 @@ def summary(q, right, wrong):
     first = lambda o: int(ip.ip_network(o).network_address)
     size, start = whole[0].num_addresses, int(whole[0].network_address)
     sentences(wrong, [
-        (r'^It covers all 256 networks that begin like this\.$', lambda s, o: ip.ip_network(o).prefixlen == 16 and whole[0].subnet_of(ip.ip_network(o))),
+        (r'^It covers all 256 networks that start with (\d+\.\d+)\.$', lambda s, o: o == f'{s[1]}.0.0/16' and whole[0].subnet_of(ip.ip_network(o))),
         (r'^It covers twice as many networks', lambda s, o: ip.ip_network(o).num_addresses == 2 * size and whole[0].subnet_of(ip.ip_network(o))),
         (r'^It has the right size, but it covers the (\w+) networks (before|after) these\.$', lambda s, o: WORD[s[1]] == count and ip.ip_network(o).num_addresses == size and first(o) == start + (size if s[2] == 'after' else -size)),
         (r'^That is only the first of the (\w+)\.$', lambda s, o: WORD[s[1]] == count and ip.ip_network(o) == nets[0]),
         (r'^That is only the second of the two\.$', lambda s, o: count == 2 and ip.ip_network(o) == nets[1]),
-        (r'^It begins too late: ' + ADDR + r'/24 is missing\.$', lambda s, o: s[1] == str(nets[0].network_address) and not nets[0].subnet_of(ip.ip_network(o)) and nets[-1].subnet_of(ip.ip_network(o))),
+        (r'^It starts too late: ' + ADDR + r'/24 is missing\.$', lambda s, o: s[1] == str(nets[0].network_address) and not nets[0].subnet_of(ip.ip_network(o)) and nets[-1].subnet_of(ip.ip_network(o))),
         (r'^It ends after ' + ADDR + r'\.$', lambda s, o: s[1] == str(ip.ip_network(o).broadcast_address) and nets[0].subnet_of(ip.ip_network(o)) and not nets[-1].subnet_of(ip.ip_network(o))),
     ])
-    m = re.match(r'(\d+) networks are (\d+) (bits?), so the prefix gets shorter by (\d+): /24 becomes /(\d+)\. It works because (\d+) is a multiple of (\d+)\.', q['why'])
+    m = re.match(r'(\d+) networks take (\d+) (bits?), so the prefix is (\d+) shorter: /24 becomes /(\d+)\. This works because (\d+) is a multiple of (\d+)\.', q['why'])
     need(2 ** int(m[2]) == int(m[1]) == int(m[7]) == count and m[2] == m[4] and (m[2] == '1') == (m[3] == 'bit') and int(m[5]) == whole[0].prefixlen and int(m[6]) == octets(whole[0].network_address)[2] and int(m[6]) % count == 0, 'the explanation')
 
 
@@ -214,7 +215,7 @@ def address_class(q, right, wrong):
     n = octets(re.search(ADDR, q['q'])[1])[0]
     is_ = next(c for c, (a, b) in CLASSES.items() if a <= n <= b)
     need(right == f'Class {is_}', f'should be class {is_}')
-    sentences(wrong, [(r'^Its first number goes from (\d+) to (\d+)\.$', lambda s, o: (int(s[1]), int(s[2])) == CLASSES[o[-1]])])
+    sentences(wrong, [(r'^Its first octet goes from (\d+) to (\d+)\.$', lambda s, o: (int(s[1]), int(s[2])) == CLASSES[o[-1]])])
 
 
 def kind_of(address):
@@ -233,7 +234,7 @@ def kind(q, right, wrong):
 
 
 def private(q, right, wrong):
-    want = 'Private' if 'is private' in q['q'] else 'Public'
+    want = {'Which of the following is a private IP address?': 'Private', 'Which of the following IP addresses is globally routable?': 'Public'}[q['q']]
     good = [o for o in [right, *wrong] if kind_of(o) == want]
     need(good == [right], f'{want.lower()} are {good}')
 

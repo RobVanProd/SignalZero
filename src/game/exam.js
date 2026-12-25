@@ -39,10 +39,10 @@ export const COURSE = [
   { title: 'What networks are made of', objectives: ['1.5', '1.2', '1.6', '2.4'], play: [] },
   { title: 'Switches and routers', objectives: ['2.2', '2.1'], play: ['M04', 'M05', 'M06', 'M12'] },
   { title: 'Addresses, names and time', objectives: ['3.4', '3.5'], play: ['M02', 'M03', 'M11'] },
-  { title: 'Radio', objectives: ['2.3'], play: [] },
-  { title: 'Finding faults', objectives: ['5.1', '5.5', '5.2', '5.3', '5.4'], play: ['M07', 'M08', 'M09', 'shift'] },
+  { title: 'Wireless', objectives: ['2.3'], play: [] },
+  { title: 'Troubleshooting', objectives: ['5.1', '5.5', '5.2', '5.3', '5.4'], play: ['M07', 'M08', 'M09', 'shift'] },
   { title: 'Security', objectives: ['4.1', '4.2', '4.3'], play: ['M10'] },
-  { title: 'Running it', objectives: ['3.1', '3.2', '3.3'], play: [] },
+  { title: 'Running the network', objectives: ['3.1', '3.2', '3.3'], play: [] },
   { title: 'Cloud and what is next', objectives: ['1.3', '1.8'], play: [] },
 ];
 export const ORDER = COURSE.flatMap(c => c.objectives);
@@ -359,9 +359,9 @@ export function split(total, weights) {
 }
 
 export const PAPERS = {
-  full: { name: 'Full paper', questions: 90, practicals: 5, minutes: 90 },
-  half: { name: 'Half paper', questions: 45, practicals: 3, minutes: 45 },
-  short: { name: 'Short paper', questions: 20, practicals: 1, minutes: 20 },
+  full: { name: 'Full exam', questions: 90, practicals: 5, minutes: 90 },
+  half: { name: 'Half exam', questions: 45, practicals: 3, minutes: 45 },
+  short: { name: 'Short exam', questions: 20, practicals: 1, minutes: 20 },
 };
 
 /** When this question was last in front of the player, in practice or on a paper. 0: never. */

@@ -71,7 +71,7 @@ export class ExamScreen {
   }
 
   async pause() {
-    if (await ask({ title: 'Stop the clock?', text: 'The paper waits for you. The report will mention the break, because on the day there is none.', ok: 'Stop the clock', cancel: 'Go on' })) { this.drop(); this.open('paper'); }
+    if (await ask({ title: 'Stop the clock?', text: 'The exam will wait for you. The report will mention the break, because on exam day there is none.', ok: 'Stop the clock', cancel: 'Stay' })) { this.drop(); this.open('paper'); }
   }
 
   /** Another view of the course. Unfinished work stays on the desk. */

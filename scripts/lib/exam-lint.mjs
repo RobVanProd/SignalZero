@@ -40,8 +40,10 @@ export const says = (term, flags = 'i') => {
   const forms = term.split(/,\s*/).flatMap(f => { const short = /\(([^)]+)\)/.exec(f)?.[1]; return [f.replace(/\s*\([^)]*\)/g, '').trim(), ...(short && /[A-Z]{2}/.test(short) ? [short] : [])]; }).filter(Boolean);
   return new RegExp(`(?<![A-Za-z0-9])(?:${forms.map(f => f.split(/[\s-]+/).map(bent).join('[\\s-]*')).join('|')})(?![A-Za-z0-9])`, flags);
 };
-/** Everything a question says, its evidence and its reasons included. */
-export const words = it => plain([it.q, it.why, ...(it.options || []).flatMap(x => [x.t, x.why || '']), ...(it.pairs || []).flat(), ...(it.extra || []), ...(it.steps || []), ...(it.accept || []), ...(it.show ? [...texts(it.show)].map(t => t.v) : [])].join(' · '));
+/** What is printed on the paper: the question, its evidence and its options. */
+export const printed = it => plain([it.q, ...(it.options || []).map(x => x.t), ...(it.pairs || []).flat(), ...(it.extra || []), ...(it.steps || []), ...(it.show ? [...texts(it.show)].map(t => t.v) : [])].join(' · '));
+/** The same with the reasons, which are read after the answer. */
+export const words = it => plain([printed(it), it.why, ...(it.options || []).map(x => x.why || '')].join(' · '));
 
 /** @returns {{ obj:string, bad:string[], warn:string[], n:object }[]} one report per objective */
 export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !only } = {}) {
@@ -180,9 +182,8 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
       if (t.length > 44) bad.push(`term "${t}": ${t.length} characters, at most 44`);
       if (!m || m.length > 110) bad.push(`term "${t}": the meaning must have 1 to 110 characters`);
       if (/^(An?|The|It|This|That)\b/.test(m || '')) bad.push(`term "${t}": the meaning begins with a small letter`);
-      const used = items.filter(i => says(t).test(words(i)));
-      const inP = used.filter(i => i.exam).length, inX = used.length - inP;
-      if (!inP || !inX) bad.push(`term "${t}": ${inX} practice questions and ${inP} questions for papers use it, each kind needs one`);
+      const inX = items.filter(i => !i.exam && says(t).test(words(i))).length, inP = items.filter(i => i.exam && says(t).test(printed(i))).length;
+      if (!inX || !inP) bad.push(`term "${t}": ${inX} practice questions use it, and ${inP} questions for papers print it in the question, the evidence or an option. Each kind needs one`);
     }
 
     for (const d of [...bank.drills.values()].filter(x => x.obj === o.id)) {

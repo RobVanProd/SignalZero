@@ -225,7 +225,7 @@ test('what was shown on a point still counts when a later version of the course 
 });
 
 test('a number counts however people write it, in questions and in practicals', () => {
-  for (const [want, text, unit] of [['1433', '1,433'], ['1433', '1 433'], ['1022', '1,022.'], ['57.2', '57,2'], ['57.2', '57.2 W', 'watts'], ['99.95', '99,95 %', 'percent'], ['1200', '$1,200'], ['12', '12 lines', 'lines'], ['64', '064']]) assert.ok(sameNumber(want, text, unit), `${text} for ${want}`);
+  for (const [want, text, unit] of [['1433', '1,433'], ['1433', '1 433'], ['1022', '1,022.'], ['57.2', '57,2'], ['57.2', '57.2 W', 'watts'], ['99.95', '99,95 %', 'percent'], ['1200', '$1,200'], ['12', '12 links', 'links'], ['12', '12 lines', 'links'], ['64', '064']]) assert.ok(sameNumber(want, text, unit), `${text} for ${want}`);
   for (const [want, text, unit] of [['1433', '14,33'], ['1433', '1.433'], ['57.2', '57.2 kW', 'watts'], ['15', '1.5'], ['00001010', '1010'], ['7', ''], ['255.255.252.0', '255']]) assert.ok(!sameNumber(want, text, unit), `${text} for ${want}`);
   const item = normalize({ id: 'hosts', on: ['cidr'], q: 'How many hosts fit into a /22?', type: ['1022'], hint: 'a number', why: 'Two to the tenth, minus two.' }, '1.7');
   assert.ok(mark(item, '1,022').right && !mark(item, '1,024').right);
@@ -263,7 +263,7 @@ test('a space between a number and its unit never decides, nor does the unit tha
 });
 
 test('abbreviations: missed ones first when they are due, before that the ones never asked', () => {
-  const st = X.emptyExam(T0), pick = (now, n = 20) => pickWords(st, now, n, rngOf('w', now));
+  const st = X.emptyExam(T0), pick = (now, n = 20) => pickWords(st, course.decks.short, now, n, rngOf('w', now));
   const answer = (ids, right, now) => { for (const id of ids) { X.record(st, id, { right, now }); if (!right) X.record(st, id, { right: true, first: false, now }); } };
   const first = pick(T0), missed = first.slice(0, 7);
   answer(missed, false, T0); answer(first.slice(7), true, T0);
@@ -548,20 +548,20 @@ test('generated IPv4 questions: 250 variants of each have exactly one right answ
     const q = d.make(rngOf('t', d.id, arg, s), arg), a = q.type ? q.type[0] : q.a, wrong = (q.x || []).map(x => x[0]), at = `${d.id} ${s}: ${q.q} ${a}`;
     if (q.x) assert.equal(new Set([a, ...wrong]).size, 4, at);
     assert.doesNotMatch(JSON.stringify(q), /undefined|NaN/, at);
-    const [, ip, len] = /address (\S+)\/(\d+)\./.exec(q.q) || /address (\S+)\/(\d+)\b/.exec(q.q) || [];
+    const [, ip, len] = /IP address (\S+)\/(\d+)\./.exec(q.q) || [];
     if (d.id === 'limits') {
       const pre = bits(ip).slice(0, Number(len)), net = parseInt(pre.padEnd(32, '0'), 2), end = parseInt(pre.padEnd(32, '1'), 2);
-      assert.equal(num(a), /network address\?/.test(q.q) ? net : /broadcast/.test(q.q) ? end : /first/.test(q.q) ? net + 1 : end - 1, at);
+      assert.equal(num(a), /the network address of/.test(q.q) ? net : /broadcast/.test(q.q) ? end : /first/.test(q.q) ? net + 1 : end - 1, at);
     }
     if (d.id === 'neighbors') { assert.ok(same(a, ip, Number(len)) && !special(a, Number(len)), at); for (const w of wrong) assert.ok(!same(w, ip, Number(len)), `${at} / ${w}`); }
-    if (d.id === 'hosts') { const l = Number(/prefix \/(\d+)/.exec(q.q)?.[1] ?? bits(/mask (\S+)\./.exec(q.q)[1]).replace(/0+$/, '').length); assert.equal(Number(a.replace(/,/g, '')), 2 ** (32 - l) - 2, at); }
-    if (d.id === 'fit') { const need = Number(/^([\d,]+)/.exec(q.q)[1].replace(/,/g, '')) + 1, l = Number(a.slice(1)); assert.ok(2 ** (32 - l) - 2 >= need && 2 ** (31 - l) - 2 < need, at); }
-    if (d.id === 'mask') { const [l, m] = a.startsWith('/') ? [Number(a.slice(1)), /mask (\S+)\. /.exec(q.q)[1]] : [Number(/\/(\d+)/.exec(q.q)[1]), a]; assert.equal(bits(m), '1'.repeat(l).padEnd(32, '0'), at); }
+    if (d.id === 'hosts') { const l = Number(/prefix \/(\d+)/.exec(q.q)?.[1] ?? bits(/mask (\S+) have/.exec(q.q)[1]).replace(/0+$/, '').length); assert.equal(Number(a.replace(/,/g, '')), 2 ** (32 - l) - 2, at); }
+    if (d.id === 'fit') { const need = Number(/accommodate ([\d,]+)/.exec(q.q)[1].replace(/,/g, '')) + 1, l = Number(a.slice(1)); assert.ok(2 ** (32 - l) - 2 >= need && 2 ** (31 - l) - 2 < need, at); }
+    if (d.id === 'mask') { const [l, m] = a.startsWith('/') ? [Number(a.slice(1)), /mask (\S+)\?/.exec(q.q)[1]] : [Number(/\/(\d+)/.exec(q.q)[1]), a]; assert.equal(bits(m), '1'.repeat(l).padEnd(32, '0'), at); }
     if (d.id === 'summary') { const nets = q.q.match(/[\d.]+\/24/g), n = { Two: 2, Four: 4, Eight: 8 }[/^\w+/.exec(q.q)[0]]; const exact = r => { const [b, l] = r.split('/'); return nets.every(x => same(x.split('/')[0], b, Number(l))) && 2 ** (24 - l) === n && !/1/.test(bits(b).slice(Number(l))); }; assert.ok(exact(a), at); for (const w of wrong) assert.ok(!exact(w), `${at} / ${w}`); }
-    if (d.id === 'cut') { const [, b, f, t] = /^(\S+)\/(\d+) is cut into .*?\/(\d+)/.exec(q.q); if (/How many/.test(q.q)) assert.equal(Number(a.replace(/,/g, '')), 2 ** (t - f), at); else assert.equal(num(a.split('/')[0]) - num(b), ['first', 'second', 'third', 'fourth', 'fifth'].findIndex(w => q.q.includes(`the ${w}?`)) * 2 ** (32 - t), at); }
-    if (d.id === 'class') { const o = Number(/is (\d+)/.exec(q.q)[1]); assert.equal(a, `Class ${o < 128 ? 'A' : o < 192 ? 'B' : o < 224 ? 'C' : o < 240 ? 'D' : 'E'}`, at); assert.ok(o !== 0 && o !== 127, at); }
+    if (d.id === 'cut') { const [, b, f, t] = /divides (\S+)\/(\d+) into .*?\/(\d+)/.exec(q.q); if (/How many/.test(q.q)) assert.equal(Number(a.replace(/,/g, '')), 2 ** (t - f), at); else assert.equal(num(a.split('/')[0]) - num(b), ['first', 'second', 'third', 'fourth', 'fifth'].findIndex(w => q.q.includes(`the ${w} subnet?`)) * 2 ** (32 - t), at); }
+    if (d.id === 'class') { const o = Number(/does (\d+)/.exec(q.q)[1]); assert.equal(a, `Class ${o < 128 ? 'A' : o < 192 ? 'B' : o < 224 ? 'C' : o < 240 ? 'D' : 'E'}`, at); assert.ok(o !== 0 && o !== 127, at); }
     if (d.id === 'kind') assert.equal(kindOf(/is (\S+)\?/.exec(q.q)[1]), a, at);
-    if (d.id === 'private') { const want = /is private/.test(q.q) ? 'Private' : 'Public'; assert.equal(kindOf(a), want, at); for (const w of wrong) assert.notEqual(kindOf(w), want, `${at} / ${w}`); }
+    if (d.id === 'private') { const want = /a private/.test(q.q) ? 'Private' : 'Public'; assert.equal(kindOf(a), want, at); for (const w of wrong) assert.notEqual(kindOf(w), want, `${at} / ${w}`); }
   }
 });
 

@@ -63,16 +63,16 @@ export function titleScreen(app) {
       h('div', { class: 'tt-top' }, lightMark(26), h('span', {}, PLACE.org), h('span', {}, 'Network operations simulator')),
       h('div', { style: { height: 'clamp(10px,3.4vh,44px)' } }), logo('h1'),
       h('p', { class: 'lede' }, DISTRICT_IDS.every(k => save?.states[k] === 'ok')
-        ? 'The whole city is lit, and you can say why it works. Every district you can see from this window hangs on a service you repaired and proved.'
+        ? 'The whole city is lit, and you can say why it works. Every district you can see from this window depends on a service you repaired and proved.'
         : 'Half the city is dark and you are the only engineer on shift. Find the fault from evidence, fix it, and prove it works. Every district you can see from this window is lit by a service you keep alive.')),
     h('main', { class: `tt-act ${course ? 'two' : ''}` },
       stub('Next', form, title, strip, text, go),
       course ? stub('Exam course', formName('qualification'), 'Network+ course', h('div', { html: cityLine(course.all) }),
-        [course.started ? `${held} of ${points} points held.${course.paper ? ' A mock paper is waiting for you.' : course.waiting ? ` ${plural(course.waiting, 'question')} came back.` : ''}` : `Everything the N10-009 exam may ask: ${course.all.length} objectives, ${points} points. Read, answer, set it up, and sit a mock paper.`],
-        h('button', { class: 'btn', onclick: () => app.openExam() }, course.started ? 'Go on with the course' : 'Open the course', icon('go')), 'course') : null,
+        [course.started ? `${held} of ${points} points held.${course.paper ? ' A mock exam is waiting for you.' : course.waiting ? ` ${plural(course.waiting, 'question')} came back.` : ''}` : `Everything the N10-009 exam may ask: ${course.all.length} objectives, ${points} points. Read, answer, set it up, and take a mock exam.`],
+        h('button', { class: 'btn', onclick: () => app.openExam() }, course.started ? 'Continue the course' : 'Open the course', icon('go')), 'course') : null,
       h('nav', { class: 'tt-menu', 'aria-label': 'Menu' },
         lead === 'begin' ? null : item(save ? 'New campaign' : 'Begin night shift', plural(MISSIONS.length, 'incident'), () => app.newCampaign()),
-        lead === 'lesson' ? null : item('Lesson 1: Next hop', lesson || 'learn it working first', openLesson, 'apprentice'),
+        lead === 'lesson' ? null : item('Lesson 1: Next hop', lesson || 'see it working first', openLesson, 'apprentice'),
         item('Incident replay', 'any solved incident', () => app.openMissionSelect()),
         item('Night Shift challenge', 'randomized, unguided', () => app.openChallengeSetup()),
         item('Skill evidence', 'what you have shown', () => app.openSkills()),
@@ -93,7 +93,7 @@ export function briefing(app, m, onGo) {
     h('p', { class: 'brief' }, m.brief),
     h('h4', {}, 'Your task'), h('p', {}, m.task),
     h('h4', {}, 'How you win'), h('ul', { class: 'clean' }, m.goals.map(g => h('li', {}, g.label)), (m.constraints || []).map(c => h('li', { class: 'muted' }, `Without breaking: ${c.label}`))),
-    untaught.length ? h('div', { class: 'hintbox' }, h('b', {}, 'New to this? '), `This incident assumes what ${untaught.map(L => `Apprenticeship ${L.code.split('· ')[1].toLowerCase()} ("${L.title}")`).join(', ')} teaches on a working network first. You can play the incident anyway; the lesson is on the title screen.`) : null,
+    untaught.length ? h('div', { class: 'hintbox' }, h('b', {}, 'New to this? '), `This incident assumes you know what ${untaught.map(L => `Apprenticeship ${L.code.split('· ')[1].toLowerCase()} ("${L.title}")`).join(', ')} teaches on a working network. You can play the incident anyway; the lesson is on the title screen.`) : null,
     app.coach.steps && app.settings.coach !== false ? h('div', { class: 'hintbox coachbrief' }, h('b', {}, 'COACH IS ON. '), `This incident is broken into ${app.coach.steps.length} small steps. The NEXT STEP slip (top left) says what to do and where; an orange marker points at the place; each step is explained when you finish it. You can turn the coach off in Settings.`) : null,
     h('p', { class: 'muted small' }, 'The simulator checks real behavior (does traffic actually flow?), not a specific command. Any correct fix works. After the fix you must verify it from where users are.'),
     objectiveTags(m.objectives),
@@ -212,7 +212,7 @@ export function skills(app) {
   const close = () => { ov.remove(); app.afterMenu(); };
   const shown = OBJECTIVES.filter(o => level(p.objectives[o.id]) > 0).length;
   const card = sheet({ form: 'practice', width: 1000, eyebrow: 'On shift · mapped to Network+ N10-009 (unofficial)', title: 'What you have shown, not what you have read', info: [['With evidence', `${shown} / ${OBJECTIVES.length}`], ['Unguided', String(OBJECTIVES.filter(o => level(p.objectives[o.id]) > 1).length)]] }, [
-    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomized challenge with no hints. DELAYED: an unguided success at least a day after the first success of any kind. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', app.courseOn ? ' "No incident" means that the shift does not touch it: the exam course does.' : ''),
+    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomized challenge with no hints. DELAYED: an unguided success at least a day after the first success of any kind. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', app.courseOn ? ' "No incident" means that the shift does not cover it; the exam course does.' : ''),
     h('div', { class: 'ladder' }, ['ID', 'Objective', 'Guided', 'Unguided', 'Delayed', 'Transfer'].map(x => h('div', { class: 'lh' }, x)), rows),
     h('h4', {}, 'Transfer labs (outside the game)'),
     h('div', { class: 'labs' }, Object.entries(TRANSFER_LABS).map(([id, text]) => h('div', { class: 'sideblock' }, h('b', { class: 'mono' }, id), ' ', h('span', { class: 'muted' }, objTitle(id)), h('p', {}, text),
@@ -236,17 +236,17 @@ export function guide(app) {
     h('table', { class: 'table' }, h('tbody', {},
       [['Racks A–F (left wall)', 'A: EDGE-RTR, the router to the internet · B: ACCESS-SW, the switch every clinic device plugs into · C: the patch panel · D: CORE-SRV (DHCP + DNS) and the app servers on a KVM screen · E: storage · F: battery power. Aim at a device and press E for its console.'],
         ['Consoles', 'Type a command and press Enter. Quick-command chips fill the prompt. On Cisco devices start with enable; "?" lists what can come next; Tab completes. Esc closes the window.'],
-        ['Patch panel (RACK C)', 'Each front port is permanently wired, behind the panel, to the device on its label. A patch cord joins two front ports: click one port, then another. Click a port with a cord to unplug it. The LED shows whether the two devices made a link. CONSOLE ports have the same socket but carry serial management, not Ethernet.'],
+        ['Patch panel (RACK C)', 'Each front port is permanently wired, behind the panel, to the device on its label. A patch cord joins two front ports: click one port, then another. Click a port with a cord to unplug it. The LED shows whether the two devices made a link. CONSOLE ports have the same jack but carry serial management, not Ethernet.'],
         ['Cables', 'Aim at any cable to see what it connects and whether it has a link. E on a patch-panel cable opens the panel.'],
         ['Dispatch desk (in front of the window)', 'DISPATCH-01, the user\'s Windows PC. Start most incidents here: see what the user sees.'],
         ['Network table / map (M)', 'Live topology (lines are cables: solid = up, red dashed = down), IPAM & docs (who should have which address), services, change log, and QUICK TRAVEL to any device.'],
-        ['Lobby and Sector B', 'The guest kiosk and lobby wall jacks are in the lobby corner, to your right where the shift starts. Sector B (ward, staff laptop, cameras, phone) is through the corridor door, which unlocks once Sector B\'s switch has power.'],
+        ['Lobby and Sector B', 'The guest kiosk and lobby wall jacks are in the lobby corner, to your right when the shift starts. Sector B (ward, staff laptop, cameras, phone) is through the corridor door, which unlocks once Sector B\'s switch has power.'],
         ['Editor (nano)', 'Opens from a Linux console ("nano FILE"). Ctrl+O then Enter saves (Ctrl+S saves at once), Ctrl+X exits; the buttons at the bottom do the same.']].map(([q, a]) => h('tr', {}, h('td', {}, h('b', {}, q)), h('td', {}, a))))),
     h('h4', {}, 'Reading the room'),
     h('ul', { class: 'clean' },
-      h('li', {}, 'Only live signal glows. Port LEDs: green = link up · flickering green = traffic · steady amber = spanning tree blocking · blinking amber = spanning tree still starting, or err-disabled · green and amber by turns = duplex mismatch or a loop · dark = no link.'),
+      h('li', {}, 'Only live signal glows. Port LEDs: green = link up · flickering green = traffic · steady amber = spanning tree blocking · blinking amber = spanning tree still starting, or err-disabled · alternating green and amber = duplex mismatch or a loop · dark = no link.'),
       h('li', {}, `Packets you send (ping, tracert, nslookup, curl) ${app.calm ? 'light up' : 'fly along'} the real path. ${app.calm ? 'A red mark shows' : 'Red sparks mark'} where a packet was dropped. The PACKET CAPTURE tab of a console lists every hop of the last one and where it ended.`),
-      h('li', {}, 'Seven city districts stand outside the window. Each one lights up only when the services it depends on work, and wavers when they are degraded. The skyline strip at the top right shows the same seven.'),
+      h('li', {}, 'You can see seven city districts from the window. Each one lights up only when the services it depends on work, and wavers when they are degraded. The skyline strip at the top right shows the same seven.'),
       h('li', {}, 'The room runs on the network too: its ceiling lights need the link between EDGE-RTR and ACCESS-SW. In the dark, follow the lamps that are still on.')),
     h('h4', {}, 'How an incident is won'),
     h('ul', { class: 'clean' },
@@ -265,7 +265,7 @@ export function guide(app) {
         ['Which port is a MAC on? Is there a loop?', 'show mac address-table · show spanning-tree · show logging'],
         ['Is something filtering?', 'show access-lists (watch the match counters)']].map(([q, a]) => h('tr', {}, h('td', {}, q), h('td', { class: 'mono' }, a))))),
     h('h4', {}, 'Trainer notes'),
-    h('p', {}, 'Violet TRAINER notes explain what an output means. Real devices never print them. They are on in the campaign and off in Night Shift challenges; you can turn them off in Settings.'),
+    h('p', {}, 'Violet TRAINER notes explain what the output means. Real devices never print them. They are on in the campaign and off in Night Shift challenges; you can turn them off in Settings.'),
   ], h('button', { class: 'btn primary', onclick: close }, 'Back to work'));
   const ov = overlay(card, { onClose: close });
 }
@@ -284,7 +284,7 @@ export function settingsCard(app) {
     h('div', { class: 'bd' },
       h('div', { class: 'form' },
         row('Picture quality', seg('quality', [[null, 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], true)),
-        row('Motion', seg('motion', [[null, 'As the system'], ['full', 'Full'], ['reduced', 'Reduced']], true)),
+        row('Motion', seg('motion', [[null, 'Same as system'], ['full', 'Full'], ['reduced', 'Reduced']], true)),
         row('Mouse sensitivity', range('sensitivity', 0.3, 2.5, 0.05)),
         row('Invert look Y', seg('invertY', [[false, 'Off'], [true, 'On']])),
         row(`Step-by-step coach (incidents ${COACHED})`, seg('coach', [[true, 'On'], [false, 'Off']])),
@@ -352,7 +352,7 @@ export function phoneDialog(app) {
   };
   const card = h('div', { class: 'card glass', style: { width: 'min(520px,96vw)' } },
     h('div', { class: 'hd' }, h('div', { class: 'eyebrow' }, 'Ward B dispatch line'), h('h2', {}, 'SIP desk phone')),
-    h('div', { class: 'bd' }, out, h('p', { class: 'muted small' }, 'Call quality is estimated with a simplified ITU-T E-model from the simulated path loss, jitter and delay. MOS 4.0+ is good; below 3.6 most people complain.')),
+    h('div', { class: 'bd' }, out, h('p', { class: 'muted small' }, 'Call quality is estimated with a simplified ITU-T E-model from the simulated path loss, jitter and delay. MOS 4.0+ is good; below 3.6 many people complain.')),
     h('div', { class: 'ft' }, h('button', { class: 'btn', onclick: close }, 'Hang up'), h('button', { class: 'btn primary', disabled: !powered, onclick: call }, 'Test call')));
   const ov = overlay(card, { onClose: close, cls: 'station' });
 }

@@ -12,7 +12,7 @@ const SERVICES = [
   { n: 'City archive', copy: ['night'], site: ['cold'] }, { n: 'Water readings', copy: ['hours', 'minutes'], site: ['cold', 'warm'] }, { n: 'Building permits', copy: ['hours', 'minutes'], site: ['cold', 'warm'] }, { n: 'Museum shop', copy: ['night', 'hours'], site: ['warm'] },
 ];
 const BOTH = ['Both servers must do useful work every day. Nobody here pays for a machine that stands idle.', 'At noon one server alone is too slow, so two have to share the work. If one fails, slow is still better than nothing.', 'We want the users spread over two servers. If one of them fails, the other goes on alone.'];
-const ONE = ['The program must never run twice at the same time. If its server fails, the other one has to start it by itself.', 'The license allows one running copy. A second server may step in only when the first is gone.', 'The maker supports one working server at a time. The other one has to wait and to watch.'];
+const ONE = ['The program must never run twice at the same time. If its server fails, the other one has to start it by itself.', 'The license allows one running copy. A second server may step in only when the first is gone.', 'The vendor supports only one working server at a time. The other one has to wait and watch.'];
 const PAST = [[990, 10, 2], [990, 10, 5], [1990, 10, 5], [1950, 50, 5], [485, 15, 5], [2970, 30, 3], [796, 4, 2], [2976, 24, 6], [588, 12, 3], [768, 32, 4], [2490, 10, 5], [1470, 30, 6], [1592, 8, 4]]; // worked, repaired, failures
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const stamp = m => `${DAYS[Math.floor(m / DAY) % 7]} ${String(Math.floor((m % DAY) / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -38,7 +38,7 @@ export default [
         const live = s.copy === 'live', nights = k => Math.floor(now / DAY) * DAY - 2 * HOUR - k * DAY; // copies at 22:00
         // a nightly copy that is missing means a failed run; the others may run on time and still be too far apart
         const back = i === late ? s.rpo / DAY : rng.int(0, 1), some = i === late ? rng.int(13, 26) : rng.int(3, 8);
-        if (live) [s.last, s.note] = i === late ? [now - 5 * rng.int(5, 40), 'line down'] : [now, 'in step'];
+        if (live) [s.last, s.note] = i === late ? [now - 5 * rng.int(5, 40), 'link down'] : [now, 'in sync'];
         else if (s.copy === 'night') [s.last, s.note] = [nights(back), back ? `${back === 1 ? 'last run' : `last ${back} runs`} failed` : 'ok'];
         else [s.last, s.note] = [now - 5 * Math.max(1, Math.round((s.rpo * some) / 50)), rng.pick(['ok', 'last run failed'])];
       });
@@ -47,10 +47,10 @@ export default [
       const past = rng.pick(PAST), total = list.reduce((a, s) => a + offer.copy[s.copy].cost + offer.site[s.site].cost, 0);
       return { offer, list, now, late, spare: 5 * rng.int(1, 5), total, past, pastOf: rng.pick(list).n, pairs: [{ n: pa.n, k: kinds[0], t: rng.pick(kinds[0] === 'aa' ? BOTH : ONE) }, { n: pb.n, k: kinds[1], t: rng.pick(kinds[1] === 'aa' ? BOTH : ONE) }] };
     },
-    brief: () => ['The council of Halden wants a disaster recovery plan for four services. The departments have said how much downtime and data loss they can bear, and a service provider has sent its prices.', 'Choose for every service **the cheapest backups and the cheapest site that keep its targets**. Then check the budget, decide how two pairs of servers share their work, and read this morning\'s report about the backups.'],
+    brief: () => ['The council of Halden wants a disaster recovery plan for four services. The departments have said how much downtime and data loss they can tolerate, and a service provider has sent its prices.', 'For each service, choose **the cheapest backups and the cheapest site that meet its targets**. Then check the budget, decide how two pairs of servers share their work, and read this morning\'s report about the backups.'],
     shows: d => [
-      { title: 'What the departments can bear', body: [{ table: { cols: ['Service', 'May lose', 'Must work again within'], rows: d.list.map(s => [s.n, s.lose === 'nothing' ? 'nothing' : `${s.lose} of work`, s.wait]) } }] },
-      { title: 'Offer of the provider, for one service and month', body: [
+      { title: 'What the departments can tolerate', body: [{ table: { cols: ['Service', 'May lose', 'Must work again within'], rows: d.list.map(s => [s.n, s.lose === 'nothing' ? 'nothing' : `${s.lose} of work`, s.wait]) } }] },
+      { title: 'The provider\'s offer, per service and month', body: [
         { table: { cols: ['Backups', 'Price'], rows: ORDER.copy.map(k => [d.offer.copy[k].n, String(d.offer.copy[k].cost)]) } },
         { table: { cols: ['Recovery site', 'Works after', 'Price'], rows: ORDER.site.map(k => [d.offer.site[k].n, d.offer.site[k].say, String(d.offer.site[k].cost)]) } }] },
       { title: 'Two departments get a second server', body: [{ ul: d.pairs.map(p => `**${p.n}**: "${p.t}"`) }] },
@@ -59,9 +59,9 @@ export default [
     ],
     form: d => [
       { grid: { cols: ['Service', 'Backups', 'Site'], rows: d.list.map((s, i) => [s.n, { key: `copy-${i}`, pick: ORDER.copy.map(k => d.offer.copy[k].n) }, { key: `site-${i}`, pick: ORDER.site.map(k => d.offer.site[k].n) }]) } },
-      { key: 'left', label: `The council gives ${d.total + d.spare} a month for all four services. How much does your plan leave over?`, type: 'number', hint: 'per month' },
+      { key: 'left', label: `The council has budgeted ${d.total + d.spare} a month for all four services. How much of that does your plan leave unspent?`, type: 'number', hint: 'per month' },
       ...d.pairs.map((p, i) => ({ key: `pair-${i}`, label: `Two servers for the ${low(p.n)}: how do they share the work?`, pick: ['Active-active', 'Active-passive'] })),
-      { key: 'late', label: 'If all four services failed at the time of the report, which one would lose more than it may?', pick: d.list.map(s => s.n) },
+      { key: 'late', label: 'If all four services failed at the time of the report, which one would lose more work than its limit allows?', pick: d.list.map(s => s.n) },
       { key: 'avail', label: `What was the availability of the old server (${low(d.pastOf)})?`, type: 'number', hint: 'percent' },
     ],
     key: d => ({
@@ -82,7 +82,7 @@ export default [
         })),
         left: `${d.list.map(s => `${c[s.copy].cost} + ${t[s.site].cost}`).join(', ')}: together ${d.total}. ${d.total + d.spare} minus ${d.total} leaves ${d.spare}. A more expensive choice than necessary does not fit.`,
         ...Object.fromEntries(d.pairs.map((p, i) => [`pair-${i}`, p.k === 'aa' ? 'Both work at the same time, and each can go on alone. That is active-active.' : 'Only one may work. The other watches it and takes over. That is active-passive.'])),
-        late: `The newest good backup of the ${low(L.n)} is ${say(d.now - L.last)} old, and ${L.lose === 'nothing' ? 'nothing' : `no more than ${L.lose}`} may be lost. A failed run alone breaks nothing as long as the backup before it is young enough.`,
+        late: `The newest good backup of the ${low(L.n)} is ${say(d.now - L.last)} old, and ${L.lose === 'nothing' ? 'nothing' : `no more than ${L.lose}`} may be lost. A failed run alone is no problem as long as the backup before it is recent enough.`,
         avail: `It worked ${up} of ${up + rep} hours. Or by way of the averages: MTBF ${up / n} hours, MTTR ${rep / n} hours, and ${up / n} / (${up / n} + ${rep / n}).`,
       };
     },

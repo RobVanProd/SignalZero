@@ -48,7 +48,7 @@ const B = {
     id: 'walk', basic: true, title: 'Walk',
     how: { desktop: 'Hold W to walk forward; A, S and D strafe and back up.', touch: 'Push the stick in the bottom-left corner to walk.' },
     done: c => c.app.walkTravel > 1.5,
-    learned: 'You can walk anywhere in the operations center. The racks stand along the left-hand wall, the dispatch desk in front of the window. The lobby is the corner room on the right-hand side, level with where you started.',
+    learned: 'You can walk anywhere in the operations center. The racks are along the left wall, and the dispatch desk is in front of the window. The lobby is the corner room to the right of where you started.',
   },
   map: {
     id: 'map', basic: true, title: 'Open the network map',
@@ -140,7 +140,7 @@ export const COACH = {
       id: 'journal', title: 'Read why it stopped', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'journalctl -u isc-dhcp-server' },
       how: 'Type journalctl -u isc-dhcp-server to read the service\'s log.',
       done: c => c.ev(e => e.type === 'journal' && e.host === 'CORE-SRV' && /dhcp/.test(e.unit || '')),
-      learned: 'Read from the top: the first error counts. "dhcpd.conf line 14: semicolon expected." Line 14 is only a "}". A parser reports where it noticed the problem, so the ";" is missing at the end of line 13. The errors after it are usually fallout: without that ";" the parser lost its place.',
+      learned: 'Read from the top: the first error is the one that counts. "dhcpd.conf line 14: semicolon expected." Line 14 is only a "}". A parser reports where it noticed the problem, so the ";" is missing at the end of line 13. The errors after it are usually fallout: without that ";" the parser lost its place.',
     },
     {
       id: 'edit', must: true, title: 'Fix the config file', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'nano /etc/dhcp/dhcpd.conf' },
@@ -158,7 +158,7 @@ export const COACH = {
       id: 'start', must: true, title: 'Start the DHCP service', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'systemctl start isc-dhcp-server' },
       how: 'Type systemctl start isc-dhcp-server. It prints nothing, whether the service stays up or not, so look: systemctl status isc-dhcp-server.',
       done: c => c.ev(e => e.type === 'systemctl' && e.host === 'CORE-SRV' && /dhcp/.test(e.unit || '') && e.active),
-      learned: 'Running. The server answers requests now, but the PC gave up earlier and will only retry every few minutes. Ask it now.',
+      learned: 'Running. The server answers requests now, but the PC gave up earlier and will only retry every few minutes. Make it ask now.',
     },
     {
       id: 'renew', title: 'Get the PC a real address', where: 'DISPATCH-01', cmd: { dev: 'DISPATCH-01', text: 'ipconfig /renew' },
@@ -197,13 +197,13 @@ export const COACH = {
         const a = z.ok ? z.records.filter(r => r.type === 'A' && r.name === 'clinic.ops.example') : [];
         return a.length > 0 && a.every(r => r.addr === parseIp(net(c.eng.s.params, 'clinic', 20)));
       },
-      learned: 'The file is right now, but the DNS server still serves the old copy it loaded at startup.',
+      learned: 'The file is correct now, but the DNS server still serves the old copy it loaded at startup.',
     },
     {
       id: 'check', title: 'Check the zone file', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'named-checkzone ops.example /etc/bind/db.ops.example' },
       how: 'Type named-checkzone ops.example /etc/bind/db.ops.example.',
       done: c => c.ev(e => e.type === 'configtest' && e.host === 'CORE-SRV' && e.what === 'zone' && e.ok),
-      learned: '"OK" and the new serial. Like dhcpd -t, test before you load.',
+      learned: '"OK" and the new serial. As with dhcpd -t: test before you load.',
     },
     {
       id: 'reload', must: true, title: 'Load the corrected zone', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'rndc reload' },
@@ -387,7 +387,7 @@ COACH.M12 = [
     id: 'full', title: 'Watch the adjacency come up', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip ospf neighbor' },
     how: 'Wait a few seconds, then type show ip ospf neighbor on BRANCH-RTR. Repeat until the State column reads FULL.',
     done: c => c.goal(0),
-    learned: c => `FULL: both routers now hold the same link-state database. On Ethernet the state also names the neighbor's role: one router is elected DR and the other BDR (highest priority, then highest router ID; whoever has the job keeps it). The Dead Time column counts down from ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').dead} and resets with every hello. If ${deadCount(c.eng)} hellos in a row are lost it reaches zero and the neighbor is declared dead: that is how long a silent failure (a cut beyond the carrier's box, where the port stays up) takes to detect.`,
+    learned: c => `FULL: both routers now hold the same link-state database. On Ethernet the state also names the neighbor's role: one router is elected DR and the other BDR (highest priority, then highest router ID; the router that has the job keeps it). The Dead Time column counts down from ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').dead} and resets with every hello. If ${deadCount(c.eng)} hellos in a row are lost it reaches zero and the neighbor is declared dead: that is how long a silent failure (a cut beyond the carrier's box, where the port stays up) takes to detect.`,
   },
   {
     id: 'route', title: 'Ask the clinic router how it reaches the branch', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip route 10.43.10.50' },

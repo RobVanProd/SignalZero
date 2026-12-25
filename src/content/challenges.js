@@ -120,14 +120,14 @@ export const FAULTS = [
   },
   {
     id: 'wrong-access-vlan', title: 'Host port in the wrong VLAN', objectives: ['2.2', '5.3', '1.7'],
-    inject(eng) { cli(eng)('DIST-SW-B', 'enable', 'configure terminal', 'interface g0/2', `switchport access vlan ${vl(eng, 'guest')}`, 'end'); reboot(eng, 'NURSE-STATION'); return { change: 'DIST-SW-B: port moves for the ward refit' }; },
+    inject(eng) { cli(eng)('DIST-SW-B', 'enable', 'configure terminal', 'interface g0/2', `switchport access vlan ${vl(eng, 'guest')}`, 'end'); reboot(eng, 'NURSE-STATION'); return { change: 'DIST-SW-B: port moves for the ward remodel' }; },
     // No link change on a VLAN move: the PC keeps its guest-subnet lease, and a plain renew (unicast through a gateway it
     // can no longer reach) times out. Release and renew (or bounce the port) makes it start over.
     fix(eng) { cli(eng)('DIST-SW-B', 'enable', 'configure terminal', 'interface g0/2', `switchport access vlan ${vl(eng, 'clinic')}`, 'end'); cli(eng)('NURSE-STATION', 'ipconfig /release', 'ipconfig /renew'); },
   },
   {
     id: 'trunk-pruned', title: 'VLAN removed from the riser trunks', objectives: ['2.2', '5.3'],
-    inject(eng) { cli(eng)('DIST-SW-B', 'enable', 'configure terminal', 'interface range g0/23 - 24', `switchport trunk allowed vlan remove ${vl(eng, 'clinic')}`, 'end'); return { change: 'DIST-SW-B: trunk clean-up' }; },
+    inject(eng) { cli(eng)('DIST-SW-B', 'enable', 'configure terminal', 'interface range g0/23 - 24', `switchport trunk allowed vlan remove ${vl(eng, 'clinic')}`, 'end'); return { change: 'DIST-SW-B: trunk cleanup' }; },
     fix(eng) { cli(eng)('DIST-SW-B', 'enable', 'configure terminal', 'interface range g0/23 - 24', `switchport trunk allowed vlan add ${vl(eng, 'clinic')}`, 'end'); eng.advance(3); },
   },
   {
@@ -148,7 +148,7 @@ export const FAULTS = [
       saveFile(eng, 'CORE-SRV', f, c.replace(`option routers ${net(P(eng), 'staff', 1)};`, `option routers ${net(P(eng), 'staff', 254)};`));
       cli(eng)('CORE-SRV', 'systemctl restart isc-dhcp-server');
       reboot(eng, 'STAFF-LAPTOP');
-      return { change: 'CORE-SRV: dhcpd.conf tidy-up' };
+      return { change: 'CORE-SRV: dhcpd.conf cleanup' };
     },
     fix(eng) {
       const f = '/etc/dhcp/dhcpd.conf';
@@ -166,7 +166,7 @@ export const FAULTS = [
   },
   {
     id: 'named-stopped', title: 'DNS service down', objectives: ['3.4', '5.3'],
-    hint: 'Separate the name from the path: does the same test work with the address instead of the name? If it does, look at the service that answers names.',
+    hint: 'Separate the name from the path: does the same test work with the address instead of the name? If it does, look at the service that resolves names.',
     inject(eng) { eng.s.devices['CORE-SRV'].services.named.active = false; eng.journal(eng.s.devices['CORE-SRV'], 'systemd', 'named.service: Main process exited, code=killed, status=9/KILL'); eng.mutated('named killed (OOM)', 'incident'); for (const h of ['DISPATCH-01', 'NURSE-STATION', 'STAFF-LAPTOP', 'GUEST-KIOSK']) eng.s.devices[h].dnsCache = {}; return { change: 'none recorded' }; },
     fix(eng) { cli(eng)('CORE-SRV', 'systemctl start named'); },
   },
@@ -248,7 +248,7 @@ export const FAULTS = [
   },
   {
     id: 'ipv6-acl-nd', title: 'IPv6 edge ACL blocks Neighbor Discovery', objectives: ['4.3', '1.8', '5.3'],
-    hint: 'Read the counters of the IPv6 access lists (show ipv6 access-list) while repeating the failing test. An IPv6 link does not work without ICMPv6: which kinds must still get through?',
+    hint: 'Read the counters of the IPv6 access lists (show ipv6 access-list) while repeating the failing test. An IPv6 link does not work without ICMPv6: which types must still get through?',
     // An explicit "deny ipv6 any any" comes before IOS's implicit nd-na / nd-ns permits.
     inject(eng) {
       cli(eng)('EDGE-RTR', 'enable', 'configure terminal', 'ipv6 access-list WAN6-IN', 'permit tcp any any established', 'permit icmp any any echo-reply', 'permit icmp any any unreachable', 'permit icmp any any time-exceeded', 'deny ipv6 any any log', 'exit', 'interface g0/0', 'ipv6 traffic-filter WAN6-IN in', 'end');
@@ -264,7 +264,7 @@ export const FAULTS = [
     inject(eng) {
       cli(eng)('BRANCH-RTR', 'enable', 'configure terminal', 'router ospf 1', `no network ${BRANCH.wanNet} 0.0.0.3 area 0`, `network ${BRANCH.wanNet} 0.0.0.3 area 1`, 'end');
       eng.advance(12);
-      return { change: 'BRANCH-RTR: OSPF area clean-up (contractor ticket CHG-3412: "branch is area 1")' };
+      return { change: 'BRANCH-RTR: OSPF area cleanup (contractor ticket CHG-3412: "branch is area 1")' };
     },
     fix(eng) {
       cli(eng)('BRANCH-RTR', 'enable', 'configure terminal', 'router ospf 1', `no network ${BRANCH.wanNet} 0.0.0.3 area 1`, `network ${BRANCH.wanNet} 0.0.0.3 area 0`, 'end');
@@ -300,7 +300,7 @@ export const FAULTS = [
     inject(eng) {
       cli(eng)('EDGE-RTR', 'enable', 'configure terminal', 'router ospf 1', `no network ${net(P(eng), 'clinic', 0)} 0.0.0.255 area 0`, 'end');
       eng.advance(12);
-      return { change: 'EDGE-RTR: OSPF network statements tidied (CHG-3420)' };
+      return { change: 'EDGE-RTR: OSPF network statements cleaned up (CHG-3420)' };
     },
     fix(eng) {
       cli(eng)('EDGE-RTR', 'enable', 'configure terminal', 'router ospf 1', `network ${net(P(eng), 'clinic', 0)} 0.0.0.255 area 0`, 'end');

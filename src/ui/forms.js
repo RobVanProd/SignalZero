@@ -24,7 +24,7 @@ export const FORMS = {
   drill: ['HMN-22', 'Practice sheet'],
   practical: ['HMN-23', 'Practical examination'],
   words: ['HMN-24', 'Word list'],
-  paper: ['HMN-25', 'Examination paper'],
+  paper: ['HMN-25', 'Mock exam'],
   result: ['HMN-26', 'Examination report'],
 };
 export const formName = key => `Form ${FORMS[key][0]} · ${FORMS[key][1]}`;

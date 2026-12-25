@@ -50,17 +50,17 @@ const subnetPlan = {
   id: 'subnet-plan', title: 'One block, four departments', on: ['subnet', 'vlsm', 'cidr'], minutes: 10, exam: true,
   make: requests,
   brief: d => [
-    `${d.who} gets a network of its own: one block, **${fmtIp(d.base)}/${d.len}**, for four departments.`,
-    'Give each department the **smallest** network with room for its devices, for what comes next year, and for a gateway. Begin at the start of the block with the department that needs the most addresses. Then take the next one, and leave no gaps.',
+    `${d.who} gets an address space of its own: one block, **${fmtIp(d.base)}/${d.len}**, for four departments.`,
+    'Give each department the **smallest** subnet that accommodates its devices, the growth planned for next year, and a gateway. Begin at the start of the block with the department that needs the most addresses. Continue in order of size, and leave no gaps.',
   ],
-  shows: d => ({ title: 'What the departments asked for', body: [{ table: { cols: ['Department', 'Devices today', 'More next year'], rows: d.rows.map(r => [r.name, num(r.now), r.more ? num(r.more) : 'none']), note: 'Devices only. The gateways are not in these numbers.' } }] }),
+  shows: d => ({ title: 'What the departments asked for', body: [{ table: { cols: ['Department', 'Devices today', 'More next year'], rows: d.rows.map(r => [r.name, num(r.now), r.more ? num(r.more) : 'none']), note: 'Devices only. The gateways are not included in these numbers.' } }] }),
   live: (d, answers) => ({
     fig: 'ipv4-plan', cap: 'The drawing follows what you type. It does not check it.',
     args: { base: fmtIp(d.base), len: d.len, parts: d.rows.flatMap((r, i) => { const t = typed(answers[`net-${i}`]); return t ? [{ mark: 'ABCD'[i], name: r.name, ...t }] : []; }) },
   }),
   form: d => [
-    { grid: { cols: ['Department', 'Network and prefix', 'Gateway (first address)', 'Broadcast address'], rows: d.rows.map((r, i) => [`${r.name} (${'ABCD'[i]})`, { key: `net-${i}`, hint: 'address/prefix' }, { key: `first-${i}`, hint: 'address' }, { key: `bc-${i}`, hint: 'address' }]) } },
-    { key: 'free', label: 'How many addresses of the block are left after the last network?', type: 'number', hint: 'number' },
+    { grid: { cols: ['Department', 'Network and prefix', 'Gateway (first usable)', 'Broadcast address'], rows: d.rows.map((r, i) => [`${r.name} (${'ABCD'[i]})`, { key: `net-${i}`, hint: 'address/prefix' }, { key: `first-${i}`, hint: 'address' }, { key: `bc-${i}`, hint: 'address' }]) } },
+    { key: 'free', label: 'How many addresses in the block remain after the last subnet?', type: 'number', hint: 'number' },
   ],
   key: d => ({
     ...Object.fromEntries(d.rows.flatMap((r, i) => [[`net-${i}`, [`${fmtIp(r.net)}/${r.len}`, `${fmtIp(r.net)} ${fmtMask(r.len)}`, `${fmtIp(r.net)}/${fmtMask(r.len)}`]], [`first-${i}`, fmtIp(r.first)], [`bc-${i}`, fmtIp(r.bc)]])),
@@ -68,11 +68,11 @@ const subnetPlan = {
   }),
   why: d => ({
     ...Object.fromEntries(d.rows.flatMap((r, i) => [
-      [`net-${i}`, `${num(r.now)} devices${r.more ? `, ${num(r.more)} more next year` : ''} and the gateway are ${num(r.need)}. ${r.len === 30 ? 'A /30 has room for exactly two.' : `/${r.len + 1} has room for ${num(room(r.len + 1))}, /${r.len} for ${num(room(r.len))}.`} ${NTH[r.rank]}`],
+      [`net-${i}`, `${num(r.now)} ${r.now === 1 ? 'device' : 'devices'}${r.more ? `, ${num(r.more)} more next year` : ''} and the gateway need ${num(r.need)} addresses. ${r.len === 30 ? 'A /30 has room for exactly two.' : `/${r.len + 1} has room for ${num(room(r.len + 1))}, /${r.len} for ${num(room(r.len))}.`} ${NTH[r.rank]}`],
       [`first-${i}`, `The first address after the network address ${fmtIp(r.net)}.`],
       [`bc-${i}`, `A /${r.len} has ${num(all(r.len))} addresses. The next network would start at ${fmtIp(r.bc + 1)}, and the address before it is the broadcast address.`],
     ])),
-    free: `The block has ${num(all(d.len))} addresses. The four networks take ${[...d.rows].sort((a, b) => a.rank - b.rank).map(r => num(all(r.len))).join(' + ')} = ${num(all(d.len) - d.free)}.`,
+    free: `The block has ${num(all(d.len))} addresses. The four subnets take ${[...d.rows].sort((a, b) => a.rank - b.rank).map(r => num(all(r.len))).join(' + ')} = ${num(all(d.len) - d.free)}.`,
   }),
 };
 
@@ -84,8 +84,8 @@ const SITES = [
   { at: 'the workshop of the tram depot', rtr: 'DEPOT-RTR', name: 'WORKSHOP', hosts: ['SHOP-PC1', 'SHOP-PC2', 'LIFT-PANEL', 'TOOL-CABINET', 'DIAG-LAPTOP', 'WASH-CONTROL', 'SHOP-PRINTER', 'SHOP-CAM'] },
 ];
 const SAY = {
-  ok: 'nothing, it is right', broadcast: 'it has the broadcast address', network: 'it has the network address', twice: 'another device has the same address', other: 'its address is from another private network',
-  public: 'its address is public', prefix: 'its prefix or mask is wrong', gateway: 'its gateway is not the router',
+  ok: 'nothing, it is correct', broadcast: 'it has the broadcast address', network: 'it has the network address', twice: 'it has a duplicate address', other: 'its address is from another private network',
+  public: 'its address is public', prefix: 'its prefix or mask is incorrect', gateway: 'its default gateway is incorrect',
 };
 const WRONG = ['gateway', 'prefix', 'twice'], MISPLACED = ['broadcast', 'network', 'other', 'public'];
 
@@ -138,39 +138,39 @@ const span = d => `${fmtIp(d.base)} to ${fmtIp(d.bc)}`;
 /** With the wrong prefix one end of the network can still be right. The question is about the other one. */
 const ends = (d, h) => broadcastOf(h.ip, h.len) !== d.bc;
 const ABOUT = {
-  gateway: { ask: d => ({ label: 'One device reaches all the others that are set up right, but nothing outside this network. Which one?', pick: d.rows.map(h => h.name) }), key: h => h.name,
-    why: h => `${h.name}. Its address and its prefix fit, so it finds its neighbors without help. Everything else it sends to ${fmtIp(h.gw)}, and there is no router.` },
-  prefix: { ask: (d, h) => ({ label: `The device with the wrong prefix has a wrong idea of its network. At which address does this network ${ends(d, h) ? 'end' : 'start'}, in its view?`, hint: 'address' }), key: (h, d) => fmtIp((ends(d, h) ? broadcastOf : networkOf)(h.ip, h.len)),
-    why: (h, d) => `With /${h.len}, ${h.name} believes that its network goes from ${fmtIp(networkOf(h.ip, h.len))} to ${fmtIp(broadcastOf(h.ip, h.len))}. ${h.len < d.len ? 'So it takes devices of a neighboring network for its own neighbors.' : 'So it takes some of its real neighbors for far away.'}` },
-  twice: { ask: () => ({ label: 'Two devices take turns: when one of them works, the other one does not. Which address do they both have?', hint: 'address' }), key: h => fmtIp(h.ip), why: (h, d) => WHY.twice(h, d) },
+  gateway: { ask: d => ({ label: 'One device can communicate with all the correctly configured ones, but with nothing outside this network. Which one?', pick: d.rows.map(h => h.name) }), key: h => h.name,
+    why: h => `${h.name}. Its address and its prefix are correct, so it reaches its neighbors directly. It sends everything else to ${fmtIp(h.gw)}, and there is no router at that address.` },
+  prefix: { ask: (d, h) => ({ label: `The device with the incorrect prefix calculates the wrong network. At which address does the network ${ends(d, h) ? 'end' : 'start'}, from its point of view?`, hint: 'address' }), key: (h, d) => fmtIp((ends(d, h) ? broadcastOf : networkOf)(h.ip, h.len)),
+    why: (h, d) => `With /${h.len}, ${h.name} believes that its network goes from ${fmtIp(networkOf(h.ip, h.len))} to ${fmtIp(broadcastOf(h.ip, h.len))}. ${h.len < d.len ? 'So it treats devices in a neighboring network as its own neighbors.' : 'So it treats some of its real neighbors as if they were in another network.'}` },
+  twice: { ask: () => ({ label: 'Two devices have intermittent connectivity: when one of them works, the other one does not. Which address do they both have?', hint: 'address' }), key: h => fmtIp(h.ip), why: (h, d) => WHY.twice(h, d) },
 };
 const WHY = {
-  ok: (h, d) => `${fmtIp(h.ip)} lies between ${fmtIp(d.base + 1)} and ${fmtIp(d.bc - 1)}, nobody else has it, and prefix and gateway match the router.${h.ip === d.bc - 1 ? ' It is the last address before the broadcast address, which is allowed.' : d.len < 24 && [0, 255].includes(h.ip & 255) ? ` A ${h.ip & 255} at the end means nothing here: the address lies in the middle of the network.` : ''}`,
-  broadcast: (h, d) => `The network goes from ${span(d)}. Its last address reaches everyone and cannot belong to one device.`,
-  network: (h, d) => `The network goes from ${span(d)}. Its first address is the name of the network and cannot belong to a device.`,
-  twice: (h, d) => `${d.rows.filter(x => x.kind === 'twice').map(x => x.name).join(' and ')} both have ${fmtIp(h.ip)}. Answers reach one of them now and the other one a moment later.`,
-  other: (h, d) => `${fmtIp(h.ip)} is a private address, but this network goes from ${span(d)}. The device does not even reach the router.`,
+  ok: (h, d) => `${fmtIp(h.ip)} is between ${fmtIp(d.base + 1)} and ${fmtIp(d.bc - 1)}, no other device has it, and the prefix and gateway match the router.${h.ip === d.bc - 1 ? ' It is the last usable address, right before the broadcast address.' : d.len < 24 && [0, 255].includes(h.ip & 255) ? ` A ${h.ip & 255} at the end means nothing here: the address is in the middle of the network.` : ''}`,
+  broadcast: (h, d) => `The network goes from ${span(d)}. Its last address reaches every host in it and cannot be assigned to a device.`,
+  network: (h, d) => `The network goes from ${span(d)}. Its first address names the network and cannot be assigned to a device.`,
+  twice: (h, d) => `${d.rows.filter(x => x.kind === 'twice').map(x => x.name).join(' and ')} both have ${fmtIp(h.ip)}. Replies reach one of them now and the other one a moment later.`,
+  other: (h, d) => `${fmtIp(h.ip)} is a private address, but this network goes from ${span(d)}. The device cannot even reach the router.`,
   public: (h, d) => `${fmtIp(h.ip)} is not in 10.x, 172.16 to 172.31 or 192.168.x. It does not belong in this network, ${fmtIp(d.base)}/${d.len}.`,
-  prefix: (h, d) => `It has /${h.len}${h.asMask ? ` (${fmtMask(h.len)})` : ''}, the router has ${fmtMask(d.len)}, which is /${d.len}. Every device in a network must have the same prefix.`,
-  gateway: (h, d) => `It sends everything for other networks to ${fmtIp(h.gw)}. The router has ${fmtIp(d.gw)}.`,
+  prefix: (h, d) => `It has /${h.len}${h.asMask ? ` (${fmtMask(h.len)})` : ''}, but the router has ${fmtMask(d.len)}, which is /${d.len}. Every device in a network must have the same prefix.`,
+  gateway: (h, d) => `It sends all packets for other networks to ${fmtIp(h.gw)}. The router has ${fmtIp(d.gw)}.`,
 };
 
 const oddHost = {
   id: 'odd-host', title: 'Which of them does not belong?', on: ['subnet', 'pubpriv', 'rfc1918', 'cidr'], minutes: 8, exam: true,
   make: devices,
   brief: d => [
-    `Seven devices at ${d.site.at} were set up by hand, and some of them make trouble. The router ${d.site.rtr} is configured correctly. It is the only router there, and the list shows every device in this network.`,
-    'Find the network the router belongs to. Then judge each device: is it right, or what is wrong with it? No device has more than one mistake.',
+    `Seven devices at ${d.site.at} were configured by hand, and some of them are causing problems. The router ${d.site.rtr} is configured correctly. It is the only router there, and the list shows every device in this network.`,
+    'Determine which network the router is in. Then check each device: is it configured correctly, and if not, what is wrong? No device has more than one mistake.',
   ],
   shows: d => [
-    { title: `${d.site.rtr}, the side of this network`, body: [{ term: `interface GigabitEthernet0/1.${d.vlan}\n description ${d.site.name}\n encapsulation dot1Q ${d.vlan}\n ip address ${fmtIp(d.gw)} ${fmtMask(d.len)}` }] },
-    { title: 'Settings of the devices, collected this morning', body: [{ table: { cols: ['Device', 'Address', 'Prefix or mask', 'Gateway'], mono: [1, 2, 3], rows: d.rows.map(h => [h.name, fmtIp(h.ip), h.asMask ? fmtMask(h.len) : `/${h.len}`, fmtIp(h.gw)]) } }] },
+    { title: `${d.site.rtr}, the interface in this network`, body: [{ term: `interface GigabitEthernet0/1.${d.vlan}\n description ${d.site.name}\n encapsulation dot1Q ${d.vlan}\n ip address ${fmtIp(d.gw)} ${fmtMask(d.len)}` }] },
+    { title: 'Device settings, collected this morning', body: [{ table: { cols: ['Device', 'Address', 'Prefix or mask', 'Gateway'], mono: [1, 2, 3], rows: d.rows.map(h => [h.name, fmtIp(h.ip), h.asMask ? fmtMask(h.len) : `/${h.len}`, fmtIp(h.gw)]) } }] },
   ],
   form: d => [
     { key: 'net', label: 'Network address of this network', hint: 'address' },
     { key: 'bc', label: 'Its broadcast address', hint: 'address' },
     { grid: { cols: ['Device', 'What is wrong with it?'], rows: d.rows.map((h, i) => [h.name, { key: `h-${i}`, pick: Object.values(SAY) }]) } },
-    { key: 'free', label: 'A device needs a new address. Which is the lowest one in this network that nobody has?', hint: 'address' },
+    { key: 'free', label: 'A device needs a new address. What is the lowest usable host address in this network that is still free?', hint: 'address' },
     { key: 'about', ...ABOUT[d.about].ask(d, d.rows.find(h => h.kind === d.about)) },
   ],
   key: d => ({
@@ -178,10 +178,10 @@ const oddHost = {
     about: ABOUT[d.about].key(d.rows.find(h => h.kind === d.about), d),
   }),
   why: d => ({
-    net: `The mask ${fmtMask(d.len)} is /${d.len}: a block of ${num(all(d.len))} addresses. ${fmtIp(d.gw)} lies in the one that starts here.`,
+    net: `The mask ${fmtMask(d.len)} is /${d.len}: a block of ${num(all(d.len))} addresses. ${fmtIp(d.gw)} is in the one that starts here.`,
     bc: `The last of the ${num(all(d.len))} addresses. The next network starts at ${fmtIp(d.bc + 1)}.`,
     ...Object.fromEntries(d.rows.map((h, i) => [`h-${i}`, WHY[h.kind](h, d)])),
-    free: `Addresses for devices start at ${fmtIp(d.base + 1)}. ${d.free === d.base + 1 ? 'Nobody has the first one: this router sits at the other end.' : `${d.free === d.base + 2 ? 'This one is taken' : `All of them up to ${fmtIp(d.free - 1)} are taken`}${d.gw < d.free ? `, ${d.free === d.base + 2 ? '' : 'the first one '}by the router` : ''}.`}`,
+    free: `Usable addresses start at ${fmtIp(d.base + 1)}. ${d.free === d.base + 1 ? 'No device has the first one: this router is at the other end.' : `${d.free === d.base + 2 ? 'This one is taken' : `All of them up to ${fmtIp(d.free - 1)} are taken`}${d.gw < d.free ? `, ${d.free === d.base + 2 ? '' : 'the first one '}by the router` : ''}.`}`,
     about: ABOUT[d.about].why(d.rows.find(h => h.kind === d.about), d),
   }),
 };

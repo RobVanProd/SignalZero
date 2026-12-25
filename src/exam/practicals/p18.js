@@ -26,17 +26,17 @@ const print = c => [
 /** The parts of the configuration. to: the changed value; says: the change as the log words it; now: what one sees; rival: another change of the same line. */
 const PARTS = {
   vlans: { name: 'The list of VLANs', to: g => ({ vlans: [...g.vlans, g.extra].sort((a, b) => a[0] - b[0]) }), says: g => `new VLAN ${g.extra[0]} ${g.extra[1]}`, now: g => `VLAN ${g.extra[0]} ${g.extra[1]} was added`, rival: g => `new VLAN ${g.extra[0]} with the name RESERVE` },
-  trunk: { name: 'Gi0/1, to the router', to: g => ({ trunk: g.v }), says: g => `Gi0/1: allow VLAN ${g.v[2]} as well`, now: g => `VLAN ${g.v[2]} is allowed on the way to the router`, rival: g => `Gi0/1: allow VLAN ${g.v[0]} only` },
-  p5: { name: 'Gi0/5', to: g => ({ v5: g.v[1] }), says: g => `Gi0/5: from VLAN ${g.v[0]} to VLAN ${g.v[1]}`, now: g => `the port is in VLAN ${g.v[1]} and not in ${g.v[0]}`, rival: g => `Gi0/5: from VLAN ${g.v[0]} to VLAN ${g.v[2]}` },
-  p6: { name: 'Gi0/6', to: () => ({ guard: false }), says: () => 'Gi0/6: BPDU guard off', now: () => 'the line for BPDU guard is missing' },
-  p7: { name: 'Gi0/7', to: g => ({ v7: g.v[2] }), says: g => `Gi0/7: open for VLAN ${g.v[2]}`, now: g => `the port is open, in VLAN ${g.v[2]}`, rival: g => `Gi0/7: open for VLAN ${g.v[0]}` },
-  log: { name: 'The log server', to: g => ({ log: `${g.net}.19` }), says: g => `log server ${g.net}.19`, now: g => `it is ${g.net}.19 and not ${g.log}`, rival: g => `log server ${g.net}.29` },
+  trunk: { name: 'Gi0/1, to the router', to: g => ({ trunk: g.v }), says: g => `Gi0/1: allow VLAN ${g.v[2]} as well`, now: g => `VLAN ${g.v[2]} is allowed on the trunk to the router`, rival: g => `Gi0/1: allow VLAN ${g.v[0]} only` },
+  p5: { name: 'Gi0/5', to: g => ({ v5: g.v[1] }), says: g => `Gi0/5: from VLAN ${g.v[0]} to VLAN ${g.v[1]}`, now: g => `the port is in VLAN ${g.v[1]} instead of ${g.v[0]}`, rival: g => `Gi0/5: from VLAN ${g.v[0]} to VLAN ${g.v[2]}` },
+  p6: { name: 'Gi0/6', to: () => ({ guard: false }), says: () => 'Gi0/6: BPDU guard off', now: () => 'the BPDU guard line is missing' },
+  p7: { name: 'Gi0/7', to: g => ({ v7: g.v[2] }), says: g => `Gi0/7: enable in VLAN ${g.v[2]}`, now: g => `the port is enabled, in VLAN ${g.v[2]}`, rival: g => `Gi0/7: enable in VLAN ${g.v[0]}` },
+  log: { name: 'The syslog server', to: g => ({ log: `${g.net}.19` }), says: g => `syslog server ${g.net}.19`, now: g => `it is ${g.net}.19 and not ${g.log}`, rival: g => `syslog server ${g.net}.29` },
   vty: { name: 'Remote login', to: () => ({ input: 'telnet ssh' }), says: () => 'remote login: allow Telnet', now: () => 'Telnet is allowed as well as SSH' },
-  ntp: { name: 'The time server', to: g => ({ ntp: `${g.net}.12` }), says: g => `time server ${g.net}.12`, now: g => `it is ${g.net}.12 and not ${g.ntp}`, rival: g => `time server ${g.net}.15` },
+  ntp: { name: 'The NTP server', to: g => ({ ntp: `${g.net}.12` }), says: g => `NTP server ${g.net}.12`, now: g => `it is ${g.net}.12 and not ${g.ntp}`, rival: g => `NTP server ${g.net}.15` },
 };
 const KEYS = Object.keys(PARTS);
 const LASTING = ['vlans', 'trunk', 'p5', 'p7', 'log', 'ntp'], PASSING = ['p6', 'p7', 'vty', 'trunk'];
-const SAME = 'no difference', BACK = 'put the golden lines back';
+const SAME = 'no difference', BACK = 'restore the golden lines';
 
 function switchState(rng) {
   const site = rng.pick(SITES), v = site.vlans.map(x => x[0]);
@@ -57,7 +57,7 @@ function switchState(rng) {
   const day = { done: rng.int(6, 11), there: rng.int(6, 12), until: rng.int(13, 16), planned: rng.int(24, 29) };
   const log = rng.shuffle(KEYS.filter(k => !['same', 'silent'].includes(fate[k]))).map(k => {
     no += rng.int(1, 4);
-    const said = { approved: `approved, done Oct ${day.done + (no % 3)}`, elsewhere: `approved, done Oct ${day.there}`, expired: `approved until Oct ${day.until}, then undo`, planned: `approved, planned for Oct ${day.planned}`, rejected: 'rejected' }[fate[k]];
+    const said = { approved: `approved, done Oct ${day.done + (no % 3)}`, elsewhere: `approved, done Oct ${day.there}`, expired: `approved until Oct ${day.until}, then roll back`, planned: `approved, scheduled for Oct ${day.planned}`, rejected: 'rejected' }[fate[k]];
     return { k, no, said, sw: fate[k] === 'elsewhere' ? site.other : site.sw, text: PARTS[k].says(golden) };
   });
 
@@ -74,10 +74,10 @@ function switchState(rng) {
 const goldenWhy = (d, k) => {
   const f = d.fate[k], e = d.log.find(x => x.k === k), now = PARTS[k].now(d.golden), cap = now[0].toUpperCase() + now.slice(1);
   return {
-    same: 'Both files say the same here.', planned: `Both files say the same here. Change ${e?.no} is approved, but nobody has made it yet.`,
-    approved: `${cap}. Change ${e?.no} is approved and done, so it stays. The golden configuration has to learn it, or the next run removes it.`,
+    same: 'Both configurations are identical here.', planned: `Both configurations are identical here. Change ${e?.no} is approved, but nobody has made it yet.`,
+    approved: `${cap}. Change ${e?.no} is approved and done, so it stays. It has to go into the golden configuration, or the next run removes it.`,
     expired: `${cap}. Change ${e?.no} allowed that only until ${/until (Oct \d+)/.exec(e?.said || '')?.[1]}, and today is Oct 20.`,
-    rejected: `${cap}. Change ${e?.no} asked for that and was rejected.`, elsewhere: `${cap}. Change ${e?.no} is about ${d.site.other}, not about this switch.`,
+    rejected: `${cap}. Change ${e?.no} requested this and was rejected.`, elsewhere: `${cap}. Change ${e?.no} applies to ${d.site.other}, not to this switch.`,
     silent: `${cap}. Nothing in the change log explains it.`,
   }[f];
 };
@@ -86,48 +86,48 @@ const configDrift = {
   id: 'config-drift', title: 'What has drifted?', on: ['drift', 'iac', 'conflict'], minutes: 12, exam: true,
   make: switchState,
   brief: d => [
-    `The switches at ${d.site.at} are set up from files in a repository. Today, Oct 20, the nightly comparison reports that **${d.site.sw}** no longer matches its file, the golden configuration.`,
-    'Go through both configurations part by part. For each part decide with the change log: is there a difference, and if so, does it stay or does it go?',
+    `The switches at ${d.site.at} are configured from files in a repository. Today, Oct 20, the nightly compliance check reports that **${d.site.sw}** no longer matches its file, the golden configuration.`,
+    'Compare the two configurations part by part. Is there a difference? If so, use the change log to decide whether it stays or goes.',
   ],
   shows: d => [
     { title: `Golden configuration of ${d.site.sw}, from the repository`, body: [{ term: print(d.golden) }] },
-    { title: `Running configuration of ${d.site.sw}, from tonight`, body: [{ term: print(d.running) }] },
+    { title: `Running configuration of ${d.site.sw}, from last night`, body: [{ term: print(d.running) }] },
     { title: 'Change log', body: [{ table: { cols: ['No.', 'Switch', 'Change', 'Decision'], rows: d.log.map(e => [String(e.no), e.sw, e.text, e.said]) } }] },
     { title: 'Open branches of the golden configuration', body: [{ table: { cols: ['Branch', 'What it changes'], rows: d.branches.map(b => [b.name, b.text]) } }] },
   ],
   form: d => [
     { grid: { cols: ['Part', 'What do you do?'], rows: KEYS.map(k => [PARTS[k].name, { key: k, pick: [SAME, BACK, ...d.log.map(e => `keep it, change ${e.no}`)] }]) } },
-    { key: 'lost', label: 'Suppose the golden configuration is put on the switch right now, unchanged. Which changes would be lost that should stay?', many: d.log.map(e => `change ${e.no}`) },
-    { key: 'clash', label: 'You bring these changes into the golden configuration, in a branch of your own. With which open branch does that end in a conflict?', pick: [...d.branches.map(b => b.name), 'with none of them'] },
+    { key: 'lost', label: 'Suppose the golden configuration is pushed to the switch right now, unchanged. Which of the changes that should stay would be lost?', many: d.log.map(e => `change ${e.no}`) },
+    { key: 'clash', label: 'You add these changes to the golden configuration in a branch of your own. Which open branch causes a merge conflict?', pick: [...d.branches.map(b => b.name), 'none of them'] },
   ],
   key: d => ({
     ...Object.fromEntries(KEYS.map(k => [k, ({ same: SAME, planned: SAME, approved: `keep it, change ${d.log.find(e => e.k === k)?.no}` })[d.fate[k]] || BACK])),
-    lost: d.log.filter(e => d.fate[e.k] === 'approved').map(e => `change ${e.no}`), clash: d.clash ? d.branches.find(b => b.k === d.clash).name : 'with none of them',
+    lost: d.log.filter(e => d.fate[e.k] === 'approved').map(e => `change ${e.no}`), clash: d.clash ? d.branches.find(b => b.k === d.clash).name : 'none of them',
   }),
   why: d => ({
     ...Object.fromEntries(KEYS.map(k => [k, goldenWhy(d, k)])),
     lost: `${list(d.log.filter(e => d.fate[e.k] === 'approved').map(e => `Change ${e.no}`)).replace(/and Change/, 'and change')} are approved and on the switch, but not yet in the file. The file always wins.`,
-    clash: d.clash ? `This branch changes the same line as you do, but in another way. Somebody has to decide. The other branches change other places, and those merge without help.` : 'No branch touches a line that you change. Changes in different places merge without help.',
+    clash: d.clash ? `This branch changes the same line as you do, but in a different way. Somebody has to decide. The other branches change other places, and those merge without help.` : 'No branch touches a line that you change. Changes in different places merge without help.',
   }),
 };
 
 // ------------------------------------------------------------------ four places on the way to IPv6
-const DUAL = 'dual stack', TUNNEL = 'a tunnel', NAT64 = 'NAT64 with DNS64';
+const DUAL = 'dual stack', TUNNEL = 'tunneling', NAT64 = 'NAT64 with DNS64';
 const PLACES = {
   [DUAL]: [
-    ['The library', 'All devices, all switches and the provider handle IPv4 and IPv6. The readers open websites of both kinds.', 'Devices and provider can do both, and both are needed.'],
-    ['The harbor office', 'One partner can be reached by IPv6 only, the old truck scale by IPv4 only. The PCs, the switches and the provider handle both.', 'The PCs talk to the one in IPv6 and to the other in IPv4. They can do both, so nothing has to be translated.'],
-    ['The ticket shop', 'Some customers come with IPv4, others with IPv6. The web server and its provider handle both.', 'The server answers everybody in their own language if it has an address of each kind.'],
+    ['The library', 'All devices, all switches and the ISP support IPv4 and IPv6. The readers open websites of both kinds.', 'The devices and the ISP support both, and both are needed.'],
+    ['The harbor office', 'One partner can be reached over IPv6 only, the legacy truck scale over IPv4 only. The PCs, the switches and the ISP support both.', 'The PCs talk to the one over IPv6 and to the other over IPv4. They support both, so nothing has to be translated.'],
+    ['The ticket shop', 'Some customers use IPv4, others IPv6. The web server and its ISP support both.', 'With an address of each kind, the server can answer everybody over the protocol they use.'],
   ],
   [TUNNEL]: [
-    ['The waterworks', 'Two laboratories use IPv6 only and have to reach each other. The provider between them carries IPv4 only.', 'Both ends speak IPv6. Only the way between them does not, so the IPv6 packets travel inside IPv4.'],
-    ['The tram depot', 'It tests IPv6 at two stops. The old ring between them forwards IPv4 only and stays until next year.', 'The two stops understand each other. Only the ring does not, so the IPv6 packets are packed for the way.'],
-    ['The weather station', 'The station and its server at the university stand in networks with IPv6 only. The provider between them carries IPv4 only.', 'Station and server speak the same language. The edge routers pack the packets into IPv4 for the way.'],
+    ['The waterworks', 'Two laboratories are IPv6-only and have to reach each other. The provider between them forwards IPv4 only.', 'Both ends use IPv6. Only the network between them does not, so the IPv6 packets travel inside IPv4.'],
+    ['The tram depot', 'It tests IPv6 at two stops. The legacy ring between them forwards IPv4 only and stays until next year.', 'Both stops use IPv6. Only the ring does not, so it carries the IPv6 packets encapsulated in IPv4.'],
+    ['The weather station', 'The station and its server at the university are in IPv6-only networks. The provider between them forwards IPv4 only.', 'The station and the server use the same protocol. The edge routers encapsulate their packets in IPv4 to get them across.'],
   ],
   [NAT64]: [
-    ['The new hospital wing', 'It has IPv6 only, by decision. Its PCs have to open the website of a supplier with an IPv4 address only.', 'The PC speaks only IPv6 and the website only IPv4. Somebody has to translate.'],
-    ['The river sensors', 'The new sensors speak IPv6 only. They report, by name, to an old server that speaks IPv4 only.', 'The two ends speak different languages. A tunnel would deliver packets that the server cannot read.'],
-    ['The city phones', 'The mobile operator gives them IPv6 addresses only. Many websites they open have IPv4 only.', 'Phone and website have no language in common, so a translator stands between them.'],
+    ['The new hospital wing', 'It is IPv6-only by design. Its PCs have to open the website of a supplier that has only an IPv4 address.', 'The PCs are IPv6-only and the website is IPv4-only. Something has to translate.'],
+    ['The river sensors', 'The new sensors are IPv6-only. They report, by name, to a legacy server that is IPv4-only.', 'The two ends use different protocols. A tunnel would deliver packets that the server cannot read.'],
+    ['The city phones', 'The mobile carrier assigns them only IPv6 addresses. Many websites they open are IPv4-only.', 'The phones and the websites have no protocol in common, so a translator sits between them.'],
   ],
 };
 const hex = n => n.toString(16);
@@ -163,19 +163,19 @@ function sites(rng) {
 }
 
 const v6Sites = {
-  id: 'v6-sites', title: 'Four places on the way to IPv6', on: ['v6', 'dual', 'tunnel', 'nat64'], minutes: 10, exam: true,
+  id: 'v6-sites', title: 'Four sites on the way to IPv6', on: ['v6', 'dual', 'tunnel', 'nat64'], minutes: 10, exam: true,
   make: sites,
   brief: () => [
-    'The city moves to IPv6, and each place has its own difficulty. Choose for each of the four the way that solves it. No place gets new devices or a new provider.',
-    'Then put the address list in order. In these networks every prefix is /64.',
+    'The city is migrating to IPv6, and each site has its own problem. For each of the four, choose the method that solves it. No site gets new devices or a new provider.',
+    'Then answer the questions about the address list. In these networks every prefix is /64.',
   ],
   shows: d => [
-    { title: 'The four places', body: [{ table: { cols: ['Place', 'What is known'], rows: d.places.map(p => [p.name, p.text]) } }] },
+    { title: 'The four sites', body: [{ table: { cols: ['Site', 'What is known'], rows: d.places.map(p => [p.name, p.text]) } }] },
     { title: 'From the address list', body: [{ table: { cols: ['Device', 'Address'], mono: [1], rows: [['ROUTER', d.router], ['RECORDER', shortest(d.recorder)], ['GATEWAY', d.gate], ...d.devices.map(x => [x.name, x.ip])] } }] },
-    { title: 'What the DNS server answers in a network with IPv6 only', body: [{ term: d.hosts.map(h => `$ dig AAAA ${h.name} +short\n${h.ip}`).join('\n') }] },
+    { title: 'What the DNS server replies in an IPv6-only network', body: [{ term: d.hosts.map(h => `$ dig AAAA ${h.name} +short\n${h.ip}`).join('\n') }] },
   ],
   form: d => [
-    { grid: { cols: ['Place', 'Way'], rows: d.places.map((p, i) => [p.name, { key: `way-${i}`, pick: [DUAL, TUNNEL, NAT64] }]) } },
+    { grid: { cols: ['Site', 'Method'], rows: d.places.map((p, i) => [p.name, { key: `way-${i}`, pick: [DUAL, TUNNEL, NAT64] }]) } },
     { key: 'both', label: 'Where does every device still need an IPv4 address of its own?', many: d.places.map(p => p.name) },
     { key: 'short', label: 'The address of ROUTER in its shortest form', hint: 'address', wide: true },
     { key: 'full', label: 'The address of RECORDER with all 32 digits', hint: 'eight groups of four', wide: true },
@@ -188,11 +188,11 @@ const v6Sites = {
   }),
   why: d => ({
     ...Object.fromEntries(d.places.map((p, i) => [`way-${i}`, p.because])),
-    both: 'Dual stack means both addresses on every device. It is the easy way, but it saves no IPv4 addresses. In the other places the devices manage with IPv6 alone.',
-    short: `Without the zeros in front it is ${d.router.split(':').map(trim).join(':')}. The row of zero groups becomes ::.`,
-    full: `${shortest(d.recorder)} shows ${shortest(d.recorder).split(':').filter(Boolean).length} groups. Eight are needed, so :: stands for ${8 - shortest(d.recorder).split(':').filter(Boolean).length}. Then every group is filled up to four digits from the front.`,
-    near: `With /64 the first four groups have to be the same: ${d.near}. A group is compared as a whole, so ${d.near.split(':')[3]} is neither ${hex(parseInt(d.near.split(':')[3], 16) / 16)} nor ${hex(parseInt(d.near.split(':')[3], 16) * 16)}. What comes after the fourth group names the device.`,
-    made: `Its address begins with 64:ff9b::, the prefix for IPv4 addresses behind a translator. In the last two groups is ${d.v4}.`,
+    both: 'Dual stack means both addresses on every device. It is the simplest method, but it saves no IPv4 addresses. At the other sites the devices get by with IPv6 alone.',
+    short: `Without the leading zeros it is ${d.router.split(':').map(trim).join(':')}. The row of zero groups becomes ::.`,
+    full: `${shortest(d.recorder)} shows ${shortest(d.recorder).split(':').filter(Boolean).length} groups. Eight are needed, so :: stands for ${8 - shortest(d.recorder).split(':').filter(Boolean).length}. Then every group is filled up to four digits with leading zeros.`,
+    near: `With /64 the first four groups have to be the same: ${d.near}. A group is compared as a whole, so ${d.near.split(':')[3]} is neither ${hex(parseInt(d.near.split(':')[3], 16) / 16)} nor ${hex(parseInt(d.near.split(':')[3], 16) * 16)}. What comes after the fourth group is the interface ID of the device.`,
+    made: `Its address begins with 64:ff9b::, the prefix for IPv4 addresses behind a translator. The last two groups are ${d.v4} in hexadecimal.`,
   }),
 };
 

@@ -193,7 +193,7 @@ export class TerminalWindow {
       side.append(h('h5', {}, m.code), h('div', { class: 'sideblock' }, h('h3', { style: { marginBottom: '8px' } }, m.title),
         h('ul', { class: 'checklist' }, [...(ev.goals || []).map(g => h('li', { class: g.ok ? 'ok' : '' }, tick(g.ok), g.label)),
           ...(ev.status === 'verify' || (ev.evidence || []).some(e => e.ok) ? (ev.evidence || []).map(e => h('li', { class: `ev ${e.ok ? 'ok' : ''}` }, tick(e.ok), e.label)) : [])])));
-      if (ev.status === 'verify') side.append(h('div', { class: 'hintbox slip canary' }, 'The fix looks in place. Now prove it the way a user would experience it.'));
+      if (ev.status === 'verify') side.append(h('div', { class: 'hintbox slip canary' }, 'The fix seems to be in place. Now prove it the way a user would experience it.'));
     }
     const q = d.os === 'ios' ? QUICK.ios[d.kind === 'router' ? 'router' : 'switch'] : QUICK[d.os] || [];
     side.append(h('h5', {}, 'QUICK COMMANDS'), h('div', { class: 'chips' }, q.map(cmd => h('button', { class: 'chip', title: cmd.endsWith(' ') || cmd.endsWith('//') ? 'fills the prompt; add a target' : 'click to fill, Enter to run', onclick: () => { this.input.value = cmd; if (!app.touch) this.input.focus(); } }, cmd))));
@@ -220,7 +220,7 @@ export class TerminalWindow {
       a && a.addr !== null ? h('p', { class: 'mono' }, `IPv4 ${fmtIp(a.addr)}/${a.len}${a.gw ? `  gw ${fmtIp(a.gw)}` : ''}`) : null,
       h('h4', { class: 'eyebrow', style: { marginTop: '18px' } }, 'CHEAT SHEET'),
       h('table', { class: 'table' }, h('tbody', {}, (CHEATS[d.os] || []).map(([k, v]) => h('tr', {}, h('td', { class: 'mono' }, k), h('td', {}, v))))),
-      h('p', { class: 'muted', style: { marginTop: '14px', fontSize: '12px' } }, 'Outputs imitate real Cisco IOS, Windows and Ubuntu formats closely, but this is a training simulation: a subset of commands, and a bounded network model.')));
+      h('p', { class: 'muted', style: { marginTop: '14px', fontSize: '12px' } }, 'The output closely imitates real Cisco IOS, Windows and Ubuntu formats, but this is a training simulation: a subset of commands and a bounded network model.')));
   }
 
   close() { if (this.ov) { this.ov.remove(); this.ov = null; } }

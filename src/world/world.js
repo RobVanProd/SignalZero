@@ -316,7 +316,7 @@ export class World {
     drawDashboard(this.wallScreens[1], 'Services', flowRows);
     drawSkyline(this.wallScreens[2], dist);
     drawDashboard(this.wallScreens[3], view.mission?.title || 'No open incident', [...goals, ...evidence], view.mission?.code || '');
-    drawNumber(this.wallScreens[4], { title: 'Services up', big: flowRows.length ? `${upN}/${flowRows.length}` : '--', small: upN === flowRows.length ? 'Every monitored service answers' : `${flowRows.length - upN} need work`, tone: upN === flowRows.length ? 'ok' : failing ? 'down' : 'degraded' });
+    drawNumber(this.wallScreens[4], { title: 'Services up', big: flowRows.length ? `${upN}/${flowRows.length}` : '--', small: upN === flowRows.length ? 'Every monitored service answers' : `${flowRows.length - upN} to fix`, tone: upN === flowRows.length ? 'ok' : failing ? 'down' : 'degraded' });
     const logs = [];
     for (const d of Object.values(st.devices)) for (const e of (d.logging || []).slice(-10)) logs.push(e);
     logs.sort((a, b) => a.t - b.t);

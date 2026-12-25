@@ -24,7 +24,7 @@ function jitter() {
 function chain({ nodes = [['pc', 'DISPATCH-01'], ['switch', 'ACCESS-SW'], ['router', 'EDGE-RTR'], ['cloud', 'provider'], ['server', 'backup']], links = [1000, 1000, 200, 10000], mark = true } = {}) {
   const n = nodes.length, x = i => 48 + (i * 544) / (n - 1), y = 74, low = Math.min(...links);
   const h = m => 5 + 9 * Math.log10(m / 10);
-  return svg(640, mark ? 160 : 118, `A path of ${links.length} links from ${nodes[0][1]} to ${nodes[n - 1][1]}: ${links.map(speed).join(', ')}.${mark ? ` The link with ${speed(low)} is the narrowest and limits everything.` : ''}`,
+  return svg(640, mark ? 160 : 118, `A path of ${links.length} links from ${nodes[0][1]} to ${nodes[n - 1][1]}: ${links.map(speed).join(', ')}.${mark ? ` The ${speed(low)} link is the slowest and limits everything.` : ''}`,
     links.map((m, i) => { const a = x(i) + 30, b = x(i + 1) - 30, hh = h(m), hot = mark && m === low; return rect(a, y - hh / 2, b - a, hh, hot ? 'fa a' : 'fd d') + text((a + b) / 2, 40, speed(m), { b: hot || !mark, size: 13 }); }),
     nodes.map(([kind, name], i) => dev(kind, x(i), y, name)),
     mark ? (i => arrow((x(i) + x(i + 1)) / 2, 128, (x(i) + x(i + 1)) / 2, y + h(low) / 2 + 3, { cls: 'a' }) + text((x(i) + x(i + 1)) / 2, 146, 'the bottleneck: no more than this gets through', { size: 12.5 }))(links.indexOf(low)) : '');
@@ -34,7 +34,7 @@ function chain({ nodes = [['pc', 'DISPATCH-01'], ['switch', 'ACCESS-SW'], ['rout
 function way({ pc = 'PC', wifi = false } = {}) {
   const nodes = [[wifi ? 'laptop' : 'pc', pc], ...(wifi ? [['ap', 'AP-2']] : []), ['switch', 'SW-1'], ['switch', 'SW-2'], ['router', 'router', 'hop 1'], ['cloud', 'provider', 'hop 2'], ['router', 'edge', 'hop 3'], ['server', 'server', 'hop 4']];
   const n = nodes.length, x = i => 52 + (i * 540) / (n - 1), y = 66, half = { pc: 21, laptop: 27, ap: 26, switch: 26, router: 18, cloud: 28, server: 14 };
-  return svg(640, 132, `The way from ${pc} to the server${wifi ? ', by radio to access point 2' : ''}: switch SW-1, switch SW-2, the router, which is hop 1, the provider, hop 2, the edge of the data center, hop 3, and the server, hop 4. Switches are no hops.`,
+  return svg(640, 132, `The path from ${pc} to the server${wifi ? ', by radio to access point 2' : ''}: switch SW-1, switch SW-2, the router, which is hop 1, the provider, hop 2, the edge of the data center, hop 3, and the server, hop 4. Switches are not hops.`,
     zone(x(n - 2) - 38, 14, x(n - 1) - x(n - 2) + 76, 112, 'data center'),
     nodes.slice(1).map((_, i) => line(x(i) + half[nodes[i][0]], y, x(i + 1) - half[nodes[i + 1][0]], y, wifi && i === 0 ? 'd' : 'k', wifi && i === 0)),
     nodes.map(([kind, name, hop], i) => dev(kind, x(i), y, name, { size: 12 }) + (hop ? text(x(i), y + 50, hop, { size: 12, cls: 'q' }) : '')));
@@ -45,15 +45,15 @@ function queue() {
   const cell = (i, name, ...parts) => `<g transform="translate(${i * 326} 0)">${rect(1, 1, 312, 202, 'n l')}${text(14, 22, name, { anchor: 'start', b: true, size: 14 })}${parts.flat(9).join('')}</g>`;
   const pk = (x, y, v) => (v ? circle(x, y, 9, 'fa a') + text(x, y + 4, 'v', { size: 12, b: true }) : rect(x - 9, y - 9, 18, 18, 'fd d'));
   const port = rect(236, 70, 10, 60, 's k') + text(241, 56, 'port', { size: 12, cls: 'q' });
-  return svg(640, 228, 'Two panels with a port that has more to send than the line can carry. Without priority, voice packets stand in one line with the data of a download and wait, and what no longer fits is dropped. With priority, voice has a line of its own that is served first, and only the download waits.',
-    cell(0, 'One line for all', [0, 0, 1, 0, 0, 0, 1, 0].map((v, i) => pk(222 - i * 24, 100, v)), port, arrow(250, 100, 300, 100, { cls: 'd' }), rect(40, 86, 194, 28, 'l'), pk(20, 150, 0), pk(44, 158, 1), path('M12 142l16 16M28 142l-16 16M36 150l16 16M52 150l-16 16', 'r'), text(64, 158, 'no room left: dropped', { anchor: 'start', size: 12 }), text(14, 190, 'Voice waits behind the download.', { anchor: 'start', size: 12.5, cls: 'q' })),
+  return svg(640, 228, 'Two panels with a port that has more to send than the link can carry. Without priority, voice packets wait in one queue with the download data, and what no longer fits is dropped. With priority, voice has a queue of its own that is served first, and only the download waits.',
+    cell(0, 'One queue for all', [0, 0, 1, 0, 0, 0, 1, 0].map((v, i) => pk(222 - i * 24, 100, v)), port, arrow(250, 100, 300, 100, { cls: 'd' }), rect(40, 86, 194, 28, 'l'), pk(20, 150, 0), pk(44, 158, 1), path('M12 142l16 16M28 142l-16 16M36 150l16 16M52 150l-16 16', 'r'), text(64, 158, 'queue full: dropped', { anchor: 'start', size: 12 }), text(14, 190, 'Voice waits behind the download.', { anchor: 'start', size: 12.5, cls: 'q' })),
     cell(1, 'With priority (QoS)', [1, 1].map((v, i) => pk(222 - i * 24, 78, v)), [0, 0, 0, 0, 0, 0].map((v, i) => pk(222 - i * 24, 122, v)), port, arrow(250, 100, 300, 100, { cls: 'd' }), rect(136, 64, 98, 28, 'l'), rect(40, 108, 194, 28, 'l'), text(60, 82, 'served first', { size: 12, cls: 'q' }), text(14, 190, 'Voice passes. The download still waits.', { anchor: 'start', size: 12.5, cls: 'q' })),
-    circle(16, 217, 7, 'fa a'), text(30, 221, 'voice', { anchor: 'start', size: 12 }), rect(80, 210, 14, 14, 'fd d'), text(100, 221, 'data of a download', { anchor: 'start', size: 12 }));
+    circle(16, 217, 7, 'fa a'), text(30, 221, 'voice', { anchor: 'start', size: 12 }), rect(80, 210, 14, 14, 'fd d'), text(100, 221, 'download data', { anchor: 'start', size: 12 }));
 }
 
 // ------------------------------------------------------------------ signal and noise
 /** rooms: [name, signal, noise, verdict lines] in dBm */
-function snr({ rooms = [['Next to it', -55, -92, ['strong and quiet', 'fast']], ['Far away', -82, -92, ['too weak', 'slow']], ['Beside a machine', -55, -66, ['strong, but noisy', 'just as slow']]] } = {}) {
+function snr({ rooms = [['Close by', -55, -92, ['strong and quiet', 'fast']], ['Far away', -82, -92, ['too weak', 'slow']], ['Near a machine', -55, -66, ['strong, but noisy', 'just as slow']]] } = {}) {
   const Y = v => 24 + (-40 - v) * 2.9, base = Y(-100), w = 640 / rooms.length;
   return svg(640, 244, `Signal and noise in ${rooms.length} places. ${rooms.map(([n, s, q]) => `${n}: signal ${s} dBm, noise ${q} dBm, a difference of ${s - q} dB`).join('. ')}.`,
     [-40, -60, -80, -100].map(v => line(44, Y(v), 636, Y(v), 'l', true) + text(38, Y(v) + 4, `−${-v}`, { anchor: 'end', size: 12, cls: 'q' })), text(38, 12, 'dBm', { anchor: 'end', size: 12, cls: 'q' }),
@@ -72,12 +72,12 @@ function roaming() {
   const rssi = d => -38 - 28 * Math.log10(1 + Math.abs(d) / 2);
   const curve = at => `M${Array.from({ length: 85 }, (_, i) => `${r1(X(i / 2))} ${r1(Y(rssi(i / 2 - at)))}`).join('L')}`;
   const good = 28.5, late = 38, bar = (y, name, m, bad) => text(4, y + 14, name, { anchor: 'start', size: 12.5, b: true }) + box(L, y, X(m) - L, 20, 'on AP-1', { cls: `${bad ? 'fr' : 'fd'} k`, size: 12 }) + box(X(m), y, R - X(m), 20, R - X(m) > 60 ? 'on AP-2' : '', { cls: 'fg k', size: 12 });
-  return svg(640, 330, 'A person walks 42 meters from access point 1 to access point 2. The signal of the first falls from about −38 to −76 dBm, the signal of the second rises in the same way, and they cross in the middle near −68. A well set client changes a little later, when the second is 8 dB louder. A sticky client stays with the first until −75 dBm, although the second is far louder.',
-    dev('ap', L, 34), text(L, 66, 'AP-1', { b: true }), dev('ap', R, 34), text(R, 66, 'AP-2', { b: true }), arrow(L + 70, 38, R - 70, 38, { cls: 'a', label: 'someone walks with a phone in a call' }),
+  return svg(640, 330, 'A person walks 42 meters from access point 1 to access point 2. The signal of the first falls from about −38 to −76 dBm, the signal of the second rises in the same way, and they cross in the middle near −68. A well-configured client roams a little later, when the second is 8 dB stronger. A sticky client stays with the first until −75 dBm, although the second is far stronger.',
+    dev('ap', L, 34), text(L, 66, 'AP-1', { b: true }), dev('ap', R, 34), text(R, 66, 'AP-2', { b: true }), arrow(L + 70, 38, R - 70, 38, { cls: 'a', label: 'a user walks while on a call' }),
     [-40, -50, -60, -70, -80].map(v => line(L, Y(v), R, Y(v), 'l', true) + text(L - 8, Y(v) + 4, `−${-v}`, { anchor: 'end', size: 12, cls: 'q' })), text(L - 8, Y(-36) - 4, 'dBm', { anchor: 'end', size: 12, cls: 'q' }),
     path(curve(0), 'd'), path(curve(42), 'g'), text(X(8), Y(-45.5), 'AP-1', { size: 12.5, b: true, anchor: 'start' }), text(X(34), Y(-45.5), 'AP-2', { size: 12.5, b: true, anchor: 'end' }),
     line(X(good), Y(-44), X(good), 278, 'k', true), line(X(late), Y(-72), X(late), 310, 'r', true),
-    bar(262, 'Set well', good, false), bar(292, 'Sticky', late, true), text(R + 8, 306, 'too late', { anchor: 'start', size: 12 }), text(R + 8, 276, 'in time', { anchor: 'start', size: 12 }));
+    bar(262, 'Normal', good, false), bar(292, 'Sticky', late, true), text(R + 8, 306, 'too late', { anchor: 'start', size: 12 }), text(R + 8, 276, 'in time', { anchor: 'start', size: 12 }));
 }
 
 export default {

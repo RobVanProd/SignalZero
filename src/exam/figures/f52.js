@@ -30,7 +30,7 @@ function wires(kind, pins, g) {
 function one({ kind = 'ok', pins = [], ends = ['this end', 'other end'] } = {}) {
   const g = { a: 74, b: 406, y: 40, row: 19, gap: 7 };
   const { y, out } = wires(kind, pins, g);
-  const says = { ok: 'All eight wires arrive at the pin with the same number.', open: `The wire of pin ${pins.join(' and pin ')} does not arrive.`, short: `The wires of pins ${pins.join(' and ')} touch each other.`, reversed: `The wires of pins ${pins.join(' and ')} arrive exchanged.`, crossed: 'Two pairs arrive exchanged.', split: 'All eight wires arrive at the pin with the same number.' }[kind];
+  const says = { ok: 'All eight wires arrive at the pin with the same number.', open: `The wire of pin ${pins.join(' and pin ')} does not arrive.`, short: `The wires of pins ${pins.join(' and ')} touch each other.`, reversed: `The wires of pins ${pins.join(' and ')} arrive swapped.`, crossed: 'Two pairs arrive swapped.', split: 'All eight wires arrive at the pin with the same number.' }[kind];
   return svg(480, 206, `Wire map of a cable with eight wires. ${says}`,
     text(62, 18, ends[0], { b: true, size: 13 }), text(418, 18, ends[1], { b: true, size: 13 }), out,
     ORDER.flatMap(p => [text(62, y(p) + 4.5, p, { b: true, size: 13 }), text(418, y(p) + 4.5, p, { b: true, size: 13 })]));
@@ -39,8 +39,8 @@ function one({ kind = 'ok', pins = [], ends = ['this end', 'other end'] } = {}) 
 /** The six wire maps to know, side by side. The brackets on the left join the wires that are twisted together. */
 function six() {
   const maps = [
-    ['ok', [], 'Good', 'every pin arrives'], ['open', [4, 5], 'Open', '4 and 5 do not arrive'], ['short', [1, 2], 'Short', '1 and 2 touch'],
-    ['reversed', [3, 6], 'Reversed pair', '3 and 6 exchanged'], ['crossed', [1, 2, 3, 6], 'Crossed pairs', '1-2 and 3-6 exchanged'], ['split', [], 'Split pair', 'pins right, twist wrong'],
+    ['ok', [], 'Good', 'all wires arrive'], ['open', [4, 5], 'Open', '4 and 5 do not arrive'], ['short', [1, 2], 'Short', '1 and 2 touch'],
+    ['reversed', [3, 6], 'Reversed pair', '3 and 6 swapped'], ['crossed', [1, 2, 3, 6], 'Crossed pairs', '1-2 and 3-6 swapped'], ['split', [], 'Split pair', 'pins right, twist wrong'],
   ];
   const cell = ([kind, pins, name, note], i) => {
     const g = { a: 52, b: 172, y: 36, row: 15.5, gap: 5 };
@@ -49,18 +49,18 @@ function six() {
     return at((i % 3) * 218, Math.floor(i / 3) * 214, rect(1, 1, 208, 204, 'n l'), text(105, 20, name, { b: true, size: 13.5 }), twist, out,
       ORDER.flatMap(p => [text(42, y(p) + 4.3, p, { size: 12 }), text(183, y(p) + 4.3, p, { size: 12 })]), text(105, 194, note, { size: 12.5, cls: 'q' }));
   };
-  return svg(646, 420, 'Six wire maps. Good: every pin arrives. Open: pins 4 and 5 do not arrive. Short: wires 1 and 2 touch. Reversed pair: 3 and 6 arrive exchanged. Crossed pairs: the pair 1-2 arrives at 3-6 and the other way round. Split pair: every pin arrives, but wire 3 is twisted with 4 and 5 with 6.', maps.map(cell));
+  return svg(646, 420, 'Six wire maps. Good: all wires arrive. Open: pins 4 and 5 do not arrive. Short: wires 1 and 2 touch. Reversed pair: 3 and 6 arrive swapped. Crossed pairs: the pair 1-2 arrives at 3-6 and the other way around. Split pair: all wires arrive, but wire 3 is twisted with 4 and 5 with 6.', maps.map(cell));
 }
 
 // ------------------------------------------------------------------ noise from the next pair
 /** Where the noise from a neighbor pair is heard: next to the sender, or at the far end. */
-const crosstalk = () => svg(640, 216, 'Two pairs of wires in one cable. A device on the left sends on the upper pair. A strong part of the signal jumps to the lower pair right at the plug and comes back to the left end: near-end crosstalk. A weak part jumps near the right end and arrives there: far-end crosstalk.',
+const crosstalk = () => svg(640, 216, 'Two pairs of wires in one cable. A device on the left sends on the upper pair. A strong part of the signal jumps to the lower pair right at the connector and comes back to the left end: near-end crosstalk. A weak part jumps near the right end and arrives there: far-end crosstalk.',
   box(2, 28, 76, 144, ['switch', 'port'], { size: 13 }), box(562, 28, 76, 144, ['PC'], { size: 13 }),
   line(78, 60, 562, 60, 'k'), line(78, 72, 562, 72, 'k'), line(78, 128, 562, 128, 'k'), line(78, 140, 562, 140, 'k'),
   arrow(250, 48, 390, 48, { cls: 'd' }), text(320, 38, 'the signal, weaker with every meter', { size: 12.5 }),
   path('M150 74C150 104 146 118 110 118', 'r'), arrow(118, 118, 88, 118, { cls: 'r' }), text(166, 96, 'near-end crosstalk (NEXT)', { anchor: 'start', size: 13, b: true }), text(166, 112, 'strong: the signal is still fresh', { anchor: 'start', size: 12.5, cls: 'q' }),
-  path('M522 74C522 104 524 118 536 118', 'r', true), arrow(532, 118, 556, 118, { cls: 'r' }), text(508, 96, 'far-end crosstalk (FEXT)', { anchor: 'end', size: 13, b: true }), text(508, 112, 'weak, after the long way', { anchor: 'end', size: 12.5, cls: 'q' }),
-  text(320, 162, 'the pair next to it, on which the PC is sending', { size: 12.5 }), text(320, 204, 'Most of it happens where the pairs are not twisted: in the plug and in the jack.', { size: 12.5, cls: 'q' }));
+  path('M522 74C522 104 524 118 536 118', 'r', true), arrow(532, 118, 556, 118, { cls: 'r' }), text(508, 96, 'far-end crosstalk (FEXT)', { anchor: 'end', size: 13, b: true }), text(508, 112, 'weak, after a long way', { anchor: 'end', size: 12.5, cls: 'q' }),
+  text(320, 162, 'the pair next to it, on which the PC is sending', { size: 12.5 }), text(320, 204, 'Most of it happens where the pairs are not twisted: in connectors and jacks.', { size: 12.5, cls: 'q' }));
 
 // ------------------------------------------------------------------ light
 /** Two strands, one per direction: right, and with the plugs of one end the wrong way round. */
@@ -70,9 +70,9 @@ function strands() {
     return [rect(ox + 1, 1, 308, 186, 'n l'), text(ox + 155, 24, title, { b: true, size: 13.5 }), mod(ox + 14, 'switch A'), mod(ox + 234, 'switch B'),
       wrong ? [arrow(ox + 68, 61, ox + 243, 61, { cls: 'r' }), line(ox + 68, 103, ox + 243, 103, 'l', true), text(ox + 155, 53, 'light meets light', { size: 12.5 }), text(ox + 155, 97, 'dark at both ends', { size: 12.5 })]
         : [arrow(ox + 68, 61, ox + 243, 103, { cls: 'g' }), arrow(ox + 243, 61, ox + 68, 103, { cls: 'g' })],
-      text(ox + 155, 172, wrong ? 'Both send, both hear nothing.' : 'What one end sends, the other receives.', { size: 12.5, cls: 'q' })];
+      text(ox + 155, 172, wrong ? 'Both send, neither receives.' : 'What one end sends, the other receives.', { size: 12.5, cls: 'q' })];
   };
-  return svg(640, 190, 'Two fiber links with two strands each. Left: the TX of switch A goes to the RX of switch B and the other way round, so each side receives light. Right: TX is joined to TX and RX to RX, and both receivers stay dark.', side(0, 'Correct: TX to RX', false), side(330, 'Exchanged: TX to TX', true));
+  return svg(640, 190, 'Two fiber links with two strands each. Left: the TX of switch A goes to the RX of switch B and the other way around, so each side receives light. Right: TX is joined to TX and RX to RX, and both receivers stay dark.', side(0, 'Correct: TX to RX', false), side(330, 'TX/RX transposed', true));
 }
 
 const show = v => `${v < 0 ? '\u2212' : v > 0 ? '+' : ''}${Math.abs(v).toFixed(1)}`;
@@ -103,7 +103,7 @@ function budget({ tx = -3, hi = 0.5, lo = -14.4, steps = [['panel', 0.75], ['6 k
     path(d, 'a'), circle(L, y(tx), 4, 'a'), circle(R, y(v), 4, 'a'), text(L + 9, y(tx) - 9, `sent: ${show(tx)} dBm`, { anchor: 'start', size: 12.5, b: true }),
     text(R + 10, y(hi) - 14, 'too strong', { anchor: 'start', size: 12.5 }), text(R + 10, bottom - 8, 'too weak', { anchor: 'start', size: 12.5 }),
     text(R + 10, y(v) + 1, 'arrives:', { anchor: 'start', size: 13 }), text(R + 10, y(v) + 17, `${show(v)} dBm`, { anchor: 'start', size: 13.5, b: true }),
-    Math.abs(rest) < 1.5 ? '' : [arrow(ax, y(Math.max(v, lo)) + 4, ax, y(Math.min(v, lo)) - 1, { cls: 'v', both: true }), text(ax - 9, (y(v) + y(lo)) / 2 + 6, `${Math.abs(rest).toFixed(1)} dB ${rest > 0 ? 'in reserve' : 'too little'}`, { anchor: 'end', size: 12.5, b: true })]);
+    Math.abs(rest) < 1.5 ? '' : [arrow(ax, y(Math.max(v, lo)) + 4, ax, y(Math.min(v, lo)) - 1, { cls: 'v', both: true }), text(ax - 9, (y(v) + y(lo)) / 2 + 6, `${Math.abs(rest).toFixed(1)} dB ${rest > 0 ? 'of margin' : 'too little'}`, { anchor: 'end', size: 12.5, b: true })]);
 }
 
 export default { 'cable-wiremap': one, 'cable-wiremaps': six, 'cable-crosstalk': crosstalk, 'fiber-strands': strands, 'light-budget': budget };

@@ -1,6 +1,6 @@
 # Writing for the exam course
 
-The exam course teaches the whole of CompTIA Network+ N10-009: 25 objectives, cut into the points listed in `src/exam/syllabus.js`. Each objective is a chapter: a page to read, questions to practise with, questions kept back for mock papers, and practicals. This guide says how a chapter is built and how it should sound. `src/exam/content/o14.js` (chapter 1.4) is the model for a page and its practice, `src/exam/content/o33.js` (3.3) for the language of questions kept for papers and for the word list; when this guide and those files seem to disagree, follow the files and tell us.
+The exam course teaches the whole of CompTIA Network+ N10-009: 25 objectives, cut into the points listed in `src/exam/syllabus.js`. Each objective is a chapter: a page to read, questions to practice with, questions kept back for mock exams, and practicals. (The code and this guide call a mock exam a *paper*, for short; the player never reads that word.) This guide says how a chapter is built and how it should sound. `src/exam/content/o14.js` (chapter 1.4) is the model for a page and its practice, `src/exam/content/o33.js` (3.3) for the language of questions kept for papers and for the word list; when this guide and those files seem to disagree, follow the files and tell us.
 
 The course is unofficial. It is not affiliated with or endorsed by CompTIA, and it never says that someone will pass.
 
@@ -67,7 +67,7 @@ Begin with something concrete: a situation, a question, a piece of evidence. Say
 
 ## The words of the exam
 
-An exam is written in the language of the trade. Someone who has learned a thing under its everyday name only does not recognize it there. In December 2026 we compared our questions with free ones of 19 publishers and found that the course explained the ideas and hid the words: of 332 working words of such questions (`docs/exam/exam-language.txt`), 93 occurred in none of our 572 questions kept for papers, among them "network administrator", "unauthorized", "credentials", "mitigate" and "physical layer", and 198 in fewer than four. So the words are now part of the course. `node scripts/exam-words.mjs 2.3` shows which of them a chapter uses, and which the course as a whole still neglects.
+An exam is written in the language of the trade. Someone who has learned a thing under its everyday name only does not recognize it there. In December 2026 we compared our questions with free ones of 19 publishers and found that the course explained the ideas and hid the words: of 332 working words of such questions (`docs/exam/exam-language.txt`), 99 occurred in none of our 572 questions kept for papers, among them "network administrator", "unauthorized", "credentials", "mitigate" and "physical layer", and 209 in fewer than four. So the words are now part of the course. `node scripts/exam-words.mjs 2.3` shows which of them a chapter uses, and which the course as a whole still neglects.
 
 ```js
 terms: [
@@ -76,7 +76,7 @@ terms: [
 ]
 ```
 
-`terms` becomes the last section of the page, "In the words of the exam", and part of the word list. Ten to sixteen entries: words and phrases an exam question about this objective would use and that the page does not explain in bold. The term as the exam writes it, at most 44 characters, an abbreviation in parentheses: `electromagnetic interference (EMI)`. The meaning in plain words, at most 110 characters, without a capital at the beginning. Each term has to come up in at least one practice question and in at least one question kept for papers; the lint counts. Nobody else lists the same term: `grep -n "\['" src/exam/content/*.js` shows what is taken. The general language of exam questions ("cost-effective", "is unable to", "Which of the following should the technician do NEXT?") is in `src/exam/asks.js` and needs no entry here.
+`terms` becomes the last section of the page, "In the words of the exam", and part of the word list. Ten to sixteen entries: words and phrases an exam question about this objective would use and that the page does not explain in bold. The term as the exam writes it, at most 44 characters, an abbreviation in parentheses: `electromagnetic interference (EMI)`. The meaning in plain words, at most 110 characters, without a capital at the beginning. Each term has to come up in at least one practice question and to be printed in at least one question kept for papers, in the question, the evidence or an option; the lint counts. Nobody else lists the same term: `grep -n "\['" src/exam/content/*.js` shows what is taken. The general language of exam questions ("cost-effective", "is unable to", "Which of the following should the technician do NEXT?") is in `src/exam/asks.js` and needs no entry here.
 
 ## Questions
 
@@ -91,9 +91,9 @@ terms: [
 { …, see: 'channels' }                                          // the section that explains it
 ```
 
-Typed answers are forgiving about form, not about content. Capitals, repeated spaces, a dot at the end and the space in `7 in` never decide, so do not list such variants. A number may be written `1,433`, `1 433` or `57,2`, and the unit named in `hint` (`watts`, `minutes`, `ms`, `percent`, `lines`) may stand behind it. Everything else that is right must be in the list. Fields of a practical follow the same rules; the forms of numbers count there with `type: 'number'`.
+Typed answers are forgiving about form, not about content. Capitals, repeated spaces, a dot at the end and the space in `7 in` never decide, so do not list such variants. A number may be written `1,433`, `1 433` or `57,2`, and the unit named in `hint` (`watts`, `minutes`, `ms`, `percent`, `links`) may stand behind it. Everything else that is right must be in the list. Fields of a practical follow the same rules; the forms of numbers count there with `type: 'number'`.
 
-After a wrong answer the course offers "Read it up". Without `see` it takes, among the sections that name one of the question's points, the one that shares most words with the question and its explanation. That is right about nine times in ten, so where several sections name the point, give `see`.
+After a wrong answer the course offers "Look it up". Without `see` it takes, among the sections that name one of the question's points, the one that shares most words with the question and its explanation. That is right about nine times in ten, so where several sections name the point, give `see`.
 
 Per objective: at least 24 for practice, plus the number kept for papers that the lint asks for (8 in domain 1, 13 in 2, 10 in 3, 12 in 4, 13 in 5). Each point needs at least two practice questions and one kept back. A question may cover up to three points, but only those that one really must know to answer it: a right answer counts as evidence for each.
 

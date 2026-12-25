@@ -11,25 +11,25 @@ const allPairs = list => list.flatMap((a, i) => list.slice(i + 1).map(b => [a, b
 const OUT = ring(5, 100, 68, 74, 48); // the same five places every time: only the lines differ
 const row = (xs, y) => xs.map(x => [x, y]);
 const SHAPES = {
-  p2p: { name: 'Point to point', says: 'Two buildings, joined by a single line. Nothing else is connected.', draw() { const [a, b] = [[36, 66], [164, 66]]; return [wire(a, b), small('building', a, 0.9), small('building', b, 0.9)]; } },
-  star: { name: 'Star', says: 'Five PCs around one switch. Each PC has a line of its own to the switch, and none to another PC.', draw() { const c = [100, 68]; return [OUT.map(p => wire(p, c)), OUT.map(p => small('pc', p)), small('switch', c)]; } },
-  hub: { name: 'Hub and spoke', says: 'Five buildings around one building in the middle. Each has one line to the middle, and none to another.', draw() { const c = [100, 68]; return [OUT.map(p => wire(p, c)), OUT.map(p => small('building', p, 0.66)), small('building', c, 0.92)]; } },
-  mesh: { name: 'Full mesh', says: 'Five buildings in a circle. Every one of them has a line to each of the other four, ten lines in all.', draw() { return [allPairs(OUT).map(([a, b]) => wire(a, b)), OUT.map(p => small('building', p, 0.66))]; } },
-  partial: { name: 'Partial mesh', says: 'Five buildings in a circle. The two at the bottom have lines to all others, the rest are not joined to each other.', draw() { const vital = [OUT[2], OUT[3]], rest = [OUT[0], OUT[1], OUT[4]]; return [wire(...vital), each(vital, rest), rest.map(p => small('building', p, 0.66)), vital.map(p => small('building', p, 0.92))]; } },
+  p2p: { name: 'Point to point', says: 'Two buildings, connected by a single link. There is nothing else.', draw() { const [a, b] = [[36, 66], [164, 66]]; return [wire(a, b), small('building', a, 0.9), small('building', b, 0.9)]; } },
+  star: { name: 'Star', says: 'Five PCs around one switch. Each PC has its own link to the switch, and none to another PC.', draw() { const c = [100, 68]; return [OUT.map(p => wire(p, c)), OUT.map(p => small('pc', p)), small('switch', c)]; } },
+  hub: { name: 'Hub and spoke', says: 'Five buildings around one building in the middle. Each has one link to the middle, and none to another.', draw() { const c = [100, 68]; return [OUT.map(p => wire(p, c)), OUT.map(p => small('building', p, 0.66)), small('building', c, 0.92)]; } },
+  mesh: { name: 'Full mesh', says: 'Five buildings in a circle. Every one of them has a link to each of the other four, ten links in all.', draw() { return [allPairs(OUT).map(([a, b]) => wire(a, b)), OUT.map(p => small('building', p, 0.66))]; } },
+  partial: { name: 'Partial mesh', says: 'Five buildings in a circle. The two at the bottom have links to all others. The rest are not connected to each other.', draw() { const vital = [OUT[2], OUT[3]], rest = [OUT[0], OUT[1], OUT[4]]; return [wire(...vital), each(vital, rest), rest.map(p => small('building', p, 0.66)), vital.map(p => small('building', p, 0.92))]; } },
   hybrid: {
-    name: 'Hybrid', says: 'Three switches, each joined to the other two. Around every switch hang two PCs, each with one line to its switch.',
+    name: 'Hybrid', says: 'Three switches, each connected to the other two. Around every switch are two PCs, each with one link to its switch.',
     draw() { const sw = [[100, 36], [64, 86], [136, 86]], pcs = [[[48, 15], [152, 15]], [[18, 65], [30, 114]], [[182, 65], [170, 114]]]; return [allPairs(sw).map(([a, b]) => wire(a, b)), sw.map((s, i) => each([s], pcs[i], 'k')), pcs.flat().map(p => small('pc', p)), sw.map(s => small('switch', s))]; },
   },
   spine: {
-    name: 'Spine and leaf', says: 'Three switches above, four switches below. Every lower switch has a line to every upper one. Switches of the same row are not joined. Servers hang below.',
+    name: 'Spine and leaf', says: 'Three switches above, four switches below. Every lower switch has a link to every upper one. Switches in the same row are not connected. Below them are servers.',
     draw() { const up = row([50, 100, 150], 20), low = row([25, 75, 125, 175], 74), srv = row([25, 75, 125, 175], 118); return [each(up, low), low.map((p, i) => wire(p, srv[i], 'k')), up.map(p => small('switch', p)), low.map(p => small('switch', p)), srv.map(p => small('server', p, 0.62))]; },
   },
   tiers: {
-    name: 'Three tiers', says: 'Three rows of switches. The two at the top are joined and lead to four in the middle, those lead in pairs to four at the bottom, and PCs hang below.',
+    name: 'Three-tier model', says: 'Three rows of switches. The two at the top are connected to each other and to all four in the middle. Those are connected in pairs to four at the bottom. Below them are PCs.',
     draw() { const top = row([72, 128], 14), mid = row([26, 74, 126, 174], 52), low = row([26, 74, 126, 174], 90), pcs = row([26, 74, 126, 174], 122); return [wire(...top), each(top, mid), each(mid.slice(0, 2), low.slice(0, 2)), each(mid.slice(2), low.slice(2)), low.map((p, i) => wire(p, pcs[i], 'k')), [...top, ...mid].map(p => small('l3switch', p, 0.62)), low.map(p => small('switch', p, 0.62)), pcs.map(p => small('pc', p, 0.5))]; },
   },
   collapsed: {
-    name: 'Collapsed core', says: 'Two rows of switches. The two at the top are joined to each other, and each switch below has a line to both of them. PCs hang below.',
+    name: 'Collapsed core', says: 'Two rows of switches. The two at the top are connected to each other, and each switch below has a link to both of them. Below them are PCs.',
     draw() { const top = row([62, 138], 24), low = row([28, 100, 172], 78), pcs = row([28, 100, 172], 118); return [wire(...top), each(top, low), low.map((p, i) => wire(p, pcs[i], 'k')), top.map(p => small('l3switch', p, 0.8)), low.map(p => small('switch', p)), pcs.map(p => small('pc', p, 0.6))]; },
   },
 };
@@ -47,8 +47,8 @@ const node = ([x, y], s, hub) => rect(x - 15, y - 11, 30, 22, hub ? 'fa a' : 'n 
 export default {
   // Six panels: the same five places every time, only the lines differ.
   'topo-overview': () => {
-    const W = 208, H = 182, note = { p2p: 'one line, two ends', star: 'one line each, to the middle', hub: 'the same between sites', mesh: 'a line for every pair', partial: 'extra lines for the vital ones', hybrid: 'here: three stars and a small mesh' };
-    return svg(640, 2 * H + 10, 'Six topologies side by side. Point to point: two buildings and one line. Star: five PCs, each with one line to a switch. Hub and spoke: five buildings, each with one line to the middle one. Full mesh: a line between every two of five buildings. Partial mesh: two of them have lines to all, the others only to these two. Hybrid: three switches joined in a triangle, each with its own PCs.',
+    const W = 208, H = 182, note = { p2p: 'one link, two ends', star: 'one link each, to the middle', hub: 'the same between sites', mesh: 'a link for every pair', partial: 'extra links for the vital ones', hybrid: 'here: three stars and a small mesh' };
+    return svg(640, 2 * H + 10, 'Six topologies side by side. Point to point: two buildings and one link. Star: five PCs, each with one link to a switch. Hub and spoke: five buildings, each with one link to the middle one. Full mesh: a link between every two of five buildings. Partial mesh: two of them have links to all, the others only to these two. Hybrid: three switches connected in a triangle, each with its own PCs.',
       ['p2p', 'star', 'hub', 'mesh', 'partial', 'hybrid'].map((k, i) => at((i % 3) * 216, Math.floor(i / 3) * (H + 8),
         rect(0.5, 0.5, W - 1, H - 1, 'n l'), text(10, 19, SHAPES[k].name, { anchor: 'start', b: true, size: 13.5 }), at(4, 28, SHAPES[k].draw()), text(10, H - 8, note[k], { anchor: 'start', size: 12, cls: 'q' }))));
   },
@@ -61,9 +61,9 @@ export default {
     const top = row([245, 315], 58), mid = row([160, 225, 335, 400], 152), low = row([160, 225, 335, 400], 246);
     const top2 = row([505, 601], 105), low2 = row([480, 553, 626], 246);
     const tier = (y, name, note) => rect(124, y, 312, 82, 's') + text(0, y + 26, name, { anchor: 'start', b: true, size: 13.5 }) + note.map((n, i) => text(0, y + 43 + i * 15, n, { anchor: 'start', size: 12, cls: 'q' })).join('');
-    return svg(660, 318, 'Left, three tiers: two core switches, below them two distribution switches for each of two buildings, below those the access switches. Every switch has two ways up. Right, a collapsed core: two switches do the work of core and distribution, and three access switches are joined to both.',
-      text(124, 13, 'Three tiers', { anchor: 'start', b: true, size: 14 }), text(448, 13, 'Collapsed core', { anchor: 'start', b: true, size: 14 }),
-      tier(22, 'Core', ['joins the buildings,', 'fast, nothing else']), tier(110, 'Distribution', ['routes between', 'VLANs, applies rules']), tier(198, 'Access', ['devices plug in here']),
+    return svg(660, 318, 'Left, three tiers: two core switches, below them two distribution switches for each of two buildings, below those the access switches. Every switch below the core has two uplinks. Right, a collapsed core: two switches do the work of core and distribution, and three access switches are connected to both.',
+      text(124, 13, 'Three-tier model', { anchor: 'start', b: true, size: 14 }), text(448, 13, 'Collapsed core', { anchor: 'start', b: true, size: 14 }),
+      tier(22, 'Core', ['connects buildings,', 'fast, nothing else']), tier(110, 'Distribution', ['routes between', 'VLANs, applies rules']), tier(198, 'Access', ['devices plug in here']),
       rect(448, 22, 212, 170, 's'), rect(448, 198, 212, 82, 's'), text(456, 41, 'core and distribution', { anchor: 'start', size: 12.5, b: true }), text(456, 57, 'in one pair of switches', { anchor: 'start', size: 12, cls: 'q' }),
       wire(...top), each(top, mid), each(mid.slice(0, 2), low.slice(0, 2)), each(mid.slice(2), low.slice(2)), wire(...top2), each(top2, low2),
       [...top, ...mid, ...top2].map(p => small('l3switch', p, 0.86)), [...low, ...low2].map(p => small('switch', p, 0.86)),
@@ -76,7 +76,7 @@ export default {
     const up = Array.from({ length: spines }, (_, i) => [X(spines, i), 40]), low = Array.from({ length: leaves }, (_, i) => [X(leaves, i), 158]), srv = low.map(([x]) => [x, 236]);
     const [a, b, s] = [from - 1, to - 1, via - 1];
     const way = [[srv[a], low[a]], [low[a], up[s]], [up[s], low[b]], [low[b], srv[b]]];
-    return svg(640, 274, `${spines} spine switches above, ${leaves} leaf switches below, and a server under each leaf. Every leaf has a line to every spine, ${spines * leaves} lines. Spines are not joined to spines, leaves not to leaves. A packet from rack ${from} to rack ${to} passes leaf ${from}, spine ${via} and leaf ${to}.`,
+    return svg(640, 274, `${spines} spine switches above, ${leaves} leaf switches below, and a server under each leaf. Every leaf has a link to every spine, ${spines * leaves} links. Spines are not connected to spines, leaves not to leaves. A packet from rack ${from} to rack ${to} passes leaf ${from}, spine ${via} and leaf ${to}.`,
       each(up, low, 'l'), low.map((p, i) => wire(p, srv[i], 'l')), way.map(([p, q]) => `<g stroke-width="3">${wire(p, q, 'a')}</g>`),
       up.map((p, i) => dev('l3switch', ...p, `spine ${i + 1}`, { up: true })), low.map(p => dev('switch', ...p)), srv.map(p => small('server', p, 0.86)),
       low.map(([x, y], i) => text(x + 6, y + 30, `leaf ${i + 1}`, { size: 12.5, b: true, anchor: 'start' })), srv.map(([x], i) => text(x, 268, `rack ${i + 1}`, { size: 12, cls: 'q' })),
@@ -106,8 +106,8 @@ export default {
       twin: [[60, 52], [148, 52], ...Array.from({ length: m }, (_, i) => [104 + (i - (m - 1) / 2) * Math.min(48, 168 / (m - 1)), 146])],
       mesh: ring(n, ...c, 82, 58),
     };
-    return svg(640, 188, `The same ${n} sites joined in three ways. A: every site has one line to ${names[0]}. B: ${names[0]} and ${names[1]} are joined, and every other site has a line to both. C: every site has a line to every other site.`,
-      [['star', 'A: hub and spoke'], ['twin', 'B: two hubs'], ['mesh', 'C: full mesh']].map(([k, title], i) => at(i * 216, 0, rect(0.5, 0.5, 207, 184, 'n l'), text(10, 19, title, { anchor: 'start', b: true, size: 13.5 }),
+    return svg(640, 188, `The same ${n} sites connected in three ways. A: every site has one link to ${names[0]}. B: ${names[0]} and ${names[1]} are connected, and every other site has a link to both. C: every site has a link to every other site.`,
+      [['star', 'A: hub and spoke'], ['twin', 'B: partial mesh'], ['mesh', 'C: full mesh']].map(([k, title], i) => at(i * 216, 0, rect(0.5, 0.5, 207, 184, 'n l'), text(10, 19, title, { anchor: 'start', b: true, size: 13.5 }),
         WAN[k](n).map(([a, b]) => wire(spots[k][a], spots[k][b])), spots[k].map((p, j) => node(p, names[j], k !== 'mesh' && (j === 0 || (k === 'twin' && j === 1)))))));
   },
 };

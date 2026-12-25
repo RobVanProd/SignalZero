@@ -5,13 +5,13 @@ import { svg, text, lines, box, rect, line, arrow, path, circle, dev, zone } fro
 const m = (x, y, s, o = {}) => text(x, y, s, { mono: true, size: 12, ...o });
 const q = (x, y, s, o = {}) => text(x, y, s, { size: 12, cls: 'q', ...o });
 
-// where everything stands in the drawings for layer 1 and layer 2, so that one can compare them
+// where everything is on the diagrams for layer 1 and layer 2, so that you can compare them
 const P = { rtr: [48, 100], sw: [262, 100], swb: [566, 100], core: [112, 252], pc: [262, 252], nurse: [510, 252], lap: [608, 252] };
 const W = 660;
 const above = ([x, y], s) => q(x, y - 41, s);
 const people = () => [dev('server', ...P.core, 'CORE-SRV'), dev('pc', ...P.pc, 'DISPATCH-01'), dev('pc', ...P.nurse, 'NURSE-STATION', { size: 12 }), dev('laptop', ...P.lap, 'STAFF-LAPTOP', { size: 12 })];
 
-const layer1 = () => svg(W, 312, 'Layer 1 diagram: which port is joined to which by which cable, and in which room it stands. EDGE-RTR Gi0/1 runs over patch panel PP-C1 to ACCESS-SW Gi0/1. Two risers of 47 meters join ACCESS-SW and DIST-SW-B on ports Gi0/23 and Gi0/24. Computers hang on numbered ports with the length of each cable.',
+const layer1 = () => svg(W, 312, 'Layer 1 diagram: which port is connected to which by which cable, and in which room. EDGE-RTR Gi0/1 is connected through patch panel PP-C1 to ACCESS-SW Gi0/1. Two risers of 47 meters connect ACCESS-SW and DIST-SW-B on ports Gi0/23 and Gi0/24. Computers are connected to numbered ports, with the length of each cable.',
   path('M4 4H350V210H190V306H4Z', 'z'), text(13, 21, 'Network room', { anchor: 'start', size: 12, b: true, cls: 'q' }), zone(202, 218, 148, 88), zone(452, 4, 204, 302, 'Ward B'),
   line(66, 100, 112, 100), line(174, 100, 236, 100), line(288, 94, 540, 94), line(288, 106, 540, 106),
   line(252, 113, 118, 232), line(262, 113, 262, 234), line(558, 113, 516, 234), line(572, 113, 604, 236),
@@ -30,7 +30,7 @@ const layer2 = () => svg(W, 312, 'Layer 2 diagram of the same network: ACCESS-SW
   text(151, 92, 'trunk: VLAN 10, 20', { size: 12 }), text(404, 86, 'riser A, trunk: VLAN 10, 20', { size: 12 }), path('M519 100l12 12M531 100l-12 12', 'r'), text(404, 124, 'riser B, blocked at Gi0/24', { size: 12 }),
   people(), tag(185, 172, 10), tag(262, 172, 10), tag(532, 178, 10), tag(604, 178, 20));
 
-const layer3 = () => svg(W, 322, 'Layer 3 diagram of the same network: EDGE-RTR joins three networks. 198.51.100.0/30 leads to the provider, 10.42.10.0/24 holds CORE-SRV, DISPATCH-01 and NURSE-STATION, 10.42.20.0/24 holds STAFF-LAPTOP. No switch is drawn, because switches do not route.',
+const layer3 = () => svg(W, 322, 'Layer 3 diagram of the same network: EDGE-RTR connects three networks. 198.51.100.0/30 leads to the provider, 10.42.10.0/24 contains CORE-SRV, DISPATCH-01 and NURSE-STATION, 10.42.20.0/24 contains STAFF-LAPTOP. No switch is drawn, because switches do not route.',
   line(72, 164, 222, 164), line(252, 153, 300, 118), line(252, 175, 300, 212),
   ...[362, 474, 592].map(x => line(x, 74, x, 104, 'd')), line(474, 226, 474, 250, 'g'),
   dev('cloud', 44, 164, 'provider'), dev('router', 240, 164, 'EDGE-RTR'),
@@ -55,7 +55,7 @@ function rack() {
   return svg(560, 34 + 18 * u + 34, 'Rack D from the front, units 17 to 34. Unit 32 CORE-SRV, unit 28 CLINIC-APP, unit 25 CLINIC-OLD marked to be removed, units 19 and 20 CCTV-NVR. All other units are empty.',
     text(296, 18, 'Rack D, front', { b: true, size: 14 }), q(138, 18, 'unit', { anchor: 'end' }), rect(144, 28, 304, 18 * u + 12, 'k'), rows,
     RACK.map(([at, h, name, does]) => [rect(150, y(at + h - 1), 292, u * h, name === 'CLINIC-OLD' ? 'fr k' : 's k'), m(160, y(at + h - 1) + u * h / 2 + 5, name, { anchor: 'start', b: true, size: 13 }), text(434, y(at + h - 1) + u * h / 2 + 4, does, { anchor: 'end', size: 12 })]),
-    q(296, 34 + 18 * u + 26, 'units 1 to 16 and 35 to 42 are reserved and not drawn'));
+    q(296, 34 + 18 * u + 26, 'units 1 to 16 and 35 to 42 are reserved and not shown'));
 }
 
 /** One floor of the library with two access points and the signal measured on it. */
@@ -72,29 +72,29 @@ const heatmap = () => {
     text(20, 284, 'Reading room', { anchor: 'start', b: true, size: 12.5 }), text(244, 288, 'Desk and catalog', { anchor: 'start', b: true, size: 12.5 }), text(503, 46, 'Archive', { b: true, size: 12.5 }), text(540, 284, 'Children', { anchor: 'end', b: true, size: 12.5 }),
     m(150, 186, '\u221248'), m(330, 258, '\u221250'), m(262, 126, '\u221258'), m(74, 236, '\u221266'), m(400, 92, '\u221265'), m(503, 96, '\u221278', { b: true }), m(508, 226, '\u221272'),
     [['fg', '\u221255 dBm or better'], ['fa', '\u221267 or better: good for calls'], ['fr', 'weaker than \u221267']].map(([c, s], i) => [rect(8 + [0, 160, 374][i], 310, 18, 14, `${c} k`), text(32 + [0, 160, 374][i], 321, s, { anchor: 'start', size: 12.5 })]),
-    q(8, 346, 'The numbers are what was measured at that spot, in dBm. Closer to zero is stronger.', { anchor: 'start' }));
+    q(8, 346, 'Each number was measured at that spot, in dBm. Closer to zero is stronger.', { anchor: 'start' }));
 };
 
-/** How long a model is sold, how long it is repaired, and how long our contract runs. */
+/** How long a model is sold, how long it is patched, and how long our contract runs. */
 const lifecycle = () => {
   const X = yr => 128 + (yr - 2020) * 42;
   const bar = (y, a, b, name, s, cls) => [text(118, y + 15, name, { anchor: 'end', size: 12.5, b: true }), rect(X(a), y, X(b) - X(a), 22, `${cls} k`), text(X(a) + 9, y + 15, s, { anchor: 'start', size: 12 })];
-  return svg(620, 184, 'Three bars on a time line from 2020 to 2031. The model is sold until the middle of 2025: end of life. The maker closes security holes until the middle of 2030: end of support. Our support contract runs until the end of 2027. Today is late in 2026, between the first two dates.',
-    bar(34, 2020, 2025.5, 'on sale', 'the maker sells the model', 'fd'), bar(66, 2020, 2030.5, 'patches', 'the maker closes security holes', 'fg'), bar(98, 2021.5, 2028, 'our contract', 'broken units are replaced', 's'),
+  return svg(620, 184, 'Three bars on a time line from 2020 to 2031. The model is sold until the middle of 2025: end of life. The vendor releases patches until the middle of 2030: end of support. Our support contract runs until the end of 2027. Today is late in 2026, between the first two dates.',
+    bar(34, 2020, 2025.5, 'on sale', 'the vendor sells it', 'fd'), bar(66, 2020, 2030.5, 'patches', 'the vendor fixes vulnerabilities', 'fg'), bar(98, 2021.5, 2028, 'our contract', 'broken units are replaced', 's'),
     line(X(2020), 134, X(2031), 134, 'l'), [2020, 2022, 2024, 2026, 2028, 2030].map(yr => [line(X(yr), 130, X(yr), 138, 'k'), q(X(yr), 153, String(yr))]),
     line(X(2026.8), 24, X(2026.8), 134, 'a'), text(X(2026.8), 17, 'today', { size: 12.5, b: true }),
     text(X(2025.5) + 7, 49, 'EOL', { anchor: 'start', b: true, size: 13 }), text(X(2030.5) + 7, 81, 'EOS', { anchor: 'start', b: true, size: 13 }),
-    q(128, 177, 'After EOL new functions soon stop. After EOS no patches come either.', { anchor: 'start' }));
+    q(128, 177, 'After EOL, new features soon stop. After EOS, patches stop too.', { anchor: 'start' }));
 };
 
 /** Where the three configurations live and what goes from one to the other. */
-const copies = () => svg(640, 236, 'Three configurations. The golden configuration builds new devices and is compared with the production configuration, which runs on the device. The production configuration is copied every night to the backup, and a backup is loaded back after a failure.',
+const copies = () => svg(640, 236, 'Three configurations. The golden configuration is used to build new devices and is compared with the production configuration, which runs on the device. The production configuration is backed up every night, and a backup is loaded after a failure.',
   box(8, 78, 150, 74, [['Golden', { b: true }], ['how every switch', { size: 12, cls: 'q' }], ['here should look', { size: 12, cls: 'q' }]], { cls: 'fa k', size: 14 }),
   box(245, 78, 150, 74, [['Production', { b: true }], ['what this switch', { size: 12, cls: 'q' }], ['does right now', { size: 12, cls: 'q' }]], { cls: 'fg k', size: 14 }),
   box(482, 78, 150, 74, [['Backup', { b: true }], ['what this switch did', { size: 12, cls: 'q' }], ['on Tuesday, 02:00', { size: 12, cls: 'q' }]], { cls: 'fd k', size: 14 }),
   arrow(160, 98, 243, 98, { cls: 'k' }), lines(201, 60, ['builds a', 'new switch'], { size: 12 }),
   arrow(160, 132, 243, 132, { cls: 'v', both: true, dash: true }), lines(201, 174, ['compare: has', 'it drifted?'], { size: 12 }),
-  arrow(397, 98, 480, 98, { cls: 'k' }), lines(438, 60, ['copy', 'every night'], { size: 12 }),
+  arrow(397, 98, 480, 98, { cls: 'k' }), lines(438, 60, ['backup', 'every night'], { size: 12 }),
   arrow(480, 132, 397, 132, { cls: 'a' }), lines(438, 174, ['load after', 'a failure'], { size: 12 }),
   q(83, 22, 'one per kind of device'), q(320, 22, 'on the device itself'), q(557, 22, 'on another machine'),
   ...[83, 320, 557].map(x => line(x, 30, x, 74, 'l', true)),

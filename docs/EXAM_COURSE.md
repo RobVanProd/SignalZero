@@ -8,11 +8,11 @@ A course for the CompTIA Network+ exam, N10-009, inside the game. This document 
 
 ## The claim, and where it stands
 
-> Someone who has reached the course's bar passes the real exam at the first attempt.
+> Someone who has reached the course's bar passes the real exam on the first attempt.
 
-**Nobody has tested this yet.** No one has sat the exam after this course, and as far as we know no certified engineer has read it. Everything below is either something a computer can check or our own judgement, and it says which. Until the test at the end of this document has been passed, neither the game nor this repository says that anybody will pass.
+**Nobody has tested this yet.** No one has taken the exam after this course, and as far as we know no certified engineer has read it. Everything below is either something a computer can check or our own judgement, and it says which. Until the test at the end of this document has been passed, neither the game nor this repository says that anybody will pass.
 
-The goal the course was built for goes further: someone who has mastered it should have *no problems* with the exam. That is a statement about those who get to the bar, not about how many do. A bar that nobody reaches would make the claim true and the course useless. So two numbers always belong together: how many of those who began reached the bar, and how many of those passed.
+The goal the course was built for goes further: someone who has mastered it should have *no problems* with the exam. That is a statement about those who get to the bar, not about how many do. A bar that nobody reaches would make the claim true and the course useless. So two numbers always belong together: how many of those who started reached the bar, and how many of those passed.
 
 ## What is in it
 
@@ -22,11 +22,11 @@ The goal the course was built for goes further: someone who has mastered it shou
 | Points | 416, one for each thing the list names: the smallest unit that is taught, asked about and counted |
 | Manual | 25 pages in 165 sections, with 110 drawings |
 | Questions for practice | 1,096 written ones, and 309 drills that make a new question every time |
-| Questions kept for mock papers | 572, never shown in practice |
+| Questions kept for mock exams | 572, never shown in practice |
 | Practicals | 47, with a new problem at every attempt, 7 of them on the game's own consoles |
-| Abbreviations | 245 |
+| Words of the exam | 245 abbreviations, and 442 words that exam questions are written in, all of them asked like flash cards |
 
-The structure follows the published objectives. Every text, question and practical is our own. Questions from the real exam are not used, not wanted and not accepted: CompTIA withdraws the certificate of people who learn from them, and a course that contains them measures nothing.
+The structure follows the published objectives. Every text, question and practical is original. Questions from the real exam are not used, not wanted and not accepted: CompTIA withdraws the certificate of people who learn from them, and a course that contains them measures nothing.
 
 What a screen cannot teach is not in it: how a crimping tool feels, how a crowded rack looks from behind. The pages explain these things and ask about them, because the exam does.
 
@@ -35,32 +35,32 @@ What a screen cannot teach is not in it: how a crimping tool feels, how a crowde
 The owner's finding of 27 October 2026 was that the game throws people into broken networks before teaching the ideas needed to fix them, and that an incident can be won by copying commands. The course answers to that.
 
 1. **The idea first.** A page explains one idea at a time in a case from the city, says why it is so, and only then names the term. Questions come afterwards.
-2. **Then answer for it.** Reading feels like knowing. A window lights only after two right answers on two different days, and "I guessed" counts as wrong. Of the ten common study techniques that Dunlosky and others compared in 2013 ([doi:10.1177/1529100612453266](https://doi.org/10.1177/1529100612453266)), testing oneself and spreading it over days are the two they rate as highly useful.
-3. **The point comes back, the question does not.** A point is asked about again after 1, 3, 7, 16 and 35 days, each time with another question where there is one. Whoever remembers the question instead of the matter gets no credit for it.
-4. **Every wrong answer has its reason.** Not "wrong", but what one would have to believe to choose it, and why that is not so.
-5. **With your own hands.** Practicals hand over a plan to fill in, a port to set up, evidence to sort out. The twelve incidents and the Night Shift are part of the course wherever they show what a page explains.
-6. **Then a paper, as on the day.** 90 questions in 90 minutes, practical ones first, in the published weights of the five domains, without marks or reasons until the end.
+2. **Then test yourself.** Reading feels like knowing. A window lights only after two right answers on two different days, and "I guessed" counts as wrong. Of the ten common study techniques that Dunlosky and others compared in 2013 ([doi:10.1177/1529100612453266](https://doi.org/10.1177/1529100612453266)), testing oneself and spreading it over days are the two they rate as highly useful.
+3. **The point comes back, the question does not.** A point is asked about again after 1, 3, 7, 16 and 35 days, each time with another question where there is one. Someone who remembers the question instead of the subject gets no credit for it.
+4. **Every wrong answer has its reason.** Not just "wrong", but what you would have to believe to choose it, and why it is not so.
+5. **Hands on.** Practicals give you a plan to fill in, a port to configure, evidence to sort. The twelve incidents and the Night Shift are part of the course wherever they show what a page explains.
+6. **Then a mock exam, as on exam day.** 90 questions in 90 minutes, practical ones first, in the published weights of the five domains, without a score or explanations until the end.
 
 ## The bar
 
-The record card says "You meet the bar" when all four are true. The numbers are `RULES` in `src/game/exam.js`. They are a judgement: CompTIA does not publish how answers turn into the 720 points of 900 that pass, so nobody outside can calculate them.
+The record card says "You meet the bar" when all four are true. The numbers are `RULES` in `src/game/exam.js`. They are a judgement: CompTIA does not publish how answers turn into the 720 of 900 points that pass, so nobody outside can calculate them.
 
 | Condition | Why |
 |---|---|
 | 95 % of the 416 points held, and at least 90 % of every objective. Held: right on two different days, and shown within the last 45 days | A gap must not hide behind a good average |
 | Every practical passed twice, on two days, without help, with at least 90 % | Once can be luck, or the memory of an hour ago |
-| Two full papers in a row with at least 85 %, no domain below 75 %, and two thirds of the questions new. New: never shown, or not for 60 days | One good paper happens. The paper must measure knowledge, not recognition |
+| Two full mock exams in a row with at least 85 %, no domain below 75 %, and two thirds of the questions new. New: never shown, or not for 60 days | One good result happens. The exam must measure knowledge, not recognition |
 | Five Night Shift tickets closed without a hint | Networks and faults nobody has explained before |
 
-The plan ("Next" on the record card) always names one thing to do. From 15 waiting questions on, they come before anything new. Papers come a week apart, the one after a good one after three days. Once the last paper is a week old, or if there has been none, a full paper comes before the waiting questions, however many they are: someone who never gets to the end of them must still find out where they stand.
+The plan ("Next" on the record card) always names one thing to do. From 15 waiting questions on, they come before anything new. Mock exams come a week apart, the one after a good one after three days. Once the last one is a week old, or if there has been none, a full mock exam comes before the waiting questions, however many there are: someone who never gets to the end of them must still find out where they stand.
 
 ## What a computer can say about this
 
 Two scripts put made-up students through the course. They show whether the rules hang together. They say nothing about people, because a student who behaves as we programmed them can only confirm what we believed.
 
-**Can one get there by guessing?** `node scripts/exam-odds.mjs`: students who truly know a share of the points and guess the rest sit our papers. "Informed" guessers can always rule out one wrong option first.
+**Can one get there by guessing?** `node scripts/exam-odds.mjs`: students who truly know a share of the points and guess the rest take our mock exams. "Informed" guessers can always rule out one wrong option first.
 
-| Truly knows | Average paper | Passes one | Two in a row within six |
+| Truly knows | Average score | Passes one | Two in a row within six |
 |---|---|---|---|
 | 70 % | 73 % | 0 % | 0 % |
 | 80 % | 80 % | 6 % | 2 % |
@@ -68,13 +68,13 @@ Two scripts put made-up students through the course. They show whether the rules
 | 90 % | 88 % | 67 % | 87 % |
 | 95 % | 92 % | 94 % | 100 % |
 
-(Informed guessers, 200 papers with 1,000 students each. Blind ones do worse: two in a row at 85 % in 13 of 100 cases, at 90 % in 74.) So the papers stop whoever knows less than 80 %. They let through three in ten of those who know 85 %. The other conditions have to do the rest.
+(Informed guessers, 200 mock exams with 1,000 students each. Blind ones do worse: two in a row at 85 % in 13 of 100 cases, at 90 % in 74.) So the mock exams stop anyone who knows less than 80 %. They let through three in ten of those who know 85 %. The other conditions have to do the rest.
 
 **Does the plan lead anywhere, and how long does it take?** `node scripts/exam-learner.mjs`: a simulated student whose memory follows FSRS-5 with its published default parameters does each day what the course suggests. Reading speed, how much sticks from a page and how well knowledge carries over to a new question are our estimates.
 
 Eight students of each kind; all 32 got there.
 
-| Student | A day | At the bar after | Work | Answers | Full papers | Expected on unseen questions 1 / 14 / 30 days later, without any study |
+| Student | A day | At the bar after | Work | Answers | Full mock exams | Expected on unseen questions 1 / 14 / 30 days later, without any study |
 |---|---|---|---|---|---|---|
 | quick to learn | 60 min | 53 to 62 days | 58 to 65 h | 2,500 to 2,900 | 2 to 3 | 88 to 89 / 85 to 86 / 81 to 83 % |
 | quick to learn | 30 min | 105 to 112 days | 65 to 69 h | 3,000 to 3,300 | 2 | 88 to 89 / 86 / 83 to 84 % |
@@ -83,9 +83,9 @@ Eight students of each kind; all 32 got there.
 
 Three things came out that are worth knowing before one trusts the bar.
 
-- **It lets people through who are not safe.** The slow student meets it with 81 to 82 % expected on questions they have never seen. The two papers that let them through lie 4 to 11 points above that, 7 on average, because some of their questions have been seen, and because two good days in a row are partly luck. How far 81 % is from passing nobody can say. The figure itself is mostly our assumption: we let this student carry only 85 of 100 known points over to a new question, so with a perfect memory it would still be 85 %. Whether people are like that is a question for step 1.
-- **It goes stale.** Without repetition the expected score falls by several points within two weeks. The record card therefore says: book the exam for one of the next days, and keep answering until then.
-- **The first version of the plan did not work.** It repeated every question until it sat, which took over 150 hours or ended with no unseen questions left. The second one had a dead end for slow learners, which only showed with the complete question bank. Both are tests now (`tests/unit/exam-plan.test.js`).
+- **It lets people through who are not safe.** The slow student meets it with 81 to 82 % expected on questions they have never seen. The two mock exams that let them through are 4 to 11 points above that, 7 on average, because they have seen some of the questions, and because two good days in a row are partly luck. Nobody can say how far 81 % is from passing. The figure itself is mostly our assumption: we let this student carry only 85 of 100 known points over to a new question, so with a perfect memory it would still be 85 %. Whether people are like that is a question for step 1.
+- **It goes stale.** Without repetition the expected score falls by several points within two weeks. The record card therefore says: book the exam for one of the next few days, and keep answering until then.
+- **The first version of the plan did not work.** It repeated every question until it stuck, which took over 150 hours or ended with no unseen questions left. The second one had a dead end for slow learners, which only showed with the complete question bank. Both are tests now (`tests/unit/exam-plan.test.js`).
 
 ## How the content was made, and what its checks are worth
 
@@ -95,14 +95,14 @@ Pages, questions and practicals were written by AI agents and read a second time
 
 | The second readers of the 25 chapters | |
 |---|---|
-| Answered before looking at the key | 4,496 answers. 4,491 were as in the key at the first try, the other five were slips of the reader |
+| Answered before looking at the key | 4,496 answers. 4,491 matched the key on the first try, the other five were slips of the reader |
 | Corrected afterwards | 543 places: 118 misleading, 86 asked about but not taught, 85 false, 80 unclear, 51 with a second option one could defend, 46 where the answer gave itself away, 19 taught but never asked about, 1 wrong key, 57 others |
 
 One more reader went through all 25 pages in the order in which they are learned. They still found 27 places, most of them words used before they were explained, some up to sixteen chapters early.
 
 **Agreement is not proof.** In chapter 1.7 the second reader agreed with the key in all 223 answers, and one key was still wrong: both had made the same mistake about a PC that calls a 169.254 address. A second key had been right once and is no longer true for today's browsers. Both were found by the reading afterwards, not by the comparison. Most of what was wrong stood in explanations, where no comparison looks.
 
-What a machine checks in every test run: that every point is taught, asked about in practice and kept for papers; that every one of 400 variants of each drill has one right answer and three different wrong ones; that every practical can be solved and is not solved from the start; that console practicals are solved by the commands we say solve them; that the right option is not the longest one, nor always in the same place; that no text is cut off, hidden or printed as "undefined". `python3 scripts/ipv4-check.py` works out all IPv4 questions a second time without the game's code; to show that it would notice, `--break` falsifies every key first, and it catches all of them.
+What a machine checks in every test run: that every point is taught, asked about in practice and in at least one question kept for mock exams; that every one of 400 variants of each drill has one right answer and three different wrong ones; that every practical can be solved and is not solved from the start; that console practicals are solved by the commands we say solve them; that the right option is not the longest one, nor always in the same place; that no text is cut off, hidden or printed as "undefined". `python3 scripts/ipv4-check.py` works out all IPv4 questions a second time without the game's code; to show that it would notice, `--break` falsifies every key first, and it catches all of them.
 
 What no machine here can check is whether a sentence is true.
 
@@ -125,35 +125,35 @@ What the figures are worth: the judge was an agent of the same kind as the autho
 The same agents turned on our own questions.
 
 - **Answers without the question.** An agent that knows the subject saw only the options of 200 questions and picked the right one in 162. In 74 cases that was knowledge: the other three were false whatever was asked. In 93 it went by the look and was right in 73. A person without knowledge would do worse; how much worse nobody has measured. The questions that gave most away were rewritten.
-- **Twins.** In a quarter of all simulated first papers two questions asked the same thing, and a first paper held 12 on average that practice had already asked in other words. 51 questions were replaced, after which it was 7. In 63 pairs the same idea stands in another case, on purpose.
+- **Twins.** In a quarter of all simulated first mock exams two questions asked the same thing, and a first mock exam held 12 on average that practice had already asked in other words. 51 questions were replaced, after which it was 7. In 63 pairs the same idea appears in another case, on purpose.
 
 ## The test
 
 Proposed on 25 December 2026. Change the thresholds before the first person takes part, not after.
 
-**Step 0. Does a paper measure what it should?** One afternoon, six people: three who hold Network+ or have worked as network engineers for years, three who have never dealt with networks. Each sits one full paper in a fresh browser (`Mock exam`), without opening the course. Afterwards the engineers go through what they got wrong and say where they would defend their answer.
+**Step 0. Does a mock exam measure what it should?** One afternoon, six people: three who hold Network+ or have worked as network engineers for years, three who have never dealt with networks. Each takes one full mock exam in a fresh browser (`Mock exam`), without opening the course. Afterwards the engineers go through what they got wrong and say where they would defend their answer.
 
 | | Passed if | If not |
 |---|---|---|
-| Order | every engineer scores higher than every novice. By chance that happens once in 20 times | the paper measures something else. Stop |
-| Level | every engineer reaches 70 % | the paper is harder than the job, or strange. Look at what they missed before anything else |
+| Order | every engineer scores higher than every novice. By chance that happens once in 20 times | the mock exam measures something else. Stop |
+| Level | every engineer reaches 70 % | the mock exam is harder than the job, or strange. Look at what they missed before anything else |
 | Keys | an engineer can defend their answer in at most 3 of the 270 questions | the chapters need a reading by people before anybody learns from them |
-| Time | every engineer hands in before the clock ends | our papers ask for more than the exam does in the same 90 minutes. Fewer or shorter practicals |
+| Time | every engineer hands in before the clock ends | our mock exams ask for more than the real one does in the same 90 minutes. Fewer or shorter practicals |
 
-The time is a guess so far. The questions of a paper have about 50 words each and its five practicals about 1,600 together. At reading speeds and pauses that we assumed, a paper takes a quick reader 40 minutes and a slow one 75 to 80. Nobody has been timed. The report of a paper says how long practicals and questions took.
+The time is a guess so far. The questions of a mock exam have about 50 words each and its five practicals about 1,600 together. At reading speeds and pauses that we assumed, it takes a quick reader 40 minutes and a slow one 75 to 80. Nobody has been timed. The report says how long practicals and questions took.
 
 Even without a single defended answer, 270 questions only show that at most 1.1 % of all are wrong (95 % confidence): up to 21 of 1,977.
 
 One engineer and 90 minutes are enough to fail the last three. **This is the smallest next step, and it needs no preparation.**
 
-**Step 1. Does it carry over to questions we did not write?** Ten people who reached the bar sit a complete practice test by a publisher who has nothing to do with this project, once, on the clock, never seen before. Which test, and its pass mark, is written down here before the first of them begins. Passed if at least 8 of 10 reach that pass mark. If the course gets nine of ten people there, this step succeeds with a probability of 93 %; if only six of ten, with 17 %.
+**Step 1. Does it carry over to questions we did not write?** Ten people who reached the bar take a complete practice test by a publisher who has nothing to do with this project, once, on the clock, never seen before. Which test, and its pass mark, is written down here before the first of them begins. Passed if at least 8 of 10 reach that pass mark. If the course gets nine of ten people there, this step succeeds with a probability of 93 %; if only six of ten, with 17 %.
 
-**Step 2. The exam.** Twenty people who reached the bar, had not sat the exam before and would take it anyway do so within 14 days. At least ten of them have worked with networks for less than a year. Passed if at least 18 of 20 pass at the first attempt. The third failure ends the step.
+**Step 2. The exam.** Twenty people who reached the bar, had not taken the exam before and were going to take it anyway do so within 14 days. At least ten of them have worked with networks for less than a year. Passed if at least 18 of 20 pass on the first attempt. The third failure ends the step.
 
 - 18 of 20 show that at least 72 % of such people pass (95 % confidence, one-sided). They do not show 90 %. That would take 29 of 29, or 45 of 46.
 - If the true rate is 95 %, this step succeeds with 92 %; at 90 % with 68 %; at 80 % with 21 %; at 70 % with 4 %. So a course that is really good can fail here, one that is not good hardly passes.
 
-Who takes part is written down when they begin the course, not when they reach the bar. Reported are all of them: how many began, how many reached the bar, after how many hours, and what they had known before. Someone who reaches the bar and does not go to the exam within the 14 days is replaced and counted; with more than four of them the step is void.
+Who takes part is written down when they start the course, not when they reach the bar. All of them are reported: how many started, how many reached the bar, after how many hours, and what they knew before. Someone who reaches the bar and does not take the exam within the 14 days is replaced and counted; with more than four of them the step is void.
 
 **Decision rule.** Steps are taken in this order, and none begins before the one before it is passed. If step 1 or 2 fails, the course is changed and tested with new people. After an exam, CompTIA's score report shows [in which areas a candidate needs to improve](https://comptia.org/testing/testing-options/after-your-exam): these are the chapters to look at first. The bar may be raised after a failure. It is not lowered after a success.
 
@@ -162,8 +162,8 @@ Who takes part is written down when they begin the course, not when they reach t
 | After | The game may say |
 |---|---|
 | today | Nobody has yet compared this bar with real exam results |
-| step 1 | *n* of 10 people who reached the bar passed a practice test by someone else at the first try |
-| step 2, whatever its result | *n* of 20 people who reached the bar passed the exam at the first attempt |
+| step 1 | *n* of 10 people who reached the bar passed a practice test by someone else on the first try |
+| step 2, whatever its result | *n* of 20 people who reached the bar passed the exam on the first attempt |
 
 Never: that somebody will pass.
 

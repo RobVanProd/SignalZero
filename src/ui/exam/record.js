@@ -9,19 +9,19 @@ import { standing, readiness, nextStep, dueList, missedList, COURSE, RULES, pape
 const ISSUES = 'https://github.com/RobVanProd/SignalZero/issues';
 const pct = x => `${Math.round(x * 100)}%`;
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
-export const when = (t, now) => { const d = Math.round((t - now) / 60000); return d < 60 ? `in ${Math.max(1, d)} minutes` : d < 36 * 60 ? `in ${Math.round(d / 60)} hours` : `in ${Math.round(d / 1440)} days`; };
+export const when = (t, now) => { const d = Math.round((t - now) / 60000); return d < 60 ? `in ${many(Math.max(1, d), 'minute')}` : d < 36 * 60 ? `in ${many(Math.round(d / 60), 'hour')}` : `in ${Math.round(d / 1440)} days`; };
 
 /** What the card on the left says, and what its button does. */
 function next(x) {
   const n = nextStep(x.st, x.bank, { now: x.now() });
   const o = n.objective && objective(n.objective);
   return {
-    review: () => ['Practice', `${many(n.due + n.missed, 'question')} for today`, 'About points you knew once, or missed last time. Answering for them now, before they are gone, is what makes them stay.', `Answer ${Math.min(RULES.batch, n.due + n.missed)} now`, () => x.show('practice', { size: Math.min(RULES.batch, n.due + n.missed), start: true })],
+    review: () => ['Practice', `${many(n.due + n.missed, 'question')} for today`, 'About points you knew once, or missed last time. Answering now, before they fade, is what makes them stick.', `Answer ${Math.min(RULES.batch, n.due + n.missed)} now`, () => x.show('practice', { size: Math.min(RULES.batch, n.due + n.missed), start: true })],
     practice: () => ['Practice', `Finish ${o.id}`, `You have read the page on ${lower(o.title)}. ${many(n.left, 'point')} on it ${n.left === 1 ? 'has' : 'have'} not been asked yet.`, `Practice ${o.id}`, () => x.show('practice', { objective: o.id, size: 12, news: true, start: true })],
-    practical: () => ['Practical', n.title, `Objective ${o.id}. ${{ new: 'The exam does not only ask, it hands you something to set up or to sort out.', seen: 'It did not work out last time. The numbers are new, the task is the same.', once: 'You have done this once. Doing it again on another day is what shows that you can.' }[n.state]}`, 'Start the practical', () => x.show('practical', { id: n.job })],
+    practical: () => ['Practical', n.title, `Objective ${o.id}. ${{ new: 'The exam does not only ask questions. It also hands you something to set up or sort out.', seen: 'It did not work out last time. The numbers are new, the task is the same.', once: 'You have done this once. Doing it again on another day is what shows that you can.' }[n.state]}`, 'Start the practical', () => x.show('practical', { id: n.job })],
     read: () => ['Manual', `${o.id} ${o.title}`, SYLLABUS.some(q => x.st.read[q.id]) ? 'The next page of the course.' : 'Start here. Read a page, answer questions about it, and come back tomorrow: that is the whole method.', 'Open the page', () => x.show('manual', { objective: o.id })],
-    paper: () => ['Mock exam', x.st.papers.length ? 'Sit another paper' : 'Sit your first paper', 'You have worked through the course. A paper under exam conditions shows what is still missing.', 'To the paper', () => x.show('paper')],
-    rest: () => ['Nothing due', 'Come back later', `The next question returns ${when(n.at, x.now())}. Repeating it sooner would feel good and prove nothing. The abbreviations are a deck of their own.`, 'Go through the words', () => x.show('words')],
+    paper: () => ['Mock exam', x.st.papers.length ? 'Take another mock exam' : 'Take your first mock exam', 'You have worked through the course. A mock exam under real conditions shows what is still missing.', 'Go to the exam', () => x.show('paper')],
+    rest: () => ['Nothing due', 'Come back later', `The next question returns ${when(n.at, x.now())}. Repeating it sooner would feel good and prove nothing. The words of the exam are decks of their own.`, 'Go through the words', () => x.show('words')],
   }[n.do]();
 }
 const lower = t => (/^[A-Z]{2}|^IPv|^DHCP/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
@@ -29,7 +29,7 @@ const lower = t => (/^[A-Z]{2}|^IPv|^DHCP/.test(t) ? t : t[0].toLowerCase() + t.
 const BAR = {
   points: r => ['Every window lit', `${r.have} of ${POINTS.size} points held, ${r.need} needed, and no objective below ${pct(RULES.heldEach)}`],
   practicals: () => ['Every practical, twice', `passed without help on two different days`],
-  papers: () => ['Two full papers in a row', `at least ${pct(RULES.paper.overall)}, no domain below ${pct(RULES.paper.domain)}, most questions new to you`],
+  papers: () => ['Two full exams in a row', `at least ${pct(RULES.paper.overall)}, no domain below ${pct(RULES.paper.domain)}, most questions new to you`],
   tickets: () => [`${RULES.tickets} Night Shift tickets`, 'closed without a hint, on networks you do not know'],
 };
 
@@ -37,7 +37,7 @@ function bar(x) {
   const list = readiness(x.st, x.bank, { now: x.now(), tickets: x.host.tickets });
   const ready = list.every(r => r.ok);
   return h('section', { class: 'x-bar glass' }, h('h3', {}, ready ? 'You meet the bar' : 'The bar'),
-    h('p', { class: 'small muted' }, ready ? 'Everything we can check, you have shown. Book the exam for one of the next days, and keep answering what comes back until then: two weeks without it cost a lot.' : 'Meet all four and we would send you to the exam.'),
+    h('p', { class: 'small muted' }, ready ? 'You have shown everything we can check. Book the exam for one of the next few days, and keep answering what comes back until then: two weeks without it costs a lot.' : 'Meet all four and we would send you to the exam.'),
     list.map(r => {
       const [name, how] = BAR[r.id](r);
       const share = r.need ? Math.min(1, r.have / r.need) : 0;
@@ -54,11 +54,11 @@ function papers(x) {
   const W = 420, H = 120, l = 34, b = 18, at = i => l + 14 + (i * (W - l - 40)) / Math.max(1, ps.length - 1), y = v => 8 + (1 - v) * (H - b - 8);
   const dots = ps.map((p, i) => `<g><title>${new Date(p.t).toLocaleDateString()} · ${PAPERS[p.kind].name}: ${pct(p.score)}</title><circle cx="${at(i)}" cy="${y(p.score)}" r="11" class="hit"/><circle cx="${at(i)}" cy="${y(p.score)}" r="${p.kind === 'full' ? 5 : 3.5}" class="${paperPasses(p) ? 'dot on' : 'dot'}"/></g>`).join('');
   const last = ps[ps.length - 1];
-  const svg = `<svg viewBox="0 0 ${W} ${H}" class="x-chart" role="img" aria-label="Paper scores, oldest first: ${ps.map(p => pct(p.score)).join(', ')}. The bar is ${pct(RULES.paper.overall)}."><path d="M${l} ${y(0)}H${W - 4}M${l} ${y(0.5)}H${W - 4}M${l} ${y(1)}H${W - 4}" class="grid"/>${[0, 0.5, 1].map(v => `<text x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${pct(v)}</text>`).join('')}<path d="M${l} ${y(RULES.paper.overall)}H${W - 4}" class="goal"/><path d="${ps.map((p, i) => `${i ? 'L' : 'M'}${at(i)} ${y(p.score)}`).join('')}" class="ln"/>${dots}<text x="${at(ps.length - 1)}" y="${y(last.score) - 10}" text-anchor="middle" class="v">${pct(last.score)}</text></svg>`;
-  return h('section', { class: 'x-papers' }, h('h3', {}, 'Your papers'), h('div', { html: svg }), h('p', { class: 'small muted' }, `Large dots are full papers. The dashed line is the bar, ${pct(RULES.paper.overall)}.`));
+  const svg = `<svg viewBox="0 0 ${W} ${H}" class="x-chart" role="img" aria-label="Mock exam scores, oldest first: ${ps.map(p => pct(p.score)).join(', ')}. The bar is ${pct(RULES.paper.overall)}."><path d="M${l} ${y(0)}H${W - 4}M${l} ${y(0.5)}H${W - 4}M${l} ${y(1)}H${W - 4}" class="grid"/>${[0, 0.5, 1].map(v => `<text x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${pct(v)}</text>`).join('')}<path d="M${l} ${y(RULES.paper.overall)}H${W - 4}" class="goal"/><path d="${ps.map((p, i) => `${i ? 'L' : 'M'}${at(i)} ${y(p.score)}`).join('')}" class="ln"/>${dots}<text x="${at(ps.length - 1)}" y="${y(last.score) - 10}" text-anchor="middle" class="v">${pct(last.score)}</text></svg>`;
+  return h('section', { class: 'x-papers' }, h('h3', {}, 'Your mock exams'), h('div', { html: svg }), h('p', { class: 'small muted' }, `Large dots are full exams. The dashed line is the bar, ${pct(RULES.paper.overall)}.`));
 }
 
-const WORDS = { held: 'held', once: 'shown once', seen: 'missed or guessed', fading: 'fading', new: 'not asked yet' };
+const WORDS = { held: 'held', once: 'right once', seen: 'missed or guessed', fading: 'fading', new: 'not asked yet' };
 
 export function record(x) {
   const now = x.now();
@@ -94,7 +94,7 @@ export function record(x) {
     h('div', { class: 'x-top' },
       h('header', { class: 'x-hero' }, h('div', { class: 'eyebrow' }, 'Record of qualification'),
         h('h2', {}, held ? h('span', {}, String(held)) : null, held ? ` of ${POINTS.size} windows lit` : 'The whole exam is one city'),
-        h('p', {}, `${POINTS.size} windows, one for each thing the exam may ask about. A window lights when you have answered for it on two different days. Not when you have read about it.`)),
+        h('p', {}, `${POINTS.size} windows, one for each thing the exam may ask about. A window lights when you get it right on two different days. Not when you have read about it.`)),
       h('section', { class: 'stub sheet holes x-next' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), `Next · ${kind}`), due ? h('span', {}, `${due} waiting`) : null), h('h2', {}, title), h('p', {}, text), h('button', { class: 'btn primary', type: 'button', onclick: go }, label, icon('go'))),
       city, tip, bar(x), papers(x)),
     h('h3', { class: 'x-h' }, 'The course, in the order that makes sense'), course,

@@ -34,7 +34,7 @@ export function openCourseOnly(back) {
       kept = store.save(EXAM_KEY, st);
       if (kept || told) return;
       told = true;
-      ask({ title: 'Nothing can be stored here', text: 'This browser does not let the page keep anything, or its storage is full. Everything works, but your record is gone when you close the page.', ok: 'Understood', cancel: null });
+      ask({ title: 'Nothing can be saved here', text: 'This browser does not let the page keep anything, or its storage is full. Everything works, but your record is lost when you close the page.', ok: 'Understood', cancel: null });
     },
     log() {}, play() {},
     incident: id => { const name = partName(id); return name && { name, go: false }; },

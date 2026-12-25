@@ -314,7 +314,7 @@ const GROUPS = {
       await app(a, x => { window.__SZ__.run('ACCESS-SW', 'show vlan brief'); x.save(); });
       await app(b, x => { window.__SZ__.open('CORE-SRV'); x.openEditor({ dev: 'CORE-SRV', path: '/etc/hosts', text: 'old', isNew: false }); });
       await look(b); // at once: the editor is about to take the keyboard, and must leave it to the question
-      await b.waitForSelector('.ask-ov :text("This shift went on in another tab")');
+      await b.waitForSelector('.ask-ov :text("This shift continued in another tab")');
       await look(b);
       assert.equal(await b.locator('.ask-ov').count(), 1, 'asked once');
       await b.waitForTimeout(60);
@@ -324,12 +324,12 @@ const GROUPS = {
       assert.deepEqual(await app(b, x => [!!x.elsewhere, !!x.editorOpen, x.overlayKind, x.eng.s.events.some(e => e.line === 'show vlan brief'), x.world.controls.enabled]), [false, false, null, true, true]);
       await away(a);
     });
-    await check('"Go on from here" keeps this tab\'s shift, and the other one steps back; the menu never promises to save where nothing is saved', async () => {
+    await check('"Continue from here" keeps this tab\'s shift, and the other one steps back; the menu never promises to save where nothing is saved', async () => {
       await app(a, x => { window.__SZ__.run('ACCESS-SW', 'show spanning-tree'); x.openMenu(); });
       assert.match(await a.textContent('#ui > .overlay'), /Quit to title \(nothing is saved here\)/);
       await a.click('text=Resume');
       await look(a);
-      await a.click('.ask-ov >> text=Go on from here');
+      await a.click('.ask-ov >> text=Continue from here');
       await away(b);
       assert.ok((await stored(a)).includes('show spanning-tree'));
       await app(a, x => x.openMenu());
@@ -348,7 +348,7 @@ const GROUPS = {
       await app(a, x => { window.__SZ__.run('ACCESS-SW', 'show version'); localStorage.setItem('signalzero.tab.shift', '"another"'); x.save(); });
       assert.ok(!(await stored(a)).includes('show version'), 'it asks before it writes');
       await back();
-      await a.click('.ask-ov >> text=Go on from here');
+      await a.click('.ask-ov >> text=Continue from here');
       assert.ok((await stored(a)).includes('show version'));
       await app(a, x => x.quitToTitle());
     });
@@ -374,7 +374,7 @@ const GROUPS = {
       await app(a, x => x.saveAll());
       assert.ok(await stored(b, LESSON) === before);
       await look(a);
-      await a.waitForSelector('.ask-ov :text("This lesson went on in another tab")');
+      await a.waitForSelector('.ask-ov :text("This lesson continued in another tab")');
       await a.keyboard.press('Escape');
       await a.waitForFunction(i => window.__SZ__.lesson()?.st.i === i, i);
       assert.equal(await a.locator('.bench').count(), 1);
@@ -1084,7 +1084,7 @@ const GROUPS = {
       assert.equal(Object.keys((await st()).items).length, before);
     });
     await check('course: the page keys move the manual; a jump to the last section is not reading, the whole page is', async () => {
-      await p.click('text=Go on with the course');
+      await p.click('text=Continue the course');
       const read = () => p.evaluate(() => Object.keys(window.__SZ__.exam().st.read));
       const top = () => p.evaluate(() => document.querySelector('.ex .x-mid').scrollTop);
       await p.click('.ex-nav >> text=Manual');
@@ -1102,7 +1102,7 @@ const GROUPS = {
       await p.keyboard.press('Escape');
     });
     await check('course: an incident opened from a page leads back to that page', async () => {
-      await p.click('text=Go on with the course');
+      await p.click('text=Continue the course');
       await p.evaluate(() => window.__SZ__.exam().show('manual', { objective: '1.4' }));
       await p.click('.ex .x-game button');
       await p.waitForSelector('text=Start incident');
@@ -1150,7 +1150,7 @@ const GROUPS = {
       assert.match(await p.textContent('.ex .cmdline .pr'), /config-vlan/);
       await p.click('.ex-nav >> text=Practicals'); // pressed again: the list, with a way back
       await p.waitForSelector('.ex .x-list');
-      await p.click('.ex .x-hero >> text=Go on: A network for the new office');
+      await p.click('.ex .x-hero >> text=Continue: A network for the new office');
       await p.waitForSelector('.ex .cmdline input');
       // leaving the course does lose it, so that is asked, also from another page
       await p.click('.ex-nav >> text=Record');
@@ -1168,14 +1168,14 @@ const GROUPS = {
       const before = await exam(e => e.view.session.cur.id);
       await exam(e => { const c = e.view.session.cur; e.view.session.answer(c.item.kind === 'one' ? c.item.options.findIndex(o => !o.ok) : null); e.view.shown(); });
       assert.ok((await st()).items[before] || await exam((e, k) => !!e.st.items[k], before), 'the answer is on record before "Next"');
-      await p.click('.ex .x-card >> text=/^Read it up/');
+      await p.click('.ex .x-card >> text=/^Look it up/');
       await p.waitForSelector('.ex .x-page');
       await p.click('.ex .x-margin >> text=/^Back to/');
       await p.waitForSelector('.ex .x-res');
       assert.equal(await exam(e => e.view.session.cur.id), before, `the same question of ${id}`);
       await exam(e => { e.desk.clear(); e.view.session.cur = null; });
     });
-    await check('course: work on the consoles of a mock paper survives other questions, a break and a reload, and is marked', async () => {
+    await check('course: work on the consoles of a mock exam survives other questions, a break and a reload, and is marked', async () => {
       let seed = 1, paper;
       do paper = buildPaper(emptyExam(), course, { kind: 'short', seed: seed++, now: Date.now() }); while (!paper.list.some(q => q.job === 'new-desk'));
       const at = paper.list.findIndex(q => q.job === 'new-desk');
@@ -1197,12 +1197,12 @@ const GROUPS = {
       await p.reload(); // in the same second: what was typed last is on record already
       await u.ready(p);
       await app(p, a => a.openExam('paper'));
-      await p.click('.ex >> text=Go on');
+      await p.click('.ex >> text=Continue');
       await p.waitForSelector('.ex .cmdline input');
       assert.match(await open(), /answered/);
       await p.click('.x-ptop >> text=Hand in');
       await p.click('.overlay.ask-ov button:has-text("Hand in")');
-      await p.waitForSelector('text=/Not there yet|A strong paper|At the bar/');
+      await p.waitForSelector('text=/Not there yet|A strong result|This one meets the bar/');
       const s = await st();
       assert.equal(s.last.results[at], 1);
       assert.equal(s.papers.pop().score, 1 / paper.list.length);
@@ -1222,7 +1222,7 @@ const GROUPS = {
       assert.ok(used > 0.9 && used < 60, `clock at ${used}`);
       await p.click('.x-ptop >> text=Hand in');
       await p.click('.overlay.ask-ov button:has-text("Hand in")');
-      await p.waitForSelector('text=/Not there yet|A strong paper|At the bar/');
+      await p.waitForSelector('text=/Not there yet|A strong result|This one meets the bar/');
       const paper = (await st()).papers[0];
       const jobs = list.filter(q => q.job).length;
       assert.ok(paper.score >= (list.length - jobs) / list.length - 1e-9, `score ${paper.score} with ${jobs} practical left empty`);
@@ -1233,7 +1233,7 @@ const GROUPS = {
       await p.click('text=Start the clock');
       await p.waitForSelector('.ex .x-time');
       await p.click('.x-ptop >> text=Hand in');
-      await p.waitForSelector('text=Hand in the paper?');
+      await p.waitForSelector('text=Hand in the exam?');
       await p.evaluate(() => { const r = window.__SZ__.exam().st.running; r.used = r.paper.minutes * 60 - 0.5; });
       await p.click('text=See the report');
       await p.waitForSelector('text=Examination report');
@@ -1252,9 +1252,9 @@ const GROUPS = {
       await p.reload();
       await u.ready(p);
       assert.doesNotMatch(await p.textContent('#title .stub.course'), /waiting for you/);
-      await p.click('text=Go on with the course');
+      await p.click('text=Continue the course');
       await p.click('.ex-nav >> text=Mock exam');
-      await p.waitForSelector('text=The paper you had begun cannot go on.');
+      await p.waitForSelector('text=The mock exam you started cannot be continued.');
       assert.equal((await st()).papers.length, 2, 'and it is not marked');
     });
     return u.errors;
@@ -1271,6 +1271,29 @@ const GROUPS = {
     const later = ms => p.evaluate(ms => { window.later += ms; }, ms);
     const top = sel => p.evaluate(s => Math.round(document.querySelector(s).scrollTop), sel);
     await enter();
+    await check('desk: the cover of the mock exam leads to the words an exam is written in, and those lead to their pages', async () => {
+      await p.click('.ex-nav >> text=Mock exam');
+      await p.click('.ex >> text=How the exam asks');
+      const said = () => p.evaluate(() => [...document.querySelectorAll('.ex .x-words .x-table tbody tr')].map(r => r.cells[0].textContent.trim()));
+      const all = await said();
+      assert.deepEqual([all[0], await p.textContent('.ex .seg .on')], ['FIRST', 'How the exam asks']);
+      assert.ok(all.includes('mitigate') && all.includes('fault tolerance'), 'the general words and those of the pages');
+      await p.fill('.ex .x-wtop input', 'fault tol');
+      assert.deepEqual(await said(), ['fault tolerance']);
+      await p.click('.ex .x-words >> text=page 3.3');
+      await p.waitForSelector('.ex .x-page');
+      assert.equal(await p.textContent('.ex .x-page > section:last-of-type h3'), 'In the words of the exam');
+      await p.click('.ex-nav >> text=Words');
+      assert.equal((await said())[0], 'FIRST', 'the list that was open last');
+      await p.click('.ex .seg >> text=Abbreviations');
+      assert.equal((await said()).length, WORDS.length);
+      await p.click('.ex .seg >> text=How the exam asks');
+      await p.click('.ex >> text=Ask me 20');
+      const asked = await exam(e => e.view.session.queue.map(q => q.id || q));
+      assert.ok(asked.length === 20 && asked.every(id => id.startsWith('term/')), 'a round of these words');
+      assert.match(await p.textContent('.ex .x-card .fh'), /How the exam asks/);
+      await exam(e => { e.desk.clear(); e.view.session.cur = null; e.x.wordSet = null; e.st.parts = {}; e.keep(); e.show('record'); });
+    });
     await check('desk: another round of abbreviations asks new ones, and those missed come first the next day', async () => {
       await p.click('.ex-nav >> text=Words');
       await p.click('.ex >> text=Ask me 20');
@@ -1287,7 +1310,7 @@ const GROUPS = {
       };
       const first = await round(3);
       assert.equal(first.length, 20);
-      assert.match(await p.textContent('.ex .x-card'), /17 of 20 at the first try/);
+      assert.match(await p.textContent('.ex .x-card'), /17 of 20 on the first try/);
       assert.match(await p.textContent('.ex .x-card'), /What you missed comes first in the rounds from tomorrow on/);
       await p.click('.ex >> text=Another round');
       const second = await round(0);
@@ -1301,7 +1324,9 @@ const GROUPS = {
       await exam(e => { e.desk.clear(); e.view.session.cur = null; e.show('record'); });
     });
     await check('desk: a page read on two days counts as read, its end alone does not', async () => {
-      const seenTo = async n => { for (let i = 0; i < n; i++) { await p.evaluate(i => document.querySelectorAll('.ex .x-page > section')[i].scrollIntoView(), i); await p.waitForTimeout(60); } };
+      // the page notes a section a moment after it has come into view: wait for the note, a busy machine takes longer
+      const noted = i => p.waitForFunction(i => { const { st } = window.__SZ__.exam(); return st.read['1.4'] || (st.parts['1.4'] || []).length > i; }, i, { timeout: 15000 });
+      const seenTo = async n => { for (let i = 0; i < n; i++) { await p.evaluate(i => document.querySelectorAll('.ex .x-page > section')[i].scrollIntoView(), i); await noted(i); } };
       const end = async () => { await p.evaluate(() => { const m = document.querySelector('.ex .x-mid'); m.scrollTop = m.scrollHeight; }); await p.waitForTimeout(120); };
       const read = () => exam(e => Object.keys(e.st.read));
       await exam(e => e.show('manual', { objective: '1.4' }));
@@ -1315,11 +1340,12 @@ const GROUPS = {
       await end();
       assert.deepEqual(await read(), [], 'only the beginning and the end of 1.7 were seen');
       await exam(e => e.show('manual', { objective: '1.4' }));
-      for (let i = 3; i < n; i++) { await p.click(`.ex .x-jump button >> nth=${i}`); await p.waitForTimeout(60); }
+      for (let i = 3; i < n; i++) { await p.click(`.ex .x-jump button >> nth=${i}`); await noted(i); }
       await end();
+      await p.waitForFunction(() => window.__SZ__.exam().st.read['1.4'], null, { timeout: 15000 });
       assert.deepEqual([await read(), Object.keys((await st()).parts)], [['1.4'], ['1.7']], 'and the list of its sections is no longer kept');
     });
-    await check('desk: after a look at the manual everything stands where it was, on a mock paper too', async () => {
+    await check('desk: after a look at the manual everything is where it was, in a mock exam too', async () => {
       const places = () => p.evaluate(() => ['.x-pane', '.x-job', '.x-ev', '.x-con [role=log]'].map(s => Math.round(document.querySelector(`.ex ${s}`).scrollTop)));
       await exam(e => e.show('practical', { id: 'guest-acl', seed: 3 }));
       await p.waitForSelector('.ex .cmdline input');

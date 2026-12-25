@@ -60,7 +60,7 @@ export function present(item, rng) {
 /** Typed answers: case, repeated spaces and a trailing dot or semicolon never decide. */
 export const norm = s => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.;]$/, '');
 
-const UNITS = { watts: 'w|watts?', minutes: 'min|minutes?', ms: 'ms|milliseconds?', percent: '%|percent', lines: 'lines?' };
+const UNITS = { watts: 'w|watts?', minutes: 'min|minutes?', ms: 'ms|milliseconds?', percent: '%|percent', links: 'links?|lines?' };
 /**
  * Does a typed text mean this number? 1433 and 1,433 are the same, so are 57.2 and 57,2, and the unit that was asked for
  * may stand behind it. What can be read in two ways counts if one of them is right.

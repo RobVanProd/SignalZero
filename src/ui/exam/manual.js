@@ -36,12 +36,12 @@ export function manual(x, { objective: id = null, section = null } = {}) {
   const left = [...x.desk.values()].pop();
   const jobs = x.bank.practicalsOf(id);
   const after = ORDER[ORDER.indexOf(id) + 1];
-  const foot = h('div', { class: 'x-foot' }, h('h3', {}, 'Now answer for it'), h('p', {}, 'Reading feels like knowing. Close the page in your head and find out.'),
+  const foot = h('div', { class: 'x-foot' }, h('h3', {}, 'Now test yourself'), h('p', {}, 'Reading feels like knowing. Put the page away and find out.'),
     h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: practice }, `Practice ${id}`, icon('go')), jobs.map(j => h('button', { class: 'btn', type: 'button', onclick: () => x.show('practical', { id: j.id }) }, `Practical: ${j.title}`)), after ? h('button', { class: 'btn ghost', type: 'button', onclick: () => x.show('manual', { objective: after }) }, `Next page: ${after}`) : null));
   const page = h('article', { class: 'x-page sheet holes', 'aria-label': `${id} ${o.title}` },
     h('header', {}, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), PLACE.org), h('span', {}, `Form ${FORMS.manual[0]} · Manual ${id}`)), h('h2', {}, o.title), h('p', { class: 'x-verb' }, VERB[o.verb])),
     pages.map(s => h('section', { id: `s-${s.id}`, tabindex: -1 }, h('h3', {}, s.title), blocks(s.body, x.ctx))), foot);
-  const marks = h('ul', { class: 'x-points' }, st.points.map(p => h('li', { class: p.state }, h('i', { 'aria-hidden': 'true' }), p.text, h('span', { class: 'vh' }, { held: ', held', once: ', shown once', seen: ', missed or guessed', fading: ', fading', new: ', not asked yet' }[p.state]))));
+  const marks = h('ul', { class: 'x-points' }, st.points.map(p => h('li', { class: p.state }, h('i', { 'aria-hidden': 'true' }), p.text, h('span', { class: 'vh' }, { held: ', held', once: ', right once', seen: ', missed or guessed', fading: ', fading', new: ', not asked yet' }[p.state]))));
   const margin = h('aside', { class: 'x-margin scroll' }, left ? h('button', { class: 'btn small', type: 'button', onclick: () => x.show(left.name, left.args) }, `Back to: ${left.view.title}`) : null, h('h4', { 'aria-level': 3 }, 'On this page'), h('div', { class: 'x-jump' }, pages.map(s => h('button', { class: 'linkish', type: 'button', onclick: () => jump(s.id) }, s.title))), h('button', { class: 'btn primary small', type: 'button', onclick: practice }, `Practice ${id}`, icon('go')),
     h('h4', { 'aria-level': 3 }, `${st.n.held} of ${st.total} held`), marks);
   const mid = h('div', { class: 'x-mid scroll', tabindex: -1 }, page);

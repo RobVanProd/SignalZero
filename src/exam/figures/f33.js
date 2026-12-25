@@ -17,8 +17,8 @@ function timeline({ copies = [-60], fail = 220, up = 580, rpo = 480, rto = 720 }
   const x = m => 56 + ((m - lo) * (W - 112)) / (hi - lo);
   const last = copies[copies.length - 1];
   const say = goal
-    ? `A line of time. The newest backup was made at ${clock(last)}, the failure came at ${clock(fail)}, the service worked again at ${clock(up)}. An area of ${hours(rpo)} before the failure is marked RPO, an area of ${hours(rto)} after it RTO. The backup and the restart are both inside their areas.`
-    : `A line of time with ${copies.length > 1 ? `backups at ${copies.map(clock).join(' and ')}` : `a backup at ${clock(last)}`}, the failure at ${clock(fail)}, and the service working again at ${clock(up)}.`;
+    ? `A timeline. The newest backup was made at ${clock(last)}, the failure came at ${clock(fail)}, the service worked again at ${clock(up)}. An area of ${hours(rpo)} before the failure is marked RPO, an area of ${hours(rto)} after it RTO. The backup and the restart are both inside their areas.`
+    : `A timeline with ${copies.length > 1 ? `backups at ${copies.map(clock).join(' and ')}` : `a backup at ${clock(last)}`}, the failure at ${clock(fail)}, and the service working again at ${clock(up)}.`;
   return svg(W, H, say,
     goal ? [
       rect(x(fail - rpo), 14, x(fail) - x(fail - rpo), Y - 14, 'fa l'), rect(x(fail), 14, x(fail + rto) - x(fail), Y - 14, 'fd l'),

@@ -94,7 +94,7 @@ This collides with the decision rule above: no new missions or objectives before
 - The exam material is a separate mode with its own claim, its own bar and its own test: [`EXAM_COURSE.md`](EXAM_COURSE.md). Passing that test says nothing about the campaign, and the other way round.
 - `?playtest` hides the course. **Participants of both playtests get that link**, or the logs measure the course as well. If somebody opened it all the same, the report says so.
 
-What the rule was meant to prevent has not gone away: 25 chapters were written before one person had learned from them. Step 0 of the course's own test takes an afternoon, needs six people and can already show that its papers are no good. It should come before any further work on content.
+What the rule was meant to prevent has not gone away: 25 chapters were written before one person had learned from them. Step 0 of the course's own test takes an afternoon, needs six people and can already show that its mock exams are no good. It should come before any further work on content.
 
 ### The instrument was wrong, the thresholds were not touched
 

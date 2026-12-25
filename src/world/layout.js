@@ -20,7 +20,7 @@ const U = 0.04445;
 export const RACK_DEVICES = [
   // role: printed on the label plate above the device
   { dev: 'EDGE-RTR', rack: 'A', y: 1.32, units: 2, face: 'router', role: 'router' },
-  { dev: 'ISP-NTE', rack: 'A', y: 1.62, units: 1, face: 'generic', label: 'ISP NTE · DC-44817', sub: 'Provider demarcation', decor: true },
+  { dev: 'ISP-NTE', rack: 'A', y: 1.62, units: 1, face: 'generic', label: 'ISP DEMARC · DC-44817', sub: 'Provider handoff', decor: true },
   { dev: 'ACCESS-SW', rack: 'B', y: 1.42, units: 1, face: 'switch', role: 'access switch' },
   { dev: 'SW-SPARE', rack: 'B', y: 1.18, units: 1, face: 'generic', label: 'SPARE SWITCH', sub: 'C3560G-24TS · not in service', decor: true },
   { dev: 'PATCH', rack: 'C', y: 1.40, units: 2, face: 'patch', name: 'PATCH PANEL', role: 'cords' },

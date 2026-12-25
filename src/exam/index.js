@@ -1,6 +1,7 @@
 // The course content, one file per objective and kind. Everything else goes through the Bank.
 import { Bank } from './bank.js';
 import { WORDS } from './words.js';
+import { ASKS } from './asks.js';
 import o11 from './content/o11.js';
 import o12 from './content/o12.js';
 import o13 from './content/o13.js';
@@ -81,4 +82,4 @@ export const CONTENTS = [o11, o12, o13, o14, o15, o16, o17, o18, o21, o22, o23, 
 export const PRACTICALS = { '1.1': p11, '1.2': p12, '1.3': p13, '1.4': p14, '1.5': p15, '1.6': p16, '1.7': p17, '1.8': p18, '2.1': p21, '2.2': p22, '2.3': p23, '2.4': p24, '3.1': p31, '3.2': p32, '3.3': p33, '3.4': p34, '3.5': p35, '4.1': p41, '4.2': p42, '4.3': p43, '5.1': p51, '5.2': p52, '5.3': p53, '5.4': p54, '5.5': p55 };
 export const FIGURES = { ...f11, ...f12, ...f13, ...f14, ...f15, ...f16, ...f17, ...f18, ...f21, ...f22, ...f23, ...f24, ...f31, ...f32, ...f33, ...f34, ...f35, ...f41, ...f42, ...f43, ...f51, ...f52, ...f53, ...f54, ...f55 };
 
-export const bank = new Bank({ contents: CONTENTS, practicals: PRACTICALS, figures: FIGURES, words: WORDS });
+export const bank = new Bank({ contents: CONTENTS, practicals: PRACTICALS, figures: FIGURES, words: WORDS, asks: ASKS });

@@ -31,7 +31,7 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 | Mode | What it trains |
 |---|---|
 | **Lesson 1: Next hop** (start here; a 2D bench, not the 3D world) | How a host decides where to send a packet: address and prefix length, ARP for the next hop, the default gateway, the return path. It shows a working network first, then guided use, a changed example, one fault, and an unguided case. See [`docs/apprenticeship/`](docs/apprenticeship/). |
-| **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, questions with a reason for every wrong answer, practical exercises, mock papers under exam conditions, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
+| **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, questions with a reason for every wrong answer, practical exercises, mock exams under real conditions, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (12 incidents, one persistent network; incidents 1–4, 11 and 12 come with a step-by-step coach) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. |
 | **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 22, a trouble ticket that names symptoms only. The generator proves each challenge is solvable before handing it out. |
@@ -68,7 +68,7 @@ src/world/      Three.js world: rooms, racks, cables routed through trays, packe
                 Night Ink pipeline (style.js: toon materials, ink/halftone pass, print pass)
 src/brand/      the mark, the inks, the city's districts: one source for page, world and icon
 src/ui/         HUD, consoles, nano editor, patch panel, packet capture, map/IPAM, menus, lesson bench
-src/ui/exam/    the course's pages, questions, exercises and papers
+src/ui/exam/    the course's pages, questions, exercises and mock exams
 tests/unit/     node:test suites (engine, parsers, CLI grammar, missions, generator, course, identity)
 tests/browser/  end-to-end tests in Chromium with real WebGL (SwiftShader); they write screenshots
 docs/           simulation model, curriculum, course, identity, QA status and the next falsifiable step

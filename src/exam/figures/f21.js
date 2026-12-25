@@ -6,7 +6,7 @@ function ladder() {
   const X = [176, 294, 412, 530], W = 108;
   const routes = [['static', '10.43.0.0/16'], ['RIP', '10.43.10.0/24'], ['OSPF', '10.43.10.0/24'], ['OSPF', '10.43.10.0/24']];
   const steps = [
-    ['1. Longest prefix', 'the most exact one', ['/16', '/24', '/24', '/24'], 'out: less exact'],
+    ['1. Longest prefix', 'the most specific', ['/16', '/24', '/24', '/24'], 'out: less specific'],
     ['2. Lowest distance', 'the most trusted source', ['', '120', '110', '110'], 'out: trusted less'],
     ['3. Lowest metric', 'the best path', ['', '', 'cost 20', 'cost 2'], 'out: worse path'],
   ];
@@ -29,13 +29,13 @@ function ladder() {
 /** Two PCs with the same source port behind one public address. The translation table stands inside the router. */
 function pat() {
   const cell = (x, y, t, hot) => box(x, y, 156, 34, t, { mono: true, size: 12.5, cls: `${hot ? 'fa' : 'n'} k`, b: hot });
-  return svg(660, 236, 'Two PCs send from the same port 50112 to one web server. The router replaces both addresses with its public address 198.51.100.2. It keeps port 50112 for the first PC and gives the second one port 1024. The answer to port 1024 goes back to the second PC.',
-    rect(164, 6, 332, 222, 's k'), text(330, 27, 'EDGE-RTR writes down', { b: true, size: 14 }), text(252, 50, 'inside', { size: 12.5, cls: 'q' }), text(408, 50, 'outside', { size: 12.5, cls: 'q' }),
+  return svg(660, 236, 'Two PCs send from the same port 50112 to one web server. The router replaces both addresses with its public address 198.51.100.2. It keeps port 50112 for the first PC and gives the second one port 1024. The reply to port 1024 goes back to the second PC.',
+    rect(164, 6, 332, 222, 's k'), text(330, 27, 'EDGE-RTR records', { b: true, size: 14 }), text(252, 50, 'inside', { size: 12.5, cls: 'q' }), text(408, 50, 'outside', { size: 12.5, cls: 'q' }),
     cell(174, 60, '10.42.10.100:50112'), cell(330, 60, '198.51.100.2:50112'), text(408, 111, 'the port is free, keep it', { size: 12.5 }),
     cell(174, 144, '10.42.10.101:50112'), cell(330, 144, '198.51.100.2:1024', true), text(408, 197, '50112 is taken, use', { size: 12.5 }), text(408, 213, 'another one', { size: 12.5 }),
     arrow(76, 77, 172, 77, { cls: 'd' }), arrow(488, 77, 582, 104, { cls: 'd' }),
     arrow(76, 153, 172, 153, { cls: 'd' }), arrow(488, 153, 582, 122, { cls: 'd' }),
-    arrow(582, 138, 490, 169, { cls: 'a', dash: true }), arrow(172, 169, 78, 169, { cls: 'a', dash: true }), text(552, 188, 'answer to :1024', { size: 12.5 }),
+    arrow(582, 138, 490, 169, { cls: 'a', dash: true }), arrow(172, 169, 78, 169, { cls: 'a', dash: true }), text(552, 188, 'reply to :1024', { size: 12.5 }),
     dev('pc', 48, 72, 'DISPATCH-01'), dev('pc', 48, 160, 'NURSE-STATION'), dev('server', 604, 110, ['web server', '203.0.113.80'], { up: true }));
 }
 

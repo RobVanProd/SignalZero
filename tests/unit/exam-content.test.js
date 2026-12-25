@@ -15,7 +15,7 @@ import { mark } from '../../src/exam/items.js';
 const good = (id, o = {}) => ({ id, on: ['tier3'], lv: 2, q: `Question ${id}?`, a: 'right one', x: [['wrong one', 'Because.'], ['wrong two', 'Because.'], ['wrong three', 'Because.']], why: 'So it is.', ...o });
 const faults = (items, extra = {}) => lint(new Bank({ contents: [{ id: '1.6', manual: [], items, drills: [], ...extra.content }], practicals: extra.practicals, figures: extra.figures }), { only: ['1.6'], seeds: 6, drills: extra.drills })[0].bad;
 
-test('every objective of the exam has a page, questions to practice and questions kept for mock papers', () => {
+test('every objective of the exam has a page, questions to practice and questions kept for mock exams', () => {
   assert.equal(SYLLABUS.length, 25);
   assert.deepEqual(CONTENTS.map(c => c.id), SYLLABUS.map(o => o.id));
   for (const { id } of SYLLABUS) {
@@ -74,7 +74,7 @@ test('the checker tells addresses apart by their signs, and knows how ipconfig i
 });
 
 // The authors named the section themselves where they saw that the rule chose badly, so these are its hard cases.
-test('"Read it up" leads to the section the author would have chosen in most cases', () => {
+test('"Look it up" leads to the section the author would have chosen in most cases', () => {
   const named = [...bank.items.values()].filter(i => i.see);
   const where = i => { const s = bank.sectionFor(i); return s && `${s.obj}#${s.id}`; };
   const hit = named.filter(i => where({ ...i, see: undefined }) === where(i)).length;

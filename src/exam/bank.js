@@ -4,6 +4,7 @@ import { SYLLABUS, objectiveOf } from './syllabus.js';
 import { normalize } from './items.js';
 import { rngOf } from './rng.js';
 import { askWord } from './words.js';
+import { termsOf, askTerm } from './asks.js';
 import { plain, texts } from './markup.js';
 
 const FILLER = new Set('the and for that with this are not can you your its it one two has have was were from into they them their there then than but which what when who how why does did only all any each other more most some such will would could should may must out off over under between because been being also very just like same both many much'.split(' '));
@@ -21,7 +22,7 @@ const examWords = terms => ({ id: 'exam-words', title: 'In the words of the exam
 
 export class Bank {
   /** contents: [{ id, manual, terms, items, drills }], practicals: { '1.7': [...] }, figures: { name: fn } */
-  constructor({ contents, practicals = {}, figures = {}, words = [] }) {
+  constructor({ contents, practicals = {}, figures = {}, words = [], asks = [] }) {
     this.items = new Map();
     this.drills = new Map();
     this.pages = new Map();
@@ -35,8 +36,10 @@ export class Bank {
       for (const d of c.drills || []) this.addDrill(d, c.id);
     }
     for (const [obj, list] of Object.entries(practicals)) for (const p of list) this.jobs.set(p.id, { ...p, obj, on: (p.on || []).map(x => (/^\d\.\d\./.test(x) ? x : `${obj}.${x}`)) });
-    // the abbreviations are a deck of their own: "word/ACL", asked from both sides, outside the objectives' points
-    this.words = new Map(words.map(w => [`word/${w.a}`, w]));
+    // two decks of words, asked from both sides, outside the objectives' points: the abbreviations ("word/ACL"), and the
+    // language of exam questions, the general one and that of each page ("term/mitigate")
+    this.decks = { short: words.map(w => ({ ...w, id: `word/${w.a}` })), asks: termsOf(asks, contents) };
+    this.words = new Map([...this.decks.short, ...this.decks.asks].map(w => [w.id, w]));
     this.practiceIds = [...[...this.items.values()].filter(i => !i.exam).map(i => i.id), ...this.drills.keys()];
     this.allIds = [...this.items.keys(), ...this.drills.keys()];
   }
@@ -57,7 +60,8 @@ export class Bank {
   item(id, seed = 0) {
     const it = this.items.get(id);
     if (it) return it;
-    if (this.words.has(id)) return { ...normalize({ id, ...askWord(this.words.get(id), [...this.words.values()], rngOf(id, seed)) }, null), made: true };
+    const w = this.words.get(id);
+    if (w) return { ...normalize({ id, ...(w.a ? askWord(w, this.decks.short, rngOf(id, seed)) : askTerm(w, this.decks.asks, rngOf(id, seed))) }, null), made: true };
     const d = this.drills.get(id);
     if (!d) return null;
     return { ...normalize({ id, lv: d.lv, ...d.make(rngOf(id, seed)) }, d.obj), id, points: d.points, made: true };

@@ -5,7 +5,7 @@ What the shift trains, incident by incident. Builds on the v0.2 plan in [`protot
 The game has two halves, and they are kept apart on purpose.
 
 - **The shift** (Lesson 1, incidents, Night Shift challenges): practice on a simulated network. It covers part of the exam, in depth. This document describes it.
-- **The Network+ course:** everything the exam asks, all 25 objectives, as manual pages, questions, practical exercises and mock papers. [`EXAM_COURSE.md`](EXAM_COURSE.md) describes it, with its own record and its own test.
+- **The Network+ course:** everything the exam asks, all 25 objectives, as manual pages, questions, practical exercises and mock exams. [`EXAM_COURSE.md`](EXAM_COURSE.md) describes it, with its own record and its own test.
 
 ## Evidence ladder (per objective)
 

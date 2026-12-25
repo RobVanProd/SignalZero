@@ -29,7 +29,7 @@ export class PatchWindow {
     const card = h('div', { class: 'patch glass', role: 'dialog', 'aria-label': 'Patch panel' },
       h('div', { class: 'wbar' }, h('div', { class: 'ic' }, 'L1'), h('div', { class: 'ti' }, h('b', {}, 'RACK C · PATCH PANEL PP-C1'), h('small', {}, 'Front ports connect with patch cords. Each port is permanently cabled behind the panel to the device named on its label.')), h('button', { class: 'wclose', 'aria-label': 'Close', onclick: () => app.closeOverlay() }, icon('close'))),
       this.pp, this.outEl,
-      h('p', { class: 'muted small' }, 'A green LED means the two devices negotiated a link. It proves Layer 1 only: addressing, VLANs and routing still have to be right. Console ports use the same RJ-45 socket but carry serial management, not Ethernet.'));
+      h('p', { class: 'muted small' }, 'A green LED means the two devices negotiated a link. It proves Layer 1 only: addressing, VLANs and routing still have to be right. Console ports use the same RJ-45 jack but carry serial management, not Ethernet.'));
     this.ov = overlay(card, { onClose: () => app.closeOverlay() });
     this.render();
   }

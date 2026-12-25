@@ -148,7 +148,7 @@ export class App {
   stepBack() {
     if (this.elsewhere) return;
     this.elsewhere = true;
-    this.hud.say('This shift now goes on in another tab. Nothing is saved from this one anymore.', 'SYSTEM', 20000);
+    this.hud.say('This shift now continues in another tab. Nothing is saved from this one anymore.', 'SYSTEM', 20000);
   }
 
   /**
@@ -164,7 +164,7 @@ export class App {
     document.exitPointerLock?.();
     const free = this.world.controls.enabled;
     this.world.controls.enabled = false;
-    const here = await ask({ title: `This ${what} went on in another tab`, text: `What that tab stored is newer than what you see here. Only one of the two can go on.`, ok: 'Go on from here', cancel: 'Load the newer one', danger: true });
+    const here = await ask({ title: `This ${what} continued in another tab`, text: `What that tab stored is newer than what you see here. Only one of the two can continue.`, ok: 'Continue from here', cancel: 'Load the newer one', danger: true });
     this.asked = false;
     this.world.controls.enabled = free;
     if (here) {
@@ -344,7 +344,7 @@ export class App {
 
   /** A ticket and a replay are not stored. Whoever has done something in one is asked before it is gone. */
   async quitToTitle() {
-    if (this.mode !== 'campaign' && this.worked && !await ask({ title: this.mode === 'challenge' ? 'Give up this ticket?' : 'Leave this incident?', text: 'It is not stored. What you have done in it is gone when you leave.', ok: 'Leave', cancel: 'Stay', danger: true })) { this.afterMenu(); return; }
+    if (this.mode !== 'campaign' && this.worked && !await ask({ title: this.mode === 'challenge' ? 'Give up this ticket?' : 'Leave this incident?', text: 'It is not saved. What you have done in it is lost when you leave.', ok: 'Leave', cancel: 'Stay', danger: true })) { this.afterMenu(); return; }
     this.save();
     this.endScene();
     this.closeOverlay();

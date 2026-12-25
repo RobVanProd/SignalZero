@@ -24,9 +24,9 @@ function traffic() {
 
 export default {
   'tcp-handshake': () => sequence({
-    label: 'TCP opens a conversation in three steps: the client sends SYN, the server answers SYN-ACK, the client sends ACK. Then the data flows.',
+    label: 'TCP opens a connection with a three-way handshake: the client sends SYN, the server responds with SYN-ACK, the client sends ACK. Then the data flows.',
     actors: ['DISPATCH-01 :51044', 'CLINIC-APP :443'], w: 560, side: 90,
-    msgs: [{ from: 0, to: 1, text: 'SYN', note: 'can we talk? my numbers start here' }, { from: 1, to: 0, text: 'SYN, ACK', note: 'yes. mine start here' }, { from: 0, to: 1, text: 'ACK', note: 'agreed' }, { from: 0, to: 1, text: 'data, each part confirmed', cls: 'g' }],
+    msgs: [{ from: 0, to: 1, text: 'SYN', note: 'can we talk? my numbers start here' }, { from: 1, to: 0, text: 'SYN, ACK', note: 'yes. mine start here' }, { from: 0, to: 1, text: 'ACK', note: 'agreed' }, { from: 0, to: 1, text: 'data, acknowledged', cls: 'g' }],
   }),
   'traffic-types': traffic,
   'ipsec-modes': () => svg(620, 250, 'IPsec in transport mode protects only the payload and keeps the original IP header. In tunnel mode the whole original packet is protected and a new IP header is put in front.',

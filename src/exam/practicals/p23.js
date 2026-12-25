@@ -61,15 +61,15 @@ const PROBLEMS = [
 const SITES = {
   ward: [
     { site: 'The hospital', where: 'on its second floor', rooms: ['Ward 1', 'Ward 2', 'Ward 3', 'Reception', 'Pharmacy', 'Staff room', 'Laboratory'], closed: 'X-ray', lining: 'lead', old: 'infusion pumps', now: 'tablets' },
-    { site: 'The city library', where: 'on its main floor', rooms: ['Fiction', 'Children', 'Maps', 'Help desk', 'Study A', 'Study B', 'Newspapers'], closed: 'Vault', lining: 'steel', old: 'lending scanners', now: 'reading tablets' },
+    { site: 'The city library', where: 'on its main floor', rooms: ['Fiction', 'Children', 'Maps', 'Help desk', 'Study A', 'Study B', 'Newspapers'], closed: 'Vault', lining: 'steel', old: 'barcode scanners', now: 'reading tablets' },
   ],
   hall: [
     { site: 'The tram depot', where: 'in the hall and the offices beside it', rooms: ['Track 1', 'Track 2', 'Track 3', 'Office', 'Cafeteria', 'Workshop'], closed: 'Substation', lining: 'steel', old: 'ticket readers', now: 'service tablets' },
-    { site: 'The harbor', where: 'in warehouse 3', rooms: ['Racks A', 'Racks B', 'Gate', 'Office', 'Customs', 'Packing'], closed: 'Cold store', lining: 'metal panels', old: 'hand scanners', now: 'loading tablets' },
+    { site: 'The harbor', where: 'in warehouse 3', rooms: ['Racks A', 'Racks B', 'Gate', 'Office', 'Customs', 'Packing'], closed: 'Cold storage', lining: 'metal panels', old: 'handheld scanners', now: 'loading tablets' },
   ],
   court: [
-    { site: 'The waterworks', where: 'in the main building', rooms: ['Entrance', 'Office', 'Laboratory', 'Cafeteria', 'Stores', 'Pump hall'], closed: 'Switchgear', lining: 'steel', old: 'flow meters', now: 'service tablets' },
-    { site: 'The harbor office', where: 'on the ground floor', rooms: ['Entrance', 'Customs', 'Pilots', 'Kitchen', 'Archive', 'Control room'], closed: 'Strongroom', lining: 'steel', old: 'badge readers', now: 'tablets' },
+    { site: 'The waterworks', where: 'in the main building', rooms: ['Entrance', 'Office', 'Laboratory', 'Cafeteria', 'Storage', 'Pump hall'], closed: 'Switchgear', lining: 'steel', old: 'flow meters', now: 'service tablets' },
+    { site: 'The harbor office', where: 'on the ground floor', rooms: ['Entrance', 'Customs', 'Pilots', 'Kitchen', 'Archive', 'Control room'], closed: 'Vault', lining: 'steel', old: 'badge readers', now: 'tablets' },
   ],
 };
 
@@ -224,16 +224,16 @@ const survey = {
   brief: d => {
     const mine = d.aps.filter(a => !a.ch).map(a => a.name), theirs = d.aps.filter(a => a.ch).map(a => a.name);
     return [
-      `${d.site} gets new Wi-Fi ${d.where}. ${d.band === 'g24' ? `The ${d.old} there know only the **2.4 GHz** band.` : `It is for the ${d.now}, in the **5 GHz** band.`} Six access points are mounted. ${list(theirs)} already run and stay as they are. Set the channel and the power of **${list(mine)}**. The plan and the table follow your choices.`,
+      `${d.site} is getting new Wi-Fi ${d.where}. ${d.band === 'g24' ? `The ${d.old} there support only the **2.4 GHz** band.` : `The ${d.now} there use the **5 GHz** band.`} Six access points are mounted. ${list(theirs)} are already configured and stay as they are. Set the channel and the transmit power of **${list(mine)}**. The plan and the table follow your choices.`,
       { ul: [
-        `In every room the loudest access point is heard with ${minus(NEED.signal)} dBm or better at the cross. One room is out of reach whatever you set. Name it.`,
-        `In the other rooms the loudest access point is at least ${NEED.apart} dB louder than any other one on the same channel or on one that overlaps it.`,
-        d.band === 'g24' ? 'Channels are 20 MHz wide. Use only the three that never overlap one another.' : 'Channels are 40 MHz wide, so each takes two numbers. Use none on which an access point has to give way to radar. The ships in the harbor use it all day.',
-        d.taken ? `The building next door fills ${d.taken}. Leave that pair to it.` : null,
+        `In every room the strongest access point must reach ${minus(NEED.signal)} dBm or better at the cross. One room is out of reach whatever you set. Name it.`,
+        `In the other rooms the strongest access point must be at least ${NEED.apart} dB above any other one on the same or an overlapping channel.`,
+        d.band === 'g24' ? 'Channels are 20 MHz wide. Use only the three non-overlapping channels.' : 'Channels are 40 MHz wide, so each takes two numbers. Do not use those on which an access point has to give way to radar. The ships in the harbor use radar all day.',
+        d.taken ? `The building next door uses ${d.taken}. Leave that pair free.` : null,
       ].filter(Boolean) },
     ];
   },
-  shows: d => ({ title: 'How to read the plan', body: [`A thin line is a light wall and takes ${RADIO[d.band].wall[0]} dB from a signal. A thick line is brick and takes ${RADIO[d.band].wall[1]} dB. The double line is a wall lined with ${d.lining}. It takes ${RADIO[d.band].wall[2]} dB.`, 'A signal in dBm is a negative number, and closer to zero is louder: −60 dBm is louder than −70 dBm.'] }),
+  shows: d => ({ title: 'How to read the plan', body: [`A thin line is a light wall and takes ${RADIO[d.band].wall[0]} dB from a signal. A thick line is brick and takes ${RADIO[d.band].wall[1]} dB. The double line is a wall lined with ${d.lining}. It takes ${RADIO[d.band].wall[2]} dB.`, 'Signal strength in dBm is a negative number, and closer to zero is stronger: −60 dBm is stronger than −70 dBm.'] }),
   form: d => [
     { grid: { cols: ['Access point', 'Channel', 'Power'], rows: d.aps.filter(a => !a.ch).map(a => [a.name, { key: `ch-${a.name}`, pick: OFFER[d.band] }, { key: `p-${a.name}`, pick: POWERS.map(p => `${p} dBm`) }]) } },
     { key: 'closed', label: 'Which room is out of reach for all six?', pick: d.rooms.map(r => r.name).sort() },
@@ -241,17 +241,17 @@ const survey = {
   key: d => ({ ...Object.fromEntries(Object.entries(accepted(d)).flatMap(([n, a]) => [[`ch-${n}`, a.ch], [`p-${n}`, a.power.map(p => `${p} dBm`)]])), closed: d.rooms.find(r => r.closed).name }),
   why: d => {
     const k = d.rooms.findIndex(r => r.closed), best = Math.max(...losses(d).rooms.map(l => Math.round(POWERS.at(-1) - l[k])));
-    const rule = d.band === 'g24' ? ` Only ${list(d.usable)} never overlap one another.` : ` The pairs from 52 to 144 have to give way to radar, and ${d.taken} is taken.`;
+    const rule = d.band === 'g24' ? ` Only ${list(d.usable)} do not overlap.` : ` The pairs from 52 to 144 have to give way to radar, and ${d.taken} is taken.`;
     return {
       ...Object.fromEntries(Object.keys(accepted(d)).flatMap((n, i) => [[`ch-${n}`, because(d, n, 'ch') + (i ? '' : rule)], [`p-${n}`, because(d, n, 'power')]])),
-      closed: `Its walls are lined with ${d.lining} and take ${RADIO[d.band].wall[2]} dB. With every access point at ${POWERS.at(-1)} dBm the best signal in there would still be ${minus(best)} dBm. This room needs an access point of its own inside.`,
+      closed: `Its walls are lined with ${d.lining} and take ${RADIO[d.band].wall[2]} dB. With every access point at ${POWERS.at(-1)} dBm the best signal in there would still be ${minus(best)} dBm. This room needs its own access point inside.`,
     };
   },
   live: (d, answers) => {
     const set = settings(d, answers);
     return [
       { svg: floorPlan(d, set) },
-      { table: { title: 'At the crosses', cols: ['Room', 'Loudest', 'Next on its channel', 'Gap'], rows: atRooms(d, set).map(r => [r.room, r.by < 0 ? 'nothing' : `${d.aps[r.by].name}, ${minus(r.dbm)} dBm`, r.rival < 0 ? 'none' : `${d.aps[r.rival].name}, ${minus(r.next)} dBm`, r.rival < 0 ? '' : `${r.gap} dB`]), note: 'The third column counts channels that overlap as well.' } },
+      { table: { title: 'At the crosses', cols: ['Room', 'Strongest', 'Next on its channel', 'Gap'], rows: atRooms(d, set).map(r => [r.room, r.by < 0 ? 'nothing' : `${d.aps[r.by].name}, ${minus(r.dbm)} dBm`, r.rival < 0 ? 'none' : `${d.aps[r.rival].name}, ${minus(r.next)} dBm`, r.rival < 0 ? '' : `${r.gap} dB`]), note: 'The third column includes overlapping channels.' } },
     ];
   },
 };
@@ -272,35 +272,35 @@ const SHEET = {
 /** own, key, guest: name of the network, who asks for it, their devices, what those need and the VLAN that holds it. */
 const PLACES = [
   { name: 'The hospital', where: 'its new east wing', pre: 'HOSP',
-    vlans: { OFFICE: 'mail, files, printers', RECORDS: 'patient records', DEVICES: 'monitoring server', VOICE: 'call server', TECH: 'heating, doors, sensor server', GUEST: 'the internet, nothing else', MGMT: 'the switches and access points themselves' },
-    own: [['ADMIN', 'Administration', 'laptops', 'mail and printers', 'OFFICE'], ['WARD', 'Nursing', 'tablets', 'the patient records', 'RECORDS']],
-    key: [['MONITOR', 'Medical technology', 'bedside monitors', 'the monitoring server', 'DEVICES'], ['PHONE', 'Switchboard', 'cordless phones', 'the call server', 'VOICE'], ['SENSOR', 'Building services', 'fridge sensors', 'the sensor server', 'TECH']],
+    vlans: { OFFICE: 'email, files, printers', RECORDS: 'patient records', DEVICES: 'monitoring server', VOICE: 'call server', TECH: 'heating, doors, sensor server', GUEST: 'the internet, nothing else', MGMT: 'the switches and access points themselves' },
+    own: [['ADMIN', 'Administration', 'laptops', 'email and printers', 'OFFICE'], ['WARD', 'Nursing', 'tablets', 'the patient records', 'RECORDS']],
+    key: [['MONITOR', 'Medical technology', 'bedside monitors', 'the monitoring server', 'DEVICES'], ['PHONE', 'Switchboard', 'Wi-Fi phones', 'the call server', 'VOICE'], ['SENSOR', 'Building services', 'fridge sensors', 'the sensor server', 'TECH']],
     guest: ['VISITOR', 'Front desk', 'Patients and visitors'] },
   { name: 'The harbor', where: 'pier 4', pre: 'PORT',
-    vlans: { OFFICE: 'mail, files, printers', STOCK: 'warehouse server', CRANES: 'crane planning server', VOICE: 'call server', TECH: 'gates, sensor server', GUEST: 'the internet, nothing else', MGMT: 'the switches and access points themselves' },
-    own: [['CUSTOMS', 'Customs', 'laptops', 'mail and printers', 'OFFICE'], ['CRANE', 'Crane control', 'tablets', 'the crane planning server', 'CRANES']],
-    key: [['SCAN', 'Warehouse', 'hand scanners', 'the warehouse server', 'STOCK'], ['PHONE', 'Switchboard', 'cordless phones', 'the call server', 'VOICE'], ['TIDE', 'Building services', 'tide sensors', 'the sensor server', 'TECH']],
+    vlans: { OFFICE: 'email, files, printers', STOCK: 'warehouse server', CRANES: 'crane planning server', VOICE: 'call server', TECH: 'gates, sensor server', GUEST: 'the internet, nothing else', MGMT: 'the switches and access points themselves' },
+    own: [['CUSTOMS', 'Customs', 'laptops', 'email and printers', 'OFFICE'], ['CRANE', 'Crane control', 'tablets', 'the crane planning server', 'CRANES']],
+    key: [['SCAN', 'Warehouse', 'handheld scanners', 'the warehouse server', 'STOCK'], ['PHONE', 'Switchboard', 'Wi-Fi phones', 'the call server', 'VOICE'], ['TIDE', 'Building services', 'tide sensors', 'the sensor server', 'TECH']],
     guest: ['CREW', 'Seafarers\' club', 'Ship crews'] },
   { name: 'The city library', where: 'its new reading hall', pre: 'LIB',
-    vlans: { OFFICE: 'mail, files, printers', LENDING: 'lending server, catalog', VOICE: 'call server', TECH: 'doors, sensor server', GUEST: 'the internet, nothing else', MGMT: 'the switches and access points themselves' },
-    own: [['STAFF', 'Administration', 'laptops', 'mail and printers', 'OFFICE'], ['DESK', 'Lending desk', 'tablets', 'the lending server', 'LENDING']],
-    key: [['SCAN', 'Lending desk', 'book scanners', 'the lending server', 'LENDING'], ['PHONE', 'Switchboard', 'cordless phones', 'the call server', 'VOICE'], ['CLIMATE', 'Archive', 'climate sensors', 'the sensor server', 'TECH']],
+    vlans: { OFFICE: 'email, files, printers', LENDING: 'lending server, catalog', VOICE: 'call server', TECH: 'doors, sensor server', GUEST: 'the internet, nothing else', MGMT: 'the switches and access points themselves' },
+    own: [['STAFF', 'Administration', 'laptops', 'email and printers', 'OFFICE'], ['DESK', 'Lending desk', 'tablets', 'the lending server', 'LENDING']],
+    key: [['SCAN', 'Lending desk', 'barcode scanners', 'the lending server', 'LENDING'], ['PHONE', 'Switchboard', 'Wi-Fi phones', 'the call server', 'VOICE'], ['CLIMATE', 'Archive', 'climate sensors', 'the sensor server', 'TECH']],
     guest: ['READER', 'Front desk', 'Readers'] },
 ];
 /** What a department says about sign-in and about its clients. sec: Personal, Enterprise or Open. cl: see CLIENTS. */
 const SAYS = {
   own: [
-    { sec: 'Enterprise', text: 'Everyone signs in with their own account. When someone leaves, that one account is closed and nobody else notices.', cl: 'none', ask: 'Colleagues send files to one another directly.', why: 'They send files to one another directly, and isolation would stop that.' },
-    { sec: 'Enterprise', text: 'Everyone signs in with their own account, so the log shows who was on when.', cl: 'none', ask: 'There are no other wishes.', why: 'Nobody asked for a portal or for isolation.' },
+    { sec: 'Enterprise', text: 'Everyone signs in with their own account. When someone leaves, that one account is disabled and nobody else notices.', cl: 'none', ask: 'Colleagues send files to one another directly.', why: 'They send files to one another directly, and isolation would stop that.' },
+    { sec: 'Enterprise', text: 'Everyone signs in with their own account, so the log shows who was connected and when.', cl: 'none', ask: 'There are no other requirements.', why: 'Nobody asked for a portal or for isolation.' },
   ],
   key: [
-    { sec: 'Personal', text: 'They have no accounts. One long password is stored in all of them.', cl: 'apart', ask: 'Each one talks to the server only. None of them may reach another one.', why: 'They talk to the server only and may not reach one another. That is client isolation. A portal would lock out devices without a browser.' },
-    { sec: 'Personal', text: 'They have no accounts. One long password is stored in all of them.', cl: 'none', ask: 'They also exchange data with one another directly.', why: 'They exchange data with one another directly, and isolation would stop that.' },
+    { sec: 'Personal', text: 'They have no user accounts. One long passphrase is stored in all of them.', cl: 'apart', ask: 'Each one talks only to the server. None of them may reach another one.', why: 'They talk only to the server and may not reach one another. That is client isolation. A portal would lock out devices without a browser.' },
+    { sec: 'Personal', text: 'They have no user accounts. One long passphrase is stored in all of them.', cl: 'none', ask: 'They also exchange data with one another directly.', why: 'They exchange data with one another directly, and isolation would stop that.' },
   ],
   guest: [
-    { sec: 'Open', text: 'They get no password.', cl: 'both', ask: 'A page with the rules comes first, and they have to accept it. No one may reach another person\'s device.', why: 'The page with the rules is a captive portal. Keeping devices away from one another is client isolation.' },
-    { sec: 'Personal', text: 'They all get the password of the week, printed on a card.', cl: 'apart', ask: 'There is no page in between. No one may reach another person\'s device.', why: 'No page, so no portal. Keeping devices away from one another is client isolation.' },
-    { sec: 'Open', text: 'They get no password.', cl: 'portal', ask: 'A page with the rules comes first, and they have to accept it. In the evening courses they copy files from one another.', why: 'The page with the rules is a captive portal. Isolation would stop them from copying files from one another.' },
+    { sec: 'Open', text: 'They get no password.', cl: 'both', ask: 'A page with the terms of use comes first, and they have to accept them. No one may reach another person\'s device.', why: 'The page with the terms is a captive portal. Keeping devices away from one another is client isolation.' },
+    { sec: 'Personal', text: 'They all get the password of the week, printed on a card.', cl: 'apart', ask: 'There is no web page in between. No one may reach another person\'s device.', why: 'No page, so no portal. Keeping devices away from one another is client isolation.' },
+    { sec: 'Open', text: 'They get no password.', cl: 'portal', ask: 'A page with the terms of use comes first, and they have to accept them. In the evening classes they copy files from one another.', why: 'The page with the terms is a captive portal. Isolation would stop them from copying files from one another.' },
   ],
 };
 
@@ -316,7 +316,7 @@ const setup = {
       const types = rng.pick(SHEET[kind]).map(([age, bands, wpa]) => ({
         name: kind === 'guest' ? `${who}: ${age} phones` : `${who[0].toUpperCase()}${who.slice(1)}${age ? `, ${age}` : ''}`,
         the: kind === 'guest' ? `the ${age} phones` : age.includes(' ') ? `the ${who} that are ${age}` : `the ${age} ${who}`.replace('  ', ' '),
-        bands, wpa, login: kind === 'key' ? 'password only' : 'password or account',
+        bands, wpa, login: kind === 'key' ? 'passphrase only' : 'passphrase or account',
       }));
       return { kind, ssid: `${P.pre}-${ssid}`, asks, who, needs: needs || null, vlan: vlan || 'GUEST', types, sec: say.sec, text: say.text, cl: say.cl, ask: say.ask, clWhy: say.why };
     });
@@ -325,22 +325,22 @@ const setup = {
     return { name: P.name, where: P.where, vlans, nets: rng.shuffle(nets), servers };
   },
   brief: d => [
-    `${d.name} equips ${d.where} with Wi-Fi. Three networks run on the same access points. The departments have said what they need. Turn it into settings that follow the house rules:`,
+    `${d.name} is equipping ${d.where} with Wi-Fi. Three networks run on the same access points. The departments have stated their requirements. Turn them into settings that follow these rules:`,
     { ul: [
-      'One band for each network: the highest one that all its devices know. So 2.4 GHz stays free for those that have nothing else.',
-      'The strongest security that all its devices know and that fits the way they sign in.',
-      'The VLAN that holds what they need, and no other.',
+      'One band for each network: the highest one that all its devices support. So 2.4 GHz stays free for those that support nothing else.',
+      'The strongest security that all its devices support and that fits the way they sign in.',
+      'The VLAN with the services they need, and no other.',
       'A portal or client isolation only where somebody asks for it.',
     ] },
   ],
   shows: d => [
-    { title: 'What the departments asked for', body: d.nets.map(n => `**${n.ssid}** (${n.asks}). ${n.kind === 'guest' ? `${n.who} bring their own phones and want the internet.` : `The ${n.who} need ${n.needs}.`} ${n.text} ${n.ask}`) },
-    { title: 'What the devices know', body: [{ table: { cols: ['Device', 'Bands', 'Newest security', 'Can sign in with'], rows: d.nets.flatMap(n => n.types.map(t => [t.name, knows(t.bands), `WPA${t.wpa}`, t.login])) } }] },
-    { title: 'What is there already', body: [{ table: { cols: ['VLAN', 'Name', 'What is in it'], rows: d.vlans.map(v => [String(v.id), v.name, v.holds]), mono: [0, 1] } }, { table: { cols: ['Server', 'Address', 'What it does'], rows: d.servers.map(s => [s.name, s.ip, s.does]), mono: [0, 1] } }] },
+    { title: 'What the departments asked for', body: d.nets.map(n => `**${n.ssid}** (${n.asks}). ${n.kind === 'guest' ? `${n.who} bring their own phones and need internet access.` : `The ${n.who} need ${n.needs}.`} ${n.text} ${n.ask}`) },
+    { title: 'What the devices support', body: [{ table: { cols: ['Device', 'Bands', 'Newest security', 'Can sign in with'], rows: d.nets.flatMap(n => n.types.map(t => [t.name, knows(t.bands), `WPA${t.wpa}`, t.login])) } }] },
+    { title: 'What is already in place', body: [{ table: { cols: ['VLAN', 'Name', 'What is in it'], rows: d.vlans.map(v => [String(v.id), v.name, v.holds]), mono: [0, 1] } }, { table: { cols: ['Server', 'Address', 'What it does'], rows: d.servers.map(s => [s.name, s.ip, s.does]), mono: [0, 1] } }] },
   ],
   form: d => [
     { grid: { cols: ['Setting', ...d.nets.map(n => n.ssid)], rows: [['band', 'Band', BAND], ['sec', 'Security', SECURITY], ['vlan', 'VLAN', d.vlans.map(v => `${v.id} ${v.name}`)], ['cl', 'For the clients', Object.values(CLIENTS)]].map(([k, what, pick]) => [what, ...d.nets.map(n => ({ key: `${k}-${n.ssid}`, pick }))]) } },
-    { key: 'radius', label: `Which address do the access points ask when someone signs in to ${list(d.nets.filter(n => n.sec === 'Enterprise').map(n => n.ssid))}?`, type: 'text', hint: 'an IP address' },
+    { key: 'radius', label: `Which address do the access points contact when someone signs in to ${d.nets.filter(n => n.sec === 'Enterprise').map(n => n.ssid).join(' or ')}?`, type: 'text', hint: 'an IP address' },
   ],
   key: d => ({
     ...Object.fromEntries(d.nets.flatMap(n => { const wpa = Math.min(...n.types.map(t => t.wpa)), v = d.vlans.find(x => x.name === n.vlan); return [[`band-${n.ssid}`, BAND[Math.min(...n.types.map(t => t.bands)) - 1]], [`sec-${n.ssid}`, n.sec === 'Open' ? SECURITY[0] : `WPA${wpa}-${n.sec}`], [`vlan-${n.ssid}`, `${v.id} ${v.name}`], [`cl-${n.ssid}`, CLIENTS[n.cl]]]; })),
@@ -349,15 +349,15 @@ const setup = {
   why: d => ({
     ...Object.fromEntries(d.nets.flatMap(n => {
       const low = n.types.reduce((a, b) => (b.bands < a.bands ? b : a)), weak = n.types.reduce((a, b) => (b.wpa < a.wpa ? b : a)), v = d.vlans.find(x => x.name === n.vlan);
-      const limit = weak.wpa === 2 ? `But ${weak.the} stop at WPA2.` : low.bands === 3 ? 'All its devices know WPA3, and 6 GHz allows nothing older.' : 'All its devices know WPA3.';
+      const limit = weak.wpa === 2 ? `But ${weak.the} support nothing newer than WPA2.` : low.bands === 3 ? 'All its devices support WPA3, and 6 GHz allows nothing older.' : 'All its devices support WPA3.';
       return [
-        [`band-${n.ssid}`, low.bands === 3 ? 'All its devices know 6 GHz, so the network can use it.' : `${low.the[0].toUpperCase()}${low.the.slice(1)} know ${low.bands === 1 ? 'nothing but 2.4 GHz' : '2.4 and 5 GHz, but not 6 GHz'}${n.types.length > 1 ? ', and one band has to fit all' : ''}.`],
-        [`sec-${n.ssid}`, n.sec === 'Open' ? 'No password means an open network. The page in the browser is not encryption.' : `${n.sec === 'Enterprise' ? 'Own accounts mean Enterprise: 802.1X with a RADIUS server.' : 'One password for all means Personal.'} ${limit}`],
+        [`band-${n.ssid}`, low.bands === 3 ? 'All its devices support 6 GHz, so the network can use it.' : `${low.the[0].toUpperCase()}${low.the.slice(1)} support ${low.bands === 1 ? 'only 2.4 GHz' : '2.4 and 5 GHz, but not 6 GHz'}${n.types.length > 1 ? ', and one band has to fit all' : ''}.`],
+        [`sec-${n.ssid}`, n.sec === 'Open' ? 'No password means an open network. The page in the browser is not encryption.' : `${n.sec === 'Enterprise' ? 'Separate accounts mean Enterprise: 802.1X with a RADIUS server.' : 'One passphrase for all means Personal.'} ${limit}`],
         [`vlan-${n.ssid}`, n.kind === 'guest' ? `They need the internet and nothing else. That is VLAN ${v.id}.` : `They need ${n.needs}. That is in VLAN ${v.id}.`],
         [`cl-${n.ssid}`, n.clWhy],
       ];
     })),
-    radius: 'Enterprise passes every sign-in on to a RADIUS server, and that is RAD-1. The directory holds the accounts, but the access points do not talk to it. The RADIUS server does.',
+    radius: 'In Enterprise mode the access points forward every sign-in to a RADIUS server, and that is RAD-1. The directory holds the accounts, but the access points do not talk to it. The RADIUS server does.',
   }),
 };
 

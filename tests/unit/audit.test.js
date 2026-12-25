@@ -403,7 +403,7 @@ const broken = f => {
 test('Night Shift: the hint of every fault points at the place that is broken', () => {
   const place = {
     'port-shut': /interface status/i, 'wrong-access-vlan': /VLAN membership/i, 'trunk-pruned': /trunks/i, 'helper-missing': /address the affected client actually has/i, 'dhcp-stopped': /service that should have given it/i, 'dhcp-bad-router': /address the affected client actually has/i,
-    'dns-stale': /resolves to|name of the application/i, 'named-stopped': /answers names/i, 'default-route': /routing table/i, 'nat-inside-missing': /NAT/, 'acl-dns': /ACL hit counters/i, 'stp-off': /spanning tree/i, duplex: /duplex/i, 'nginx-stopped': /curl -v/i,
+    'dns-stale': /resolves to|name of the application/i, 'named-stopped': /resolves names/i, 'default-route': /routing table/i, 'nat-inside-missing': /NAT/, 'acl-dns': /ACL hit counters/i, 'stp-off': /spanning tree/i, duplex: /duplex/i, 'nginx-stopped': /curl -v/i,
     'server-gateway': /way back/i, 'ra-suppressed': /router advertise/i, 'ipv6-default-route': /IPv6 routes/i, 'ipv6-acl-nd': /IPv6 access lists/i, 'ospf-area-mismatch': /routing table/i, 'ospf-passive-wan': /routing table/i, 'ospf-stale-static': /routing table/i, 'ospf-network-gap': /routing table/i,
   };
   assert.deepEqual(Object.keys(place).sort(), FAULTS.map(f => f.id).sort(), 'every fault class is listed here');

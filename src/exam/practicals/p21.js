@@ -27,7 +27,7 @@ function decide(offers, to) {
 const losers = offers => offers.filter(o => offers.some(p => p !== o && p.net === o.net && p.len === o.len && (p.ad < o.ad || (p.ad === o.ad && p.metric < o.metric))));
 const says = o => (o.src === 'RIP' ? `${o.metric} hop${o.metric === 1 ? '' : 's'}` : o.src === 'OSPF' ? `cost ${o.metric}` : String(o.metric));
 const label = o => `${pfx(o.net, o.len)}, ${o.src}, to ${o.nh}`;
-const known = o => (o.src.startsWith('static route, typed') ? `the static route was typed with ${o.ad}` : `${o.src === 'static route' ? 'the static route' : o.src} has ${o.ad}`);
+const known = o => (o.src.startsWith('static route, distance') ? `the static route was configured with ${o.ad}` : `${o.src === 'static route' ? 'the static route' : o.src} has ${o.ad}`);
 const cap = t => t[0].toUpperCase() + t.slice(1);
 const and = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 /** An address that looks like a device: never .0 or .255 at the end, even where a wide network would allow it. */
@@ -35,7 +35,7 @@ const host = n => (n % 256 === 0 ? n + 1 : n % 256 === 255 ? n - 1 : n);
 const metricOf = (rng, src) => ({ OSPF: () => rng.pick([2, 3, 11, 20, 41, 65]), RIP: () => rng.int(1, 4), EIGRP: () => rng.pick([2816, 3072, 28160, 30720]) }[src]?.() ?? 0);
 
 function offered(rng) {
-  const near = rng.some(PLACES, 4), nh = [...near, 'PROVIDER'];
+  const near = rng.some(PLACES, 4), nh = [...near, 'ISP'];
   const octets = rng.some([12, 18, 27, 33, 46, 58, 64, 71, 85, 96], 3), offers = [], pool = [];
   const add = (net, len, src, metric, hop, ad = AD[src]) => { const o = { net, len, src, metric, nh: hop, ad }; offers.push(o); return o; };
 
@@ -65,9 +65,9 @@ function offered(rng) {
     const [h1, h2] = rng.some(near, 2);
     const kind = rng.pick(['static', 'floating', 'igp', 'ebgp', 'ibgp']);
     if (kind === 'static') { add(net, len, 'static route', 0, h1); add(net, len, rng.pick(['OSPF', 'EIGRP']), 2, h2); }
-    if (kind === 'floating') { add(net, len, 'static route, typed with 200', 0, h1, 200); add(net, len, rng.pick(['OSPF', 'EIGRP', 'RIP']), 3, h2); }
+    if (kind === 'floating') { add(net, len, 'static route, distance 200', 0, h1, 200); add(net, len, rng.pick(['OSPF', 'EIGRP', 'RIP']), 3, h2); }
     if (kind === 'igp') { add(net, len, 'RIP', 1, h1); add(net, len, 'OSPF', 65, h2); }
-    if (kind === 'ebgp') { add(net, len, 'external BGP', 0, 'PROVIDER'); add(net, len, rng.pick(['OSPF', 'EIGRP']), 11, h2); }
+    if (kind === 'ebgp') { add(net, len, 'external BGP', 0, 'ISP'); add(net, len, rng.pick(['OSPF', 'EIGRP']), 11, h2); }
     if (kind === 'ibgp') { add(net, len, 'internal BGP', 0, h1); add(net, len, 'OSPF', 41, h2); }
     const o = offers.at(-1); if (o.src !== 'OSPF' || kind === 'static' || kind === 'ebgp') o.metric = metricOf(rng, o.src);
     pool.push({ to: (net + rng.int(1, 2 ** (32 - len) - 2)) >>> 0, must: true });
@@ -83,7 +83,7 @@ function offered(rng) {
     pool.push({ to: (net + rng.int(1, 2 ** (32 - len) - 2)) >>> 0, must: true });
   }
   const def = rng.chance(0.6);
-  if (def) add(0, 0, 'static route', 0, 'PROVIDER');
+  if (def) add(0, 0, 'static route', 0, 'ISP');
   pool.push({ to: parseIp(`${rng.pick(['203.0.113', '192.0.2'])}.${rng.int(2, 250)}`), must: true });
   const must = pool.filter(p => p.must), rest = rng.shuffle(pool.filter(p => !p.must)).slice(0, 5 - must.length);
   return { offers: offers.sort((a, b) => a.net - b.net || a.len - b.len), packets: rng.shuffle([...must, ...rest]).map(p => host(p.to)), nh: rng.shuffle(nh) };
@@ -93,11 +93,11 @@ function reason(d, to) {
   const r = decide(d.offers, to);
   const range = o => `${fmtIp(networkOf(o.net, o.len))} to ${fmtIp(broadcastOf(o.net, o.len))}`;
   const close = d.offers.filter(o => o.len && !inSubnet(to, o.net, o.len) && Math.abs(to - (to > o.net ? broadcastOf(o.net, o.len) : o.net)) < 260)[0];
-  const miss = close ? ` ${pfx(close.net, close.len)} is only ${range(close)}.` : '';
-  if (r.how === 'none') return [`No network in the list holds ${fmtIp(to)}, and there is no default route.${miss}`, 'Without a match there is nothing to compare. The router drops the packet and tells the sender.'];
+  const miss = close ? ` ${pfx(close.net, close.len)} covers only ${range(close)}.` : '';
+  if (r.how === 'none') return [`No network in the list contains ${fmtIp(to)}, and there is no default route.${miss}`, 'Without a match there is nothing to compare. The router drops the packet and tells the sender.'];
   const names = [...new Set(r.hit.filter(o => o.len).map(o => pfx(o.net, o.len))), ...(r.hit.some(o => !o.len) ? ['the default route'] : [])];
   if (r.how === 'one') return [`Only ${names[0]} matches ${fmtIp(to)}.${miss}`, 'One match, so nothing has to be compared.'];
-  if (r.how === 'prefix') return [`${cap(and(names))} match ${fmtIp(to)}. The longest prefix is /${r.best.len}.${miss}`, 'These are different networks, so their distances are not compared. The most exact one wins.'];
+  if (r.how === 'prefix') return [`${cap(and(names))} match ${fmtIp(to)}. The longest prefix is /${r.best.len}.${miss}`, 'These are different networks, so their distances are not compared. The most specific one wins.'];
   if (r.how === 'ad') return [`Two sources offer ${pfx(r.best.net, r.best.len)}. ${cap(and(r.long.map(known)))}. The lower number wins.`, 'Same prefix, different sources: the distance decides. Metrics of different sources are never compared.'];
   return [`${r.best.src} offers ${pfx(r.best.net, r.best.len)} twice, with ${and(r.near.map(says))}. The lower number wins.${r.long.length > r.near.length ? ' RIP is out before that, with distance 120.' : ''}`, `The prefix is the same, and so is the source with its distance ${r.best.ad}. Only the metric is left.`];
 }
@@ -149,8 +149,8 @@ const PAIRS = [
   ['waterworks', 'pumping station', 'control server'], ['museum', 'storage hall', 'archive server'], ['city hall', 'registry office', 'records server'],
 ];
 const CAUSE = {
-  none: 'Only R1: it has no route for the second site', both: 'R1 and R2: a route is missing on each of them', hop: 'R1: the route for the second site has the wrong next hop', net: 'R1: the route for the second site has a wrong network or mask',
-  old: 'R1: an older, more exact route wins over the right one', def: 'Only R2: it has no default route', bad: 'R2: the default route has a next hop that R2 cannot reach',
+  none: 'Only R1: it has no route to the second site', both: 'R1 and R2: a route is missing on each of them', hop: 'R1: the route to the second site has an incorrect next hop', net: 'R1: the route to the second site has an incorrect network or mask',
+  old: 'R1: an old, more specific route wins over the correct one', def: 'Only R2: it has no default route', bad: 'R2: the default route has a next hop that R2 cannot reach',
 };
 const M24 = '255.255.255.0', M25 = '255.255.255.128', ZERO = '0.0.0.0 0.0.0.0';
 
@@ -167,12 +167,12 @@ const FAULTS = {
   baddefault: d => ({ wrong: true, r1: [[`${d.b}.0/24`, d.r2]], r2: [['0.0.0.0/0', d.far]], cause: 'bad', fix: { R2: [`no ip route ${ZERO} ${d.far}`, `ip route ${ZERO} ${d.r1}`] } }),
 };
 const SEEN = {
-  none: () => 'On R1, `show ip route` has no line for the second site. So R1 sends packets for it along the default route to R3, and R3 sends them back. R2 is fine.', both: () => 'R1 has no line for the second site, and R2 has no line except its own networks. A route is needed for each direction.',
-  hop: d => `On R1 the line for ${d.b}.0 points to ${d.r3}. That is R3, not R2.`, net: d => `On R1 the line covers ${d.kind === 'halfmask' ? `only ${d.b}.0 to ${d.b}.127, and PC-B has ${d.b}.${d.pcb}` : `${d.typo}.0/24. The second site is ${d.b}.0/24`}.`,
-  old: d => `R1 has the right line for ${d.b}.0/24, and one for ${d.b}.128/25 that points to R3. PC-B is in the upper half, so the longer prefix wins.`, def: () => 'On R2, `show ip route` says "Gateway of last resort is not set". Whatever R2 does not know by name, it drops.',
-  bad: d => `\`show running-config\` on R2 has a default route to ${d.far}, \`show ip route\` does not. ${d.far} is in none of its networks.`,
+  none: () => 'On R1, `show ip route` has no entry for the second site. So R1 forwards packets for it along the default route to R3, and R3 sends them back. R2 is fine.', both: () => 'R1 has no route to the second site, and R2 has no routes except to its own networks. A route is needed for each direction.',
+  hop: d => `On R1, the route to ${d.b}.0 points to ${d.r3}. That is R3, not R2.`, net: d => `On R1, the route covers ${d.kind === 'halfmask' ? `only ${d.b}.0 to ${d.b}.127, and PC-B has ${d.b}.${d.pcb}` : `${d.typo}.0/24. The second site is ${d.b}.0/24`}.`,
+  old: d => `R1 has the correct route to ${d.b}.0/24, and one to ${d.b}.128/25 that points to R3. PC-B is in the upper half, so the longer prefix wins.`, def: () => 'On R2, `show ip route` says "Gateway of last resort is not set". R2 drops every packet to a network that is not in its table.',
+  bad: d => `\`show running-config\` on R2 has a default route to ${d.far}, but \`show ip route\` does not. ${d.far} is in none of its networks.`,
 };
-const drawing = d => svg(640, 250, `PC-A and router R1 are in the ${d.names[0]}, router R2 and PC-B in the ${d.names[1]}. A line joins R1 and R2. R1 also leads to R3, behind which the ${d.names[2]} stands.`,
+const drawing = d => svg(640, 250, `PC-A and router R1 are in the ${d.names[0]}, router R2 and PC-B in the ${d.names[1]}. A link connects R1 and R2. R1 is also connected to R3, and the ${d.names[2]} is behind R3.`,
   zone(4, 6, 262, 112, d.names[0]), zone(374, 6, 262, 112, d.names[1]), zone(60, 146, 430, 98, 'data center'),
   line(82, 62, 194, 62, 'k'), line(246, 62, 394, 62, 'k'), line(446, 62, 558, 62, 'k'), line(220, 116, 220, 164, 'k'), line(246, 182, 384, 182, 'k'),
   dev('pc', 56, 62, ['PC-A', `${d.a}.${d.pca}`]), dev('router', 220, 62, 'R1'), dev('router', 420, 62, 'R2'), dev('pc', 584, 62, ['PC-B', `${d.b}.${d.pcb}`]), dev('router', 220, 182, 'R3'), dev('server', 410, 182, ['server', d.srv]),
@@ -190,7 +190,7 @@ export default [
   {
     id: 'route-pick', title: 'Five packets, one router', on: ['prefix', 'ad', 'metric'], minutes: 8, exam: true,
     make: offered,
-    brief: () => ['The router of Halden\'s waterworks hears about other networks from several sources. The list shows **everything it is offered**, before it has chosen anything.', 'Say where each packet goes, and which comparison makes the final decision. Then name the offers that never get into the routing table. The administrative distances are not in the list, because you should know them. Where someone typed another one, it says so.'],
+    brief: () => ['The router of Halden\'s waterworks learns about other networks from several sources. The list shows **everything it is offered**, before it has chosen anything.', 'Say where each packet goes, and which comparison makes the final decision. Then name the offers that never get into the routing table. The administrative distances are not in the list, because you should know them. Where someone configured a different one, it says so.'],
     shows: d => ({ title: 'What the router is offered', body: [{ table: { cols: ['Network', 'Learned from', 'Metric', 'Next hop'], rows: d.offers.map(o => [pfx(o.net, o.len), o.src, says(o), o.nh]), mono: [0] } }] }),
     form: d => [
       { grid: { cols: ['Packet to', 'Goes to', 'Decided by'], rows: d.packets.map((p, i) => [fmtIp(p), { key: `to-${i}`, label: `Packet to ${fmtIp(p)} goes to`, pick: [...d.nh, DROP] }, { key: `how-${i}`, label: `Packet to ${fmtIp(p)} is decided by`, pick: Object.values(HOW) }]) } },
@@ -201,28 +201,28 @@ export default [
   },
 
   {
-    id: 'pat-table', title: 'Who gets the answer?', on: ['nat', 'pat'], minutes: 9, exam: true,
+    id: 'pat-table', title: 'Who gets the reply?', on: ['nat', 'pat'], minutes: 9, exam: true,
     make: translations,
-    brief: d => [`The ${d.s.place} has one router, ${d.s.rtr}, and many devices with private addresses. Its public address is **${d.s.pub}**${d.kind === 'own' ? `. A second one, ${d.s.own}, belongs to ${d.srv.name} alone` : ''}.`, 'Fill in what the router writes down for the four new connections, in this order. It keeps the source port if that port is free on the shared address. If not, it takes the lowest free one from 1024 upward. Then say who receives the four packets from outside.'],
+    brief: d => [`The ${d.s.place} has one router, ${d.s.rtr}, and many devices with private addresses. Its public address is **${d.s.pub}**${d.kind === 'own' ? `. A second one, ${d.s.own}, belongs to ${d.srv.name} alone` : ''}.`, 'Fill in what the router records for the four new connections, in this order. It keeps the source port if that port is free on the shared address. If not, it takes the lowest free one from 1024 up. Then say who receives the four packets from outside.'],
     shows: d => [
-      { title: `${d.s.rtr}, a moment before`, body: [{ term: `${d.s.rtr}#show ip nat translations\nPro Inside global         Inside local          Outside local         Outside global\n${[...(d.kind === 'own' ? [entry('---', d.s.own, d.srv.ip, '---')] : d.kind === 'door' ? [entry('tcp', `${d.s.pub}:443`, `${d.srv.ip}:443`, '---')] : []), ...d.old.map(e => entry('tcp', `${e.addr}:${e.out}`, `${e.host.ip}:${e.in}`, e.to))].join('\n')}`, note: d.kind === 'own' ? 'The line with three dashes is static NAT: a fixed pair of addresses, for all ports.' : d.kind === 'door' ? 'The first line is a port forwarding. Someone typed it, and it is always there.' : 'All lines were written when someone inside started a connection.' }] },
-      { title: 'The devices', body: [{ table: { cols: ['Name', 'Address inside'], rows: [...d.pcs, d.srv].map(p => [p.name, p.ip]), mono: [1] } }] },
+      { title: `${d.s.rtr}, a moment earlier`, body: [{ term: `${d.s.rtr}#show ip nat translations\nPro Inside global         Inside local          Outside local         Outside global\n${[...(d.kind === 'own' ? [entry('---', d.s.own, d.srv.ip, '---')] : d.kind === 'door' ? [entry('tcp', `${d.s.pub}:443`, `${d.srv.ip}:443`, '---')] : []), ...d.old.map(e => entry('tcp', `${e.addr}:${e.out}`, `${e.host.ip}:${e.in}`, e.to))].join('\n')}`, note: d.kind === 'own' ? 'The entry with three dashes is static NAT: a fixed pair of addresses, for all ports.' : d.kind === 'door' ? 'The first entry is a port forwarding rule. Someone configured it, and it is always there.' : 'All entries were created when a device inside started a connection.' }] },
+      { title: 'The devices', body: [{ table: { cols: ['Name', 'Inside address'], rows: [...d.pcs, d.srv].map(p => [p.name, p.ip]), mono: [1] } }] },
     ],
     form: d => [
       'Four new connections leave the building, one after the other.',
-      ...(d.kind === 'own' ? [] : [{ key: 'addr', label: 'Which source address do all four carry outside?', pick: [d.fresh[0].host.ip, d.s.pub, d.fresh[0].to.split(':')[0]] }]),
+      ...(d.kind === 'own' ? [] : [{ key: 'addr', label: 'Which source address do all four have outside?', pick: [d.fresh[0].host.ip, d.s.pub, d.fresh[0].to.split(':')[0]] }]),
       { grid: { cols: ['From inside', 'To', ...(d.kind === 'own' ? ['Source address outside'] : []), 'Source port outside'], rows: d.fresh.map((e, i) => [`${e.host.name}, port ${e.in}`, e.to, ...(d.kind === 'own' ? [{ key: `addr-${i}`, label: `Source address of ${e.host.name} outside`, pick: [d.s.pub, d.s.own, e.host.ip] }] : []), { key: `port-${i}`, label: `Source port of ${e.host.name} outside`, type: 'number', hint: 'port' }]) } },
-      'A little later these packets arrive from the internet.',
+      'A little later, these packets arrive from the internet.',
       { grid: { cols: ['From', 'To', 'Who receives it'], rows: d.arrivals.map((p, i) => [p.from, p.to, { key: `who-${i}`, label: `Who receives the packet to ${p.to}`, pick: [...d.pcs.map(x => x.name), d.srv.name, NOBODY] }]) } },
     ],
     key: d => ({ ...(d.kind === 'own' ? Object.fromEntries(d.fresh.map((e, i) => [`addr-${i}`, e.addr])) : { addr: d.s.pub }), ...Object.fromEntries(d.fresh.map((e, i) => [`port-${i}`, String(e.out)])), ...Object.fromEntries(d.arrivals.map((p, i) => [`who-${i}`, p.who])) }),
     why: d => ({
-      addr: `The router puts its own public address, ${d.s.pub}, in place of each private one. The port is all that tells the four apart.`,
+      addr: `The router replaces each private address with its own public address, ${d.s.pub}. The port is all that tells the four apart.`,
       ...Object.fromEntries(d.fresh.flatMap((e, i) => [
-        [`addr-${i}`, e.addr === d.s.own ? `${e.host.name} has a public address of its own, ${d.s.own}. Static NAT works in both directions.` : `Every device without a public address of its own leaves with ${d.s.pub}. A private address would get no answer.`],
-        [`port-${i}`, e.addr === d.s.own ? 'Nobody else uses this address, so the port is free and stays as it is.' : e.why === 'free' ? `${e.in} is still free on ${d.s.pub}, so it stays.` : `${e.in} belongs to ${e.why} already. The lowest free port from 1024 upward is ${e.out}.`],
+        [`addr-${i}`, e.addr === d.s.own ? `${e.host.name} has a public address of its own, ${d.s.own}. Static NAT works in both directions.` : `Every device without a public address of its own leaves with ${d.s.pub}. A private address would get no reply.`],
+        [`port-${i}`, e.addr === d.s.own ? 'No other device uses this address, so the port is free and stays as it is.' : e.why === 'free' ? `${e.in} is still free on ${d.s.pub}, so it stays.` : `${e.why} already uses ${e.in}. The lowest free port from 1024 up is ${e.out}.`],
       ])),
-      ...Object.fromEntries(d.arrivals.map((p, i) => [`who-${i}`, p.who === NOBODY ? 'No entry has this port. Nobody inside asked for the packet, so the router does not know whom to give it to.' : p.open ? `${d.kind === 'own' ? 'The fixed pair of addresses' : 'The port forwarding'} leads to ${d.srv.name}, even if nobody inside has asked first.` : `The entry with ${p.to} outside has ${p.e.host.ip}:${p.e.in} inside. That is ${p.who}.`])),
+      ...Object.fromEntries(d.arrivals.map((p, i) => [`who-${i}`, p.who === NOBODY ? 'No entry has this port. No device inside requested the packet, so the router does not know where to forward it.' : p.open ? `${d.kind === 'own' ? 'The static NAT entry' : 'The port forwarding rule'} leads to ${d.srv.name}, even if nobody inside has sent anything first.` : `The entry with ${p.to} outside has ${p.e.host.ip}:${p.e.in} inside. That is ${p.who}.`])),
     }),
   },
 
@@ -242,7 +242,7 @@ export default [
         SRV: { pc: 'linux', ip: `${d.srv}/24`, gw: d.srv.replace(/\d+$/, '1'), listen: ['tcp/443'] },
       }, ['PC-A - R1 Gi0/0', 'PC-B - R2 Gi0/0', 'R1 Gi0/1 - R2 Gi0/1', 'R1 Gi0/2 - R3 Gi0/2', 'SRV - R3 Gi0/0']);
     },
-    brief: d => [`${d.kind === 'newsite' ? `The ${d.names[1]} got its line to the ${d.names[0]} yesterday.` : `A line joins the ${d.names[0]} and the ${d.names[1]}.`} The ${d.names[2]} stands in the data center behind R3. ${d.kind === 'onlyA' ? 'PC-A and PC-B reach each other, and PC-A reaches the server. PC-B does not reach the server.' : 'PC-A reaches the server, but not PC-B. PC-B reaches neither PC-A nor the server.'}`, 'Find the reason and repair it. R3 belongs to the data center and is set up correctly. The addresses of all interfaces and PCs are right, too. Look at the routes of R1 and R2 **before** you change anything, and answer the question at the end.'],
+    brief: d => [`${d.kind === 'newsite' ? `The ${d.names[1]} got its link to the ${d.names[0]} yesterday.` : `A link connects the ${d.names[0]} and the ${d.names[1]}.`} The ${d.names[2]} is in the data center behind R3. ${d.kind === 'onlyA' ? 'PC-A and PC-B can reach each other, and PC-A can reach the server. PC-B is unable to reach the server.' : 'PC-A can reach the server, but not PC-B. PC-B can reach neither PC-A nor the server.'}`, 'Find the cause and fix it. R3 belongs to the data center and is configured correctly. The addresses of all interfaces and PCs are correct, too. Look at the routes on R1 and R2 **before** you change anything, and answer the question at the end.'],
     shows: d => ({ svg: drawing(d), cap: 'Consoles for R1, R2 and both PCs are below.' }),
     form: () => [{ key: 'cause', label: 'What was wrong at the start?', pick: Object.values(CAUSE) }],
     key: d => ({ cause: CAUSE[FAULTS[d.kind](d).cause] }),
@@ -250,10 +250,10 @@ export default [
     tasks: d => {
       const f = FAULTS[d.kind](d), how = Object.entries(f.fix).map(([r, l]) => `On ${r}: ${l.map(c => `\`${c}\``).join(', then ')}.`).join(' '), clean = !f.wrong;
       return [
-        { key: 'ab', keep: !!f.works, text: 'PC-A and PC-B reach each other.', check: e => reach(e, 'PC-A', `${d.b}.${d.pcb}`) && reach(e, 'PC-B', `${d.a}.${d.pca}`), why: f.works ? 'This worked before, over the route from R2 to the first site. It must still work.' : how },
-        { key: 'bs', text: 'PC-B reaches the server.', check: e => reach(e, 'PC-B', d.srv), why: `R2 needs a way to the server, and R1 needs a way back to PC-B. ${how}` },
+        { key: 'ab', keep: !!f.works, text: 'PC-A and PC-B reach each other.', check: e => reach(e, 'PC-A', `${d.b}.${d.pcb}`) && reach(e, 'PC-B', `${d.a}.${d.pca}`), why: f.works ? 'This worked before, because R2 has a route to the first site. It must still work.' : how },
+        { key: 'bs', text: 'PC-B reaches the server.', check: e => reach(e, 'PC-B', d.srv), why: `R2 needs a route to the server, and R1 needs a route back to PC-B. ${how}` },
         { key: 'as', keep: true, text: 'PC-A still reaches the server.', check: e => reach(e, 'PC-A', d.srv), why: `R1 needs its default route to ${d.r3} for that.` },
-        { key: 'clean', keep: clean, text: 'No static route on R1 or R2 is wrong or left over.', check: e => ['R1', 'R2'].every(r => e.s.devices[r].routes.every((x, i, all) => sound(d, r, x, all))), why: `A second route does not replace the first one. A wrong or useless line stays until you take it away with \`no ip route\`. ${how}` },
+        { key: 'clean', keep: clean, text: 'No static route on R1 or R2 is incorrect or left over.', check: e => ['R1', 'R2'].every(r => e.s.devices[r].routes.every((x, i, all) => sound(d, r, x, all))), why: `A second route does not replace the first one. An incorrect or useless one stays until you remove it with \`no ip route\`. ${how}` },
       ];
     },
     solve: d => Object.entries(FAULTS[d.kind](d).fix).map(([r, l]) => [r, 'enable', 'configure terminal', ...l, 'end']),

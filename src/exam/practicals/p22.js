@@ -10,20 +10,20 @@ const map = (d, w = 560) => svg(w, 214, `Router R1 is connected to port 1 of swi
 // ---------------------------------------------------------------- switch-port
 const HOUSES = [
   { place: 'the new wing of the hospital', sw: 'WARD-SW4', core: 'HOSP-CORE', desk: 'the ward secretary', guests: 'patients' },
-  { place: 'the first floor of the library', sw: 'LIB-SW2', core: 'LIB-CORE', desk: 'the librarian', guests: 'readers' },
+  { place: 'the first floor of the library', sw: 'LIB-SW2', core: 'LIB-CORE', desk: 'the librarian', guests: 'patrons' },
   { place: 'the control room of the tram depot', sw: 'TRAM-SW3', core: 'TRAM-CORE', desk: 'the dispatcher', guests: 'visitors' },
-  { place: 'the harbor office', sw: 'PORT-SW2', core: 'PORT-CORE', desk: 'the harbor master', guests: 'ship crews' },
-  { place: 'the visitor center of the waterworks', sw: 'WATER-SW5', core: 'WATER-CORE', desk: 'the front desk', guests: 'school classes' },
+  { place: 'the harbor office', sw: 'PORT-SW2', core: 'PORT-CORE', desk: 'the harbormaster', guests: 'ship crews' },
+  { place: 'the visitor center of the waterworks', sw: 'WATER-SW5', core: 'WATER-CORE', desk: 'the front desk', guests: 'school groups' },
 ];
 const EDGE = {
-  office: ['STAFF', () => 'A PC in the back office', () => 'A PC of an employee'], printer: ['STAFF', () => 'The office printer', () => 'A printer of the employees'],
-  public: ['GUEST', h => `A public PC for ${h.guests}`, h => `A PC for ${h.guests}`], camera: ['CAMERAS', () => 'The camera above the entrance', () => 'A camera'], recorder: ['CAMERAS', () => 'The recorder of the cameras', () => 'The recorder'],
+  office: ['STAFF', () => 'A PC in the back office', () => 'An employee\'s PC'], printer: ['STAFF', () => 'The office printer', () => 'The office printer'],
+  public: ['GUEST', h => `A public PC for ${h.guests}`, h => `A PC for ${h.guests}`], camera: ['CAMERAS', () => 'The camera above the entrance', () => 'A camera'], recorder: ['CAMERAS', () => 'The video recorder for the cameras', () => 'The recorder'],
 };
 const MANY = {
-  wifi: [['STAFF', 'GUEST'], h => `An access point: Wi-Fi for employees, Wi-Fi for ${h.guests}`], handsets: [['STAFF', 'VOICE'], () => 'An access point: Wi-Fi for employees, Wi-Fi for wireless phones'],
-  host: [['STAFF', 'CAMERAS'], () => 'A server: one virtual machine for employees, one that stores the camera pictures'],
+  wifi: [['STAFF', 'GUEST'], h => `An access point: Wi-Fi for employees and for ${h.guests}`], handsets: [['STAFF', 'VOICE'], () => 'An access point: Wi-Fi for employees and for wireless phones'],
+  host: [['STAFF', 'CAMERAS'], () => 'A server: one virtual machine for employees, one for the camera recordings'],
 };
-const BLAME = { native: 'the native VLAN', allowed: 'the allowed VLANs', speed: 'the speed', group: 'the number of the channel group' };
+const BLAME = { native: 'the native VLAN', allowed: 'the allowed VLANs', speed: 'the speed', group: 'the channel group number' };
 const BLAMES = ['the description', ...Object.values(BLAME), 'the LACP mode'];
 const TAGS_NONE = 'none';
 const setOf = list => [...new Set(list)].sort((a, b) => a - b).join(', ') || TAGS_NONE;
@@ -38,9 +38,9 @@ function floor(rng) {
   const fault = rng.pick(Object.keys(BLAME)), lacp = rng.pick(['passive', 'active', 'on', 'passive', 'active']), group = rng.int(1, 8);
   return { h, v, many, edge, fault, lacp, group, ports: at.map((p, i) => ({ port: `Gi0/${p}`, kind: kinds[i] })), sets, up, inner, lost: rng.pick(up.split(', ')), other: rng.pick([v.STAFF, v.MGMT, 1]) };
 }
-const ROLE = [['STAFF', 'PCs and printers of employees'], ['VOICE', 'telephones, also wireless ones'], ['GUEST', 'public PCs and the Wi-Fi for guests'], ['CAMERAS', 'cameras and whatever stores their pictures'], ['MGMT', 'addresses of switches, access points and servers'], ['PARKING', 'nobody: native VLAN between switches']];
+const ROLE = [['STAFF', 'PCs and printers of employees'], ['VOICE', 'phones, including wireless ones'], ['GUEST', 'public PCs and the guest Wi-Fi'], ['CAMERAS', 'cameras and the systems that store their video'], ['MGMT', 'addresses of switches, access points and servers'], ['PARKING', 'no devices: native VLAN between switches']];
 const rowsOf = d => [...d.ports, { port: 'Gi0/23-24', kind: 'up' }];
-const onPort = (d, k) => (k === 'phone' ? `An IP phone, and plugged into it the PC of ${d.h.desk}` : k === 'edge' ? EDGE[d.edge][1](d.h) : k === 'many' ? `${MANY[d.many][1](d.h)}, and its own address in MGMT, without a tag` : `The switch ${d.h.core}: two cables, one bundle`);
+const onPort = (d, k) => (k === 'phone' ? `An IP phone, with the PC of ${d.h.desk} plugged into it` : k === 'edge' ? EDGE[d.edge][1](d.h) : k === 'many' ? `${MANY[d.many][1](d.h)}. Its own address is in MGMT, untagged` : `The switch ${d.h.core}: two cables, one bundle`);
 const vlanName = (d, k) => `${d.v[k]} ${k}`;
 const wantPort = (d, k) => (k === 'phone' ? ['access', 'STAFF', setOf([d.v.VOICE])] : k === 'edge' ? ['access', EDGE[d.edge][0], TAGS_NONE] : k === 'many' ? ['trunk', 'MGMT', setOf(d.inner)] : ['trunk', 'PARKING', d.up]);
 function coreConfig(d) {
@@ -53,7 +53,7 @@ const MODES = { passive: ['active'], active: ['active', 'passive'], on: ['on'] }
 // ---------------------------------------------------------------- stp-election
 const COST = { '100 Mbps': 19, '1 Gbps': 4, '10 Gbps': 2 };
 const ROLES = { root: 'root port', desg: 'designated', block: 'blocked' };
-const NOWAY = 'It does not reach it anymore', NOBODY = 'None, the election is over';
+const NOWAY = 'None: it can no longer reach the root', NOBODY = 'None: the election is over';
 /** Where the switches stand, which cables join them, and where the names go. */
 const SHAPES = {
   triangle: { h: 366, at: { SW1: [320, 60], SW2: [130, 318], SW3: [510, 318] }, up: ['SW1'], cables: [['SW1', 'SW2'], ['SW1', 'SW3'], ['SW2', 'SW3']] },
@@ -117,21 +117,21 @@ function wires(d) {
     return [line(x1 + dx * k, y1 + dy * k, x2 - dx * k, y2 - dy * k, 'k'), text(mx + side * 16, my - (d.shape === 'across' ? 8 : 4), c.speed, { anchor: side > 0 ? 'start' : 'end' })];
   });
 }
-const treeMap = d => { const S = SHAPES[d.shape]; return svg(640, S.h, `${d.switches.length} switches. ${d.cables.map(c => `${c.a} and ${c.b} are joined by ${c.speed}${portNo(d, c)}`).join('. ')}.`, ...wires(d), ...d.switches.map(s => dev('switch', ...S.at[s.name], s.name, { up: S.up.includes(s.name) }))); };
-const kbit = n => (n === Infinity ? 'no way' : `cost ${n}`);
+const treeMap = d => { const S = SHAPES[d.shape]; return svg(640, S.h, `${d.switches.length} switches. ${d.cables.map(c => `${c.a} and ${c.b} are connected at ${c.speed}${portNo(d, c)}`).join('. ')}.`, ...wires(d), ...d.switches.map(s => dev('switch', ...S.at[s.name], s.name, { up: S.up.includes(s.name) }))); };
+const kbit = n => (n === Infinity ? 'no path' : `cost ${n}`);
 function endWhy(d, t, c, me, other) {
   const role = t.roles[`${c.i}${me}`];
   if (me === t.root) return `${me} is the root bridge. All its ports are designated.`;
   const [best, second] = t.ways[me];
-  if (role === 'root') return `The cheapest way of ${me} to the root: ${kbit(best.cost)}. ${!second ? '' : second.cost > best.cost ? `Every other way costs at least ${second.cost}.` : second.via === best.via ? `Both cables cost the same and lead to ${best.via}, so its lower port number decides.` : `The way over ${second.via} costs the same. ${best.via} has the lower bridge ID.`}`.trim();
+  if (role === 'root') return `The best path from ${me} to the root: ${kbit(best.cost)}. ${!second ? '' : second.cost > best.cost ? `Every other path costs at least ${second.cost}.` : second.via === best.via ? `Both links cost the same and lead to ${best.via}, so its lower port number decides.` : `The path through ${second.via} costs the same, but ${best.via} has the lower bridge ID.`}`.trim();
   const mine = t.far[me], theirs = t.far[other];
-  if (role === 'desg') return mine < theirs ? `On this cable ${me} is closer to the root: ${mine} against ${theirs}.` : `Both ends of this cable are equally far from the root (${mine}). ${me} has the lower bridge ID.`;
-  return `Not the best way of ${me} to the root, and on this cable ${other} is ${mine > theirs ? `closer to the root: ${theirs} against ${mine}` : `equally far (${mine}), with the lower bridge ID`}. So the port waits.`;
+  if (role === 'desg') return mine < theirs ? `On this link ${me} is closer to the root: cost ${mine} against ${theirs}.` : `Both ends of this link are equally far from the root (cost ${mine}). ${me} has the lower bridge ID.`;
+  return `This is not the best path from ${me} to the root, and on this link ${other} is ${mine > theirs ? `closer to the root: cost ${theirs} against ${mine}` : `equally far (cost ${mine}), with the lower bridge ID`}. So the port is blocked.`;
 }
 
 // ---------------------------------------------------------------- uplink
 const SITES = [['tram depot', 'workshop', 'office'], ['library', 'reading room', 'archive'], ['hospital', 'laboratory', 'pharmacy'], ['harbor office', 'radio room', 'customs'], ['waterworks', 'control room', 'billing'], ['museum', 'ticket desk', 'restoration']];
-const WRONG = { list: 'A VLAN is missing from the list of allowed VLANs', native: 'The native VLAN is not the planned one', off: 'The port is switched off', mode: 'The port is an access port, not a trunk', db: 'A VLAN is missing from the VLAN database', speed: 'The speed is set by hand, differently at each end' };
+const WRONG = { list: 'A VLAN is missing from the list of allowed VLANs', native: 'The native VLAN is not the planned one', off: 'The port is shut down', mode: 'The port is an access port, not a trunk', db: 'A VLAN is missing from the VLAN database', speed: 'The manually set speeds do not match' };
 /** Faults: what kind it is, which VLANs still work ('x', 'y'), what is wrong on the switch that has it, and the repair. */
 const TRUNKS = {
   list: { cause: 'list', works: ['x'], port: d => ({ trunk: [d.x] }), fix: d => ['interface Gi0/24', `switchport trunk allowed vlan add ${d.y}`] },
@@ -163,10 +163,10 @@ export default [
       'PC-OLD': { pc: 'windows', ip: `10.${d.net}.${d.oldVlan}.20/24`, gw: `10.${d.net}.${d.oldVlan}.1` },
       'PC-NEW': { pc: 'windows', ip: `10.${d.net}.${d.vlan}.20/24`, gw: `10.${d.net}.${d.vlan}.1` },
     }, ['R1 Gi0/1 - SW1 Gi0/1', `PC-OLD - SW1 Gi0/${d.oldPort}`, `PC-NEW - SW1 Gi0/${d.port}`]),
-    brief: d => [`A new office moves in and gets a network of its own: VLAN **${d.vlan}**, named **${d.name}**. The router is ready. The switch SW1 knows nothing about it yet.`, `PC-NEW is plugged into port Gi0/${d.port} and already has its address, 10.${d.net}.${d.vlan}.20. The office next door, on VLAN ${d.oldVlan}, must not notice your work.`],
+    brief: d => [`A new office is moving in and gets a separate network: VLAN **${d.vlan}**, named **${d.name}**. The router is ready. The switch SW1 knows nothing about it yet.`, `PC-NEW is plugged into port Gi0/${d.port} and already has its address, 10.${d.net}.${d.vlan}.20. The office next door, on VLAN ${d.oldVlan}, must not notice your work.`],
     shows: d => ({ svg: map(d), cap: 'Consoles for SW1 and PC-NEW are below.' }),
     tasks: d => [
-      { key: 'vlan', text: `VLAN ${d.vlan} exists on SW1 and is called ${d.name}.`, check: e => e.s.devices.SW1.vlans[d.vlan] === d.name, why: `In configuration mode: \`vlan ${d.vlan}\`, then \`name ${d.name}\`. The switch tells capital letters from small ones.` },
+      { key: 'vlan', text: `VLAN ${d.vlan} exists on SW1 and is called ${d.name}.`, check: e => e.s.devices.SW1.vlans[d.vlan] === d.name, why: `In configuration mode: \`vlan ${d.vlan}\`, then \`name ${d.name}\`. The name is case-sensitive.` },
       { key: 'access', text: `Port Gi0/${d.port} belongs to VLAN ${d.vlan}.`, check: e => { const p = e.s.devices.SW1.ports[`Gi0/${d.port}`]; return p.mode === 'access' && p.accessVlan === d.vlan; }, why: `On the interface: \`switchport mode access\` and \`switchport access vlan ${d.vlan}\`.` },
       { key: 'ping', text: `PC-NEW reaches its gateway, 10.${d.net}.${d.vlan}.1.`, check: e => reach(e, 'PC-NEW', `10.${d.net}.${d.vlan}.1`), why: `The trunk to R1 carried only VLAN ${d.oldVlan}. \`switchport trunk allowed vlan add ${d.vlan}\` on Gi0/1 lets the new one through.` },
       { key: 'old', keep: true, text: 'PC-OLD still reaches its gateway.', check: e => reach(e, 'PC-OLD', `10.${d.net}.${d.oldVlan}.1`), why: 'Without the word `add`, `switchport trunk allowed vlan` replaces the whole list and cuts everyone else off.' },
@@ -175,42 +175,42 @@ export default [
   },
 
   {
-    id: 'switch-port', title: 'Set up a switch from the floor list', on: ['db', 'dot1q', 'native', 'voice', 'lag', 'speed'], minutes: 10, exam: true,
+    id: 'switch-port', title: 'Set up a switch from the port list', on: ['db', 'dot1q', 'native', 'voice', 'lag', 'speed'], minutes: 10, exam: true,
     make: floor,
-    brief: d => [`${d.h.sw} is the switch for ${d.h.place}. Set up its ports from the VLAN list, the floor list and the configuration of ${d.h.core}, the switch at the other end of the two uplinks.`, 'Some ports carry one VLAN, some carry several. "Without a tag" means the access VLAN of an access port and the native VLAN of a trunk. "With a tag" means the voice VLAN of an access port and the other VLANs of a trunk. Allow only what is needed.'],
+    brief: d => [`${d.h.sw} is the switch for ${d.h.place}. Set up its ports from the VLAN list, the port list and the configuration of ${d.h.core}, the switch at the other end of the two uplinks.`, 'Some ports carry one VLAN, some carry several. "Untagged" means the access VLAN of an access port and the native VLAN of a trunk. "Tagged" means the voice VLAN of an access port and the other VLANs of a trunk. Allow only what is needed.'],
     shows: d => [
       { title: 'VLANs', body: [{ table: { cols: ['VLAN', 'Name', 'For'], rows: ROLE.map(([k, what]) => [d.v[k], k, what]).sort((a, b) => a[0] - b[0]), mono: [0] } }] },
-      { title: `Floor list for ${d.h.sw}`, body: [{ table: { cols: ['Port', 'What is plugged in'], rows: rowsOf(d).map(r => [r.port, onPort(d, r.kind)]), mono: [0] } }] },
+      { title: `Port list for ${d.h.sw}`, body: [{ table: { cols: ['Port', 'What is plugged in'], rows: rowsOf(d).map(r => [r.port, onPort(d, r.kind)]), mono: [0] } }] },
       { title: `${d.h.core}, the other end of the bundle`, body: [{ term: coreConfig(d), title: `${d.h.core}#show running-config` }] },
     ],
     form: d => [
-      { grid: { cols: ['Port', 'Mode', 'Without a tag', 'With a tag'], rows: rowsOf(d).map(r => [r.port, { key: `mode-${r.kind}`, label: `${r.port}: mode`, pick: ['access', 'trunk'] }, { key: `plain-${r.kind}`, label: `${r.port}: VLAN without a tag`, pick: ROLE.map(([k]) => k).sort((a, b) => d.v[a] - d.v[b]).map(k => vlanName(d, k)) }, { key: `tags-${r.kind}`, label: `${r.port}: VLANs with a tag`, pick: d.sets }]) } },
-      { key: 'lacp', label: `Which of these modes on your two uplink ports build the bundle with ${d.h.core}?`, many: ['active', 'passive', 'on'] },
-      { key: 'blame', label: `Your two ports are right now, but only the first cable joins the bundle. Which setting on Gi1/0/2 of ${d.h.core} is to blame?`, pick: BLAMES },
+      { grid: { cols: ['Port', 'Mode', 'Untagged', 'Tagged'], rows: rowsOf(d).map(r => [r.port, { key: `mode-${r.kind}`, label: `${r.port}: mode`, pick: ['access', 'trunk'] }, { key: `plain-${r.kind}`, label: `${r.port}: untagged VLAN`, pick: ROLE.map(([k]) => k).sort((a, b) => d.v[a] - d.v[b]).map(k => vlanName(d, k)) }, { key: `tags-${r.kind}`, label: `${r.port}: tagged VLANs`, pick: d.sets }]) } },
+      { key: 'lacp', label: `Which of these modes on your two uplink ports bring up the bundle with ${d.h.core}?`, many: ['active', 'passive', 'on'] },
+      { key: 'blame', label: `Your two ports are now correct, but only the first cable joins the bundle. Which setting on Gi1/0/2 of ${d.h.core} is to blame?`, pick: BLAMES },
     ],
     key: d => ({ ...Object.fromEntries(rowsOf(d).flatMap(({ kind }) => { const [mode, plain, tags] = wantPort(d, kind); return [[`mode-${kind}`, mode], [`plain-${kind}`, vlanName(d, plain)], [`tags-${kind}`, tags]]; })), lacp: MODES[d.lacp], blame: BLAME[d.fault] }),
     why: d => ({
-      'mode-phone': 'An access port with a voice VLAN is made for this. A trunk would offer more VLANs to whoever plugs something in.', 'plain-phone': 'The PC behind the phone sends without a tag, and it belongs to an employee.', 'tags-phone': `Only the phone tags its frames, with the voice VLAN ${d.v.VOICE}.`,
-      'mode-edge': 'One device in one VLAN: an access port.', 'plain-edge': `${EDGE[d.edge][2](d.h)} belongs in ${EDGE[d.edge][0]}.`, 'tags-edge': 'This device knows nothing about VLANs. It would not understand a tag.',
-      'mode-many': 'Traffic of several VLANs shares this cable, so it needs tags: a trunk.', 'plain-many': 'Its own address is in MGMT and goes without a tag. So MGMT must be the native VLAN of this port.', 'tags-many': `It serves ${MANY[d.many][0].join(' and ')}, and these two need tags to stay apart. MGMT is the native VLAN here and has none.`,
-      'mode-up': 'Several VLANs go to the next switch: a trunk.', 'plain-up': `The first port of ${d.h.core} has native VLAN ${d.v.PARKING}. Both ends must be the same.`, 'tags-up': `The list on ${d.h.core} is ${d.up}. That is exactly what the devices on this floor need. VLAN ${d.v.PARKING} is left out on purpose, because nobody uses it.`,
-      lacp: { passive: `${d.h.core} is passive: it answers, but it never asks. So your end has to ask. "On" does not use LACP at all.`, active: `${d.h.core} is active and asks. Your end may ask, too, or only answer. "On" does not use LACP at all.`, on: '"On" builds a bundle without LACP. This end neither asks nor answers, so the other end must be "on" as well.' }[d.lacp],
-      blame: { native: `The first port has native VLAN ${d.v.PARKING}, the second one ${d.other}. All ports of a bundle need the same VLAN settings.`, allowed: `VLAN ${d.lost} is missing from the list of the second port. All ports of a bundle need the same VLAN settings.`, speed: 'The second port is fixed to 100 Mbps, the first one negotiates its speed. All ports of a bundle need the same speed.', group: `The first port is in group ${d.group}, the second one in group ${d.group + 1}. Ports with different numbers belong to different bundles.` }[d.fault],
+      'mode-phone': 'An access port with a voice VLAN is made for this. A trunk would offer more VLANs to anyone who plugs something in.', 'plain-phone': 'The PC behind the phone sends untagged frames, and it belongs to an employee.', 'tags-phone': `Only the phone tags its frames, with the voice VLAN ${d.v.VOICE}.`,
+      'mode-edge': 'One end device in one VLAN: an access port.', 'plain-edge': `${EDGE[d.edge][2](d.h)} belongs in ${EDGE[d.edge][0]}.`, 'tags-edge': 'This device knows nothing about VLANs. It would not understand a tag.',
+      'mode-many': 'Traffic of several VLANs shares this cable, so it needs tags: a trunk.', 'plain-many': 'Its own address is in MGMT, untagged. So MGMT must be the native VLAN of this port.', 'tags-many': `It serves ${MANY[d.many][0].join(' and ')}, and these two need tags to stay apart. MGMT is the native VLAN here and has none.`,
+      'mode-up': 'Several VLANs go to the next switch: a trunk.', 'plain-up': `The first port of ${d.h.core} has native VLAN ${d.v.PARKING}. Both ends must match.`, 'tags-up': `The list on ${d.h.core} is ${d.up}. That is exactly what the devices on this floor need. VLAN ${d.v.PARKING} is left out on purpose, because nobody uses it.`,
+      lacp: { passive: `${d.h.core} is passive: it responds, but it never starts. So your end has to be active. "On" does not use LACP at all.`, active: `${d.h.core} is active and starts the negotiation. Your end may be active too, or only respond. "On" does not use LACP at all.`, on: '"On" forms a bundle without LACP. This end neither starts nor responds, so the other end must be "on" as well.' }[d.lacp],
+      blame: { native: `The first port has native VLAN ${d.v.PARKING}, and the second one has ${d.other}. All ports of a bundle need the same VLAN settings.`, allowed: `VLAN ${d.lost} is missing from the list of the second port. All ports of a bundle need the same VLAN settings.`, speed: 'The second port is hard-coded to 100 Mbps, and the first one negotiates its speed. All ports of a bundle need the same speed.', group: `The first port is in group ${d.group}, and the second one is in group ${d.group + 1}. Ports with different numbers belong to different bundles.` }[d.fault],
     }),
   },
 
   {
-    id: 'stp-election', title: 'Which port has to wait?', on: ['stp', 'speed'], minutes: 9, exam: true,
+    id: 'stp-election', title: 'Which port is blocked?', on: ['stp', 'speed'], minutes: 9, exam: true,
     make: election,
-    brief: d => [`${d.switches.length === 3 ? 'Three' : 'Four'} switches are joined so that the network survives when any one cable breaks. That makes loops, and spanning tree has to take them out. Name the root bridge, then the role of both ends of every cable.`, 'These switches use the classic costs: 19 for 100 Mbps, 4 for 1 Gbps, 2 for 10 Gbps. If two ways cost the same, the neighbor with the lower bridge ID wins. If both lead to the same neighbor, its lower port number wins. If both ends of a cable are equally far from the root, the one with the lower bridge ID is designated.'],
+    brief: d => [`${d.switches.length === 3 ? 'Three' : 'Four'} switches are connected so that the network survives if any one link fails. That creates loops, and spanning tree has to remove them. Name the root bridge, then the role of the port at both ends of every link.`, 'These switches use the classic path costs: 19 for 100 Mbps, 4 for 1 Gbps, 2 for 10 Gbps. If two paths cost the same, the neighbor with the lower bridge ID wins. If both lead to the same neighbor, its lower port number wins. If both ends of a link are equally far from the root, the one with the lower bridge ID is designated.'],
     shows: d => ({ title: 'The switches', body: [{ table: { cols: ['Switch', 'Priority', 'MAC address'], rows: d.switches.map(s => [s.name, s.prio, s.mac]), mono: [1, 2] } }] }),
     form: d => {
       const t = spanning(d.switches, d.cables), first = t.ways[d.x][0], c = d.cables.find(k => k.i === first.cable), names = d.switches.map(s => s.name);
       return [
         { key: 'root', label: 'Which switch becomes the root bridge?', pick: names },
         { svg: treeMap(d), spots: ends(d).map(([k, me, other]) => { const [x, y] = lay(d, k, me); return { key: `${k.i}${me}`, label: `${me}, port to ${other}${portNo(d, k)}`, x, y, w: 112, pick: Object.values(ROLES) }; }) },
-        d.what === 'cut' ? { key: 'then', label: `The cable ${twinned(d, c) ? `at Gi0/${c.port} ` : ''}between ${c.a} and ${c.b} breaks. Which neighbor does ${d.x} then use to reach the root?`, pick: [...names.filter(n => n !== d.x), NOWAY] }
-          : d.what === 'fail' ? { key: 'then', label: 'All cables work, but the root bridge fails. Which switch becomes the new root?', pick: [...names.filter(n => n !== t.root), NOBODY] }
+        d.what === 'cut' ? { key: 'then', label: `The link ${twinned(d, c) ? `at Gi0/${c.port} ` : ''}between ${c.a} and ${c.b} fails. Which neighbor does ${d.x} then use to reach the root?`, pick: [...names.filter(n => n !== d.x), NOWAY] }
+          : d.what === 'fail' ? { key: 'then', label: 'All links work, but the root bridge fails. Which switch becomes the new root?', pick: [...names.filter(n => n !== t.root), NOBODY] }
             : { key: 'then', label: `${d.x} should become the root bridge. With which of these priorities does it win?`, many: d.steps.map(String) },
       ];
     },
@@ -224,7 +224,7 @@ export default [
       return {
         root: same ? `Several switches share the lowest priority, ${R.prio}. Among them the lowest MAC address decides: ${R.mac}.` : `${R.prio} is the lowest priority. The MAC addresses are not even compared.`,
         ...Object.fromEntries(ends(d).map(([c, me, other]) => [`${c.i}${me}`, endWhy(d, t, c, me, other)])),
-        then: d.what === 'cut' ? (after ? `Without this cable the best way of ${d.x} leads over ${after.via} and costs ${after.cost}. A port that waited or served others until now takes over.` : 'This was its only way.') : d.what === 'fail' ? `The election starts again among the others. ${next.name} has the lowest bridge ID that is left: priority ${next.prio}, then the MAC address.`
+        then: d.what === 'cut' ? (after ? `Without this link the best path from ${d.x} goes through ${after.via} and costs ${after.cost}. A port that was blocked or designated until now becomes the root port.` : 'This was its only path.') : d.what === 'fail' ? `The election starts again among the others. ${next.name} has the lowest bridge ID that is left: priority ${next.prio}, then the MAC address.`
           : `The root has priority ${R.prio}. Every lower number wins. With ${R.prio} itself the MAC addresses decide, and the one of ${d.x} is ${X.mac < R.mac ? 'lower, so it wins as well' : 'higher, so it loses'}.`,
       };
     },
@@ -249,8 +249,8 @@ export default [
       return e;
     },
     brief: d => {
-      const w = TRUNKS[d.kind].works, saw = !w.length ? 'Neither PC on the upper floor reaches its gateway.' : w[0] === 'x' ? 'PC-A on the upper floor works. PC-B does not reach its gateway.' : 'PC-B on the upper floor works. PC-A does not reach its gateway.';
-      return [`In the ${d.house} one cable joins the switches of two floors. ${saw} ${lostBelow(d) ? 'PC-C on the ground floor does not reach it either.' : 'PC-C on the ground floor has no trouble.'}`, `**The plan:** Gi0/24 is a trunk at both ends. It carries VLAN ${d.x} (${d.nx}) and VLAN ${d.y} (${d.ny}), its native VLAN is ${d.nat}, and its speed is negotiated. The cable, the router and all other ports are right. There is one fault. Find it, repair it, and say what it was.`];
+      const w = TRUNKS[d.kind].works, saw = !w.length ? 'Neither PC on the upper floor can reach its gateway.' : w[0] === 'x' ? 'PC-A on the upper floor works. PC-B cannot reach its gateway.' : 'PC-B on the upper floor works. PC-A cannot reach its gateway.';
+      return [`In the ${d.house}, one cable connects the switches on two floors. ${saw} ${lostBelow(d) ? 'PC-C on the ground floor cannot reach its gateway either.' : 'PC-C on the ground floor has no trouble.'}`, `**The plan:** Gi0/24 is a trunk at both ends. It carries VLAN ${d.x} (${d.nx}) and VLAN ${d.y} (${d.ny}), its native VLAN is ${d.nat}, and its speed is negotiated. The cable, the router and all other ports are fine. There is one fault. Find it, repair it, and say what it was.`];
     },
     shows: d => [{ svg: upMap(d), cap: 'Consoles for both switches and for PC-A and PC-B are below.' }, { table: { cols: ['PC', 'VLAN', 'Address', 'Gateway'], rows: [['PC-A', d.x, `10.${d.net}.${d.x}.20`, `10.${d.net}.${d.x}.1`], ['PC-B', d.y, `10.${d.net}.${d.y}.20`, `10.${d.net}.${d.y}.1`], ['PC-C', d.y, `10.${d.net}.${d.y}.30`, `10.${d.net}.${d.y}.1`]], mono: [1, 2, 3] } }],
     form: () => [{ key: 'cause', label: 'What was wrong at the start?', pick: Object.values(WRONG) }, { key: 'where', label: 'Where?', pick: ['on SW1', 'on SW2', 'on both'] }],
@@ -259,10 +259,10 @@ export default [
       const gone = d.kind === 'replaced' ? d.x : d.y, two = d.sw === 'SW1' ? 'SW2' : 'SW1';
       return {
         cause: {
-          list: `\`show interfaces trunk\` on ${d.sw} does not name VLAN ${gone} under "Vlans allowed on trunk".`, native: `\`show interfaces trunk\` shows native VLAN ${d.y} on ${d.sw} and ${d.nat} on ${two}. ${d.sw} sends VLAN ${d.y} without a tag, and ${two} puts it into VLAN ${d.nat}. The log reports NATIVE_VLAN_MISMATCH.`, off: `\`show interfaces status\` on ${d.sw} calls Gi0/24 "disabled". Someone typed \`shutdown\`.`,
-          mode: `On ${d.sw}, \`show interfaces trunk\` does not list Gi0/24, although the port is connected. \`show interfaces status\` shows it in VLAN ${d.x}.`, db: `On ${d.sw}, \`show vlan brief\` has no VLAN ${d.y}. The trunk allows it, but the switch does not know it.`, speed: '`show interfaces status` calls Gi0/24 "notconnect" on both ends, with speed 100 on one and 1000 on the other.',
+          list: `\`show interfaces trunk\` on ${d.sw} does not list VLAN ${gone} under "Vlans allowed on trunk".`, native: `\`show interfaces trunk\` shows native VLAN ${d.y} on ${d.sw} and ${d.nat} on ${two}. ${d.sw} sends frames of VLAN ${d.y} untagged, and ${two} puts them into VLAN ${d.nat}. The log reports NATIVE_VLAN_MISMATCH.`, off: `\`show interfaces status\` on ${d.sw} lists Gi0/24 as "disabled". Someone typed \`shutdown\`.`,
+          mode: `On ${d.sw}, \`show interfaces trunk\` does not list Gi0/24, although the port is connected. \`show interfaces status\` shows it in VLAN ${d.x}.`, db: `On ${d.sw}, \`show vlan brief\` has no VLAN ${d.y}. The trunk allows it, but the switch does not know it.`, speed: '`show interfaces status` lists Gi0/24 as "notconnect" on both ends, with speed 100 on one and 1000 on the other.',
         }[TRUNKS[d.kind].cause],
-        where: d.kind === 'speed' ? 'The plan wants a negotiated speed. Both ends have a fixed one.' : `The same command on ${two} shows what the plan asks for.`,
+        where: d.kind === 'speed' ? 'The plan calls for a negotiated speed. Both ends are hard-coded.' : `The same command on ${two} shows what the plan asks for.`,
       };
     },
     tasks: d => {
@@ -270,7 +270,7 @@ export default [
       return [
         { key: 'a', keep: was('x'), text: 'PC-A reaches its gateway.', check: e => reach(e, 'PC-A', `10.${d.net}.${d.x}.1`), why: was('x') ? 'PC-A worked before. Without the word `add`, a new list of allowed VLANs replaces the old one.' : how },
         { key: 'b', keep: was('y'), text: 'PC-B reaches its gateway.', check: e => reach(e, 'PC-B', `10.${d.net}.${d.y}.1`), why: was('y') ? 'PC-B worked before. Without the word `add`, a new list of allowed VLANs replaces the old one.' : how },
-        { key: 'plan', keep: d.kind === 'db', text: 'Gi0/24 is as planned at both ends.', check: e => ['SW1', 'SW2'].every(s => planned(d, e.s.devices[s].ports['Gi0/24'])) && e.s.devices.SW1.ports['Gi0/24'].speed === e.s.devices.SW2.ports['Gi0/24'].speed, why: `Trunk, VLANs ${d.x} and ${d.y} allowed, native VLAN ${d.nat}, the same speed setting at both ends. ${how}` },
+        { key: 'plan', keep: d.kind === 'db', text: 'Gi0/24 is configured as planned at both ends.', check: e => ['SW1', 'SW2'].every(s => planned(d, e.s.devices[s].ports['Gi0/24'])) && e.s.devices.SW1.ports['Gi0/24'].speed === e.s.devices.SW2.ports['Gi0/24'].speed, why: `Trunk, VLANs ${d.x} and ${d.y} allowed, native VLAN ${d.nat}, the same speed setting at both ends. ${how}` },
         { key: 'c', keep: !lostBelow(d), text: lostBelow(d) ? 'PC-C reaches its gateway.' : 'PC-C still reaches its gateway.', check: e => reach(e, 'PC-C', `10.${d.net}.${d.y}.1`), why: lostBelow(d) ? `PC-C is in VLAN ${d.y} as well, and SW1 did not know this VLAN. ${how}` : 'PC-C needs only SW1 and the trunk to R1. Neither had a fault.' },
       ];
     },

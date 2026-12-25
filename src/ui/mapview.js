@@ -198,7 +198,7 @@ export class MapWindow {
     side.append(h('div', { class: 'row' },
       open ? h('button', { class: 'btn small', onclick: () => { app.closeOverlay(); app.travelTo(st.id); } }, 'Go to this device') : null,
       h('button', { class: 'btn small ghost mobile-only', onclick: () => { this.sel = null; this.refresh(); } }, 'Back to the map')));
-    if (st && !open) side.append(h('p', { class: 'muted small' }, 'It stands in Sector B, and the door there is still locked.'));
+    if (st && !open) side.append(h('p', { class: 'muted small' }, 'It is in Sector B, and the door there is still locked.'));
     return side;
   }
 

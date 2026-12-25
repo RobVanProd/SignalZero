@@ -116,14 +116,14 @@ export const MISSIONS = [
     brief: 'Night shift, 02:17. The day tech left a note on Rack C: "tidied the patch cords". Since then, nothing in the clinic can reach the gateway.',
     task: 'Find the missing physical link between EDGE-RTR and ACCESS-SW, restore it, and confirm on a device that the interface came up.',
     radioStart: 'Operator, the whole clinic floor lost the gateway at 01:50. Start at the access switch and work outward.',
-    radioWin: 'Uplink is up. Dispatch still has no usable address though. Check the DHCP service.',
+    radioWin: 'Uplink is up. Dispatch still has no usable address, though. Check the DHCP service.',
     payoff: { view: 'room', title: 'The floor has its uplink back' },
     goals: [{ label: 'EDGE-RTR Gi0/1 has link to ACCESS-SW Gi0/1', check: eng => { const p = eng.peerOf('EDGE-RTR', 'Gi0/1'); return !!p && p.dev === 'ACCESS-SW' && p.port === 'Gi0/1' && eng.portUp('EDGE-RTR', 'Gi0/1'); } }],
     evidence: [{ label: 'Confirm the link from a device console (a show command on ACCESS-SW or EDGE-RTR)', match: ev => isShow(ev) && ['ACCESS-SW', 'EDGE-RTR'].includes(ev.host) }],
     hints: [
       'Everything that needs the router crosses ACCESS-SW Gi0/1. At the switch console: "enable", then "show interfaces status". Which port has no link?',
       'Gi0/1 is "notconnect". Test the cable from the switch: "test cable-diagnostics tdr interface g0/1", then "show cable-diagnostics tdr interface g0/1". All four pairs "Open" at about 2 m means the copper ends ~2 m away, at the patch panel: the run inside the rack is fine, nothing continues from the front of the panel.',
-      'The cable is not broken: "Open" on all four pairs at ~2 m is the end of the permanent cable at the patch panel, with nothing plugged into the front — the patch cord is missing. Close the console (Esc), look at the patch panel in RACK C (next to the switch) and press E — or press M → Quick travel → Patch panel. Click P01 "EDGE-RTR Gi0/1 · LAN", then P04 "ACCESS-SW Gi0/1 · uplink". P03 and P06 are console ports: same socket, no Ethernet. Then run "show interfaces status" again on ACCESS-SW.',
+      'The cable is not broken: "Open" on all four pairs at ~2 m is the end of the permanent cable at the patch panel, with nothing plugged into the front — the patch cord is missing. Close the console (Esc), look at the patch panel in RACK C (next to the switch) and press E — or press M → Quick travel → Patch panel. Click P01 "EDGE-RTR Gi0/1 · LAN", then P04 "ACCESS-SW Gi0/1 · uplink". P03 and P06 are console ports: same jack, no Ethernet. Then run "show interfaces status" again on ACCESS-SW.',
     ],
     debrief: {
       failure: 'The router-to-switch patch cord was missing at the patch panel, so every VLAN lost its gateway at once.',
@@ -142,7 +142,7 @@ export const MISSIONS = [
     brief: 'The uplink is back but DISPATCH-01 still cannot reach anything beyond its own cable.',
     task: 'Work out why the dispatch PC has no usable address, repair the DHCP service, and get the PC a real lease.',
     radioStart: 'Dispatch says their screen shows "No Internet". Start at the PC itself.',
-    radioWin: 'Dispatch has an address. But the clinic records app opens a "decommissioned" page. Something sends them to the wrong place.',
+    radioWin: 'Dispatch has an address. But the clinic records app opens a "decommissioned" page. Something is sending them to the wrong place.',
     payoff: { view: 'desk', title: 'Dispatch has an address' },
     goals: [
       { label: 'DISPATCH-01 holds a lease from CORE-SRV in the clinic subnet', check: eng => leaseIn(eng, 'DISPATCH-01', 'clinic') },
@@ -239,7 +239,7 @@ export const MISSIONS = [
     objectives: ['2.2', '4.1', '4.3', '1.4', '5.3'],
     station: 'switch',
     brief: 'The lobby guest kiosk can open clinic records. Guests and patient data are sharing a network.',
-    task: 'Put guests in their own segment, stop them reaching internal systems, keep their internet working, and prove both from the guest kiosk.',
+    task: 'Put guests in their own segment, stop them from reaching internal systems, keep their internet working, and prove both from the guest kiosk.',
     radioStart: 'Compliance is on the phone. Guests must not reach anything internal, but the lobby still needs internet.',
     radioWin: 'Guest isolation confirmed and the lobby is online. Facilities is connecting Sector B tonight. Watch the floor.',
     setup(eng) {
@@ -252,7 +252,7 @@ export const MISSIONS = [
     goals: [
       { label: 'GUEST-KIOSK has a lease in the guest subnet', check: eng => leaseIn(eng, 'GUEST-KIOSK', 'guest') },
       { label: 'Guest cannot open clinic records, with or without encryption', check: recordsShut },
-      { label: 'Guest reaches nothing else internal (DNS and DHCP on CORE-SRV may stay)', check: houseShut },
+      { label: 'Guest reaches nothing else internal (DNS and DHCP on CORE-SRV may stay open)', check: houseShut },
       { label: 'Guest still reaches https://portal.example.net', check: eng => httpOk(eng, 'GUEST-KIOSK', 'https://portal.example.net/') },
     ],
     constraints: [
@@ -295,7 +295,7 @@ export const MISSIONS = [
     objectives: ['2.2', '5.3', '3.2', '1.6', '5.1'],
     station: 'switch',
     brief: 'A contractor connected Sector B with two riser cables "for redundancy" and turned off spanning tree "to make ports come up faster". The whole clinic VLAN just fell over.',
-    task: 'Stop the storm, restore Sector B and the clinic floor, and decide how much redundancy you keep. A riser may fail later tonight.',
+    task: 'Stop the storm, restore Sector B and the clinic floor, and decide how much redundancy to keep. A riser may fail later tonight.',
     radioStart: 'Everything is down at once and the switch fans are screaming. Do not reboot anything until you know why.',
     radioWin: 'Storm is over. Construction crew in the riser shaft tonight. Stand by.',
     setup(eng) {
@@ -378,8 +378,8 @@ export const MISSIONS = [
     station: 'router',
     brief: 'Staff laptops in Sector B sit in VLAN 20. They all show "No Internet". The DHCP server is healthy and the clinic VLAN gets leases fine.',
     task: 'Find out why staff clients never get a lease, fix it without moving the DHCP server, and verify a staff laptop reaches the records app.',
-    radioStart: 'The ward manager cannot log in to the records app from her laptop. Same building, different VLAN.',
-    radioWin: 'Staff are online. Next problem: half the new cameras in Sector B are dark.',
+    radioStart: 'The nurse manager cannot log in to the records app from her laptop. Same building, different VLAN.',
+    radioWin: 'Staff laptops are online. Next problem: half the new cameras in Sector B are dark.',
     setup(eng) { powerOn(eng, ['STAFF-LAPTOP']); enableFlows(eng, ['staff']); },
     goals: [
       { label: 'STAFF-LAPTOP holds a lease from CORE-SRV in the staff subnet', check: eng => leaseIn(eng, 'STAFF-LAPTOP', 'staff') },
@@ -411,7 +411,7 @@ export const MISSIONS = [
     objectives: ['1.7', '3.4', '3.1', '5.3'],
     station: 'server',
     brief: 'Facilities installed 50 IP cameras in Sector B on VLAN 40. Only some of them stream to the recorder.',
-    task: 'Find why cameras run out of addresses, re-plan the camera subnet so all 50 fit without overlapping anything, and get every camera streaming.',
+    task: 'Find out why cameras run out of addresses, re-plan the camera subnet so all 50 fit without overlapping anything, and get every camera streaming.',
     radioStart: 'Security wants all fifty feeds before the morning shift. The door controllers in VLAN 41 must keep working.',
     radioWin: 'All fifty feeds are recording. Dispatch is complaining that calls sound robotic.',
     setup(eng) { powerOn(eng, ['CAMERAS']); enableFlows(eng, ['cams']); eng.advance(1); },
@@ -485,7 +485,7 @@ export const MISSIONS = [
       return { method: auto === 2 ? 'Returned EDGE-RTR Gi0/1 to auto-negotiation' : auto ? `Set one end by hand to what the other one falls back to (${rate}): it holds until somebody changes either end` : `Set both ends by hand (${rate})`, speed: ls.speed };
     },
     hints: [
-      'Measure before touching anything. At DISPATCH-01: "pathping backup.example.net" shows on which link loss starts.',
+      'Measure before touching anything. At DISPATCH-01: "pathping backup.example.net" shows which link the loss starts on.',
       'Loss starts on the first link: ACCESS-SW Gi0/1 to EDGE-RTR Gi0/1. Run "show interfaces g0/1" on both ends: one reports Half-duplex with late collisions, the other Full-duplex with CRC errors and runts. "show logging" has a CDP duplex-mismatch message.',
       'Hard-setting speed and duplex on one end disables auto-negotiation there; the auto end can detect speed but not duplex, so it falls back to half duplex. Make both ends agree: on EDGE-RTR "interface g0/1", "speed auto", "duplex auto". Then "clear counters", wait, re-check, and place a test call.',
     ],
@@ -660,7 +660,7 @@ export const MISSIONS = [
     objectives: ['2.1', '1.6', '5.3', '5.5', '3.5'],
     station: 'router',
     brief: `Tonight the branch clinic (site 43) joins the network over a new private WAN circuit: EDGE-RTR Gi0/3, the carrier's metro-Ethernet service, then BRANCH-RTR. A contractor configured OSPF on both routers this evening and left a note on the change ticket: "branch side tuned for faster failover". The branch has internet, but its reception PC cannot open clinic records, and dispatch cannot reach the branch PC's file share. BRANCH-RTR is 6 km away: there is no console cable, only SSH (lab login ${LAB_LOGIN.user} / ${LAB_LOGIN.password}).`,
-    task: 'Get OSPF running between EDGE-RTR and BRANCH-RTR, make sure each site learns the other\'s networks and actually forwards on them, and prove it from both ends: the branch PC opens the records app and dispatch reaches the branch PC.',
+    task: 'Get OSPF running between EDGE-RTR and BRANCH-RTR, make sure each site learns the other\'s routes and actually forwards on them, and prove it from both ends: the branch PC opens the records app and dispatch reaches the branch PC.',
     radioStart: 'Branch reception says the records app just spins. Their internet works, so the router is up. Start on EDGE-RTR: is there an OSPF neighbor on Gi0/3?',
     radioWin: 'The branch is on the records app and dispatch can open their share. The WAN is yours now.',
     setup(eng) {
@@ -716,7 +716,7 @@ export const MISSIONS = [
       failure: 'Two faults stacked. The contractor put "ip ospf hello-interval 5" on BRANCH-RTR Gi0/0 only, which also lowered its dead interval to 20 s (4 × hello) while EDGE-RTR kept 10/40. OSPF discards hellos with different timers, so no neighbor ever formed. Behind that, a static route left over from acceptance testing (10.43.10.0/24 via the LTE test router 10.42.10.254, long gone) had administrative distance 1 and beat the OSPF route (110) as soon as OSPF learned it, so replies to the branch died at EDGE-RTR.',
       evidence: '"show ip ospf neighbor" was empty on both routers although the link was up; "show ip ospf interface" read Hello 5, Dead 20 at the branch and Hello 10, Dead 40 at the clinic. After the fix the neighbor went INIT, 2WAY, EXSTART, EXCHANGE, LOADING, FULL ("%OSPF-5-ADJCHG ... from LOADING to FULL, Loading Done"), yet "show ip route 10.43.10.50" said Known via "static", distance 1, and ARP for 10.42.10.254 went unanswered. "show ip ospf database" already held the branch summary LSA for 10.43.10.0: OSPF knew the route, the routing table preferred the static.',
       fix: 'Make the hello and dead intervals match on both ends (remove the branch override, or configure the same values on EDGE-RTR Gi0/3), then remove the stale static route (or turn it into a floating static with a distance above 110). Verify both directions the way users see them: the branch PC opens the records app and dispatch reaches the branch PC.',
-      why: 'OSPF neighbors must agree on area ID, subnet and mask (on broadcast links), hello and dead intervals and authentication, and on MTU for the database exchange. A mismatch simply means no neighbor, so you compare both ends with show ip ospf interface (or debug ip ospf hello). The dead interval is also how long a silent failure takes to detect: if the carrier circuit breaks beyond the NTE, EDGE-RTR\'s port stays up and it keeps routing into the dead circuit until four hellos are missed (40 s by default, plus the 5 s SPF delay); the branch side, whose port went down, drops the neighbor at once. Route selection is longest prefix first, then administrative distance (connected 0, static 1, OSPF 110), then the protocol\'s own metric. OSPF cost = 100 Mb/s reference ÷ interface bandwidth, so every link of 100 Mb/s and faster costs 1 unless you raise the reference with auto-cost reference-bandwidth on every router.',
+      why: 'OSPF neighbors must agree on area ID, subnet and mask (on broadcast links), hello and dead intervals and authentication, and on MTU for the database exchange. A mismatch simply means no neighbor, so you compare both ends with show ip ospf interface (or debug ip ospf hello). The dead interval is also how long a silent failure takes to detect: if the carrier circuit breaks beyond the demarc, EDGE-RTR\'s port stays up and it keeps routing into the dead circuit until four hellos are missed (40 s by default, plus the 5 s SPF delay); the branch side, whose port went down, drops the neighbor at once. Route selection is longest prefix first, then administrative distance (connected 0, static 1, OSPF 110), then the protocol\'s own metric. OSPF cost = 100 Mb/s reference ÷ interface bandwidth, so every link of 100 Mb/s and faster costs 1 unless you raise the reference with auto-cost reference-bandwidth on every router.',
       real: ['Cisco: show ip ospf neighbor · show ip ospf interface [brief] · show ip ospf database · show ip route ospf · show ip protocols · debug ip ospf hello', 'Neighbor states: DOWN, INIT (heard a hello), 2WAY (found itself in the neighbor\'s hello), EXSTART/EXCHANGE (database description), LOADING, FULL. On Ethernet only the DR and BDR go FULL with every router; two DROTHERs stay 2WAY.', 'SSH (TCP 22) is in-band management: it rides the production network, so a routing or ACL change on the far end can cut your own session. Keep a second path (or an out-of-band console) before changing a remote router, and restrict vty access (access-class) to management networks.', 'Faster failure detection: tune hello/dead on both ends (for example 1/4), or use BFD where the platform supports it.'],
       pitfalls: ['Changing OSPF timers on one end only: the adjacency drops and never comes back.', 'Leaving test routes behind: an AD-1 static silently beats any dynamic route for the same prefix.', 'Ethernet adds the wait timer: a freshly connected broadcast link waits about 40 s (the dead interval) before the DR election and the adjacency; "ip ospf network point-to-point" on both ends skips the election on a two-router link.', 'Expecting a 10 Gb/s link to cost less than 1 Gb/s with the default 100 Mb/s reference bandwidth: both cost 1.'],
     },

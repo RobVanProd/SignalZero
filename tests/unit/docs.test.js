@@ -45,19 +45,19 @@ test('the document about the course counts what there is and gives the bar as th
   row('Points', `${POINTS.size}, `);
   row('Manual', `${CONTENTS.length} pages in ${CONTENTS.reduce((n, c) => n + c.manual.length, 0)} sections, with ${figures} drawings `);
   row('Questions for practice', `${(items.length - spare).toLocaleString('en-US')} written ones, and ${bank.drills.size} drills `);
-  row('Questions kept for mock papers', `${spare}, `);
+  row('Questions kept for mock exams', `${spare}, `);
   row('Practicals', `${jobs.length}, with a new problem at every attempt, ${consoles} of them on the game's own consoles `);
-  row('Abbreviations', `${bank.words.size ?? Object.keys(bank.words).length} `);
+  row('Words of the exam', `${bank.decks.short.length} abbreviations, and ${bank.decks.asks.length} words `);
   const R = RULES, pct = x => `${Math.round(x * 100)} %`, days = x => `${x / DAY} days`, WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
   says(`asked about again after ${R.steps.slice(1, -1).join(', ')} and ${R.steps.at(-1)} days`);
   says(`| ${pct(R.held)} of the ${POINTS.size} points held, and at least ${pct(R.heldEach)} of every objective. Held: right on two different days, and shown within the last ${days(R.fresh)} |`);
   says(`| Every practical passed twice, on two days, without help, with at least ${pct(R.practical)} |`);
   assert.equal(R.paper.unseen, 2 / 3);
-  says(`| Two full papers in a row with at least ${pct(R.paper.overall)}, no domain below ${pct(R.paper.domain)}, and two thirds of the questions new. New: never shown, or not for ${days(R.paper.rested)} |`);
+  says(`| Two full mock exams in a row with at least ${pct(R.paper.overall)}, no domain below ${pct(R.paper.domain)}, and two thirds of the questions new. New: never shown, or not for ${days(R.paper.rested)} |`);
   assert.equal(R.paper.inRow, 2);
   says(`| ${WORD[R.tickets][0].toUpperCase()}${WORD[R.tickets].slice(1)} Night Shift tickets closed without a hint |`);
   assert.equal(R.paper.again, 7 * DAY);
-  says(`Papers come a week apart, the one after a good one after ${WORD[R.paper.confirm / DAY]} days`);
+  says(`Mock exams come a week apart, the one after a good one after ${WORD[R.paper.confirm / DAY]} days`);
   says(`${PAPERS.full.questions} questions in ${PAPERS.full.minutes} minutes`);
   // step 0: none of 270 answers defended still leaves room for this many wrong ones among all
   assert.equal(3 * PAPERS.full.questions, 270);

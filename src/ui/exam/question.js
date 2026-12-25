@@ -31,7 +31,7 @@ function order(item, view, { answer, change, result, ctx }) {
     const ok = result && seq[item.steps.indexOf(s)] === s;
     return h('li', { class: `x-opt ${at >= 0 ? 'sel' : ''} ${result ? (ok ? 'right' : 'wrong') : ''}` },
       h('button', { type: 'button', disabled: !!result, 'aria-label': `${s}${at >= 0 ? `, step ${at + 1}` : ', not placed yet'}`, onclick: () => change(at >= 0 ? seq.filter(x => x !== s) : [...seq, s]) },
-        h('span', { class: 'x-l' }, result ? String(item.steps.indexOf(s) + 1) : at >= 0 ? String(at + 1) : ''), h('span', { class: 'x-ot' }, rich(s, ctx), result && !ok ? h('small', {}, ` you had it at ${at + 1 || 'no place'}`) : null)));
+        h('span', { class: 'x-l' }, result ? String(item.steps.indexOf(s) + 1) : at >= 0 ? String(at + 1) : ''), h('span', { class: 'x-ot' }, rich(s, ctx), result && !ok ? h('small', {}, at >= 0 ? ` you put it at ${at + 1}` : ' you left it out') : null)));
   }));
 }
 
@@ -48,7 +48,7 @@ function match(item, view, { answer, change, result, ctx }) {
 function typed(item, { answer, change, result }) {
   // once answered it is something to read, so all of it must be seen: a command is often longer than the field
   const input = result ? h('p', { class: 'field' }, h('span', { class: 'vh' }, 'Your answer: '), answer || 'No answer') : h('input', { class: 'field', type: 'text', value: answer || '', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Your answer', placeholder: item.hint || 'type your answer', oninput: e => change(e.target.value, true) });
-  return h('div', { class: `x-type ${result ? (result.right ? 'right' : 'wrong') : ''}` }, input, result && !result.right ? h('p', { class: 'x-want' }, 'Right would be ', h('code', {}, item.accept[0])) : null);
+  return h('div', { class: `x-type ${result ? (result.right ? 'right' : 'wrong') : ''}` }, input, result && !result.right ? h('p', { class: 'x-want' }, 'The right answer is ', h('code', {}, item.accept[0])) : null);
 }
 
 /** The question itself, its exhibit and its answers. */

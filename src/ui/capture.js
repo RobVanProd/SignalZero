@@ -68,7 +68,7 @@ export function renderCapture(el, app, devId) {
   clear(el);
   const cap = app.captures[devId];
   if (!cap) {
-    el.append(h('div', { class: 'cap-empty' }, `Run ${RECORDED[app.eng.s.devices[devId]?.os] || RECORDED.linux} on this device.`, h('br'), 'The capture shows the exact path the simulator computed: every switch port, VLAN tag, routing decision and where traffic stopped.'));
+    el.append(h('div', { class: 'cap-empty' }, `Run ${RECORDED[app.eng.s.devices[devId]?.os] || RECORDED.linux} on this device.`, h('br'), 'The capture shows the exact path the simulator computed: every switch port, VLAN tag and routing decision, and where traffic stopped.'));
     return;
   }
   const withNotes = app.trainerNotes;
