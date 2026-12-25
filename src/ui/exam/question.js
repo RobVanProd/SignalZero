@@ -46,7 +46,8 @@ function match(item, view, { answer, change, result, ctx }) {
 }
 
 function typed(item, { answer, change, result }) {
-  const input = h('input', { class: 'field', type: 'text', value: answer || '', disabled: !!result, spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Your answer', placeholder: item.hint || 'type your answer', oninput: e => change(e.target.value, true) });
+  // once answered it is something to read, so all of it must be seen: a command is often longer than the field
+  const input = result ? h('p', { class: 'field' }, h('span', { class: 'vh' }, 'Your answer: '), answer || 'No answer') : h('input', { class: 'field', type: 'text', value: answer || '', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Your answer', placeholder: item.hint || 'type your answer', oninput: e => change(e.target.value, true) });
   return h('div', { class: `x-type ${result ? (result.right ? 'right' : 'wrong') : ''}` }, input, result && !result.right ? h('p', { class: 'x-want' }, 'Right would be ', h('code', {}, item.accept[0])) : null);
 }
 

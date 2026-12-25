@@ -245,7 +245,8 @@ td.x-cov{padding:3px 8px 3px 0!important}
 .x-sel:disabled{opacity:1;color:var(--paper)}
 .x-pair.right .x-sel{border-color:var(--phos)}
 .x-pair.wrong .x-sel{border-color:var(--fault);text-decoration:line-through}
-.x-type .field{font-size:18px;max-width:380px}
+.x-type .field{font-size:18px;max-width:560px}
+.x-type p.field{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .x-type.right .field{border-color:var(--phos)}
 .x-type.wrong .field{border-color:var(--fault)}
 .x-want{margin:8px 0 0;font-size:15px}

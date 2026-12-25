@@ -1,6 +1,6 @@
 // Interface test: menus, cards, the pause, saving, the lesson's order of questions and the exam course, driven through
 // the real page. Nothing of the 3D picture is checked here (run.mjs does that), so it is not drawn, and the whole run
-// takes about a minute. Usage: npm run build && npm run test:ui [group ...]
+// takes about three minutes. Usage: npm run build && npm run test:ui [group ...]
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -1522,6 +1522,59 @@ const GROUPS = {
       }
     });
     return u.errors;
+  },
+
+  async fit(check) {
+    const errors = [];
+    // Runs in the page: every element of the course that stands outside the screen or is cut off, and every page that
+    // slides sideways. Consoles, drawings and wide tables may slide: they say so themselves.
+    const look = at => {
+      const down = '.ex,.x-view,.x-manual,.x-mid,.x-pane,.x-pbody,.x-job,.x-ev', known = new Map(), bad = [];
+      const slides = e => {
+        if (!e || e.matches('.ex')) return false;
+        if (!known.has(e)) known.set(e, (/auto|scroll/.test(getComputedStyle(e).overflowX) && !e.matches(down)) || slides(e.parentElement));
+        return known.get(e);
+      };
+      const add = (what, e) => bad.push(`${at}: ${what} ${e.tagName.toLowerCase()}.${e.getAttribute('class') || ''} "${e.textContent.trim().slice(0, 40)}"`);
+      for (const e of document.querySelectorAll(down)) if (e.clientWidth && e.scrollWidth > e.clientWidth + 1) add('slides sideways:', e);
+      for (const e of document.querySelectorAll('.ex .x-view *')) {
+        if (e.ownerSVGElement) continue;
+        const r = e.getBoundingClientRect();
+        if (!r.width || !r.height || slides(e.parentElement)) continue;
+        if (r.right > innerWidth + 1 || r.left < -1) add('outside:', e);
+        else if (/hidden|clip/.test(getComputedStyle(e).overflowX) && e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1) add('cut off:', e);
+      }
+      return bad;
+    };
+    for (const [what, width, height] of [['phone', 360, 640], ['tablet', 820, 1180]]) {
+      const u = await player({ width, height }, { isMobile: true, hasTouch: true });
+      const p = await u.tab();
+      await p.tap('text=Open the course');
+      await p.evaluate(`window.look = ${look}`);
+      const all = async (list, one) => { const bad = []; for (let i = 0; i < list.length; i += 100) bad.push(...await p.evaluate(`(list => list.flatMap(${one}))(${JSON.stringify(list.slice(i, i + 100))})`)); return bad; };
+      await check(`${what}: everything the course can show fits the screen: all pages, questions, answers, drills and exercises`, async () => {
+        await p.evaluate(() => { window.show = (v, a) => { const e = window.__SZ__.exam(); e.drop(); e.open(v, a); return e.view; }; });
+        assert.deepEqual(await all([...new Set(course.all().map(i => course.objectiveOf(i)))], o => { window.show('manual', { objective: o }); for (const b of document.querySelectorAll('.ex .x-ask .btn')) b.click(); return window.look(`page ${o}`); }), []);
+        assert.deepEqual(await all(course.all(), id => {
+          const v = window.session?.session ? window.session : (window.session = window.show('practice', { ids: [id], start: true })), s = v.session;
+          Object.assign(s, { queue: [{ id, turn: 1, seed: 7 }], i: 0, asked: new Set() }); s.load(); v.shown();
+          const asked = window.look(id), it = s.cur.item, text = it.accept?.reduce((a, b) => (b.length > a.length ? b : a));
+          s.answer(it.kind === 'one' ? it.options.findIndex(o => !o.ok) : it.kind === 'many' ? it.options.flatMap((o, i) => (o.ok ? [] : [i])) : it.kind === 'order' ? [...it.steps].reverse() : it.kind === 'match' ? Object.fromEntries(it.pairs.map(([l], i) => [l, it.pairs[(i + 1) % it.pairs.length][1]])) : text);
+          v.shown();
+          return [...asked, ...window.look(`${id}, answered`)];
+        }), []);
+        assert.deepEqual(await all(course.practicals().map(d => d.id), id => {
+          window.show('practical', { id, seed: 5 });
+          return [...window.look(id), ...[...document.querySelectorAll('.ex .x-tabs button')].flatMap(b => { b.click(); return window.look(`${id}, ${b.textContent}`); })];
+        }), []);
+        // the check sees a fault when there is one
+        const seen = await p.evaluate(() => { window.show('manual', { objective: '1.1' }); const e = document.createElement('p'); e.textContent = 'x'.repeat(400); document.querySelector('.ex .x-sec, .ex .x-manual p').append(e); return window.look('test').length; });
+        assert.ok(seen > 0, 'a line that is too long is not noticed');
+      });
+      errors.push(...u.errors);
+      await u.ctx.close();
+    }
+    return errors;
   },
 };
 

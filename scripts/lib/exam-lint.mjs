@@ -84,6 +84,7 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
         if (GLYPH.test(b.term)) bad.push(`${at}: character ${JSON.stringify(GLYPH.exec(b.term)[0])} in console text is not in the game's fonts`);
         if (marked(b.term).some(x => !x.hit && /\{\{|\}\}/.test(x.v))) bad.push(`${at}: {{ }} not closed`);
         if (/undefined|NaN/.test(b.term)) bad.push(`${at}: console text prints undefined`);
+        if (b.os && b.os !== 'windows') bad.push(`${at}: os: '${b.os}' has no look of its own; there is 'windows', and without os it is a router, a switch or Linux`);
         for (const l of b.term.replace(/\{\{|\}\}/g, '').split('\n')) if (/^ {3}[A-Z][\w -]+?[. ]+\. ?: ?/.test(l) && l.indexOf(':') !== 37) bad.push(`${at}: ipconfig puts the colon 34 characters after the label begins, not ${l.indexOf(':') - 3}: "${l.trim().slice(0, 48)}". Copy the line from the simulator again (its layout was wrong until December 25)`);
         for (const l of b.term.split('\n')) if (/^Port +Name +Status/.test(l) && l.trimEnd() !== 'Port      Name               Status       Vlan       Duplex  Speed Type') bad.push(`${at}: the heading of show interfaces status is "… Vlan       Duplex  Speed Type"`);
         if (Math.max(...b.term.replace(/\{\{|\}\}/g, '').split('\n').map(l => l.length)) > 96) warn.push(`${at}: console lines longer than 96 characters have to be scrolled`);
