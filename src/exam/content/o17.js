@@ -45,7 +45,7 @@ export default {
     {
       id: 'cut', title: 'Cut it to size', on: ['vlsm', 'subnet'], body: [
         'The clinic once gave its cameras a /27. That is a block of 32: two addresses are taken by the network itself, one by the gateway, and 29 are left. Then somebody bought 50 cameras.',
-        'So start from the need. Count the devices, add the gateway and what will come soon, and take the smallest network with enough room. Each bit you add to the prefix cuts the network in half.',
+        'So start from the need. Count the devices, add the gateway and what will come soon, and take the smallest network with enough room. Each bit you add to the prefix cuts the network in half. Dividing a block like this is called **subnetting**, and each part is a subnet.',
         { table: { cols: ['Prefix', 'Addresses', 'For devices'], rows: [30, 29, 28, 27, 26, 25, 24, 23, 22].map(l => [`/${l}`, all(l), room(l)]), cover: 1, note: '2 to the power of the bits that are left, minus 2. For /26 that is 32 − 26 = 6 bits: 64 − 2 = 62.' } },
         'With one mask for all departments, every network would be as large as the largest one. With **VLSM**, variable length subnet masks, every network gets the prefix it needs, all out of the same block.',
         'Then the order matters. A block starts at a multiple of its own size: a /26 at 0, 64, 128 or 192, and nowhere else. If you begin with the largest, every smaller one can start exactly where the last one ended.',

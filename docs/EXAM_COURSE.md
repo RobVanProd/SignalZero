@@ -21,7 +21,7 @@ The goal the course was built for goes further: someone who has mastered it shou
 | Exam objectives | 25, all of the published list (N10-009, document version 6.0) |
 | Points | 416, one for each thing the list names: the smallest unit that is taught, asked about and counted |
 | Manual | 25 pages in 165 sections, with 107 drawings |
-| Questions for practice | 976 written ones, and 306 drills that make a new question every time |
+| Questions for practice | 978 written ones, and 306 drills that make a new question every time |
 | Questions kept for mock papers | 468, never shown in practice |
 | Practicals | 47, with a new problem at every attempt, 7 of them on the game's own consoles |
 | Abbreviations | 208 |
@@ -101,7 +101,7 @@ Proposed on 25 December 2026. Change the thresholds before the first person take
 
 The time is a guess so far. The questions of a paper have about 50 words each and its five practicals about 1,600 together. At reading speeds and pauses that we assumed, a paper takes a quick reader 40 minutes and a slow one 75 to 80. Nobody has been timed. The report of a paper says how long practicals and questions took.
 
-Even without a single defended answer, 270 questions only show that at most 1.1 % of all are wrong (95 % confidence): up to 19 of 1,750.
+Even without a single defended answer, 270 questions only show that at most 1.1 % of all are wrong (95 % confidence): up to 19 of 1,752.
 
 One engineer and 90 minutes are enough to fail the last three. **This is the smallest next step, and it needs no preparation.**
 

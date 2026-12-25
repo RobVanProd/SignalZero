@@ -214,6 +214,9 @@ function ping(eng, d, args) {
   return { lines: L, trace: last, code: recv ? 0 : 1 };
 }
 
+/** The heading of a trace: a name takes two lines and a colon, a bare address one line without. */
+const traceHead = (res, addr, max) => (res.literal ? [`Tracing route to ${addr} over a maximum of ${max} hops`] : [`Tracing route to ${res.name} [${addr}]`, `over a maximum of ${max} hops:`]);
+
 function tracert(eng, d, args) {
   const USAGE = ['Usage: tracert [-d] [-h maximum_hops] [-j host-list] [-w timeout]', '               [-R] [-S srcaddr] [-4] [-6] target_name'];
   const { opt, rest, bad, missing } = winOptions(args, { takes: 'hjwS', flags: 'dR46' });
@@ -230,7 +233,7 @@ function tracert(eng, d, args) {
   const F = a => (typeof a === 'string' ? fmtIp6(a) : fmtIp(a));
   if (!res.ok) { eng.event({ type: 'trace', host: d.id, target, ok: false }); return { lines: [`Unable to resolve target system name ${target}.`], code: 1 }; }
   const ip = res.addr;
-  const L = ['', `Tracing route to ${res.literal ? F(ip) : `${res.name} [${F(ip)}]`}`, `over a maximum of ${max} hops:`, ''];
+  const L = ['', ...traceHead(res, F(ip), max), ''];
   let timeouts = 0;
   let reached = false;
   let last = null;
@@ -288,7 +291,7 @@ function pathping(eng, d, args) {
     hops.push(r);
     if (r.kind !== 'ttl-exceeded') break;
   }
-  const L = ['', `Tracing route to ${res.literal ? fmtIp(ip) : `${res.name} [${fmtIp(ip)}]`}`, `over a maximum of ${max} hops:`, `  0  ${self}`];
+  const L = ['', ...traceHead(res, fmtIp(ip), max), `  0  ${self}`];
   hops.forEach((h, i) => L.push(h ? `  ${i + 1}  ${fmtIp(h.responderIp)}` : `  ${i + 1}     *        *        *`));
   if (refused) L.push(`  ${hops.length + 1}  ${fmtIp(refused.responderIp)}  reports: Destination ${refused.kind === 'net-unreachable' ? 'net' : 'host'} unreachable.`);
   const cell = pct => `${String(Math.round((pct * queries) / 100)).padStart(3)}/${String(queries).padStart(4)} =${String(pct).padStart(3)}%`;

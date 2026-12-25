@@ -196,7 +196,7 @@ export default {
         'A device keeps a diary, the **log**: a port went down, someone logged in, the configuration was changed. But its memory is small, and after a power cut it is empty, right when you need it.',
         `So every device sends a copy of each line to one server, the **syslog collector**, usually on UDP port ${LOG}. This is **log aggregation**: the lines survive the device, and you can search all of them at once.`,
         { term: `${CONFIG_LINE('10.42.10.100').replace('-5-', '-{{5}}-')}\n${LINK_LINE.replace('-3-', '-{{3}}-')}`, title: 'ACCESS-SW, a Cisco switch', note: 'Someone changed the configuration, and a port went down. The digit between the hyphens is the severity.' },
-        'Each line carries a **severity** from 0 to 7. The smaller the number, the bigger the trouble.',
+        'Each line carries a **severity**, also called severity level, from 0 to 7. The smaller the number, the bigger the trouble.',
         { table: { title: 'The eight severities', cols: ['No.', 'Name', 'In plain words'], rows: SEVERITY.map(([name, says], n) => [String(n), name, says]), cover: 1, note: 'The first letters in order: every alarm can end well, nothing is doomed.' } },
         'You decide how much a device sends. On Cisco devices `logging trap warnings` means 4 and everything worse, so 0 to 4. (The word "trap" has nothing to do with SNMP here.) The changed configuration above is a 5 and would never arrive.',
         'A collector stores. A **SIEM** (security information and event management) reads. It brings the lines of firewalls, servers and logins into one form and compares them. 400 failed logins, then one that succeeds, then 36 GB to an unknown address: each alone may have a harmless reason, together they point to a break-in. Finding such connections is called **correlation**.',
@@ -221,7 +221,7 @@ export default {
       id: 'normal', title: 'What is normal?', on: ['base', 'alert', 'perf'], body: [
         '88 of 200 Mbps are 44 percent. Is that a lot? At noon it is a quiet day. At two in the morning it is a question. A value means something only next to what is usual. That is the **baseline**: the values of several ordinary weeks, by hour and weekday. Record it while all is well.',
         { fig: 'baseline-band', cap: 'The transfer of the night reaches 44 percent. The fixed alarm sleeps through it, the comparison with the baseline does not.' },
-        'A **threshold** is a fixed line: tell me above 80 percent. An **anomaly alert** compares with the baseline: tell me when a value is far from what is usual at this hour. The first warns of a full line, the second of something that does not belong there.',
+        'A **threshold** is a fixed line: tell me above 80 percent. An **anomaly alert**, or anomaly notification, compares with the baseline: tell me when a value is far from what is usual at this hour. The first warns of a full line, the second of something that does not belong there.',
         'An alarm that rings every noon teaches everybody to ignore it (**alert fatigue**). So put the threshold above the usual peak, and let it ring only when several polls in a row exceed it.',
         { table: { title: 'What performance monitoring watches', cols: ['Value', 'What it tells you', 'Counted in'], rows: [
           ['Load (utilization)', 'how full a line is', 'Mbps or percent'], ['Delay (latency), jitter', 'how long packets take, and how evenly they arrive', 'milliseconds'], ['Loss', 'how many packets never arrive', 'percent'],
@@ -241,7 +241,7 @@ export default {
         { rule: 'A ping proves that the machine is there. Only a real request proves that the service works.' },
         'The log helps too: `%SYS-5-CONFIG_I` says at once that someone has configured a device, and from which address. Then look for the change request behind it, see [[3.1]].',
         '**Network discovery** finds what is connected. **Ad hoc** means once and now, because you have a question. **Scheduled** means every night, without you. Its value is the difference: what is here today that was not here yesterday?',
-        'Not everything speaks SNMP. A cloud service manages the access points of the library and offers their values through an **API** (application programming interface), a way in for programs instead of people. The monitoring server asks over HTTPS and gets structured text, usually JSON. An API also takes orders: an alarm can open a ticket by itself.',
+        'Not everything speaks SNMP. A cloud service manages the access points of the library and offers their values through an **API** (application programming interface), a way in for programs instead of people. The monitoring server asks over HTTPS and gets structured text, usually JSON. An API also takes orders: an alarm can open a ticket by itself. Joining programs like this is called API integration.',
         { game: 'M09', text: 'The link is up, every ping comes back, and still everything is slow. The error counters know why.' },
       ],
     },

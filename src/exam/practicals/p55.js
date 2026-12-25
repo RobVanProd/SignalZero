@@ -53,7 +53,7 @@ const JOBS = {
       ['They did not stop anywhere. The program on the server had crashed.', 'Every router answers, and the server too', 'The trace asks the machine, not the program. The way was fine from end to end.'],
       ['Two routers of the provider sent the packets back and forth.', 'The same two addresses again and again, up to hop 30', 'A routing loop: each of the two hands the packet to the other, until the TTL runs out.']],
     no: ['"Request timed out" four times, and nothing else'] },
-  intranet: { tool: 'nslookup', at: 'the intranet', also: ['dig'],
+  intranet: { tool: 'nslookup', at: 'the intranet', also: ['dig', 'analyzer', 'tcpdump'],
     ask: 'On the Windows PCs the intranet opens by its address, but not by its name. What does the DNS server say about this name?',
     ends: [['Somebody had deleted the record.', '"Non-existent domain"', 'The server answered, and its answer was no: it knows no such name.'],
       ['The intranet had moved to a new server, and nobody had changed the record.', 'The name, with the address of the old server', 'A DNS server gives out what stands in the record, whether it is still true or not.'],
@@ -166,11 +166,11 @@ const JOBS = {
       ['They had put it into VLAN 40.', 'A line "switchport access vlan 40" under the port', 'That is the command for this, and the configuration shows it word for word.'],
       ['None. They had only changed the cable.', 'The port, and no line under it', 'Only what differs from the factory setting stands under a port.']],
     no: ['The name of the technician, and the time'] },
-  closet: { tool: 'lldp', at: 'the lost plan', also: ['toner', 'shrun'],
+  closet: { tool: 'lldp', at: 'the lost plan', also: ['toner', 'shrun', 'shint'],
     ask: 'The plan of the closet is lost. A cable leaves port Gi0/24 through the ceiling. In which switch does it end, and in which port?',
     ends: [['In the switch ARCHIVE-SW, in its port Gi0/12.', 'Gi0/24, ARCHIVE-SW and Gi0/12', 'First comes the port of this switch, then the name of the neighbor and its port.']],
     no: ['Gi0/24, and eleven MAC addresses', 'Gi0/24, "trunking" and its VLANs', 'Gi0/24, "connected" and its speed'] },
-  watts: { tool: 'shpower', at: 'the dark camera',
+  watts: { tool: 'shpower', at: 'the dark camera', also: ['tester'],
     ask: 'A new camera stays dark, and its cable is good. Does the switch give it power?',
     ends: [['No. The switch had already given away all its watts.', '0.0 W at the port, 1.2 W left', 'The camera asked for power, but there was not enough left.'],
       ['No, although it had plenty left. The camera cannot take power from its cable.', '0.0 W at the port, 212 W left', 'There was power enough. The switch found no device that asks for it.'],
@@ -191,7 +191,7 @@ const JOBS = {
     ask: 'Two routers are joined by one cable, with no switch between them. What do you put into this line to get a copy of everything they say?',
     ends: [['The left router had ended every connection. The copy showed what each of them had said before.', 'Every frame, in both directions', 'It hands out a copy of all that passes, one way and the other.']],
     no: ['Only the broadcasts of both routers', 'Only how many bytes passed each minute', 'Only the frames for your laptop'] },
-  reading: { tool: 'wifi', at: 'the Wi-Fi in the reading room',
+  reading: { tool: 'wifi', at: 'the Wi-Fi in the reading room', also: ['analyzer'],
     ask: 'In the reading room the Wi-Fi is slow at all hours. Which networks share its channel there?',
     ends: [['The café next door used the same channel, and its signal was strong.', 'Another network on the channel, −48 dBm', '−48 dBm is strong. The closer to zero, the stronger the signal.'],
       ['None. The access point was too far away.', 'Only your own network, −84 dBm', 'Nobody else was on the channel, but −84 dBm is weak.']],
@@ -269,7 +269,7 @@ const PRINT = {
     const quiet = READ[d.kind][1] === 'silent', late = 'DNS request timed out.\n    timeout was 2 seconds.', head = `Server:  UnKnown\nAddress:  ${d.kind === 'resolver' ? d.bad : A.dns}`;
     return `${WIN}nslookup ${d.url}\n${quiet ? `${late}\n${head}\n\n${late}\n${late}\n*** Request to UnKnown timed-out` : `${head}\n\n${d.how === 'gone' ? `*** UnKnown can't find ${d.url}: Non-existent domain` : `Name:    ${d.url}\nAddress:  ${d.kind === 'record' ? d.bad : A.app}`}`}`;
   },
-  tracert: (d, A) => `${WIN}tracert ${A.app}\n\nTracing route to ${A.app}\nover a maximum of 30 hops:\n\n${(d.kind === 'gate' ? [`  1  ${A.me}  reports: Destination host unreachable.`] : d.kind === 'double' ? [1, 2, 3].map(star) : d.kind === 'route' ? [hop(1, 0, A.r1), star(2), star(3), star(4)] : [hop(1, 0, A.r1), hop(2, d.ms, A.r2), hop(3, d.ms + 1, A.app)]).join('\n')}${['double', 'route'].includes(d.kind) ? '' : '\n\nTrace complete.'}`,
+  tracert: (d, A) => `${WIN}tracert ${A.app}\n\nTracing route to ${A.app} over a maximum of 30 hops\n\n${(d.kind === 'gate' ? [`  1  ${A.me}  reports: Destination host unreachable.`] : d.kind === 'double' ? [1, 2, 3].map(star) : d.kind === 'route' ? [hop(1, 0, A.r1), hop(2, d.ms, A.isp), star(3), star(4)] : [hop(1, 0, A.r1), hop(2, d.ms, A.r2), hop(3, d.ms + 1, A.app)]).join('\n')}${['double', 'route'].includes(d.kind) ? '' : '\n\nTrace complete.'}`,
   nmap: (d, A) => { const st = { yes: 'open', no: 'closed', nothing: 'filtered' }[READ[d.kind][3]]; return `${WIN}nmap -Pn -sT -p 443 ${A.app}\n\nPORT    ${'STATE'.padEnd(st.length + 1).padEnd(6)}SERVICE\n443/tcp ${st.padEnd(5)} https`; },
   addr: (d, A) => `${ROOT}ip addr show eth0\n2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP …\n    link/ether ${colon(d.mac)} brd ff:ff:ff:ff:ff:ff\n    inet ${A.app}/24 brd 10.${d.t}.${d.c}.255 scope global eth0`,
   ss: d => { const row = x => `LISTEN 0      4096   ${x.padStart(18)}         0.0.0.0:*`; return [`${ROOT}ss -tln`, 'State  Recv-Q Send-Q Local Address:Port Peer Address:Port Process', ...(d.kind === 'stopped' ? [] : [row(d.kind === 'local' ? '127.0.0.1:443' : '0.0.0.0:443')]), row('127.0.0.1:25'), row('0.0.0.0:22')].join('\n'); },
@@ -306,7 +306,7 @@ function pathWhy(d, A) {
   const [, name, far, door] = READ[d.kind];
   return {
     name: d.how === 'gone' ? '"Non-existent domain": the DNS server answered, and it knows no such name.' : name === 'right' ? `\`nslookup\` gives ${A.app}. The server has this address, as \`ip addr\` shows.` : name === 'other' ? `\`nslookup\` gives ${d.bad}. The server has ${A.app}, as \`ip addr\` shows.` : d.kind === 'resolver' ? `PC-A asks ${d.bad}, and nothing comes back.` : `The DNS server, ${A.dns}, is in another network. PC-A does not get out of its own, so no answer comes back.`,
-    far: { all: `The last hop is ${A.app}, and that is the server.`, r1: `Hop 1 is R1. \`show ip route\` has no line for ${A.net}, so R1 takes the default route and sends the packets to the provider, ${A.isp}.`, none: d.kind === 'gate' ? `PC-A itself speaks in line 1: nobody answers for its gateway, ${d.bad}.` : `Not even hop 1 answers. R1 would show up there as ${A.r1}.` }[far],
+    far: { all: `The last hop is ${A.app}, and that is the server.`, r1: `Hop 1 is R1, hop 2 the router of the provider, ${A.isp}. \`show ip route\` has no line for ${A.net}, so R1 takes the default route.`, none: d.kind === 'gate' ? `PC-A itself speaks in line 1: nobody answers for its gateway, ${d.bad}.` : `Not even hop 1 answers. R1 would show up there as ${A.r1}.` }[far],
     door: { yes: 'Nmap says open. By its address, the program can be reached.', no: 'Nmap says closed. The server answered with a reset.', nothing: far === 'all' ? 'Nmap says filtered: no answer came back, although the server can be reached.' : 'Nmap says filtered: no answer came back. The question did not even get to the server.' }[door],
   };
 }
@@ -350,7 +350,7 @@ export default [
     brief: d => [READ[d.kind][0] === 'all' ? `On Sunday the page https://${d.url} moved to a new server in the data center. Since then, nobody in ${d.page[0]} has been able to open it.` : `In ${d.page[0]}, the page https://${d.url} has not opened on PC-A since this morning. At the next desk it opens.`,
       'A colleague has printed everything and gone home. There is one fault. Go from question to question: Where does the name lead? How far do the packets get? Does the program answer? Then name the cause and the repair.'],
     shows: d => [
-      { title: 'What is known', body: [{ ul: [`The page runs on a Linux server in the data center, at port 443.`, `R1 is the router here, R2 the router of the data center. A line joins them: R1 is ${d.A.own}, R2 is ${d.A.r2}.`, `The DNS server is ${d.A.dns}. The router of the internet provider is ${d.A.isp}.`, '`tracert` and `nmap` were given the address of the server, not its name.'] }] },
+      { title: 'What is known', body: [{ ul: [`The page runs on a Linux server in the data center, at port 443.`, `R1 is the router here, R2 the router of the data center. A line joins them: R1 is ${d.A.own}, R2 is ${d.A.r2}.`, `The DNS server is ${d.A.dns}, the printer in the network of PC-A is ${d.A.printer}. The router of the internet provider is ${d.A.isp}.`, '`tracert` and `nmap` were given the address of the server, not its name.'] }] },
       { title: 'PC-A, a Windows PC', body: [print(d, 'ipconfig', 'Shortened.'), print(d, 'arp', 'Shortened.'), print(d, 'nslookup'), print(d, 'tracert', ['double', 'route'].includes(d.kind) ? 'Cut off. The stars go on to hop 30.' : ''), print(d, 'nmap', 'Shortened. `-Pn`: without a ping first. `-sT`: open a full connection, as a browser does.')] },
       { title: 'The server', body: [print(d, 'addr', 'Shortened.'), print(d, 'ss', '`ss -tln` is the newer form of `netstat -tln`: the TCP ports at which a program waits.'), print(d, 'tcpdump', 'Shortened. Recorded while somebody at PC-A tried to open the page. tcpdump sees what arrives before the firewall of the server does.')] },
       { title: 'R1', body: [print(d, 'iface', 'Shortened.'), print(d, 'routes')] },
@@ -358,7 +358,7 @@ export default [
     ],
     form: d => [
       { key: 'name', label: `Where does the name ${d.url} lead PC-A?`, pick: Object.values(NAME) },
-      { key: 'far', label: 'How far do packets from PC-A to the server get?', pick: Object.values(FAR) },
+      { key: 'far', label: 'How far do the packets of tracert get from PC-A?', pick: Object.values(FAR) },
       { key: 'door', label: 'What does PC-A get back from port 443 of the server?', pick: Object.values(DOOR) },
       { key: 'cause', label: 'So what is wrong?', pick: Object.values(READ).map(r => r[4]) },
       { key: 'fix', label: 'And what puts it right?', pick: repairs(d).list },

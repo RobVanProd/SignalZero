@@ -128,7 +128,7 @@ export default {
     {
       id: 'prove', title: 'Steps 6 and 7: make sure, write it down', on: ['verify', 'doc'], body: [
         'The PC is online again. Does everything else still work? You **verify full system functionality**: the thing that was broken, everything your repair has touched, and best of all together with the user. Then you take **preventive measures**. Fix the cable to the wall, set an alarm, correct the checklist.',
-        'Last you **document** the case in its **ticket**, the record that was opened with the first call: what you found, what you did, how it ended and what you learned. Do not leave it all to the end. You take notes from the first call on, and step 7 completes them. Many teams also collect solved cases in a **knowledge base**. The next person with this fault then needs minutes, not hours.',
+        'Last you **document** the case in its **ticket**, the record that was opened with the first call: what you found, what you did, how it ended and what you learned (the **lessons learned**). Do not leave it all to the end. You take notes from the first call on, and step 7 completes them. Many teams also collect solved cases in a **knowledge base**. The next person with this fault then needs minutes, not hours.',
         { game: 'M01', text: 'Incident 01 is small enough to walk through all seven steps slowly. Try it that way once.' },
       ],
     },

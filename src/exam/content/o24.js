@@ -132,7 +132,7 @@ export default {
     },
     {
       id: 'climate', title: 'Dry, damp, and on fire', on: ['humid', 'fire'], body: [
-        'In dry air people charge themselves with every step. A spark that you hardly feel can kill a chip. In damp air water settles on cold metal. The metal corrodes, and the water can cause a short circuit. The rule of thumb is 40 to 60 percent relative **humidity**. Newer advice for data centers allows drier air as well, but this is the range to know. Sensors watch the air day and night, because nobody visits a closet for weeks.',
+        'In dry air people charge themselves with every step. A spark that you hardly feel can kill a chip. In damp air water settles on cold metal. The metal corrodes, and the water can cause a short circuit. The rule of thumb is 40 to 60 percent relative **humidity**. Newer advice for data centers allows drier air as well, but this is the range to know. Temperature, humidity and fire are what the exam calls **environmental factors**. Sensors watch the air day and night, because nobody visits a closet for weeks.',
         'And if it burns? Water and electronics do not go together, so an equipment room gets other **fire suppression** than an office.',
         { table: { cols: ['System', 'How it works', 'Good to know'], rows: [
           ['wet pipe', 'water stands in the pipes; heat opens the sprinkler above the fire', 'usual in offices; a broken pipe soaks the rack'],

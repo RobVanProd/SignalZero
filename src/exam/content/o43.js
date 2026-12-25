@@ -80,7 +80,7 @@ export default {
         'A visitor in the lobby plugs a laptop into the jack behind the sofa. If the port behind it is on, the visitor is in the network. **Device hardening** means closing and changing whatever is useful only to an attacker.',
         { term: 'ACCESS-SW#show interfaces status\nPort      Name               Status       Vlan       Duplex  Speed Type\nGi0/8                        {{notconnect   1  }}          auto   auto 10/100/1000BaseTX\nGi0/9     LOBBY JACK L-09    notconnect   30           auto   auto 10/100/1000BaseTX\nGi0/11                       {{disabled     999}}          auto   auto 10/100/1000BaseTX', title: 'ACCESS-SW, three of its ports', note: '"notconnect" is not off. The port waits for a cable. Only "disabled" is off.' },
         { ul: [
-          '**Unused ports**: turn them off (`shutdown`) and put them into a VLAN that leads nowhere. If someone needs the jack, it is open again in a minute.',
+          '**Unused ports**: disable them, that is, turn them off (`shutdown`), and put them into a VLAN that leads nowhere. If someone needs the jack, it is open again in a minute.',
           '**Unused services**: Telnet, the web page of a switch, a file share without users. What does not run cannot be attacked, and nobody has to watch it.',
           '**Default passwords**: anyone can look up the factory passwords of most models. Change yours before the device goes into service. SNMP, the protocol for monitoring, has one as well: the community `public`.',
         ] },

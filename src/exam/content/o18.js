@@ -105,7 +105,7 @@ export default {
     },
     {
       id: 'code', title: 'The network in a file', on: ['iac', 'playbook', 'drift', 'upgrade', 'inventory'], body: [
-        'The hospital buys new telephones, and all sixty switches need a VLAN for them. There is a way without a controller. You write down once how it should be and start a program that logs in to every switch. This is **infrastructure as code (IaC)**. The switches still decide for themselves. Only their settings come from a file.',
+        'The hospital buys new telephones, and all sixty switches need a VLAN for them. There is a way without a controller. You write down once how it should be and start a program that logs in to every switch. This is **automation**, and because the settings stand in files as a program does, it is called **infrastructure as code (IaC)**. The switches still decide for themselves. Only their settings come from a file.',
         { term: '- hosts: {{access_switches}}\n  tasks:\n    - name: VLAN for the telephones\n      cisco.ios.ios_vlans:\n        config:\n          - vlan_id: 50\n            name: VOICE', title: 'voice-vlan.yml', note: 'It describes a state, not a list of commands. Run it twice, and the second time nothing changes.' },
         { table: { cols: ['Part', 'What it is'], rows: [
           ['Playbook', 'the steps for a group of devices, in order, like the one above'],
@@ -123,7 +123,7 @@ export default {
         'If files run the network, a wrong file is an outage. So the files are kept in **version control**, also called source control, for example in Git. It remembers every version: who changed what, when and why. If Friday is worse than Thursday, you look at the difference and go back.',
         { ul: [
           'The **repository** is the one central place with all versions. Programs take the files from there and not from somebody\'s laptop.',
-          'A **branch** is a side copy for one change. The main version stays as it is until the change is tested and a second person has looked at it. Then it is merged.',
+          'A **branch** is a side copy for one change. The main version stays as it is until the change is tested and a second person has looked at it. Then it is merged. Working in this way is called branching.',
           'A **conflict** arises when two people change the same line in different ways. The merge stops, and a person decides. Changes in different places merge on their own.',
         ] },
         { fig: 'git-branch', cap: 'Nothing from the branch reaches a device before the merge.' },

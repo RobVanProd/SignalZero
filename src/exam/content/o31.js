@@ -139,7 +139,7 @@ export default {
     },
     {
       id: 'life', title: 'From purchase to scrap', on: ['eol', 'eos', 'patch', 'os', 'fw', 'decom'], body: [
-        'Every model has two dates, set by its maker. From **end of life (EOL)** on it is no longer sold. From **end of support (EOS)** on it is no longer repaired: no bug fixes, no patches for security holes, no help. EOL is the moment to plan. By EOS the successor should be running.',
+        '**Life-cycle management** means knowing at which point of this way each device is. Every model has two dates, set by its maker. From **end of life (EOL)** on it is no longer sold. From **end of support (EOS)** on it is no longer repaired: no bug fixes, no patches for security holes, no help. EOL is the moment to plan. By EOS the successor should be running.',
         { fig: 'lifecycle-dates', cap: 'Today lies between the two dates. The device may stay, and its successor should be chosen.' },
         { trap: 'On the exam EOS is the end of **support**. In the notices of Cisco the same letters mean the end of **sale**, and the support ends on the "last date of support". Makers of software often call that day the end of life. So look for the day after which no more security fixes appear.' },
         { table: { title: 'What gets updated in between', cols: ['Update', 'Changes', 'Watch out'], cover: 1, rows: [

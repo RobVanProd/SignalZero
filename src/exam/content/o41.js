@@ -200,7 +200,7 @@ export default {
     },
     {
       id: 'rules', title: 'Rules that come from outside', on: ['local', 'pci', 'gdpr'], body: [
-        'Some rules come from the state, others from an industry or a customer. Keeping them is called **compliance**, and an **audit** checks it. Three belong to the exam:',
+        'Some rules come from the state, others from an industry or a customer. Keeping them is called **compliance**, or regulatory compliance where a law stands behind it, and an **audit** checks it. Three belong to the exam:',
         { table: { title: 'Three sets of rules', cols: ['Rule', 'What it is about', 'What it means for you'], cover: 0, rows: [
           ['**Data locality**', 'In which country or region data may be stored', 'Choose the right cloud region. Backups and copies count too'],
           ['**PCI DSS**', 'Payment cards. A standard of the card industry, enforced by contract', 'Card terminals in a segment of their own, so that the audit stays small. Never store the security code after the payment'],
