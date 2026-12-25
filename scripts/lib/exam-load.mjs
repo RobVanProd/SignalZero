@@ -27,10 +27,10 @@ export async function loadBank(only) {
 
 /** The objective a drill belongs to; `gen/port:ssh` and `gen/port` are the drill `port`. */
 export async function drillIs(name) {
-  const id = name.replace(/^gen\//, '').split(':')[0];
+  const [id, part] = name.replace(/^gen\//, '').split(':');
   for (const f of readdirSync(join(dir, 'content'))) {
     const m = /^o(\d)(\d)\.js$/.exec(f);
-    try { if (m && (await get('content', f)).drills?.some(d => d.id === id)) return `${m[1]}.${m[2]}`; } catch { /* a chapter that does not load has no say */ }
+    try { if (m && (await get('content', f)).drills?.some(d => d.id === id && (!part || !d.each || part in d.each))) return `${m[1]}.${m[2]}`; } catch { /* a chapter that does not load has no say */ }
   }
   return null;
 }

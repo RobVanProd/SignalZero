@@ -11,7 +11,7 @@ const swap = n => Number(String(n).split('').reverse().join(''));
 
 // ------------------------------------------------------------------ service-desk
 const CAUSES = {
-  gw: 'wrong default gateway', mask: 'wrong subnet mask', wrongip: 'address of another network', vlan: 'port in the wrong VLAN', dup: 'one address, two devices', pool: 'address pool used up',
+  gw: 'wrong default gateway', mask: 'wrong subnet mask', wrongip: 'typed address of another network', vlan: 'port in the wrong VLAN', dup: 'one address, two devices', pool: 'address pool used up',
   defroute: 'no default route', badroute: 'a static route is wrong', acl: 'an access list blocks too much', loop: 'a loop between switches', root: 'root bridge in the wrong place',
 };
 const HOUSES = [
@@ -39,7 +39,7 @@ const TICKETS = {
     return {
       say: `"I can print on the office printer. The ${d.h.srv} and the internet are gone."`, body: [{ term: card(false, ip, FULL, gw), note: SHORT }],
       fix: [`Set the gateway to ${net(d, d.a)}.1`, 'Set the gateway to 203.0.113.1', 'Set the mask to 255.255.0.0', `Put the port into VLAN ${d.b}`, 'Type a default route on R1'],
-      why: [`Address and mask are right, and the printer in the same network answers. The gateway is ${gw}. In the plan it is ${net(d, d.a)}.1.`, 'The gateway has to be the router in the network of the PC. All others in the offices get out, so R1 needs nothing.'],
+      why: [`Address and mask are right, and the printer in the same network answers. The gateway is ${gw}. In the plan it is ${net(d, d.a)}.1.`, `The gateway has to be the router in the network of the PC. A default route on R1 would not bring back the ${d.h.srv}.`],
     };
   },
   mask: (d, rng) => {
@@ -103,9 +103,9 @@ const TICKETS = {
     const wiki = `${net(d, d.b)}.30`, m = () => `(${rng.int(40, 4000)} matches)`;
     return {
       say: `"From the offices we can ping the new wiki, ${wiki}, but its page (TCP 443) does not open. In ${d.h.rooms} it opens."`,
-      body: [{ term: `R1#show access-lists OFFICE-IN\nExtended IP access list OFFICE-IN\n    10 permit udp any any eq bootps ${m()}\n    20 permit icmp any any ${m()}\n    30 permit tcp any host ${net(d, d.b)}.10 eq 443 ${m()}\n    40 deny ip any ${net(d, d.b)}.0 0.0.0.255 ${m()}\n    50 permit ip any any ${m()}`, note: `The list checks what comes in from VLAN ${d.a}. ${net(d, d.b)}.10 is the ${d.h.srv}.` }],
+      body: [{ term: `R1#show access-lists OFFICE-IN\nExtended IP access list OFFICE-IN\n    10 permit udp any any eq bootps ${m()}\n    20 permit icmp any any ${m()}\n    30 permit tcp any host ${net(d, d.b)}.10 eq 443 ${m()}\n    40 deny ip any ${net(d, d.b)}.0 0.0.0.255 ${m()}\n    50 permit ip any any ${m()}`, note: `The list checks what comes in from VLAN ${d.a}. ${net(d, d.b)}.10 is the ${d.h.srv}. Everything else in VLAN ${d.b} but the wiki stays closed to the offices.` }],
       fix: [`35 permit tcp any host ${wiki} eq 443`, `45 permit tcp any host ${wiki} eq 443`, `35 permit icmp any host ${wiki}`, `35 permit udp any host ${wiki} eq 443`, 'no 40'],
-      why: [`Line 30 permits only the ${d.h.srv}. The wiki falls on line 40, which denies the rest of VLAN ${d.b}. Ping passes in line 20.`, 'The new line must stand above line 40, and a web page needs TCP. Without line 40 the offices would reach everything there.'],
+      why: [`Line 30 permits only the ${d.h.srv}. The wiki falls on line 40, which denies the rest of VLAN ${d.b}. Ping passes in line 20.`, `The new line must stand above line 40, and a web page needs TCP. Without line 40 the offices would reach everything in VLAN ${d.b}.`],
     };
   },
   loop: (d, rng) => {
@@ -137,7 +137,7 @@ function tickets(rng) {
 // ------------------------------------------------------------------ rounds
 const SITES = [['The branch office of the tram company', 'OFFICE', 'DEPOT', 'in the depot', 'timetable'], ['The laboratory of the hospital', 'OFFICE', 'LAB', 'in the lab', 'results'], ['The harbor office', 'OFFICE', 'CRANES', 'at the cranes', 'berth plan'], ['The visitor center of the waterworks', 'OFFICE', 'TOURS', 'at the tour desk', 'tour plan'], ['The restoration workshop of the museum', 'OFFICE', 'STUDIO', 'in the studio', 'catalog']];
 const WRONG = {
-  port: 'a port in the wrong VLAN', trunk: 'a trunk that does not carry a VLAN', gone: 'a VLAN that a switch does not know', tag: 'a wrong VLAN number on R1', addr: 'a wrong address on R1', def: 'a missing default route', list: 'an access list that blocks too much', gate: 'a wrong default gateway', mask: 'a wrong subnet mask', twice: 'one address on two devices',
+  port: 'a port in the wrong VLAN', trunk: 'a trunk that does not allow a VLAN', gone: 'a VLAN that a switch does not know', tag: 'a wrong VLAN number on R1', addr: 'a wrong address on R1', def: 'a missing default route', list: 'an access list that blocks too much', gate: 'a wrong default gateway', mask: 'a wrong subnet mask', twice: 'one address on two devices',
 };
 const PORTAL = '10.0.5.80', LIST = d => `${d.nb}-IN`;
 const at = d => ({ srv: `10.${d.s}.${d.a}.10`, pca: `10.${d.s}.${d.a}.${d.ha}`, pcb: `10.${d.s}.${d.b}.${d.hb}`, ga: `10.${d.s}.${d.a}.1`, gb: `10.${d.s}.${d.b}.1`, out: `172.16.${d.s}.1`, own: `172.16.${d.s}.2` });
@@ -180,8 +180,8 @@ export default [
     make: tickets,
     brief: d => [`Four tickets from ${d.h.place}, from four days. Each of them has one cause. Someone has already looked and added what they saw.`, `Compare it with the plan. For each ticket choose the cause and the repair that puts it right for good. All four write from the offices, VLAN ${d.a}, unless the ticket says something else.`],
     shows: d => [
-      { title: 'The plan', body: [{ table: { cols: ['VLAN', 'Network', 'Gateway (R1)', 'DHCP gives out'], rows: [[d.a, 'OFFICE'], [d.b, d.h.b], [d.g, 'GUEST']].sort((x, y) => x[0] - y[0]).map(([v, n]) => [`${v} ${n}`, `${net(d, v)}.0/24`, `${net(d, v)}.1`, '.100 to .149']), mono: [1, 2] } },
-        { ul: [`Fixed addresses: office printer ${net(d, d.a)}.20, ${d.h.srv} ${net(d, d.b)}.10.`, 'R1 is 203.0.113.2 on the line to the provider. The router of the provider is 203.0.113.1.', `${d.h.far[0].toUpperCase()}${d.h.far.slice(1)} has the network 10.${d.t}.0.0/16. Its router is ${net(d, d.a)}.2.`] }] },
+      { title: 'The plan', body: [{ table: { cols: ['VLAN', 'Network', 'Gateway (R1)'], rows: [[d.a, 'OFFICE'], [d.b, d.h.b], [d.g, 'GUEST']].sort((x, y) => x[0] - y[0]).map(([v, n]) => [`${v} ${n}`, `${net(d, v)}.0/24`, `${net(d, v)}.1`]), mono: [1, 2] } },
+        { ul: ['DHCP gives out .100 to .149 in each of these networks.', `Fixed addresses: office printer ${net(d, d.a)}.20, ${d.h.srv} ${net(d, d.b)}.10.`, 'R1 is 203.0.113.2 on the line to the provider. The router of the provider is 203.0.113.1.', `${d.h.far[0].toUpperCase()}${d.h.far.slice(1)} has the network 10.${d.t}.0.0/16. Its router is ${net(d, d.a)}.2.`] }] },
       ...d.list.map((t, i) => ({ title: `Ticket ${i + 1}: ${t.day}, ${t.desk}`, body: [t.say, ...t.body] })),
     ],
     form: d => d.list.flatMap((t, i) => [{ key: `cause${i + 1}`, label: `Ticket ${i + 1}, ${t.desk}: the cause`, pick: Object.values(CAUSES) }, { key: `fix${i + 1}`, label: `Ticket ${i + 1}, ${t.desk}: the repair`, pick: t.fixes }]),

@@ -26,8 +26,8 @@ export function normalize(raw, obj) {
 
 // Units of one kind, so that 600 Mbps stands before 6.9 Gbps, and 550 m before 5 km. All others count as they are.
 const SCALE = { kbps: 1e3, Mbps: 1e6, Gbps: 1e9, 'Mb/s': 1e6, 'Gb/s': 1e9, MHz: 1e6, GHz: 1e9, m: 1, km: 1e3, ms: 1e-3, second: 1, minute: 60, hour: 3600, day: 86400 };
-const UNIT = '%|[kMG]bps|[MG]b\\/s|[MG]Hz|km|ms|m|W|V|dBm|dB|(?:second|minute|hour|day)s?';
-const AMOUNT = new RegExp(`^[-−]?[\\d.,:/ ]+(?: ?(${UNIT}))?$`);
+const UNIT = '%|percent|[kMG]bps|[MG]b\\/s|[MG]Hz|km|ms|m|W|V|dBm|dB|(?:second|minute|hour|day)s?';
+const AMOUNT = new RegExp(`^[-−+]?[\\d.,:/ ]+(?: ?(${UNIT}))?$`);
 
 /** Numbers in the order a person would write them: "/8" before "/16", "9,000 hours" before "12,000 hours", 10.0.9.0 before 10.0.20.0. */
 function sizes(t) {

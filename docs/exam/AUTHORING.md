@@ -22,7 +22,7 @@ For objective 2.3 you write three files and nothing else:
 
 They are plain ES modules without dependencies. They may import from `src/exam/facts.js` (tables several chapters share: ports, Wi-Fi standards, copper, 802.3 names, PoE, administrative distance, classes, channels, voice limits), `src/exam/figures/kit.js`, `src/exam/lab.js`, `src/exam/rng.js`, `src/exam/ipv4-drills.js` and `src/engine/ipv4.js`. If a fact is in `facts.js`, build your table from it instead of typing it again, so that two chapters cannot disagree. If something there is wrong or missing, say so in your report; do not edit it.
 
-Practicals and figures have names that are unique in the whole course. Start figure names with their topic (`wifi-channels`, `stp-election`).
+Practicals, figures and drills have names that are unique in the whole course (a drill with `each`: name and part together). The bank refuses a drill that exists twice. Start figure names with their topic (`wifi-channels`, `stp-election`).
 
 ## Checking
 

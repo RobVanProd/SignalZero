@@ -417,5 +417,6 @@ details.x-whys summary{margin-top:0}
   .x-pair{grid-template-columns:1fr}
   .x-pair .x-full{grid-column:1}
   .x-v{grid-column:1}
+  .x-pair.right .x-v{top:auto;bottom:6px;height:39px}
   .x-dbar{display:none}
 }

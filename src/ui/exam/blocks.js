@@ -47,7 +47,8 @@ export function figure(b, ctx) {
 export function table(b, ctx) {
   const t = b.table;
   const mono = new Set(t.mono || []);
-  const tight = t.cols.map((_, i) => (i === 0 || mono.has(i)) && Math.max(0, ...t.rows.map(r => plain(String(r[i] ?? '')).length)) <= (i ? 24 : 20)); // longer cells have to break, or they push the others off the page
+  const dates = i => t.rows.length > 0 && t.rows.every(r => /^(\d{4}-\d\d-\d\d|\D{0,12})$/.test(plain(String(r[i] ?? '')))) && t.rows.some(r => /^\d{4}-/.test(String(r[i] ?? ''))); // a date broken at its hyphen reads like two numbers
+  const tight = t.cols.map((_, i) => dates(i) || (i === 0 || mono.has(i)) && Math.max(0, ...t.rows.map(r => plain(String(r[i] ?? '')).length)) <= (i ? 24 : 20)); // longer cells have to break, or they push the others off the page
   const cells = [];
   const body = h('tbody', {}, t.rows.map(r => h('tr', {}, r.map((v, i) => {
     const td = h(i === 0 && t.head !== false ? 'th' : 'td', { class: [mono.has(i) ? 'mono' : '', tight[i] ? 'nw' : ''].filter(Boolean).join(' ') || null, scope: i === 0 && t.head !== false ? 'row' : null }, rich(String(v), ctx));

@@ -36,7 +36,8 @@ export class Bank {
    */
   addDrill(d, obj) {
     const full = p => (/^\d\.\d\./.test(p) ? p : `${obj}.${p}`);
-    const add = (id, on, arg) => this.drills.set(id, { id, obj, points: on.map(full), lv: d.lv || 1, make: rng => d.make(rng, arg) });
+    // two chapters once had a drill with the same name, and one of them vanished from the course without a word
+    const add = (id, on, arg) => { if (this.drills.has(id)) throw new Error(`the drill ${id} exists twice: in ${this.drills.get(id).obj} and in ${obj}`); this.drills.set(id, { id, obj, points: on.map(full), lv: d.lv || 1, make: rng => d.make(rng, arg) }); };
     if (d.each) for (const [k, on] of Object.entries(d.each)) add(`gen/${d.id}:${k}`, on, k);
     else add(`gen/${d.id}`, d.on, null);
   }

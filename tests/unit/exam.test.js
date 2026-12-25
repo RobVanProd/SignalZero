@@ -82,6 +82,14 @@ test('options are shuffled, numbers stand in order, steps are never handed over 
   for (let s = 0; s < 200; s++) assert.equal(mark(order, present(order, rngOf(s)).steps).right, false);
 });
 
+test('a drill name that exists twice is refused, whatever chapter it comes from', () => {
+  const drill = part => ({ id: 'mask', ...(part ? { lv: 1, each: { [part]: ['x'] } } : { on: ['x'], lv: 1 }), make: () => ({ q: '?', type: ['1'], why: '.' }) });
+  const bankOf = (a, b) => new Bank({ contents: [{ id: '1.7', drills: [drill(a)] }, { id: '5.3', drills: [drill(b)] }], practicals: {}, figures: {}, words: [] });
+  assert.throws(() => bankOf(null, null), /gen\/mask exists twice: in 1\.7 and in 5\.3/);
+  assert.throws(() => bankOf('dns', 'dns'), /gen\/mask:dns/);
+  assert.equal(bankOf('dns', 'ssh').drills.size, 2, 'the same name with other parts hides nothing');
+});
+
 test('inline markup and console marks', () => {
   assert.deepEqual(inline('a **b** `c` [[1.5]] [[M03|that night]]').map(x => [x.t, x.v]), [['text', 'a '], ['b', 'b'], ['text', ' '], ['code', 'c'], ['text', ' '], ['ref', '1.5'], ['text', ' '], ['ref', 'that night']]);
   assert.equal(plain('**x** and `y`'), 'x and y');
