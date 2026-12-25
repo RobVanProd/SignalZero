@@ -76,14 +76,14 @@ Eight students of each kind; all 32 got there.
 
 | Student | A day | At the bar after | Work | Answers | Full mock exams | Expected on unseen questions 1 / 14 / 30 days later, without any study |
 |---|---|---|---|---|---|---|
-| quick to learn | 60 min | 53 to 62 days | 58 to 65 h | 2,500 to 2,900 | 2 to 3 | 88 to 89 / 85 to 86 / 81 to 83 % |
-| quick to learn | 30 min | 105 to 112 days | 65 to 69 h | 3,000 to 3,300 | 2 | 88 to 89 / 86 / 83 to 84 % |
-| slow | 60 min | 89 to 155 days | 100 to 145 h | 3,800 to 6,000 | 2 to 12 | 81 to 82 / 75 to 78 / 71 to 75 % |
-| slow | 30 min | 211 to 261 days | 133 to 163 h | 5,700 to 7,300 | 2 to 10 | 81 to 82 / 77 to 79 / 73 to 76 % |
+| quick to learn | 60 min | 53 to 62 days | 60 to 66 h | 2,500 to 2,900 | 2 to 3 | 88 to 89 / 85 to 86 / 81 to 83 % |
+| quick to learn | 30 min | 104 to 120 days | 65 to 75 h | 3,000 to 3,400 | 2 to 3 | 88 to 89 / 86 / 84 % |
+| slow | 60 min | 93 to 158 days | 105 to 147 h | 4,000 to 6,300 | 3 to 11 | 81 to 82 / 76 to 78 / 72 to 74 % |
+| slow | 30 min | 196 to 269 days | 126 to 174 h | 5,100 to 7,600 | 2 to 9 | 82 / 77 to 79 / 73 to 76 % |
 
 Three things came out that are worth knowing before one trusts the bar.
 
-- **It lets people through who are not safe.** The slow student meets it with 81 to 82 % expected on questions they have never seen. The two mock exams that let them through are 4 to 11 points above that, 7 on average, because they have seen some of the questions, and because two good days in a row are partly luck. Nobody can say how far 81 % is from passing. The figure itself is mostly our assumption: we let this student carry only 85 of 100 known points over to a new question, so with a perfect memory it would still be 85 %. Whether people are like that is a question for step 1.
+- **It lets people through who are not safe.** The slow student meets it with 81 to 82 % expected on questions they have never seen. The two mock exams that let them through are 5 to 10 points above that, 7 on average, because they have seen some of the questions, and because two good days in a row are partly luck. Nobody can say how far 81 % is from passing. The figure itself is mostly our assumption: we let this student carry only 85 of 100 known points over to a new question, so with a perfect memory it would still be 85 %. Whether people are like that is a question for step 1.
 - **It goes stale.** Without repetition the expected score falls by several points within two weeks. The record card therefore says: book the exam for one of the next few days, and keep answering until then.
 - **The first version of the plan did not work.** It repeated every question until it stuck, which took over 150 hours or ended with no unseen questions left. The second one had a dead end for slow learners, which only showed with the complete question bank. Both are tests now (`tests/unit/exam-plan.test.js`).
 
@@ -118,7 +118,7 @@ Pages and questions came from the same hands, so they cannot show what is missin
 | 5 Troubleshooting | 126 | 88 | 30 | 94 % | 8 |
 | All | 995 | 708 (71 %) | 205 | 92 % | 82 |
 
-What was missing came down to 72 gaps, most of them terms that no page explained. They were closed afterwards, except for two terms that the objectives do not name (switch stacks, split horizon). That brought 222 new questions. Second readers answered all 309 new or changed ones before looking at the key, agreed with every key, and then still corrected 90 places. **So the table describes the course before the repair, and nothing measures it since:** whoever closes gaps with a set of questions can no longer test with it. That is what step 1 below is for, with a publisher nobody here has looked at.
+What was missing came down to 72 gaps, most of them terms that no page explained. They were closed afterwards, except for two terms that the objectives do not name (switch stacks, split horizon). That brought 222 new questions. Second readers answered all 309 new or changed ones before looking at the key, agreed with every key, and then still corrected 90 places; of 66 that had to change once more, all agreed again, and another 30 places were corrected. **So the table describes the course before the repair, and nothing measures it since:** whoever closes gaps with a set of questions can no longer test with it. That is what step 1 below is for, with a publisher nobody here has looked at.
 
 What the figures are worth: the judge was an agent of the same kind as the authors, and it knew the answers. The largest sets weigh most, and they differ: in the sense of "together", the pages carried 83 % of the questions in the two Wiley books, and 97 % of all others in domain 1. Proftia's set, a quarter of all questions, is the simplest one. One publisher calls its questions "real" on one page and "original" on another; its 55 questions are in the count.
 
@@ -126,6 +126,30 @@ The same agents turned on our own questions.
 
 - **Answers without the question.** An agent that knows the subject saw only the options of 200 questions and picked the right one in 162. In 74 cases that was knowledge: the other three were false whatever was asked. In 93 it went by the look and was right in 73. A person without knowledge would do worse; how much worse nobody has measured. The questions that gave most away were rewritten.
 - **Twins.** In a quarter of all simulated first mock exams two questions asked the same thing, and a first mock exam held 12 on average that practice had already asked in other words. 51 questions were replaced, after which it was 7. In 63 pairs the same idea appears in another case, on purpose.
+
+## The language of the exam
+
+Someone can know a thing and still not recognize it in an exam question. So the free questions and sample chapters of 19 publishers, about 156,000 words, were also read for their language. 332 words come up in them again and again around the technical terms: *mitigate*, *cost-effective*, *end user*, *intermittent*, *with the least administrative effort*. They are listed in [`docs/exam/exam-language.txt`](exam/exam-language.txt), single words without any sentence they came from. `node scripts/exam-words.mjs` counts how many of the 572 questions kept for mock exams print each of them. The reasons that one reads after answering do not count.
+
+| | Before | Since 25 December 2026 |
+|---|---|---|
+| Words of the 332 that no mock exam question used | 99 | 0 |
+| Words that fewer than four of them used | 209 | 72 |
+| Questions that ask "Which of the following" | 48 % | 95 % |
+| Questions that name a role or an organization | 62 % | 76 % |
+| Length of a question, median | 29 words | 33 words |
+
+For comparison: 86 % of Professor Messer's free questions ask "Which of the following".
+
+58 of the 99 stood nowhere in the course, neither on a page nor in a question: *network administrator*, *mitigate*, *intermittent*, *unauthorized*. Someone who had mastered it would have met them for the first time on exam day. Three things changed:
+
+- **Every page ends with the words of the exam** for what it has just explained in plain ones, 381 terms in all. First the idea, then its name: the order of the course stays as it was.
+- **A general list, *How the exam asks***, explains the words that decide a question (FIRST, BEST, MOST likely) and 54 others around them. Both lists can be asked like the abbreviations.
+- **The questions kept for mock exams speak that language.** Pages and practice questions keep their plain sentences, with the term of the trade for the thing itself. A test reports every term that no mock exam question prints.
+
+A reworded question can break without anybody noticing. Readers of the same kind as above therefore answered the changed questions, drills and practicals before they saw the key: 2,162 answers, and 2,162 agree with it. Reading everything again afterwards, they proposed 660 corrections. Most replace a phrase that sounded translated. Some repair what the rewording had broken, and some are slips that all earlier readers had passed over: a rule in the switch practical that was broken in every single task, or MAC addresses that no network card can have.
+
+This says what free questions by others sound like. The course has been fitted to them, so they cannot measure it any more, and nobody here has seen the exam itself. Whether the words help on exam day is part of what step 1 below measures.
 
 ## The test
 
