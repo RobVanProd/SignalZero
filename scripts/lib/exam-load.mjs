@@ -1,0 +1,35 @@
+// Loads single chapters of the exam course, so that a mistake in one file does not stop work on another.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Bank } from '../../src/exam/bank.js';
+import { WORDS } from '../../src/exam/words.js';
+
+const dir = join(dirname(fileURLToPath(import.meta.url)), '../../src/exam');
+export const FILE = /src[\\/]exam[\\/](content|practicals|figures)[\\/]([opf])(\d)(\d)\.js$/;
+const get = async (folder, name) => (await import(pathToFileURL(join(dir, folder, name)).href)).default;
+
+/** A bank with the given objectives only. Figures of other chapters are included where they load. */
+export async function loadBank(only) {
+  const contents = [], practicals = {};
+  let figures = {};
+  for (const f of readdirSync(join(dir, 'figures')).filter(n => /^f\d\d\.js$/.test(n))) {
+    const own = only.includes(`${f[1]}.${f[2]}`);
+    try { figures = { ...figures, ...(await get('figures', f)) }; } catch (e) { if (own) throw e; }
+  }
+  for (const id of only) {
+    const n = id.replace('.', '');
+    contents.push(await get('content', `o${n}.js`));
+    practicals[id] = await get('practicals', `p${n}.js`);
+  }
+  return new Bank({ contents, practicals, figures, words: WORDS });
+}
+
+/** The objective whose files mention this figure or practical by name. */
+export function whereIs(name) {
+  for (const folder of ['practicals', 'figures']) for (const f of readdirSync(join(dir, folder))) {
+    const m = /^[pf](\d)(\d)\.js$/.exec(f);
+    if (m && new RegExp(`(^|[^\\w-])['"]?${name}['"]?(?=['",:(\\s])`, 'm').test(readFileSync(join(dir, folder, f), 'utf8'))) return `${m[1]}.${m[2]}`;
+  }
+  return null;
+}

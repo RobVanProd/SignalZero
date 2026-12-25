@@ -7,11 +7,12 @@
 // Options: --phone (390 x 844), --seed 7, --out <folder>. Prints the paths of the pictures.
 import * as esbuild from 'esbuild';
 import { chromium } from 'playwright';
-import { mkdirSync, existsSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { pageStyles } from './build.mjs';
+import { FILE, whereIs } from './lib/exam-load.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -24,7 +25,18 @@ const [what, name, part] = argv;
 if (!what) { console.error('usage: node scripts/exam-view.mjs manual 1.4 | figure <name> | question <id> | practical <id> | record'); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
-const js = (await esbuild.build({ entryPoints: [join(root, 'scripts/lib/exam-preview.js')], bundle: true, format: 'iife', target: ['es2022'], write: false, define: { __BUILD_TIME__: '"preview"' } })).outputFiles[0].text;
+// Only the chapter that is asked for has to be in order; the others are left out unless the picture needs them all.
+const target = what === 'manual' ? name : what === 'question' ? name?.split('/')[0] : what === 'figure' || what === 'practical' ? whereIs(name) : null;
+const others = { name: 'other-chapters', setup(b) {
+  b.onLoad({ filter: FILE }, async a => {
+    const [, folder, , d, n] = FILE.exec(a.path);
+    if (!target || target === `${d}.${n}`) return null;
+    const empty = { contents: `export default ${folder === 'content' ? `{ id: '${d}.${n}', manual: [], items: [], drills: [] }` : folder === 'figures' ? '{}' : '[]'};` };
+    if (folder !== 'figures') return empty;
+    try { await esbuild.transform(readFileSync(a.path, 'utf8')); return null; } catch { return empty; }
+  });
+} };
+const js = (await esbuild.build({ plugins: [others], entryPoints: [join(root, 'scripts/lib/exam-preview.js')], bundle: true, format: 'iife', target: ['es2022'], write: false, define: { __BUILD_TIME__: '"preview"' } })).outputFiles[0].text;
 const exe = process.env.CHROMIUM_PATH || ['/opt/pw-browsers/chromium'].find(existsSync);
 const browser = await chromium.launch({ executablePath: exe });
 const W = phone ? 390 : 1280;

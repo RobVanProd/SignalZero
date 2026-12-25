@@ -1,9 +1,10 @@
 // Checks the exam course while it is being written:  node scripts/exam-lint.mjs 2.2 2.3   (without arguments: all)
 // Exit code 1 if something is wrong. See docs/exam/AUTHORING.md for the rules behind the messages.
-import { bank } from '../src/exam/index.js';
 import { lint } from './lib/exam-lint.mjs';
+import { loadBank } from './lib/exam-load.mjs';
 
 const only = process.argv.slice(2).filter(a => /^\d\.\d$/.test(a));
+const bank = only.length ? await loadBank(only) : (await import('../src/exam/index.js')).bank;
 const reports = lint(bank, { only: only.length ? only : null });
 let wrong = 0;
 for (const r of reports) {
