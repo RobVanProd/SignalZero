@@ -102,7 +102,7 @@ function lay(d, c, me) {
   if (twinned(d, c)) return [x1 + Math.sign(dx) * 94, y1 + (c.i ? 29 : -29)];
   if (!dy || (d.shape === 'twin' && me === 'SW3')) return [x1 + Math.sign(dx) * 90, y1];
   if (!dx || d.shape === 'twin') return [x1, y1 + Math.sign(dy) * (d.shape === 'twin' ? 74 : 58)];
-  const go = (d.shape === 'across' ? 150 : dy > 0 ? 98 : 88) / Math.hypot(dx, dy);
+  const go = (d.shape === 'across' ? 150 : dy > 0 ? 102 : 88) / Math.hypot(dx, dy);
   return [x1 + dx * go, y1 + dy * go];
 }
 function wires(d) {
@@ -202,13 +202,13 @@ export default [
   {
     id: 'stp-election', title: 'Which port has to wait?', on: ['stp', 'speed'], minutes: 9, exam: true,
     make: election,
-    brief: d => [`${d.switches.length === 3 ? 'Three' : 'Four'} switches are joined so that the network survives when any one cable breaks. That makes loops, and spanning tree has to take them out. Name the root bridge, then the role of both ends of every cable.`, 'A cable with 100 Mbps costs 19, with 1 Gbps 4, with 10 Gbps 2. If two ways cost the same, the neighbor with the lower bridge ID wins. If both lead to the same neighbor, its lower port number wins. If both ends of a cable are equally far from the root, the one with the lower bridge ID is designated.'],
+    brief: d => [`${d.switches.length === 3 ? 'Three' : 'Four'} switches are joined so that the network survives when any one cable breaks. That makes loops, and spanning tree has to take them out. Name the root bridge, then the role of both ends of every cable.`, 'These switches use the classic costs: 19 for 100 Mbps, 4 for 1 Gbps, 2 for 10 Gbps. If two ways cost the same, the neighbor with the lower bridge ID wins. If both lead to the same neighbor, its lower port number wins. If both ends of a cable are equally far from the root, the one with the lower bridge ID is designated.'],
     shows: d => ({ title: 'The switches', body: [{ table: { cols: ['Switch', 'Priority', 'MAC address'], rows: d.switches.map(s => [s.name, s.prio, s.mac]), mono: [1, 2] } }] }),
     form: d => {
       const t = spanning(d.switches, d.cables), first = t.ways[d.x][0], c = d.cables.find(k => k.i === first.cable), names = d.switches.map(s => s.name);
       return [
         { key: 'root', label: 'Which switch becomes the root bridge?', pick: names },
-        { svg: treeMap(d), spots: ends(d).map(([k, me, other]) => { const [x, y] = lay(d, k, me); return { key: `${k.i}${me}`, label: `${me}, port to ${other}${portNo(d, k)}`, x, y, w: 108, pick: Object.values(ROLES) }; }) },
+        { svg: treeMap(d), spots: ends(d).map(([k, me, other]) => { const [x, y] = lay(d, k, me); return { key: `${k.i}${me}`, label: `${me}, port to ${other}${portNo(d, k)}`, x, y, w: 112, pick: Object.values(ROLES) }; }) },
         d.what === 'cut' ? { key: 'then', label: `The cable ${twinned(d, c) ? `at Gi0/${c.port} ` : ''}between ${c.a} and ${c.b} breaks. Which neighbor does ${d.x} then use to reach the root?`, pick: [...names.filter(n => n !== d.x), NOWAY] }
           : d.what === 'fail' ? { key: 'then', label: 'All cables work, but the root bridge fails. Which switch becomes the new root?', pick: [...names.filter(n => n !== t.root), NOBODY] }
             : { key: 'then', label: `${d.x} should become the root bridge. With which of these priorities does it win?`, many: d.steps.map(String) },
