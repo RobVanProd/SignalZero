@@ -5,7 +5,7 @@ import { h, clear, overlay, ask, fmtDuration } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, stamp, skyline, lightMark, paperMark, formName } from './forms.js';
 import { cityLine } from '../exam/skyline.js';
-import { PLACE, districtStates } from '../brand/halden.js';
+import { PLACE, DISTRICT_IDS, districtStates } from '../brand/halden.js';
 import { MISSIONS, ACTS } from '../content/missions.js';
 import { OBJECTIVES, DOMAINS } from '../content/objectives.js';
 import { level, recommend, TRANSFER_LABS } from '../game/progress.js';
@@ -58,7 +58,9 @@ export function titleScreen(app) {
     h('header', {},
       h('div', { class: 'tt-top' }, lightMark(26), h('span', {}, PLACE.org), h('span', {}, 'Network operations simulator')),
       h('div', { style: { height: 'clamp(10px,3.4vh,44px)' } }), logo('h1'),
-      h('p', { class: 'lede' }, 'Half the city is dark and you are the only engineer on shift. Find the fault from evidence, fix it, and prove it works. Every district you can see from this window is lit by a service you keep alive.')),
+      h('p', { class: 'lede' }, DISTRICT_IDS.every(k => save?.states[k] === 'ok')
+        ? 'The whole city is lit, and you can say why it works. Every district you can see from this window hangs on a service you repaired and proved.'
+        : 'Half the city is dark and you are the only engineer on shift. Find the fault from evidence, fix it, and prove it works. Every district you can see from this window is lit by a service you keep alive.')),
     h('main', { class: `tt-act ${course ? 'two' : ''}` },
       stub('Next', form, title, strip, text, go),
       course ? stub('Exam course', formName('qualification'), 'Network+ course', h('div', { html: cityLine(course.all) }),

@@ -433,9 +433,9 @@ details summary{cursor:pointer;margin-top:12px;color:var(--muted)}
 .xsky.line .w{stroke-width:.8}
 .stub.course .btn{background:none;color:var(--type);border-color:var(--type)}
 .stub.course .btn:hover{background:var(--type);color:var(--bg)}
-.tt-menu{display:grid;grid-template-columns:repeat(2,max-content);gap:0 34px;margin-bottom:2px}
+.tt-menu{display:grid;grid-template-columns:repeat(2,max-content);gap:0 34px;padding:8px 18px;background:rgba(6,13,24,.88);border:1.5px solid var(--rule)} /* the city behind it can be bright */
 .two .tt-menu{grid-template-columns:max-content}
-.tt-menu .btn{border:0;border-bottom:1.5px solid transparent;background:none;padding:8px 0;justify-content:flex-start;font-size:15px;gap:9px;text-shadow:0 1px 8px rgba(6,13,24,.9)}
+.tt-menu .btn{border:0;border-bottom:1.5px solid transparent;background:none;padding:8px 0;justify-content:flex-start;font-size:15px;gap:9px}
 .tt-menu .btn small{font:400 12.5px var(--mono);letter-spacing:0;text-transform:none;color:var(--paper2)}
 .tt-menu .btn:hover{color:var(--sodium)}
 .tt-menu .btn:hover small{color:var(--sodium)}

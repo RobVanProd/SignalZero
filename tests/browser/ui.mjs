@@ -49,6 +49,58 @@ const wide = p => p.evaluate(() => document.documentElement.scrollWidth - docume
 const covered = (p, sel) => p.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).filter(e => { e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(top && (e === top || e.contains(top) || top.contains(e))); }).map(e => e.textContent.trim().slice(0, 40)), sel);
 /** Controls without a name for a screen reader. */
 const nameless = (p, sel) => p.evaluate(s => [...document.querySelectorAll(`${s} button, ${s} input, ${s} select, ${s} textarea, ${s} [role=button]`)].filter(e => e.getClientRects().length && !(e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') || e.textContent.trim() || e.labels?.length || e.title)).map(e => e.outerHTML.slice(0, 80)), sel);
+/**
+ * Text that is too faint for its size (WCAG 2.2, 1.4.3: 4.5 to 1, or 3 to 1 from 24 px or 18.7 px bold), measured on the
+ * page: the colour of the letters against everything that is painted behind them. A gradient counts as its worst
+ * stop, and a half-transparent pane as lying over the brightest sky. Controls that are switched off do not count.
+ * Text without any pane between it and the 3D picture is returned as "bare": run.mjs measures that against pixels.
+ */
+const faint = (p, sel) => p.evaluate(s => {
+  const rgba = c => { const m = (c.match(/-?[\d.]+(e-?\d+)?/g) || [0, 0, 0, 0]).map(Number); const k = /^color\(/.test(c) ? 255 : 1; return [m[0] * k, m[1] * k, m[2] * k, m[3] ?? 1]; };
+  const over = (f, b) => [0, 1, 2].map(i => f[i] * f[3] + b[i] * (1 - f[3])).concat(1);
+  const lum = c => { const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const out = new Map();
+  const bare = new Set();
+  for (const root of document.querySelectorAll(s)) {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement;
+      if (!n.data.trim() || !el.getClientRects().length || el.closest('[disabled],script,style,option')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden') continue;
+      let alpha = 1;
+      const layers = [];
+      let solid = false;
+      for (let e = el; e && e !== document.body && !solid; e = e.parentElement) { // behind the body there is the 3D picture
+        const c = getComputedStyle(e);
+        alpha *= +c.opacity;
+        if (e instanceof SVGElement && !(e instanceof SVGSVGElement)) { // a box drawn behind the text in the same group
+          const box = [...e.children].find(x => x.tagName === 'rect' && !x.contains(el) && getComputedStyle(x).fill !== 'none');
+          if (box) { const f = rgba(getComputedStyle(box).fill); f[3] *= +getComputedStyle(box).fillOpacity; layers.push([f]); solid = f[3] === 1; }
+          continue;
+        }
+        const stops = c.backgroundImage.match(/(rgba?|color)\([^)]*\)/g);
+        if (stops && !/radial/.test(c.backgroundImage)) layers.push(stops.map(rgba));
+        const b = rgba(c.backgroundColor);
+        if (b[3] > 0) { layers.push([b]); solid = b[3] === 1; }
+      }
+      if (!solid) {
+        if (!layers.some(l => l.length === 1 && l[0][3] >= 0.8)) { bare.add(el.closest('[class]').className); continue; }
+        layers.push([rgba('rgb(232,149,63)')]);
+      }
+      let grounds = [layers.pop()[0]];
+      while (layers.length) { const top = layers.pop(); grounds = grounds.flatMap(g => top.map(t => over(t, g))); }
+      const ink = rgba(el instanceof SVGElement ? cs.fill : cs.color);
+      ink[3] *= alpha;
+      const px = parseFloat(cs.fontSize) * (el instanceof SVGElement ? el.ownerSVGElement.getScreenCTM().a : 1);
+      const need = px >= 24 || (px >= 18.66 && +cs.fontWeight >= 700) ? 3 : 4.5;
+      const got = Math.min(...grounds.map(g => ratio(over(ink, g), g)));
+      if (got < need - 0.005) { const k = `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} "${n.data.trim().slice(0, 28)}"`; if (!out.has(k)) out.set(k, `${k} ${got.toFixed(2)} (${px.toFixed(0)} px)`); }
+    }
+  }
+  return { faint: [...out.values()], bare: [...bare] };
+}, sel);
 
 const GROUPS = {
   async title(check) {
@@ -287,6 +339,88 @@ const GROUPS = {
       assert.equal(new Set(names).size, names.length, 'and no two share one');
       await p.keyboard.press('Escape');
     });
+    return u.errors;
+  },
+
+  async contrast(check) {
+    const u = await player();
+    const p = await u.tab();
+    const bad = [];
+    const bare = new Set();
+    let texts = 0;
+    const look = async (name, sel = '#ui') => { await still(p); texts += await p.evaluate(s => document.querySelector(s).innerText.length, sel); const r = await faint(p, sel); r.bare.forEach(b => bare.add(b)); for (const f of r.faint) bad.push(`${name}: ${f}`); };
+    await app(p, a => { a.progress.coachBasics = false; });
+    await look('title');
+    for (const [name, open] of [['replay', a => a.openMissionSelect()], ['challenge', a => a.openChallengeSetup()], ['skills', a => a.openSkills()], ['settings', a => a.openSettings()], ['about', a => a.openAbout()], ['guide', a => a.openGuide()]]) {
+      await app(p, open);
+      if (!await p.locator('#ui > .overlay').count()) throw new Error(`card ${name} did not open`);
+      await look(name, '#ui > .overlay');
+      await p.evaluate(() => { document.querySelectorAll('#ui > .overlay').forEach(o => o.remove()); });
+      await app(p, a => a.quitToTitle());
+    }
+    await app(p, a => a.replayMission(1));
+    await look('work order', '#ui > .overlay');
+    await p.click('text=Start incident');
+    await look('instruments');
+    const type = async (dev, ...lines) => { await app(p, (a, d) => window.__SZ__.open(d), dev); for (const l of lines) await typed(p, '.cmdline input', l); await look(`console ${dev}`, '#ui > .overlay'); };
+    await type('CORE-SRV', 'systemctl status isc-dhcp-server', 'dhcpd -t -cf /etc/dhcp/dhcpd.conf', 'nano /etc/dhcp/dhcpd.conf');
+    await p.waitForSelector('.ed-gutter');
+    await look('editor');
+    await app(p, a => { document.querySelectorAll('#ui > .overlay').forEach(o => o.remove()); a.editorOpen = false; a.closeOverlay(); });
+    await type('DISPATCH-01', 'ipconfig /all', 'nonsense', 'ping 10.42.10.1');
+    await p.click('text=Packet capture');
+    await look('capture', '#ui > .overlay');
+    await p.click('text=Field notes');
+    await look('field notes', '#ui > .overlay');
+    await p.keyboard.press('Escape');
+    await type('ACCESS-SW', 'enable', 'show vlan brief', 'show power inline', 'configure terminal', 'mls qos');
+    await p.keyboard.press('Escape');
+    await app(p, () => window.__SZ__.open('PATCH'));
+    await look('patch panel', '#ui > .overlay');
+    await p.keyboard.press('Escape');
+    await app(p, a => a.openMap());
+    await look('map', '#ui > .overlay');
+    await p.click('text=IPAM & docs');
+    await look('documents', '#ui > .overlay');
+    await p.keyboard.press('Escape');
+    await app(p, a => a.openMenu());
+    await look('menu', '#ui > .overlay');
+    await p.click('text=Resume');
+    await app(p, a => { a.startChallenge({ seed: 38, faults: 1 }); });
+    await look('ticket', '#ui > .overlay');
+    await check('every text on the game\'s screens can be read against what lies behind it', () => { assert.deepEqual(bad, []); assert.ok(texts > 9000, `${texts} characters looked at`); });
+    await check('only the name, the title\'s sentence and its small print stand on the picture itself', () => assert.deepEqual([...bare].sort(), ['a', 'b', 'brand', 'lede', 'title-foot', 'tt-top']));
+    texts = 0;
+    let q = await u.tab('&lesson=L01');
+    const lookAt = async (page, name, sel) => { await still(page); texts += await page.evaluate(s => document.querySelector(s).innerText.length, sel); for (const f of (await faint(page, sel)).faint) bad.push(`${name}: ${f}`); };
+    const steps = await q.evaluate(() => window.__SZ__.bench().lesson.steps.length);
+    for (let i = 0; i <= steps; i++) {
+      await q.evaluate(k => { const b = window.__SZ__.bench(); b.run.enter(k); b.renderAll(); }, i);
+      await lookAt(q, `lesson step ${i + 1}`, '.bench');
+    }
+    await check('the same in the lesson', () => { assert.deepEqual(bad, []); assert.ok(texts > 4000, `${texts} characters looked at`); });
+    texts = 0;
+    q = await u.tab(); // ?lesson leaves the course out
+    await app(q, a => a.openExam());
+    await lookAt(q, 'record', '.ex');
+    const open = (view, args) => q.evaluate(([v, a]) => { const e = window.__SZ__.exam(); e.drop(); e.open(v, a); }, [view, args]);
+    const jobs = await q.evaluate(() => window.__SZ__.exam().bank.practicals().map(j => j.id));
+    for (const [view, args] of [['manual', {}], ['manual', { objective: '1.4' }], ['practice', {}], ['practical', {}], ...jobs.map(id => ['practical', { id, seed: 7 }]), ['paper', {}], ['words', {}]]) { await open(view, args); await lookAt(q, `course ${view} ${Object.values(args).join(' ')}`, '.ex'); }
+    const ids = await q.evaluate(() => { const b = window.__SZ__.exam().bank; const seen = new Set(); return b.practice().filter(id => { const k = b.item(id, 1).kind; return !seen.has(k) && seen.add(k); }); });
+    for (const id of ids) {
+      await open('practice', { ids: [id] });
+      await lookAt(q, `question ${id}`, '.ex');
+      await q.evaluate(() => { // the first answer that comes along, whatever the kind of question
+        for (let i = 0; i < 12 && !document.querySelector('.ex .x-res'); i++) {
+          const go = document.querySelector('.ex .x-submit'), sel = [...document.querySelectorAll('.ex .x-sel')].find(e => !e.value), field = document.querySelector('.ex .x-type .field');
+          if (go && !go.disabled) go.click();
+          else if (sel) { sel.value = sel.options[1].value; sel.dispatchEvent(new Event('change')); } else if (field) { field.value = 'x'; field.dispatchEvent(new Event('input')); } else document.querySelector('.ex .x-opts .x-opt:not(.sel) button').click();
+        }
+      });
+      await q.waitForSelector('.ex .x-res');
+      await lookAt(q, `answer to ${id}`, '.ex');
+    }
+    await check('the same in the course: record, manual, questions, answers, practicals, paper', () => { assert.deepEqual(bad, []); assert.ok(texts > 12000, `${texts} characters looked at`); });
     return u.errors;
   },
 

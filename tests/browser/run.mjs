@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(root, 'tests/browser/out');
 fs.mkdirSync(OUT, { recursive: true });
-const html = fs.readFileSync(path.join(root, 'dist/signal-zero.html'));
+const html = fs.readFileSync(process.env.SZ_HTML || path.join(root, 'dist/signal-zero.html'));
 const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html); });
 await new Promise(res => server.listen(0, res));
 const url = `http://localhost:${server.address().port}/`;
@@ -44,6 +44,41 @@ try {
   await step('title screen renders', async () => {
     await p.waitForSelector('#title .logo');
     await p.screenshot({ path: path.join(OUT, '01-title.png') });
+  });
+  await step('title: the name, the sentence and the small print can be read with the whole city lit', async () => {
+    // ui.mjs measures every text that has a pane behind it; these stand on the picture, so the pixels decide
+    const texts = await p.evaluate(() => {
+      const a = window.__SZ__.app, lit = Object.fromEntries(Object.keys(a.world.city.states).map(k => [k, 'ok']));
+      a.titleCity = lit; a.world.city.setDistricts(lit); a.world.city.settle();
+      const out = [];
+      for (const s of ['.tt-top span', '.logo .a', '.logo .b', '.lede', '.title-foot']) for (const e of document.querySelectorAll(`#title ${s}`)) {
+        const r = document.createRange(), c = getComputedStyle(e);
+        r.selectNodeContents(e);
+        for (const b of r.getClientRects()) out.push({ text: e.textContent.trim().slice(0, 24), x: b.x, y: b.y, w: b.width, h: b.height, color: c.color.match(/[\d.]+/g).slice(0, 3).map(Number), need: parseFloat(c.fontSize) >= 24 ? 3 : 4.5 });
+      }
+      document.head.append(Object.assign(document.createElement('style'), { id: 'bare', textContent: '#title *{color:transparent!important} #title svg,#title i{visibility:hidden}' }));
+      return out;
+    });
+    await p.waitForTimeout(900);
+    const png = (await p.screenshot({ path: path.join(OUT, '01b-title-lit-no-text.png') })).toString('base64');
+    const low = await p.evaluate(async ([png, texts]) => {
+      const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const g = new OffscreenCanvas(im.width, im.height).getContext('2d');
+      g.drawImage(im, 0, 0);
+      const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, lum = (r, y, b) => 0.2126 * f(r) + 0.7152 * f(y) + 0.0722 * f(b);
+      const out = [];
+      for (const t of texts) {
+        const d = g.getImageData(Math.max(0, t.x), Math.max(0, t.y), Math.max(1, t.w), Math.max(1, t.h)).data, L = [];
+        for (let i = 0; i < d.length; i += 4) L.push(lum(d[i], d[i + 1], d[i + 2]));
+        L.sort((a, b) => a - b);
+        const got = (lum(...t.color) + 0.05) / (L[Math.floor(L.length * 0.9)] + 0.05); // light letters: the brightest tenth behind them
+        if (!(got >= t.need)) out.push(`"${t.text}" ${got.toFixed(2)} instead of ${t.need}`);
+      }
+      document.getElementById('bare').remove();
+      return { n: texts.length, out };
+    }, [png, texts]);
+    assert.ok(low.n >= 8, `${low.n} pieces of text`);
+    assert.deepEqual(low.out, []);
   });
   await step('campaign starts with a briefing', async () => {
     await p.evaluate(() => { window.__SZ__.app.progress.coachBasics = true; }); // a returning player: skip the controls lesson

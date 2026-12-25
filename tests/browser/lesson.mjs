@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(root, 'tests/browser/out');
 fs.mkdirSync(OUT, { recursive: true });
-const html = fs.readFileSync(path.join(root, 'dist/signal-zero.html'));
+const html = fs.readFileSync(process.env.SZ_HTML || path.join(root, 'dist/signal-zero.html'));
 const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(html); });
 await new Promise(res => server.listen(0, res));
 const url = `http://localhost:${server.address().port}/`;
