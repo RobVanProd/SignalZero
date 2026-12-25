@@ -64,14 +64,16 @@ export class Engine {
 
   // ------------------------------------------------------------ indexes & caches
   reindex() {
-    this.portIndex = new Map();
+    this.portIndex = new Map(); // device -> port -> link: asked for every hop of every packet
     for (const l of Object.values(this.s.links)) {
-      this.portIndex.set(`${l.a.dev}|${l.a.port}`, l);
-      this.portIndex.set(`${l.b.dev}|${l.b.port}`, l);
+      for (const end of [l.a, l.b]) {
+        if (!this.portIndex.has(end.dev)) this.portIndex.set(end.dev, new Map());
+        this.portIndex.get(end.dev).set(end.port, l);
+      }
     }
   }
 
-  linkAt(dev, port) { return this.portIndex.get(`${dev}|${port}`) || null; }
+  linkAt(dev, port) { return this.portIndex.get(dev)?.get(port) || null; }
 
   peerOf(dev, port) {
     const l = this.linkAt(dev, port);
@@ -510,7 +512,8 @@ export class Engine {
         detail = up ? `MOS ${mos.toFixed(1)} · loss ${loss.toFixed(1)}% · jitter ${(r.jitter || 0).toFixed(0)} ms` : 'no SIP response';
         hops = [...(r.fwd?.hops || []), ...(r.rep?.hops || [])];
       } else {
-        const r = this.probe({ from: from.id, dst: f.dst, proto: f.proto || 'icmp', dport: f.port });
+        // `expect: blocked` is the game asking whether a filter holds, not an application: it must not count on the ACL
+        const r = this.probe({ from: from.id, dst: f.dst, proto: f.proto || 'icmp', dport: f.port, sport: 52100 + n, record: f.expect === 'blocked' ? false : record });
         const reach = r.status === 'ok' && (f.proto === 'tcp' ? r.kind === 'syn-ack' : r.kind === 'reply' || r.kind === 'udp-reply');
         ok = f.expect === 'blocked' ? !reach : reach;
         detail = f.expect === 'blocked' ? (reach ? 'EXPOSED: reachable' : 'blocked') : reach ? `${r.rttMs.toFixed(1)} ms` : r.lostReason || r.reason || 'timeout';

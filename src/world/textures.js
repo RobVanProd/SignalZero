@@ -226,7 +226,7 @@ function maker(x, name, model, px, py) {
   x.fillText(model, px, py + 20);
 }
 
-export function switchFace(model = 'C9200-24P') {
+export function switchFace(model = 'C3560G-24PS') {
   const W = 1024;
   const H = 104;
   const { c, x, e, ex } = plate(W, H);

@@ -85,7 +85,7 @@ export function buildRacks(root, M, B, faces, signs, leds, hits) {
   for (const rd of RACK_DEVICES) {
     const f = deviceFront(rd);
     B.box(0.55, f.h - 0.002, 0.44, f.x - 0.29, f.y, f.z, M.device);
-    const face = rd.face === 'switch' ? switchFace('C9200-24P')
+    const face = rd.face === 'switch' ? switchFace()
       : rd.face === 'router' ? routerFace()
         : rd.face === 'server' ? serverFace({ model: rd.model, tag: rd.tag })
           : rd.face === 'patch' ? patchPanelFace(PATCH_PANEL.map(p => ({ id: p.id, short: p.id })))
@@ -298,7 +298,7 @@ export function buildSectorB(root, M, B, faces, signs, leds, hits, anchors) {
   const wr = PLACES['DIST-SW-B'].wallRack;
   B.box(0.62, 0.7, 0.45, wr.x, 1.45, wr.z + 0.02, M.rackSide);
   B.box(0.66, 0.74, 0.02, wr.x, 1.45, wr.z - 0.2, M.frame);
-  const face = switchFace('C9200-24P');
+  const face = switchFace();
   const [fw, fh, fy, fz] = [0.48, 0.0445, 1.45, wr.z + 0.25];
   faces.plane(face, fw, fh, placed(wr.x, fy, fz));
   signs.plane(plateArt('DIST-SW-B', 'sector switch'), 0.40, 0.056, placed(wr.x + 0.03, fy + 0.06, fz + 0.003));

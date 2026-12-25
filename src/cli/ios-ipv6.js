@@ -4,7 +4,7 @@
 // ipv6 access-list NAME (config-ipv6-acl: [sequence N] permit|deny ...) · show ipv6 interface [brief|IF] ·
 // show ipv6 route [static|connected|local|ADDR] · show ipv6 neighbors · show ipv6 access-list [NAME] ·
 // ping / traceroute to IPv6 addresses (a link-local destination prompts for the output interface, as IOS does).
-import { caretLines, tokenize } from './parser.js';
+import { caretLines, tokenize, sameAce } from './parser.js';
 import * as S6 from './ios-show6.js';
 import { parseIp6, parseCidr6, fmtIp6Ios, isLinkLocal6, prefix6, overlaps6, fmtCidr6Ios } from '../engine/ipv6.js';
 import { canonIf, longIf, parentIf } from '../engine/model.js';
@@ -165,7 +165,6 @@ export function parseAce6(toks) {
   return { ace: { action, proto, src: s.spec, sop, dst: d.spec, dop, icmpType, log, ...(established ? { established } : {}) } };
 }
 
-const sameAce = (a, b) => JSON.stringify({ ...a, seq: 0, matches: 0 }) === JSON.stringify({ ...b, seq: 0, matches: 0 });
 const nextSeq = acl => (acl.entries.length ? Math.max(...acl.entries.map(e => e.seq)) + 10 : 10);
 
 // ------------------------------------------------------------------ handlers

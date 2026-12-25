@@ -42,6 +42,7 @@ function describeFwd(app, fwd) {
   switch (fwd.outcome) {
     case 'delivered': return { ok: true, text: `Delivered to ${at} (${{ echo: 'ICMP echo answered', 'tcp-open': 'TCP port open', 'tcp-refused': 'TCP reset: nothing listening', 'udp-open': 'UDP service answered', 'udp-closed': 'UDP port closed', 'filtered-host': 'host firewall dropped it' }[fwd.service] || fwd.service})` };
     case 'ttl-exceeded': return { ok: true, text: `${typeof fwd.pkt?.dst === 'string' ? 'Hop limit' : 'TTL'} expired at ${at} (traceroute probe)` };
+    case 'host-unreachable': return { ok: false, text: `${at}: no route — ICMP host unreachable sent back`, why: fwd.reason };
     case 'net-unreachable': return { ok: false, text: `${at}: no route — ${typeof fwd.pkt?.dst === 'string' ? 'ICMPv6 destination unreachable (no route)' : 'ICMP net unreachable'} sent back`, why: fwd.reason };
     case 'addr-unreachable': return { ok: false, text: `${at}: neighbor discovery for the destination got no answer — ICMPv6 address unreachable sent back`, why: fwd.reason };
     case 'scope-unreachable': return { ok: false, text: `${at}: a link-local address cannot be routed to another link — ICMPv6 beyond scope`, why: fwd.reason };

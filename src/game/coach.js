@@ -80,26 +80,34 @@ export class Coach {
       this.app.progress.coachBasics = true;
       this.app.saveProgress();
     }
-    // later steps can also be reached directly (e.g. the player fixed it without the diagnostics)
+    // Later steps can also be reached directly (e.g. the player fixed it without the diagnostics), but never past a
+    // repair (`must`) that has not been made: steps[i] is known not to be done here.
     if (!newest) {
       const i = this.nextIndex();
-      for (let k = i + 1; i >= 0 && k < this.steps.length; k++) {
+      for (let k = i + 1; i >= 0 && !this.steps[i].must && k < this.steps.length; k++) {
         const s = this.steps[k];
         let ok = false;
         try { ok = s.done(c); } catch { ok = false; }
-        if (ok && !s.basic) { for (let j = i; j <= k; j++) this.done.add(this.steps[j].id); newest = s; break; }
+        if (ok && !s.basic) {
+          for (let j = i; j <= k; j++) this.done.add(this.steps[j].id);
+          newest = s;
+          this.app.telemetry.log('coach-step', { mission: this.mission.id, step: s.id, skipped: k - i });
+          break;
+        }
+        if (!ok && s.must) break;
       }
     }
-    if (newest) this.celebrate(newest);
+    if (newest) this.celebrate(newest, c);
     if (this.app.campaign) this.app.campaign.st.coach = { ...(this.app.campaign.st.coach || {}), [this.mission.id]: [...this.done] };
   }
 
-  celebrate(step) {
+  celebrate(step, c = this.ctx()) {
     const app = this.app;
-    this.last = step;
+    const learned = typeof step.learned === 'function' ? step.learned(c) : step.learned; // several repairs, one true sentence
+    this.last = { id: step.id, title: step.title, learned };
     const n = this.steps.indexOf(step) + 1;
     app.sound.ok();
-    if (step.learned) app.hud.say(step.learned, `COACH · STEP ${n} OF ${this.steps.length} DONE`, Math.max(9000, step.learned.length * 75));
+    if (learned) app.hud.say(learned, `COACH · STEP ${n} OF ${this.steps.length} DONE`, Math.max(9000, learned.length * 75));
     app.hud.coachPulse();
   }
 
@@ -129,7 +137,7 @@ export class Coach {
     const same = os === 'ios' ? iosIs(line, s.cmd.text) : line.trim().toLowerCase().startsWith(s.cmd.text.toLowerCase().split(' ')[0]);
     if (dev !== s.cmd.dev && same) return [{ t: 'note', text: `Right command, wrong device: this step runs on ${s.cmd.dev}. Close this console and follow the orange marker.` }];
     if (dev === s.cmd.dev && rejected && s.cmd.text === 'enable') {
-      return [{ t: 'note', text: 'The prompt ends in ">": user EXEC mode, where most show and test commands are not available. Type enable first; the prompt changes to "#".' }];
+      return [{ t: 'note', text: 'The prompt ends in ">": user EXEC mode. It shows a lot, but cable tests, the log, the configuration and every change need more rights. Type enable first; the prompt changes to "#".' }];
     }
     if (dev === s.cmd.dev && rejected) {
       const why = /Incomplete/.test(out) ? 'IOS needs more words to know what you mean.' : /Ambiguous/.test(out) ? 'That abbreviation matches more than one command.' : /Invalid input/.test(out) ? 'The ^ marks the first word IOS did not accept.' : 'That command is not available here.';

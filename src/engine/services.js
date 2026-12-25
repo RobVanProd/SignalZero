@@ -744,7 +744,7 @@ export function queryDns(eng, client, name, type, opts = {}) {
   if (!servers.length) return { ok: false, error: 'no-dns-servers', qname, answers: [], tried: [] };
   const tried = [];
   for (const srvIp of servers) {
-    const p = eng.probe({ from: client.id, dst: srvIp, proto: 'udp', dport: 53, sport: 50060, record: opts.record ?? true });
+    const p = eng.probe({ from: client.id, dst: srvIp, proto: 'udp', dport: 53, sport: 50000 + Math.floor(eng.rand() * 9999), record: opts.record ?? true });
     tried.push({ ip: srvIp, status: p.status, kind: p.kind, probe: p });
     if (p.status !== 'ok' || p.kind !== 'udp-reply') continue;
     const server = eng.s.devices[p.fwd.at];
@@ -785,7 +785,7 @@ export function resolveName(eng, client, name, opts = {}) {
     if (ans.rcode === 'NOSERVICE') continue;
     const aRec = ans.answers.filter(x => x.type === 'A').pop();
     if (ans.rcode === 'NOERROR' && aRec) {
-      if (opts.useCache && client.dnsCache) client.dnsCache[qname] = { addr: aRec.addr, expires: eng.s.t + aRec.ttl, ttl: aRec.ttl };
+      if (opts.useCache && client.dnsCache && opts.record !== false) client.dnsCache[qname] = { addr: aRec.addr, expires: eng.s.t + aRec.ttl, ttl: aRec.ttl };
       return { ok: true, addr: aRec.addr, rcode: 'NOERROR', serverIp: srvIp, server, answers: ans.answers, aa: ans.aa, qname, tried, probe: p };
     }
     return { ok: false, rcode: ans.rcode, error: ans.rcode.toLowerCase(), serverIp: srvIp, server, answers: ans.answers, aa: ans.aa, qname, tried, probe: p };
@@ -831,7 +831,7 @@ export function resolveName6(eng, client, name, opts = {}) {
     const recs = ans.answers.filter(x => x.type === 'AAAA' && x.addr6);
     if (ans.rcode === 'NOERROR' && recs.length) {
       const addrs = recs.map(x => x.addr6);
-      if (opts.useCache && client.dnsCache) client.dnsCache[aaaaKey(qname)] = { type: 'AAAA', addrs, expires: eng.s.t + recs[0].ttl, ttl: recs[0].ttl };
+      if (opts.useCache && client.dnsCache && opts.record !== false) client.dnsCache[aaaaKey(qname)] = { type: 'AAAA', addrs, expires: eng.s.t + recs[0].ttl, ttl: recs[0].ttl };
       return { ok: true, addrs, rcode: 'NOERROR', serverIp: srvIp, server, answers: ans.answers, aa: ans.aa, qname, tried, probe: p };
     }
     return { ok: false, rcode: ans.rcode, error: ans.rcode.toLowerCase(), serverIp: srvIp, server, answers: ans.answers, aa: ans.aa, qname, tried, probe: p };

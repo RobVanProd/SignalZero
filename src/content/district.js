@@ -159,7 +159,7 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
   const add = d => { D[d.id] = d; return d; };
 
   // ---------------------------------------------------------- EDGE-RTR
-  const rtr = add(device('EDGE-RTR', 'router', 'ios', { model: 'ISR4331', role: 'Gateway / inter-VLAN routing / NAT' }));
+  const rtr = add(device('EDGE-RTR', 'router', 'ios', { model: 'CISCO3925-CHASSIS', role: 'Gateway / inter-VLAN routing / NAT' }));
   addPort(rtr, 'Gi0/0', { ip: { addr: ip(p.wan.local), len: p.wan.len }, nat: 'outside', description: 'WAN to ISP (circuit DC-44817)' });
   addPort(rtr, 'Gi0/1', { description: 'TRUNK to ACCESS-SW Gi0/1' });
   addPort(rtr, 'Gi0/2', { adminUp: false, proxyArp: true }); // unconfigured spare: IOS defaults (proxy ARP on)
@@ -200,7 +200,7 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
   addIpv6Internet(p, D); // ---- ipv6 (Act II)
 
   // ---------------------------------------------------------- ACCESS-SW
-  const sw = add(device('ACCESS-SW', 'switch', 'ios', { model: 'C9200-24P', role: 'Access switch, NOC floor' }));
+  const sw = add(device('ACCESS-SW', 'switch', 'ios', { model: 'WS-C3560G-24PS', role: 'Access switch, NOC floor' }));
   for (let i = 1; i <= 24; i++) addPort(sw, `Gi0/${i}`, { portfast: true });
   addPort(sw, 'Con0', { kind: 'console' });
   sw.vlans = { 1: 'default', [v.clinic]: 'CLINIC', [v.staff]: 'STAFF', [v.guest]: 'GUEST', [v.cams]: 'CAMERAS', [v.doors]: 'DOORS' };
@@ -267,7 +267,7 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
   const kiosk = win('GUEST-KIOSK', 'wlan0', { role: 'Lobby guest kiosk (Wi-Fi)' });
 
   // ---------------------------------------------------------- Sector B (Act I)
-  const swb = add(device('DIST-SW-B', 'switch', 'ios', { model: 'C9200-24P', role: 'Sector B distribution switch', zone: 'sectorb' }));
+  const swb = add(device('DIST-SW-B', 'switch', 'ios', { model: 'WS-C3560G-24PS', role: 'Sector B distribution switch', zone: 'sectorb' }));
   for (let i = 1; i <= 24; i++) addPort(swb, `Gi0/${i}`, { portfast: true });
   addPort(swb, 'Con0', { kind: 'console' });
   swb.vlans = { ...sw.vlans };
@@ -323,7 +323,7 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
     const carrier = add(device('CARRIER', 'bridge', 'none', { index: 60, managed: false, model: 'Metro-Ethernet EVC (provider network)', role: 'Carrier private WAN (EVC MEF-42-0043)', zone: 'offsite' }));
     addPort(carrier, 'uni-a');
     addPort(carrier, 'uni-b');
-    const br = add(device('BRANCH-RTR', 'router', 'ios', { index: 61, model: 'ISR4321', role: 'Branch clinic router (site 43)', zone: 'branch' }));
+    const br = add(device('BRANCH-RTR', 'router', 'ios', { index: 61, model: 'CISCO2911/K9', role: 'Branch clinic router (site 43)', zone: 'branch' }));
     addPort(br, 'Gi0/0', { ip: { addr: ip(bp.branchWan), len: 30 }, description: 'PRIVATE WAN to EDGE-RTR (EVC MEF-42-0043)' });
     addPort(br, 'Gi0/1', { ip: { addr: ip(bp.inet), len: 30 }, nat: 'outside', description: 'INTERNET (ISP circuit DC-51207)' });
     addPort(br, 'Gi0/2', { ip: { addr: ip(bnet(p, 1)), len: 24 }, nat: 'inside', description: 'BRANCH LAN' });

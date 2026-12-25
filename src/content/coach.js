@@ -3,12 +3,14 @@
 // Steps are guidance, not gates: the incident is still won by the behavioural checks in missions.js.
 //
 // step = { id, title, how, where?, cmd?: { dev, text }, done(ctx) -> bool, learned, basic? }
+//   learned  what the result means: text, or (ctx) -> text when more than one repair is accepted
+//   must   a repair: the coach never moves past it until it is made (diagnostic steps may be skipped)
 //   where  station id the HUD marker points at
 //   cmd    the exact command to type (shown as a fill-in chip in that device's console)
 //   basic  controls lesson, auto-skipped once the player has finished it in any campaign
 import { parseDhcpd } from '../engine/parsers/dhcpd.js';
 import { parseZone } from '../engine/parsers/zone.js';
-import { parseIp } from '../engine/ipv4.js';
+import { parseIp, fmtIp } from '../engine/ipv4.js';
 import { net } from './district.js';
 import { parseIp6 } from '../engine/ipv6.js'; // ---- ipv6
 import { ospfIfaces } from '../engine/ospf.js'; // ---- ospf (Act II)
@@ -44,7 +46,7 @@ const B = {
     id: 'walk', basic: true, title: 'Walk',
     how: { desktop: 'Hold W to walk forward; A, S and D strafe and back up.', touch: 'Push the stick in the bottom-left corner to walk.' },
     done: c => c.app.walkTravel > 1.5,
-    learned: 'You can walk anywhere in the operations centre. The racks are along the left wall, the dispatch desk is in front of the window, the lobby is behind you.',
+    learned: 'You can walk anywhere in the operations centre. The racks stand along the left-hand wall, the dispatch desk in front of the window. The lobby is the corner room on the right-hand side, level with where you started.',
   },
   map: {
     id: 'map', basic: true, title: 'Open the network map',
@@ -67,7 +69,7 @@ export const COACH = {
       id: 'enable', title: 'Enter privileged mode', where: 'ACCESS-SW', cmd: { dev: 'ACCESS-SW', text: 'enable' },
       how: 'Type enable and press Enter.',
       done: c => c.ran('ACCESS-SW', l => iosIs(l, 'enable')),
-      learned: 'The prompt changed from ">" to "#": privileged EXEC mode. Most show and test commands need it.',
+      learned: 'The prompt changed from ">" to "#": privileged EXEC mode. Many show commands also work without it, but cable tests, the log, the configuration and every change need it.',
     },
     {
       id: 'status', title: 'Check which ports have a link', where: 'ACCESS-SW', cmd: { dev: 'ACCESS-SW', text: 'show interfaces status' },
@@ -94,7 +96,7 @@ export const COACH = {
       learned: 'Each port on the front of the panel is permanently wired, behind the panel, to the device on its label. You fix this by plugging a patch cord into the front.',
     },
     {
-      id: 'patch', title: 'Plug in the patch cord', where: 'PATCH',
+      id: 'patch', must: true, title: 'Plug in the patch cord', where: 'PATCH',
       how: 'Click P01 "EDGE-RTR Gi0/1 · LAN", then click P04 "ACCESS-SW Gi0/1 · uplink". If you pick the wrong port, click a cord\'s port to unplug it. P03 and P06 are console ports: same plug, but no Ethernet.',
       done: c => c.goal(0),
       learned: 'Link light ON: the router and switch negotiated 1000 Mb/s full duplex. A link light proves the cable, not the network above it, so check it from a device.',
@@ -139,7 +141,7 @@ export const COACH = {
       learned: 'Read from the top: the first error counts. "dhcpd.conf line 14: semicolon expected." Line 14 is only a "}". A parser reports where it noticed the problem, so the ";" is missing at the end of line 13. The errors after it are usually fallout: without that ";" the parser lost its place.',
     },
     {
-      id: 'edit', title: 'Fix the config file', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'nano /etc/dhcp/dhcpd.conf' },
+      id: 'edit', must: true, title: 'Fix the config file', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'nano /etc/dhcp/dhcpd.conf' },
       how: 'Type nano /etc/dhcp/dhcpd.conf. Add the missing ";" at the end of line 13, then save with Ctrl+O and Enter, and exit with Ctrl+X (or use the buttons at the bottom of the editor).',
       done: c => { const t = c.file('CORE-SRV', '/etc/dhcp/dhcpd.conf'); return t !== null && parseDhcpd(t).ok; },
       learned: 'Saved. A changed config file does nothing until the service reads it again.',
@@ -151,8 +153,8 @@ export const COACH = {
       learned: 'No errors. Always test a config before (re)starting a service; otherwise it just fails again, and now you have two problems.',
     },
     {
-      id: 'start', title: 'Start the DHCP service', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'systemctl start isc-dhcp-server' },
-      how: 'Type systemctl start isc-dhcp-server, then systemctl status isc-dhcp-server if you want to see it running.',
+      id: 'start', must: true, title: 'Start the DHCP service', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'systemctl start isc-dhcp-server' },
+      how: 'Type systemctl start isc-dhcp-server. It prints nothing, whether the service stays up or not, so look: systemctl status isc-dhcp-server.',
       done: c => c.ev(e => e.type === 'systemctl' && e.host === 'CORE-SRV' && /dhcp/.test(e.unit || '') && e.active),
       learned: 'Running. The server answers requests now, but the PC gave up earlier and will only retry every few minutes. Ask it now.',
     },
@@ -183,10 +185,11 @@ export const COACH = {
       learned: '10.42.10.99 is CLINIC-OLD, decommissioned but still powered on. CLINIC-APP lives at 10.42.10.20. The DNS record is stale: it still points at the old server.',
     },
     {
-      id: 'edit', title: 'Fix the DNS record', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'nano /etc/bind/db.ops.example' },
+      id: 'edit', must: true, title: 'Fix the DNS record', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'nano /etc/bind/db.ops.example' },
       how: 'On CORE-SRV type nano /etc/bind/db.ops.example. Change the "clinic" A record to 10.42.10.20 and add 1 to the serial number. Save (Ctrl+O, Enter) and exit (Ctrl+X).',
       done: c => {
         const t = c.file('CORE-SRV', '/etc/bind/db.ops.example');
+        if (c.goal(0)) return true; // repaired another way, for example with a CNAME
         if (t === null) return false;
         const z = parseZone(t, 'ops.example');
         return z.ok && z.records.some(r => r.type === 'A' && r.name === 'clinic.ops.example' && r.addr === parseIp(net(c.eng.s.params, 'clinic', 20)));
@@ -200,16 +203,19 @@ export const COACH = {
       learned: '"OK" and the new serial. Like dhcpd -t, test before you load.',
     },
     {
-      id: 'reload', title: 'Load the corrected zone', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'rndc reload' },
+      id: 'reload', must: true, title: 'Load the corrected zone', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'rndc reload' },
       how: 'Type rndc reload.',
-      done: c => c.ev(e => e.type === 'rndc' && e.host === 'CORE-SRV' && e.ok) && c.goal(0),
+      done: c => c.goal(0),
       learned: 'BIND now answers 10.42.10.20. But the dispatch PC cached the old answer and will keep using it until the record\'s TTL (300 s) runs out.',
     },
     {
       id: 'flush', title: 'Clear the PC\'s DNS cache', where: 'DISPATCH-01', cmd: { dev: 'DISPATCH-01', text: 'ipconfig /flushdns' },
       how: 'At DISPATCH-01 type ipconfig /flushdns (ipconfig /displaydns shows what it had cached).',
-      done: c => c.ev(e => e.type === 'flushdns' && e.host === 'DISPATCH-01'),
-      learned: 'Cache cleared. Browsers, ping and curl use that cache; nslookup does not, which is why nslookup can look fixed while the app is still broken.',
+      done: c => {
+        const e = c.eng.s.devices['DISPATCH-01'].dnsCache?.['clinic.ops.example'];
+        return !e || e.expires <= c.eng.s.t || e.addr === parseIp(net(c.eng.s.params, 'clinic', 20));
+      },
+      learned: 'The old answer is out of the cache. Browsers, ping and curl use that cache; nslookup does not, which is why nslookup can look fixed while the app is still broken.',
     },
     {
       id: 'verify', title: 'Test the actual app', where: 'DISPATCH-01', cmd: { dev: 'DISPATCH-01', text: 'curl https://clinic.ops.example/health' },
@@ -244,10 +250,13 @@ export const COACH = {
       learned: 'The config says "ip route 0.0.0.0 0.0.0.0 198.51.100.5", but Gi0/0 is 198.51.100.2 on a /30, which holds only .1 and .2. The next hop .5 is not on any connected network, so IOS keeps the line but cannot install it. The provider\'s end is .1.',
     },
     {
-      id: 'fix', title: 'Replace the default route', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'configure terminal' },
+      id: 'fix', must: true, title: 'Replace the default route', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'configure terminal' },
       how: 'Type, one per line: configure terminal · no ip route 0.0.0.0 0.0.0.0 198.51.100.5 · ip route 0.0.0.0 0.0.0.0 198.51.100.1 · end',
-      done: c => c.goal(0),
-      learned: 'Installed. "show ip route" now shows "S* 0.0.0.0/0 [1/0] via 198.51.100.1" and a gateway of last resort.',
+      done: c => c.goal(0) && c.goal(1),
+      learned: c => {
+        const r = c.eng.routes('EDGE-RTR').table.find(x => x.len === 0);
+        return r?.nh ? `Installed. "show ip route" now shows "S* 0.0.0.0/0 [${r.ad}/0] via ${fmtIp(r.nh)}" and a gateway of last resort.` : 'Installed. "show ip route" now shows an "S*" line for 0.0.0.0/0. It names only the exit interface, so the router sends an ARP request for every internet address and depends on the provider answering for them (proxy ARP). Naming the next hop 198.51.100.1 avoids that.';
+      },
     },
     {
       id: 'verify', title: 'Test the backup service', where: 'DISPATCH-01', cmd: { dev: 'DISPATCH-01', text: 'curl https://backup.example.net/health' },
@@ -286,28 +295,28 @@ COACH.M11 = [
     learned: '"unassigned" under every interface: IPv6 is not enabled anywhere on EDGE-RTR. A router with no IPv6 sends no Router Advertisements, which is why the clinic hosts are link-local only.',
   },
   {
-    id: 'routing', title: 'Turn on IPv6 routing', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 unicast-routing' },
+    id: 'routing', must: true, title: 'Turn on IPv6 routing', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 unicast-routing' },
     how: 'Type configure terminal (after enable, if the prompt still ends in ">"), then ipv6 unicast-routing.',
     done: c => !!r6(c).ipv6Routing,
     learned: 'EDGE-RTR now forwards IPv6 and will send RAs on every LAN interface that has IPv6. Without this command an IOS router is an IPv6 host: it can hold addresses and answer pings, but it advertises and forwards nothing.',
   },
   {
-    id: 'wan', title: 'Address the WAN link', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 address 2001:db8:ffff:1::2/64' },
+    id: 'wan', must: true, title: 'Address the WAN link', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 address 2001:db8:ffff:1::2/64' },
     how: 'Type interface g0/0, then ipv6 address 2001:db8:ffff:1::2/64 (the address on the ISP\'s sheet).',
     done: c => has6(c, 'Gi0/0', '2001:db8:ffff:1::2'),
-    learned: 'This is the address the ISP routes the clinic\'s whole 2001:db8:42::/48 to. There is no NAT for IPv6 here: every clinic address is globally unique and is routed end to end.',
+    learned: 'This is the address the ISP routes the clinic\'s whole 2001:db8:42::/48 to. There is no NAT for IPv6 here: every clinic address is globally unique and is routed end to end. That also means nothing hides the clinic\'s hosts from the internet any more; that is a firewall\'s job.',
   },
   {
-    id: 'lan', title: 'Give the clinic VLAN a /64', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 address 2001:db8:42:10::1/64' },
+    id: 'lan', must: true, title: 'Give the clinic VLAN a /64', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 address 2001:db8:42:10::1/64' },
     how: 'Type interface g0/1.10 (the clinic VLAN subinterface), then ipv6 address 2001:db8:42:10::1/64.',
     done: c => c.goal(1),
     learned: 'At once EDGE-RTR sent a Router Advertisement on VLAN 10 carrying 2001:db8:42:10::/64. Every host there built its own address from it (SLAAC): the prefix plus a 64-bit interface ID, which is why the prefix must be a /64. Their default router is EDGE-RTR\'s link-local address.',
   },
   {
-    id: 'default', title: 'Add the IPv6 default route', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 route ::/0 2001:db8:ffff:1::1' },
+    id: 'default', must: true, title: 'Add the IPv6 default route', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 route ::/0 2001:db8:ffff:1::1' },
     how: 'Type exit, then ipv6 route ::/0 2001:db8:ffff:1::1, then end. (A link-local next hop needs the exit interface too: ipv6 route ::/0 g0/0 fe80::1.)',
-    done: c => c.goal(0),
-    learned: '"show ipv6 route" now has "S ::/0 [1/0] via 2001:DB8:FFFF:1::1". ::/0 is the IPv6 default route, the same idea as 0.0.0.0/0.',
+    done: c => c.goal(0) && c.goal(3),
+    learned: '"show ipv6 route" now has an "S ::/0 [1/0]" line with the ISP\'s router as the next hop. ::/0 is the IPv6 default route, the same idea as 0.0.0.0/0.',
   },
   {
     id: 'slaac', title: 'Look at the PC again', where: 'DISPATCH-01', cmd: { dev: 'DISPATCH-01', text: 'ipconfig' },
@@ -332,6 +341,12 @@ function timersMatch(eng) {
   const b = wanIf(eng, 'BRANCH-RTR', 'Gi0/0');
   return !!a && !!b && a.hello === b.hello && a.dead === b.dead && a.area === b.area;
 }
+/** How many hellos in a row must be lost before the neighbour counts as dead ("four" with every usual setting). */
+function deadCount(eng) {
+  const i = wanIf(eng, 'EDGE-RTR', 'Gi0/3');
+  const n = Math.floor(i.dead / i.hello);
+  return ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] ?? String(n);
+}
 const ranRoute = (c, dev) => c.ran(dev, l => /^\s*(do\s+)?sh\w*\s+ip\s+ro\w*\s+\d/i.test(l));
 
 COACH.M12 = [
@@ -339,7 +354,7 @@ COACH.M12 = [
     id: 'nbr', title: 'Look for an OSPF neighbour', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip ospf neighbor' },
     how: 'Open the EDGE-RTR console in RACK A. Type enable, then show ip ospf neighbor.',
     done: c => c.ran('EDGE-RTR', l => iosIs(l, 'show ip ospf neighbor')),
-    learned: 'Only a header, no rows: EDGE-RTR has no OSPF neighbour, although Gi0/3 to the carrier is up. OSPF routers learn routes only from neighbours, and two routers become neighbours only when their hello packets agree on area, subnet and mask, and on the hello and dead timers.',
+    learned: 'Nothing at all is printed: EDGE-RTR has no OSPF neighbour, although Gi0/3 to the carrier is up. OSPF routers learn routes only from neighbours, and two routers become neighbours only when their hello packets agree on area, subnet and mask, and on the hello and dead timers.',
   },
   {
     id: 'if-edge', title: 'Read the clinic end\'s OSPF settings', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip ospf interface g0/3' },
@@ -360,16 +375,16 @@ COACH.M12 = [
     learned: '"Hello 5, Dead 20": the contractor\'s "faster failover" tweak, made on this end only. Setting the hello interval also set the dead interval to four times the hello. Each router discards hellos whose timers differ from its own, so neither one ever lists the other as a neighbour.',
   },
   {
-    id: 'fix-timers', title: 'Make the timers match', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'configure terminal' },
+    id: 'fix-timers', must: true, title: 'Make the timers match', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'configure terminal' },
     how: 'On BRANCH-RTR type, one per line: configure terminal · interface g0/0 · no ip ospf hello-interval · end. (Setting the same timers on EDGE-RTR Gi0/3 would also work: what matters is that both ends agree.)',
     done: c => timersMatch(c.eng),
-    learned: 'Both ends now send hello every 10 s and declare a neighbour dead after 40 s. The next hellos are accepted, and the neighbour moves through INIT, 2WAY, EXSTART, EXCHANGE and LOADING to FULL within a few seconds.',
+    learned: c => `Both ends now send a hello every ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').hello} s and declare a neighbour dead after ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').dead} s. The next hellos are accepted, and the neighbour moves through INIT, 2WAY, EXSTART, EXCHANGE and LOADING to FULL within a few seconds.`,
   },
   {
     id: 'full', title: 'Watch the adjacency come up', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip ospf neighbor' },
     how: 'Wait a few seconds, then type show ip ospf neighbor on BRANCH-RTR. Repeat until the State column reads FULL.',
     done: c => c.goal(0),
-    learned: '"FULL/BDR": both routers now hold the same link-state database. On Ethernet one router is elected DR (highest priority, then highest router ID: here the branch, 10.43.255.1) and the other BDR. The Dead Time column counts down from 40 and resets with every hello. If four hellos in a row are lost, the neighbour is declared dead: that is how long a silent failure (a cut beyond the carrier\'s box, where the port stays up) takes to detect with default timers.',
+    learned: c => `FULL: both routers now hold the same link-state database. On Ethernet the state also names the neighbour's role: one router is elected DR and the other BDR (highest priority, then highest router ID; whoever has the job keeps it). The Dead Time column counts down from ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').dead} and resets with every hello. If ${deadCount(c.eng)} hellos in a row are lost it reaches zero and the neighbour is declared dead: that is how long a silent failure (a cut beyond the carrier's box, where the port stays up) takes to detect.`,
   },
   {
     id: 'route', title: 'Ask the clinic router how it reaches the branch', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip route 10.43.10.50' },
@@ -378,7 +393,7 @@ COACH.M12 = [
     learned: 'Known via "static", distance 1, via 10.42.10.254: a test router from last week\'s acceptance test, long gone. OSPF has learned 10.43.10.0/24 (show ip ospf database lists it), but for the same prefix the route with the lower administrative distance wins: connected 0, static 1, OSPF 110. Replies to the branch are sent to a router that no longer exists.',
   },
   {
-    id: 'fix-static', title: 'Remove the stale static route', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'configure terminal' },
+    id: 'fix-static', must: true, title: 'Remove the stale static route', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'configure terminal' },
     how: 'On EDGE-RTR type, one per line: configure terminal · no ip route 10.43.10.0 255.255.255.0 10.42.10.254 · end',
     done: c => c.goal(1),
     learned: 'With the static gone, the OSPF route is installed: the routing table takes the best remaining source for the prefix.',

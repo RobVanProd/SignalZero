@@ -20,6 +20,14 @@ export function hostAddr(eng, d) {
 
 /** All L3 interfaces of a device: [{ name, port, tag, addr, len, up, cfg }] */
 export function l3Ifaces(eng, d) {
+  if (d.kind !== 'router') return readIfaces(eng, d);
+  // asked for at every hop; a router's interfaces change only by configuration or a link, and both empty eng.cache
+  const c = (eng.cache.l3 ||= new Map());
+  if (!c.has(d.id)) c.set(d.id, readIfaces(eng, d));
+  return c.get(d.id);
+}
+
+function readIfaces(eng, d) {
   const out = [];
   if (d.kind === 'router') {
     for (const p of Object.values(d.ports)) {

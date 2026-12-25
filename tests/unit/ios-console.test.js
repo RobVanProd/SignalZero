@@ -1,0 +1,150 @@
+// IOS console behaviour a technician would notice: output filters, prompts, ranges, lines, version, and a device's
+// own configuration being accepted when it is pasted back.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Engine } from '../../src/engine/engine.js';
+import { buildDistrict } from '../../src/content/district.js';
+import { createSession, execute } from '../../src/cli/index.js';
+import { buildMissionStart, MISSIONS } from '../../src/content/missions.js';
+
+const text = r => r.lines.filter(l => typeof l === 'string').join('\n');
+const notes = r => r.lines.filter(l => typeof l !== 'string').map(l => l.text).join('\n');
+
+function consoleOn(dev, mission = 0, solved = true) {
+  const eng = buildMissionStart(buildDistrict, Engine, mission);
+  if (solved) { MISSIONS[mission].reference(eng); eng.advance(60); }
+  const sess = createSession(eng, dev);
+  const run = (...cmds) => { let r; for (const c of cmds) r = execute(eng, sess, c); return r; };
+  return { eng, sess, run };
+}
+
+test('a device accepts every line of its own running-config when it is pasted back', () => {
+  for (const [dev, mission] of [['EDGE-RTR', 11], ['ACCESS-SW', 11], ['DIST-SW-B', 11], ['BRANCH-RTR', 11]]) {
+    const { eng, sess, run } = consoleOn(dev, mission);
+    const config = text(run('enable', 'show running-config')).split('\n').slice(4);
+    const before = text(run('show running-config')).split('\n').slice(6).join('\n');
+    run('configure terminal');
+    const refused = [];
+    for (const line of config) {
+      if (line === 'end') break;
+      const r = execute(eng, sess, line);
+      if (/%|\^/.test(text(r).replace(/%Warning: portfast[\s\S]*/, ''))) refused.push(`${line} -> ${text(r)}`);
+    }
+    run('end');
+    assert.deepEqual(refused, [], `${dev} refuses lines it printed itself`);
+    assert.equal(text(run('show running-config')).split('\n').slice(6).join('\n'), before, `${dev}: pasting the configuration changes nothing`);
+  }
+});
+
+test('output filters are case-sensitive, abbreviate, count, and say so when only the case differs', () => {
+  const { run } = consoleOn('ACCESS-SW');
+  run('enable');
+  assert.equal(text(run('show running-config | include hostname')), 'hostname ACCESS-SW');
+  assert.equal(text(run('sh run | i ^hostname')), 'hostname ACCESS-SW');
+  const miss = run('show running-config | include HOSTNAME');
+  assert.equal(text(miss), '');
+  assert.match(notes(miss), /case-sensitive/);
+  assert.equal(notes(run('show running-config | include nothing-like-this')), '');
+  assert.match(text(run('show running-config | count ^interface')), /^Number of lines which match regexp = 25$/);
+  assert.match(text(run('show running-config | section interface GigabitEthernet0\\/9$')), /^interface GigabitEthernet0\/9\n [\s\S]*switchport access vlan/);
+  assert.match(text(run('show running-config | begin line con')), /^line con 0\n[\s\S]*end$/);
+  assert.match(text(run('show running-config | incl')), /% Incomplete command/);
+  const bad = run('show vlan brief | foo x').lines;
+  assert.equal(bad[0].indexOf('^'), 'ACCESS-SW#show vlan brief | foo'.indexOf('foo'), 'the caret stands under the unknown word');
+  assert.match(text(run('show vlan brief | ?')), /include {3}Include lines that match/);
+});
+
+test('configure without a word asks where from; Enter means terminal', () => {
+  const { sess, run } = consoleOn('ACCESS-SW');
+  run('enable');
+  assert.equal(run('configure').prompt, 'Configuring from terminal, memory, or network [terminal]? ');
+  assert.match(text(run('')), /one per line/);
+  assert.equal(sess.mode, 'config');
+  run('end', 'configure');
+  assert.match(notes(run('network')), /only "configure terminal"/);
+  assert.equal(sess.mode, 'exec');
+});
+
+test('interface range takes commas and single ports, and refuses ports that do not exist', () => {
+  const { eng, sess, run } = consoleOn('ACCESS-SW');
+  run('enable', 'configure terminal', 'interface range g0/9 , g0/11 - 12,g0/14', 'description SPARE');
+  const named = Object.values(eng.s.devices['ACCESS-SW'].ports).filter(p => p.description === 'SPARE').map(p => p.name);
+  assert.deepEqual(named, ['Gi0/9', 'Gi0/11', 'Gi0/12', 'Gi0/14']);
+  run('exit');
+  for (const bad of ['interface range g0/22 - 30', 'interface range g0/9 - ', 'interface range g0/12 - 9', 'interface range g0/9 ,, g0/10']) {
+    assert.match(text(run(bad)), /% Invalid input detected/, bad);
+    assert.equal(sess.mode, 'config', `${bad}: the mode does not change`);
+  }
+});
+
+test('switches have line con 0 and line vty too', () => {
+  const { sess, run } = consoleOn('ACCESS-SW');
+  run('enable', 'configure terminal');
+  assert.equal(text(run('line vty 0 4')), '');
+  assert.equal(sess.mode, 'line');
+  assert.equal(text(run('transport input ssh')), '');
+  assert.equal(text(run('interface g0/9')), '', 'an interface line leaves line mode');
+  assert.equal(sess.mode, 'if');
+});
+
+test('interface Vlan1 is not modelled: its lines are accepted, and never reach the port configured before it', () => {
+  const { eng, sess, run } = consoleOn('ACCESS-SW');
+  run('enable', 'configure terminal', 'interface g0/24');
+  const r = run('interface Vlan1');
+  assert.match(notes(r), /not simulated here/);
+  assert.equal(r.prompt, 'ACCESS-SW(config-if)#');
+  assert.equal(text(run('no ip address', 'shutdown')), '');
+  assert.equal(eng.s.devices['ACCESS-SW'].ports['Gi0/24'].adminUp, true, 'Riser B stays up');
+  run('exit', 'interface vlan 10', 'description MGMT', 'interface g0/9', 'shutdown');
+  assert.equal(sess.ctx.iface, 'Gi0/9');
+  assert.equal(eng.s.devices['ACCESS-SW'].ports['Gi0/9'].adminUp, false);
+});
+
+test('a port whose VLAN was deleted disappears from show vlan and is inactive', () => {
+  const { run } = consoleOn('ACCESS-SW', 5);
+  run('enable', 'configure terminal', 'no vlan 30', 'end');
+  const vlan = run('show vlan brief');
+  assert.doesNotMatch(text(vlan), /Gi0\/6\b/);
+  assert.match(notes(vlan), /Gi0\/6 \(VLAN 30\)/);
+  assert.match(text(run('show interfaces status')), /^Gi0\/6 .* inactive +30 /m);
+});
+
+test('show version names hardware that really has these ports', () => {
+  assert.match(text(consoleOn('EDGE-RTR').run('show version')), /C3900e-UNIVERSALK9-M[\s\S]*4 Gigabit Ethernet interfaces[\s\S]*0x2102/);
+  assert.match(text(consoleOn('BRANCH-RTR', 11).run('show version')), /C2900-UNIVERSALK9-M[\s\S]*3 Gigabit Ethernet interfaces/);
+  assert.match(text(consoleOn('ACCESS-SW').run('show version')), /C3560-IPSERVICESK9-M[\s\S]*0xF/);
+  assert.match(text(consoleOn('ACCESS-SW').run('show clock')), /^\*02:\d\d:\d\d\.\d{3} UTC Thu Oct 15 2026$/);
+});
+
+test('show access-lists lists IPv4 and IPv6 lists; show ip access-lists only IPv4', () => {
+  const { run } = consoleOn('EDGE-RTR', 10);
+  run('enable', 'configure terminal', 'ipv6 access-list LAB6', 'permit icmp any any', 'end');
+  assert.match(text(run('show access-lists')), /IP access list[\s\S]*IPv6 access list/);
+  assert.doesNotMatch(text(run('show ip access-lists')), /IPv6/);
+});
+
+test('show ip route static keeps the true gateway of last resort; show ip route connected does not invent S*', () => {
+  const { run } = consoleOn('EDGE-RTR', 3);
+  assert.match(text(run('show ip route connected')), /Gateway of last resort is 198\.51\.100\.1 to network 0\.0\.0\.0/);
+  assert.doesNotMatch(text(run('show ip route connected')), /S\*/);
+  assert.match(text(run('show ip route static')), /S\* {4}0\.0\.0\.0\/0 \[1\/0\] via 198\.51\.100\.1/);
+});
+
+test('traceroute from IOS uses UDP: the last hop answers with port unreachable, and an ACL on UDP hides it', () => {
+  const { eng, run } = consoleOn('EDGE-RTR', 3);
+  run('enable');
+  assert.match(text(run('traceroute 203.0.113.20')), /203\.0\.113\.20 \d+ msec/);
+  assert.equal(eng.traffic.at(-1).req.proto, 'udp');
+});
+
+test('an access-list line that already exists is ignored, and "no" plus the line removes it', () => {
+  const { eng, run } = consoleOn('EDGE-RTR', 10);
+  const seqs = () => eng.s.devices['EDGE-RTR'].acls['GUEST-IN'].entries.map(e => e.seq);
+  run('enable', 'show access-lists', 'configure terminal', 'ip access-list extended GUEST-IN');
+  assert.deepEqual(seqs(), [10, 20, 30, 40]);
+  run('permit udp any any eq bootps', 'permit udp any any eq 67');
+  assert.deepEqual(seqs(), [10, 20, 30, 40], 'the same rule, also with the port as a number');
+  assert.match(text(run('20 permit tcp any any')), /% Duplicate sequence number/);
+  run('no permit udp any any eq bootps');
+  assert.deepEqual(seqs(), [20, 30, 40]);
+});

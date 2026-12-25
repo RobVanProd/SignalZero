@@ -3,14 +3,17 @@
 //   healthy network passes all checks  ->  injected faults break at least one user-facing flow
 //   ->  the reference repair (applied to a copy) restores every check.
 import { Engine } from '../engine/engine.js';
-import { parseIp as ip, fmtIp } from '../engine/ipv4.js';
+import { parseIp as ip, fmtIp, isLoopback } from '../engine/ipv4.js';
+import { hostAddr } from '../engine/routing.js';
 import { buildDistrict, net, dhcpdConf, zoneFile, DEFAULT_PARAMS, bnet, BRANCH } from './district.js';
 import { MISSIONS, enableFlows, cli, httpOk, reaches } from './missions.js';
 import { dhcpClient, applyDhcpResult, dhcpdStop } from '../engine/services.js';
 import { saveFile } from '../cli/index.js';
+import { saveAllConfigs } from '../cli/ios-show.js';
 import { renderNetplan } from '../engine/parsers/netplan.js';
 // ---- ipv6
-import { v6Reboot } from '../engine/net6.js';
+import { v6Reboot, hostAddr6 } from '../engine/net6.js';
+import { isLoopback6 } from '../engine/ipv6.js';
 import { WAN6 } from './district.js';
 
 export function rngFrom(seed) {
@@ -83,7 +86,8 @@ const vl = (eng, r) => eng.s.params.vlans[r];
 
 /**
  * Fault library. inject() changes the healthy network the way a real incident or bad change would;
- * fix() is the reference repair (what an engineer would type), used to prove solvability.
+ * fix() is the reference repair (what an engineer would type), used to prove solvability. The first objective chooses
+ * the text of a hint (HINTS below); a fault that needs another one has its own `hint`.
  */
 export const FAULTS = [
   {
@@ -133,11 +137,13 @@ export const FAULTS = [
   },
   {
     id: 'dns-stale', title: 'DNS record points at the wrong host', objectives: ['3.4', '5.3', '5.5'],
+    hint: 'The address of the affected client is fine. Check what the name of the application resolves to (nslookup), and compare that with the documentation (IPAM sheet).',
     inject(eng) { saveFile(eng, 'CORE-SRV', '/etc/bind/db.ops.example', zoneFile(P(eng), net(P(eng), 'clinic', 99), 2026101509)); cli(eng)('CORE-SRV', 'rndc reload'); for (const h of ['DISPATCH-01', 'NURSE-STATION', 'STAFF-LAPTOP']) eng.s.devices[h].dnsCache = {}; return { change: 'CORE-SRV: zone restored from an old backup' }; },
     fix(eng) { saveFile(eng, 'CORE-SRV', '/etc/bind/db.ops.example', zoneFile(P(eng), net(P(eng), 'clinic', 20), 2026101510)); cli(eng)('CORE-SRV', 'rndc reload'); for (const h of ['DISPATCH-01', 'NURSE-STATION', 'STAFF-LAPTOP']) cli(eng)(h, 'ipconfig /flushdns'); },
   },
   {
     id: 'named-stopped', title: 'DNS service down', objectives: ['3.4', '5.3'],
+    hint: 'Separate the name from the path: does the same test work with the address instead of the name? If it does, look at the service that answers names.',
     inject(eng) { eng.s.devices['CORE-SRV'].services.named.active = false; eng.journal(eng.s.devices['CORE-SRV'], 'systemd', 'named.service: Main process exited, code=killed, status=9/KILL'); eng.mutated('named killed (OOM)', 'incident'); for (const h of ['DISPATCH-01', 'NURSE-STATION', 'STAFF-LAPTOP', 'GUEST-KIOSK']) eng.s.devices[h].dnsCache = {}; return { change: 'none recorded' }; },
     fix(eng) { cli(eng)('CORE-SRV', 'systemctl start named'); },
   },
@@ -183,6 +189,7 @@ export const FAULTS = [
   },
   {
     id: 'server-gateway', title: 'Server has the wrong default gateway', objectives: ['1.7', '5.3', '2.1'],
+    hint: 'Traffic needs a way back as well. Compare a client in the server\'s own subnet with one in another subnet, then check the address, mask and gateway at both ends of the conversation.',
     inject(eng) {
       const d = eng.s.devices['CLINIC-APP'];
       d.ipcfg.static = { ...d.ipcfg.static, gw: ip(net(P(eng), 'clinic', 254)) };
@@ -198,7 +205,7 @@ export const FAULTS = [
   },
   // ---- ipv6 (Act II)
   {
-    id: 'ra-suppressed', title: 'Router advertisements suppressed on the clinic VLAN', objectives: ['1.8', '5.3', '1.7'],
+    id: 'ra-suppressed', title: 'Router advertisements suppressed on the clinic VLAN', objectives: ['1.8', '5.3'],
     // "suppress" alone would still answer the Router Solicitation a rebooting host sends; "all" stops that too.
     inject(eng) {
       cli(eng)('EDGE-RTR', 'enable', 'configure terminal', `interface g0/1.${vl(eng, 'clinic')}`, 'ipv6 nd ra suppress all', 'end');
@@ -210,6 +217,7 @@ export const FAULTS = [
   },
   {
     id: 'ipv6-default-route', title: 'IPv6 default route points at a host that does not exist', objectives: ['2.1', '1.8', '5.3'],
+    hint: 'Follow the packet past the gateway in the address family that fails: tracert -6 from the affected client, then the router\'s IPv6 routes and neighbours. Does the next hop exist?',
     // ::9 is inside the connected WAN /64, so IOS installs the route; Neighbor Discovery for it then fails and
     // EDGE-RTR returns ICMPv6 address unreachable.
     inject(eng) { cli(eng)('EDGE-RTR', 'enable', 'configure terminal', `no ipv6 route ::/0 ${WAN6.isp}`, 'ipv6 route ::/0 2001:db8:ffff:1::9', 'end'); return { change: 'EDGE-RTR: WAN migration prep (IPv6)' }; },
@@ -217,6 +225,7 @@ export const FAULTS = [
   },
   {
     id: 'ipv6-acl-nd', title: 'IPv6 edge ACL blocks Neighbor Discovery', objectives: ['4.3', '1.8', '5.3'],
+    hint: 'Read the counters of the IPv6 access lists (show ipv6 access-list) while repeating the failing test. An IPv6 link does not work without ICMPv6: which kinds must still get through?',
     // An explicit "deny ipv6 any any" comes before IOS's implicit nd-na / nd-ns permits.
     inject(eng) {
       cli(eng)('EDGE-RTR', 'enable', 'configure terminal', 'ipv6 access-list WAN6-IN', 'permit tcp any any established', 'permit icmp any any echo-reply', 'permit icmp any any unreachable', 'permit icmp any any time-exceeded', 'deny ipv6 any any log', 'exit', 'interface g0/0', 'ipv6 traffic-filter WAN6-IN in', 'end');
@@ -276,18 +285,39 @@ export const FAULTS = [
   },
 ];
 
+/** What users say about a monitored service: when it is down, and when it answers but badly. */
 const COMPLAINTS = {
-  clinic: 'Dispatch cannot open clinic records.',
-  backup: 'The offsite backup job failed.',
-  guest: 'Lobby guests say the Wi-Fi has no internet.',
-  isolation: 'Security scanner: a guest device reached clinic systems.',
-  nurse: 'Ward B nurses cannot load patient records.',
-  staff: 'Staff laptops in Sector B show "No Internet".',
-  cams: 'Some camera feeds are black.',
-  voice: 'Dispatch calls are choppy and drop words.',
-  ipv6: 'Dispatch says IPv6-only sites will not load.', // ---- ipv6
-  branch: 'The branch clinic cannot open clinic records.',
-  'branch-share': 'Dispatch cannot open the branch clinic\'s file share.',
+  clinic: ['Dispatch cannot open clinic records.', 'Clinic records open very slowly at dispatch.'],
+  backup: ['The offsite backup job failed.', 'The offsite backup job is running far behind.'],
+  guest: ['Lobby guests cannot open the visitor portal.', 'Lobby guests say the Wi-Fi is very slow.'],
+  isolation: ['Security scanner: a guest device reached clinic systems.'],
+  nurse: ['Ward B nurses cannot load patient records.', 'Patient records load very slowly in Ward B.'],
+  staff: ['Staff laptops in Sector B cannot open clinic records.', 'Clinic records open very slowly on staff laptops in Sector B.'],
+  cams: ['Some camera feeds are black.', 'Camera feeds stutter.'],
+  voice: ['Dispatch cannot place calls.', 'Dispatch calls are choppy and drop words.'],
+  ipv6: ['Dispatch says IPv6-only sites will not load.', 'Dispatch says IPv6-only sites load very slowly.'], // ---- ipv6
+  branch: ['The branch clinic cannot open clinic records.', 'The branch clinic says clinic records open very slowly.'],
+  'branch-share': ['Dispatch cannot open the branch clinic\'s file share.', 'The branch clinic\'s file share is very slow from dispatch.'],
+};
+
+function complaint(eng, id) {
+  const st = eng.s.flowState[id];
+  const works = id === 'voice' ? st?.metric?.mos > 1 : st?.ok; // a call that connects, a page that opens
+  return COMPLAINTS[id][works ? 1 : 0] ?? COMPLAINTS[id][0];
+}
+
+/** Method hints never reveal addresses: they name the layer and the instrument. */
+const HINTS = {
+  '2.2': 'Work at Layer 2: interface status, VLAN membership, trunks and spanning tree on the switches between the user and the gateway.',
+  '3.4': 'Look at the address the affected client actually has (ipconfig /all) and at the service that should have given it.',
+  '2.1': 'Follow the packet past the gateway: tracert from the affected client, then the router\'s routing table and NAT.',
+  '1.7': 'Compare the client\'s address, mask and gateway with the router interface for that VLAN.',
+  '5.4': 'Measure first (pathping / a test call), then read interface error counters along the path.',
+  '5.2': 'Check the physical layer: interface status, speed/duplex, error counters, logs.',
+  '4.3': 'Read the ACL hit counters (show access-lists) while repeating the failing test.',
+  '5.3': 'Separate name, address, path and service: nslookup, ping by IP, tracert, then curl -v.',
+  '1.4': 'Which protocol and port does the failing application need, and does anything filter it?',
+  '1.8': 'Check IPv6 layer by layer: does the client have a global IPv6 address and a default router (ipconfig, ip -6 addr, ip -6 route)? Does the router advertise, route and resolve neighbours (show ipv6 interface, show ipv6 route, show ipv6 neighbors, show ipv6 access-list)?', // ---- ipv6
 };
 
 /**
@@ -322,6 +352,7 @@ export function generateChallenge(seed, opts = {}) {
     proof.advance(3);
     if (!healthReport(proof).ok) continue;
     const failing = broken.flows.filter(f => !f.ok).map(f => f.id);
+    saveAllConfigs(eng); // whoever made the change also saved it: startup and running configuration agree
     eng.s.changeLog = ctxs.map(c => ({ t: eng.s.t - 600, desc: c.change, actor: 'change record', seq: 0 }));
     eng.s.events = [];
     eng.s.eventSeq = 0;
@@ -330,8 +361,9 @@ export function generateChallenge(seed, opts = {}) {
       eng, seed, params,
       faults: chosen.map((f, i) => ({ id: f.id, title: f.title, objectives: f.objectives, ctx: ctxs[i] })),
       failing,
-      ticket: failing.map(id => COMPLAINTS[id]).filter(Boolean),
-      objectives: [...new Set(chosen.flatMap(f => f.objectives))],
+      ticket: failing.map(id => complaint(eng, id)),
+      // 5.1, the method itself: a ticket gives symptoms only, and closing it takes a finding, a change and a proof
+      objectives: [...new Set([...chosen.flatMap(f => f.objectives), '5.1'])],
     };
   }
   throw new Error(`could not generate a verified challenge for seed ${seed}`);
@@ -352,6 +384,16 @@ export class ChallengeRun {
 
   markBefore() { this.evBefore = this.eng.s.eventSeq; }
 
+  /** A successful test that a user would count: made where a monitored service is used, and not against the device itself. */
+  proves(ev) {
+    if (!['http', 'ping', 'dhcp', 'voip-test', 'pathping'].includes(ev.type) || ev.ok === false) return false;
+    if (!this.eng.s.flows.some(f => f.from === ev.host)) return false;
+    const d = this.eng.s.devices[ev.host];
+    if (typeof ev.ip === 'number') return !isLoopback(ev.ip) && hostAddr(this.eng, d).addr !== ev.ip;
+    if (typeof ev.ip === 'string') return !isLoopback6(ev.ip) && !hostAddr6(this.eng, d).addrs.some(a => a.addr === ev.ip);
+    return true;
+  }
+
   evaluate(source = 'action') {
     if (this.done) return { status: 'won', result: this.result };
     const h = healthReport(this.eng);
@@ -359,7 +401,7 @@ export class ChallengeRun {
     this.worst = Math.max(this.worst, broken);
     if (!h.ok) { this.okSince = null; return { status: 'open', health: h }; }
     if (this.okSince === null) this.okSince = source === 'command' && this.evBefore !== null ? this.evBefore : this.eng.s.eventSeq;
-    const verified = this.eng.s.events.some(ev => ev.seq > this.okSince && ['http', 'ping', 'dhcp', 'voip-test', 'pathping'].includes(ev.type) && ev.ok !== false);
+    const verified = this.eng.s.events.some(ev => ev.seq > this.okSince && this.proves(ev));
     if (!verified) return { status: 'verify', health: h };
     this.done = true;
     const changes = this.eng.s.changeLog.filter(c => c.actor === 'player').length;
@@ -371,24 +413,9 @@ export class ChallengeRun {
     return { status: 'won', health: h, result: this.result };
   }
 
-  /** Method hints never reveal addresses: they name the layer and the instrument. */
   hint() {
     this.hints++;
-    const f = this.ch.faults[(this.hints - 1) % this.ch.faults.length];
-    const byObj = {
-      '2.2': 'Work at Layer 2: interface status, VLAN membership, trunks and spanning tree on the switches between the user and the gateway.',
-      '3.4': 'Look at the address the affected client actually has (ipconfig /all) and at the service that should have given it.',
-      '2.1': 'Follow the packet past the gateway: tracert from the affected client, then the router\'s routing table and NAT.',
-      '1.7': 'Compare the client\'s address, mask and gateway with the router interface for that VLAN.',
-      '5.4': 'Measure first (pathping / a test call), then read interface error counters along the path.',
-      '5.2': 'Check the physical layer: interface status, speed/duplex, error counters, logs.',
-      '4.3': 'Read the ACL hit counters (show access-lists) while repeating the failing test.',
-      '5.3': 'Separate name, address, path and service: nslookup, ping by IP, tracert, then curl -v.',
-      '1.4': 'Which protocol and port does the failing application need, and does anything filter it?',
-      '1.8': 'Check IPv6 layer by layer: does the client have a global IPv6 address and a default router (ipconfig, ip -6 addr, ip -6 route)? Does the router advertise, route and resolve neighbours (show ipv6 interface, show ipv6 route, show ipv6 neighbors, show ipv6 access-list)?', // ---- ipv6
-    };
-    return byObj[f.objectives[0]] || 'Start where the user is: reproduce the symptom, then test one layer at a time.';
+    const f = FAULTS.find(x => x.id === this.ch.faults[(this.hints - 1) % this.ch.faults.length].id);
+    return f.hint || HINTS[f.objectives[0]] || 'Start where the user is: reproduce the symptom, then test one layer at a time.';
   }
 }
-
-export { COMPLAINTS };

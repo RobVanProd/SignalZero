@@ -150,3 +150,9 @@ export class Grammar {
 export function caretLines(prompt, line, pos) {
   return [' '.repeat(prompt.length + pos) + '^', "% Invalid input detected at '^' marker."];
 }
+
+/** Two access-list entries (IPv4 or IPv6) are the same rule, whatever its sequence number and hit counter. */
+export function sameAce(a, b) {
+  const rule = ({ seq, matches, ...e }) => JSON.stringify(Object.entries(e).filter(([, v]) => v !== null && v !== undefined && v !== false).sort());
+  return rule(a) === rule(b);
+}

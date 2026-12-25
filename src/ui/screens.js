@@ -92,7 +92,7 @@ export function debrief(app, m, res, { onNext, onReplay, last }) {
   }, [
     o ? h('div', { class: 'sideblock', style: { margin: '4px 0 8px' } },
       h('div', { class: 'eyebrow' }, 'Your intervention'), h('p', {}, h('b', {}, o.method), o.outage !== undefined && o.outage !== null ? ` · aftershock outage: ${o.outage === 0 ? 'none' : fmtDuration(o.outage)}` : ''),
-      o.compare ? h('table', { class: 'table compare' }, h('thead', {}, h('tr', {}, h('th', {}, 'Option'), h('th', {}, 'Outage when a riser fails'), h('th', {}, 'Redundancy'))), h('tbody', {}, o.compare.map(c => h('tr', { class: o.method.toLowerCase().includes(c.option.split(' ')[0].toLowerCase()) ? 'you' : '' }, h('td', {}, c.option), h('td', {}, c.outage), h('td', {}, c.redundancy))))) : null) : null,
+      o.compare ? h('table', { class: 'table compare' }, h('thead', {}, h('tr', {}, h('th', {}, 'Option'), h('th', {}, 'Outage when a riser fails'), h('th', {}, 'Redundancy'))), h('tbody', {}, o.compare.map(c => h('tr', { class: c.you ? 'you' : '' }, h('td', {}, c.option, c.you ? h('span', { class: 'vh' }, ' (your choice)') : null), h('td', {}, c.outage), h('td', {}, c.redundancy))))) : null) : null,
     h('div', { class: 'cols' },
       h('div', {}, h('h4', {}, 'What failed'), h('p', {}, d.failure), h('h4', {}, 'The evidence'), h('p', {}, d.evidence)),
       h('div', {}, h('h4', {}, 'The fix'), h('p', {}, d.fix), h('h4', {}, 'Why it works'), h('p', {}, d.why))),

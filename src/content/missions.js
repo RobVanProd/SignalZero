@@ -153,8 +153,9 @@ export const MISSIONS = [
     radioStart: 'Records team swears the new server is healthy. Check what the name resolves to versus the inventory.',
     radioWin: 'Clinic records are loading. Next: the offsite backup has failed every night this week.',
     goals: [
-      { label: 'clinic.ops.example resolves to CLINIC-APP', check: eng => { const r = httpRequest(eng, eng.s.devices['DISPATCH-01'], 'https://clinic.ops.example/health', { noCache: true }); return r.ip === A(eng, 'clinic', 20); } },
-      { label: 'HTTPS health check from DISPATCH-01 succeeds', check: eng => httpOk(eng, 'DISPATCH-01', 'https://clinic.ops.example/health') },
+      { label: 'DNS answers clinic.ops.example with the address of CLINIC-APP', check: eng => httpRequest(eng, eng.s.devices['DISPATCH-01'], 'https://clinic.ops.example/health', { noCache: true, record: false }).ip === A(eng, 'clinic', 20) },
+      // as the PC sees it: with an old answer in its DNS cache it still opens the wrong server
+      { label: 'HTTPS health check from DISPATCH-01 succeeds', check: eng => !!httpRequest(eng, eng.s.devices['DISPATCH-01'], 'https://clinic.ops.example/health', { record: false }).ok },
     ],
     evidence: [{ label: 'Prove it from DISPATCH-01: curl https://clinic.ops.example/health returns 200', match: ev => ev.type === 'http' && ev.host === 'DISPATCH-01' && /clinic\.ops\.example/.test(ev.url) && ev.status === 200 }],
     hints: [
@@ -306,12 +307,13 @@ export const MISSIONS = [
       const sw = ['ACCESS-SW', 'DIST-SW-B'].map(id => eng.s.devices[id]);
       const stpOn = sw.map(d => !(d.stp.disabled || []).some(([a, b]) => V(eng, 'clinic') >= a && V(eng, 'clinic') <= b));
       const rapid = sw.map((d, i) => stpOn[i] && d.stp.mode === 'rapid-pvst');
-      const legacy = sw.filter((d, i) => stpOn[i] && !rapid[i]).map(d => d.hostname);
+      const names = pick => sw.filter((d, i) => pick(i)).map(d => d.hostname).join(', ');
       // Only Rapid PVST+ on both switches guarantees a rapid failover: ports on, or facing, a legacy switch use 802.1D timers.
-      const method = !stpOn.some(Boolean) ? 'Removed the redundant path by hand'
-        : rapid.every(Boolean) ? 'Re-enabled spanning tree (Rapid PVST+ on both switches)'
-          : rapid.some(Boolean) ? `Re-enabled spanning tree with mixed modes (${legacy.join(', ')} still runs legacy 802.1D pvst)`
-            : 'Re-enabled spanning tree (PVST+)';
+      const [method, you] = !stpOn.some(Boolean) ? ['Removed the redundant path by hand', 3]
+        : !stpOn.every(Boolean) ? [`Re-enabled spanning tree on ${names(i => stpOn[i])} only. ${names(i => !stpOn[i])} still runs none and merely floods the BPDUs, so nothing but the other switch stops the next loop`, 1]
+          : rapid.every(Boolean) ? ['Re-enabled spanning tree (Rapid PVST+ on both switches)', 0]
+            : rapid.some(Boolean) ? [`Re-enabled spanning tree with mixed modes (${names(i => !rapid[i])} still runs legacy 802.1D pvst)`, 2]
+              : ['Re-enabled spanning tree (PVST+)', 1];
       return {
         method,
         outage: ctx.outage,
@@ -320,7 +322,7 @@ export const MISSIONS = [
           { option: 'PVST+ (802.1D timers)', outage: '≈30 s (15 s listening + 15 s learning)', redundancy: 'kept' },
           { option: 'Mixed modes (one switch still PVST+)', outage: 'up to ≈30 s: ports facing the legacy switch use 802.1D timers', redundancy: 'kept' },
           { option: 'Shut / unplug one riser', outage: 'until a human notices and re-enables the other riser', redundancy: 'lost' },
-        ],
+        ].map((row, n) => ({ ...row, you: n === you })),
       };
     },
     hints: [
@@ -393,7 +395,7 @@ export const MISSIONS = [
         const gw = l3Ifaces(eng, eng.s.devices['EDGE-RTR']).find(i => i.name === `Gi0/1.${V(eng, 'cams')}`);
         return !!gw && f.leases.length === f.count && f.leases.every(m => inSubnet(m.addr, gw.addr, gw.len) && m.len === gw.len && m.gw === gw.addr);
       } },
-      { label: 'All 50 cameras stream to the recorder (TCP 554)', check: eng => { eng.evaluateFlows(); return !!eng.s.flowState.cams?.ok; } },
+      { label: 'All 50 cameras stream to the recorder (TCP 554)', check: eng => { eng.evaluateFlows({ record: false }); return !!eng.s.flowState.cams?.ok; } },
     ],
     constraints: [
       { label: 'Door controllers still reach their gateway', check: eng => reaches(eng, 'DOOR-CTRL', A(eng, 'cams', 65), 'icmp') },
@@ -424,7 +426,7 @@ export const MISSIONS = [
     },
   },
   {
-    id: 'M09', act: 1, code: 'PERFORMANCE · DUPLEX', title: 'THE 1% PROBLEM',
+    id: 'M09', act: 1, code: 'PERFORMANCE · DUPLEX', title: 'MOSTLY WORKING',
     objectives: ['5.4', '5.2', '2.2', '3.2', '5.5'],
     station: 'phone',
     brief: 'Nothing is down, but emergency calls from the dispatch desk sound robotic and drop words. Last week someone "fixed a flapping link" on EDGE-RTR.',
@@ -440,7 +442,7 @@ export const MISSIONS = [
     },
     goals: [
       { label: 'No duplex mismatch on any active link', check: eng => Object.values(eng.s.links).every(l => !eng.linkStatus(l.id).up || !eng.linkStatus(l.id).mismatch) },
-      { label: 'Voice line MOS ≥ 4.0', check: eng => { eng.evaluateFlows(); const m = eng.s.flowState.voice?.metric; return !!m && m.mos >= 4.0; } },
+      { label: 'Voice line MOS ≥ 4.0', check: eng => { eng.evaluateFlows({ record: false }); const m = eng.s.flowState.voice?.metric; return !!m && m.mos >= 4.0; } },
     ],
     constraints: [{ label: 'Dispatch still reaches clinic records', check: eng => httpOk(eng, 'DISPATCH-01', 'https://clinic.ops.example/health') }],
     evidence: [{ label: 'Place a test call from the dispatch phone (MOS ≥ 4.0), or show 0% loss with pathping', match: ev => (ev.type === 'voip-test' && ev.mos >= 4.0) || (ev.type === 'pathping' && ev.loss === 0) }],
@@ -531,7 +533,7 @@ export const MISSIONS = [
     hints: [
       'At GUEST-KIOSK, "ipconfig /all". Look at "DHCP Server" and "Default Gateway". Do they belong to this network?',
       'Something on the guest VLAN answers DHCP before our relay can. Find its port from the switch: "show mac address-table vlan 30" (or "interface g0/9", "g0/10"...). The rogue\'s MAC will be on a lobby jack, not on Gi0/1 or Gi0/6.',
-      'Contain: shut that port. Prevent: DHCP snooping on ACCESS-SW: "ip dhcp snooping", "ip dhcp snooping vlan 30", "no ip dhcp snooping information option" (our server sits behind an IOS relay, EDGE-RTR; snooping inserts option 82 with giaddr 0, which that relay drops by default), then trust only the uplink where legitimate offers arrive: "interface g0/1", "ip dhcp snooping trust". Then "ipconfig /release" and "ipconfig /renew" on the kiosk.',
+      'Contain: shut that port, then "exit" (the next commands belong at the (config)# prompt). Prevent: DHCP snooping on ACCESS-SW: "ip dhcp snooping", "ip dhcp snooping vlan 30", "no ip dhcp snooping information option" (our server sits behind an IOS relay, EDGE-RTR; snooping inserts option 82 with giaddr 0, which that relay drops by default), then trust only the uplink where legitimate offers arrive: "interface g0/1", "ip dhcp snooping trust". Then "ipconfig /release" and "ipconfig /renew" on the kiosk.',
     ],
     debrief: {
       failure: 'A consumer travel router running its own DHCP server was plugged into a guest-VLAN wall jack. It answered Discovers faster than the relayed server, handing guests its own gateway and DNS: a classic on-path position.',
@@ -552,7 +554,7 @@ export const MISSIONS = [
   // ---- ipv6 (Act II)
   {
     id: 'M11', act: 2, code: 'IPv6 · DUAL STACK', title: 'THE OTHER STACK',
-    objectives: ['1.7', '1.8', '3.4', '5.3', '5.5'],
+    objectives: ['1.8', '3.4', '5.3', '5.5'],
     station: 'router',
     brief: 'The backup vendor froze its IPv4 endpoint at midnight. Uploads are accepted only at backup6.example.net, which has an IPv6 address and nothing else. The ISP delegated 2001:db8:42::/48 to the clinic months ago and says its side of the WAN is ready, but nobody ever turned IPv6 on here.',
     task: 'Bring up dual stack on EDGE-RTR: IPv6 on the WAN link, a /64 on the clinic VLAN so its hosts can configure themselves, and an IPv6 default route to the ISP. Get the backup job working over IPv6 without breaking anything on IPv4, and prove it from an inside host.',
@@ -607,6 +609,7 @@ export const MISSIONS = [
         'A LAN prefix other than /64: hosts cannot autoconfigure, because SLAAC adds a 64-bit interface ID.',
         'A link-local next hop without the exit interface: IOS rejects it ("Interface has to be specified for a link-local nexthop").',
         'Looking for IPv6 NAT: the delegated prefix is routed end to end, and the ISP\'s route points at the WAN address you configure.',
+        'Stopping here in production. Without NAT, every clinic host that has a global address can now be reached from the internet. That needs a stateful firewall, or at least an inbound IPv6 filter on the WAN interface that lets return traffic and Neighbor Discovery (nd-na, nd-ns) through.',
         'IPv6 ACLs end with implicit permits for Neighbor Discovery before the implicit "deny ipv6 any any". An explicit "deny ipv6 any any" comes before them and blocks ND too.',
       ],
     },
@@ -664,7 +667,7 @@ export const MISSIONS = [
     ],
     constraints: [
       { label: 'Clinic internet still works (backup API)', check: eng => httpOk(eng, 'CORE-SRV', 'https://backup.example.net/health') },
-      { label: 'Every service that worked before the change still works', check: eng => { eng.evaluateFlows(); return (eng.s.flowBaseline?.M12 || []).every(id => eng.s.flowState[id]?.ok); } },
+      { label: 'Every service that worked before the change still works', check: eng => { eng.evaluateFlows({ record: false }); return (eng.s.flowBaseline?.M12 || []).every(id => eng.s.flowState[id]?.ok); } },
     ],
     evidence: [
       { label: 'Branch → clinic: from BRANCH-PC (ssh admin@10.43.10.50 from DISPATCH-01) curl the clinic health check (200), or ping 10.42.10.20 from BRANCH-RTR with "source g0/2"', match: ev => (ev.type === 'http' && ev.host === 'BRANCH-PC' && /clinic\.ops\.example/.test(ev.url) && ev.status === 200) || (ev.type === 'ping' && ev.host === 'BRANCH-RTR' && ev.ok && ev.src !== undefined && (ev.src >>> 8) === (ip('10.43.10.0') >>> 8)) },
@@ -701,7 +704,7 @@ export const MISSIONS = [
 export const ACTS = [
   { id: 0, title: 'ACT 0 · FIRST LIGHT', blurb: 'Five latent faults, one district. Each fix reveals the next layer.' },
   { id: 1, title: 'ACT I · GROWING PAINS', blurb: 'Sector B comes online: loops, relays, subnets, physics and an intruder.' },
-  { id: 2, title: 'ACT II · NEW GROUND', blurb: 'The district grows: IPv6, a branch clinic with dynamic routing, a crowded lobby, encrypted tunnels and staff working from home.' },
+  { id: 2, title: 'ACT II · NEW GROUND', blurb: 'The district grows: a second IP stack, and a branch clinic across the river that joins by dynamic routing.' },
 ];
 
 /** Build the canonical start state for mission index i (earlier missions solved by reference). */

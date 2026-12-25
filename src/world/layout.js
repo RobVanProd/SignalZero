@@ -22,7 +22,7 @@ export const RACK_DEVICES = [
   { dev: 'EDGE-RTR', rack: 'A', y: 1.32, units: 2, face: 'router', role: 'router' },
   { dev: 'ISP-NTE', rack: 'A', y: 1.62, units: 1, face: 'generic', label: 'ISP NTE · DC-44817', sub: 'Provider demarcation', decor: true },
   { dev: 'ACCESS-SW', rack: 'B', y: 1.42, units: 1, face: 'switch', role: 'access switch' },
-  { dev: 'SW-SPARE', rack: 'B', y: 1.18, units: 1, face: 'generic', label: 'SPARE SWITCH', sub: 'C9200-24T · not in service', decor: true },
+  { dev: 'SW-SPARE', rack: 'B', y: 1.18, units: 1, face: 'generic', label: 'SPARE SWITCH', sub: 'C3560G-24TS · not in service', decor: true },
   { dev: 'PATCH', rack: 'C', y: 1.40, units: 2, face: 'patch', name: 'PATCH PANEL', role: 'cords' },
   { dev: 'CORE-SRV', rack: 'D', y: 1.52, units: 1, face: 'server', model: 'PowerEdge R650', role: 'DHCP and DNS' },
   { dev: 'CLINIC-APP', rack: 'D', y: 1.36, units: 1, face: 'server', model: 'PowerEdge R650', role: 'records, web' },

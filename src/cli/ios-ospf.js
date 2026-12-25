@@ -68,12 +68,10 @@ export function addOspfGrammar(g) {
   const sub = ['config', 'router-ospf', 'line'];
   g.add([...sub, 'if'], 'router ospf <NUM:pid>', 'ospf-router');
   g.add(sub, 'no router ospf <NUM:pid>', 'ospf-norouter');
-  g.add(['router-ospf', 'line'], 'end', 'end');
-  g.add(['router-ospf', 'line'], 'exit', 'sub-exit');
-  g.add(['router-ospf', 'line'], 'do <LINE:cmd>', 'do');
-  g.add(['router-ospf', 'line'], 'interface <IF>', 'interface');
-  g.add([...sub, 'if'], 'line vty <NUM:a> <NUM:b>', 'line');
-  g.add([...sub, 'if'], 'line con 0', 'line');
+  g.add('router-ospf', 'end', 'end');
+  g.add('router-ospf', 'exit', 'sub-exit');
+  g.add('router-ospf', 'do <LINE:cmd>', 'do');
+  g.add('router-ospf', 'interface <IF>', 'interface');
   g.add('config', 'ip ssh version 2', 'noop');
   g.add('config', 'ip domain name <WORD:dom>', 'noop');
   g.add('config', 'ip domain-name <WORD:dom>', 'noop');
@@ -129,7 +127,19 @@ export function addOspfGrammar(g) {
   g.add(ifm, 'ip ospf authentication message-digest', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
   g.add(ifm, 'ip ospf authentication-key <WORD:k>', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
   g.add(ifm, 'ip ospf message-digest-key <NUM:id> md5 <WORD:k>', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
-  // line vty / con
+  addLineGrammar(g);
+  return g;
+}
+
+/** line con 0 / line vty 0 4 and what is typed below them: the same on routers and switches. */
+export function addLineGrammar(g) {
+  const from = ['config', 'router-ospf', 'line', 'if'];
+  g.add(from, 'line vty <NUM:a> <NUM:b>', 'line');
+  g.add(from, 'line con 0', 'line');
+  g.add('line', 'end', 'end');
+  g.add('line', 'exit', 'sub-exit');
+  g.add('line', 'do <LINE:cmd>', 'do');
+  g.add('line', 'interface <IF>', 'interface');
   g.add('line', 'access-class <WORD:acl> in', 'vty-acl');
   g.add('line', 'no access-class <WORD:acl> in', 'vty-noacl');
   for (const tr of ['ssh', 'telnet', 'all', 'none', 'telnet ssh', 'ssh telnet']) g.add('line', `transport input ${tr}`, 'vty-transport');
@@ -387,6 +397,10 @@ export function ospfHandle(handler, ctx) {
 export function confirmAnswer(eng, dev, sess, line) {
   const c = sess.confirm;
   sess.confirm = null;
+  if (c.kind === 'configure') {
+    if (/^\s*(t(e(r(m(i(n(al?)?)?)?)?)?)?)?\s*$/i.test(line)) { sess.mode = 'config'; return { lines: ['Enter configuration commands, one per line.  End with CNTL/Z.'] }; }
+    return { lines: [{ t: 'note', text: 'training image: only "configure terminal" is simulated.' }] };
+  }
   if (c.kind === 'ospf-clear' && /^\s*y(es)?\s*$/i.test(line)) {
     ospfClearProcess(eng, dev);
     eng.mutated(`${dev.hostname}: clear ip ospf process`);
@@ -442,6 +456,7 @@ function roleText(r) { return r.role === '-' ? '  -' : r.role; }
 export function showIpOspfNeighbor(eng, d, ifName) {
   if (!d.ospf || !rtOf(eng, d)) return [];
   const rows = ospfNeighbors(eng, d).filter(r => !ifName || r.iface === ifName);
+  if (!rows.length) return []; // IOS prints nothing at all, not even the header
   const L = ['', `${pad('Neighbor ID', 16)}${pad('Pri', 6)}${pad('State', 16)}${pad('Dead Time', 12)}${pad('Address', 16)}Interface`];
   for (const r of rows) L.push(`${pad(fmtIp(r.rid), 16)}${lpad(r.pri, 3)}   ${pad(`${r.state}/${roleText(r)}`, 16)}${pad(hms(r.dead), 12)}${pad(fmtIp(r.ip), 16)}${longIf(r.iface)}`);
   return L;

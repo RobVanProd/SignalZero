@@ -347,7 +347,7 @@ export class World {
     const repHops = (probe.rep?.hops || []).filter(h => h.kind === 'l2');
     const back = this.cables.route(eng, repHops);
     const ok = probe.status === 'ok';
-    const okKind = ok && !['net-unreachable', 'ttl-exceeded', 'rst', 'port-unreachable'].includes(probe.kind);
+    const okKind = ok && !['net-unreachable', 'host-unreachable', 'ttl-exceeded', 'rst', 'port-unreachable'].includes(probe.kind);
     const replyColor = okKind ? INK.phosphor : INK.sodium;
     if (!segs.length) {
       const here = this.anchorOfDevice(eng, probe.fwd.at);

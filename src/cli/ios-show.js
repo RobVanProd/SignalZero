@@ -4,6 +4,7 @@ import { longIf, macCisco } from '../engine/model.js';
 import { carries, stpDisabled, stpRecord, bridgePriority, portCost, knowsVlan, allVlans } from '../engine/switching.js';
 import { l3Ifaces, describeAddr, hostAddr, lookup } from '../engine/routing.js';
 import { wallClock } from '../engine/engine.js';
+import { natRows } from '../engine/nat.js';
 import { interfaceConfig6, routesConfig6, aclsConfig6 } from './ios-show6.js'; // ---- ipv6
 import { ospfInterfaceLines, routerOspfConfig, lineConfig, ospfRouteText, ospfRouteEntry, ifBwMtu } from './ios-ospf.js'; // ---- ospf (Act II)
 
@@ -68,8 +69,8 @@ export function interfaceConfig(d, name) {
     if (s.relayTrust) body.push(' ip dhcp relay information trusted');
     if (s.aclIn) body.push(` ip access-group ${s.aclIn} in`);
     if (s.aclOut) body.push(` ip access-group ${s.aclOut} out`);
-    if (s.ip && !s.proxyArp) body.push(' no ip proxy-arp');
     if (s.unreachables === false) body.push(' no ip unreachables');
+    if (s.ip && !s.proxyArp) body.push(' no ip proxy-arp');
     if (s.nat) body.push(` ip nat ${s.nat}`);
     body.push(...ospfInterfaceLines(s));
     if (!s.adminUp) body.push(' shutdown');
@@ -101,6 +102,7 @@ export function interfaceConfig(d, name) {
     if (p.relayTrust) body.push(' ip dhcp relay information trusted');
     if (p.aclIn) body.push(` ip access-group ${p.aclIn} in`);
     if (p.aclOut) body.push(` ip access-group ${p.aclOut} out`);
+    if (p.unreachables === false) body.push(' no ip unreachables');
     if (p.ip && !p.proxyArp) body.push(' no ip proxy-arp');
     if (p.nat) body.push(` ip nat ${p.nat}`);
     body.push(...ospfInterfaceLines(p));
@@ -130,11 +132,12 @@ export function runningConfig(eng, d) {
   L.push('Building configuration...', '');
   const body = [];
   body.push('!', `! Last configuration change at ${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')} UTC ${w.dow.slice(0, 3)} ${w.mon} ${w.day} ${w.year}`, '!');
-  body.push(d.kind === 'router' ? 'version 15.7' : 'version 17.9', 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', 'no ip domain lookup', 'ip domain name ops.example');
+  const [version, lookup, domain] = d.kind === 'router' ? ['15.7', 'no ip domain lookup', 'ip domain name ops.example'] : ['15.0', 'no ip domain-lookup', 'ip domain-name ops.example'];
+  body.push(`version ${version}`, 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', lookup, domain);
   if (d.ipv6Routing) body.push('ipv6 unicast-routing'); // ---- ipv6
   body.push('!');
-  // ---- ospf (Act II): the local account and SSH server the vty lines rely on (type 9 = scrypt secret; placeholder hash)
-  body.push('username admin privilege 15 secret 9 $9$nhEmQVczB7dqsO$X.HsgL6x1il0RxkOSSvyQYwucySCt7qFm4v7pqCxkKM', '!', 'ip ssh version 2', '!');
+  // ---- ospf (Act II): the local account and SSH server the vty lines rely on (placeholder hashes: type 9 = scrypt, type 5 = MD5 on the older switch image)
+  body.push(`username admin privilege 15 secret ${d.kind === 'router' ? '9 $9$nhEmQVczB7dqsO$X.HsgL6x1il0RxkOSSvyQYwucySCt7qFm4v7pqCxkKM' : '5 $1$bac996e2$qOIAhVE8NdotO4CZIWy151'}`, '!', 'ip ssh version 2', '!');
   if (d.relayTrustAll) body.push('ip dhcp relay information trust-all', '!');
   if (d.kind === 'switch') {
     if (d.snoop.vlans.length) body.push(`ip dhcp snooping vlan ${fmtRangeList(d.snoop.vlans)}`);
@@ -190,7 +193,7 @@ function ifStatus(eng, d, p) {
   const ls = eng.linkStatus(l.id);
   if (!ls.up) return { status: 'notconnect', up: false, line: 'down' };
   const side = l.a.dev === d.id && l.a.port === p.name ? 'A' : 'B';
-  return { status: 'connected', up: true, line: 'up', speed: ls.speed, duplex: ls['duplex' + side], ls };
+  return { status: d.kind === 'switch' && p.mode === 'access' && !knowsVlan(d, p.accessVlan) ? 'inactive' : 'connected', up: true, line: 'up', speed: ls.speed, duplex: ls['duplex' + side], ls };
 }
 
 export function showIpIntBrief(eng, d) {
@@ -238,7 +241,7 @@ export function showInterface(eng, d, name) {
     const st = ifStatus(eng, d, parent);
     return [
       `${longIf(name)} is ${!sub.adminUp ? 'administratively down' : st.up ? 'up' : 'down'}, line protocol is ${sub.adminUp && st.up ? 'up' : 'down'}`,
-      `  Hardware is PQ3_TSEC, address is ${macCisco(parent.mac)} (bia ${macCisco(parent.mac)})`,
+      `  Hardware is Gigabit Ethernet, address is ${macCisco(parent.mac)} (bia ${macCisco(parent.mac)})`,
       sub.description ? `  Description: ${sub.description}` : null,
       sub.ip ? `  Internet address is ${fmtIp(sub.ip.addr)}/${sub.ip.len}` : '  Internet address is unassigned',
       `  MTU 1500 bytes, BW ${ifBwMtu(sub, name).bw} Kbit/sec, DLY 10 usec,`,
@@ -254,7 +257,7 @@ export function showInterface(eng, d, name) {
   const n = k => Math.floor(c[k] || 0);
   const lineState = st.admin ? 'administratively down' : st.up ? 'up' : 'down';
   const L = [
-    `${longIf(name)} is ${lineState}, line protocol is ${st.up ? 'up' : 'down'}${d.kind === 'switch' ? ` (${st.status})` : ''}`,
+    `${longIf(name)} is ${lineState}, line protocol is ${st.up ? 'up' : 'down'}${d.kind === 'switch' ? ` (${st.up ? 'connected' : st.status})` : ''}`,
     `  Hardware is Gigabit Ethernet, address is ${macCisco(p.mac)} (bia ${macCisco(p.mac)})`,
   ];
   if (p.description) L.push(`  Description: ${p.description}`);
@@ -323,8 +326,8 @@ export function showVlanBrief(eng, d) {
     for (const c of chunks.slice(1)) L.push(`${' '.repeat(48)}${c}`);
   }
   const orphan = Object.values(d.ports).filter(p => p.kind === 'eth' && p.mode === 'access' && !knowsVlan(d, p.accessVlan));
-  if (orphan.length) L.push('', `% Ports in VLANs not in the VLAN database (inactive): ${orphan.map(p => `${p.name} (VLAN ${p.accessVlan})`).join(', ')}`);
   for (const id of [1002, 1003, 1004, 1005]) L.push(`${pad(id, 5)}${pad({ 1002: 'fddi-default', 1003: 'token-ring-default', 1004: 'fddinet-default', 1005: 'trnet-default' }[id], 33)}act/unsup`);
+  if (orphan.length) L.push({ t: 'note', text: `trainer: ${orphan.map(p => `${p.name} (VLAN ${p.accessVlan})`).join(', ')} ${orphan.length === 1 ? 'is' : 'are'} missing here because the VLAN is not in the database. Such a port passes no traffic; "show interfaces status" calls it inactive.` });
   return L;
 }
 
@@ -436,6 +439,30 @@ export function showArp(eng, d, only = null) {
   return only === null ? L : [L[0], ...L.slice(1).filter(x => x.includes(` ${fmtIp(only)} `))];
 }
 
+/** Real hardware with this port layout: ISR G2 routers with four and three onboard ports, a Catalyst 3560G. Trimmed output. */
+const HARDWARE = {
+  'CISCO3925-CHASSIS': { ios: 'C3900e Software (C3900e-UNIVERSALK9-M), Version 15.7(3)M8, RELEASE SOFTWARE (fc2)', cpu: 'Cisco CISCO3925-CHASSIS (revision 1.0) with C3900-SPE200/K9', reg: '0x2102' },
+  'CISCO2911/K9': { ios: 'C2900 Software (C2900-UNIVERSALK9-M), Version 15.7(3)M8, RELEASE SOFTWARE (fc2)', cpu: 'Cisco CISCO2911/K9 (revision 1.0)', reg: '0x2102' },
+  'WS-C3560G-24PS': { ios: 'C3560 Software (C3560-IPSERVICESK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)', cpu: 'cisco WS-C3560G-24PS (PowerPC405) processor', reg: '0xF' },
+};
+
+export function showVersion(eng, d) {
+  const hw = HARDWARE[d.model] ?? { ios: 'Software', cpu: `cisco ${d.model}`, reg: '0x2102' };
+  const up = 41 * 7 * 1440 + 3 * 1440 + 2 * 60 + 17 + Math.floor(eng.s.t / 60);
+  const part = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  return [
+    `Cisco IOS Software, ${hw.ios}`, '',
+    `${d.hostname} uptime is ${part(Math.floor(up / 10080), 'week')}, ${part(Math.floor(up / 1440) % 7, 'day')}, ${part(Math.floor(up / 60) % 24, 'hour')}, ${part(up % 60, 'minute')}`, '',
+    hw.cpu, `${Object.values(d.ports).filter(p => p.kind === 'eth').length} Gigabit Ethernet interfaces`, `Configuration register is ${hw.reg}`,
+  ];
+}
+
+export function showClock(eng) {
+  const w = wallClock(eng.s.t);
+  const p2 = n => String(n).padStart(2, '0');
+  return `*${p2(w.hh)}:${p2(w.mm)}:${p2(w.ss)}.${String(Math.floor((eng.s.t % 1) * 1000)).padStart(3, '0')} UTC ${w.dow.slice(0, 3)} ${w.mon} ${w.day} ${w.year}`;
+}
+
 export function showCdp(eng, d) {
   const L = [
     'Capability Codes: R - Router, T - Trans Bridge, B - Source Route Bridge',
@@ -494,10 +521,11 @@ export function showIpRoute(eng, d, only = null) {
     '       o - ODR, P - periodic downloaded static route, H - NHRP, l - LISP',
     '       + - replicated route, % - next hop override', '',
   ];
-  const def = table.find(r => r.len === 0);
+  const def = all.find(r => r.len === 0); // the header is about the whole table, also in a filtered view
   L.push(def ? `Gateway of last resort is ${fmtIp(def.nh ?? 0)} to network 0.0.0.0` : 'Gateway of last resort is not set', '');
-  if (def && def.type === 'O') L.push(`${def.code.padEnd(6)}0.0.0.0/0 ${ospfRouteText(eng, def)}`);
-  else if (def) L.push(`S*    0.0.0.0/0 ${staticVia(def)}`);
+  if (!def || !table.includes(def)) ; // no default route, or not one of the kind asked for
+  else if (def.type === 'O') L.push(`${def.code.padEnd(6)}0.0.0.0/0 ${ospfRouteText(eng, def)}`);
+  else L.push(`S*    0.0.0.0/0 ${staticVia(def)}`);
   const groups = new Map();
   for (const r of table) {
     if (r.len === 0) continue;
@@ -603,8 +631,8 @@ export function showAccessLists(eng, d, name) {
 
 export function showNat(eng, d) {
   const L = [`${pad('Pro', 4)}${pad('Inside global', 22)}${pad('Inside local', 22)}${pad('Outside local', 22)}Outside global`];
-  for (const t of (eng.s.natLog || []).filter(x => x.router === d.id).slice(-12)) {
-    L.push(`${pad(t.proto, 4)}${pad(`${fmtIp(t.outside)}:${t.port}`, 22)}${pad(`${fmtIp(t.inside)}:${t.insidePort}`, 22)}${pad(`${fmtIp(t.remote)}:${t.remotePort}`, 22)}${fmtIp(t.remote)}:${t.remotePort}`);
+  for (const t of natRows(eng, d.id)) {
+    L.push(`${pad(`${pad(t.proto, 4)} ${fmtIp(t.outside)}:${t.port}`.replace(/^(\S{3}) {2}/, '$1 '), 26)}${pad(`${fmtIp(t.inside)}:${t.insidePort}`, 22)}${pad(`${fmtIp(t.remote)}:${t.remotePort}`, 22)}${fmtIp(t.remote)}:${t.remotePort}`);
   }
   return L;
 }

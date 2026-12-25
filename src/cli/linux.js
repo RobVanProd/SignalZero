@@ -369,7 +369,10 @@ function journalctl(eng, d, args0) {
   // -n takes an optional number ("-n", "-n 20", "-n20"), so give getopt a complete one
   const args = [];
   for (let i = 0; i < args0.length; i++) {
-    if (/^-[a-z]*n$/.test(args0[i])) { const v = /^\d+$/.test(args0[i + 1] || '') ? args0[++i] : '10'; if (args0[i].length > 2 && args0[i] !== v) args.push(args0[i].slice(0, -1)); args.push('-n', v); } else if (args0[i] === '--lines') args.push('-n', '10');
+    if (/^-[a-z]*n$/.test(args0[i])) { // the number after -n may be left out; -fn 20 is -f -n 20
+      if (args0[i].length > 2) args.push(args0[i].slice(0, -1));
+      args.push('-n', /^\d+$/.test(args0[i + 1] || '') ? args0[++i] : '10');
+    } else if (args0[i] === '--lines') args.push('-n', '10');
     else args.push(args0[i]);
   }
   const { opt, rest, bad, missing } = unixOptions(args, {

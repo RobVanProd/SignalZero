@@ -120,7 +120,7 @@ test('hello/dead mismatch: no neighbour, debug ip ospf hello names both sides; f
   run('R1', 'debug ip ospf hello');
   eng.advance(60);
   assert.equal(ospfNeighbors(eng, eng.s.devices.R1).length, 0);
-  assert.equal(text(run('R1', 'show ip ospf neighbor')).split('\n').length, 2, 'header only');
+  assert.equal(text(run('R1', 'show ip ospf neighbor')), '', 'without a neighbour IOS prints nothing, not even the header (Cisco tech note 13699)');
   const log = logOf(run, 'R1');
   assert.match(log, /OSPF: Mismatched hello parameters from 10\.0\.12\.2/);
   assert.match(log, /OSPF: Dead R 20 C 40, Hello R 5 C 10 {2}Mask R 255\.255\.255\.0 C 255\.255\.255\.0/);
@@ -396,7 +396,7 @@ test('M12 is solvable entirely over SSH from the EDGE-RTR console (nested sessio
   const sess = createSession(eng, 'EDGE-RTR');
   const ex = line => execute(eng, sess, line);
   ex('enable');
-  assert.match(text(ex('show ip ospf neighbor')), /^Neighbor ID/m);
+  assert.equal(text(ex('show ip ospf neighbor')), '', 'no neighbour yet');
   const s1 = ex('ssh -l admin 172.16.42.2');
   assert.equal(s1.prompt, 'Password:');
   assert.equal(s1.secret, true);

@@ -264,8 +264,8 @@ export class App {
   // ---------------------------------------------------------------- evaluation
   evaluate(source = 'action') {
     // Player actions refresh the monitored flows at once, so the services panel agrees with the checklist
-    // instead of lagging up to one 5 s flow tick behind it. (Flow probes are not recorded as player evidence.)
-    if (source !== 'tick' && this.eng && this.mode !== 'title') { this.eng.evaluateFlows(); this.hud.setServices(this.eng); }
+    // instead of lagging up to one 5 s flow tick behind it. This is the game looking: no device notices.
+    if (source !== 'tick' && this.eng && this.mode !== 'title') { this.eng.evaluateFlows({ record: false }); this.hud.setServices(this.eng); }
     if (this.campaign) { const ev = this.evalCampaign(source); this.coach.update(); this.hud.setCoach(this.coach); return ev; }
     if (this.challenge) return this.evalChallenge(source);
     return null;
