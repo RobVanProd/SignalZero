@@ -147,8 +147,19 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
     }
     for (const d of [...bank.drills.values()].filter(x => x.obj === o.id)) {
       for (const p of d.points) if (!POINTS.has(p)) bad.push(`${d.id}: unknown point "${p}"`);
-      const variants = new Set();
-      for (let s = 0; s < drills; s++) { let it; try { it = bank.item(d.id, s); } catch (e) { bad.push(`${d.id} (seed ${s}): ${e.message}`); break; } variants.add(JSON.stringify([it.q, it.options?.map(x => x.t), it.show, it.accept, it.pairs])); const before = bad.length; check(it, `${d.id} (seed ${s})`); if (bad.length > before) break; }
+      const variants = new Set(), keys = new Set(), at = {};
+      for (let s = 0; s < drills; s++) {
+        let it;
+        try { it = bank.item(d.id, s); } catch (e) { bad.push(`${d.id} (seed ${s}): ${e.message}`); break; }
+        variants.add(JSON.stringify([it.q, it.options?.map(x => x.t), it.show, it.accept, it.pairs]));
+        const before = bad.length;
+        check(it, `${d.id} (seed ${s})`);
+        if (bad.length > before) break;
+        if (it.kind === 'one') { const k = present(it, rngOf('view', s)).order.findIndex(i => it.options[i].ok); at[k] = (at[k] || 0) + 1; keys.add(it.options.find(x => x.ok).t); }
+      }
+      // numbers are shown in order: if all wrong ones lie on one side, the place gives the right one away
+      const n = Object.values(at).reduce((a, b) => a + b, 0), [k, most] = Object.entries(at).sort((a, b) => b[1] - a[1])[0] || [];
+      if (keys.size > 3 && n >= 20 && most / n > 0.6 + 0.6 / Math.sqrt(n)) bad.push(`${d.id}: the right option stands in place ${Number(k) + 1} in ${Math.round((100 * most) / n)}% of the variants. Offer wrong numbers on both sides of it (rng.near or rng.around)`);
       if (variants.size < 4) warn.push(`${d.id}: only ${variants.size} different questions in ${drills} seeds`);
     }
 

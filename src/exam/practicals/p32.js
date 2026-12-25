@@ -161,7 +161,7 @@ const NIGHTS = {
       odd: ['Load of the line to the provider', '%', rng.int(2, 3), rng.int(6, 9), rng.int(58, 86)], quiet: ['temp', 'space', 'wifi', 'bc', 'err'], loud: ['copy', 'mem'],
       flows: [[`${nas} to 203.0.113.66`, 'provider', `${gb} GB`, 'never seen before'], [`${nas} to the backup site`, 'line of its own', '310 GB', '290 to 320 GB'], ['Office PCs to many websites', 'provider', '2 GB', '1 to 3 GB'], [`${rtr} to 203.0.113.53, DNS`, 'provider', '4 MB', '3 to 5 MB']],
       talk: `${nas} to 203.0.113.66`, talkWhy: `${nas} sent ${gb} GB over the line to the provider, to an address that was never seen before. The copy to the backup site is much bigger, but it is so every night and uses another line.`,
-      endWhy: 'Failed logins from one address outside, then one that succeeds, a changed configuration, a login at the storage server and a large transfer to the same address. Each line alone looks harmless.',
+      endWhy: `Failed logins from one address outside, then one that succeeds, a changed configuration, a login at the storage server and a large transfer to the same address. Each line alone looks harmless. (Port 14 of ${sw} has no part in it.)`,
     };
   },
   loop: (p, rng) => {
@@ -191,7 +191,7 @@ const NIGHTS = {
       odd: ['Load of the reserve line, Gi0/1', '%', 0, rng.int(2, 4), rng.int(91, 99)], quiet: ['temp', 'space', 'wifi', 'bc', 'err'], loud: ['mem'],
       flows: [[`${nas} to 203.0.113.20, backup`, 'Gi0/1, reserve line', '52 GB', '48 to 55 GB'], ['Cameras to the recorder', 'in the house', '94 GB', '90 to 100 GB'], ['Office PCs to many websites', 'Gi0/1, reserve line', '1 GB', '1 to 3 GB'], [`${rtr} to 203.0.113.53, DNS`, 'Gi0/1, reserve line', '4 MB', '3 to 5 MB']],
       talk: `${nas} to 203.0.113.20, backup`, talkWhy: 'The nightly copy is no bigger than usual. But last night it left through Gi0/1, the slow reserve line, because the main line was down.',
-      endWhy: `The main line at Gi0/0 goes down, minutes later the nightly copy starts as always, and the slow reserve line has to carry it. Nobody did anything wrong, but nobody was told either.`,
+      endWhy: `The main line at Gi0/0 goes down, minutes later the nightly copy starts as always, and the slow reserve line has to carry it. Nobody did anything wrong, but nobody was told either. (The wrong SNMP string at ${sw} is another matter.)`,
     };
   },
   duplex: (p, rng) => {
@@ -207,7 +207,7 @@ const NIGHTS = {
       odd: [`Damaged frames per hour, ${sw1}`, '', 0, 4, rng.int(31, 79) * 100], quiet: ['temp', 'space', 'wifi', 'bc', 'load', 'delay'], loud: ['mem'],
       flows: [[`Cameras to the recorder`, 'in the house', '93 GB', '90 to 100 GB'], ['Office PCs to many websites', 'provider', '2 GB', '1 to 3 GB'], [`${nas} to the backup site`, 'line of its own', '298 GB', '290 to 320 GB'], [`${p.pre}-RTR to 203.0.113.53, DNS`, 'provider', '4 MB', '3 to 5 MB']],
       talk: NONE, talkWhy: 'All rows are as usual. Damaged frames come from one link, whoever is talking on it. The log of the two switches explains them, not the flow data.',
-      endWhy: `${who} logs in to ${sw1}, port 24 goes down and up again, the configuration is changed, and ${sw2} reports different duplex modes. Since then frames get damaged on this link.`,
+      endWhy: `${who} logs in to ${sw1}, port 24 goes down and up again, the configuration is changed, and ${sw2} reports different duplex modes. Since then frames get damaged on this link. (The nightly copy has no part in it.)`,
     };
   },
   power: (p, rng) => {
@@ -221,7 +221,7 @@ const NIGHTS = {
       odd: ['Devices that answer the ping', '', lo, lo + 6, rng.int(140, 171)], low: true, quiet: ['temp', 'space', 'delay', 'load', 'err'], loud: ['mem', 'copy'],
       flows: [[`Cameras to the recorder`, 'in the house', '92 GB', '90 to 100 GB'], ['Office PCs to many websites', 'provider', '2 GB', '1 to 3 GB'], [`${p.pre}-NAS to the backup site`, 'line of its own', '305 GB', '290 to 320 GB'], [`${p.pre}-RTR to 203.0.113.53, DNS`, 'provider', '4 MB', '3 to 5 MB']],
       talk: NONE, talkWhy: 'All rows are as usual. Devices that are silent do not show up as a conversation.',
-      endWhy: `Port 23 of ${sw1} loses its partner. Minutes later ${sw2} starts from zero, the port comes up again, and the devices behind it ask for their addresses. A switch that crashes would leave the same traces, but of these five stories only this one fits.`,
+      endWhy: `Port 23 of ${sw1} loses its partner. Minutes later ${sw2} starts from zero, the port comes up again, and the devices behind it ask for their addresses. A switch that crashes would leave the same traces, but of these five stories only this one fits. (Many Cisco switches have no battery for their clock. After a power cut their lines carry a date from 1993 until a time server answers.)`,
     };
   },
 };
@@ -233,7 +233,7 @@ const codeOf = text => (/^%/.test(text) ? text.split(':')[0] : null);
 const degree = code => +code.match(/-(\d)-/)[1];
 
 const logDesk = {
-  id: 'log-desk', title: 'Three diaries of one night', on: ['syslog', 'siem', 'base', 'alert', 'flow', 'perf'], minutes: 12, exam: true,
+  id: 'log-desk', title: 'Three diaries of one night', on: ['syslog', 'siem', 'base', 'alert', 'flow', 'perf'], minutes: 10, exam: true,
   make(rng) {
     for (;;) {
       const p = rng.pick(HOUSES), night = rng.pick(Object.keys(NIGHTS)), n = NIGHTS[night](p, rng), start = rng.int(65, 200) * 60 + rng.int(3, 55);
@@ -300,7 +300,7 @@ const logDesk = {
       first: `As written, the first line is ${hms(d.naive.own)} on ${d.naive.dev}. ${d.naive.dev === d.bad ? `But that clock is ${mins} minutes slow: the true time is ${hms(d.naive.own + mins * 60)}.` : `But ${d.bad} is ${mins} minutes fast. Take that off, and its first line comes before all others.`}`,
       when: d.bad === d.first.dev ? `${d.first.dev} wrote ${hms(own)}, and its clock is ${mins} minutes fast: ${hms(d.first.at)}.` : `${d.first.dev} wrote ${hms(own)}, and its clock is right.`,
       sev: `The digit between the hyphens is ${degree(d.asked)}: ${SEVERITY[degree(d.asked)]}.`,
-      lost: `Severity ${d.limit} and worse means 0 to ${d.limit}. ${lost.length > 1 ? 'These lines have' : 'This line has'} a bigger number, less serious but often the one that explains the rest.`,
+      lost: `Severity ${d.limit} and worse means 0 to ${d.limit}. ${lost.length > 1 ? 'These lines have' : 'This line has'} a bigger number. That counts as less serious, but often such a line explains the rest.`,
       odd: `Usual are ${big(o.lo)} to ${u(o.hi)}, last night it was ${u(o.now)} at worst. "${loud.name}" looks high with ${big(loud.now)}${loud.unit}, but it is so every night.`,
       talk: d.talkWhy,
       limit: d.low ? `Every number above ${u(o.now)} and up to ${u(o.lo)} works: last night would have set the alarm off, an ordinary night would not. The middle leaves room on both sides.` : `Every number from ${u(o.hi)} to just below ${u(o.now)} works: last night would have set the alarm off, an ordinary night would not. Stay some way above what is usual.`,

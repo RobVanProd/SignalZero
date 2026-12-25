@@ -9,7 +9,7 @@ const ENTRIES = ['Reason', 'What exactly', 'Who notices', 'Way back', 'Test', 'W
 // what the board wants to read, in the same order: every poor text below misses its line
 const WANTED = [
   'A fault that ends or a gain, so that one can check it', 'Which device or service, and what will be different', 'Who is affected and how. If nobody, then why not', 'How the old state returns, and in how many minutes',
-  'What is tried afterwards. It has to be what the change is for', 'Day and hours, and when people were told', 'One person does the work, another one approves it before',
+  'What is tried afterwards. It has to be what the change is for', 'Day and hours, and when everyone affected is told', 'One person does the work, another one approves it before',
 ];
 // for each case and entry: the text one can work with, the text one cannot, and what is missing in the second
 const DRAFTS = [
@@ -18,8 +18,8 @@ const DRAFTS = [
     ['HARBOR-CORE-1, from release 9.1 to release 9.3', 'The switches in the main building', 'nobody knows which switch and which release'],
     ['Offices and phones in building 2: no network for about 10 minutes', 'Hopefully nobody', 'hope warns nobody'],
     ['Release 9.1 stays on the switch. Select it and restart: 15 minutes', 'Not needed, the maker has tested the release', 'the maker has not tested it in this network'],
-    ['Ping both gateways, make one phone call, log in to the booking system', 'See whether everything works', 'nobody can tell when the test is passed'],
-    ['Sunday, 02:00 to 04:00. All teams were told on Wednesday', 'As soon as somebody has time', 'nobody can prepare for that'],
+    ['The switch reports release 9.3. A phone call and the booking system work', 'See whether everything works', 'nobody can tell when the test is passed'],
+    ['Sunday, 02:00 to 04:00. All teams are told on Friday', 'As soon as somebody has time', 'nobody can prepare for that'],
     ['J. Okafor does the work, M. Lindqvist approves it', 'J. Okafor does the work and approves it', 'nobody but the author has looked at it'],
   ] },
   { place: 'hospital', what: 'Phones on floor 3 move to a VLAN of their own', rows: [
@@ -27,8 +27,8 @@ const DRAFTS = [
     ['FLOOR3-SW, ports 1 to 24: voice VLAN 60 instead of VLAN 20', 'Phone settings on floor 3', 'device, ports and VLAN are missing'],
     ['Floor 3: every phone restarts once, about 3 minutes without calls', 'The users will tell us', 'a ward has to know before its phones go silent'],
     ['Load last night\'s configuration of FLOOR3-SW again: 10 minutes', 'We undo it if there is trouble', 'it says neither how nor how long'],
-    ['From three rooms: one call inside, one outside, one transfer', 'The displays of the phones light up', 'a lit display is not a call'],
-    ['Tuesday, 21:00 to 22:00. The ward has known since Friday', 'Some evening this week', 'it names no day and no hour'],
+    ['From three rooms: a call inside and one outside, while a large file is copied', 'The displays of the phones light up', 'a lit display is not a call'],
+    ['Tuesday, 21:00 to 22:00. The ward is told on Friday', 'Some evening this week', 'it names no day and no hour'],
     ['A. Moreau does the work, T. Brandt approves it', 'Whoever is on duty', 'nobody is responsible'],
   ] },
   { place: 'waterworks', what: 'Remote access for the maker of the pumps', rows: [
@@ -37,16 +37,16 @@ const DRAFTS = [
     ['Nobody. Existing connections go on while the rule is loaded', 'No idea, it is only a firewall', 'this is what has to be found out before'],
     ['Load the saved rule set number 41: 5 minutes', 'If there is trouble we switch the firewall off', 'that opens the waterworks to everyone'],
     ['The maker can log in, and a login from another address fails', 'The maker will call if it does not work', 'nobody checks that others stay outside'],
-    ['Thursday, 18:00 to 19:00. The control room has been told', 'At once', 'nobody has been told'],
+    ['Monday, 18:00 to 19:00. The control room is told on Friday', 'At once', 'nobody can be told before'],
     ['S. Haddad does the work, K. Virtanen approves it', 'The maker of the pumps does it', 'nobody of our own is responsible'],
   ] },
   { place: 'tram depot', what: 'The DNS server is replaced', rows: [
     ['The maker\'s support for the old system ends on December 31', 'The server is old', 'age alone is no reason'],
     ['DNS for depot.example moves from 10.60.1.10 to 10.60.1.20', 'New server', 'service and addresses are missing'],
     ['Nobody if it works. If not, the whole depot has no web and no mail', 'Nobody', 'it leaves out what happens if it fails'],
-    ['The old server runs on for two weeks. Change the DHCP option back: 5 minutes', 'None: the old server is erased the same night', 'a failure could not be undone'],
+    ['The old server runs on for two weeks. Change the DHCP option back, restart the computers: 20 minutes', 'None: the old server is erased the same night', 'a failure could not be undone'],
     ['Look up ten names, inside and outside, from three networks', 'Ping the new server', 'an answer to ping says nothing about names'],
-    ['Saturday, 23:00 to 01:00. Announced on Monday', 'Tonight, unless somebody objects', 'silence is not an announcement'],
+    ['Saturday, 23:00 to 01:00. The whole depot is told on Friday', 'Tonight, unless somebody objects', 'silence is not an announcement'],
     ['P. Costa does the work, R. Nowak approves it', 'P. Costa does the work, approval will follow', 'the work would begin before anyone has approved it'],
   ] },
 ];
@@ -191,7 +191,7 @@ export default [
     },
     brief: d => [
       `Nobody has compared the lists of the ${d.place} for a long time. Today is **${iso(d.today)}**. Decide for each device what has to be done. The house rules: plan a replacement if the maker's support has ended or ends **within 12 months**. Renew a contract that has ended or ends **within 60 days**. Install the firmware that the maker names. What was removed on paper has to be gone from the network too. Each device needs one thing at most.`,
-      'Exactly **one entry in the lists is wrong**. Where paper and device disagree, believe the device. And one device answered that is in no list at all.',
+      'Exactly **one number in the lists is wrong**: a version, a serial number or an address. Where paper and device disagree, believe the device. And one device answered that is in no list at all.',
     ],
     shows: d => {
       const inv = (x, i) => (d.where === 'Inventory' && i === d.bad ? d.wrong : x.version);

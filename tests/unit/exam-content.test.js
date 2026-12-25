@@ -12,7 +12,7 @@ import { drillIs } from '../../scripts/lib/exam-load.mjs';
 import { mark } from '../../src/exam/items.js';
 
 const good = (id, o = {}) => ({ id, on: ['tier3'], lv: 2, q: `Question ${id}?`, a: 'right one', x: [['wrong one', 'Because.'], ['wrong two', 'Because.'], ['wrong three', 'Because.']], why: 'So it is.', ...o });
-const faults = (items, extra = {}) => lint(new Bank({ contents: [{ id: '1.6', manual: [], items, drills: [], ...extra.content }], practicals: extra.practicals, figures: extra.figures }), { only: ['1.6'], seeds: 6 })[0].bad;
+const faults = (items, extra = {}) => lint(new Bank({ contents: [{ id: '1.6', manual: [], items, drills: [], ...extra.content }], practicals: extra.practicals, figures: extra.figures }), { only: ['1.6'], seeds: 6, drills: extra.drills })[0].bad;
 
 test('the checker notices every kind of mistake in a question', () => {
   assert.ok(!faults([good('fine')]).some(b => b.startsWith('1.6/fine')), faults([good('fine')]).join('\n'));
@@ -43,6 +43,13 @@ test('the checker notices practicals that cannot be solved, solve themselves, or
     [{ console: ['PC'], net: () => ({ advance() {} }), tasks: () => [{ key: 't', text: 'T', check: () => true, why: 'W' }], form: undefined, key: undefined, why: undefined }, /right without doing anything/],
   ];
   for (const [change, want] of CASES) assert.ok(run(change).some(b => want.test(b)), `${String(want)} is not noticed:\n${run(change).join('\n')}`);
+});
+
+test('the checker notices a drill whose right number always stands in the same place', () => {
+  const drill = wrong => faults([], { drills: 40, content: { drills: [{ id: 'd', on: ['mesh'], lv: 2, make: rng => { const n = rng.int(10, 90); return { q: `How much is ${n}?`, a: String(n), x: wrong(rng, n), why: 'So it is.' }; } }] } }).filter(b => /stands in place/.test(b));
+  const all = n => [1, 2, 3, -1, -2, -3].map(d => [n + d, `That is ${d} off.`]);
+  assert.match(drill((rng, n) => all(n).slice(0, 3).map(([v, why]) => [String(v), why]))[0], /place 1 in 100%/);
+  assert.deepEqual(drill((rng, n) => rng.near(n, all(n))), []);
 });
 
 test('the checker tells addresses apart by their signs, and knows how ipconfig is laid out', () => {
