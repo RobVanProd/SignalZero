@@ -240,6 +240,22 @@ const GROUPS = {
       assert.ok(ids.includes(await app(q, a => a.telemetry.session.id)), 'the log of the other tab is still there');
       await q.close();
     });
+    await check('any key ends the restoration scene early, not the one that proved the fix; the report comes once', async () => {
+      await app(p, a => a.startChallenge({ faults: 1, seed: 38 }));
+      await p.click('text=Take the ticket');
+      await p.evaluate(() => { const g = window.__SZ__; g.run('CORE-SRV', 'sudo systemctl start named'); g.run('DISPATCH-01', 'curl https://clinic.ops.example/health'); });
+      await p.waitForFunction(() => window.__SZ__.app.overlayKind === 'scene');
+      await p.keyboard.press('Enter');
+      assert.equal(await app(p, a => a.scene.skipped), false, 'the key was still on its way when the scene began');
+      await p.waitForTimeout(900);
+      const t = Date.now();
+      await p.keyboard.press('Space');
+      await p.waitForSelector('text=TICKET CLOSED');
+      assert.ok(Date.now() - t < 2500, 'the report comes at once');
+      await p.waitForTimeout(1200);
+      assert.deepEqual(await app(p, a => [document.querySelectorAll('.overlay').length, a.progress.challenges.length, !!a.scene]), [1, 1, false]);
+      await p.click('text=Title screen');
+    });
     await check('a hint is counted once; asking again when all are shown costs nothing', async () => {
       await app(p, a => a.replayMission(1));
       await p.click('text=Start incident');
@@ -648,6 +664,36 @@ const GROUPS = {
       assert.equal(await app(p, a => a.telemetry.session.playtest), true);
     });
     return u.errors;
+  },
+
+  async flat(check) {
+    const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+    const errors = [];
+    await ctx.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return kind === 'webgl2' ? null : get.call(this, kind, ...a); }; });
+    const open = async query => { const p = await ctx.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => errors.push(String(e.stack || e))); await p.goto(url + query); await p.waitForSelector('#loading .fail'); return p; };
+    await check('without WebGL 2 the page says so, and the exam course opens all the same', async () => {
+      const p = await open('');
+      assert.match(await p.textContent('#loading'), /needs WebGL 2/);
+      await p.click('text=Open the exam course');
+      await p.waitForSelector('.ex .x-record');
+      assert.equal(await p.locator('.ex .xb').count(), 25);
+      await p.click('.ex-nav >> text=Practice');
+      await p.click('.ex-nav >> text=Manual');
+      await p.waitForSelector('.ex .x-view[data-view="manual"]');
+      await p.click('.ex-nav >> text=Record');
+      await p.click('.ex-top >> text=Exit');
+      await p.waitForSelector('#loading .fail');
+      assert.equal(await p.evaluate(() => document.querySelectorAll('.overlay').length), 0);
+      assert.ok(await p.evaluate(() => localStorage.getItem('signalzero.exam.v1')), 'the record is kept for a computer that can draw the room');
+      await p.click('text=Open the exam course');
+      await p.waitForSelector('.ex .x-record');
+      await p.close();
+    });
+    await check('without WebGL 2 a playtest offers no course', async () => {
+      for (const q of ['?playtest', '?lesson=1']) { const p = await open(q); assert.equal(await p.locator('text=Open the exam course').count(), 0, q); await p.close(); }
+    });
+    await ctx.close();
+    return errors;
   },
 
   async phone(check) {

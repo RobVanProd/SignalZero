@@ -55,6 +55,9 @@ export const PLACES = {
   DEMARC: { pos: [-11.85, 1.6, -6.4] },
 };
 
+/** Where the restoration scene stands when something inside comes back: x, z, yaw, pitch, field of view. */
+export const VIEWS = { room: [7.4, 3.2, 0.95, 0.02, 62], desk: [1.55, -2.7, 0.5, -0.12, 50] };
+
 export const LOBBY_JACKS = { 'Gi0/9': [11.92, 0.35, 6.0], 'Gi0/10': [11.92, 0.35, 7.2] };
 
 // Interactable stations. `target` = mesh id for raycasting; `stand` = where quick-travel puts you.

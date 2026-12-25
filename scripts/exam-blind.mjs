@@ -117,7 +117,7 @@ async function main(argv) {
     const bank = await loadBank(rest);
     const L = [];
     for (const q of some(bank, rest)) L.push(askText(q, bank), '');
-    for (const { name, def, at } of work(bank, rest)) L.push(`### ${name}   (practical: ${def.title}, ${def.minutes} min)`, ...at.brief().map(b => blockText(b, bank)), ...at.shows().map(b => blockText(b, bank)), 'Answer form:', formText(at.form, bank), '');
+    for (const { name, def, at } of work(bank, rest)) L.push(`### ${name}   (practical: ${def.title}, ${def.minutes} min)`, ...at.brief().map(b => blockText(b, bank)), ...at.shows().map(b => blockText(b, bank)), ...(def.live ? ['Drawn while you answer (empty so far):', ...[def.live(at.d, at.answers)].flat().map(b => blockText(b, bank))] : []), 'Answer form:', formText(at.form, bank), '');
     if (out) { writeFileSync(out, L.join('\n')); console.log(`${some(bank, rest).length} questions, ${work(bank, rest).length} practicals: ${out}`); } else console.log(L.join('\n'));
   } else if (what === 'mark' && rest.length) {
     const answers = JSON.parse(readFileSync(rest[0], 'utf8'));

@@ -1,12 +1,22 @@
 // Entry point: loading screen, WebGL capability check, then the game.
 import { App } from './game/app.js';
+import { openCourseOnly } from './game/course-only.js';
 import { h, clear } from './ui/dom.js';
 
-function fail(title, msg, err) {
+function fail(title, msg, err, way) {
   console.error(err || msg);
   const el = document.getElementById('loading');
   if (!el) return;
-  clear(el).append(h('div', { class: 'ld err', role: 'alert' }, h('div', { class: 'eyebrow' }, 'SIGNAL//ZERO could not start'), h('h1', { class: 'fail' }, title), h('p', {}, msg), err ? h('pre', {}, String(err.stack || err.message || err)) : null));
+  clear(el).append(h('div', { class: 'ld err', role: 'alert' }, h('div', { class: 'eyebrow' }, 'SIGNAL//ZERO could not start'), h('h1', { class: 'fail' }, title), h('p', {}, msg), err ? h('pre', {}, String(err.stack || err.message || err)) : null, way));
+}
+
+/** The exam course is text and drawings: it runs where the room does not. Not during a playtest, where it would be another test. */
+function courseInstead() {
+  const params = new URLSearchParams(location.search);
+  if (params.has('playtest') || params.has('lesson')) return null;
+  const el = document.getElementById('loading');
+  const button = h('button', { class: 'btn primary', type: 'button', onclick: () => { el.hidden = true; openCourseOnly(() => { el.hidden = false; button.focus(); }); } }, 'Open the exam course');
+  return h('div', { class: 'instead' }, h('p', {}, 'The course for the Network+ exam works without the room. Only the Night Shift tickets of its record have to be closed on another computer.'), button);
 }
 
 function webgl2() {
@@ -21,7 +31,7 @@ function fontsReady() {
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
-  if (!webgl2()) return fail('This needs WebGL 2', 'The browser did not provide a WebGL 2 context. Use a current Chrome, Edge, Firefox or Safari, and check that hardware acceleration is switched on in its settings.');
+  if (!webgl2()) return fail('The room needs WebGL 2', 'The browser did not provide a WebGL 2 context. Use a current Chrome, Edge, Firefox or Safari, and check that hardware acceleration is switched on in its settings.', null, courseInstead());
   await fontsReady();
   requestAnimationFrame(() => {
     try {

@@ -12,6 +12,7 @@ import { DISTRICTS, DISTRICT_IDS, LIT, PLACE, cityGlow, districtStates, roomPowe
 import { FORMS } from '../../src/ui/forms.js';
 import { cityChord, pitch } from '../../src/game/score.js';
 import { payoff, Scene, Toll } from '../../src/game/payoff.js';
+import { LOBBY, ROOM, VIEWS } from '../../src/world/layout.js';
 import { Governor, STEPS } from '../../src/world/governor.js';
 import { Engine } from '../../src/engine/engine.js';
 import { buildDistrict } from '../../src/content/district.js';
@@ -242,4 +243,17 @@ test('names: city, network and room are said in one place', () => {
   assert.deepEqual([PLACE.city, PLACE.org], ['Halden', 'Halden Municipal Networks']);
   const loose = files('src', /\.js$/).filter(f => !/halden\.js$|exam[\\/]content/.test(f) && /Halden Municipal Networks/.test(read(f)));
   assert.deepEqual(loose, []);
+});
+
+test('the restoration scene looks into the open room, never at a wall', () => {
+  const free = (x, z) => x > ROOM.x0 + 0.5 && x < ROOM.x1 - 0.5 && z > ROOM.z0 + 0.5 && z < ROOM.z1 - 0.5 && !(x > LOBBY.x0 - 0.3 && z > LOBBY.z0 - 0.3);
+  for (const [name, [x, z, yaw, , fov]] of Object.entries(VIEWS)) {
+    // the picture is as wide as 16:9 at most; everything within three metres has to be floor
+    const half = Math.atan(Math.tan((fov / 2) * (Math.PI / 180)) * (16 / 9));
+    for (let k = -8; k <= 8; k++) for (let d = 0; d <= 3; d += 0.25) {
+      const a = yaw + (half * k) / 8;
+      assert.ok(free(x - Math.sin(a) * d, z - Math.cos(a) * d), `${name}: a wall ${d} m away, ${Math.round((half * k * 180) / 8 / Math.PI)} degrees off the middle`);
+    }
+  }
+  for (const m of MISSIONS) if (m.payoff) assert.ok(VIEWS[m.payoff.view] || DISTRICT_IDS.includes(m.payoff.view), `${m.id} looks at something that exists`);
 });

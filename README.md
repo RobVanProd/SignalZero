@@ -19,7 +19,7 @@ npm install
 npm run build           # -> dist/signal-zero.html (single file, works offline)
 ```
 
-Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If your browser blocks local files, serve the folder (`npx serve dist`) and open the printed URL. WebGL 2 is required. Three.js and the fonts are bundled, so no network access is needed at runtime. Progress is stored in the browser and nowhere else.
+Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If your browser blocks local files, serve the folder (`npx serve dist`) and open the printed URL. The room needs WebGL 2; the exam course opens without it. Three.js and the fonts are bundled, so no network access is needed at runtime. Progress is stored in the browser and nowhere else.
 
 - **Desktop:** click to capture the mouse, `WASD` move, `E` use, `M` map / IPAM / quick travel, `H` field guide, `T` fast-forward time ×8 (for STP timers and DHCP renewals), `Esc` close / menu.
 - **Touch:** left stick to move, drag the right side to look, `USE` to open what you are looking at. Map and menu are in the bar at the top.

@@ -12,7 +12,7 @@ import { City } from './city.js';
 import { Controls } from './controls.js';
 import { Governor } from './governor.js';
 import { drawTerminal, drawDashboard, drawSkyline, drawNumber, drawLog, drawCctv, drawKiosk, drawPhone, SCR } from './screens.js';
-import { PLACES, STATIONS, RACK, RACK_DEVICES, ROOM, DOOR_B, SECTOR_B, CORRIDOR } from './layout.js';
+import { PLACES, STATIONS, RACK, RACK_DEVICES, ROOM, DOOR_B, SECTOR_B, CORRIDOR, VIEWS } from './layout.js';
 import { districtStates, roomPower, ROOM_LEVEL } from '../brand/halden.js';
 import { PATCH_PANEL } from '../content/district.js';
 import { stpRecord, carries } from '../engine/switching.js';
@@ -388,8 +388,7 @@ export class World {
   /** Stand where the result of an incident can be seen: a district through the window, the room, or the desk. */
   face(view) {
     const c = this.controls;
-    if (view === 'room') { c.teleport(5.6, 5.4, 0.82, 0.02); this.setFov(62); return; }
-    if (view === 'desk') { c.teleport(1.55, -2.7, 0.5, -0.12); this.setFov(50); return; }
+    if (VIEWS[view]) { const [x, z, yaw, pitch, fov] = VIEWS[view]; c.teleport(x, z, yaw, pitch); this.setFov(fov); return; }
     const x = 1.6;
     const z = -6.4;
     const { yaw, pitch } = this.city.lookAt(view, x, z);

@@ -14,6 +14,7 @@ import { execute, saveFile as cliSave, createSession } from '../cli/index.js';
 import { emptyProgress, recordMission, recordChallenge, recordTransfer, PROGRESS_KEY } from './progress.js';
 import { Store, PREFIX, SAVE_KEY, SETTINGS_KEY, LESSON_KEY } from './store.js';
 import { EXAM_KEY, openRecord, standing, dueList, missedList } from './exam.js';
+import { partName } from './course-only.js';
 import { Telemetry, TELEMETRY_KEY } from './telemetry.js';
 import { Sound } from './audio.js';
 import { Hud } from '../ui/hud.js';
@@ -703,10 +704,8 @@ export class App {
       exit: () => this.leaveExam(),
       play: id => this.playFromCourse(id),
       incident: id => {
-        if (id === 'L01') return { name: 'Lesson 1 · Next hop', go: free() && 'Open the lesson' };
-        if (id === 'shift') return { name: 'Night Shift', go: free() && 'Take a ticket' };
-        const m = MISSIONS.find(x => x.id === id);
-        return m ? { name: `Incident ${id.slice(1)} · ${m.title}`, go: free() && 'Play it' } : null;
+        const name = partName(id);
+        return name && { name, go: free() && ({ L01: 'Open the lesson', shift: 'Take a ticket' }[id] || 'Play it') };
       },
       get tickets() { return app.progress.challenges.filter(c => c.unguided).length; },
       touch: this.touch, calm: this.calm,
