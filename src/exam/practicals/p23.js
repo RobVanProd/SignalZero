@@ -325,7 +325,7 @@ const setup = {
     return { name: P.name, where: P.where, vlans, nets: rng.shuffle(nets), servers };
   },
   brief: d => [
-    `${d.name} equips ${d.where} with Wi-Fi. Three networks run on the same access points. The departments have said what they need. Turn it into settings by the rules of the house:`,
+    `${d.name} equips ${d.where} with Wi-Fi. Three networks run on the same access points. The departments have said what they need. Turn it into settings that follow the house rules:`,
     { ul: [
       'One band for each network: the highest one that all its devices know. So 2.4 GHz stays free for those that have nothing else.',
       'The strongest security that all its devices know and that fits the way they sign in.',

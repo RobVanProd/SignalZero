@@ -129,7 +129,7 @@ export default {
         'Static routes suit small networks and places with one way out. A branch with a single line needs a default route and nothing more. But when a line further along breaks, a static route does not notice. It keeps sending packets into the gap.',
         'A route leads in one direction only. For the answer to come back, the router on the other side needs a route to you.',
         { ask: 'A PC pings a server at another site and gets no reply. A capture shows that the requests arrive at the server. Which router do you look at?', a: 'The one at the server\'s site. The way there works. The answers get lost, most likely because that router has no route to the network of the PC.' },
-        { trap: 'Typed is not the same as used. A route enters the table only if the router can reach its next hop. If a wrong digit puts the next hop into a network that the router does not know, the default route stands in `show running-config` and is missing in `show ip route`.' },
+        { trap: 'Typed is not the same as used. A route enters the table only if the router can reach its next hop. If a wrong digit puts the next hop into a network that the router does not know, the default route stands in `show running-config` and is missing from `show ip route`.' },
         { game: 'M04', text: 'Incident 04 is that wrong digit, and the clinic has no way out.' },
       ],
     },

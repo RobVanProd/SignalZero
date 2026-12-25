@@ -72,7 +72,7 @@ const snmpPlan = {
     'At the end you read two messages of a router whose numbers nobody has translated yet.',
   ],
   shows: d => {
-    const where = { in: 'In the house', open: `In the ${d.open}, over the open line of the provider`, tunnel: `In the ${d.tunnel}, through a VPN tunnel` };
+    const where = { in: 'In the building', open: `In the ${d.open}, over the open line of the provider`, tunnel: `In the ${d.tunnel}, through a VPN tunnel` };
     const lines = [7, 8, 14].flatMap(c => d.ifs.map(f => `${IF}.${c}.${f.row} ${c === 14 ? f.err : c === 7 ? f.admin : f.oper}`));
     const trap = [[`${EV}.4.1.0`, `OID: ${EV}.5.${d.event}`], ...(d.event === 3 || d.event === 4 ? [[`${IF}.1.${d.row}`, `INTEGER: ${d.row}`]] : [])];
     return [
@@ -113,7 +113,7 @@ const snmpPlan = {
     const set = r => {
       if (r.set === 'no') return `It cannot encrypt, and the line to the ${d.open} is open. By the third rule it is not monitored from here. A tunnel would change that.`;
       if (r.can === 'priv') return 'SHA or MD5 checks who asks, AES or DES encrypts. The device can do both, so it gets both.';
-      const way = r.way === 'in' ? 'Inside the house that is allowed.' : `On the way to the ${site(r)} the tunnel encrypts.`;
+      const way = r.way === 'in' ? 'Inside the building that is allowed.' : `On the way to the ${site(r)} the tunnel encrypts.`;
       return r.can === 'auth' ? `It can check who asks, but it cannot encrypt. ${way}` : `It does not know version 3, so there is only the community string. ${way}`;
     };
     const out = {};
@@ -175,7 +175,7 @@ const NIGHTS = {
         [rtr, rng.int(180, 230), `%OSPF-5-ADJCHG: Process 1, Nbr ${p.net}.0.2 on GigabitEthernet0/1 from FULL to DOWN, …`, `${rtr} loses a neighbor`],
       ],
       odd: ['Broadcasts per second', '', 20, 60, rng.int(70, 120) * 100], quiet: ['temp', 'space', 'load', 'err'], loud: ['mem'],
-      flows: [[`Cameras to the recorder`, 'in the house', '61 GB', '90 to 100 GB'], ['Office PCs to many websites', 'provider', '1 GB', '1 to 3 GB'], [`${rtr} to 203.0.113.53, DNS`, 'provider', '3 MB', '3 to 5 MB'], [`${p.pre}-NAS to the backup site`, 'line of its own', '180 GB', '290 to 320 GB']],
+      flows: [[`Cameras to the recorder`, 'in the building', '61 GB', '90 to 100 GB'], ['Office PCs to many websites', 'provider', '1 GB', '1 to 3 GB'], [`${rtr} to 203.0.113.53, DNS`, 'provider', '3 MB', '3 to 5 MB'], [`${p.pre}-NAS to the backup site`, 'line of its own', '180 GB', '290 to 320 GB']],
       talk: NONE, talkWhy: 'No row is bigger than usual. Broadcasts go to everyone and circle inside the network. They are no conversation between two addresses, so flow data does not show them.',
       endWhy: `Two ports of ${sw2} come up in the same second, then an address jumps between two ports of ${sw1}, and the broadcasts multiply. The busy CPU and the lost neighbor are results. With spanning tree one of the two ports would have been blocked.`,
     };
@@ -189,7 +189,7 @@ const NIGHTS = {
         [sw, rng.int(1100, 1500), `%SNMP-3-AUTHFAIL: Authentication failure for SNMP req from host ${p.net}.1.77`, `${sw} is asked with a wrong string`], [rtr, rng.int(4200, 6000), link(0, 'up'), `the main line of ${rtr} comes back`],
       ],
       odd: ['Load of the reserve line, Gi0/1', '%', 0, rng.int(2, 4), rng.int(91, 99)], quiet: ['temp', 'space', 'wifi', 'bc', 'err'], loud: ['mem'],
-      flows: [[`${nas} to 203.0.113.20, backup`, 'Gi0/1, reserve line', '52 GB', '48 to 55 GB'], ['Cameras to the recorder', 'in the house', '94 GB', '90 to 100 GB'], ['Office PCs to many websites', 'Gi0/1, reserve line', '1 GB', '1 to 3 GB'], [`${rtr} to 203.0.113.53, DNS`, 'Gi0/1, reserve line', '4 MB', '3 to 5 MB']],
+      flows: [[`${nas} to 203.0.113.20, backup`, 'Gi0/1, reserve line', '52 GB', '48 to 55 GB'], ['Cameras to the recorder', 'in the building', '94 GB', '90 to 100 GB'], ['Office PCs to many websites', 'Gi0/1, reserve line', '1 GB', '1 to 3 GB'], [`${rtr} to 203.0.113.53, DNS`, 'Gi0/1, reserve line', '4 MB', '3 to 5 MB']],
       talk: `${nas} to 203.0.113.20, backup`, talkWhy: 'The nightly copy is no bigger than usual. But last night it left through Gi0/1, the slow reserve line, because the main line was down.',
       endWhy: `The main line at Gi0/0 goes down, minutes later the nightly copy starts as always, and the slow reserve line has to carry it. Nobody did anything wrong, but nobody was told either. (The wrong SNMP string at ${sw} is another matter.)`,
     };
@@ -205,7 +205,7 @@ const NIGHTS = {
         [nas, rng.int(900, 1500), 'CRON[4120]: (root) CMD (/usr/local/bin/nightly-copy.sh)', `the nightly copy starts on ${nas}`],
       ],
       odd: [`Damaged frames per hour, ${sw1}`, '', 0, 4, rng.int(31, 79) * 100], quiet: ['temp', 'space', 'wifi', 'bc', 'load', 'delay'], loud: ['mem'],
-      flows: [[`Cameras to the recorder`, 'in the house', '93 GB', '90 to 100 GB'], ['Office PCs to many websites', 'provider', '2 GB', '1 to 3 GB'], [`${nas} to the backup site`, 'line of its own', '298 GB', '290 to 320 GB'], [`${p.pre}-RTR to 203.0.113.53, DNS`, 'provider', '4 MB', '3 to 5 MB']],
+      flows: [[`Cameras to the recorder`, 'in the building', '93 GB', '90 to 100 GB'], ['Office PCs to many websites', 'provider', '2 GB', '1 to 3 GB'], [`${nas} to the backup site`, 'line of its own', '298 GB', '290 to 320 GB'], [`${p.pre}-RTR to 203.0.113.53, DNS`, 'provider', '4 MB', '3 to 5 MB']],
       talk: NONE, talkWhy: 'All rows are as usual. Damaged frames come from one link, whoever is talking on it. The log of the two switches explains them, not the flow data.',
       endWhy: `${who} logs in to ${sw1}, port 24 goes down and up again, the configuration is changed, and ${sw2} reports different duplex modes. Since then frames have been damaged on this link. (The nightly copy has no part in it.)`,
     };
@@ -219,7 +219,7 @@ const NIGHTS = {
         [dhcp, back + rng.int(70, 100), `dhcpd[812]: DHCPREQUEST for ${p.net}.20.31 from 02:42:1a:00:1f:11 via eth0`, 'a device asks for its address'],
       ],
       odd: ['Devices that answer the ping', '', lo, lo + 6, rng.int(140, 171)], low: true, quiet: ['temp', 'space', 'delay', 'load', 'err'], loud: ['mem', 'copy'],
-      flows: [[`Cameras to the recorder`, 'in the house', '92 GB', '90 to 100 GB'], ['Office PCs to many websites', 'provider', '2 GB', '1 to 3 GB'], [`${p.pre}-NAS to the backup site`, 'line of its own', '305 GB', '290 to 320 GB'], [`${p.pre}-RTR to 203.0.113.53, DNS`, 'provider', '4 MB', '3 to 5 MB']],
+      flows: [[`Cameras to the recorder`, 'in the building', '92 GB', '90 to 100 GB'], ['Office PCs to many websites', 'provider', '2 GB', '1 to 3 GB'], [`${p.pre}-NAS to the backup site`, 'line of its own', '305 GB', '290 to 320 GB'], [`${p.pre}-RTR to 203.0.113.53, DNS`, 'provider', '4 MB', '3 to 5 MB']],
       talk: NONE, talkWhy: 'All rows are as usual. Devices that are silent do not show up as a conversation.',
       endWhy: `Port 23 of ${sw1} loses its partner. Minutes later ${sw2} starts from zero, the port comes up again, and the devices behind it ask for their addresses. A switch that crashes would leave the same traces, but of these five stories only this one fits. (Many Cisco switches have no battery for their clock. After a power cut their lines carry a date from 1993 until a time server answers.)`,
     };

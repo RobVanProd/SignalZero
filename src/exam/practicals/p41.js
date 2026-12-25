@@ -11,7 +11,7 @@ const NEEDS = {
     ['The auditor wants to know who typed which command on the routers. A listener on the cable must not be able to read the commands.', 'A record of commands on the routers', 'Administrators on network devices, and everything after the header encrypted: TACACS+.'],
   ],
   LDAPS: [
-    ['The printer looks up mail addresses in the list of employees. Nobody logs in for this, but the traffic must be encrypted.', 'Address book of the printer', 'It only looks something up in the directory. LDAPS does that inside TLS.'],
+    ['The printer looks up email addresses in the list of employees. Nobody logs in for this, but the traffic must be encrypted.', 'Address book of the printer', 'It only looks something up in the directory. LDAPS does that inside TLS.'],
     ['The shift program asks the directory in which group a person is. The firewall has TCP 636 open for it.', 'Groups for the shift program', 'A question to the directory on TCP 636 is LDAPS.'],
     ['The door system asks every night whether all badge holders are still in the list of employees. The list is a directory, the traffic must be encrypted.', 'Nightly check of the badge holders', 'It asks the directory of people, encrypted: LDAPS.'],
   ],

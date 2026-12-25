@@ -23,7 +23,7 @@ export const WORDS = [
   { g: 'addr', a: 'PAT', t: 'Port Address Translation', m: 'lets many hosts share one public address by giving each connection its own port' },
   { g: 'addr', a: 'PTP', t: 'Precision Time Protocol', m: 'keeps clocks together far more exactly than NTP, with help from the hardware' },
   { g: 'addr', a: 'PTR', t: 'Pointer', m: 'the DNS record that leads from an address back to a name' },
-  { g: 'addr', a: 'SPF', t: 'Sender Policy Framework', m: 'a DNS text record that names the servers allowed to send mail for a domain' },
+  { g: 'addr', a: 'SPF', t: 'Sender Policy Framework', m: 'the list of servers allowed to send mail for a domain, kept in its DNS' },
   { g: 'addr', a: 'SLAAC', t: 'Stateless Address Autoconfiguration', m: 'an IPv6 host makes its own address from what the router announces' },
   { g: 'addr', a: 'SOA', t: 'Start of Authority', m: 'the first record of a DNS zone, with its serial number and timers' },
   { g: 'addr', a: 'TXT', t: 'Text', m: 'a DNS record for free text, often used to prove who owns a domain' },
@@ -35,7 +35,7 @@ export const WORDS = [
   { g: 'addr', a: 'CNAME', t: 'Canonical Name', m: 'a DNS record that makes one name an alias of another' },
   { g: 'addr', a: 'VIP', t: 'Virtual IP', m: 'an address that belongs to a group of devices, not to one of them' },
   { g: 'addr', a: 'EUI-64', t: '64-bit Extended Unique Identifier', m: 'makes the second half of an IPv6 address out of the MAC address' },
-  { g: 'addr', a: 'DKIM', t: 'DomainKeys Identified Mail', m: 'signs mail; the key to check it stands in a TXT record' },
+  { g: 'addr', a: 'DKIM', t: 'DomainKeys Identified Mail', m: 'signs mail; a TXT record holds the key to check it' },
   // switching and routing
   { g: 'route', a: 'AS', t: 'Autonomous System', m: 'all the networks one organization runs, known to the internet by one number' },
   { g: 'route', a: 'BGP', t: 'Border Gateway Protocol', m: 'the routing protocol between providers: it holds the internet together' },
@@ -51,7 +51,7 @@ export const WORDS = [
   { g: 'route', a: 'RIP', t: 'Routing Information Protocol', m: 'an old routing protocol that only counts hops, up to 15' },
   { g: 'route', a: 'VRF', t: 'Virtual Routing and Forwarding', m: 'several separate routing tables in one router' },
   { g: 'route', a: 'LACP', t: 'Link Aggregation Control Protocol', m: 'the open standard for joining several cables between two switches into one link' },
-  { g: 'route', a: 'PAgP', t: 'Port Aggregation Protocol', m: 'the older way of Cisco to join several cables between two switches into one link' },
+  { g: 'route', a: 'PAgP', t: 'Port Aggregation Protocol', m: 'the older protocol from Cisco for joining several cables between two switches into one link' },
   { g: 'route', a: 'LLDP', t: 'Link Layer Discovery Protocol', m: 'the open standard with which neighbors tell each other who they are and on which port they sit' },
   { g: 'route', a: 'BID', t: 'Bridge ID', m: 'the priority and the MAC address of a switch; the lowest one becomes the root of spanning tree' },
   { g: 'route', a: 'BPDU', t: 'Bridge Protocol Data Unit', m: 'the messages switches send each other to find loops' },
@@ -70,7 +70,7 @@ export const WORDS = [
   { g: 'route', a: 'ACL', t: 'Access Control List', m: 'rules, read from the top, that say which traffic may pass' },
   { g: 'route', a: 'SPAN', t: 'Switched Port Analyzer', m: 'copies the traffic of one port to another, where a capture runs' },
   // kinds of network
-  { g: 'net', a: 'LAN', t: 'Local Area Network', m: 'the network of one building or site' },
+  { g: 'net', a: 'LAN', t: 'Local Area Network', m: 'the network of one building, such as an office or a home' },
   { g: 'net', a: 'PAN', t: 'Personal Area Network', m: 'the devices around one person, such as a phone with its watch and headset' },
   { g: 'net', a: 'CAN', t: 'Campus Area Network', m: 'joins several buildings of one owner, such as those of a university' },
   { g: 'net', a: 'MAN', t: 'Metropolitan Area Network', m: 'joins sites that are spread over one city' },
@@ -95,7 +95,7 @@ export const WORDS = [
   { g: 'cable', a: 'ST', t: 'Straight Tip', m: 'the round fiber plug that is pushed and twisted' },
   { g: 'cable', a: 'MPO', t: 'Multifiber Push On', m: 'one wide plug for many fibers at once, usually 8, 12, 16 or 24' },
   { g: 'cable', a: 'MDIX', t: 'Medium Dependent Interface Crossover', m: 'a port with send and receive swapped, as on a switch; most ports today swap by themselves when it is needed' },
-  { g: 'cable', a: 'SFP', t: 'Small Form-factor Pluggable', m: 'the small module that gives a port its connector, for fiber or copper' },
+  { g: 'cable', a: 'SFP', t: 'Small Form-factor Pluggable', m: 'the small module with one lane that gives a port its connector, for fiber or copper' },
   { g: 'cable', a: 'QSFP', t: 'Quad Small Form-factor Pluggable', m: 'the wider module with four lanes, for 40 Gbps and more' },
   { g: 'cable', a: 'UTP', t: 'Unshielded Twisted Pair', m: 'the ordinary network cable' },
   { g: 'cable', a: 'STP (cable)', t: 'Shielded Twisted Pair', m: 'network cable with a metal wrap against interference' },
@@ -113,7 +113,7 @@ export const WORDS = [
   { g: 'radio', a: 'BSSID', t: 'Basic Service Set Identifier', m: 'the MAC address under which one radio of an access point sends one network name' },
   { g: 'radio', a: 'SSID', t: 'Service Set Identifier', m: 'the name of a wireless network' },
   { g: 'radio', a: 'ESSID', t: 'Extended Service Set Identifier', m: 'one network name shared by many access points, so that people can roam' },
-  { g: 'radio', a: 'IBSS', t: 'Independent Basic Service Set', m: 'two devices talk to each other by radio, without an access point' },
+  { g: 'radio', a: 'IBSS', t: 'Independent Basic Service Set', m: 'Wi-Fi devices talk to each other directly, without an access point' },
   { g: 'radio', a: 'MIMO', t: 'Multiple Input Multiple Output', m: 'several antennas send several streams at once' },
   { g: 'radio', a: 'RSSI', t: 'Received Signal Strength Indicator', m: 'how strong a signal arrives, in negative numbers: closer to zero is better' },
   { g: 'radio', a: 'SNR', t: 'Signal-to-noise Ratio', m: 'how far a signal stands above the noise, in decibels: more is better' },
@@ -143,7 +143,7 @@ export const WORDS = [
   { g: 'sec', a: 'PCI DSS', t: 'Payment Card Industry Data Security Standards', m: 'the rules for everyone who handles card payments' },
   { g: 'sec', a: 'IAM', t: 'Identity and Access Management', m: 'who has which account and what it may touch' },
   { g: 'sec', a: 'IDS', t: 'Intrusion Detection System', m: 'watches traffic and raises an alarm' },
-  { g: 'sec', a: 'IPS', t: 'Intrusion Prevention System', m: 'sits in the path and blocks what it recognizes' },
+  { g: 'sec', a: 'IPS', t: 'Intrusion Prevention System', m: 'like an IDS, but it sits in the path and stops the attack' },
   { g: 'sec', a: 'LDAP', t: 'Lightweight Directory Access Protocol', m: 'questions to the directory of users and groups, port 389' },
   { g: 'sec', a: 'LDAPS', t: 'Lightweight Directory Access Protocol over SSL', m: 'questions to the directory of users and groups, encrypted, port 636' },
   { g: 'sec', a: 'MFA', t: 'Multifactor Authentication', m: 'two or more different kinds of proof at login, such as a password and a phone' },
@@ -162,7 +162,7 @@ export const WORDS = [
   { g: 'sec', a: 'CA', t: 'Certificate Authority', m: 'signs certificates; whoever trusts it trusts all that it has signed' },
   { g: 'sec', a: 'TOTP', t: 'Time-based One-time Password', m: 'the six digits in a code app, new every 30 seconds' },
   { g: 'sec', a: 'NGFW', t: 'Next-generation Firewall', m: 'a firewall that also recognizes programs, users and attacks' },
-  { g: 'sec', a: 'DPI', t: 'Deep Packet Inspection', m: 'reads the content of packets, not only their addresses and ports' },
+  { g: 'sec', a: 'DPI', t: 'Deep Packet Inspection', m: 'the method of reading the content of packets, not only their addresses and ports' },
   { g: 'sec', a: 'DMZ', t: 'Demilitarized Zone', m: 'the old name of the screened subnet, where the servers stand that strangers may reach' },
   { g: 'sec', a: 'CASB', t: 'Cloud Access Security Broker', m: 'stands between users and their cloud programs and watches what happens there' },
   { g: 'sec', a: 'ZTNA', t: 'Zero Trust Network Access', m: 'opens one application to a user, where a VPN usually opens a whole network' },
@@ -198,7 +198,7 @@ export const WORDS = [
   { g: 'ops', a: 'EOL', t: 'End-of-life', m: 'the maker no longer sells it and adds nothing new, but still closes security holes' },
   { g: 'ops', a: 'EOS', t: 'End-of-support', m: 'the maker no longer repairs anything, not even security holes' },
   { g: 'ops', a: 'IDF', t: 'Intermediate Distribution Frame', m: 'the wiring closet on each floor' },
-  { g: 'ops', a: 'ToR', t: 'Top of Rack', m: 'the switch in a rack that all its servers plug into, also called a leaf' },
+  { g: 'ops', a: 'ToR', t: 'Top of Rack', m: 'the switch in a rack that all its servers plug into; in spine and leaf it is the leaf' },
   { g: 'ops', a: 'MDF', t: 'Main Distribution Frame', m: 'the main wiring room, where the line of the provider arrives' },
   { g: 'ops', a: 'MIB', t: 'Management Information Base', m: 'the list of everything SNMP can ask a device about' },
   { g: 'ops', a: 'SNMP', t: 'Simple Network Management Protocol', m: 'monitoring asks devices for their values and gets alarms' },
@@ -259,7 +259,7 @@ export const WORDS = [
 ];
 
 /** Two words for nearly the same thing. They are never offered against each other: both would be right. */
-const SAME = [['AP', 'WAP'], ['PAT', 'SNAT'], ['SSID', 'ESSID'], ['ICS', 'OT'], ['MTBF', 'MTTF'], ['NGFW', 'UTM'], ['ZTA', 'ZTNA']];
+const SAME = [['AP', 'WAP'], ['PAT', 'SNAT'], ['PAT', 'DNAT'], ['NAT', 'SNAT'], ['NAT', 'DNAT'], ['SSID', 'ESSID'], ['ICS', 'OT'], ['MTBF', 'MTTF'], ['NGFW', 'UTM'], ['ZTA', 'ZTNA']];
 
 /** One question about an abbreviation, from one of its two sides. Wrong answers come from the same family. */
 export function askWord(w, all, rng) {

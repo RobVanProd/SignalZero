@@ -53,7 +53,7 @@ const REPORTS = {
     body: e => {
       const ask = (server, answer) => [`C:\\Users\\operator>nslookup ${e.host} ${server}`, 'Server:  UnKnown', `Address:  ${server}`, '', 'Non-authoritative answer:', `Name:    ${e.host}`, `Address:  ${answer}`];
       const two = [ask(`${e.n}.10`, e.false), ask(e.other, e.right)];
-      return [`Since noon everyone in the house who opens ${e.host} has landed on a copy of the page. All PCs use the resolver ${e.n}.10. The owner of the page says that its address has always been ${e.right}. You asked two resolvers.`, { term: [...two[e.first], '', ...two[1 - e.first]].join('\n'), title: 'PC in the office' }];
+      return [`Since noon everyone in the building who opens ${e.host} has landed on a copy of the page. All PCs use the resolver ${e.n}.10. The owner of the page says that its address has always been ${e.right}. You asked two resolvers.`, { term: [...two[e.first], '', ...two[1 - e.first]].join('\n'), title: 'PC in the office' }];
     },
     mark: e => ({ label: 'Which server holds the false record?', pick: [`${e.n}.10`, e.other, e.false, e.right].sort(), key: `${e.n}.10`, why: `${e.n}.10 answers with an address that its owner has never used. ${e.other} gives the right one. ${e.false} is only where the lie leads.` }),
     stop: { label: 'What brings the right page back for everyone?', of: ['Clear the cache of the resolver', 'Clear the DNS cache of every PC', 'Turn off the other resolver', 'Get a new certificate for the page'], why: 'The PCs would only ask the same resolver again. Once its cache is empty, it asks the owner of the name. An update and DNSSEC keep the lie from coming back.' },
@@ -80,7 +80,7 @@ const REPORTS = {
     make: rng => ({ port: rng.pick([5, 6, 7, 8, 9, 11, 12, 14, 15, 17, 18]), vlans: rng.pick(['10,20,30', '10,20,40', '5,10,50', '20,30,60']) }),
     body: e => {
       const list = [['Gi0/1', 'on'], [`Gi0/${e.port}`, 'auto'], ['Gi0/23', 'on'], ['Gi0/24', 'on']];
-      return ['A visitor\'s laptop in the meeting room reached machines in every network of the house. Gi0/1 leads to the router, Gi0/23 and Gi0/24 lead to the second switch. All other ports are wall jacks.', { term: ['SW1#show interfaces trunk', '', 'Port        Mode         Encapsulation  Status        Native vlan', ...list.map(([p, m]) => `${p.padEnd(12)}${m.padEnd(13)}${(m === 'on' ? '802.1q' : 'n-802.1q').padEnd(15)}trunking      1`), '', 'Port        Vlans allowed on trunk', ...list.map(([p, m]) => `${p.padEnd(12)}${m === 'on' ? e.vlans : '1-4094'}`)].join('\n'), title: 'SW1' }];
+      return ['A visitor\'s laptop in the meeting room reached machines in every one of our networks. Gi0/1 leads to the router, Gi0/23 and Gi0/24 lead to the second switch. All other ports are wall jacks.', { term: ['SW1#show interfaces trunk', '', 'Port        Mode         Encapsulation  Status        Native vlan', ...list.map(([p, m]) => `${p.padEnd(12)}${m.padEnd(13)}${(m === 'on' ? '802.1q' : 'n-802.1q').padEnd(15)}trunking      1`), '', 'Port        Vlans allowed on trunk', ...list.map(([p, m]) => `${p.padEnd(12)}${m === 'on' ? e.vlans : '1-4094'}`)].join('\n'), title: 'SW1' }];
     },
     mark: e => ({ label: 'Which port is it?', pick: ['Gi0/1', `Gi0/${e.port}`, 'Gi0/23', 'Gi0/24'], key: `Gi0/${e.port}`, why: `It is a wall jack, and nobody made it a trunk. The mode "auto" means that the other side asked for one and the port agreed. The n in front of 802.1q stands for negotiated.` }),
     stop: { label: 'Which setting for the wall jacks prevents this?', of: ['Fixed access mode, no negotiation', 'Another native VLAN on the trunks', 'At most two MAC addresses', 'PortFast and BPDU guard'], why: 'A port in fixed access mode that does not negotiate never becomes a trunk. Another native VLAN helps against double tagging, which is the other form of VLAN hopping.' },
@@ -134,7 +134,7 @@ const REPORTS = {
       return { ssid, own: own.map(m => mac(m, ':')), bad: mac(bad, ':'), other: mac(other, ':'), rows: rng.shuffle([...own.map(m => [ssid, mac(m, ':'), rng.pick(['36', '44', '149', '157']), `-${rng.int(49, 74)} dBm`]), [ssid, mac(bad, ':'), rng.pick(['1', '6', '11']), `-${rng.int(33, 58)} dBm`], [rng.pick(['Cafe Mole', 'Tram Hotspot', 'Room 12', 'Bakery']), mac(other, ':'), '6', `-${rng.int(76, 86)} dBm`]]) };
     },
     body: e => [
-      `Laptops near the entrance suddenly show another login page. The staff Wi-Fi is called ${e.ssid}. The house has three access points: ${e.own.join(', ')}. None of the switches knows any other.`,
+      `Laptops near the entrance suddenly show another login page. The staff Wi-Fi is called ${e.ssid}. The building has three access points: ${e.own.join(', ')}. None of the switches knows any other.`,
       { table: { title: 'Wi-Fi scan at the entrance', cols: ['Name', 'BSSID', 'Channel', 'Signal'], mono: [1], rows: e.rows } },
     ],
     mark: e => ({ label: 'Which radio is the false one?', pick: e.rows.map(r => r[1]), key: e.bad, why: `${e.bad} sends your name but is not one of your three. ${e.other} has a name of its own: a neighbor, who imitates nobody.` }),
@@ -183,7 +183,7 @@ const REPORTS = {
         file: [['From', `Help desk <helpdesk@${fake}>`], ['To', `office@${real}`], ['Subject', e.topic], ['Text', e.text], ['Attachment', '1 file, 212 KB']],
         reply: [['From', `Help desk <helpdesk@${real}>`], ['Reply to', `helpdesk@${fake}`], ['To', `office@${real}`], ['Subject', e.topic], ['Text', e.text]],
       }[e.way];
-      return [`This mail came to forty employees this morning. All mail addresses and pages of the house end in ${real}.`, { table: { title: 'The mail', cols: ['Line', 'Content'], rows } }];
+      return [`This email came to forty employees this morning. All email addresses and pages of the company end in ${real}.`, { table: { title: 'The email', cols: ['Line', 'Content'], rows } }];
     },
     mark: e => ({ label: 'Which line gives it away?', pick: { link: ['From', 'To', 'Subject', 'Text', 'Link leads to'], file: ['From', 'To', 'Subject', 'Text', 'Attachment'], reply: ['From', 'Reply to', 'To', 'Subject', 'Text'] }[e.way], key: { link: 'Link leads to', file: 'From', reply: 'Reply to' }[e.way], why: `${e.trick ? `${e.who}-example.net is another name than ${e.who}.example. Anyone can buy a name that looks alike.` : 'Read a name from its end: this one belongs to login-check.net. The part in front can be anything.'}${e.way === 'file' ? '' : ' The sender in the line From can be forged.'}` }),
     stop: e => ({ label: 'What should an employee do first?', of: [{ link: 'Report it and click nothing', file: 'Report it and open nothing', reply: 'Report it and send nothing' }[e.way], 'Reply and ask whether it is real', { link: 'Open the link and look at the page', file: 'Open the file and look at it', reply: 'Send only the phone number' }[e.way], 'Send it on to all colleagues as a warning'], why: 'The network office can warn everyone and block the sender. A reply reaches the attacker, and an email that is passed on finds someone who falls for it.' }),

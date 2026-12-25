@@ -131,7 +131,7 @@ function endWhy(d, t, c, me, other) {
 
 // ---------------------------------------------------------------- uplink
 const SITES = [['tram depot', 'workshop', 'office'], ['library', 'reading room', 'archive'], ['hospital', 'laboratory', 'pharmacy'], ['harbor office', 'radio room', 'customs'], ['waterworks', 'control room', 'billing'], ['museum', 'ticket desk', 'restoration']];
-const WRONG = { list: 'A VLAN is missing in the list of allowed VLANs', native: 'The native VLAN is not the planned one', off: 'The port is switched off', mode: 'The port is an access port, not a trunk', db: 'A VLAN is missing in the VLAN database', speed: 'The speed is set by hand, differently at each end' };
+const WRONG = { list: 'A VLAN is missing from the list of allowed VLANs', native: 'The native VLAN is not the planned one', off: 'The port is switched off', mode: 'The port is an access port, not a trunk', db: 'A VLAN is missing from the VLAN database', speed: 'The speed is set by hand, differently at each end' };
 /** Faults: what kind it is, which VLANs still work ('x', 'y'), what is wrong on the switch that has it, and the repair. */
 const TRUNKS = {
   list: { cause: 'list', works: ['x'], port: d => ({ trunk: [d.x] }), fix: d => ['interface Gi0/24', `switchport trunk allowed vlan add ${d.y}`] },
@@ -195,7 +195,7 @@ export default [
       'mode-many': 'Traffic of several VLANs shares this cable, so it needs tags: a trunk.', 'plain-many': 'Its own address is in MGMT and goes without a tag. So MGMT must be the native VLAN of this port.', 'tags-many': `It serves ${MANY[d.many][0].join(' and ')}, and these two need tags to stay apart. MGMT is the native VLAN here and has none.`,
       'mode-up': 'Several VLANs go to the next switch: a trunk.', 'plain-up': `The first port of ${d.h.core} has native VLAN ${d.v.PARKING}. Both ends must be the same.`, 'tags-up': `The list on ${d.h.core} is ${d.up}. That is exactly what the devices on this floor need. VLAN ${d.v.PARKING} is left out on purpose, because nobody uses it.`,
       lacp: { passive: `${d.h.core} is passive: it answers, but it never asks. So your end has to ask. "On" does not use LACP at all.`, active: `${d.h.core} is active and asks. Your end may ask, too, or only answer. "On" does not use LACP at all.`, on: '"On" builds a bundle without LACP. This end neither asks nor answers, so the other end must be "on" as well.' }[d.lacp],
-      blame: { native: `The first port has native VLAN ${d.v.PARKING}, the second one ${d.other}. All ports of a bundle need the same VLAN settings.`, allowed: `VLAN ${d.lost} is missing in the list of the second port. All ports of a bundle need the same VLAN settings.`, speed: 'The second port is fixed to 100 Mbps, the first one negotiates its speed. All ports of a bundle need the same speed.', group: `The first port is in group ${d.group}, the second one in group ${d.group + 1}. Ports with different numbers belong to different bundles.` }[d.fault],
+      blame: { native: `The first port has native VLAN ${d.v.PARKING}, the second one ${d.other}. All ports of a bundle need the same VLAN settings.`, allowed: `VLAN ${d.lost} is missing from the list of the second port. All ports of a bundle need the same VLAN settings.`, speed: 'The second port is fixed to 100 Mbps, the first one negotiates its speed. All ports of a bundle need the same speed.', group: `The first port is in group ${d.group}, the second one in group ${d.group + 1}. Ports with different numbers belong to different bundles.` }[d.fault],
     }),
   },
 

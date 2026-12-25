@@ -46,7 +46,7 @@ function wifiDrill(rng) {
   const all = `${w.std}${sold(w)}: ${w.bands}, up to ${w.rate}.`;
   const form = rng.pick([...(w.wifi ? ['sold', 'std', 'news'] : []), 'band', 'rate']);
   if (form === 'sold') return { q: `Under which name is ${w.std} sold?`, a: w.wifi, x: [...WIFI.filter(o => o.wifi && o !== w).map(o => [o.wifi, `That is ${o.std}.`]), ['Wi-Fi 7', 'That is 802.11be, the one after them.']], why: all };
-  if (form === 'std') return { q: `A box says ${w.wifi}. Which standard is inside?`, a: w.std, x: rng.some(WIFI.filter(o => o !== w), 3).map(o => [o.std, o.wifi ? `That one is sold as ${o.wifi}.` : 'It is older than these names.']), why: all };
+  if (form === 'std') return { q: `A box says ${w.wifi.replace(' and ', ' or ')}. Which standard is inside?`, a: w.std, x: rng.some(WIFI.filter(o => o !== w), 3).map(o => [o.std, o.wifi ? `That one is sold as ${o.wifi}.` : 'It is older than these names.']), why: all };
   if (form === 'news') return { q: `Which standard brought this? "${w.news[0].toUpperCase()}${w.news.slice(1)}."`, a: w.std, x: rng.some(WIFI.filter(o => o !== w), 3).map(o => [o.std, `Its news was: ${o.news}.`]), why: all };
   if (form === 'rate') return { q: `What is the highest theoretical rate of ${w.std}?`, a: w.rate, x: rng.some([...new Set(WIFI.map(o => o.rate))].filter(r => r !== w.rate), 3).map(r => [r, `That is ${WIFI.filter(o => o.rate === r).map(o => o.std).join(' and ')}.`]), why: all };
   if (w.std === '802.11ax') return { q: 'Which of these standards can use the 6 GHz band?', a: '802.11ax', x: ['802.11g', '802.11n', '802.11ac'].map(s => [s, `It works in ${WIFI.find(o => o.std === s).bands} only.`]), why: `${all} The devices for 6 GHz are the ones sold as Wi-Fi 6E.` };

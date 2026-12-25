@@ -86,7 +86,7 @@ const TICKETS = {
     };
   },
   defroute: d => ({
-    say: '"Nobody in the house gets on the internet. Our own servers work."', body: [{ term: routes(d, `10.${d.t}.0.0/16 [1/0] via ${net(d, d.a)}.2`, false) }],
+    say: '"Nobody in the building gets on the internet. Our own servers work."', body: [{ term: routes(d, `10.${d.t}.0.0/16 [1/0] via ${net(d, d.a)}.2`, false) }],
     fix: ['ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'ip route 0.0.0.0 0.0.0.0 203.0.113.2', 'ip route 203.0.113.0 255.255.255.252 203.0.113.1', `ip route 10.${d.s}.0.0 255.255.0.0 203.0.113.1`, 'Set the gateway of all PCs to 203.0.113.1'],
     why: ['The first line says it: "Gateway of last resort is not set". R1 has no line for addresses on the internet.', 'A default route is 0.0.0.0 with the mask 0.0.0.0, and it leads to the next router, 203.0.113.1. 203.0.113.2 is R1 itself.'],
   }),
@@ -111,7 +111,7 @@ const TICKETS = {
   loop: (d, rng) => {
     const p = rng.int(5, 19), mac = `0242.1a00.${hex(rng, 2).join('')}`, m = rng.int(10, 48), s = rng.int(10, 24), flap = x => `09:${m}:${s + x}: %SW_MATM-4-MACFLAP_NOTIF: Host ${mac} in vlan ${d.a} is flapping\n between port Gi0/${p} and port Gi0/24`;
     return {
-      say: '"Nobody in the house can work anymore. Even the phones are dead, and all lights on the switch flicker."', body: [{ term: `09:${m}:${s}: %LINK-3-UPDOWN: Interface GigabitEthernet0/${p}, changed state to up\n${flap(18)}\n${flap(23)}\n${flap(28)}`, note: 'Log of SW-A. Gi0/24 is the old cable to SW-B.' }],
+      say: '"Nobody in the building can work anymore. Even the phones are dead, and all lights on the switch flicker."', body: [{ term: `09:${m}:${s}: %LINK-3-UPDOWN: Interface GigabitEthernet0/${p}, changed state to up\n${flap(18)}\n${flap(23)}\n${flap(28)}`, note: 'Log of SW-A. Gi0/24 is the old cable to SW-B.' }],
       fix: [`Unplug the cable at Gi0/${p}`, 'Restart SW-A', `Switch off the PC with ${mac}`, 'Clear the MAC address table of SW-A', `Turn on PortFast at Gi0/${p}`],
       why: [`One MAC address jumps between Gi0/${p} and Gi0/24, again and again. Its frames go around in a ring.`, `It began seconds after the link at Gi0/${p} came up. Without this cable the ring is open. Then find out why spanning tree did not block it.`],
     };
@@ -168,7 +168,7 @@ const COMPLAINT = { // by what works from the start
   p: d => `"Nobody gets on the internet, neither PC-A nor PC-B. The page with the ${d.page} on our own server opens."`, ai: d => `"PC-B cannot open the page with the ${d.page} on SRV. PC-A can. The internet works on both."`,
 };
 const plan = d => svg(640, 280, 'R1 leads to the main building and, over a trunk, to switch SW1. PC-A and the server SRV are connected to SW1. A second trunk leads from SW1 to SW2, where PC-B is connected.',
-  zone(136, 6, 500, 268, 'this house'), line(78, 78, 178, 78, 'k'), line(230, 78, 342, 78, 'k'), line(394, 78, 514, 78, 'k'), line(358, 96, 300, 194, 'k'), line(378, 96, 436, 194, 'k'), line(540, 96, 540, 194, 'k'),
+  zone(136, 6, 500, 268, 'this building'), line(78, 78, 178, 78, 'k'), line(230, 78, 342, 78, 'k'), line(394, 78, 514, 78, 'k'), line(358, 96, 300, 194, 'k'), line(378, 96, 436, 194, 'k'), line(540, 96, 540, 194, 'k'),
   dev('cloud', 52, 78, ['main building']), dev('router', 204, 78, 'R1'), dev('switch', 368, 78, 'SW1', { up: true }), dev('switch', 540, 78, 'SW2', { up: true }), dev('pc', 292, 212, ['PC-A', `VLAN ${d.a}`]), dev('server', 444, 212, ['SRV', `VLAN ${d.a}`]), dev('pc', 540, 212, ['PC-B', `VLAN ${d.b}`]),
   ...[[172, 70, 'Gi0/0', 'end'], [236, 70, 'Gi0/1', 'start'], [336, 70, 'Gi0/1', 'end'], [400, 70, 'Gi0/12', 'start'], [508, 70, 'Gi0/12', 'end'], [316, 148, `Gi0/${d.pa}`, 'end'], [420, 148, `Gi0/${d.ps}`, 'start'], [550, 148, `Gi0/${d.pb}`, 'start']].map(([x, y, s, anchor]) => text(x, y, s, { size: 12.5, anchor })),
   text(286, 97, 'trunk', { size: 12.5, cls: 'q' }), text(454, 97, 'trunk', { size: 12.5, cls: 'q' }));
@@ -190,7 +190,7 @@ export default [
   },
 
   {
-    id: 'rounds', title: 'One complaint, a whole house to search', on: ['vlan', 'table', 'defroute', 'acl', 'gw'], minutes: 12, exam: true, console: ['R1', 'SW1', 'SW2', 'SRV', 'PC-A', 'PC-B'],
+    id: 'rounds', title: 'One complaint, a whole building to search', on: ['vlan', 'table', 'defroute', 'acl', 'gw'], minutes: 12, exam: true, console: ['R1', 'SW1', 'SW2', 'SRV', 'PC-A', 'PC-B'],
     make(rng) {
       const [a, b, odd] = rng.some([10, 20, 30, 40, 50, 60, 70, 80], 3), [pa, ps] = rng.some([2, 3, 4, 5, 6, 7, 8, 9], 2), [house, na, nb, room, what] = rng.pick(SITES);
       return { kind: rng.pick(DEAL), s: rng.int(20, 220), a, b, odd, pa, ps, pb: rng.int(2, 9), ha: rng.int(21, 90), hb: rng.int(21, 90), bad: rng.pick([11, 100, 254]), end: rng.pick(['Gi0/1', 'Gi0/12']), house, na, nb, room, page: what };
@@ -215,8 +215,8 @@ export default [
     brief: d => [`${d.house} has one router and two switches. Someone calls: ${COMPLAINT[FAULTS[d.kind](d).ok](d)}`, 'The drawing and the table show how everything is meant to be. **One thing in the network is different.** Find it, repair it, and answer the two questions at the end. Cables, PC-A and PC-B are as planned.'],
     shows: d => {
       const A = at(d);
-      return [{ svg: plan(d), cap: 'Consoles for all devices of this house are below. The main building is not yours.' }, { title: 'The plan', body: [{ table: { cols: ['Device', 'VLAN', 'Address', 'Gateway'], rows: [['PC-A', `${d.a} ${d.na}`, `${A.pca}/24`, A.ga], ['SRV', `${d.a} ${d.na}`, `${A.srv}/24`, A.ga], ['PC-B', `${d.b} ${d.nb}`, `${A.pcb}/24`, A.gb]], mono: [2, 3] } },
-        { ul: ['The gateways are on R1, on the subinterfaces of Gi0/1. Both VLANs exist on both switches, and both trunks carry them.', `Whatever is not in this house, the internet too, goes to the main building, ${A.out}. For testing there is PORTAL, ${PORTAL}.`, `The list ${LIST(d)} on R1 has a purpose: SRV answers VLAN ${d.b} only to ping and with its web page, \`http://${A.srv}\`, TCP port 80. Nothing else in VLAN ${d.a} can be reached from there. Everything outside the house is open.`] }] }];
+      return [{ svg: plan(d), cap: 'Consoles for all devices in this building are below. The main building is not yours.' }, { title: 'The plan', body: [{ table: { cols: ['Device', 'VLAN', 'Address', 'Gateway'], rows: [['PC-A', `${d.a} ${d.na}`, `${A.pca}/24`, A.ga], ['SRV', `${d.a} ${d.na}`, `${A.srv}/24`, A.ga], ['PC-B', `${d.b} ${d.nb}`, `${A.pcb}/24`, A.gb]], mono: [2, 3] } },
+        { ul: ['The gateways are on R1, on the subinterfaces of Gi0/1. Both VLANs exist on both switches, and both trunks carry them.', `Whatever is not in this building, the internet too, goes to the main building, ${A.out}. For testing there is PORTAL, ${PORTAL}.`, `The list ${LIST(d)} on R1 has a purpose: SRV answers VLAN ${d.b} only to ping and with its web page, \`http://${A.srv}\`, TCP port 80. Nothing else in VLAN ${d.a} can be reached from there. Everything outside this building is open.`] }] }];
     },
     form: () => [{ key: 'cause', label: 'What was wrong at the start?', pick: Object.values(WRONG) }, { key: 'dev', label: 'On which device?', pick: ['R1', 'SW1', 'SW2', 'SRV', 'PC-A', 'PC-B'] }],
     key: d => { const f = FAULTS[d.kind](d); return { cause: WRONG[f.cause], dev: f.dev }; },

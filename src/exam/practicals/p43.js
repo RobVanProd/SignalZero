@@ -14,16 +14,16 @@ const LAST = 'Every packet that is turned away should be counted, wherever it wa
 const CASES = {
   guests: (s, h) => ({
     list: 'GUEST-IN', nets: [['Internet', 'provider', 'Gi0/0'], ['Guests', `10.${s}.30.0/24`, 'Gi0/1.30'], ['Servers', `10.${s}.10.0/24`, 'Gi0/1.10', 'DNS server'], ['Offices', `10.${s}.20.0/24`, 'Gi0/1.20']],
-    who: { guests: [`10.${s}.30.0`, 24], 'DNS server': [`10.${s}.10.${h}`, 32], offices: [`10.${s}.20.0`, 24], 'our house': [`10.${s}.0.0`, 16], ...ANY },
-    wish: ['Guests may ask our DNS server for names (UDP 53).', 'Apart from that, guests reach nothing in our house, on any port.', 'The internet stays open for them.', DHCP],
-    from: ['guests', 'offices', 'DNS server', 'anyone'], to: ['guests', 'DNS server', 'our house', 'anywhere'], ports: ['UDP 53', 'TCP 443', 'all'],
+    who: { guests: [`10.${s}.30.0`, 24], 'DNS server': [`10.${s}.10.${h}`, 32], offices: [`10.${s}.20.0`, 24], 'our network': [`10.${s}.0.0`, 16], ...ANY },
+    wish: ['Guests may ask our DNS server for names (UDP 53).', 'Apart from that, guests reach nothing on our network, on any port.', 'The internet stays open for them.', DHCP],
+    from: ['guests', 'offices', 'DNS server', 'anyone'], to: ['guests', 'DNS server', 'our network', 'anywhere'], ports: ['UDP 53', 'TCP 443', 'all'],
     lines: [
-      ['permit', ['guests', 'anyone'], ['DNS server'], ['UDP 53'], 'The exception is allowed.', 'Only guests come in here, so "guests" and "anyone" do the same.', 'One server, not the whole house.', 'Questions for names use UDP 53. With "all" guests could also log in to the server.'],
-      ['deny', ['guests', 'anyone'], ['our house'], ['all'], 'Everything else in the house is forbidden.', 'It is still about the guests. "anyone" does the same here.', `10.${s}.0.0/16 covers servers and offices in one line.`, 'No port stays open, so "all".'],
-      ['permit', ['guests', 'anyone'], ['anywhere'], ['all'], 'Without a permit at the end the implicit deny would close the internet too.', 'It is still about the guests. "anyone" does the same here.', 'The house is already forbidden above. What is left is the internet.', 'The internet stays open, not only for web pages.'],
+      ['permit', ['guests', 'anyone'], ['DNS server'], ['UDP 53'], 'The exception is allowed.', 'Only guests come in here, so "guests" and "anyone" do the same.', 'One server, not the whole network.', 'Questions for names use UDP 53. With "all" guests could also log in to the server.'],
+      ['deny', ['guests', 'anyone'], ['our network'], ['all'], 'Everything else on our network is forbidden.', 'It is still about the guests. "anyone" does the same here.', `10.${s}.0.0/16 covers servers and offices in one line.`, 'No port stays open, so "all".'],
+      ['permit', ['guests', 'anyone'], ['anywhere'], ['all'], 'Without a permit at the end the implicit deny would close the internet too.', 'It is still about the guests. "anyone" does the same here.', 'Our network is already forbidden above. What is left is the internet.', 'The internet stays open, not only for web pages.'],
     ],
     at: ['Gi0/1.30, in', 'Gi0/1.30, out', 'Gi0/1.10, in', 'Gi0/0, in'], atWhy: 'The guests come into the router through Gi0/1.30. There their packets are checked before they get anywhere.',
-    swap: ['Guests can no longer ask for names', 'Guests reach the whole house', 'Guests lose the internet, but not the DNS server'], swapWhy: 'The DNS server is part of the house. If the deny comes first, it catches the questions for names, and the permit below is never read.',
+    swap: ['Guests can no longer ask for names', 'Guests reach our whole network', 'Guests lose the internet, but not the DNS server'], swapWhy: 'The DNS server is part of our network. If the deny comes first, it catches the questions for names, and the permit below is never read.',
   }),
   admin: (s, h) => ({
     list: 'OFFICE-IN', nets: [['Internet', 'provider', 'Gi0/0'], ['Offices', `10.${s}.20.0/24`, 'Gi0/1.20', 'admin PC'], ['Switches', `10.${s}.99.0/24`, 'Gi0/1.99'], ['Servers', `10.${s}.10.0/24`, 'Gi0/1.10']],
@@ -40,16 +40,16 @@ const CASES = {
   }),
   phones: (s, h) => ({
     list: 'PHONES-IN', nets: [['Internet', 'provider', 'Gi0/0'], ['Private phones', `10.${s}.50.0/24`, 'Gi0/1.50'], ['Servers', `10.${s}.10.0/24`, 'Gi0/1.10', 'mail server'], ['Offices', `10.${s}.20.0/24`, 'Gi0/1.20']],
-    who: { phones: [`10.${s}.50.0`, 24], 'mail server': [`10.${s}.10.${h}`, 32], offices: [`10.${s}.20.0`, 24], 'our house': [`10.${s}.0.0`, 16], ...ANY },
-    wish: ['The private phones of employees may fetch mail from our mail server (TCP 993).', 'They reach nothing else in our house, on any port.', 'The internet is open for them. They also ask a DNS server there.', DHCP],
-    from: ['phones', 'offices', 'mail server', 'anyone'], to: ['phones', 'mail server', 'our house', 'anywhere'], ports: ['TCP 993', 'TCP 443', 'all'],
+    who: { phones: [`10.${s}.50.0`, 24], 'mail server': [`10.${s}.10.${h}`, 32], offices: [`10.${s}.20.0`, 24], 'our network': [`10.${s}.0.0`, 16], ...ANY },
+    wish: ['The private phones of employees may fetch mail from our mail server (TCP 993).', 'They reach nothing else on our network, on any port.', 'The internet is open for them. They also ask a DNS server there.', DHCP],
+    from: ['phones', 'offices', 'mail server', 'anyone'], to: ['phones', 'mail server', 'our network', 'anywhere'], ports: ['TCP 993', 'TCP 443', 'all'],
     lines: [
-      ['permit', ['phones', 'anyone'], ['mail server'], ['TCP 993'], 'The exception is allowed.', 'Only the phones come in here, so "phones" and "anyone" do the same.', 'One server, not the whole house.', 'Mail is fetched on TCP 993. With "all" a phone could try every other service of the server.'],
-      ['deny', ['phones', 'anyone'], ['our house'], ['all'], 'Everything else in the house is forbidden.', 'It is still about the phones. "anyone" does the same here.', `10.${s}.0.0/16 covers servers and offices in one line.`, 'No port stays open, so "all".'],
-      ['permit', ['phones', 'anyone'], ['anywhere'], ['all'], 'Without a permit at the end the implicit deny would close the internet too.', 'It is still about the phones. "anyone" does the same here.', 'The house is already forbidden above. What is left is the internet.', 'They need more than web pages there, for example DNS.'],
+      ['permit', ['phones', 'anyone'], ['mail server'], ['TCP 993'], 'The exception is allowed.', 'Only the phones come in here, so "phones" and "anyone" do the same.', 'One server, not the whole network.', 'Mail is fetched on TCP 993. With "all" a phone could try every other service of the server.'],
+      ['deny', ['phones', 'anyone'], ['our network'], ['all'], 'Everything else on our network is forbidden.', 'It is still about the phones. "anyone" does the same here.', `10.${s}.0.0/16 covers servers and offices in one line.`, 'No port stays open, so "all".'],
+      ['permit', ['phones', 'anyone'], ['anywhere'], ['all'], 'Without a permit at the end the implicit deny would close the internet too.', 'It is still about the phones. "anyone" does the same here.', 'Our network is already forbidden above. What is left is the internet.', 'They need more than web pages there, for example DNS.'],
     ],
     at: ['Gi0/1.50, in', 'Gi0/1.50, out', 'Gi0/1.10, in', 'Gi0/0, in'], atWhy: 'The phones come into the router through Gi0/1.50. There their packets are checked before they get anywhere.',
-    swap: ['The phones can no longer fetch mail', 'The phones reach the whole house', 'The phones lose the internet, but not the mail'], swapWhy: 'The mail server is part of the house. If the deny comes first, it catches the mail as well, and the permit below is never read.',
+    swap: ['The phones can no longer fetch mail', 'The phones reach our whole network', 'The phones lose the internet, but not the mail'], swapWhy: 'The mail server is part of our network. If the deny comes first, it catches the mail as well, and the permit below is never read.',
   }),
   web: (s, h) => ({
     list: 'INTERNET-IN', nets: [['Internet', 'provider', 'Gi0/0', 'attackers'], ['Offices', `10.${s}.20.0/24`, 'Gi0/1.20'], ['Screened subnet', '203.0.113.0/28', 'Gi0/2', 'web server'], ['Servers', `10.${s}.10.0/24`, 'Gi0/1.10']],
@@ -169,7 +169,7 @@ const FOUND = {
   },
   order: {
     cause: 'order', say: DARK, on: ['guests', 'aclIn'], lines: ['shut', 'names', 'extra', 'rest'], hits: { shut: 214, rest: 95 }, works: ['net', 'closed', 'office'], fix: d => [edit, 'no 10', `${at(d, 25, 35)} ${typed(right(d).shut)}`],
-    seen: () => 'The deny for the house stood at the top. The DNS server is in the house, so the deny caught the questions for names. `show access-lists` counted no match for the permit below it.',
+    seen: () => 'The deny for our network stood at the top. The DNS server is part of it, so the deny caught the questions for names. `show access-lists` counted no match for the permit below it.',
   },
   tail: {
     cause: 'tail', say: DARK, on: ['guests', 'aclIn'], lines: ['names', 'extra', 'shut'], hits: { names: 341, extra: 12, shut: 27 }, works: ['names', 'extra', 'closed', 'office'], fix: () => [edit, 'permit ip any any'],
@@ -181,7 +181,7 @@ const FOUND = {
   },
   out: {
     cause: 'place', say: DARK, on: ['guests', 'aclOut'], lines: GOOD, hits: { shut: 412 }, works: ['closed', 'office'], fix: d => [`interface ${ifs(d).guests}`, `no ip access-group ${LISTNAME} out`, `ip access-group ${LISTNAME} in`],
-    seen: d => `\`show ip interface ${ifs(d).guests}\` named ${LISTNAME} as the outgoing list. So it checked what goes to the guests. All of that has an address of the house as its destination, and the deny caught it.`,
+    seen: d => `\`show ip interface ${ifs(d).guests}\` named ${LISTNAME} as the outgoing list. So it checked what goes to the guests. All of that has an address of our network as its destination, and the deny caught it.`,
   },
   office: {
     cause: 'place', say: `${OPEN} The offices cannot open it anymore.`, on: ['offices', 'aclIn'], lines: GOOD, hits: { names: 77, shut: 58, rest: 1290 }, works: ['names', 'net', 'extra'], fix: d => [`interface ${ifs(d).offices}`, `no ip access-group ${LISTNAME} in`, ...move(d)],
@@ -193,11 +193,11 @@ const FOUND = {
   },
   mask: {
     cause: 'mask', say: OPEN, on: ['guests', 'aclIn'], lines: GOOD, bend: { shut: l => ['deny', 'ip', [l[2][0], 255]] }, hits: { names: 341, extra: 12, rest: 2210 }, works: ['names', 'net', 'extra', 'office'], fix: d => [edit, `no ${at(d, 20, 30)}`, `${at(d, 20, 30)} ${typed(right(d).shut)}`],
-    seen: d => `The deny had 0.0.0.255. That covers only 10.${d.site}.0.0 to 10.${d.site}.0.255, and nothing stands there. The whole house needs 0.0.255.255.`,
+    seen: d => `The deny had 0.0.0.255. That covers only 10.${d.site}.0.0 to 10.${d.site}.0.255, and nothing stands there. Our whole network needs 0.0.255.255.`,
   },
   proto: {
     cause: 'proto', say: DARK, on: ['guests', 'aclIn'], lines: GOOD, bend: { names: l => ['permit', 'tcp', ...l.slice(2)] }, hits: { shut: 318, rest: 95 }, works: ['net', 'extra', 'closed', 'office'], fix: d => [edit, 'no 10', `10 ${typed(right(d).names)}`],
-    seen: () => 'The line for names said "tcp". Questions for names travel over UDP, so they went on to the deny for the house.',
+    seen: () => 'The line for names said "tcp". Questions for names travel over UDP, so they went on to the deny for our network.',
   },
   added: {
     on: ['guests', 'aclIn'], lines: ['names', 'shut', 'rest'], hits: { names: 341, shut: 58, rest: 2210 }, works: ['names', 'net', 'closed', 'office'], fix: d => [edit, `15 ${typed(right(d).extra)}`],
@@ -239,7 +239,7 @@ const guestAcl = {
   shows: d => {
     const h = hosts(d), I = ifs(d), dom = `${d.place[1]}.example`, n = `10.${d.site}`;
     return [
-      { title: 'The plan for the guests', body: [{ ul: ['They ask the DNS server for names (UDP 53).', ...(d.extra ? [`They ${EXTRA[d.extra][1]} on SRV (TCP ${EXTRA[d.extra][0]}).`] : []), `Nothing else in the house (${h.house}/16) answers them, not even a ping.`, 'The internet is open to them, on every port.'] }] },
+      { title: 'The plan for the guests', body: [{ ul: ['They ask the DNS server for names (UDP 53).', ...(d.extra ? [`They ${EXTRA[d.extra][1]} on SRV (TCP ${EXTRA[d.extra][0]}).`] : []), `Nothing else on our network (${h.house}/16) answers them, not even a ping.`, 'The internet is open to them, on every port.'] }] },
       { title: 'R1 and its networks', body: [{ svg: around([['Internet', 'provider', 'Gi0/0', 'www.news.example'], ['Guests', `${n}.30.0/24`, I.guests, 'GUEST-PC'], ['Servers', `${n}.10.0/24`, I.servers, 'DNS, SRV'], ['Offices', `${n}.20.0/24`, I.offices, 'OFFICE-PC']]) }, { table: { cols: ['Name', 'Address'], rows: [['DNS', h.dns], ['SRV', h.srv], ['GUEST-PC', h.guest], ['OFFICE-PC', h.office]], mono: [1] } }] },
       { title: 'Pages to try with curl', body: [{ ul: ['`https://www.news.example` on the internet', `\`https://booking.${dom}\` on SRV`, `\`http://print.${dom}:631\` on SRV`, `\`https://staff.${dom}:8443\` on SRV, the shift plans`] }] },
     ];
@@ -248,10 +248,10 @@ const guestAcl = {
     const h = hosts(d), I = ifs(d), l = right(d), works = FOUND[d.kind].works, open = d.extra ? EXTRA[d.extra][0] : 0, pc = 'GUEST-PC', keep = key => works.includes(key);
     const locked = [22, 443, 631, 8443].filter(p => p !== open);
     return [
-      { key: 'names', keep: keep('names'), text: 'GUEST-PC gets names from the DNS server.', check: e => reach(e, pc, h.dns, 'udp', 53), why: `\`${typed(l.names)}\` has to stand above the deny for the house.` },
+      { key: 'names', keep: keep('names'), text: 'GUEST-PC gets names from the DNS server.', check: e => reach(e, pc, h.dns, 'udp', 53), why: `\`${typed(l.names)}\` has to stand above the deny for our network.` },
       { key: 'net', keep: keep('net'), text: 'GUEST-PC reaches the internet, on every port.', check: e => reach(e, pc, NEWS) && [443, 993].every(p => reach(e, pc, NEWS, 'tcp', p)), why: '`permit ip any any` has to be the last line. Without it the implicit deny drops whatever no line has named.' },
-      ...(d.extra ? [{ key: 'extra', keep: keep('extra'), text: `GUEST-PC ${EXTRA[d.extra][2]} on SRV.`, check: e => reach(e, pc, h.srv, 'tcp', open), why: `\`${typed(l.extra)}\` has to stand above the deny for the house.` }] : []),
-      { key: 'closed', keep: keep('closed'), text: 'Nothing else in the house answers GUEST-PC.', check: e => ![h.dns, h.srv, h.office].some(a => reach(e, pc, a)) && !reach(e, pc, h.dns, 'tcp', 22) && !locked.some(p => reach(e, pc, h.srv, 'tcp', p)), why: `\`${typed(l.shut)}\` closes the house, below the permits for it. And the list works only where it is applied: \`ip access-group ${LISTNAME} in\` on ${I.guests}.` },
+      ...(d.extra ? [{ key: 'extra', keep: keep('extra'), text: `GUEST-PC ${EXTRA[d.extra][2]} on SRV.`, check: e => reach(e, pc, h.srv, 'tcp', open), why: `\`${typed(l.extra)}\` has to stand above the deny for our network.` }] : []),
+      { key: 'closed', keep: keep('closed'), text: 'Nothing else on our network answers GUEST-PC.', check: e => ![h.dns, h.srv, h.office].some(a => reach(e, pc, a)) && !reach(e, pc, h.dns, 'tcp', 22) && !locked.some(p => reach(e, pc, h.srv, 'tcp', p)), why: `\`${typed(l.shut)}\` closes our network, below the permits for it. And the list works only where it is applied: \`ip access-group ${LISTNAME} in\` on ${I.guests}.` },
       { key: 'office', keep: keep('office'), text: 'OFFICE-PC reaches the servers and the internet.', check: e => [22, 443, 631, 8443].every(p => reach(e, 'OFFICE-PC', h.srv, 'tcp', p)) && reach(e, 'OFFICE-PC', h.dns, 'udp', 53) && reach(e, 'OFFICE-PC', NEWS, 'tcp', 443), why: `The list belongs to ${I.guests}, where the guests come in. On any other interface it hits the wrong people.` },
     ];
   },
@@ -314,9 +314,9 @@ function searched(d) {
 const hardenSwitch = {
   id: 'harden-switch', title: 'Inspection of a switch', on: ['unused', 'defaults', 'portsec', 'dot1x'], minutes: 10, exam: true,
   make: inspection,
-  brief: d => [`"${d.home.sw} in ${d.home.place} is ready", says the contractor. Compare it with the rules of the house before you sign, and note what still has to change.`, 'No port has more than one fault. 802.1X is on where a port has the line "authentication port-control auto". What the switch does not show has its default: for port security that is a maximum of 1 and the violation mode shutdown.'],
+  brief: d => [`"${d.home.sw} in ${d.home.place} is ready", says the contractor. Compare it with the house rules before you sign, and note what still has to change.`, 'No port has more than one fault. 802.1X is on where a port has the line "authentication port-control auto". What the switch does not show has its default: for port security that is a maximum of 1 and the violation mode shutdown.'],
   shows: d => [
-    { title: 'The rules of the house', body: [{ ul: [`A port without a name has no device. It is shut down and in VLAN ${d.park}.`, `PCs are in VLAN ${d.pc} and log in with 802.1X. They need no port security.`, `Printers, cameras and other things that cannot log in are in VLAN ${d.thing}. They have port security instead: one address, and a foreign device turns the port off.`, 'Administration works over SSH and nothing else. The switch has no web page.', 'SNMP only in version 3. No names or passwords from the factory.'] }] },
+    { title: 'The house rules', body: [{ ul: [`A port without a name has no device. It is shut down and in VLAN ${d.park}.`, `PCs are in VLAN ${d.pc} and log in with 802.1X. They need no port security.`, `Printers, cameras and other things that cannot log in are in VLAN ${d.thing}. They have port security instead: one address, and a foreign device turns the port off.`, 'Administration works over SSH and nothing else. The switch has no web page.', 'SNMP only in version 3. No names or passwords from the factory.'] }] },
     { title: 'All ports', body: [{ term: status(d), title: d.home.sw }] },
     { title: 'Four ports in the configuration', body: [{ term: `${d.home.sw}#show running-config\n...\n${d.inUse.map(p => portConfig(d, p)).join('\n!\n')}`, title: d.home.sw }] },
     { title: 'Accounts and services in the configuration', body: [{ term: `${d.home.sw}#show running-config | include username|http|ssh|logging|snmp\n${searched(d).map(l => (l.startsWith('transport') ? ` ${l}` : l)).join('\n')}`, title: d.home.sw, note: 'The secret of nadia.k is shortened here.' }] },
