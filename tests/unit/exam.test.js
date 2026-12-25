@@ -107,19 +107,65 @@ test('a guess and a second try minutes later are not evidence', () => {
   }
 });
 
-test('questions come back after 1, 3, 7, 16 and 35 days, at once when missed, and an early answer does not lengthen the step', () => {
-  const st = X.emptyExam(T0);
+test('a point comes back after 1, 3, 7, 16 and 35 days, each time with the question asked longest ago or never', () => {
+  const bank = madeUp(), st = X.emptyExam(T0);
+  st.read['1.4'] = T0;
+  X.record(st, '1.4/dns-0', { right: true, now: T0 });
+  const gaps = [], asked = ['dns-0'];
   let now = T0;
-  const gaps = [];
-  for (let i = 0; i < 6; i++) { const r = X.record(st, 'q', { right: true, now }); gaps.push(Math.round((r.due - now) / DAY)); now = r.due; }
+  for (let i = 0; i < 6; i++) {
+    const { due } = X.pointPlan(st, bank).get('1.4.dns');
+    gaps.push(Math.round((due - now) / DAY));
+    assert.deepEqual(X.dueList(st, bank, due - 1), [], 'not before its day');
+    now = due;
+    const [id, ...more] = X.dueList(st, bank, now);
+    assert.deepEqual(more, [], 'one question is enough for a point');
+    asked.push(id.split('/')[1]);
+    X.record(st, id, { right: true, now });
+  }
   assert.deepEqual(gaps, [1, 3, 7, 16, 35, 35]);
-  const early = X.emptyExam(T0);
-  X.record(early, 'q', { right: true, now: T0 });
-  X.record(early, 'q', { right: true, now: T0 + DAY }); // on its day: from 1 to 3 days
-  X.record(early, 'q', { right: true, now: T0 + 2 * DAY }); // two days early: the step stays 3, counted from today
-  assert.deepEqual([early.items.q.box, early.items.q.due], [2, T0 + 5 * DAY]);
-  X.record(st, 'q', { right: false, now });
-  assert.deepEqual([st.items.q.box, st.items.q.due], [0, now]);
+  assert.deepEqual(asked, ['dns-0', 'dns-1', 'dns-0', 'dns-1', 'dns-0', 'dns-1', 'dns-0']);
+});
+
+test('an early answer puts the day off but does not lengthen the wait, a wrong one costs two steps, and evening questions are due the next afternoon', () => {
+  const bank = madeUp(), st = X.emptyExam(T0);
+  st.read['1.4'] = T0;
+  const plan = () => X.pointPlan(st, bank).get('1.4.dns');
+  const answer = (k, days, right = true) => X.record(st, `1.4/dns-${k}`, { right, now: T0 + days * DAY });
+  answer(0, 0);
+  assert.equal(plan().due, T0 + 20 * HOUR);
+  answer(1, 1);
+  assert.equal(plan().step, 2);
+  answer(0, 2);
+  assert.deepEqual([plan().step, Math.round((plan().due - T0) / DAY)], [2, 5], 'two days early: still three days, counted from now');
+  answer(1, 5); answer(0, 12);
+  assert.equal(plan().step, 4);
+  answer(1, 28, false);
+  assert.equal(plan().step, 2, 'a slip does not throw away a month');
+  assert.deepEqual(X.dueList(st, bank, T0 + 29 * DAY), [], 'the missed question itself asks about the point');
+  assert.deepEqual(X.missedList(st, bank, T0 + 29 * DAY), ['1.4/dns-1']);
+  answer(1, 29);
+  assert.deepEqual([plan().step, Math.round((plan().due - T0) / DAY)], [2, 32]);
+});
+
+test('a missed question that was put right waits until the next day; one that was not is asked again at once', () => {
+  const bank = madeUp(), st = X.emptyExam(T0);
+  st.read['1.4'] = T0;
+  X.record(st, '1.4/dns-0', { right: false, now: T0 });
+  assert.deepEqual(X.missedList(st, bank, T0 + HOUR), ['1.4/dns-0']);
+  X.record(st, '1.4/dns-0', { right: true, first: false, now: T0 + 60e3 });
+  assert.deepEqual([X.missedList(st, bank, T0 + HOUR), X.dueList(st, bank, T0 + HOUR)], [[], []], 'an hour later it would only show what was just read');
+  assert.deepEqual(X.missedList(st, bank, T0 + 14 * HOUR), ['1.4/dns-0']);
+});
+
+test('what a paper asked about pages nobody has opened does not turn into reviews', () => {
+  const bank = madeUp(), st = X.emptyExam(T0);
+  const paper = X.buildPaper(st, bank, { kind: 'full', seed: 1 });
+  X.recordPaper(st, bank, paper, paper.list.map(() => 0), X.markPaper(paper, paper.list.map(() => 0)), { now: T0, secs: 1, finished: true });
+  assert.deepEqual([X.dueList(st, bank, T0 + 2 * DAY), X.missedList(st, bank, T0 + 2 * DAY), X.nextStep(st, bank, { now: T0 + 2 * DAY })], [[], [], { do: 'read', objective: X.ORDER[0] }]);
+  st.read['1.4'] = T0;
+  const missed = paper.list.filter(x => x.obj === '1.4').flatMap(x => bank.pointsOf(x.id));
+  assert.deepEqual(X.dueList(st, bank, T0 + 2 * DAY).flatMap(id => bank.pointsOf(id)).sort(), [...new Set(missed)].sort(), 'once the page is open they do');
 });
 
 test('a session asks new points first, mixes objectives, and brings a missed question back', () => {
@@ -236,12 +282,20 @@ test('one step at a time: read, practice, then the practical, and piled-up revie
   assert.equal(X.nextStep(st, bank, { now: T0 }).do, 'practice');
   for (const id of bank.practice().filter(i => bank.objectiveOf(i) === '1.1')) X.record(st, id, { right: true, now: T0 });
   assert.deepEqual(X.nextStep(st, bank, { now: T0 }), { do: 'read', objective: '1.7' });
-  assert.equal(X.nextStep(st, bank, { now: T0 + 2 * DAY }).do, 'review');
   st.read['1.7'] = T0;
   for (const id of bank.practice().filter(i => bank.objectiveOf(i) === '1.7').slice(0, 14)) X.record(st, id, { right: true, now: T0 });
   assert.equal(X.nextStep(st, bank, { now: T0 }).do, 'practice');
   for (const id of bank.practice().filter(i => bank.objectiveOf(i) === '1.7')) X.record(st, id, { right: true, now: T0 });
-  assert.deepEqual(X.nextStep(st, bank, { now: T0 }), { do: 'practical', job: 'job-17', title: 'Job 1.7', objective: '1.7' });
+  assert.deepEqual(X.nextStep(st, bank, { now: T0 }), { do: 'practical', job: 'job-17', title: 'Job 1.7', objective: '1.7', state: 'new' });
+  assert.equal(X.nextStep(st, bank, { now: T0 + 2 * DAY }).do, 'review', 'more than fifteen points of two pages are waiting');
+  // failed: not again on the same day, the course goes on; passed: again after a week
+  X.recordJob(st, 'job-17', { seed: 1, score: 0.5, aided: false, now: T0, secs: 60 });
+  assert.deepEqual(X.nextStep(st, bank, { now: T0 + HOUR }), { do: 'read', objective: '1.4' });
+  const rested = t => { for (const id of X.dueList(st, bank, t)) X.record(st, id, { right: true, now: t }); return X.nextStep(st, bank, { now: t }); };
+  assert.equal(rested(T0 + DAY).state, 'seen');
+  X.recordJob(st, 'job-17', { seed: 2, score: 1, aided: false, now: T0 + DAY, secs: 60 });
+  assert.equal(rested(T0 + 5 * DAY).do, 'read');
+  assert.deepEqual([rested(T0 + 8 * DAY).do, rested(T0 + 8 * DAY).state], ['practical', 'once']);
 });
 
 test('practical fields: text is forgiving about form, lists are not about content', () => {
@@ -250,6 +304,8 @@ test('practical fields: text is forgiving about form, lists are not about conten
   for (const s of ['10.0.0.0/8', ' 10.0.0.0 / 8 ', '10.0.0.0/8.']) assert.equal(accepts(text, '10.0.0.0/8', s), true, s);
   assert.equal(accepts(text, ['a', 'b'], 'B'), true);
   assert.equal(accepts(text, { test: s => Number(s) > 5, show: '6 or more' }, '7'), true);
+  const after = { test: (s, all) => s === String(Number(all.first) + 1), show: 'one more than the first' };
+  assert.deepEqual([accepts(text, after, '8', { first: '7' }), accepts(text, after, '8', { first: '5' }), accepts(text, after, '8')], [true, false, false], 'a key may look at the other answers');
   assert.equal(accepts(many, ['p', 'q'], ['q', 'p']), true);
   assert.equal(accepts(many, ['p', 'q'], ['p']), false);
   assert.equal(accepts(order, ['1', '2'], ['2', '1']), false);
@@ -341,7 +397,7 @@ test('a stored record is usable whatever it looks like, and nothing valid is los
   assert.deepEqual(X.openRecord(JSON.parse(JSON.stringify(good)), bank, T0 + DAY), good);
   const hurt = { ...JSON.parse(JSON.stringify(good)), read: null, days: [], papers: [null, { score: 'high' }], running: { answers: {} }, last: 5 };
   hurt.items.broken = { n: 1 };
-  hurt.items['9.9/gone'] = { n: 1, box: 1, due: T0, hits: [T0], miss: 0 };
+  hurt.items['9.9/gone'] = { n: 1, box: 1, due: T0, log: [T0] };
   hurt.jobs.broken = 'yes';
   const st = X.openRecord(hurt, bank, T0);
   assert.deepEqual([st.read, st.days, st.papers, st.running, st.last, st.lost], [{}, {}, [], null, null, true]);

@@ -689,7 +689,7 @@ export class App {
     if (!this.courseOn) return null;
     const now = Date.now();
     const st = openRecord(this.store.load(EXAM_KEY), bank, now);
-    return { all: standing(st, bank, now), waiting: dueList(st, bank, now).length + missedList(st, bank).length, started: Object.keys(st.items).length + Object.keys(st.read).length > 0, paper: !!st.running };
+    return { all: standing(st, bank, now), waiting: dueList(st, bank, now).length + missedList(st, bank, now).length, started: Object.keys(st.items).length + Object.keys(st.read).length > 0, paper: !!st.running };
   }
 
   /** What the course may know about the game around it. */

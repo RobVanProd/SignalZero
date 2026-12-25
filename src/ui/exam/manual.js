@@ -50,7 +50,7 @@ export function manual(x, { objective: id = null, section = null } = {}) {
   const pages = x.bank.manual(id);
   const st = standing(x.st, x.bank, x.now()).find(q => q.id === id);
   const done = () => { if (!x.st.read[id]) { x.st.read[id] = x.now(); x.log('exam-read', { objective: id }); x.save(); } };
-  const practice = () => { done(); x.show('practice', { objective: id, size: 12, start: true }); };
+  const practice = () => { done(); x.show('practice', { objective: id, size: 12, news: true, start: true }); };
   const jobs = x.bank.practicalsOf(id);
   const after = ORDER[ORDER.indexOf(id) + 1];
   const foot = h('div', { class: 'x-foot' }, h('h3', {}, 'Now answer for it'), h('p', {}, 'Reading feels like knowing. Close the page in your head and find out.'),

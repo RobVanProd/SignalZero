@@ -59,6 +59,11 @@ export class Bank {
   level(id) { return this.items.get(id)?.lv || this.drills.get(id)?.lv || 1; }
   /** ids of everything that may come up in practice (questions kept for papers are left out) */
   practice() { return this.practiceIds; }
+  /** those of them that ask about a point */
+  about(point) {
+    if (!this.byPoint) { this.byPoint = new Map(); for (const id of this.practiceIds) for (const p of this.pointsOf(id)) this.byPoint.set(p, [...(this.byPoint.get(p) || []), id]); }
+    return this.byPoint.get(point) || [];
+  }
   all() { return this.allIds; }
 
   practicals() { return [...this.jobs.values()]; }

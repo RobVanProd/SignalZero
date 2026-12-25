@@ -1,9 +1,11 @@
 // The exam course: what was answered when, what comes back when, what counts as held, the mock paper and the bar for
 // "ready". Pure functions over one plain state object; the clock and the dice are always passed in. No DOM.
 //
-// Three rules carry it. Remembering is practiced by answering, not by reading. A question comes back after days, not
-// minutes, and later each time it is known. And nothing counts on one good day: evidence needs two, at least RULES.gap
-// apart. The thresholds are written down in docs/EXAM_COURSE.md before anyone has been measured against them.
+// Four rules carry it. Remembering is practiced by answering, not by reading. A point comes back after days, not
+// minutes, and later each time it is known. It is points that come back, not questions: with another question each time
+// there is one, so that the matter is learned and not the wording. And nothing counts on one good day: evidence needs
+// two, at least RULES.gap apart. The thresholds are written down in docs/EXAM_COURSE.md before anyone has been measured
+// against them; scripts/exam-learner.mjs plays the plan day by day.
 import { SYLLABUS, DOMAINS, POINTS, objective, objectiveOf } from '../exam/syllabus.js';
 import { rngOf, seedOf } from '../exam/rng.js';
 import { present, mark } from '../exam/items.js';
@@ -14,13 +16,15 @@ export const HOUR = 3600e3;
 export const DAY = 24 * HOUR;
 
 export const RULES = {
-  steps: [0, 1, 3, 7, 16, 35], // days until a question is due again, by how often it was known
-  gap: 20 * HOUR, // two right answers are two pieces of evidence only this far apart
+  steps: [0, 1, 3, 7, 16, 35], // days until a point is asked about again, by how often it was known
+  back: 2, // steps lost by a wrong answer
+  gap: 20 * HOUR, // two right answers are two pieces of evidence only this far apart: a day, for people who start earlier today
+  batch: 15, // so many waiting questions come before anything new
   fresh: 45 * DAY, // held, but not shown for this long: fading
   held: 0.95, // share of all points that must be held ...
   heldEach: 0.9, // ... and of every single objective
   practical: 0.9, // score that passes a practical, without help
-  paper: { overall: 0.85, domain: 0.75, unseen: 2 / 3, inRow: 2 },
+  paper: { overall: 0.85, domain: 0.75, unseen: 2 / 3, inRow: 2, confirm: 3 * DAY, again: 7 * DAY }, // the wait after a first good one, and after any other
   tickets: 5, // Night Shift tickets without a hint
 };
 
@@ -38,7 +42,13 @@ export const COURSE = [
 ];
 export const ORDER = COURSE.flatMap(c => c.objectives);
 
-export const emptyExam = (now = Date.now()) => ({ v: 1, created: now, items: {}, read: {}, jobs: {}, papers: [], days: {} });
+/** Days of waiting on a step. Four hours short, so that an evening's questions are due the next afternoon. */
+const wait = step => (step ? RULES.steps[step] * DAY - (DAY - RULES.gap) : 0);
+const LAST_STEP = RULES.steps.length - 1;
+
+/** `read`: pages read to the end. `tried`: objectives practiced, with or without reading. Both open an objective. */
+export const emptyExam = (now = Date.now()) => ({ v: 1, created: now, items: {}, read: {}, tried: {}, jobs: {}, papers: [], days: {} });
+const opened = st => new Set([...Object.keys(st.read), ...Object.keys(st.tried || {})]);
 
 /** What an entry of a paper looks like, as a number: a later version of the course may ask something else under its name. */
 function looks(bank, q) {
@@ -57,10 +67,10 @@ function looks(bank, q) {
 export function openRecord(saved, bank, now = Date.now()) {
   const st = { ...emptyExam(now), ...(saved?.v === 1 ? saved : null) };
   const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
-  for (const k of ['items', 'read', 'jobs', 'days']) if (!plain(st[k])) st[k] = {};
+  for (const k of ['items', 'read', 'tried', 'jobs', 'days']) if (!plain(st[k])) st[k] = {};
   if (!Array.isArray(st.papers)) st.papers = [];
   st.papers = st.papers.filter(p => plain(p) && Number.isFinite(p.score) && Array.isArray(p.domains));
-  for (const [id, r] of Object.entries(st.items)) if (!plain(r) || !Array.isArray(r.hits) || !Number.isFinite(r.due)) delete st.items[id];
+  for (const [id, r] of Object.entries(st.items)) if (!plain(r) || !Array.isArray(r.log) || !Number.isFinite(r.due)) delete st.items[id];
   for (const [id, a] of Object.entries(st.jobs)) if (!Array.isArray(a)) delete st.jobs[id];
   const same = p => Array.isArray(p?.paper?.list) && p.paper.list.every(q => { try { return q.looks === looks(bank, q); } catch { return false; } });
   if (st.running && !same(st.running)) { st.running = null; st.lost = true; }
@@ -76,23 +86,33 @@ export const addMinutes = (st, now, min) => tally(st, now, 'min', min);
 /**
  * Record one answer. `first`: the first time it was asked in this session; only that counts as evidence, because a
  * second try minutes later shows what was just read. `sure: false` = right, but the player says it was a guess.
+ * On record: `log`, the last answers that count, as times, a wrong one with a minus; `box` and `due`, the question's own
+ * wait. The box only matters for questions that were missed (box 0) and for the abbreviations: see pointPlan.
  */
 export function record(st, id, { right, sure = true, first = true, now }) {
-  const r = (st.items[id] ||= { n: 0, box: 0, due: 0, hits: [], miss: 0 });
+  const r = (st.items[id] ||= { n: 0, box: 0, due: 0, log: [] });
   r.n++;
   r.last = now;
   tally(st, now, 'q');
   if (right) tally(st, now, 'right');
   if (!right || !sure) {
-    if (first) { r.box = 0; r.miss = now; r.due = now; }
+    if (first) { r.box = 0; r.due = now; r.log = [...r.log, -now].slice(-8); }
     return r;
   }
   if (first) {
-    if (now >= r.due) r.box = Math.min(r.box + 1, RULES.steps.length - 1); // known early proves little: the box waits
-    r.hits = [...r.hits, now].slice(-6);
-    r.due = Math.max(r.due, now + RULES.steps[r.box] * DAY);
-  } else if (r.box === 0) r.due = now + RULES.steps[1] * DAY / 2; // corrected today, asked again next time
+    if (now >= r.due) r.box = Math.min(r.box + 1, LAST_STEP); // known early proves little: the box waits
+    r.log = [...r.log, now].slice(-8);
+    r.due = Math.max(r.due, now + wait(r.box));
+  } else if (r.box === 0) r.due = now + wait(1) / 2; // put right today, asked again tomorrow: until then it would only show what was just read
   return r;
+}
+
+/** The answers that count to all questions about a point, put together in order of time; wrong ones with a minus. */
+function evidence(st, bank) {
+  const out = new Map();
+  for (const [id, r] of Object.entries(st.items)) for (const p of bank.pointsOf(id)) out.set(p, [...(out.get(p) || []), ...r.log]);
+  for (const log of out.values()) log.sort((a, b) => Math.abs(a) - Math.abs(b));
+  return out;
 }
 
 /**
@@ -100,24 +120,29 @@ export function record(st, id, { right, sure = true, first = true, now }) {
  * right on one day · held: right on two days · fading: held, but not shown for a long time.
  */
 export function pointStates(st, bank, now) {
-  const out = new Map();
-  for (const id of POINTS.keys()) out.set(id, { state: 'new', hits: [], miss: 0 });
-  for (const [id, r] of Object.entries(st.items)) {
-    for (const p of bank.pointsOf(id)) {
-      const e = out.get(p);
-      if (!e) continue;
-      e.hits.push(...r.hits);
-      e.miss = Math.max(e.miss, r.miss || 0);
-      if (e.state === 'new') e.state = 'seen';
-    }
+  const all = evidence(st, bank), out = new Map();
+  for (const id of POINTS.keys()) {
+    const log = all.get(id), last = log?.[log.length - 1] || 0;
+    out.set(id, { state: !log ? 'new' : last <= 0 ? 'seen' : last - log.find(t => t > 0) < RULES.gap ? 'once' : now - last > RULES.fresh ? 'fading' : 'held', last: Math.abs(last) });
   }
-  for (const e of out.values()) {
-    if (e.state === 'new') continue;
-    const hits = e.hits.sort((a, b) => a - b);
-    const last = hits[hits.length - 1] || 0;
-    if (!last || last < e.miss) continue;
-    e.state = last - hits[0] >= RULES.gap ? (now - last > RULES.fresh ? 'fading' : 'held') : 'once';
-    e.last = last;
+  return out;
+}
+
+/**
+ * When every point that was asked about is to be asked about again. A right answer on its day takes it one step
+ * further, an early one only puts the day off, a wrong one brings it back the next day and costs RULES.back steps.
+ * `from`: since when it has been waiting.
+ */
+export function pointPlan(st, bank) {
+  const out = new Map();
+  for (const [p, log] of evidence(st, bank)) {
+    let step = 0, last = 0, missed = false;
+    for (const t of log) {
+      if (t < 0) { step = Math.max(0, step - RULES.back); last = -t; missed = true; continue; }
+      if (t >= last + wait(step)) step = Math.min(step + 1, LAST_STEP);
+      last = t; missed = false;
+    }
+    out.set(p, { step, from: last, due: last + (missed ? wait(1) / 2 : wait(step)) });
   }
   return out;
 }
@@ -141,18 +166,39 @@ export function recordJob(st, id, { seed, score, aided, now, secs }) {
 export function jobState(st, id) {
   const all = st.jobs[id] || [];
   const good = all.filter(x => !x.aided && x.score >= RULES.practical).map(x => x.t).sort((a, b) => a - b);
-  return { tries: all.length, best: all.length ? Math.max(...all.map(x => x.score)) : null, state: !all.length ? 'new' : !good.length ? 'seen' : good[good.length - 1] - good[0] >= RULES.gap ? 'held' : 'once' };
+  return { tries: all.length, last: all.length ? all[all.length - 1].t : 0, best: all.length ? Math.max(...all.map(x => x.score)) : null, state: !all.length ? 'new' : !good.length ? 'seen' : good[good.length - 1] - good[0] >= RULES.gap ? 'held' : 'once' };
 }
 
 // ------------------------------------------------------------------ choosing questions
-const recOf = (st, id) => st.items[id] || null;
-export const isDue = (r, now) => !!r && r.n > 0 && r.due <= now;
+/** Missed questions waiting to be asked again. */
+export const missedList = (st, bank, now) => bank.practice().filter(id => { const r = st.items[id]; return r && r.box === 0 && r.due <= now; });
 
-/** Practice questions whose day has come, the longest waiting first. */
+/**
+ * One question for every point whose day has come, the most overdue (in proportion to its wait) first. A question never
+ * asked before is taken where there is one, simple ones first, then the one asked longest ago. Points that a missed
+ * question asks about anyway are left to it.
+ */
 export function dueList(st, bank, now) {
-  return bank.practice().filter(id => { const r = recOf(st, id); return r && r.box > 0 && r.due <= now; }).sort((a, b) => st.items[a].due - st.items[b].due);
+  const open = opened(st), plan = pointPlan(st, bank);
+  const late = p => { const e = plan.get(p); return (now - e.from) / (e.due - e.from || 1); };
+  const left = new Set([...plan.keys()].filter(p => POINTS.has(p) && plan.get(p).due <= now && open.has(objectiveOf(p))));
+  for (const id of missedList(st, bank, now)) for (const p of bank.pointsOf(id)) left.delete(p);
+  const out = [];
+  for (const p of [...left].sort((a, b) => late(b) - late(a))) {
+    if (!left.has(p)) continue;
+    let best = null, rank = null;
+    for (const id of bank.about(p)) {
+      if (!open.has(bank.objectiveOf(id)) || out.includes(id)) continue;
+      const r = st.items[id], also = bank.pointsOf(id).filter(q => left.has(q)).length;
+      const k = r ? [1, r.last, 0] : [0, -also, bank.level(id)];
+      if (!rank || k[0] < rank[0] || (k[0] === rank[0] && (k[1] < rank[1] || (k[1] === rank[1] && k[2] < rank[2])))) { best = id; rank = k; }
+    }
+    if (!best) continue;
+    out.push(best);
+    for (const q of bank.pointsOf(best)) left.delete(q);
+  }
+  return out;
 }
-export const missedList = (st, bank) => bank.practice().filter(id => { const r = recOf(st, id); return r && r.n > 0 && r.box === 0; });
 
 /** Neighbours in a session come from different objectives where that is possible: mixing is harder and lasts longer. */
 export function interleave(ids, bank) {
@@ -167,34 +213,37 @@ export function interleave(ids, bank) {
 }
 
 /**
- * The questions of one session. With an objective: its points that were never asked first, then what was missed, then
- * what is due. Without: the day's mix of due, missed and new questions from everything opened so far.
+ * The questions of one session. With an objective: its points that were never asked about first, then what was missed,
+ * then what is due. Without: what was missed and what is due from everything opened so far, filled up with questions
+ * never asked. `news`: while there are points nobody has asked about, only as many questions as it takes to open them.
  */
-export function choose(st, bank, { size = 12, objective: obj = null, now, seed = now }) {
+export function choose(st, bank, { size = 12, objective: obj = null, news = false, now, seed = now }) {
   const rng = rngOf('session', seed);
   const states = pointStates(st, bank, now);
-  const open = obj ? new Set([obj]) : new Set(SYLLABUS.filter(o => st.read[o.id] || Object.keys(st.items).some(id => bank.objectiveOf(id) === o.id)).map(o => o.id));
+  const open = obj ? new Set([obj]) : opened(st);
   const pool = bank.practice().filter(id => open.has(bank.objectiveOf(id)));
   const due = dueList(st, bank, now).filter(id => open.has(bank.objectiveOf(id)));
-  const missed = rng.shuffle(missedList(st, bank).filter(id => open.has(bank.objectiveOf(id))));
+  const missed = rng.shuffle(missedList(st, bank, now).filter(id => open.has(bank.objectiveOf(id))));
   // new questions: those that open points nobody has asked about yet come first, simple ones before tricky ones
   const covered = new Set([...states].filter(([, e]) => e.state !== 'new').map(([p]) => p));
+  const opening = news && [...open].some(o => objective(o).points.some(p => !covered.has(p.id)));
   const fresh = [];
-  let rest = rng.shuffle(pool.filter(id => !recOf(st, id)));
+  let rest = rng.shuffle(pool.filter(id => !st.items[id]));
   while (rest.length) {
     let best = -1, bestScore = -Infinity;
     rest.forEach((id, i) => {
-      const news = bank.pointsOf(id).filter(p => !covered.has(p)).length;
-      const s = Math.min(news, 2) * 10 - bank.level(id);
+      const opens = bank.pointsOf(id).filter(p => !covered.has(p) && open.has(objectiveOf(p))).length;
+      const s = Math.min(opens, 2) * 10 - bank.level(id);
       if (s > bestScore) { bestScore = s; best = i; }
     });
+    if (opening && bestScore <= 0) break;
     const id = rest.splice(best, 1)[0];
     fresh.push(id);
     for (const p of bank.pointsOf(id)) covered.add(p);
     if (fresh.length >= size) rest = [];
   }
-  const early = rng.shuffle(pool.filter(id => { const r = recOf(st, id); return r && r.box > 0 && r.due > now; })).sort((a, b) => st.items[a].box - st.items[b].box);
-  const lists = obj ? [[fresh, 1], [missed, 1], [due, 1], [early, 1]] : [[due, 0.6], [missed, 0.25], [fresh, 1], [due, 1], [missed, 1]];
+  const early = rng.shuffle(pool.filter(id => { const r = st.items[id]; return r && r.box > 0 && r.due > now; })).sort((a, b) => st.items[a].box - st.items[b].box);
+  const lists = opening ? [[fresh, 1]] : obj ? [[fresh, 1], [missed, 1], [due, 1], [early, 1]] : [[missed, 0.4], [due, 1], [missed, 1], [fresh, 1], [early, 1]];
   const out = [];
   for (const [list, share] of lists) {
     let room = Math.min(size - out.length, Math.ceil(size * share));
@@ -238,6 +287,8 @@ export class Session {
     if (!c?.result) return;
     const { right, first, secs } = c.result;
     const known = right && sure;
+    const obj = this.bank.objectiveOf(c.id);
+    if (obj) (this.st.tried ||= {})[obj] ||= this.clock();
     record(this.st, c.id, { right, sure, first, now: this.clock() });
     this.log.push({ id: c.id, item: c.item, right, sure, first, secs });
     if (!known && c.turn < 3) {
@@ -302,7 +353,8 @@ export function buildPaper(st, bank, { kind = 'full', seed, only = null }) {
     const want = split(perDomain[d.id], objs.map(o => o.points.length + 6)); // bigger objectives get somewhat more
     objs.forEach((o, k) => {
       const used = new Set();
-      const rank = id => (bank.isReserve(id) ? 0 : 2) + (wasSeen(st, id) ? (bank.isGenerated(id) ? 0 : 1) : 0);
+      // kept for papers and never shown, then never shown, then the rest, the longest not seen first
+      const rank = id => (bank.isGenerated(id) ? 0 : wasSeen(st, id) ? 2 + (st.items[id]?.last || st.seen?.[id] || 0) : bank.isReserve(id) ? 0 : 1);
       const ids = rng.shuffle(bank.all().filter(id => bank.objectiveOf(id) === o.id)).sort((a, b) => rank(a) - rank(b));
       const take = [];
       // first pass: no point twice; second pass: whatever is needed to fill
@@ -347,6 +399,14 @@ export function recordPaper(st, bank, paper, results, res, { now, secs, finished
 
 export const paperPasses = p => p.kind === 'full' && p.finished && p.score >= RULES.paper.overall && p.domains.every(d => d === null || d >= RULES.paper.domain) && p.unseen >= RULES.paper.unseen;
 
+/** Full papers in a row, counted back from the last one, that met the bar. */
+function inRow(st) {
+  const full = st.papers.filter(p => p.kind === 'full');
+  let n = 0;
+  while (n < full.length && paperPasses(full[full.length - 1 - n])) n++;
+  return n;
+}
+
 // ------------------------------------------------------------------ the bar for "ready", and what to do next
 /** The four conditions of docs/EXAM_COURSE.md. `tickets`: Night Shift tickets closed without a hint. */
 export function readiness(st, bank, { now, tickets = 0 }) {
@@ -356,9 +416,7 @@ export function readiness(st, bank, { now, tickets = 0 }) {
   const weak = all.filter(o => o.share < RULES.heldEach);
   const jobs = bank.practicals().map(p => jobState(st, p.id));
   const jobsHeld = jobs.filter(j => j.state === 'held').length;
-  const full = st.papers.filter(p => p.kind === 'full');
-  let run = 0;
-  for (let i = full.length - 1; i >= 0 && paperPasses(full[i]); i--) run++;
+  const run = inRow(st);
   const need = Math.ceil(total * RULES.held);
   return [
     { id: 'points', have: held, need, ok: held >= need && !weak.length, weak: weak.map(o => o.id) },
@@ -368,22 +426,30 @@ export function readiness(st, bank, { now, tickets = 0 }) {
   ];
 }
 
-/** One thing to do now. Reviews that have piled up come first, then the page being learned, then practicals, then papers. */
+/**
+ * One thing to do now. Reviews that have piled up come first, then the page being learned, then its practicals, then the
+ * next page. A practical passed once is repeated a week later, as soon as possible when there is nothing left to read.
+ * After the last page come full papers, a few days apart, with reviews in between. A paper that is due for a week goes
+ * before the reviews: someone who never gets to the end of them must still find out where they stand.
+ */
 export function nextStep(st, bank, { now }) {
-  const due = dueList(st, bank, now).length;
-  const missed = missedList(st, bank).length;
+  const due = dueList(st, bank, now).length, missed = missedList(st, bank, now).length;
   const all = Object.fromEntries(standing(st, bank, now).map(o => [o.id, o]));
-  if (due + missed >= 15) return { do: 'review', due, missed };
+  const review = { do: 'review', due, missed };
   const open = ORDER.find(id => all[id].read && all[id].n.new > 0);
-  if (open) return { do: 'practice', objective: open, left: all[open].n.new };
-  const job = ORDER.filter(id => all[id].read).flatMap(id => all[id].jobs.map(j => ({ ...j, objective: id }))).find(j => j.state === 'new' || j.state === 'seen');
-  if (job) return { do: 'practical', job: job.id, title: job.title, objective: job.objective };
   const unread = ORDER.find(id => !all[id].read);
+  const jobs = ORDER.filter(id => all[id].read).flatMap(id => all[id].jobs.map(j => ({ ...j, objective: id })));
+  const last = st.papers.filter(p => p.kind === 'full').reduce((a, p) => (!a || p.t > a.t ? p : a), null);
+  const good = inRow(st), paper = last ? last.t + (good && good < RULES.paper.inRow ? RULES.paper.confirm : RULES.paper.again) : 0;
+  const through = !open && !unread && !jobs.some(j => j.state === 'new');
+  if (through && (!last || now - last.t >= RULES.paper.again)) return { do: 'paper' };
+  if (due + missed >= RULES.batch) return review;
+  if (open) return { do: 'practice', objective: open, left: all[open].n.new };
+  const again = { new: 0, seen: RULES.gap, once: unread ? wait(3) : RULES.gap, held: Infinity };
+  const job = ['new', 'seen', 'once'].map(state => jobs.find(j => j.state === state && now - j.last >= again[state])).find(Boolean);
+  if (job) return { do: 'practical', job: job.id, title: job.title, objective: job.objective, state: job.state };
   if (unread) return { do: 'read', objective: unread };
-  if (due + missed) return { do: 'review', due, missed };
-  const again = ORDER.flatMap(id => all[id].jobs.map(j => ({ ...j, objective: id }))).find(j => j.state === 'once' && now - Math.max(...st.jobs[j.id].map(x => x.t)) >= RULES.gap);
-  if (again) return { do: 'practical', job: again.id, title: again.title, objective: again.objective };
-  const lastPaper = st.papers[st.papers.length - 1];
-  if (!lastPaper || now - lastPaper.t >= RULES.gap) return { do: 'paper' };
-  return { do: 'rest', at: Math.min(...bank.practice().map(id => st.items[id]?.due ?? Infinity)) };
+  if (now >= paper) return { do: 'paper' };
+  if (due + missed) return review;
+  return { do: 'rest', at: Math.min(paper, ...[...pointPlan(st, bank).values()].map(e => e.due), ...bank.practice().filter(id => st.items[id]?.box === 0).map(id => st.items[id].due), ...jobs.map(j => j.last + again[j.state])) };
 }

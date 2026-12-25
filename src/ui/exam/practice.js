@@ -15,7 +15,7 @@ const SIZES = [10, 20, 40];
 /** What to practice: the day's mix, one objective, or one kind of generated question. */
 function setup(x) {
   const now = x.now();
-  const due = dueList(x.st, x.bank, now).length, missed = missedList(x.st, x.bank).length;
+  const due = dueList(x.st, x.bank, now).length, missed = missedList(x.st, x.bank, now).length;
   const open = standing(x.st, x.bank, now).filter(o => o.read || o.n.new < o.total);
   let size = x.st.size || 20;
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Number of questions' }, SIZES.map(n => h('button', { type: 'button', class: n === size ? 'on' : '', 'aria-pressed': String(n === size), onclick: e => { size = x.st.size = n; for (const b of seg.children) { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); } } }, String(n))));
@@ -30,10 +30,10 @@ function setup(x) {
       h('div', { class: 'ft' }, h('button', { class: 'btn primary', type: 'button', disabled: !open.length, onclick: () => x.show('practice', { size, start: true }) }, 'Start the mix', icon('go')))));
 }
 
-export function practice(x, { objective: obj = null, size = 20, start = false, ids = null } = {}) {
+export function practice(x, { objective: obj = null, size = 20, news = false, start = false, ids = null } = {}) {
   if (!start && !ids) return { el: setup(x), title: 'Practice' };
   const now = x.now();
-  const list = ids || choose(x.st, x.bank, { size, objective: obj, now });
+  const list = ids || choose(x.st, x.bank, { size, objective: obj, news, now });
   if (!list.length) return { el: h('div', { class: 'x-setup' }, h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('h2', {}, 'No questions here yet')), h('div', { class: 'bd' }, h('p', {}, 'Open a page of the manual first.')), h('div', { class: 'ft' }, h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('manual') }, 'To the manual')))), title: 'Practice' };
   const s = new Session(x.st, x.bank, list, { seed: seedOf(now), clock: x.now });
   x.log('exam-practice', { objective: obj, n: list.length });
@@ -83,13 +83,12 @@ export function practice(x, { objective: obj = null, size = 20, start = false, i
     if (!s.closed) { s.closed = true; x.log('exam-session', { objective: obj, asked: sum.asked, right: sum.right, secs: sum.secs }); }
     const now2 = x.now();
     const o = obj ? standing(x.st, x.bank, now2).find(q => q.id === obj) : null;
-    const comes = Math.min(...s.log.map(q => x.st.items[q.id].due).filter(t => t > now2));
     el.replaceChildren(h('section', { class: 'card sheet holes x-card' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, 1), name), h('span', {}, formName('drill'))), h('h2', {}, `${sum.right} of ${sum.asked} at the first try`)),
       h('div', { class: 'bd' }, h('p', {}, `${fmtDuration(Math.max(sum.secs, 1))} of answering${sum.asked ? `, ${Math.round(sum.secs / Math.max(1, s.log.length))} seconds a question. The exam leaves you about 60` : ''}.`),
         o && o.n.new ? h('p', {}, `${o.n.new} of ${o.total} points of ${obj} have not been asked yet.`) : null,
         sum.missed.length ? h('div', {}, h('h4', {}, 'To look at again'), h('ul', { class: 'clean' }, sum.missed.map(i => { const sec = x.bank.sectionFor(i); return h('li', {}, rich(i.q, { quiet: true }), sec ? [' ', h('button', { class: 'linkish', type: 'button', onclick: () => x.show('manual', { objective: sec.obj, section: sec.id }) }, `${sec.obj} ${sec.title}`)] : null); }))) : h('p', {}, 'Nothing missed. The real test is whether you still know it in a few days.'),
-        Number.isFinite(comes) ? h('p', { class: 'small muted' }, `What you knew comes back after ${RULES.steps[1]} day at first, then after ${RULES.steps.slice(2).join(', ')} days. What you missed is in the next mix.`) : null),
-      h('div', { class: 'ft' }, h('button', { class: 'btn', type: 'button', onclick: () => x.show('record') }, 'Where I stand'), h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { objective: obj, size, start: true }) }, 'Another round', icon('go')))));
+        h('p', { class: 'small muted' }, `What you missed comes back tomorrow. What you knew is asked again after ${RULES.steps[1]} day at first, then after ${RULES.steps.slice(2, -1).join(', ')} and ${RULES.steps[RULES.steps.length - 1]} days, with another question where there is one.`)),
+      h('div', { class: 'ft' }, h('button', { class: 'btn', type: 'button', onclick: () => x.show('record') }, 'Where I stand'), h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { objective: obj, size: Math.max(size, 10), news, start: true }) }, 'Another round', icon('go')))));
     el.querySelector('.x-card').tabIndex = -1;
     el.querySelector('.x-card').focus({ preventScroll: true });
   }

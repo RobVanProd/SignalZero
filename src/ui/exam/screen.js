@@ -82,7 +82,7 @@ export class ExamScreen {
     this.body.dataset.view = name;
     this.root.classList.toggle('sitting', !!this.view.running);
     this.exit.textContent = this.view.running ? 'Stop' : 'Exit';
-    const due = dueList(this.st, this.bank, this.now()).length + missedList(this.st, this.bank).length;
+    const due = dueList(this.st, this.bank, this.now()).length + missedList(this.st, this.bank, this.now()).length;
     for (const [k, b] of Object.entries(this.tabs)) { b.classList.toggle('on', k === name); if (k === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
     this.tabs.practice.replaceChildren('Practice', ...(due ? [h('i', { class: 'ex-due', 'aria-label': `${due} waiting` }, String(due))] : []));
     this.body.tabIndex = -1;

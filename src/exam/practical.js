@@ -32,13 +32,16 @@ export function fieldsOf(form) {
 const tidy = s => norm(s).replace(/\s*([/:,.-])\s*/g, '$1');
 const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 
-/** Does this answer satisfy what the key wants? want: text | list of accepted texts | { test, show } */
-export function accepts(field, want, got) {
+/**
+ * Does this answer satisfy what the key wants? want: text | list of accepted texts | { test(answer, all), show }.
+ * `all` are the answers of the whole form, for a field whose right answer depends on another one.
+ */
+export function accepts(field, want, got, all = {}) {
   if (field.kind === 'many') return sameSet([...(got || [])], want);
   if (field.kind === 'order') return Array.isArray(got) && got.length === want.length && want.every((w, i) => w === got[i]);
   if (got === null || got === undefined || got === '') return false;
   if (field.kind === 'pick') return [want].flat().includes(got);
-  if (typeof want === 'object' && !Array.isArray(want)) return !!want.test(tidy(got));
+  if (typeof want === 'object' && !Array.isArray(want)) return !!want.test(tidy(got), all);
   return [want].flat().some(w => tidy(w) === tidy(got));
 }
 
@@ -62,10 +65,12 @@ export class Attempt {
     this.key = def.key ? def.key(this.d) : {};
     this.why = def.why ? def.why(this.d) : {};
     this.tasks = def.tasks ? def.tasks(this.d) : [];
-    this.eng = def.console ? def.net(this.d) : null;
     for (const f of this.fields) if (f.kind === 'order' && !this.answers[f.key]) this.answers[f.key] = rngOf(def.id, seed, f.key).shuffle(f.order);
     for (const f of this.fields) if (f.kind === 'order' && f.order.length > 1 && accepts(f, this.key[f.key], this.answers[f.key])) this.answers[f.key] = [...f.order].reverse(); // never handed over solved
   }
+
+  /** The network behind the consoles, built when it is first needed: a whole healthy district takes a quarter of a second. */
+  get eng() { return (this.net ??= this.def.console ? this.def.net(this.d) : null); }
 
   brief() { return [this.def.brief(this.d)].flat(); }
   shows() { return this.def.shows ? [this.def.shows(this.d)].flat() : []; }
@@ -78,7 +83,7 @@ export class Attempt {
     const worked = this.tasks.some((t, i) => !t.keep && state[i]);
     const parts = [
       ...this.tasks.map((t, i) => ({ key: t.key, label: t.text, ok: state[i] && (!t.keep || worked), want: null, why: t.why })),
-      ...this.fields.map(f => ({ key: f.key, label: f.label || f.key, ok: accepts(f, this.key[f.key], this.answers[f.key]), want: wanted(f, this.key[f.key]), why: this.why[f.key] })),
+      ...this.fields.map(f => ({ key: f.key, label: f.label || f.key, ok: accepts(f, this.key[f.key], this.answers[f.key], this.answers), want: wanted(f, this.key[f.key]), why: this.why[f.key] })),
     ];
     const right = parts.filter(p => p.ok).length;
     return { right, total: parts.length, score: parts.length ? right / parts.length : 0, parts };

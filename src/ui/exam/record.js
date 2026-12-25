@@ -15,12 +15,12 @@ function next(x) {
   const n = nextStep(x.st, x.bank, { now: x.now() });
   const o = n.objective && objective(n.objective);
   return {
-    review: () => ['Practice', `${many(n.due + n.missed, 'question')} came back`, 'You knew them once, or missed them last time. Answering them now, before they are gone, is what makes them stay.', `Answer ${Math.min(15, n.due + n.missed)} now`, () => x.show('practice', { size: 15, start: true })],
-    practice: () => ['Practice', `Finish ${o.id}`, `You have read the page on ${lower(o.title)}. ${many(n.left, 'point')} on it ${n.left === 1 ? 'has' : 'have'} not been asked yet.`, `Practice ${o.id}`, () => x.show('practice', { objective: o.id, size: 12, start: true })],
-    practical: () => ['Practical', n.title, `Objective ${o.id}. The exam does not only ask, it hands you something to set up or to sort out.`, 'Start the practical', () => x.show('practical', { id: n.job })],
+    review: () => ['Practice', `${many(n.due + n.missed, 'question')} for today`, 'About points you knew once, or missed last time. Answering for them now, before they are gone, is what makes them stay.', `Answer ${Math.min(RULES.batch, n.due + n.missed)} now`, () => x.show('practice', { size: Math.min(RULES.batch, n.due + n.missed), start: true })],
+    practice: () => ['Practice', `Finish ${o.id}`, `You have read the page on ${lower(o.title)}. ${many(n.left, 'point')} on it ${n.left === 1 ? 'has' : 'have'} not been asked yet.`, `Practice ${o.id}`, () => x.show('practice', { objective: o.id, size: 12, news: true, start: true })],
+    practical: () => ['Practical', n.title, `Objective ${o.id}. ${{ new: 'The exam does not only ask, it hands you something to set up or to sort out.', seen: 'It did not work out last time. The numbers are new, the task is the same.', once: 'You have done this once. Doing it again on another day is what shows that you can.' }[n.state]}`, 'Start the practical', () => x.show('practical', { id: n.job })],
     read: () => ['Manual', `${o.id} ${o.title}`, SYLLABUS.some(q => x.st.read[q.id]) ? 'The next page of the course.' : 'Start here. Read a page, answer questions about it, and come back tomorrow: that is the whole method.', 'Open the page', () => x.show('manual', { objective: o.id })],
     paper: () => ['Mock exam', x.st.papers.length ? 'Sit another paper' : 'Sit your first paper', 'You have worked through the course. A paper under exam conditions shows what is still missing.', 'To the paper', () => x.show('paper')],
-    rest: () => ['Nothing due', 'Come back later', `The next question returns ${when(n.at, x.now())}. Repeating it sooner would feel good and prove nothing.`, 'Practice anyway', () => x.show('practice')],
+    rest: () => ['Nothing due', 'Come back later', `The next question returns ${when(n.at, x.now())}. Repeating it sooner would feel good and prove nothing. The abbreviations are a deck of their own.`, 'Go through the words', () => x.show('words')],
   }[n.do]();
 }
 const lower = t => (/^[A-Z]{2}|^IPv|^DHCP/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
@@ -36,7 +36,7 @@ function bar(x) {
   const list = readiness(x.st, x.bank, { now: x.now(), tickets: x.host.tickets });
   const ready = list.every(r => r.ok);
   return h('section', { class: 'x-bar glass' }, h('h3', {}, ready ? 'You meet the bar' : 'The bar'),
-    h('p', { class: 'small muted' }, ready ? 'Everything we can check, you have shown. Book the exam.' : 'Meet all four and we would send you to the exam.'),
+    h('p', { class: 'small muted' }, ready ? 'Everything we can check, you have shown. Book the exam for one of the next days, and keep answering what comes back until then: two weeks without it cost a lot.' : 'Meet all four and we would send you to the exam.'),
     list.map(r => {
       const [name, how] = BAR[r.id](r);
       const share = r.need ? Math.min(1, r.have / r.need) : 0;
@@ -65,7 +65,7 @@ export function record(x) {
   const by = Object.fromEntries(all.map(o => [o.id, o]));
   const held = all.reduce((a, o) => a + o.n.held, 0);
   const [kind, title, text, label, go] = next(x);
-  const due = dueList(x.st, x.bank, now).length + missedList(x.st, x.bank).length;
+  const due = dueList(x.st, x.bank, now).length + missedList(x.st, x.bank, now).length;
   const tip = h('div', { class: 'x-tip', role: 'status' }, h('span', { class: 'muted' }, 'Point at a building to see what you hold there.'));
   const tell = o => tip.replaceChildren(h('b', {}, `${o.id} ${o.title}`), h('span', { class: 'mono' }, Object.entries(WORDS).filter(([k]) => o.n[k]).map(([k, w]) => `${o.n[k]} ${w}`).join(' · ')));
   const city = h('div', { class: 'x-city' }, cityBlocks(all, DOMAINS).map(b => {

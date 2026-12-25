@@ -16,8 +16,8 @@ import { rich } from './blocks.js';
 const pct = v => `${Math.round(v * 100)}%`;
 const clock = s => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`;
 
-/** Questions kept for papers that this player has never seen. */
-export const unseenLeft = (st, bank) => [...bank.items.values()].filter(i => i.exam && !wasSeen(st, i.id)).length;
+/** Written questions this player has never seen. A full paper takes about 75. */
+const unseenLeft = (st, bank) => [...bank.items.keys()].filter(id => !wasSeen(st, id)).length;
 
 function intro(x) {
   const left = unseenLeft(x.st, x.bank);
@@ -35,7 +35,7 @@ function intro(x) {
       h('div', { class: 'form' }, h('div', { class: 'lab' }, 'Length'), seg), about,
       h('h4', {}, 'As on the day'), h('ul', { class: 'clean' }, h('li', {}, 'Practical questions come first. Stuck on one? Flag it, move on, come back: they take the most time.'), h('li', {}, 'You can go back and change answers until you hand in. An empty answer is always wrong, so guess rather than leave a gap.'), h('li', {}, 'No marks, no reasons and no manual until the end.')),
       h('p', {}, `The real exam has at most ${EXAM.questions} questions in ${EXAM.minutes} minutes and is passed with ${EXAM.pass} on a scale from ${EXAM.scale[0]} to ${EXAM.scale[1]}. How answers turn into that number is not published, so this paper reports plain percent, and our bar of ${pct(RULES.paper.overall)} is deliberately high.`),
-      h('p', { class: 'small' }, left ? `${left} questions kept for papers are new to you. A full paper uses about 70 of them.` : 'You have seen every question that was kept for papers. Further papers mix old ones with newly generated ones, so their scores say less.')]),
+      h('p', { class: 'small' }, left > 150 ? `${left} questions of this course are still new to you. A full paper uses about 75 of them.` : `Only ${left} questions of this course are still new to you. A full paper counts for the bar if two thirds of it are new, and that will soon be over. From then on, a practice test by someone else tells you more than ours.`)]),
     h('div', { class: 'ft' }, x.st.last ? h('button', { class: 'btn ghost', type: 'button', onclick: () => x.show('paper', { report: true }) }, 'Last report') : null, run ? h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (await ask({ title: 'Throw the paper away?', text: 'It will not be marked or recorded.', ok: 'Throw away', cancel: 'Keep it', danger: true })) { x.st.running = null; x.save(); x.show('paper'); } } }, 'Throw away') : null,
       h('button', { class: 'btn primary', type: 'button', onclick: run ? () => { run.breaks++; x.show('paper', { run: true }); } : begin }, run ? 'Go on' : 'Start the clock', icon('go')))));
 }
