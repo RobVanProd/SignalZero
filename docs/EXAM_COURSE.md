@@ -122,6 +122,27 @@ What was missing came down to 72 gaps, most of them terms that no page explained
 
 What the figures are worth: the judge was an agent of the same kind as the authors, and it knew the answers. The largest sets weigh most, and they differ: in the sense of "together", the pages carried 83 % of the questions in the two Wiley books, and 97 % of all others in domain 1. Proftia's set, a quarter of all questions, is the simplest one. One publisher calls its questions "real" on one page and "original" on another; its 55 questions are in the count.
 
+### The second set: written down before its first question was read
+
+25 December 2026, 13:08 UTC. The first set is used up: the course was changed to fit it. This is the plan for a second one. It stands in the history of this file before the result does.
+
+**What is measured.** The pages as published in version 0.4.0 (commit `4e8b8e2`), frozen as text. Nothing in the course changes until the result stands.
+
+**With what.** Free practice questions for N10-009 by publishers that were not used before. Whole sets, in their order, every question. Sets for the older N10-008 do not count, and nothing that offers "real" exam questions is opened. Five publishers are not looked at either, so that step 1 below still has a test that nobody here has seen: Dion Training, Boson, MeasureUp, Pocket Prep and CompTIA's CertMaster Practice.
+
+**How.** Some agents collect. They do not see the course, and for every question they write down what one has to know to pick the right option and to reject the most tempting wrong one, whether the published objectives name it (in doubt: yes), and whether the question is faulty. In the first round the judge decided the last two after having looked for the answer in our pages, which is the wrong order. Then two judges search the pages, each alone, and copy the passage that gives the answer; a script checks that it is there word for word. Another reader tries to show that the passage does not settle the question, and has the last word. None of them is told what result is hoped for.
+
+**What counts as what.** Counted are the questions that the objectives cover and that are not faulty.
+
+- *Passed*, if the lower end of the 95 % interval for "the page, if need be with one step of thinking" lies above 92 %. That was the value of the first set before the repair.
+- *Failed*, if the share itself is 92 % or less. Then closing the gaps has fitted the course to the first set and to nothing else.
+- *Open*, in between, or with fewer than 100 questions.
+- *A fault*, whatever the share: every place where our page or key leads to the wrong option of a question that is right.
+
+Expected are 95 % or more together, and 80 % or more from the page directly. Two more things are measured without a mark, because nobody knows what is normal. How many of the questions could the pages of before the repair already answer? And how many ask for something that our page says, but that none of our questions ever asks? Whoever only answers our questions would never have been tested on that.
+
+### Our own questions, attacked
+
 The same agents turned on our own questions.
 
 - **Answers without the question.** An agent that knows the subject saw only the options of 200 questions and picked the right one in 162. In 74 cases that was knowledge: the other three were false whatever was asked. In 93 it went by the look and was right in 73. A person without knowledge would do worse; how much worse nobody has measured. The questions that gave most away were rewritten.
