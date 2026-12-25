@@ -97,7 +97,7 @@ export class Coach {
         if (!ok && s.must) break;
       }
     }
-    if (newest) this.celebrate(newest, c);
+    if (newest) { this.celebrate(newest, c); this.app.dirty = true; }
     if (this.app.campaign) this.app.campaign.st.coach = { ...(this.app.campaign.st.coach || {}), [this.mission.id]: [...this.done] };
   }
 

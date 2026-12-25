@@ -105,11 +105,15 @@ Made-up logs of players whose behaviour was known showed that the log of v0.3 co
 | First useful action | from the moment the page loaded, with the title screen in it | from "Begin night shift" |
 | Changes | every command that does not only look, so `enable` and typing errors too, but no cable that was plugged in | what changed the network: commands, cables, edited files |
 | Unknown commands | as a share of all lines, empty ones included | as a share of all commands |
+| The 45 minutes | by the clock on the wall. A break moved the last wins out of them and made going on look voluntary; a log exported half an hour after the player had left passed for a whole session | minutes at the screen |
+| Real commands that the game does not simulate | as a look | on their own: they gave the player nothing to go by, and they were no mistake |
 | Stuck | only gaps between two successes. Reading a work order for four minutes counted, giving up for an hour did not | every gap until the end of the session, while somebody is at the screen, without the time for reading |
 | Voluntary repeat | every use of "Incident replay", even for an incident not yet solved | incidents solved before, and Night Shift after the first win |
 | Full log | forgot its beginning, and with it the start of the campaign | keeps its beginning and says that it is full |
 
-`node scripts/playtest-report.mjs <roster.json>` turns the exported logs into gates and a decision. A player whose log ends early counts as open, not as failed. `tests/unit/playtest.test.js` holds the thresholds.
+`node scripts/playtest-report.mjs <roster.json>` turns the exported logs into gates and a decision. A player whose log ends early counts as open, not as failed. A yes-or-no gate is lost as soon as the players still missing cannot save it. The report names every log in which the exam course was opened before, during or after the session, for Lesson 1 as well. `tests/unit/playtest.test.js` holds the thresholds.
+
+**Whoever leads the session counts the same minutes.** The free choice begins when the player has spent 45 minutes at the screen, not 45 minutes after the start. Settings shows the number beside the export button. If it is announced earlier because of a break, somebody who stops then counts as open, and somebody who goes on counts as still playing.
 
 **One gate cannot tell what it is meant to tell.** Someone who types exactly what the coach says in incidents 1 to 4 looks 16 times and changes 8 things: a ratio of 2.00, which is the threshold. While the coach is on, this gate cannot distinguish investigating from copying. The gate was left as it is. The report shows the ratio for the incidents without a coach beside it, as information. Whether that number should become the gate has to be decided before the first session, not after.
 

@@ -2,7 +2,7 @@
 // Usage: node docs/lab/game-files.mjs <directory>
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isMain } from '../../scripts/lib/main.mjs';
 import { Engine } from '../../src/engine/engine.js';
 import { buildDistrict } from '../../src/content/district.js';
 import { MISSIONS, buildMissionStart } from '../../src/content/missions.js';
@@ -61,7 +61,7 @@ export function configCases() {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta)) {
   const dir = process.argv[2];
   fs.mkdirSync(path.join(dir, 'zone'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'dhcp'), { recursive: true });

@@ -6,13 +6,13 @@ import { districtStates, cityGlow, DISTRICT_IDS } from '../brand/halden.js';
 import { STATIONS, PLACES } from '../world/layout.js';
 import { Engine, wallClock } from '../engine/engine.js';
 import { buildDistrict, patchConnect, patchDisconnect, PATCH_PANEL } from '../content/district.js';
-import { MISSIONS, enableFlows, refreshFlows, buildMissionStart } from '../content/missions.js';
+import { MISSIONS, enableFlows, buildMissionStart } from '../content/missions.js';
 import { generateChallenge, ChallengeRun, healthReport } from '../content/challenges.js';
-import { Campaign } from './campaign.js';
+import { Campaign, restoreShift } from './campaign.js';
 import { Coach } from './coach.js';
 import { execute, saveFile as cliSave, createSession } from '../cli/index.js';
 import { emptyProgress, recordMission, recordChallenge, recordTransfer, PROGRESS_KEY } from './progress.js';
-import { Store, PREFIX, SAVE_KEY, SETTINGS_KEY, LESSON_KEY } from './store.js';
+import { Store, PREFIX, SAVE_KEY, SETTINGS_KEY, LESSON_KEY, tabKey, isTabKey } from './store.js';
 import { EXAM_KEY, openRecord, standing, dueList, missedList } from './exam.js';
 import { partName } from './course-only.js';
 import { Telemetry, TELEMETRY_KEY } from './telemetry.js';
@@ -117,38 +117,85 @@ export class App {
     return true;
   }
 
+  /** Once, and as a card: the radio line cannot be seen from a lesson, from the title or behind a work order. */
   warnStorage() {
     if (this.saveWarned) return;
     this.saveWarned = true;
-    const text = 'This browser does not let the game store anything. What you do here is lost when you close this tab.';
-    if (this.exam) ask({ title: 'Nothing can be saved', text, cancel: null });
-    else this.hud.say(text, 'SYSTEM');
+    document.exitPointerLock?.();
+    ask({ title: 'Nothing can be saved', text: 'This browser does not let the game store anything, or its storage is full. What you do here is lost when you close this tab.', ok: 'Understood', cancel: null });
   }
 
   /**
-   * Another tab has stored something. What it wrote is newer than what this tab holds, so it is taken over; a shift that
-   * went on over there is not saved from here anymore.
+   * Another tab has stored something. What it wrote is newer than what this tab holds, so it is taken over. A shift or a
+   * lesson that went on over there is not saved from here anymore, until somebody looks at this tab again (comeBack).
    */
   onOtherTab(key, value) {
     if (this.store.wiped || (key !== null && !key.startsWith(PREFIX))) return;
-    if (key === null || value === null) { this.store.wiped = true; location.reload(); return; } // everything was deleted there
+    if (key === null || (value === null && !isTabKey(key))) { this.startAgain(); return; }
     const now = this.store.load(key);
     if (!now) return;
     if (key === PROGRESS_KEY) this.progress = now;
     else if (key === TELEMETRY_KEY) this.telemetry.absorb(now);
     else if (key === SETTINGS_KEY) { Object.assign(this.settings, now); this.applySettings(); }
     else if (key === EXAM_KEY) this.exam?.replace(now);
-    else if (key === SAVE_KEY && this.mode === 'campaign' && !this.elsewhere) { this.elsewhere = true; this.hud.say('This shift is being played in another tab. From now on only that one is saved.', 'SYSTEM', 20000); }
+    else if ((key === SAVE_KEY || key === tabKey('shift')) && this.mode === 'campaign') this.stepBack();
+    this.titleOld = this.mode === 'title';
+  }
+
+  /** Everything was deleted in another tab. Nothing of what this one still holds may be written back. */
+  startAgain() { this.store.wiped = true; location.reload(); }
+
+  stepBack() {
+    if (this.elsewhere) return;
+    this.elsewhere = true;
+    this.hud.say('This shift now goes on in another tab. Nothing is saved from this one anymore.', 'SYSTEM', 20000);
+  }
+
+  /**
+   * Somebody looks at this tab again. If its shift or its lesson went on in another one meanwhile, they decide which of the
+   * two counts. Without an answer it is the other one: that is what is stored.
+   */
+  async comeBack() {
+    if (document.hidden || this.asked || this.exam) return;
+    const what = { campaign: 'shift', lesson: 'lesson' }[this.mode];
+    if (!what) { if (this.titleOld && this.titleEl && !document.querySelector('#ui > .overlay')) this.showTitle(); return; }
+    if (this.store.owns(what) && !(what === 'shift' && this.elsewhere)) return;
+    this.asked = true;
+    document.exitPointerLock?.();
+    const free = this.world.controls.enabled;
+    this.world.controls.enabled = false;
+    const here = await ask({ title: `This ${what} went on in another tab`, text: `What that tab stored is newer than what you see here. Only one of the two can go on.`, ok: 'Go on from here', cancel: 'Load the newer one', danger: true });
+    this.asked = false;
+    this.world.controls.enabled = free;
+    if (here) {
+      this.store.claim(what);
+      this.elsewhere = false;
+      if (what === 'shift') this.save(); else this.bench?.keep();
+      return;
+    }
+    if (what === 'shift') { this.clearDesk(); this.continueCampaign(); return; }
+    const id = this.bench.lesson.id;
+    this.bench.dispose();
+    this.openLesson(id);
+  }
+
+  /** Close whatever is open in the room, an edited file included: what comes next replaces all of it. */
+  clearDesk() {
+    this.endScene();
+    this.editorOpen = false;
+    this.closeOverlay();
+    for (const card of document.querySelectorAll('#ui > .overlay')) card.remove();
   }
 
   save() {
     if (this.mode !== 'campaign' || !this.campaign || this.elsewhere) return;
+    if (!this.store.owns('shift')) { this.stepBack(); return; }
     const consoles = {};
     for (const [k, c] of Object.entries(this.consoles)) consoles[k] = { lines: c.lines.slice(-150), hist: c.hist.slice(-40), sess: c.sess };
     this.keep(SAVE_KEY, { v: 3, s: this.eng.s, camp: this.campaign.st, consoles, savedAt: Date.now() });
   }
 
-  saveProgress() { this.keep(PROGRESS_KEY, this.progress); this.keep(TELEMETRY_KEY, this.telemetry.data); }
+  saveProgress() { this.kept = this.keep(PROGRESS_KEY, this.progress); this.keep(TELEMETRY_KEY, this.telemetry.data); }
 
   /** The page is hidden or closed. */
   saveAll() { this.save(); this.bench?.keep(); this.exam?.keep(); this.saveProgress(); }
@@ -179,6 +226,7 @@ export class App {
     this.world.controls.enabled = false;
     document.exitPointerLock?.();
     this.sound.setBed(0.55);
+    this.titleOld = false;
     this.titleEl?.remove();
     this.titleEl = S.titleScreen(this);
   }
@@ -202,6 +250,7 @@ export class App {
     this.mode = mode;
     this.consoles = {};
     this.captures = {};
+    this.worked = false;
     this.applySettings();
     this.world.packets.items = [];
     this.world.sync(eng, this.view());
@@ -223,6 +272,7 @@ export class App {
     enableFlows(eng, ['clinic', 'backup']);
     this.campaign = new Campaign(eng);
     this.elsewhere = false;
+    this.store.claim('shift');
     this.startEngine(eng, 'campaign');
     this.telemetry.log('campaign-start');
     this.beginMission(0);
@@ -232,17 +282,12 @@ export class App {
     const sv = this.store.load(SAVE_KEY);
     if (!sv?.s || !MISSIONS[sv.camp?.index]) return this.newCampaign();
     this.hideTitle();
-    // A shift saved by an older version may lack devices that today's incidents need. Then the incident starts again from
-    // a clean copy of the network; results and hints stay.
-    const whole = Object.keys(buildDistrict().devices).every(id => sv.s.devices[id]);
-    const eng = whole ? new Engine(sv.s) : buildMissionStart(buildDistrict, Engine, sv.camp.index);
-    eng.ensure();
-    refreshFlows(eng);
-    if (!whole) { Object.assign(sv.camp, { phase: sv.camp.phase === 'complete' ? 'complete' : 'main', okSince: null, startT: eng.s.t, startChange: eng.s.changeSeq, startEvent: eng.s.eventSeq }); sv.consoles = {}; }
-    this.campaign = new Campaign(eng, sv.camp);
+    const { eng, camp, consoles } = restoreShift(sv);
+    this.campaign = new Campaign(eng, camp);
     this.elsewhere = false;
+    this.store.claim('shift');
     this.startEngine(eng, 'campaign');
-    for (const [k, c] of Object.entries(sv.consoles || {})) this.consoles[k] = { lines: c.lines || [], hist: c.hist || [], sess: c.sess || createSession(eng, k) };
+    for (const [k, c] of Object.entries(consoles)) this.consoles[k] = { lines: c.lines || [], hist: c.hist || [], sess: c.sess || createSession(eng, k) };
     this.telemetry.log('campaign-continue', { mission: this.campaign.mission?.id });
     if (this.campaign.st.phase === 'complete') this.advanceCampaign();
     else { this.coach.reset(this.campaign.mission, this.campaign.st.coach?.[this.campaign.mission.id]); this.evaluate('action'); this.hud.say(this.campaign.mission.radioStart); }
@@ -276,7 +321,7 @@ export class App {
     this.hideTitle();
     const seed = opts?.seed ?? (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
     let ch;
-    try { ch = generateChallenge(seed, opts); } catch (e) { this.showTitle(); ask({ title: 'No shift this time', text: `The generator could not build a solvable challenge (${e.message}). Try again: every attempt uses a new seed.`, cancel: null }); return; }
+    try { ch = generateChallenge(seed, opts); } catch (e) { console.error(e); this.goHome(); ask({ title: 'No ticket this time', text: 'The generator found no fault here that it could also repair. Try again: every attempt builds another network.', cancel: null }); return; }
     this.challenge = new ChallengeRun(ch);
     this.challengeHint = '';
     this.campaign = null;
@@ -288,7 +333,9 @@ export class App {
     this.evaluate('action');
   }
 
-  quitToTitle() {
+  /** A ticket and a replay are not stored. Whoever has done something in one is asked before it is gone. */
+  async quitToTitle() {
+    if (this.mode !== 'campaign' && this.worked && !await ask({ title: this.mode === 'challenge' ? 'Give up this ticket?' : 'Leave this incident?', text: 'It is not stored. What you have done in it is gone when you leave.', ok: 'Leave', cancel: 'Stay', danger: true })) { this.afterMenu(); return; }
     this.save();
     this.endScene();
     this.closeOverlay();
@@ -444,7 +491,7 @@ export class App {
     if (h0.storm) goals.unshift({ label: 'No switching loop', ok: false });
     this.toll.note(districtStates(this.eng.s));
     this.lastEval = { status: ev.status, goals, evidence: [{ label: 'Verify from a user device after your fix (curl, ping, renew…)', ok: ev.status === 'won' }], constraints: [] };
-    this.hud.setMission({ code: 'NIGHT SHIFT · UNGUIDED', title: `INC-${String(run.ch.seed).slice(-6)}`, task: run.ch.ticket.join(' ') }, this.lastEval);
+    this.hud.setMission({ code: `NIGHT SHIFT · ${run.hints ? 'WITH HINTS' : 'UNGUIDED'}`, title: `INC-${String(run.ch.seed).slice(-6)}`, task: run.ch.ticket.join(' ') }, this.lastEval);
     if (ev.status === 'won' && !run.reported) {
       run.reported = true;
       recordChallenge(this.progress, ev.result);
@@ -458,18 +505,25 @@ export class App {
   hintsAllowed() { return !!(this.campaign || this.challenge); }
 
   currentHint() {
-    if (this.challenge) return { next: 1, total: '∞', cost: 0, text: this.challengeHint || '' };
+    if (this.challenge) { // one for each fault; after that they would only come round again
+      const { hints, ch } = this.challenge;
+      return { next: hints < ch.faults.length ? hints + 1 : null, label: hints ? 'Show another hint' : 'Show a hint (the ticket then no longer counts as unguided)', text: this.challengeHint || '' };
+    }
     const m = this.campaign.mission;
     const used = this.campaign.st.hints[m.id] || 0;
-    return { next: used < m.hints.length ? used + 1 : null, total: m.hints.length, cost: 60, text: used ? m.hints.slice(0, used).map((x, i) => `${i + 1}. ${x}`).join('\n\n') : '' };
+    return { next: used < m.hints.length ? used + 1 : null, label: `Reveal hint ${used + 1}/${m.hints.length} (−60 rep)`, text: used ? m.hints.slice(0, used).map((x, i) => `${i + 1}. ${x}`).join('\n\n') : '' };
   }
 
   useHint() {
     if (!this.currentHint().next) return; // all shown
-    if (this.challenge) { this.challengeHint = this.challenge.hint(); this.telemetry.log('hint', { mode: 'challenge' }); return; }
+    this.dirty = true;
+    if (this.challenge) { this.challengeHint = [this.challengeHint, this.challenge.hint()].filter(Boolean).join('\n\n'); this.telemetry.log('hint', { mode: 'challenge' }); this.evaluate('tick'); return; }
     const r = this.campaign.useHint();
     this.telemetry.log('hint', { mission: this.campaign.mission.id, tier: r.tier });
   }
+
+  /** Something was done here: a shift has to be stored soon, a ticket or a replay is not left without a question. */
+  touchedNetwork() { this.dirty = true; this.worked = true; }
 
   // ---------------------------------------------------------------- actions (all mutate the engine)
   runCommand(devId, sess, line) {
@@ -480,7 +534,8 @@ export class App {
     const before = eng.s.changeSeq;
     try { r = execute(eng, sess, line); } catch (e) { console.error(e); r = { lines: [`% internal simulator error: ${e.message}`] }; }
     const last = eng.s.events[eng.s.events.length - 1];
-    this.telemetry.command(devId, line, { unknown: last?.type === 'command' && !!last.unknown, changed: eng.s.changeSeq > before });
+    const told = last?.type === 'command' ? last : {};
+    this.telemetry.command(devId, line, { unknown: !!told.unknown, unsimulated: !!told.unsimulated, changed: eng.s.changeSeq > before });
     const tips = this.coach.onCommand(devId, line, r);
     if (tips.length) r = { ...r, lines: [...(r.lines || []), ...tips.map(t => ({ ...t, coach: true }))] };
     if (r.trace || r.frames) {
@@ -490,7 +545,7 @@ export class App {
     this.sound.key();
     this.evaluate('command');
     this.world.sync(eng, this.view());
-    this.dirty = true;
+    if (line.trim()) this.touchedNetwork();
     return r;
   }
 
@@ -499,13 +554,13 @@ export class App {
     cliSave(this.eng, dev, path, text);
     this.telemetry.log('edit', { dev, path });
     this.evaluate('action');
-    this.dirty = true;
+    this.touchedNetwork();
   }
 
   patch(a, b) {
     const r = patchConnect(this.eng, a, b);
     this.telemetry.log('patch', { a, b, ok: r.ok });
-    if (r.ok) { this.sound.use(); this.evaluate('action'); this.world.sync(this.eng, this.view()); this.dirty = true; } else this.sound.deny();
+    if (r.ok) { this.sound.use(); this.evaluate('action'); this.world.sync(this.eng, this.view()); this.touchedNetwork(); } else this.sound.deny();
     this.coach.onPatch(r);
     return r;
   }
@@ -513,7 +568,7 @@ export class App {
   unpatch(a) {
     const r = patchDisconnect(this.eng, a);
     this.telemetry.log('unpatch', { a, ok: r.ok });
-    if (r.ok) { this.evaluate('action'); this.world.sync(this.eng, this.view()); this.dirty = true; }
+    if (r.ok) { this.evaluate('action'); this.world.sync(this.eng, this.view()); this.touchedNetwork(); }
     return r;
   }
 
@@ -526,6 +581,7 @@ export class App {
     this.telemetry.log('unplug-rogue');
     this.evaluate('action');
     this.world.sync(this.eng, this.view());
+    this.touchedNetwork();
   }
 
   testCall() {
@@ -650,10 +706,12 @@ export class App {
     this.world.controls.enabled = false;
     document.exitPointerLock?.();
     this.telemetry.log('lesson-open', { lesson: id, resume: !!resume });
+    this.store.claim('lesson');
     this.bench = new BenchScreen(this, L, { resume, startAt, transferFault });
   }
 
   saveLesson(id, st) {
+    if (!this.store.owns('lesson')) return; // it went on in another tab: see comeBack
     const all = this.lessonSaves();
     const { snapshot, ...rest } = st;
     all[id] = { ...rest, snapshot };
@@ -719,6 +777,7 @@ export class App {
     if (this.mode === 'title') { this.showTitle(); return; }
     this.sound.setBed(1);
     if (!document.querySelector('#ui > .overlay')) this.afterMenu();
+    this.comeBack();
   }
 
   /** An incident, the lesson or a ticket, opened from a page of the course. Afterwards that page is open again. */
@@ -790,9 +849,16 @@ export class App {
       else if (e.code === 'KeyT') { e.preventDefault(); this.toggleWarp(); }
     });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === dom; });
-    addEventListener('visibilitychange', () => { this.sound.sleep(document.hidden); this.telemetry.log(document.hidden ? 'hide' : 'show'); if (document.hidden) this.saveAll(); });
+    addEventListener('visibilitychange', () => { this.sound.sleep(document.hidden); this.telemetry.log(document.hidden ? 'hide' : 'show'); if (document.hidden) this.saveAll(); else this.comeBack(); });
+    addEventListener('focus', () => this.comeBack());
     addEventListener('pagehide', () => this.saveAll());
     addEventListener('storage', e => this.onOtherTab(e.key, e.newValue));
+    addEventListener('pageshow', e => { // the back button: the page was asleep, and nobody told it what other tabs have stored
+      if (!e.persisted) return;
+      if (this.kept && !this.store.load(PROGRESS_KEY)) { this.startAgain(); return; }
+      for (const key of [PROGRESS_KEY, TELEMETRY_KEY, SETTINGS_KEY, EXAM_KEY]) if (this.store.load(key)) this.onOtherTab(key, 'newer');
+      this.comeBack();
+    });
   }
 
   touchControls() {

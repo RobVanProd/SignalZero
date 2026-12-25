@@ -10,21 +10,25 @@ const MAX_EVENTS = 6000;
 // Commands that only look. Whether a command changed the network is not guessed from its text: the engine knows.
 const LOOKS = new RegExp(`^(${[
   'sh|sho|show', 'ping6?', 'trace\\w*', 'pathping', 'mtr', 'nslookup', 'dig', 'host', 'curl', 'wget',
-  'ipconfig(\\s+/(all|displaydns))?\\s*$', 'route\\s+print', 'arp(?!.*\\s-[ds]\\b)', 'netstat', 'getmac', 'hostname', 'netsh\\s.*\\bshow',
-  'cat|less|more|head|tail|grep|ls', 'journalctl', 'systemctl\\s+(status|is-active|is-enabled|list-\\S+|cat)', 'ss', 'tcpdump', 'rdisc6', 'resolvectl(\\s+(status|query))?',
+  'ipconfig(\\s*/(all|displaydns))?\\s*$', 'route\\s+print', 'arp(?!.*\\s-[ds]\\b)', 'netstat', 'getmac', 'hostname', 'netsh\\s.*\\bshow',
+  'cat|less|more|head|tail|grep|ls', 'journalctl', 'systemctl(\\s+-\\S+)*(\\s*$|\\s+(status|show|is-\\w+|list-\\S+|cat)\\b)', 'service\\s+(--status-all|\\S+\\s+status)', 'rndc\\s+(status|zonestatus)', 'netplan\\s+(get|status)', 'ss', 'tcpdump', 'rdisc6', 'resolvectl(\\s+(status|query))?',
   // Linux "ip route" looks; "ip route 0.0.0.0 ..." and "ip address 10.0.0.1 ..." are Cisco configuration
   'ip(\\s+-\\S+)*\\s+(a|addr|address|l|link|r|ro|route|n|neigh|neighbor)\\b(?!\\s+(\\d|dhcp))(?!.*\\b(add|del|delete|change|replace|append|flush|set)\\b)',
   'dhcpd\\s+-t', 'dhcp-lease-list', 'named-check\\w+', 'nginx\\s+-t', 'test\\s+cable\\S*',
-].join('|')})(\\s|$)`, 'i');
+].join('|')})(\\s|/|$)`, 'i');
 
-/** empty | help | rejected (the shell refused it) | change (the network changed) | diagnostic (it only looked) | other */
-export function classify(line, { unknown = false, changed = false } = {}) {
+/**
+ * empty | help | rejected (the shell refused it) | change (the network changed) | unsimulated (a real command, but the
+ * simulator has no answer to it) | diagnostic (it only looked) | other
+ */
+export function classify(line, { unknown = false, changed = false, unsimulated = false } = {}) {
   const l = line.trim().replace(/^(sudo|do)\s+/i, '');
   if (!l) return 'empty';
   if (/^help$/i.test(l) || l.endsWith('?')) return 'help';
   if (unknown) return 'rejected';
   if (changed) return 'change';
-  return LOOKS.test(l) ? 'diagnostic' : 'other';
+  if (unsimulated) return 'unsimulated';
+  return LOOKS.test(l.split(/\s*\|/)[0]) ? 'diagnostic' : 'other'; // "ipconfig /all | findstr DNS" looks as well
 }
 
 /** The sessions of a stored log that can be read; one damaged entry must not stop the game. */
@@ -49,7 +53,7 @@ export class Telemetry {
   /** Someone is looking at the page now. Without this, giving up in silence would look like nothing. */
   alive() { this.session.last = this.clock() - this.session.start; }
 
-  command(host, line, { unknown = false, changed = false } = {}) { this.log('command', { host, kind: classify(line, { unknown, changed }), unknown, len: line.length }); }
+  command(host, line, { unknown = false, changed = false, unsimulated = false } = {}) { this.log('command', { host, kind: classify(line, { unknown, changed, unsimulated }), unknown, len: line.length }); }
 
   /** What another tab of the same browser has written. Its sessions are taken over, this page's own one is not touched. */
   absorb(saved) {

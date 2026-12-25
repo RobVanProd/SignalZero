@@ -6,6 +6,7 @@ import { iosSession, iosExecute, iosPrompt, iosComplete } from './ios.js';
 import { winSession, winExecute, winPrompt, WIN_COMMANDS } from './windows.js';
 import { linuxSession, linuxExecute, linuxPrompt, linuxSaveFile, linuxComplete } from './linux.js';
 import { passwordPrompt, sshAuth, loginBanner, closeLines, sshPathOk, lostLines } from './ssh.js';
+import { onlySimulator } from './shell.js';
 
 export function createSession(eng, devId) {
   const d = eng.s.devices[devId];
@@ -98,13 +99,13 @@ export function execute(eng, sess, line) {
   }
   sess.history.push(secret ? '' : line);
   if (sess.history.length > 60) sess.history.shift();
-  eng.event({ type: 'command', host: top.dev, os: top.os, line: secret ? '********' : line.trim(), unknown: !secret && isUnknown(r), ...(chain.length > 1 || secret ? { via: chain[0].dev, secret } : {}) });
+  eng.event({ type: 'command', host: top.dev, os: top.os, line: secret ? '********' : line.trim(), unknown: !secret && isUnknown(r), ...(!secret && onlySimulator(r) ? { unsimulated: true } : {}), ...(chain.length > 1 || secret ? { via: chain[0].dev, secret } : {}) });
   return { ...r, prompt: prompt(eng, sess), secret: !!activeSession(sess).ssh?.pending };
 }
 
 function isUnknown(r) {
   const first = (r.lines || []).map(l => (typeof l === 'string' ? l : l.text)).join('\n');
-  return /not recognized as an internal|command not found|Invalid input detected|Unrecognized command|^% (Incomplete|Ambiguous|Unrecognized) command|^% Unknown command|^Unknown command verb|unrecognized or incomplete command line/m.test(first);
+  return /not recognized as an internal|command not found|^Command '.*' not found|Invalid input detected|Unrecognized command|^% (Incomplete|Ambiguous|Unrecognized) command|^% Unknown command|^Unknown command verb|unrecognized or incomplete command line/m.test(first);
 }
 
 export function complete(eng, sess, line) {

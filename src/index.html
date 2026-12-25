@@ -24,6 +24,16 @@
 <div id="ui"></div>
 <div id="loading"><div class="ld"><div class="logo" role="img" aria-label="SIGNAL//ZERO is loading"><span class="a" aria-hidden="true">SIGNAL</span><em aria-hidden="true"><i></i><i></i></em><span class="b" aria-hidden="true">ZERO</span></div></div></div>
 <noscript><p style="padding:40px;font:18px sans-serif">SIGNAL//ZERO is a game that runs in the browser. It needs JavaScript.</p></noscript>
+<script>
+// In the oldest JavaScript there is, because this may be a browser that cannot read the game's own script. Errors after
+// that are shown by src/main.js.
+window.addEventListener('error', function (e) {
+  var el = document.getElementById('loading');
+  if (!el || window.SZ || el.querySelector('.fail')) return;
+  el.innerHTML = '<div class="ld err" role="alert"><div class="eyebrow">SIGNAL//ZERO could not start</div><h1 class="fail">The game did not load</h1><p>Reload the page. If this happens again, try a current version of Chrome, Edge, Firefox or Safari.</p><pre></pre></div>';
+  el.querySelector('pre').textContent = e.message || 'No details.';
+});
+</script>
 <script>/*__SCRIPT__*/</script>
 </body>
 </html>

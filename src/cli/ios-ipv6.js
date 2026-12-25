@@ -6,6 +6,7 @@
 // ping / traceroute to IPv6 addresses (a link-local destination prompts for the output interface, as IOS does).
 import { caretLines, tokenize, sameAce } from './parser.js';
 import * as S6 from './ios-show6.js';
+import { remark } from './shell.js';
 import { portNumber, portHint } from './ios-show.js';
 import { parseIp6, parseCidr6, fmtIp6Ios, isLinkLocal6, prefix6, overlaps6, fmtCidr6Ios } from '../engine/ipv6.js';
 import { canonIf, longIf, parentIf } from '../engine/model.js';
@@ -181,7 +182,7 @@ export function runIpv6(handler, ctx, api) {
   const { eng, dev, sess, args } = ctx;
   const L = [];
   const done = (extra = {}) => ({ lines: L, changed: !!ctx.changed, ...extra });
-  const note = text => L.push({ t: 'note', text });
+  const note = text => L.push(remark(text));
   const mut = () => api.mut(ctx);
   // a list that was deleted on another console comes back with its next line
   const list6 = () => ((dev.acls6 ||= {})[sess.ctx.acl6] ||= { entries: [] });

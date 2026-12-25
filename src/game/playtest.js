@@ -7,6 +7,8 @@ const HOUR = 60 * MIN;
 export const CAMPAIGN_MIN = 45;
 const STUCK_MIN = 3;
 const LESSON = 'L01';
+/** From this gap on, the last case of the lesson is the second one of the protocol (48-72 h after the first session). */
+const NEXT_CASE = 40 * HOUR;
 
 const isLook = e => e.type === 'command' && e.kind === 'diagnostic';
 const isChange = e => (e.type === 'command' && e.kind === 'change') || ((e.type === 'patch' || e.type === 'unpatch') && e.ok) || e.type === 'edit' || e.type === 'unplug-rogue';
@@ -33,10 +35,38 @@ export function timeline(raw) {
   }
   events.sort((a, b) => a.at - b.at);
   present.sort((a, b) => a[0] - b[0]);
-  return { events, present, inst, full, last: present.length ? Math.max(...present.map(p => p[1])) : null };
+  const spans = []; // two windows side by side: a minute is still one minute
+  for (const [a, b] of present) {
+    const before = spans.at(-1);
+    if (before && a <= before[1]) before[1] = Math.max(before[1], b);
+    else spans.push([a, b]);
+  }
+  return { events, present: spans, inst, full, last: spans.at(-1)?.[1] ?? null };
 }
 
 const presentBetween = (present, a, b) => present.reduce((t, [x, y]) => t + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0);
+
+/** When someone who began at `from` had been looking at the page for `ms`. Infinity if that never happened. */
+function presentFor(present, from, ms) {
+  let left = ms;
+  for (const [a, b] of present) {
+    const x = Math.max(a, from);
+    if (b <= x) continue;
+    if (b - x >= left) return x + left;
+    left -= b - x;
+  }
+  return Infinity;
+}
+
+/** Minutes at the screen since "Begin night shift": the clock of the playtest. Null before that. */
+export function shiftMinutes(raw) {
+  const { events, present, last } = timeline(raw);
+  const start = events.find(e => e.type === 'campaign-start');
+  return start ? presentBetween(present, start.at, last) / MIN : null;
+}
+
+/** Whether the exam course was open before, during or after a span. It teaches the same things in other words. */
+const courseOpened = (events, from, to) => ['before', 'during', 'after'].filter((_, i) => events.some(e => e.type.startsWith('exam-') && i === (e.at < from ? 0 : e.at <= to ? 1 : 2)));
 
 /**
  * Spans in which a work order or a report lay on the screen: from the start of an incident until "Start incident", and
@@ -69,16 +99,21 @@ function alone(events) {
   });
 }
 
-/** One player's campaign: the first 45 minutes from "Begin night shift", and what they did after that. */
+/**
+ * One player's campaign: the first 45 minutes from "Begin night shift", and what they did after that. A minute is a minute
+ * at the screen. By the clock on the wall a break would move wins out of the window, and a log exported half an hour
+ * after the player had left would pass for a whole session.
+ */
 export function campaignReport(raw) {
   const { events, present, inst, full, last } = timeline(raw);
   const start = events.find(e => e.type === 'campaign-start');
   if (!start) return null;
   const t0 = start.at;
-  const stop = t0 + CAMPAIGN_MIN * MIN;
+  const stop = presentFor(present, t0, CAMPAIGN_MIN * MIN);
   const end = Math.min(stop, last);
   const during = events.filter(e => e.at >= t0 && e.at <= stop);
-  const complete = last - t0 >= (CAMPAIGN_MIN - 1) * MIN;
+  const seen = presentBetween(present, t0, last);
+  const complete = seen >= (CAMPAIGN_MIN - 1) * MIN;
   const cmds = during.filter(e => e.type === 'command' && e.kind !== 'empty');
   const look = events.find(e => e.at >= t0 && isLook(e));
   const wins = during.filter(e => e.type === 'mission-win');
@@ -94,12 +129,13 @@ export function campaignReport(raw) {
   const own = alone(during);
   const onwards = events.some(e => e.at > stop && (e.type === 'mission-start' || (e.type === 'replay' && !wonBefore(e))));
   return {
-    instrument: inst, logFull: full, observedMin: +((last - t0) / MIN).toFixed(1), complete,
-    firstUsefulActionSec: look ? Math.round((look.at - t0) / 1000) : null,
+    instrument: inst, logFull: full, observedMin: +(seen / MIN).toFixed(1), complete,
+    firstUsefulActionSec: look ? Math.round(presentBetween(present, t0, look.at) / 1000) : null,
     commands: cmds.length,
     diagnostic: cmds.filter(isLook).length,
     changes: during.filter(isChange).length,
     unknownCommands: cmds.filter(e => e.unknown).length,
+    notSimulated: cmds.filter(e => e.kind === 'unsimulated').length, // real commands without an answer: neither a look nor a mistake
     helpUses: cmds.filter(e => e.kind === 'help').length,
     hints: during.filter(e => e.type === 'hint').length,
     missionsWon: [...new Set(wins.map(w => w.id))],
@@ -108,18 +144,23 @@ export function campaignReport(raw) {
     stuckPeriods,
     voluntaryReplays: again.length,
     startedNextAfter45: onwards,
-    courseOpened: during.some(e => e.type.startsWith('exam-')), // the exam course teaches outside the campaign: use the ?playtest link
+    courseOpened: courseOpened(events, t0, stop), // it teaches outside the campaign: use the ?playtest link
     continued: again.length > 0 || onwards ? true : complete ? false : null, // null: the log ends before the free choice
   };
 }
 
-/** One player's Lesson 1: the transfer case, the explanation to be scored, and a second case 48 h or more later. */
+/**
+ * One player's Lesson 1: the transfer case, the explanation to be scored, and the second case two or three days later.
+ * The first case ends with its own "lesson finished", so that playing the lesson again does not replace what is scored.
+ */
 export function lessonReport(raw, lesson = LESSON) {
-  const ev = timeline(raw).events.filter(e => e.lesson === lesson);
+  const { events, inst, full } = timeline(raw);
+  const ev = events.filter(e => e.lesson === lesson);
   const opened = ev.filter(e => e.type === 'lesson-step' && e.step === 'transfer');
   if (!ev.length) return null;
   const attempt = (from, to) => {
-    const span = ev.filter(e => e.at >= from && e.at < to);
+    const over = ev.find(e => e.type === 'lesson-finished' && e.at >= from && e.at < to)?.at ?? to;
+    const span = ev.filter(e => e.at >= from && e.at <= over && e.at < to);
     const done = span.find(e => e.type === 'lesson-task-done' && e.step === 'transfer');
     const gaveUp = span.some(e => e.type === 'lesson-giveup');
     const end = span.find(e => e.type === 'lesson-finished');
@@ -131,10 +172,11 @@ export function lessonReport(raw, lesson = LESSON) {
     };
   };
   const first = opened[0];
-  const later = first && opened.find(e => e.at - first.at >= 48 * HOUR);
+  const later = first && opened.find(e => e.at - first.at >= NEXT_CASE);
   const predictions = new Map();
   for (const e of ev) if (e.type === 'lesson-predict' && !predictions.has(e.step)) predictions.set(e.step, !!e.correct);
   return {
+    instrument: inst, logFull: full, courseOpened: courseOpened(events, ev[0].at, ev.at(-1).at),
     predictionsRight: `${[...predictions.values()].filter(Boolean).length} of ${predictions.size}`,
     transfer: first ? attempt(first.at, later ? later.at : Infinity) : null,
     delayed: later ? { hoursLater: Math.round((later.at - first.at) / HOUR), ...attempt(later.at, Infinity) } : null,
@@ -144,7 +186,7 @@ export function lessonReport(raw, lesson = LESSON) {
 // ---------------------------------------------------------------------------------------------------------- scoring
 
 const median = v => { const s = [...v].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
-const count = v => v.reduce((a, b) => a + b, 0);
+const count = v => v.reduce((a, b) => a + Math.min(1, b), 0); // yes or no: one player never counts for more than one
 const known = v => v.filter(x => x !== null && x !== undefined);
 
 /**

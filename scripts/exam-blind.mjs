@@ -13,7 +13,7 @@
 // "1=c,2=a,3=b", "1.4/typed": "text", "job:subnet-plan": { "fieldKey": "one of its options, or text" } }. An answer
 // may also be { "a": "b", "note": "c is just as true, because ..." }. Use the same seed for both commands.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/main.mjs';
 import { loadBank, whereIs, drillIs } from './lib/exam-load.mjs';
 import { rngOf, seedOf } from '../src/exam/rng.js';
 import { present, mark, solution } from '../src/exam/items.js';
@@ -148,4 +148,4 @@ async function main(argv) {
   } else { console.error('usage: node scripts/exam-blind.mjs ask 1.4 [1.5 ...] [--seed 1] [--out file] | mark answers.json  (options: --seed 1 --only questions|drills|jobs --out file)'); process.exit(2); }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main(process.argv.slice(2));
+if (isMain(import.meta)) await main(process.argv.slice(2));

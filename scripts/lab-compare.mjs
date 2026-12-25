@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/main.mjs';
 import { buildBench } from '../src/content/bench.js';
 import { createSession, execute } from '../src/cli/index.js';
 import { framesFor } from '../src/engine/frames.js';
@@ -178,4 +179,4 @@ function report() {
   return L.join('\n');
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) console.log(report());
+if (isMain(import.meta)) console.log(report());

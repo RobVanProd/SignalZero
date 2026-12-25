@@ -1,5 +1,18 @@
-// What the two host shells (cmd.exe and bash) share: cutting a line into commands, pipes and words, and reading
-// options the way getopt and the Windows tools do, so that an option's value is never mistaken for a host name.
+// What the shells share. For cmd.exe and bash: cutting a line into commands, pipes and words, and reading options the way
+// getopt and the Windows tools do, so that an option's value is never mistaken for a host name. For all: remarks.
+
+/**
+ * A remark beside a command's real output. What it says about the simulator itself is always shown; a trainer's
+ * explanation only where notes are on. Without the first, a command that is not simulated would be answered with
+ * silence, and on a router silence means that it worked.
+ */
+export const remark = text => ({ t: 'note', text, ...(/^(training image|simulator):/.test(text) && { sim: true }) });
+
+/** Whether all that came back is that the simulator does not know the command: no evidence, and no mistake either. */
+export function onlySimulator(r) {
+  const said = (r.lines || []).filter(l => typeof l !== 'string' || l.trim());
+  return said.length > 0 && said.every(l => l.sim);
+}
 
 /**
  * Cut a line at operators that stand outside quotes. ops: longest first, e.g. ['&&', '||', ';'].
@@ -84,6 +97,13 @@ export function winWords(str) {
   }
   if (w !== null) words.push(w);
   return words;
+}
+
+/** The words of a Windows command. cmd.exe ends the name at a slash as well: "ipconfig/all" is "ipconfig /all". */
+export function winCommandWords(str) {
+  const words = winWords(str);
+  const m = /^([^/]+)(\/.*)$/.exec(words[0] ?? '');
+  return m && !/^\s*"/.test(str) ? [m[1], m[2], ...words.slice(1)] : words;
 }
 
 /**

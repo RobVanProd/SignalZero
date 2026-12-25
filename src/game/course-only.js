@@ -19,28 +19,32 @@ export function partName(id) {
 export function openCourseOnly(back) {
   const store = new Store();
   let told = false;
+  let kept = false; // the record has been stored
   const keep = () => screen.keep();
-  const other = e => { // another tab has recorded something, or deleted everything
-    if (e.key !== EXAM_KEY && e.key !== null) return;
-    if (e.newValue === null) { store.wiped = true; location.reload(); return; }
+  const look = () => { // another tab has recorded something, or deleted everything
     const now = store.load(EXAM_KEY);
     if (now) screen.replace(now);
+    else if (kept) { store.wiped = true; location.reload(); }
   };
+  const other = e => { if (e.key === EXAM_KEY || e.key === null) look(); };
+  const awake = e => { if (e.persisted) look(); }; // the back button: the page was asleep and has heard nothing
   const screen = new ExamScreen({
     load: () => store.load(EXAM_KEY),
     save: st => {
-      if (store.save(EXAM_KEY, st) || told) return;
+      kept = store.save(EXAM_KEY, st);
+      if (kept || told) return;
       told = true;
       ask({ title: 'Nothing can be stored here', text: 'This browser does not let the page keep anything, or its storage is full. Everything works, but your record is gone when you close the page.', ok: 'Understood', cancel: null });
     },
     log() {}, play() {},
     incident: id => { const name = partName(id); return name && { name, go: false }; },
-    exit: () => { removeEventListener('pagehide', keep); removeEventListener('storage', other); back(); },
+    exit: () => { removeEventListener('pagehide', keep); removeEventListener('storage', other); removeEventListener('pageshow', awake); back(); },
     tickets: (store.load(PROGRESS_KEY)?.challenges || []).filter(c => c.unguided).length,
     touch: matchMedia('(pointer: coarse)').matches, calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
   });
   addEventListener('pagehide', keep);
   addEventListener('storage', other);
+  addEventListener('pageshow', awake);
   window.__SZ__ = { exam: () => screen }; // the tests' way in, as in app.js
   return screen;
 }

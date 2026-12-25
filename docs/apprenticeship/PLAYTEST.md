@@ -48,6 +48,8 @@ Live build: `https://robvanprod.github.io/SignalZero/?lesson=L01&start=transfer&
 
 No hints, no lesson text before it. Record: fixed (yes/no), minutes, used "show me" (yes/no), and the explanation score.
 
+*Added on 25 December 2026: `scripts/playtest-report.mjs` takes the last case for the second one if it is opened at least 40 hours after the first. The link leads to it at once, so on the third day at the same hour it comes a little less than 48 hours later. Playing the lesson again on the next day changes nothing in what is scored.*
+
 ## Optional: does it transfer outside the game?
 
 On any Ubuntu or Debian machine (a VM is fine), `sudo bash docs/apprenticeship/lab/bench-lab.sh` builds the same network from real kernels. To use it as an exercise, comment out the scenario section, then break one thing by hand (for example `ip netns exec pca ip route replace default via 192.168.10.254`). Diagnose it with `ip netns exec pca …` commands. If the game taught the mechanism, the real network should feel familiar.

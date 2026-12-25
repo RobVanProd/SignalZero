@@ -237,8 +237,8 @@ const GROUPS = {
       await app(q, a => { a.progress.missions.M09 = { completions: 1, best: null }; a.saveProgress(); });
       await p.waitForFunction(() => window.__SZ__.app.progress.missions.M09);
       await q.click('text=Continue night shift');
-      await app(q, a => { a.eng.s.t += 1000; a.save(); });
       await p.waitForFunction(() => window.__SZ__.app.elsewhere);
+      await app(q, a => { a.eng.s.t += 1000; a.save(); });
       const kept = await app(q, a => a.store.load('signalzero.save.v3').s.t);
       await app(p, a => { a.save(); a.saveProgress(); });
       assert.equal(await app(q, a => a.store.load('signalzero.save.v3').s.t), kept);
@@ -268,6 +268,180 @@ const GROUPS = {
       await p.click('text=Start incident');
       const n = await app(p, a => { const m = a.campaign.mission; for (let i = 0; i < m.hints.length + 3; i++) a.useHint(); return [a.telemetry.session.events.filter(e => e.type === 'hint').length, m.hints.length]; });
       assert.equal(n[0], n[1]);
+    });
+    return u.errors;
+  },
+
+  async tabs(check) {
+    const u = await player();
+    let a = await u.tab();
+    let b;
+    const SHIFT = 'signalzero.save.v3', LESSON = 'signalzero.lessons.v1';
+    const stored = (p, k = SHIFT) => p.evaluate(k => localStorage.getItem(k), k);
+    /** The window gets the focus back. (Headless pages always have it.) */
+    const look = p => p.evaluate(() => { dispatchEvent(new Event('focus')); });
+    const away = p => p.waitForFunction(() => window.__SZ__.app.elsewhere);
+    await app(a, x => { x.progress.coachBasics = true; });
+    await check('closing an old tab does not stop the saving in the one that goes on', async () => {
+      await a.click('text=Begin night shift');
+      await a.click('text=Start incident');
+      b = await u.tab();
+      await b.click('text=Continue night shift');
+      await away(a);
+      const before = await stored(b);
+      await app(a, x => { window.__SZ__.run('ACCESS-SW', 'enable'); x.saveAll(); });
+      await a.close();
+      assert.ok(await stored(b) === before, 'the old tab has written nothing');
+      await app(b, () => { window.__SZ__.run('ACCESS-SW', 'show clock'); });
+      await b.waitForFunction(k => localStorage.getItem(k).includes('show clock'), SHIFT);
+      assert.equal(await app(b, x => !!x.elsewhere), false);
+    });
+    await check('an old tab that is looked at again asks; without an answer the newer shift is loaded, open windows and all', async () => {
+      a = await u.tab();
+      await a.click('text=Continue night shift');
+      await away(b);
+      await app(a, x => { window.__SZ__.run('ACCESS-SW', 'show vlan brief'); x.save(); });
+      await app(b, x => { window.__SZ__.open('CORE-SRV'); x.openEditor({ dev: 'CORE-SRV', path: '/etc/hosts', text: 'old', isNew: false }); });
+      await look(b); // at once: the editor is about to take the keyboard, and must leave it to the question
+      await b.waitForSelector('.ask-ov :text("This shift went on in another tab")');
+      await look(b);
+      assert.equal(await b.locator('.ask-ov').count(), 1, 'asked once');
+      await b.waitForTimeout(60);
+      assert.ok(await b.evaluate(() => !!document.activeElement.closest('.ask-ov')));
+      await b.keyboard.press('Escape');
+      await b.waitForFunction(() => !document.querySelector('#ui > .overlay'));
+      assert.deepEqual(await app(b, x => [!!x.elsewhere, !!x.editorOpen, x.overlayKind, x.eng.s.events.some(e => e.line === 'show vlan brief'), x.world.controls.enabled]), [false, false, null, true, true]);
+      await away(a);
+    });
+    await check('"Go on from here" keeps this tab\'s shift, and the other one steps back; the menu never promises to save where nothing is saved', async () => {
+      await app(a, x => { window.__SZ__.run('ACCESS-SW', 'show spanning-tree'); x.openMenu(); });
+      assert.match(await a.textContent('#ui > .overlay'), /Quit to title \(nothing is saved here\)/);
+      await a.click('text=Resume');
+      await look(a);
+      await a.click('.ask-ov >> text=Go on from here');
+      await away(b);
+      assert.ok((await stored(a)).includes('show spanning-tree'));
+      await app(a, x => x.openMenu());
+      assert.match(await a.textContent('#ui > .overlay'), /Save & quit to title/);
+      await a.click('text=Save & quit to title');
+      await b.close();
+    });
+    await check('a page that comes back with the back button takes over what it was never told', async () => {
+      const back = () => a.evaluate(() => { dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+      // written by this very page, so no event is sent to it
+      await app(a, x => { const k = 'signalzero.progress.v1', now = x.store.load(k); now.missions.M07 = { completions: 1, best: null }; localStorage.setItem(k, JSON.stringify(now)); });
+      assert.equal(await app(a, x => !!x.progress.missions.M07), false);
+      await back();
+      assert.equal(await app(a, x => !!x.progress.missions.M07), true);
+      await a.click('text=Continue night shift');
+      await app(a, x => { window.__SZ__.run('ACCESS-SW', 'show version'); localStorage.setItem('signalzero.tab.shift', '"another"'); x.save(); });
+      assert.ok(!(await stored(a)).includes('show version'), 'it asks before it writes');
+      await back();
+      await a.click('.ask-ov >> text=Go on from here');
+      assert.ok((await stored(a)).includes('show version'));
+      await app(a, x => x.quitToTitle());
+    });
+    await check('the mark of a tab may vanish; only when the rest is gone was everything deleted, and then nothing is written back', async () => {
+      const c = await player(), [p, q] = [await c.tab(), await c.tab()];
+      await app(p, x => { x.newCampaign(); window.stays = 1; });
+      await q.evaluate(() => { localStorage.removeItem('signalzero.tab.shift'); }); // what a full storage leads to
+      await p.waitForTimeout(400);
+      assert.deepEqual(await p.evaluate(() => [window.stays, !!window.__SZ__.app.elsewhere]), [1, false], 'not loaded anew, and it goes on saving');
+      await p.evaluate(() => { const x = window.__SZ__.app; x.saveAll(); for (const k of Object.keys(localStorage)) localStorage.removeItem(k); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+      await p.waitForFunction(() => !window.stays && window.__SZ__ && !document.getElementById('loading'));
+      assert.equal(await p.evaluate(() => localStorage.getItem('signalzero.save.v3')), null);
+      assert.deepEqual(c.errors, []);
+      await c.ctx.close();
+    });
+    await check('a lesson in two tabs: the old one writes nothing, and takes over the newer one when it is looked at', async () => {
+      await app(a, x => x.openLesson('L01'));
+      b = await u.tab();
+      await app(b, x => { x.openLesson('L01'); x.bench.run.next(); x.bench.after(); });
+      const at = p => p.evaluate(() => window.__SZ__.lesson().st.i);
+      const [i, before] = [await at(b), await stored(b, LESSON)];
+      assert.ok(i > await at(a));
+      await app(a, x => x.saveAll());
+      assert.ok(await stored(b, LESSON) === before);
+      await look(a);
+      await a.waitForSelector('.ask-ov :text("This lesson went on in another tab")');
+      await a.keyboard.press('Escape');
+      await a.waitForFunction(i => window.__SZ__.lesson()?.st.i === i, i);
+      assert.equal(await a.locator('.bench').count(), 1);
+      await b.close();
+      await app(a, x => x.bench.exit());
+    });
+    await check('the title shows what other tabs have done when it is looked at again', async () => {
+      b = await u.tab();
+      await app(b, x => { x.progress.lessons = { L01: { completedAt: 1 } }; x.saveProgress(); });
+      await a.waitForFunction(() => window.__SZ__.app.titleOld);
+      await look(a);
+      assert.ok(await app(a, x => !!x.progress.lessons.L01 && !x.titleOld));
+      await b.close();
+    });
+    await check('a ticket or replay with work in it is not left without a question, one without work is', async () => {
+      const ticket = async () => { await app(a, x => { x.hideTitle(); x.startChallenge({ seed: 38, faults: 1 }); }); await a.click('text=Take the ticket'); };
+      const leave = async () => { await a.keyboard.press('Escape'); await a.click('.overlay >> text=Give up the ticket, back to the title'); };
+      await ticket();
+      await leave();
+      assert.equal(await a.locator('#title').count(), 1, 'nothing was done');
+      await ticket();
+      await app(a, () => { window.__SZ__.run('CORE-SRV', 'systemctl status named'); });
+      await leave();
+      await a.click('.ask-ov >> text=Stay');
+      assert.equal(await app(a, x => x.mode), 'challenge');
+      assert.ok(await moves(a) > 0, 'and it goes on');
+    });
+    await check('a ticket says what a hint costs before it is taken, and what it is afterwards', async () => {
+      const hud = () => a.textContent('#hud .mission');
+      assert.match(await hud(), /UNGUIDED/);
+      await app(a, () => window.__SZ__.open('CORE-SRV'));
+      await a.click('.overlay button:has-text("the ticket then no longer counts as unguided")');
+      assert.equal(await a.locator('.overlay button:has-text("All hints shown")').count(), 1, 'one fault, one hint');
+      await a.click('.overlay button:has-text("All hints shown")');
+      assert.deepEqual(await app(a, x => [x.challenge.hints, x.telemetry.session.events.filter(e => e.type === 'hint').length]), [1, 1]);
+      await a.keyboard.press('Escape');
+      assert.match(await hud(), /WITH HINTS/);
+      await a.keyboard.press('Escape');
+      await a.click('.overlay >> text=Give up the ticket, back to the title');
+      await a.click('.ask-ov button:has-text("Leave")');
+      assert.equal(await a.locator('#title').count(), 1);
+    });
+    await check('a finished shift offers its report, not to go on; Settings show the minutes at the screen', async () => {
+      await app(a, x => { x.continueCampaign(); x.campaign.st.index = 11; x.campaign.st.phase = 'complete'; x.advanceCampaign(); });
+      await a.click('.overlay >> text=Title screen');
+      assert.equal(await a.locator('text=Continue night shift').count(), 0);
+      assert.match(await a.textContent('#title .stub'), /All 12 incidents of this shift are closed/);
+      await a.click('text=Read the shift report');
+      await a.waitForSelector('text=SHIFT END');
+      await a.click('.overlay >> text=Title screen');
+      await a.click('.tt-menu >> text=Settings');
+      assert.match(await a.textContent('.overlay'), /Minutes at the screen since "Begin night shift": \d+\./);
+      await a.keyboard.press('Escape');
+    });
+    await check('a browser that stores nothing says so once, in the lesson as well', async () => {
+      const v = await player();
+      await v.ctx.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+      const p = await v.tab();
+      await p.click('#title .btn.apprentice');
+      await app(p, x => { x.bench.run.next(); x.bench.after(); });
+      await p.click('.ask-ov:has-text("Nothing can be saved") >> text=Understood');
+      await app(p, x => { x.bench.exit(); });
+      await app(p, x => { x.newCampaign(); });
+      await p.click('text=Start incident');
+      await app(p, () => { window.__SZ__.run('ACCESS-SW', 'enable'); });
+      assert.deepEqual(await app(p, x => [document.querySelectorAll('.ask-ov').length, !!x.elsewhere]), [0, false]);
+      assert.deepEqual(v.errors, []);
+      await v.ctx.close();
+    });
+    await check('a script that cannot be read leaves a message instead of the loading screen', async () => {
+      const text = html.toString();
+      const at = text.indexOf('<script>', text.indexOf('</script>')) + '<script>'.length;
+      const p = await u.ctx.newPage();
+      await p.route('**/*', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `${text.slice(0, at)}throw new Error("cannot be read");${text.slice(at)}` }));
+      await p.goto(url);
+      await p.waitForSelector('#loading .fail');
+      assert.match(await p.textContent('#loading'), /The game did not load.*cannot be read/s);
+      await p.close();
     });
     return u.errors;
   },
@@ -536,6 +710,13 @@ const GROUPS = {
       await p.click('.bn-card button:has-text("Continue")');
       await p.waitForSelector('text=LESSON COMPLETE');
     });
+    await check('lesson: the last button names the place it leads to', async () => {
+      const last = () => p.textContent('.bn-actions .btn');
+      assert.equal(await last(), 'Back to the title screen');
+      await app(p, a => { a.back = { view: 'manual', args: { objective: '1.7' } }; a.bench.renderCard(); });
+      assert.equal(await last(), 'Back to the course');
+      await app(p, a => { a.back = null; });
+    });
     await check('lesson: the consoles still work after the last step', async () => {
       await typed(p, '.bn-term input', 'ip route');
       assert.match(await p.textContent('.bn-out'), /default via 10\.20\.30\.126/);
@@ -599,7 +780,7 @@ const GROUPS = {
       assert.equal(await app(p, a => a.mode), 'replay');
       await p.click('text=Start incident');
       await p.keyboard.press('Escape');
-      await p.click('.overlay >> text=Back to the course');
+      await p.click('.overlay >> text=Leave the incident, back to the course');
       await p.waitForSelector('.ex .x-page');
       assert.match(await p.textContent('.ex .x-page h2'), /Ports/);
       await p.evaluate(() => window.__SZ__.exam().show('record'));
@@ -809,6 +990,13 @@ const GROUPS = {
       await b.waitForTimeout(200);
       assert.equal(await b.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('signalzero.exam.v1')).items).length), 1, 'the older tab does not write over it when it closes');
       assert.equal(await n(b), 1);
+      // back from the memory of the back button: what was recorded meanwhile, and that everything was deleted meanwhile
+      const awake = f => b.evaluate(`(${f})(JSON.parse(localStorage.getItem('signalzero.exam.v1'))); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
+      await awake(st => { st.read['1.1'] = 1; localStorage.setItem('signalzero.exam.v1', JSON.stringify(st)); });
+      assert.equal(await b.evaluate(() => window.__SZ__.exam().st.read['1.1']), 1);
+      await awake(() => { window.stays = 1; localStorage.clear(); });
+      await b.waitForFunction(() => !window.stays && document.querySelector('#loading .fail'));
+      assert.equal(await b.evaluate(() => localStorage.getItem('signalzero.exam.v1')), null);
       await b.close();
     });
     await check('without WebGL 2 a playtest offers no course', async () => {

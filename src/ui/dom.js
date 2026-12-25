@@ -63,6 +63,14 @@ export function overlay(content, { onClose, dismissable = true, cls = '' } = {})
 }
 
 /**
+ * Put the cursor into a field of a window that has just been opened: a moment later, or the key that opened the window
+ * would be typed into it. If a question has come up on top of it by then, the keyboard stays with the question.
+ */
+export function focusSoon(ov, field, then) {
+  setTimeout(() => { if (ov.contains(document.activeElement)) { field.focus(); then?.(); } }, 30);
+}
+
+/**
  * Ask in the game's own voice instead of a browser dialog. Resolves to true/false, or with `input` (a placeholder)
  * to the text or null. `cancel: null` makes it a plain message.
  */

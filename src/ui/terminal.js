@@ -1,6 +1,6 @@
 // Device console window: a real-feeling shell (history, Tab completion, IOS "?" help), a packet-capture tab,
 // field notes, and a sidebar with the live mission checklist, quick commands and hints.
-import { h, clear, overlay, tabBar, outLine, cmdLine, Transcript } from './dom.js';
+import { h, clear, overlay, tabBar, outLine, cmdLine, Transcript, focusSoon } from './dom.js';
 import { icon } from './icons.js';
 import { tick } from './hud.js';
 import { createSession, execute, complete, prompt as promptOf } from '../cli/index.js';
@@ -66,7 +66,7 @@ export class TerminalWindow {
     this.render();
     this.renderSide();
     this.renderNotes(d);
-    if (!app.touch) setTimeout(() => this.input.focus(), 30);
+    if (!app.touch) focusSoon(this.ov, this.input);
   }
 
   banner(d, c) {
@@ -199,7 +199,7 @@ export class TerminalWindow {
     side.append(h('h5', {}, 'QUICK COMMANDS'), h('div', { class: 'chips' }, q.map(cmd => h('button', { class: 'chip', title: cmd.endsWith(' ') || cmd.endsWith('//') ? 'fills the prompt; add a target' : 'click to fill, Enter to run', onclick: () => { this.input.value = cmd; if (!app.touch) this.input.focus(); } }, cmd))));
     if (m && app.hintsAllowed()) {
       const hint = app.currentHint();
-      side.append(h('h5', {}, 'STUCK?'), h('button', { class: 'btn small', onclick: () => { app.useHint(); this.renderSide(); } }, hint.next ? `Reveal hint ${hint.next}/${hint.total} (−${hint.cost} rep)` : 'All hints shown'));
+      side.append(h('h5', {}, 'STUCK?'), h('button', { class: 'btn small', onclick: () => { app.useHint(); this.renderSide(); } }, hint.next ? hint.label : 'All hints shown'));
       if (hint.text) side.append(h('div', { class: 'hintbox slip' }, hint.text));
     }
   }

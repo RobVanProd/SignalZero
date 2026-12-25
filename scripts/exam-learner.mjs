@@ -5,7 +5,7 @@
 // below. What it cannot show: that people learn like this. Memory follows FSRS-5 with its published default parameters,
 // which describe how people remember flashcards; everything else in LEARNERS is an estimate. Nobody has compared either
 // with a player of this course.
-import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/main.mjs';
 import { SYLLABUS, DOMAINS } from '../src/exam/syllabus.js';
 import { solution, mark, present } from '../src/exam/items.js';
 import { plain, texts } from '../src/exam/markup.js';
@@ -205,7 +205,7 @@ export class Learner {
 
 export const inWords = (kind, r) => `${kind}: ${r.days ? `ready on day ${r.days}` : `not ready, ${r.held} points held`}, ${r.total} h ${JSON.stringify(r.hours)}, ${r.answers} answers to ${r.different} questions, papers ${r.papers.join(' ')}; unseen questions 1, 14, 30 days later: ${r.expected.join(' ')}%`;
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta)) {
   const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : Number(process.argv[i + 1]); };
   const { bank } = await import('../src/exam/index.js');
   const out = {};

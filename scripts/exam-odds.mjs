@@ -8,6 +8,7 @@
 // says nothing about people, and nothing about the real exam, whose questions and scoring are not public.
 //
 // Usage: node scripts/exam-odds.mjs [--papers 60] [--students 400] [--json]
+import { isMain } from './lib/main.mjs';
 import { bank } from '../src/exam/index.js';
 import { POINTS } from '../src/exam/syllabus.js';
 import { rngOf } from '../src/exam/rng.js';
@@ -83,7 +84,7 @@ export function odds({ papers = 60, students = 400, shares = [0.5, 0.6, 0.7, 0.7
   });
 }
 
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
+if (isMain(import.meta)) {
   const t0 = Date.now();
   const rows = odds({ papers: arg('papers', 60), students: arg('students', 400) });
   if (process.argv.includes('--json')) console.log(JSON.stringify(rows));

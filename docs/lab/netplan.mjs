@@ -5,7 +5,7 @@
 import { writeFileSync, mkdirSync, rmSync, readFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { isMain } from '../../scripts/lib/main.mjs';
 
 export const GOOD = `# /etc/netplan/01-netcfg.yaml  (apply with: netplan apply)
 network:
@@ -137,7 +137,7 @@ function ask(root, text) {
   return { ok: false, say: (p.stdout + p.stderr).replaceAll(T, '').replace(/^\n\*\* \(generate:\d+\): WARNING \*\*: [\d:.]+: .*\n.*\n/, '').trimEnd() };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta)) {
   const root = process.argv[2];
   if (!root || !existsSync(`${root}/usr/libexec/netplan/generate`)) { console.error('usage: node docs/lab/netplan.mjs <folder with the unpacked packages>'); process.exit(2); }
   const named = Object.entries(SLIPS).map(([name, [from, to]]) => {

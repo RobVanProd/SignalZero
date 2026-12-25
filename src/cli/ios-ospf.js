@@ -6,6 +6,7 @@ import { longIf, parentIf } from '../engine/model.js';
 import { l3Ifaces } from '../engine/routing.js';
 import { ospfIfaces, ospfNeighbors, ospfInterfaceState, ospfDatabase, rtOf, ospfClearProcess, areaLabel, attachedAreas, isAbr, lsaChecksum, ifBandwidth, linkSpeed, OSPF_AD, newOspfProcess, sortNetworks } from '../engine/ospf.js';
 import { sshConnect } from './ssh.js';
+import { remark } from './shell.js';
 
 const pad = (s, n) => String(s).padEnd(n);
 const lpad = (s, n) => String(s).padStart(n);
@@ -187,7 +188,7 @@ function hasIf(dev, name) { return !!(dev.ports[name] && dev.ports[name].kind !=
 export function ospfHandle(handler, ctx) {
   const { eng, dev, sess, args } = ctx;
   const L = [];
-  const note = text => L.push({ t: 'note', text });
+  const note = text => L.push(remark(text));
   const done = (extra = {}) => ({ lines: L, changed: !!ctx.changed, ...extra });
   const o = dev.ospf;
   const no = /^no\s/i.test(ctx.line);
@@ -405,7 +406,7 @@ export function confirmAnswer(eng, dev, sess, line) {
   sess.confirm = null;
   if (c.kind === 'configure') {
     if (/^\s*(t(e(r(m(i(n(al?)?)?)?)?)?)?)?\s*$/i.test(line)) { sess.mode = 'config'; return { lines: ['Enter configuration commands, one per line.  End with CNTL/Z.'] }; }
-    return { lines: [{ t: 'note', text: 'training image: only "configure terminal" is simulated.' }] };
+    return { lines: [remark('training image: only "configure terminal" is simulated.')] };
   }
   if (c.kind === 'ospf-clear' && /^\s*y(es)?\s*$/i.test(line)) {
     ospfClearProcess(eng, dev);

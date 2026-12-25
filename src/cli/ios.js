@@ -8,6 +8,7 @@ import { initialTtl } from '../engine/trace.js';
 import { l3Ifaces } from '../engine/routing.js';
 import { addIpv6Grammar, runIpv6, answerPending } from './ios-ipv6.js'; // ---- ipv6
 import { NOT_SIMULATED } from './ios-known.js';
+import { remark } from './shell.js';
 import { showIpv6AccessList } from './ios-show6.js';
 import { addOspfGrammar, addLineGrammar, ospfHandle, confirmAnswer } from './ios-ospf.js'; // ---- ospf (Act II)
 
@@ -474,7 +475,7 @@ function applyPipe(all, pipe, bad) {
   if (hits.length !== 1) return bad(lead.length);
   const [kind] = hits;
   if (!text) return ['% Incomplete command.', ''];
-  if (['append', 'format', 'redirect', 'tee'].includes(kind)) return [{ t: 'note', text: `training image: "| ${kind}" is valid IOS but is not simulated here. Try: | include, | exclude, | begin, | section or | count` }];
+  if (['append', 'format', 'redirect', 'tee'].includes(kind)) return [remark(`training image: "| ${kind}" is valid IOS but is not simulated here. Try: | include, | exclude, | begin, | section or | count`)];
   const regex = flags => { try { return new RegExp(text, flags); } catch { return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags); } };
   const lines = all.filter(l => typeof l === 'string');
   const out = filterLines(lines, kind, regex(''));
@@ -548,7 +549,7 @@ function run(handler, ctx) {
   const { eng, dev, sess, args } = ctx;
   const L = [];
   const done = (extra = {}) => ({ lines: L, changed: !!ctx.changed, ...extra });
-  const note = text => L.push({ t: 'note', text });
+  const note = text => L.push(remark(text));
   switch (handler) {
     case 'noop': return done();
     case 'enable': sess.mode = 'exec'; return done();

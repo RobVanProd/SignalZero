@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Telemetry, classify, INSTRUMENT } from '../../src/game/telemetry.js';
 import { Store, PREFIX } from '../../src/game/store.js';
-import { campaignReport, lessonReport, verdict, scoreCampaign, scoreLesson, GROUPS, CAMPAIGN_MIN } from '../../src/game/playtest.js';
+import { campaignReport, lessonReport, shiftMinutes, verdict, scoreCampaign, scoreLesson, GROUPS, CAMPAIGN_MIN } from '../../src/game/playtest.js';
 import { buildMissionStart, MISSIONS } from '../../src/content/missions.js';
 import { buildDistrict, patchConnect } from '../../src/content/district.js';
 import { evaluate, text } from '../../scripts/playtest-report.mjs';
@@ -25,6 +25,12 @@ test('commands are classed by what they did, not by how they look', () => {
   for (const [line, kind] of Object.entries(kinds)) assert.equal(classify(line), kind, JSON.stringify(line));
   assert.equal(classify('ip route 0.0.0.0 0.0.0.0 198.51.100.1', { changed: true }), 'change');
   assert.equal(classify('shwo ip route', { unknown: true }), 'rejected');
+  const looks = ['ipconfig/all', 'ipconfig /all | findstr DNS', 'ipconfig /all|findstr /i dns', 'ping/n 1 10.42.10.1', 'systemctl', 'systemctl --no-pager status named', 'systemctl list-units', 'rndc status', 'service named status', 'sudo service isc-dhcp-server status', 'netplan get'];
+  for (const line of looks) assert.equal(classify(line), 'diagnostic', line);
+  for (const line of ['systemctl restart named', 'service named restart', 'rndc reload', 'netplan apply', 'ipconfig /flushdns', 'ipconfig /renew | findstr IPv4']) assert.equal(classify(line), 'other', `${line}, when it changed nothing`);
+  // a real command without an answer gave the player nothing to go by, but it was no mistake either
+  assert.equal(classify('tcpdump -n', { unsimulated: true }), 'unsimulated');
+  assert.equal(classify('show processes', { unsimulated: true }), 'unsimulated');
 });
 
 /** What a player types who does exactly what the coach says, up to the end of incident 4. */
@@ -132,6 +138,37 @@ test('reading a work order or a report is not being stuck; silence at the consol
 test('time with the page hidden counts neither as stuck nor as observed', () => {
   const r = campaignReport(log([...start, cmd(1, 'diagnostic'), [2, 'hide', {}], [30, 'show', {}], cmd(31, 'diagnostic')], { last: 32 * MIN }));
   assert.equal(r.stuckPeriods, 0);
+  assert.equal(r.observedMin, 4, 'two minutes before the break and two after it');
+  assert.equal(r.complete, false);
+});
+
+/** Several page loads of one player: [start in minutes, events, last minute]. */
+const loads = (...all) => ({ v: 1, sessions: all.map(([at, events, last], i) => log(events, { id: `load-${i}`, start: 1e12 + at * MIN, last: last * MIN }).sessions[0]) });
+
+test('the 45 minutes are minutes at the screen: a break moves no win out of them, an early leaver stays open', () => {
+  const left = [[...start, cmd(1, 'diagnostic'), [9, 'mission-win', { id: 'M01' }]], 20];
+  const early = campaignReport(loads([0, ...left]));
+  assert.deepEqual([early.observedMin, early.complete, early.continued], [20, false, null]);
+  // the same player opens the page half an hour or a day later, only to export the log
+  for (const later of [50, 24 * 60]) {
+    const r = campaignReport(loads([0, ...left], [later, [[0, 'title', {}]], 0.2]));
+    assert.deepEqual([Math.round(r.observedMin), r.complete, r.continued], [20, false, null], `exported after ${later} min`);
+  }
+  // 45 minutes of play with eight minutes away in between: the third win and the end belong to the session
+  const win = (m, id) => [m, 'mission-win', { id }];
+  const go = (m, id) => [m, 'mission-start', { id }];
+  const whole = campaignReport(log([...start, cmd(1, 'diagnostic'), win(14, 'M01'), go(15, 'M02'), win(30, 'M02'), go(31, 'M03'), win(44, 'M03')], { last: 45 * MIN }));
+  const broken = campaignReport(log([...start, cmd(1, 'diagnostic'), win(14, 'M01'), [16, 'hide', {}], [24, 'show', {}], go(24.5, 'M02'), win(38, 'M02'), go(39, 'M03'), win(52, 'M03')], { last: 53 * MIN }));
+  assert.deepEqual(whole.missionsWon, ['M01', 'M02', 'M03']);
+  assert.deepEqual([broken.missionsWon, broken.continued, broken.observedMin, broken.complete], [whole.missionsWon, whole.continued, 45, true]);
+  assert.equal(broken.continued, false, 'nothing was begun after the 45 minutes');
+  const first = campaignReport(log([...start, [1, 'hide', {}], [9, 'show', {}], cmd(10, 'diagnostic')]));
+  assert.equal(first.firstUsefulActionSec, 120, 'a phone call does not make the first look late');
+  // two windows side by side
+  const two = campaignReport(loads([0, [...start, cmd(1, 'diagnostic')], 30], [10, [[0, 'title', {}]], 10]));
+  assert.equal(two.observedMin, 30);
+  assert.equal(shiftMinutes(loads([0, ...left])), 20);
+  assert.equal(shiftMinutes(log([[0, 'title', {}]])), null, 'no shift, no clock');
 });
 
 test('the first useful action is timed from "Begin night shift", not from the loading of the page', () => {
@@ -157,7 +194,11 @@ test('empty lines are not commands, and opening the exam course is reported', ()
   const r = campaignReport(log([...start, cmd(1, 'empty'), cmd(1.1, 'empty'), cmd(2, 'rejected'), cmd(3, 'diagnostic'), [4, 'exam-open', {}]]));
   assert.equal(r.commands, 2);
   assert.equal(r.unknownCommands, 1);
-  assert.equal(r.courseOpened, true);
+  const silent = campaignReport(log([...start, cmd(1, 'unsimulated'), cmd(2, 'unsimulated'), cmd(3, 'diagnostic')]));
+  assert.deepEqual([silent.commands, silent.notSimulated, silent.diagnostic, silent.unknownCommands, silent.firstUsefulActionSec], [3, 2, 1, 0, 180]);
+  assert.deepEqual(r.courseOpened, ['during']);
+  const at = m => campaignReport(log([[0, 'title', {}], [10, 'campaign-start', {}], cmd(11, 'diagnostic'), [m, 'exam-open', {}]].sort((a, b) => a[0] - b[0]), { last: 80 * MIN })).courseOpened;
+  assert.deepEqual([at(5), at(20), at(70)], [['before'], ['during'], ['after']], 'the course teaches just as well before the shift, and before the transfer task');
   assert.equal(campaignReport(log([[1, 'lesson-step', { lesson: 'L01', step: 'intro' }]])), null, 'no campaign, no report');
 });
 
@@ -165,7 +206,7 @@ test('lesson report: transfer, explanation and the delayed case of another day',
   const L = { lesson: 'L01' };
   const day1 = [[0, 'lesson-predict', { ...L, step: 'local', correct: false }], [1, 'lesson-predict', { ...L, step: 'local', correct: true }], [2, 'lesson-step', { ...L, step: 'transfer' }], [6, 'lesson-task-done', { ...L, step: 'transfer' }], [7, 'lesson-explain', { ...L, step: 'transfer', text: 'no return route' }], [8, 'lesson-finished', { ...L, transferFault: 'no-return' }]];
   const one = lessonReport(log(day1));
-  assert.deepEqual(one, { predictionsRight: '0 of 1', transfer: { fault: 'no-return', fixedWithoutHelp: true, minutes: 4, explanation: 'no return route' }, delayed: null });
+  assert.deepEqual(one, { instrument: INSTRUMENT, logFull: false, courseOpened: [], predictionsRight: '0 of 1', transfer: { fault: 'no-return', fixedWithoutHelp: true, minutes: 4, explanation: 'no return route' }, delayed: null });
   const both = { v: 1, sessions: [...log(day1).sessions, ...log([[0, 'lesson-step', { ...L, step: 'transfer' }], [3, 'lesson-giveup', { ...L, step: 'transfer', fault: 'gateway-is-host' }]], { id: 'b', start: 1e12 + 50 * HOUR }).sessions] };
   const r = lessonReport(both);
   assert.equal(r.transfer.fixedWithoutHelp, true);
@@ -173,6 +214,12 @@ test('lesson report: transfer, explanation and the delayed case of another day',
   assert.equal(r.delayed.hoursLater, 50);
   assert.equal(r.delayed.fault, 'gateway-is-host');
   assert.equal(lessonReport(log([[0, 'lesson-step', { ...L, step: 'transfer' }]])).transfer.fixedWithoutHelp, null, 'left open is neither yes nor no');
+  // Day 3 at the same hour as day 1: the link opens the last case at once, so it comes less than 48 h after the first one.
+  const sameHour = lessonReport({ v: 1, sessions: [...log([[40, 'lesson-step', { ...L, step: 'transfer' }], [46, 'lesson-task-done', { ...L, step: 'transfer' }], [47, 'lesson-explain', { ...L, step: 'transfer', text: 'first' }], [48, 'lesson-finished', { ...L, transferFault: 'no-return' }]]).sessions, ...log([[0, 'lesson-step', { ...L, step: 'transfer' }], [5, 'lesson-task-done', { ...L, step: 'transfer' }], [6, 'lesson-explain', { ...L, step: 'transfer', text: 'second' }], [7, 'lesson-finished', { ...L, transferFault: 'gateway-is-host' }]], { id: 'b', start: 1e12 + 48 * HOUR }).sessions] });
+  assert.deepEqual([sameHour.transfer.explanation, sameHour.transfer.fault, sameHour.delayed?.explanation, sameHour.delayed?.fault, sameHour.delayed?.hoursLater], ['first', 'no-return', 'second', 'gateway-is-host', 47]);
+  // playing the lesson again on the next day is neither the second case nor does it replace the first
+  const again = lessonReport({ v: 1, sessions: [...log(day1).sessions, ...log([[0, 'lesson-step', { ...L, step: 'transfer' }], [2, 'lesson-giveup', { ...L, step: 'transfer', fault: 'no-return' }], [3, 'lesson-explain', { ...L, step: 'transfer', text: 'again' }], [4, 'lesson-finished', { ...L, transferFault: 'no-return' }]], { id: 'b', start: 1e12 + 24 * HOUR }).sessions] });
+  assert.deepEqual([again.transfer, again.delayed], [one.transfer, null]);
 });
 
 // ------------------------------------------------------------------------------------------------- when it is decided
@@ -185,6 +232,18 @@ test('a gate is decided early only when no missing player could change it', () =
   assert.equal(verdict([0, 0, 1, 1], 5, v => sum(v.map(x => Math.min(1, x))), v => v >= 3), 'open');
   assert.equal(verdict([100, 100, 100], 5, med, v => v <= 180), 'pass');
   assert.equal(verdict([100, 100], 5, med, v => v <= 180), 'open');
+});
+
+test('one missing player: the real gates decide as soon as that player cannot change them', () => {
+  const missing = (k, n = 9) => scoreCampaign(team((g, i) => ({ campaign: report({ continued: (g === 'technician' ? 5 : 0) + i < k }) })).slice(0, n));
+  for (let k = 0; k <= 9; k++) assert.equal(gate(missing(k), 'repeat'), k + 1 < 6 ? 'fail' : k >= 6 ? 'pass' : 'open', `${k} of 9 went on`);
+  assert.equal(missing(4).decision, 'freeze');
+  for (const [g0, need] of [['non-networker', 3], ['technician', 4]]) {
+    for (let k = 0; k <= 4; k++) {
+      const r = scoreCampaign(team((g, i) => ({ transfer: g !== g0 ? true : i === 4 ? null : i < k })));
+      assert.equal(gate(r, g0 === 'technician' ? 'transfer-tech' : 'transfer-non'), k + 1 < need ? 'fail' : k >= need ? 'pass' : 'open', `${g0} ${k} of 4`);
+    }
+  }
 });
 
 const won = n => Array.from({ length: n }, (_, i) => `M0${i + 1}`);
@@ -245,13 +304,14 @@ test('lesson 1: which result asks for what', () => {
 
 test('the facilitator\'s report: gates, decision, and what makes a log unfit', () => {
   const session = log([...start, cmd(1, 'diagnostic'), cmd(2, 'diagnostic'), cmd(3, 'change'), [4, 'mission-win', { id: 'M01' }], [5, 'exam-open', {}], [46, 'replay', { mission: 'M01' }]], { last: 50 * MIN });
-  const files = { 'a.json': { raw: session }, 'old.json': { raw: log([...start, cmd(1, 'diagnostic')], { last: 10 * MIN, inst: undefined }) }, 'none.json': { raw: { v: 1, sessions: [] } } };
+  const day1 = log([[0, 'exam-open', {}], [1, 'lesson-step', { lesson: 'L01', step: 'transfer' }], [2, 'lesson-task-done', { lesson: 'L01', step: 'transfer' }], [3, 'lesson-finished', { lesson: 'L01', transferFault: 'no-return' }]], { inst: 1 });
+  const files = { 'lesson.json': { raw: day1 }, 'a.json': { raw: session }, 'old.json': { raw: log([...start, cmd(1, 'diagnostic')], { last: 10 * MIN, inst: undefined }) }, 'none.json': { raw: { v: 1, sessions: [] } } };
   delete files['old.json'].raw.sessions[0].inst;
-  const out = evaluate({ campaign: [{ id: 'P1', group: 'technician', log: 'a.json', transfer: true }, { id: 'P2', group: 'non-networker', log: 'old.json', transfer: null }, { id: 'P3', group: 'non-networker', log: 'none.json' }], lesson: [{ id: 'P1', log: 'none.json', explanation: 2 }] }, f => files[f]);
+  const out = evaluate({ campaign: [{ id: 'P1', group: 'technician', log: 'a.json', transfer: true }, { id: 'P2', group: 'non-networker', log: 'old.json', transfer: null }, { id: 'P3', group: 'non-networker', log: 'none.json' }, { id: 'P4', group: 'technician', log: null }], lesson: [{ id: 'P1', log: 'none.json', explanation: 2 }, { id: 'P5', log: 'lesson.json' }] }, f => files[f]);
   assert.equal(out.campaign.decision, 'undecided');
-  assert.equal(out.warnings.length, 4, out.warnings.join('\n'));
+  assert.equal(out.warnings.length, 8, out.warnings.join('\n'));
   const t = text(out);
-  for (const s of ['VOLUNTARY REPEAT', 'P1: opened the exam course', 'P2: recorded with instrument 1', 'P2: only 10 of 45 minutes', 'P3: the log holds no campaign', 'Lesson 1, P1']) assert.ok(t.includes(s), s);
+  for (const s of ['VOLUNTARY REPEAT', 'P1: opened the exam course during the session', 'P2: recorded with instrument 1', 'P2: only 10 of 45 minutes', 'P3: the log holds no campaign', 'P4: no log', 'Lesson 1, P1', 'P1, Lesson 1: the log holds no lesson', 'P5, Lesson 1: recorded with instrument 1', 'P5, Lesson 1: opened the exam course before the lesson']) assert.ok(t.includes(s), s);
   assert.throws(() => evaluate({ campaign: [{ id: 'P1', group: 'expert', log: 'a.json' }] }, f => files[f]), /group must be/);
   assert.throws(() => evaluate({ campaign: [{ id: 'P1', group: 'technician', log: 'a.json' }, { id: 'P1', group: 'technician', log: 'a.json' }] }, f => files[f]), /twice/);
 });

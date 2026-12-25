@@ -1,7 +1,25 @@
 // Campaign runtime: evaluates the active mission against the engine after every action and tick.
 // Pure logic (no DOM) so it can be tested headless.
 import { saveAllConfigs } from '../cli/ios-show.js';
-import { MISSIONS } from '../content/missions.js';
+import { buildDistrict } from '../content/district.js';
+import { MISSIONS, buildMissionStart, refreshFlows } from '../content/missions.js';
+import { Engine } from '../engine/engine.js';
+
+/**
+ * A stored shift, ready to go on. One from an older version may lack devices that today's incidents need. Then the network
+ * is built anew, as it stands when the incident begins that comes next; results and hints are kept. After a win that is
+ * the next incident: with the start of the one just won, its fault would be back and nobody would be told. The coach
+ * begins again with the network, or it would stand at its last step in front of a fault nobody has looked at.
+ */
+export function restoreShift({ s, camp, consoles = {} }) {
+  const whole = Object.keys(buildDistrict().devices).every(id => s.devices[id]);
+  const won = camp.phase === 'complete';
+  const eng = whole ? new Engine(s) : buildMissionStart(buildDistrict, Engine, Math.min(camp.index + (won ? 1 : 0), MISSIONS.length - 1));
+  eng.ensure();
+  refreshFlows(eng);
+  if (whole) return { eng, camp, consoles };
+  return { eng, camp: { ...camp, phase: won ? 'complete' : 'main', okSince: null, startT: eng.s.t, startChange: eng.s.changeSeq, startEvent: eng.s.eventSeq, coach: {} }, consoles: {} };
+}
 
 export class Campaign {
   constructor(eng, saved = null) {

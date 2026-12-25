@@ -4,6 +4,7 @@ import * as esbuild from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/main.mjs';
 import { cssInks, INKS } from '../src/brand/inks.js';
 import { faviconHref } from '../src/brand/mark.js';
 
@@ -56,7 +57,7 @@ async function build() {
   console.log(`Built dist/signal-zero.html  ${(html.length / 1024).toFixed(0)} KB  in ${Date.now() - t0} ms`);
 }
 
-const main = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+const main = isMain(import.meta);
 if (main) await build();
 if (main && watch) {
   const { watch: fsWatch } = await import('node:fs');

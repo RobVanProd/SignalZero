@@ -8,7 +8,8 @@
 //        import { compareTools } from it               (used by tests/unit/tools-conformance.test.js)
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/main.mjs';
 import { createSession, execute } from '../src/cli/index.js';
 import { solvedCampaign, configCases, ZONE, DHCP } from '../docs/lab/game-files.mjs';
 
@@ -97,7 +98,7 @@ export function compareTools() {
   return results;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta)) {
   const only = process.argv.slice(2).find(a => !a.startsWith('-'));
   const all = compareTools().filter(r => !only || r.file.startsWith(only));
   for (const r of all.filter(x => !x.match)) {

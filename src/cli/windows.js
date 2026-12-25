@@ -5,7 +5,7 @@ import { macWindows } from '../engine/model.js';
 import { hostAddr } from '../engine/routing.js';
 import { dhcpClient, applyDhcpResult, dhcpRelease, resolveName, queryDns, reverseName, parseUrl, leaseTimes, resolveName6, lookupHost, asksAaaa } from '../engine/services.js';
 import { wallClock } from '../engine/engine.js';
-import { cut, winWords, winOptions, throughFilter, runChain, recentTcp } from './shell.js';
+import { cut, winCommandWords, winOptions, throughFilter, runChain, recentTcp, remark } from './shell.js';
 import { curlRun, curlOutput, curlTimeout, curlNoAnswer, hostHeader, httpReason } from './curl.js';
 // ---- ipv6
 import { fmtIp6, parseIp6, parseIp6Zone, fmtAddr, isLinkLocal6, LOOPBACK6 } from '../engine/ipv6.js';
@@ -596,7 +596,7 @@ function netstat(eng, d, args) {
 
 /** One filter after a pipe: find, findstr, more, sort. */
 function winFilter(lines, text) {
-  const [first, ...rest] = winWords(text);
+  const [first, ...rest] = winCommandWords(text);
   const cmd = (first || '').toLowerCase().replace(/\.exe$/, '');
   const sw = rest.filter(x => /^\/[a-z]/i.test(x) && !/^\/c:/i.test(x)).join('').toLowerCase();
   const has = k => sw.includes(`/${k}`);
@@ -644,7 +644,7 @@ export function winExecute(eng, sess, raw) {
 function winCommand(eng, sess, line) {
   const d = eng.s.devices[sess.dev];
   if (!line) return { lines: [] };
-  const parts = winWords(line);
+  const parts = winCommandWords(line);
   if (!parts.length) return { lines: [] };
   const cmd = parts[0].toLowerCase().replace(/\.exe$/, '');
   const args = parts.slice(1);
@@ -703,7 +703,7 @@ function winCommand(eng, sess, line) {
         return { lines: L, frames: res.frames };
       }
       // ---- ipv6: DHCPv6 is not used here (SLAAC, no M/O flags in the RAs)
-      if (a1 === '/renew6' || a1 === '/release6') return { lines: ['', 'Windows IP Configuration', '', { t: 'note', text: 'training image: this network assigns IPv6 addresses with SLAAC from router advertisements, not DHCPv6, so ipconfig /renew6 and /release6 are not simulated. To pick up a new prefix, wait for the next router advertisement or reconnect the adapter.' }] };
+      if (a1 === '/renew6' || a1 === '/release6') return { lines: ['', 'Windows IP Configuration', '', remark('training image: this network assigns IPv6 addresses with SLAAC from router advertisements, not DHCPv6, so ipconfig /renew6 and /release6 are not simulated. To pick up a new prefix, wait for the next router advertisement or reconnect the adapter.')] };
       if (a1 === '/registerdns') return { lines: [simNote('ipconfig /registerdns is real, but dynamic DNS registration is not simulated.')] };
       if (a1 === '/?') return { lines: ['', 'USAGE:', '    ipconfig [/allcompartments] [/? | /all | /renew | /release | /flushdns | /displaydns]'] };
       return { lines: ['', 'Error: unrecognized or incomplete command line.', '', 'USAGE:', '    ipconfig [/allcompartments] [/? | /all | /renew | /release | /flushdns | /displaydns]'], code: 1 };

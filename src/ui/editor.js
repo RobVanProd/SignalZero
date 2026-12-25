@@ -1,6 +1,6 @@
 // GNU nano look-alike for editing config files on Linux hosts. As in nano 7: Ctrl+O asks for the file name (Enter
 // confirms), Ctrl+S writes at once, and Ctrl+X asks what to do with unsaved changes: Y, N or Ctrl+C.
-import { h, clear, overlay } from './dom.js';
+import { h, clear, overlay, focusSoon } from './dom.js';
 
 export function openEditor(app, { dev, path, text, isNew }, onDone) {
   let dirty = false;
@@ -59,5 +59,5 @@ export function openEditor(app, { dev, path, text, isNew }, onDone) {
   const ov = overlay(ed, { dismissable: false, cls: 'editor-ov' });
   ov.style.zIndex = 25;
   app.editorOpen = true;
-  setTimeout(() => { ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0; }, 30);
+  focusSoon(ov, ta, () => { ta.setSelectionRange(0, 0); ta.scrollTop = 0; });
 }

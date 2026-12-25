@@ -9,6 +9,7 @@ import { PLACE, DISTRICT_IDS, districtStates } from '../brand/halden.js';
 import { MISSIONS, ACTS } from '../content/missions.js';
 import { OBJECTIVES, DOMAINS } from '../content/objectives.js';
 import { level, recommend, TRANSFER_LABS } from '../game/progress.js';
+import { shiftMinutes } from '../game/playtest.js';
 import { LESSONS } from '../content/lessons.js';
 import { COACH } from '../content/coach.js';
 import { wallClock } from '../engine/engine.js';
@@ -39,12 +40,14 @@ export function titleScreen(app) {
   const lessonDone = !!app.progress.lessons?.[L.id];
   const item = (label, sub, onclick, cls = '') => h('button', { class: `btn ${cls}`, onclick }, label, sub ? h('small', {}, sub) : null);
   const openLesson = () => app.openLesson(L.id);
-  const lead = save ? 'campaign' : lessonDone ? 'begin' : 'lesson';
+  const lead = save?.done ? 'finished' : save ? 'campaign' : lessonDone ? 'begin' : 'lesson';
 
   // One thing to do next, written on a form; everything else is a quiet list beside it.
   const stubs = {
     campaign: () => [formName('workOrder'), save.mission.title, [`Incident ${num(save.mission)} of ${MISSIONS.length}. The shift clock stopped at ${clockText(save.t)}.`], skyline(save.states),
       h('button', { class: 'btn primary', onclick: () => app.continueCampaign() }, 'Continue night shift', icon('go'))],
+    finished: () => [formName('shift'), 'The city is back online', [`All ${MISSIONS.length} incidents of this shift are closed. The clock stopped at ${clockText(save.t)}.`], skyline(save.states),
+      h('button', { class: 'btn primary', onclick: () => app.continueCampaign() }, 'Read the shift report', icon('go'))],
     begin: () => [formName('workOrder'), MISSIONS[0].title, [`You know the next hop. Tonight's shift has ${MISSIONS.length} incidents, and the first one is a cable.`], null,
       h('button', { class: 'btn primary', onclick: () => app.newCampaign() }, 'Begin night shift', icon('go'))],
     lesson: () => ['Apprenticeship · Lesson 1', L.title, ['Start here. See a working network from the inside before you repair a broken one. About 25 minutes, with real Linux commands.'], null,
@@ -273,6 +276,7 @@ export function settingsCard(app) {
   const s = app.settings;
   const close = () => { ov.remove(); app.applySettings(); app.afterMenu(); };
   const note = h('p', { class: 'muted small' }, app.pictureNote());
+  const minutes = shiftMinutes(app.telemetry.data); // the clock of the playtest: whoever leads one reads it here
   let n = 0;
   const row = (label, control) => { const id = `set-${++n}`; control.setAttribute('aria-labelledby', id); return [h('span', { class: 'lab', id }, label), control]; };
   const seg = (key, options, reload = false) => {
@@ -294,7 +298,7 @@ export function settingsCard(app) {
         row('Trainer notes (campaign)', seg('trainerNotes', [[true, 'On'], [false, 'Off']])),
         row('Sound volume', range('volume', 0, 1, 0.05)),
         row('Unlock all incidents', seg('unlockAll', [[false, 'No'], [true, 'Yes']])),
-        row('Playtest log', h('div', { role: 'group' }, h('button', { class: 'btn small', onclick: () => app.exportTelemetry() }, 'Export JSON'), h('span', { class: 'muted small', style: { marginLeft: '10px' } }, 'Local only. Nothing is uploaded.'))),
+        row('Playtest log', h('div', { role: 'group' }, h('button', { class: 'btn small', onclick: () => app.exportTelemetry() }, 'Export JSON'), h('span', { class: 'muted small', style: { marginLeft: '10px' } }, `Local only. Nothing is uploaded.${minutes === null ? '' : ` Minutes at the screen since "Begin night shift": ${Math.floor(minutes)}.`}`))),
         row('Reset', h('div', { role: 'group' }, h('button', { class: 'btn small danger', onclick: async () => { if (await ask({ title: 'Delete everything?', text: 'This removes everything the game has stored in this browser: the saved shift, lesson, exam course, skill evidence, settings and playtest log. It cannot be undone.', ok: 'Delete it all', cancel: 'Keep it', danger: true })) app.resetAll(); } }, 'Delete all local data')))),
       note),
     h('div', { class: 'ft' }, h('button', { class: 'btn primary', onclick: close }, 'Done')));
@@ -340,7 +344,7 @@ export function pauseMenu(app) {
       h('button', { class: 'btn', onclick: go(() => skills(app)) }, 'Skill evidence'),
       app.courseOn ? h('button', { class: 'btn', onclick: go(() => app.openExam('manual')) }, 'Look something up in the manual') : null,
       h('button', { class: 'btn', onclick: go(() => settingsCard(app)) }, 'Settings'),
-      h('button', { class: 'btn ghost', onclick: go(() => app.quitToTitle()) }, app.mode === 'campaign' ? 'Save & quit to title' : app.back ? 'Back to the course' : 'Quit to title'))));
+      h('button', { class: 'btn ghost', onclick: go(() => app.quitToTitle()) }, app.mode === 'campaign' ? (app.elsewhere ? 'Quit to title (nothing is saved here)' : 'Save & quit to title') : `${app.mode === 'challenge' ? 'Give up the ticket' : 'Leave the incident'}, back to the ${app.back ? 'course' : 'title'}`))));
   const ov = overlay(card, { onClose: close });
   return ov;
 }

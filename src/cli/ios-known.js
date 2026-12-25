@@ -3,6 +3,7 @@
 // The list is from memory and Cisco's command references, not from a device. `help` holds the words "?" prints beside them.
 export const NOT_SIMULATED = {
   help: {
+    'configure memory': 'Configure from NV memory', 'configure network': 'Configure from a TFTP network host', 'configure replace': 'Replace the running-config with a new config file',
     password: 'Assign a password', privilege: 'Show current privilege level', erase: 'Erase a filesystem', dir: 'List files on a filesystem', delete: 'Delete a file',
     more: 'Display the contents of a file', verify: 'Verify a file', undebug: 'Disable debugging functions', setup: 'Run the SETUP command facility', send: 'Send a message to other tty lines',
     default: 'Set a command to its defaults', alias: 'Create command alias', track: 'Object tracking configuration commands', 'default-gateway': 'Specify default gateway (if not routing IP)',
@@ -63,7 +64,7 @@ export const NOT_SIMULATED = {
       'arp timeout <NUM:n>', 'media-type <WORD:what>', 'flowcontrol receive <WORD:how>', 'carrier-delay <LINE:rest>', 'snmp trap link-status', 'ntp disable',
     ],
     exec: [
-      'copy startup-config running-config', 'copy running-config <WORD:to>', 'copy <WORD:from> <WORD:to>', 'write erase', 'write terminal', 'erase startup-config', 'erase nvram:', 'dir',
+      'copy startup-config running-config', 'copy running-config <WORD:to>', 'copy <WORD:from> <WORD:to>', 'write erase', 'write terminal', 'configure memory', 'configure network', 'configure replace <LINE:url>', 'erase startup-config', 'erase nvram:', 'dir',
       'dir <WORD:where>', 'delete <LINE:rest>', 'more <WORD:file>', 'verify <LINE:rest>', 'clock set <LINE:rest>', 'terminal no monitor', 'terminal width <NUM:n>', 'terminal history size <NUM:n>',
       'debug <LINE:rest>', 'undebug <LINE:rest>', 'reload in <LINE:rest>', 'reload at <LINE:rest>', 'reload cancel', 'ping', 'traceroute', 'clear cdp table', 'clear cdp counters', 'clear lldp table',
       'clear line <LINE:rest>', 'clear ip arp <IP>', 'send <LINE:rest>', 'setup', 'archive <LINE:rest>', 'license <LINE:rest>', 'crypto <LINE:rest>', 'monitor capture <LINE:rest>',
