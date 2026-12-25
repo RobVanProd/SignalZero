@@ -34,10 +34,10 @@ configuring command channel from '/etc/bind/rndc.key'
 not using config file logging statement for logging due to -g option
 reloading configuration succeeded
 reloading zones succeeded
-all zones loaded
-running
 zone ops.example/IN: zone serial (2026101402) unchanged. zone may fail to transfer to secondaries.
+all zones loaded
 zone ops.example/IN: loaded serial 2026101402
+running
 
 [exit 0]
 [zone bad-address]
@@ -120,10 +120,10 @@ configuring command channel from '/etc/bind/rndc.key'
 not using config file logging statement for logging due to -g option
 reloading configuration succeeded
 reloading zones succeeded
-all zones loaded
-running
 zone ops.example/IN: zone serial (2026101401/2026101402) has gone backwards
 zone ops.example/IN: loaded serial 2026101401
+all zones loaded
+running
 
 [exit 0]
 [zone good]

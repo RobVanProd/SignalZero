@@ -1,12 +1,14 @@
 # Expansion plan: IPv6, dynamic routing, wireless, VPN (Act II)
 
+> Status, 25 December 2026: M11 and M12 are built. M13 to M15 are not, and stay closed until the repeat gate and the transfer gate of [`QA_AND_NEXT_ITERATION.md`](QA_AND_NEXT_ITERATION.md) have passed. Wireless, VPN and the rest of the exam's topics are taught meanwhile in the exam course ([`EXAM_COURSE.md`](EXAM_COURSE.md)), which is not part of the shift.
+
 Shared contract for the four topic builds, so they merge cleanly. Each topic is built in its own worktree and merged here.
 
 ## Missions (Act II · NEW GROUND, `act: 2`)
 
 | ID | Topic | N10-009 | Owner build |
 |---|---|---|---|
-| M11 | IPv6 dual stack (addressing, SLAAC/RA, ICMPv6/ND, AAAA, v6 routing) | 1.7, 1.8, 3.4, 5.3, 5.5 | ipv6 |
+| M11 | IPv6 dual stack (addressing, SLAAC/RA, ICMPv6/ND, AAAA, v6 routing) | 1.8, 2.1, 3.4, 4.3, 5.3, 5.5 | ipv6 |
 | M12 | Dynamic routing: OSPF to the branch clinic (adjacency, metrics, failover) | 2.1, 1.6, 5.3, 5.5 | ospf |
 | M13 | Wireless: channels, interference, bands, WPA2/WPA3, roaming | 2.3, 5.4, 4.3 | wifi |
 | M14 | Site-to-site IPsec VPN (backup path to the branch) | 3.5, 4.1, 4.3, 2.1 | vpn |

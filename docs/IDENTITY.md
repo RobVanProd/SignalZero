@@ -47,7 +47,7 @@ Forms keep their number wherever they appear (`FORMS` in `src/ui/forms.js`): wor
 
 ## Type
 
-Big Shoulders Display for names and headings, as on a street sign. IBM Plex Mono for whatever a device prints and for typed form values. IBM Plex Sans Condensed for sentences. All three are embedded, so nothing is loaded from elsewhere. The embedded files hold Latin and a few signs (↑ ↓ → − ∕ …); anything else would fall back to a system font, so check a new character before using it.
+Big Shoulders Display for names and headings, as on a street sign. IBM Plex Mono for whatever a device prints and for typed form values. IBM Plex Sans Condensed for sentences. All three are embedded, so nothing is loaded from elsewhere. The embedded files hold Latin and a few signs (↑ ↓ − ∕ … • ×, but not → or ✓); anything else falls back to a system font, so check a new character before using it, or draw it with `icon()`.
 
 ## Voice
 

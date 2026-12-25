@@ -36,6 +36,15 @@ test('a device accepts every line of its own running-config when it is pasted ba
   }
 });
 
+test('a switch port keeps the lines of its other mode in the configuration', () => {
+  const { run } = consoleOn('ACCESS-SW');
+  run('enable', 'configure terminal', 'interface gi0/9', 'switchport trunk allowed vlan 10,20', 'switchport trunk native vlan 99', 'switchport access vlan 20', 'switchport mode access', 'end');
+  const said = () => text(run('show running-config interface gi0/9')).split('\n').filter(l => /switchport/.test(l)).map(l => l.trim());
+  assert.deepEqual(said(), ['switchport access vlan 20', 'switchport trunk native vlan 99', 'switchport trunk allowed vlan 10,20', 'switchport mode access']);
+  run('configure terminal', 'interface gi0/9', 'switchport mode trunk', 'no switchport trunk native vlan', 'end');
+  assert.deepEqual(said(), ['switchport access vlan 20', 'switchport trunk allowed vlan 10,20', 'switchport mode trunk']);
+});
+
 test('output filters are case-sensitive, abbreviate, count, and say so when only the case differs', () => {
   const { run } = consoleOn('ACCESS-SW');
   run('enable');

@@ -45,6 +45,17 @@ export function curlTimeout(o, u) {
   return null;
 }
 
+/** The Host header: the port stands in it unless it is the scheme's own. */
+export const hostHeader = (o, u) => /^host:\s*(\S+)/i.exec(o.H || '')?.[1] ?? `${u.host}${u.port === (u.scheme === 'https' ? 443 : 80) ? '' : `:${u.port}`}`;
+
+/** The connection was made, but no HTTP answer came: what curl says about it. Linux texts from curl 8.5.0. */
+export function curlNoAnswer(r, u, windows) {
+  const { code, talks } = r.error;
+  if (code !== 35) return `curl: (${code}) ${code === 56 ? `Recv failure: Connection ${windows ? 'was reset' : 'reset by peer'}` : r.error.msg}`;
+  if (windows) return `curl: (35) schannel: ${talks === 'ssh' ? 'next InitializeSecurityContext failed: SEC_E_INVALID_TOKEN (0x80090308) - The token supplied to the function is invalid' : 'failed to receive handshake, SSL/TLS connection failed'}`;
+  return `curl: (35) ${talks === 'ssh' ? 'OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number' : `OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to ${u.host}:${u.port} `}`;
+}
+
 const METER = ['  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current', '                                 Dload  Upload   Total   Spent    Left  Speed'];
 
 /**

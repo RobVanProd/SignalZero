@@ -184,7 +184,7 @@ export function showIpv6Route(eng, d, only = null, addr = null) {
 
 // ------------------------------------------------------------------ show ipv6 neighbors
 
-/** Neighbor cache, derived (like show ip arp) from who is reachable on each IPv6 segment. */
+/** Neighbor cache, derived from who is reachable on each IPv6 segment (show ip arp, in contrast, is learned from traffic). */
 export function showIpv6Neighbors(eng, d) {
   const L = [`${pad('IPv6 Address', 42)}Age Link-layer Addr State Interface`];
   for (const i of l3Ifaces6(eng, d)) {

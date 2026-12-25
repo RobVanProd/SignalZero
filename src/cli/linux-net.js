@@ -9,7 +9,7 @@ import { hostAddr6 } from '../engine/net6.js';
 import { lookupHost, resolveName, resolveName6, queryDns, reverseName, parseUrl } from '../engine/services.js';
 import { pidOf, wallClock } from '../engine/engine.js';
 import { unixOptions, recentTcp } from './shell.js';
-import { curlRun, curlOutput, curlTimeout } from './curl.js';
+import { curlRun, curlOutput, curlTimeout, curlNoAnswer, hostHeader } from './curl.js';
 
 const p2 = n => String(n).padStart(2, '0');
 export const simNote = text => ({ t: 'note', sim: true, text: `simulator: ${text}` });
@@ -463,12 +463,15 @@ export function curlLinux(eng, d, args) {
     part.err = [giveUp ?? (r.error.code === 28 ? `curl: (28) Failed to connect to ${u.host} port ${u.port} after 13${String(Math.floor(eng.rand() * 9000)).padStart(4, '0')} ms: Couldn't connect to server` : `curl: (7) Failed to connect to ${u.host} port ${u.port} after ${r.connect?.reason === 'arp-fail' ? 3050 + Math.floor(eng.rand() * 20) : 0} ms: Couldn't connect to server`)];
     if (o.v) V.push(`* ${part.err[0].replace(/^curl: \(\d+\) /, '')}`, '* Closing connection');
   } else if (r.stage === 'tls') Object.assign(part, { err: [`curl: (60) SSL: no alternative certificate subject name matches target host name '${u.host}'`, 'More details here: https://curl.se/docs/sslcerts.html', '', 'curl failed to verify the legitimacy of the server and therefore could not', 'establish a secure connection to it. To learn more about this situation and', 'how to fix it, please visit the web page mentioned above.'], code: 60 });
-  else if (!r.status) Object.assign(part, { err: ['curl: (56) Recv failure: Connection reset by peer'], code: 56 });
+  else if (!r.status) {
+    Object.assign(part, { err: [curlNoAnswer(r, u, false)], code: r.error.code });
+    if (o.v && u.scheme === 'http') V.push(`> ${o.I ? 'HEAD' : 'GET'} ${u.path} HTTP/1.1`, `> Host: ${hostHeader(o, u)}`, `> User-Agent: ${o.A ?? 'curl/8.5.0'}`, '> Accept: */*', '> ', `* ${part.err[0].replace(/^curl: \(\d+\) /, '')}`, '* Closing connection');
+  }
   else {
     const reason = { 200: 'OK', 404: 'Not Found', 503: 'Service Unavailable', 301: 'Moved Permanently' }[r.status] || '';
     const w = wallClock(eng.s.t);
     const headers = ['Server: nginx/1.24.0 (Ubuntu)', `Date: ${w.dow.slice(0, 3)}, ${p2(w.day)} ${w.mon} ${w.year} ${p2(w.hh)}:${p2(w.mm)}:${p2(w.ss)} GMT`, `Content-Type: ${r.type}`, `Content-Length: ${r.body.length}`, 'Connection: keep-alive'];
-    if (o.v) V.push(`> ${o.I ? 'HEAD' : 'GET'} ${u.path} HTTP/1.1`, `> Host: ${/^host:\s*(\S+)/i.exec(o.H || '')?.[1] ?? u.host}`, `> User-Agent: ${o.A ?? 'curl/8.5.0'}`, '> Accept: */*', '> ', `< HTTP/1.1 ${r.status} ${reason}`, ...headers.map(h => `< ${h}`), '< ');
+    if (o.v) V.push(`> ${o.I ? 'HEAD' : 'GET'} ${u.path} HTTP/1.1`, `> Host: ${hostHeader(o, u)}`, `> User-Agent: ${o.A ?? 'curl/8.5.0'}`, '> Accept: */*', '> ', `< HTTP/1.1 ${r.status} ${reason}`, ...headers.map(h => `< ${h}`), '< ');
     if (o.i || o.I) part.head = [`HTTP/1.1 ${r.status} ${reason}`, ...headers, ''];
     if (!o.I) part.body = r.body;
   }

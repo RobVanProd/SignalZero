@@ -1,57 +1,57 @@
 $ traceroute 203.0.113.20
 traceroute to 203.0.113.20 (203.0.113.20), 30 hops max, 60 byte packets
- 1  10.42.10.1 (10.42.10.1)  0.057 ms  0.004 ms  0.002 ms
- 2  198.51.100.1 (198.51.100.1)  0.082 ms  0.004 ms  0.003 ms
- 3  203.0.113.20 (203.0.113.20)  0.184 ms  0.007 ms  0.004 ms
+ 1  10.42.10.1 (10.42.10.1)  0.052 ms  0.005 ms  0.004 ms
+ 2  198.51.100.1 (198.51.100.1)  0.309 ms  0.021 ms  0.004 ms
+ 3  203.0.113.20 (203.0.113.20)  0.181 ms  0.007 ms  0.004 ms
 
 [exit 0]
 $ traceroute -n 203.0.113.20
 traceroute to 203.0.113.20 (203.0.113.20), 30 hops max, 60 byte packets
- 1  10.42.10.1  0.027 ms  0.003 ms  0.003 ms
- 2  198.51.100.1  0.009 ms  0.003 ms  0.003 ms
- 3  203.0.113.20  0.009 ms  0.005 ms  0.003 ms
+ 1  10.42.10.1  0.025 ms  0.004 ms  0.003 ms
+ 2  198.51.100.1  0.011 ms  0.005 ms  0.005 ms
+ 3  203.0.113.20  0.011 ms  0.006 ms  0.005 ms
 
 [exit 0]
 $ traceroute -n -q 1 203.0.113.20
 traceroute to 203.0.113.20 (203.0.113.20), 30 hops max, 60 byte packets
- 1  10.42.10.1  0.022 ms
- 2  198.51.100.1  0.007 ms
- 3  203.0.113.20  0.008 ms
+ 1  10.42.10.1  0.020 ms
+ 2  198.51.100.1  0.008 ms
+ 3  203.0.113.20  0.009 ms
 
 [exit 0]
 $ traceroute -n -m 1 203.0.113.20
 traceroute to 203.0.113.20 (203.0.113.20), 1 hops max, 60 byte packets
- 1  10.42.10.1  0.018 ms  0.021 ms  0.002 ms
+ 1  10.42.10.1  0.019 ms  0.016 ms  0.003 ms
 
 [exit 0]
 $ traceroute -n -m 2 203.0.113.20
 traceroute to 203.0.113.20 (203.0.113.20), 2 hops max, 60 byte packets
- 1  10.42.10.1  0.017 ms  0.003 ms  0.002 ms
- 2  198.51.100.1  0.008 ms  0.003 ms  0.003 ms
+ 1  10.42.10.1  0.035 ms  0.005 ms  0.002 ms
+ 2  198.51.100.1  0.009 ms  0.004 ms  0.003 ms
 
 [exit 0]
 $ traceroute -n -I 203.0.113.20
 traceroute to 203.0.113.20 (203.0.113.20), 30 hops max, 60 byte packets
- 1  10.42.10.1  0.016 ms  0.004 ms  0.002 ms
- 2  198.51.100.1  0.007 ms  0.003 ms  0.003 ms
- 3  203.0.113.20  0.007 ms  0.003 ms  0.002 ms
+ 1  10.42.10.1  0.023 ms  0.005 ms  0.004 ms
+ 2  198.51.100.1  0.010 ms  0.005 ms  0.005 ms
+ 3  203.0.113.20  0.009 ms  0.005 ms  0.005 ms
 
 [exit 0]
 $ traceroute -n -T -p 80 10.42.10.20
 traceroute to 10.42.10.20 (10.42.10.20), 30 hops max, 60 byte packets
- 1  10.42.10.20  0.022 ms  0.005 ms  0.004 ms
+ 1  10.42.10.20  0.051 ms  0.025 ms  0.025 ms
 
 [exit 0]
 $ traceroute clinic
 traceroute to clinic (10.42.10.20), 30 hops max, 60 byte packets
- 1  10.42.10.20 (10.42.10.20)  0.016 ms  0.004 ms  0.003 ms
+ 1  10.42.10.20 (10.42.10.20)  0.027 ms  0.008 ms  0.006 ms
 
 [exit 0]
 $ traceroute -n 203.0.113.20 100
 traceroute to 203.0.113.20 (203.0.113.20), 30 hops max, 100 byte packets
- 1  10.42.10.1  0.020 ms  0.003 ms  0.002 ms
- 2  198.51.100.1  0.009 ms  0.004 ms  0.003 ms
- 3  203.0.113.20  0.008 ms  0.004 ms  0.004 ms
+ 1  10.42.10.1  0.022 ms  0.005 ms  0.003 ms
+ 2  198.51.100.1  0.010 ms  0.005 ms  0.004 ms
+ 3  203.0.113.20  0.010 ms  0.005 ms  0.005 ms
 
 [exit 0]
 $ traceroute -Z clinic
@@ -89,24 +89,24 @@ Cannot handle "host" cmdline arg `nosuch' on position 1 (argc 1)
 [exit 2]
 $ tracepath -n 203.0.113.20
  1?: [LOCALHOST]                      pmtu 1500
- 1:  10.42.10.1                                            0.055ms 
- 1:  10.42.10.1                                            0.006ms 
- 2:  198.51.100.1                                          0.011ms 
- 3:  203.0.113.20                                          0.009ms reached
+ 1:  10.42.10.1                                            0.058ms 
+ 1:  10.42.10.1                                            0.012ms 
+ 2:  198.51.100.1                                          0.016ms 
+ 3:  203.0.113.20                                          0.021ms reached
      Resume: pmtu 1500 hops 3 back 3 
 
 [exit 0]
 $ tracepath -n clinic
  1?: [LOCALHOST]                      pmtu 1500
- 1:  10.42.10.20                                           0.023ms reached
- 1:  10.42.10.20                                           0.005ms reached
+ 1:  10.42.10.20                                           0.038ms reached
+ 1:  10.42.10.20                                           0.555ms reached
      Resume: pmtu 1500 hops 1 back 1 
 
 [exit 0]
 $ tracepath -n -m 1 203.0.113.20
  1?: [LOCALHOST]                      pmtu 1500
- 1:  10.42.10.1                                            0.043ms 
- 1:  10.42.10.1                                            0.008ms 
+ 1:  10.42.10.1                                            0.051ms 
+ 1:  10.42.10.1                                            0.013ms 
      Too many hops: pmtu 1500
      Resume: pmtu 1500 
 
@@ -117,12 +117,12 @@ tracepath: nosuch: Name or service not known
 [exit 1]
 $ traceroute -n 10.42.10.77
 traceroute to 10.42.10.77 (10.42.10.77), 30 hops max, 60 byte packets
- 1  10.42.10.10  3052.686 ms !H  3052.666 ms !H  3052.663 ms !H
+ 1  10.42.10.10  3061.925 ms !H  3061.895 ms !H  3061.890 ms !H
 
 [exit 0]
 $ tracepath -n 10.42.10.77
  1?: [LOCALHOST]                      pmtu 1500
- 1:  10.42.10.10                                         3064.027ms !H
+ 1:  10.42.10.10                                         3065.756ms !H
      Resume: pmtu 1500 
 
 [exit 0]

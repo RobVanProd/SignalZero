@@ -112,3 +112,16 @@ test('IOS privilege levels: cable diagnostics are privileged EXEC, so user mode 
   assert.match(r, /% Invalid input detected at '\^' marker/);
   assert.match(text(run('ACCESS-SW', 'enable', 'show cable-diagnostics tdr interface g0/1')), /TDR test|Interface Speed|has not been run|No TDR/i);
 });
+
+test('curl tells an open port that is no web server from a closed one, on both systems', () => {
+  const { run } = solved(9);
+  const pc = url => text(run('DISPATCH-01', `curl -sS ${url}`)), srv = url => text(run('CORE-SRV', `curl -sS ${url}`));
+  assert.match(pc('http://10.42.10.20:22/'), /^curl: \(1\) Received HTTP\/0\.9 when not allowed\ntrainer: the connection was made, so the port is open/);
+  assert.match(pc('https://10.42.10.20:22/'), /^curl: \(35\) schannel: /);
+  assert.match(pc('http://10.42.10.20:81/'), /^curl: \(7\) Failed to connect [\s\S]*TCP reset/);
+  assert.equal(srv('http://10.42.10.20:22/'), 'curl: (1) Received HTTP/0.9 when not allowed');
+  assert.match(srv('http://10.42.10.20:81/'), /^curl: \(7\) /);
+  // a service that waits for its own protocol hangs up without a word
+  assert.equal(srv('http://10.42.10.10:53/'), 'curl: (52) Empty reply from server');
+  assert.match(text(run('CORE-SRV', 'curl -sS -v http://10.42.10.20:22/')), /^> Host: 10\.42\.10\.20:22$/m);
+});

@@ -946,7 +946,12 @@ export function httpRequest(eng, client, url, opts = {}) {
   const fam = win.family;
   const famOk = site => !site.family || site.family === fam;
   const web = Object.values(server.services).find(s => s.kind === 'web' && s.active && s.listen.some(l => l.port === u.port && (!l.family || l.family === fam)));
-  if (!web) return { ...base, stage: 'connect', ok: false, error: { code: 7, msg: 'Could not connect to server' } };
+  if (!web) {
+    // The port is open, but what listens there does not speak HTTP. SSH greets first; the others wait and hang up.
+    const talks = Object.values(server.services).find(s => s.active && s.listen?.some(l => l.port === u.port && l.proto === 'tcp'))?.kind;
+    const code = u.scheme === 'https' ? 35 : talks === 'ssh' ? 1 : 52;
+    return { ...base, stage: 'http', ok: false, error: { code, talks, msg: code === 1 ? 'Received HTTP/0.9 when not allowed' : code === 52 ? 'Empty reply from server' : 'SSL connect error' } };
+  }
   const host = (opts.host?.toLowerCase().replace(/:\d+$/, '') || u.host).replace(/^\[|\]$/g, '');
   const site = web.sites.find(s => s.names.includes(host) && famOk(s)) || web.sites.find(s => s.default && famOk(s)) || web.sites.find(famOk) || web.sites[0];
   if (u.scheme === 'https') {

@@ -2,7 +2,7 @@
 // (docs/lab/out/*.txt, produced by docs/lab/server-tools.sh) on CORE-SRV after M10 and compare line by line.
 //
 // Normalisation removes only what cannot be equal: measured times, random ids, cookies and source ports, the wall
-// clock, the exact BIND package version, and MAC addresses and interface numbers of the lab's veth pairs. In named's log,
+// clock, the exact BIND and OpenSSL package versions, and MAC addresses and interface numbers of the lab's veth pairs. In named's log,
 // "all zones loaded" and "running" may come before or after the zones, because named reads them in threads of their own.
 // Usage: node scripts/tools-compare.mjs [file|-v]      (prints the differences, -v also the matches)
 //        import { compareTools } from it               (used by tests/unit/tools-conformance.test.js)
@@ -41,6 +41,7 @@ export function normalise(lines) {
     .replace(/^;; WHEN: .*/, ';; WHEN: W')
     .replace(/^;; Query time: \d+/, ';; Query time: N')
     .replace(/DiG 9\.18\.\d+\S*/, 'DiG 9.18')
+    .replace(/OpenSSL\/[\d.]+:/, 'OpenSSL/V:')
     .replace(/time=[\d.]+ ms/, 'time=T ms')
     .replace(/, time \d+ms/, ', time Tms')
     .replace(/^rtt min\/avg\/max\/mdev = .*$/, 'rtt min/avg/max/mdev = T')

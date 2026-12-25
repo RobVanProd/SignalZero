@@ -83,9 +83,9 @@ test('M11 start: every host has only its link-local address; no router advertise
     assert.equal(a.routers.length, 0, `${id} has no IPv6 default router`);
   }
   const ipc = text(run('DISPATCH-01', 'ipconfig'));
-  assert.match(ipc, /Link-local IPv6 Address \. \. \. \. : fe80::[0-9a-f:]+%7\n/, 'Windows shows the zone index');
+  assert.match(ipc, /Link-local IPv6 Address \. \. \. \. \. : fe80::[0-9a-f:]+%7\n/, 'Windows shows the zone index');
   assert.doesNotMatch(ipc, /^ {3}IPv6 Address/m);
-  assert.match(ipc, /Default Gateway \. \. \. \. \. \. \. \. : 10\.42\.10\.1$/m, 'only the IPv4 gateway');
+  assert.match(ipc, /Default Gateway \. \. \. \. \. \. \. \. \. : 10\.42\.10\.1$/m, 'only the IPv4 gateway');
   assert.equal(text(run('CORE-SRV', 'ip -6 route')), 'fe80::/64 dev eth0 proto kernel metric 256 pref medium');
   assert.match(text(run('EDGE-RTR', 'enable', 'show ipv6 interface brief')), /GigabitEthernet0\/1\.10  \[up\/up\]\n {4}unassigned/);
   // the backup flow now targets the IPv6-only endpoint and fails; the IPv4 flows are fine
@@ -273,9 +273,9 @@ test('IOS running-config and show ipv6 route after the reference fix', () => {
 test('Windows after SLAAC: IPv6, temporary and link-local addresses, IPv6 gateway first, DHCPv6 lines in /all', () => {
   const { run } = solved();
   const all = text(run('DISPATCH-01', 'ipconfig /all'));
-  assert.match(all, / {3}IPv6 Address\. \. \. \. \. \. \. \. \. \. : 2001:db8:42:10:[0-9a-f:]+\(Preferred\)\n {3}Temporary IPv6 Address\. \. \. \. \. : 2001:db8:42:10:[0-9a-f:]+\(Preferred\)\n {3}Link-local IPv6 Address \. \. \. \. : fe80::[0-9a-f:]+%7\(Preferred\)\n {3}IPv4 Address/);
-  assert.match(all, /Default Gateway \. \. \. \. \. \. \. \. : fe80::42:1aff:fe00:102%7\n {37}10\.42\.10\.1\n/);
-  assert.match(all, /DHCP Server \. \. \. \. \. \. \. \. \. \. : 10\.42\.10\.10\n {3}DHCPv6 IAID \. \. \. \. \. \. \. \. \. \. : \d+\n {3}DHCPv6 Client DUID\. \. \. \. \. \. \. : 00-01-00-01-[0-9A-F-]+-02-42-1A-00-09-01\n/);
+  assert.match(all, / {3}IPv6 Address\. \. \. \. \. \. \. \. \. \. \. : 2001:db8:42:10:[0-9a-f:]+\(Preferred\)\n {3}Temporary IPv6 Address\. \. \. \. \. \. : 2001:db8:42:10:[0-9a-f:]+\(Preferred\)\n {3}Link-local IPv6 Address \. \. \. \. \. : fe80::[0-9a-f:]+%7\(Preferred\)\n {3}IPv4 Address/);
+  assert.match(all, /Default Gateway \. \. \. \. \. \. \. \. \. : fe80::42:1aff:fe00:102%7\n {39}10\.42\.10\.1\n/);
+  assert.match(all, /DHCP Server \. \. \. \. \. \. \. \. \. \. \. : 10\.42\.10\.10\n {3}DHCPv6 IAID \. \. \. \. \. \. \. \. \. \. \. : \d+\n {3}DHCPv6 Client DUID\. \. \. \. \. \. \. \. : 00-01-00-01-[0-9A-F-]+-02-42-1A-00-09-01\n/);
   // the public SLAAC address and the link-local address share Windows' randomized interface ID
   const pub = /IPv6 Address[ .]+: (\S+)\(Preferred\)/.exec(all)[1];
   const ll = /Link-local IPv6 Address[ .]+: (\S+)%7/.exec(all)[1];

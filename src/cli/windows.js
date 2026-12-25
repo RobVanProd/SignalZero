@@ -6,7 +6,7 @@ import { hostAddr } from '../engine/routing.js';
 import { dhcpClient, applyDhcpResult, dhcpRelease, resolveName, queryDns, reverseName, parseUrl, leaseTimes, resolveName6, lookupHost, asksAaaa } from '../engine/services.js';
 import { wallClock } from '../engine/engine.js';
 import { cut, winWords, winOptions, throughFilter, runChain, recentTcp } from './shell.js';
-import { curlRun, curlOutput, curlTimeout } from './curl.js';
+import { curlRun, curlOutput, curlTimeout, curlNoAnswer, hostHeader } from './curl.js';
 // ---- ipv6
 import { fmtIp6, parseIp6, parseIp6Zone, fmtAddr, isLinkLocal6, LOOPBACK6 } from '../engine/ipv6.js';
 import { hostAddr6, hostV6Enabled } from '../engine/net6.js';
@@ -37,7 +37,16 @@ const HELP = [
 
 function adapterTitle(d) { return d.nic === 'wlan0' ? 'Wireless LAN adapter Wi-Fi:' : 'Ethernet adapter Ethernet:'; }
 function adapterName(d) { return d.nic === 'wlan0' ? 'Wi-Fi' : 'Ethernet'; }
-const dots = (label, n = 36) => `   ${(label + ' ').padEnd(n - 3, '. ').slice(0, n - 4)}: `;
+/**
+ * ipconfig's label: 34 characters, dots in every second column, at least one space after the words, then the colon.
+ * (Microsoft's sample for Embedded Compact has this width, and so has the indent of ipconfig's second lines; the text
+ * of a desktop Windows was not at hand.)
+ */
+export function dots(label) {
+  let s = label + (label ? ' ' : '');
+  while (s.length < 34) s += label && s.length % 2 === 0 && s.length > label.length ? '.' : ' ';
+  return `   ${s}: `;
+}
 
 function fmtWinTime(t) {
   const w = wallClock(t);
@@ -46,7 +55,7 @@ function fmtWinTime(t) {
 }
 
 function ipconfig(eng, d, all) {
-  const L = ['', 'Windows IP Configuration', ''];
+  const L = ['', 'Windows IP Configuration', '', ...(all ? [] : [''])];
   const a = hostAddr(eng, d);
   const up = eng.portUp(d.id, d.nic);
   if (all) {
@@ -438,10 +447,12 @@ function curl(eng, d, args) {
     else if (r.error.code === 28) N.push({ t: 'note', text: 'trainer: no answer at all (timeout) usually means a path, routing or filtering problem, not a stopped service.' });
   } else if (r.stage === 'tls') {
     Object.assign(part, { err: ['curl: (60) schannel: SNI or certificate check failed: SEC_E_WRONG_PRINCIPAL (0x80090322) - The target principal name is incorrect.', 'More details here: https://curl.se/docs/sslcerts.html', '', 'curl failed to verify the legitimacy of the server and therefore could not', 'establish a secure connection to it. To learn more about this situation and', 'how to fix it, please visit the webpage mentioned above.'], code: 60 });
-  } else if (r.stage === 'http' && !r.status) Object.assign(part, { err: ['curl: (56) Recv failure: Connection was reset'], code: 56 });
-  else {
+  } else if (r.stage === 'http' && !r.status) {
+    Object.assign(part, { err: [curlNoAnswer(r, u, true)], code: r.error.code });
+    if (r.error.code !== 56) N.push({ t: 'note', text: 'trainer: the connection was made, so the port is open. What listens there is not a web server.' });
+  } else {
     const reason = { 200: 'OK', 404: 'Not Found', 503: 'Service Unavailable', 301: 'Moved Permanently' }[r.status] || '';
-    if (o.v) V.push(`> ${o.I ? 'HEAD' : 'GET'} ${u.path} HTTP/1.1`, `> Host: ${/^host:\s*(\S+)/i.exec(o.H || '')?.[1] ?? u.host}`, `> User-Agent: ${o.A ?? 'curl/8.9.1'}`, '> Accept: */*', '>', `< HTTP/1.1 ${r.status} ${reason}`, '< Server: nginx/1.24.0', `< Content-Type: ${r.type}`, '<');
+    if (o.v) V.push(`> ${o.I ? 'HEAD' : 'GET'} ${u.path} HTTP/1.1`, `> Host: ${hostHeader(o, u)}`, `> User-Agent: ${o.A ?? 'curl/8.9.1'}`, '> Accept: */*', '>', `< HTTP/1.1 ${r.status} ${reason}`, '< Server: nginx/1.24.0', `< Content-Type: ${r.type}`, '<');
     if (o.i || o.I) part.head = [`HTTP/1.1 ${r.status} ${reason}`, 'Server: nginx/1.24.0', `Date: ${httpDate(eng)}`, `Content-Type: ${r.type}`, `Content-Length: ${r.body.length}`, 'Connection: keep-alive', ''];
     if (!o.I) part.body = r.body;
   }

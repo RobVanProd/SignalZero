@@ -54,6 +54,8 @@ http { access_log off; default_type text/html;
     location = /old { return 503 '<html><title>503</title>This server was decommissioned on 2026-10-01. Records moved.</html>'; } } }
 CONF
 N clinic nginx -c "$W/nginx.conf" &
+# an open port that is no web server: the greeting an SSH server sends as soon as someone connects
+N clinic node -e 'require("net").createServer(c => { c.on("error", () => {}); c.write("SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.5\r\n"); c.once("data", () => c.end()); }).listen(22)' &
 sleep 1.5
 
 run() { local f="$1"; shift; { printf '$ %s\n' "$*"; ip netns exec sz-core env -i PATH="$PATH" HOME=/root LANG=C.UTF-8 CURL_CA_BUNDLE="$W/ca.pem" timeout 12 bash -c "$*" 2>&1 < /dev/null; printf '\n[exit %s]\n' "$?"; } >> "$OUT/$f.txt"; }
@@ -206,10 +208,14 @@ curl -sS foo://clinic/
 curl -sS http://clinic:99999/
 curl -fsS https://clinic.ops.example/nothing
 curl -fs https://clinic.ops.example/nothing
+curl -sS http://clinic.ops.example:22/
+curl -s http://clinic.ops.example:22/
+curl -sS https://clinic.ops.example:22/
 LIST
 tty curl "curl -sS -v http://clinic.ops.example/health"
 tty curl "curl -sS -v http://clinic/"
 tty curl "curl -v -sS http://clinic.ops.example:81/"
+tty curl "curl -v -sS http://clinic.ops.example:22/"
 ) &
 ( while read -r c; do run ip "$c"; done <<'LIST'
 ip -br -4 a

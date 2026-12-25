@@ -65,6 +65,7 @@ The backup vendor freezes its IPv4 endpoint: `/health` still answers, read-only,
   - A link-local next hop needs the exit interface.
   - There is no IPv6 NAT: the delegated /48 is routed, and the ISP routes it to `::2` specifically. An `eui-64` WAN address breaks the return path.
   - An explicit `deny ipv6 any any` blocks ND.
+  - Without NAT, every clinic host that has a global address can be reached from the internet. Production needs a stateful firewall, or at least an inbound filter on the WAN that lets return traffic and ND through.
 
 The coach (`COACH.M11`) has 10 steps: `ipconfig`, `nslookup`, `ip -6 route`, `show ipv6 interface brief`, `ipv6 unicast-routing`, the WAN address, the LAN /64 (ticks when DISPATCH-01 has SLAAC), the default route, `ipconfig` again (new `ipconfig6` event), and the verification curl.
 
@@ -90,12 +91,13 @@ The coach (`COACH.M11`) has 10 steps: `ipconfig`, `nslookup`, `ip -6 route`, `sh
 
 ## Known simplifications (do not teach these as fact)
 
+- **Exposure:** there is no stateful firewall in the game. After M11's taught fix the clinic's servers answer TCP connections from the internet over IPv6, which they do not over IPv4 behind PAT. The mission counts as won all the same; its debrief says what is missing.
 - **DAD:** Duplicate Address Detection always succeeds; duplicates are not detected.
 - **Initial RAs:** RFC 4861 §6.2.4 allows up to 16 s between initial advertisements; here an interface that starts advertising reaches its hosts at once.
 - **Withdrawn prefixes:** a prefix a router stops advertising is dropped by its hosts at that router's next RA. Real hosts keep the address until its lifetime ends, and IOS does not deprecate removed prefixes unless told to (`ipv6 nd prefix … 0 0`).
 - **DNS transport:** no RDNSS and no DHCPv6. Clients keep their DHCPv4 DNS server and fetch AAAA records over IPv4, a common dual-stack design. `ipv6 nd ra dns server` exists on IOS XE 3.9S and later but is not simulated.
 - **MTU and ICMPv6 extras:** no Path MTU discovery or Packet Too Big (one MTU everywhere), no ICMPv6 rate limiting, no redirects, no extension headers.
-- **ND cache and default router choice:** there is no NUD state machine. Neighbour tables are derived from reachability, like `show ip arp` in this simulator: IOS `show ipv6 neighbors` lists every reachable neighbour, and ages and states are synthetic. Default router selection takes the first learned router, without router preference or NUD failover.
+- **ND cache and default router choice:** there is no NUD state machine. IPv6 neighbour tables are worked out from reachability: IOS `show ipv6 neighbors` lists every reachable neighbour, and ages and states are synthetic. (The IPv4 table, `show ip arp`, is learned from traffic.) Default router selection takes the first learned router, without router preference or NUD failover.
 - **Windows addresses:** the randomized interface IDs and temporary addresses are deterministic hashes of the MAC, so replays are identical. Temporary addresses are not regenerated each day.
 - **Linux addresses:** Linux uses EUI-64 with no privacy addresses (networkd default without `ipv6-privacy`).
 - **Address selection:** RFC 6724 is simplified to the "usable source + route" rule and the temporary-address preference.
@@ -104,7 +106,7 @@ The coach (`COACH.M11`) has 10 steps: `ipconfig`, `nslookup`, `ip -6 route`, `sh
 - **ACL denies:** IPv6 ACL denies are silent drops, as in the IPv4 model; IOS may send ICMPv6 administratively prohibited.
 - **Router without unicast-routing:** a router without `ipv6 unicast-routing` still originates IPv6 (ping, traceroute) using its own routes. Whether IOS uses its static routes there is unverified.
 - **Out of scope:** cameras (the fleet device) are IPv4-only. The guest VLAN has no IPv6; the optional guest-VLAN step of the plan was not built.
-- **ipconfig layout:** the simulator's `ipconfig` label formatter puts the colon two columns left of real Windows. This predates this build and was kept so the IPv6 lines line up with the IPv4 ones.
+- **ipconfig layout:** labels are 34 characters wide before the colon, as in Microsoft's sample for [Embedded Compact](https://learn.microsoft.com/en-us/previous-versions/windows/embedded/jj919366(v=winembedded.80)). A text sample from a desktop Windows was not at hand, so this is inferred.
 
 ## Output wording sources
 

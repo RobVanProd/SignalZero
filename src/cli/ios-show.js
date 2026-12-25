@@ -79,14 +79,11 @@ export function interfaceConfig(d, name) {
   }
   if (p.description) body.push(` description ${p.description}`);
   if (d.kind === 'switch' && p.kind === 'eth') {
-    if (p.mode === 'trunk') {
-      if (p.native !== 1) body.push(` switchport trunk native vlan ${p.native}`);
-      if (p.allowed !== 'all') body.push(` switchport trunk allowed vlan ${p.allowed.length ? fmtRangeList(p.allowed) : 'none'}`);
-      body.push(' switchport mode trunk');
-    } else {
-      if (p.accessVlan !== 1) body.push(` switchport access vlan ${p.accessVlan}`);
-      body.push(' switchport mode access');
-    }
+    // the lines of the other mode stay in the configuration: they apply again when the mode changes back
+    if (p.accessVlan !== 1) body.push(` switchport access vlan ${p.accessVlan}`);
+    if (p.native !== 1) body.push(` switchport trunk native vlan ${p.native}`);
+    if (p.allowed !== 'all') body.push(` switchport trunk allowed vlan ${p.allowed.length ? fmtRangeList(p.allowed) : 'none'}`);
+    body.push(` switchport mode ${p.mode === 'trunk' ? 'trunk' : 'access'}`);
     if (p.speed !== 'auto') body.push(` speed ${p.speed}`);
     if (p.duplex !== 'auto') body.push(` duplex ${p.duplex}`);
     if (!p.adminUp) body.push(' shutdown');
