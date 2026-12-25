@@ -224,8 +224,8 @@ export default {
         'A **threshold** is a fixed line: tell me above 80 percent. An **anomaly alert** compares with the baseline: tell me when a value is far from what is usual at this hour. The first warns of a full line, the second of something that does not belong there.',
         'An alarm that rings every noon teaches everybody to ignore it (**alert fatigue**). So put the threshold above the usual peak, and let it ring only when several polls in a row exceed it.',
         { table: { title: 'What performance monitoring watches', cols: ['Value', 'What it tells you', 'Counted in'], rows: [
-          ['Load', 'how full a line is', 'Mbps or percent'], ['Delay (latency), jitter', 'how long packets take, and how evenly they arrive', 'milliseconds'], ['Loss', 'how many packets never arrive', 'percent'],
-          ['Errors', 'how many frames arrive damaged: bad cable, duplex mismatch', 'per hour'], ['Discards', 'how many packets were thrown away because a queue was full', 'per hour'], ['CPU, memory', 'how hard the device itself has to work', 'percent'],
+          ['Load (utilization)', 'how full a line is', 'Mbps or percent'], ['Delay (latency), jitter', 'how long packets take, and how evenly they arrive', 'milliseconds'], ['Loss', 'how many packets never arrive', 'percent'],
+          ['Errors', 'how many frames arrive damaged: bad cable, duplex mismatch', 'per hour'], ['Discards (drops)', 'how many packets were thrown away because a queue was full', 'per hour'], ['CPU, memory', 'how hard the device itself has to work', 'percent'],
         ] } },
         'The load takes one calculation, for a device only counts bytes. Take two polls, subtract, multiply by 8 to get bits and divide by the seconds in between. 3,300,000,000 bytes more after 300 seconds make 88,000,000 bits per second: 88 Mbps.',
       ],

@@ -24,8 +24,8 @@ function intro(x) {
   const run = x.st.running;
   let kind = 'full';
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Length' }, Object.entries(PAPERS).map(([k, p]) => h('button', { type: 'button', class: k === kind ? 'on' : '', 'aria-pressed': String(k === kind), onclick: e => { kind = k; for (const b of seg.children) { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); } say(); } }, p.name)));
-  const about = h('p', {});
-  const say = () => { const p = PAPERS[kind]; about.replaceChildren(h('b', {}, `${p.questions} questions in ${p.minutes} minutes`), `, ${p.practicals} of them practical. ${kind === 'full' ? 'This is the size of the real exam, and the only one that counts for the bar.' : 'Good for getting used to the clock. It does not count for the bar.'}`); };
+  const about = h('p', {}), pace = h('li', {});
+  const say = () => { const p = PAPERS[kind]; pace.textContent = `A pace that fits: five minutes for a practical, forty seconds for any other question. That leaves ${Math.floor(p.minutes - 5 * p.practicals - (p.questions - p.practicals) * 40 / 60)} minutes for what you have flagged.`; about.replaceChildren(h('b', {}, `${p.questions} questions in ${p.minutes} minutes`), `, ${p.practicals} of them practical. ${kind === 'full' ? 'This is the size of the real exam, and the only one that counts for the bar.' : 'Good for getting used to the clock. It does not count for the bar.'}`); };
   say();
   const lost = x.st.lost;
   delete x.st.lost;
@@ -33,7 +33,7 @@ function intro(x) {
   return h('div', { class: 'x-setup' }, h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), PLACE.org), h('span', {}, formName('paper'))), h('h2', {}, run ? 'A paper is waiting' : 'Mock exam')),
     h('div', { class: 'bd' }, lost ? h('p', {}, h('b', {}, 'The paper you had begun cannot go on.'), ' Some of its questions have changed since in an update of the game. It was not marked.') : null, run ? h('p', {}, `${PAPERS[run.paper.kind].name}, question ${run.i + 1} of ${run.paper.list.length}, ${clock(run.paper.minutes * 60 - run.used)} left on the clock.`) : [
       h('div', { class: 'form' }, h('div', { class: 'lab' }, 'Length'), seg), about,
-      h('h4', {}, 'As on the day'), h('ul', { class: 'clean' }, h('li', {}, 'Practical questions come first. Stuck on one? Flag it, move on, come back: they take the most time.'), h('li', {}, 'You can go back and change answers until you hand in. An empty answer is always wrong, so guess rather than leave a gap.'), h('li', {}, 'No marks, no reasons and no manual until the end.')),
+      h('h4', {}, 'As on the day'), h('ul', { class: 'clean' }, h('li', {}, 'Practical questions come first. Stuck on one? Flag it, move on, come back: they take the most time.'), pace, h('li', {}, 'You can go back and change answers until you hand in. An empty answer is always wrong, so guess rather than leave a gap.'), h('li', {}, 'No marks, no reasons and no manual until the end.')),
       h('p', {}, `The real exam has at most ${EXAM.questions} questions in ${EXAM.minutes} minutes and is passed with ${EXAM.pass} on a scale from ${EXAM.scale[0]} to ${EXAM.scale[1]}. How answers turn into that number is not published, so this paper reports plain percent, and our bar of ${pct(RULES.paper.overall)} is deliberately high.`),
       h('p', { class: 'small' }, `${left > 150 ? '' : 'Only '}${left} questions of this course are new to you: never asked, or not for two months. A full paper counts for the bar if two thirds of it are new. ${left > 150 ? '' : 'For the next weeks, a practice test by someone else tells you more than ours.'}`)]),
     h('div', { class: 'ft' }, x.st.last ? h('button', { class: 'btn ghost', type: 'button', onclick: () => x.show('paper', { report: true }) }, 'Last report') : null, run ? h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (await ask({ title: 'Throw the paper away?', text: 'It will not be marked or recorded.', ok: 'Throw away', cancel: 'Keep it', danger: true })) { x.st.running = null; x.save(); x.show('paper'); } } }, 'Throw away') : null,
@@ -152,6 +152,8 @@ function report(x) {
   const missedPoints = new Set(wrong.flatMap(({ q }) => (q.job ? x.bank.practical(q.job).on : x.bank.pointsOf(q.id))));
   const again = x.bank.practice().filter(id => x.bank.pointsOf(id).some(p => missedPoints.has(p))).slice(0, 20);
   const answered0 = L.paper.list.filter((q, i) => L.answers[i] === undefined).length;
+  const jobs = L.paper.list.filter(q => q.job).length;
+  const spent = job => L.paper.list.reduce((sum, q, i) => sum + (!!q.job === job ? L.times?.[i] || 0 : 0), 0);
   const detail = ({ q, i }) => h('details', { class: 'x-rev' }, h('summary', {}, h('b', { class: 'mono' }, `${i + 1}`), h('span', {}, q.job ? `Practical: ${x.bank.practical(q.job).title} (${pct(L.results[i])})` : rich(x.bank.item(q.id, q.seed).q, { quiet: true })), h('small', { class: 'mono' }, q.obj)));
   const revs = wrong.map(w => {
     const d = detail(w);
@@ -168,7 +170,7 @@ function report(x) {
   return h('div', { class: 'x-setup wide' }, h('section', { class: 'card sheet holes' },
     h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, 1), PLACE.org), h('span', {}, formName('result'))), stamp(pct(res.score), P.name.toUpperCase(), !pass && res.score < RULES.paper.overall), h('div', { class: 'eyebrow' }, new Date(L.t).toLocaleString()), h('h2', {}, pass ? 'At the bar' : res.score >= RULES.paper.overall ? 'A strong paper' : 'Not there yet')),
     h('div', { class: 'bd' },
-      h('p', {}, h('b', {}, `${Math.round(res.score * res.n * 10) / 10} of ${res.n}`), ` in ${fmtDuration(L.used)}${L.breaks ? `, with ${L.breaks === 1 ? 'one interruption' : `${L.breaks} interruptions`}` : ''}${L.byHand ? '' : ', closed by the clock'}. ${answered0 ? `${answered0} left empty. ` : ''}`, pct(res.unseen), ' of the questions were new to you', res.unseenScore !== null ? `, and you got ${pct(res.unseenScore)} of those` : '', '.'),
+      h('p', {}, h('b', {}, `${Math.round(res.score * res.n * 10) / 10} of ${res.n}`), ` in ${fmtDuration(L.used)}${L.breaks ? `, with ${L.breaks === 1 ? 'one interruption' : `${L.breaks} interruptions`}` : ''}${L.byHand ? '' : ', closed by the clock'}. ${jobs ? `The ${jobs === 1 ? 'practical' : `${jobs} practicals`} took ${fmtDuration(spent(true))}, the other questions ${Math.round(spent(false) / (L.paper.list.length - jobs))} seconds each. ` : ''}${answered0 ? `${answered0} left empty. ` : ''}`, pct(res.unseen), ' of the questions were new to you', res.unseenScore !== null ? `, and you got ${pct(res.unseenScore)} of those` : '', '.'),
       rec?.kind === 'full' ? null : h('p', { class: 'small' }, 'Only a full paper counts for the bar.'),
       h('table', { class: 'table x-doms' }, h('thead', {}, h('tr', {}, ['Domain', 'Questions', 'Score', ''].map(c => h('th', {}, c)))), h('tbody', {}, res.domains.filter(d => d.n).map(d => h('tr', {}, h('td', {}, DOMAINS.find(q => q.id === d.id).title), h('td', { class: 'mono' }, d.n), h('td', { class: 'mono' }, pct(d.score)), h('td', { class: 'x-dbar' }, h('div', { class: `x-meter ${d.score < RULES.paper.domain ? 'low' : ''}` }, h('i', { style: { width: pct(d.score) } }), h('u', { style: { left: pct(RULES.paper.domain) } }))))))),
       h('p', { class: 'small muted' }, `The mark in the bars is the ${pct(RULES.paper.domain)} every domain needs.`),

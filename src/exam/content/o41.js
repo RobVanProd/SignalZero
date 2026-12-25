@@ -114,7 +114,7 @@ export default {
   manual: [
     {
       id: 'words', title: 'One old server, four words', on: ['vuln', 'threat', 'exploit', 'risk', 'cia'], body: [
-        'CLINIC-OLD was replaced last year and still runs, without updates and with a copy of every patient record. Four words describe what worries the network office about it.',
+        'CLINIC-OLD was replaced two weeks ago and still runs, without updates and with a copy of every patient record. Four words describe what worries the network office about it.',
         { table: { title: 'Four words', cols: ['Word', 'It answers', 'For CLINIC-OLD'], cover: 0, rows: [
           ['**Vulnerability**', 'Where is the weak spot?', 'Its web server has a known flaw and gets no more updates.'],
           ['**Threat**', 'Who or what could do harm?', 'Criminals who search for such servers. A burst pipe above the server room is a threat too.'],
@@ -163,7 +163,7 @@ export default {
     },
     {
       id: 'rights', title: 'Who decides, and who may do what', on: ['radius', 'tacacs', 'ldap', 'least', 'rbac', 'geo'], body: [
-        'The hospital has forty access points. If each kept its own list of people, every change would have to be made forty times. So they ask one central server. It does three things, called **AAA**: check who it is (authentication), say what they may do (authorization), record what they did (accounting). The whole subject, from accounts to rights, is called **identity and access management (IAM)**.',
+        'The hospital has a hundred access points. If each kept its own list of people, every change would have to be made a hundred times. So they ask one central server. It does three things, called **AAA**: check who it is (authentication), say what they may do (authorization), record what they did (accounting). The whole subject, from accounts to rights, is called **identity and access management (IAM)**.',
         { fig: 'radius-tacacs', cap: 'Two protocols for two different jobs.' },
         { table: { cols: ['', 'RADIUS', 'TACACS+'], rows: [
           ['Made for', 'people who get onto the network: Wi-Fi, VPN, switch ports', 'administrators who log in to network devices'], ['Carried by', 'UDP 1812 for logins, UDP 1813 for accounting', 'TCP 49'], ['Encrypts', 'only the password', 'everything after the header'], ['Login and rights', 'together, in one answer', 'separately, down to each command'],

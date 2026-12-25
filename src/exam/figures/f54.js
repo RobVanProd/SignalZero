@@ -21,7 +21,7 @@ function jitter() {
 
 // ------------------------------------------------------------------ a chain of links, each as thick as it is fast
 /** nodes: [symbol, name]; links: Mbps between them. mark: point out the narrowest one. */
-function chain({ nodes = [['pc', 'DISPATCH-01'], ['switch', 'ACCESS-SW'], ['router', 'EDGE-RTR'], ['cloud', 'provider'], ['server', 'backup']], links = [1000, 1000, 100, 10000], mark = true } = {}) {
+function chain({ nodes = [['pc', 'DISPATCH-01'], ['switch', 'ACCESS-SW'], ['router', 'EDGE-RTR'], ['cloud', 'provider'], ['server', 'backup']], links = [1000, 1000, 200, 10000], mark = true } = {}) {
   const n = nodes.length, x = i => 48 + (i * 544) / (n - 1), y = 74, low = Math.min(...links);
   const h = m => 5 + 9 * Math.log10(m / 10);
   return svg(640, mark ? 160 : 118, `A path of ${links.length} links from ${nodes[0][1]} to ${nodes[n - 1][1]}: ${links.map(speed).join(', ')}.${mark ? ` The link with ${speed(low)} is the narrowest and limits everything.` : ''}`,

@@ -16,6 +16,7 @@ export default {
         { term: '   IPv4 Address. . . . . . . . . . . : {{10.42.10.100}}\n   Subnet Mask . . . . . . . . . . . : {{255.255.255.0}}\n   Default Gateway . . . . . . . . . : 10.42.10.1', title: 'DISPATCH-01, from ipconfig', os: 'win', note: 'The mask says how far to compare. The gateway is the router of this network.' },
         'In the **subnet mask**, every bit of the network part is a 1 and every other bit a 0. Eight ones make 255, so 255.255.255.0 has 24 ones. The short form is 10.42.10.100**/24**. The number after the slash is the **prefix**, in full the prefix length, and this way of writing is called **CIDR notation**.',
         'With /24 the first three numbers have to match. 10.42.20.100 does not, so DISPATCH-01 sends the data for it to its **default gateway**. The gateway must be in the same network as the device, because the device has to reach it directly.',
+        'A prefix can end in the middle of a number. Then you need to know what each of its eight bits is worth: 128, 64, 32, 16, 8, 4, 2, 1. Add up those that are 1: 150 is 128 + 16 + 4 + 2. In a mask the ones stand in front, so one of them makes 128, two make 192, three make 224. /26 has 24 ones in the first three numbers and two in the fourth: 255.255.255.**192**.',
         { fig: 'ipv4-bits', args: { ip: '10.42.40.150', len: 26 }, cap: 'A camera of the clinic, with /26. Here the network ends in the middle of the fourth number.' },
       ],
     },
@@ -65,9 +66,9 @@ export default {
     },
     {
       id: 'private', title: 'Private and public', on: ['pubpriv', 'rfc1918'], body: [
-        '32 bits give a little more than four billion addresses, too few for all devices in the world. So three ranges were set aside that everybody may use inside their own network, without asking. These are the **private addresses**, defined in **RFC 1918**. The clinic uses 10.42.10.100, and a library in another country may use it too.',
+        '32 bits give a little more than four billion addresses, too few for all devices in the world. (**IPv6** has 128 bits and enough for everybody, see [[1.8]].) So three ranges were set aside that everybody may use inside their own network, without asking. These are the **private addresses**, defined in **RFC 1918**. The clinic uses 10.42.10.100, and a library in another country may use it too.',
         { table: { cols: ['Private range', 'Its last address'], rows: [['10.0.0.0/8', '10.255.255.255'], ['172.16.0.0/12', '172.31.255.255'], ['192.168.0.0/16', '192.168.255.255']], cover: 1, mono: [0, 1] } },
-        'A **public address** exists only once, and you get it from your provider. Routers on the internet know the way to it. They know no way to 10.42.10.100, because that could be anywhere. So when a private device opens a web page, the router at the edge replaces the sender address with its own public one. This is **NAT**, network address translation, see [[2.1]].',
+        'A **public address** exists only once, and you get it from your provider (ISP, internet service provider). Routers on the internet know the way to it. They know no way to 10.42.10.100, because that could be anywhere. So when a private device opens a web page, the router at the edge replaces the sender address with its own public one. This is **NAT**, network address translation, see [[2.1]].',
         { trap: '172 is private only from 172.**16** to 172.**31**. The method shows why: /12 is 255.240.0.0, and 256 − 240 = 16, so the block goes from 16 to 31. 172.32.0.1 is a public address.' },
       ],
     },

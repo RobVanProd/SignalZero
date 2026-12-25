@@ -85,7 +85,7 @@ export default {
     },
     {
       id: 'panels', title: 'Panels: the end of the fixed cable', on: ['patch', 'fdp'], body: [
-        'The cable in the wall is stiff. It is laid once and should never move again. So it ends in a **patch panel**: fixed at the back, with a socket at the front. A short **patch cord** leads from there to the switch. When a desk needs another port, you move the cord. If the cord breaks, a new one costs a few dollars.',
+        'The cable in the wall is stiff. It is laid once and should never move again. So it ends in a **patch panel**: fixed at the back, with a socket at the front. A short **patch cord** (or patch cable) leads from there to the switch. When a desk needs another port, you move the cord. If the cord breaks, a new one costs a few dollars.',
         { fig: 'panel-path', cap: 'What is moved every week is the cord, never the cable in the wall.' },
         'A **fiber distribution panel** does the same for glass. The fibers from the shaft are fixed inside a closed box, safe from dust and sharp bends. At the front are sockets, SC or LC. Free ones get a cap, because one grain of dust can cover the whole core of a fiber.',
         'An ordinary panel has no power, no address and no lights, and there is nothing to configure. What it needs is a label: the same number on the panel, on the wall socket and in the documents, see [[3.1|page 3.1]].',

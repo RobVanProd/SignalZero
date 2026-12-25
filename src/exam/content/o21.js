@@ -101,7 +101,7 @@ export default {
   manual: [
     {
       id: 'choose', title: 'How a router chooses', on: ['prefix', 'ad', 'metric'], body: [
-        'A packet from DISPATCH-01 reaches EDGE-RTR on its way to 10.43.10.50, a PC in the branch clinic. The router does not know that PC, and it does not have to. It has a **routing table**: a list of networks, each with the neighbor that brings a packet one step closer. That neighbor is the **next hop**.',
+        'A packet from DISPATCH-01 reaches EDGE-RTR on its way to 10.43.10.50, a PC in the branch clinic. The router does not know that PC, and it does not have to. It has a **routing table**: a list of networks, each with the neighbor that brings a packet one step closer. That neighbor is the **next hop**, for every router on the way counts as one **hop**.',
         { term: 'EDGE-RTR#show ip route | include via\nS*    {{0.0.0.0/0}} [1/0] via 198.51.100.1\nO IA     {{10.43.10.0/24}} [110/2] via 172.16.42.2, 00:00:26, GigabitEthernet0/3', title: 'EDGE-RTR', note: 'S is a route that a person typed. O is one that another router announced, with the protocol OSPF (IA: from another area of it). The next hop stands behind "via".' },
         { ask: 'Both lines match, because 0.0.0.0/0 matches every address. Which one should the router follow?', a: 'The one for 10.43.10.0/24. It is about exactly this network, while the other only says "everything else goes that way". That way ends at the provider, who has no path to a private address.' },
         'That was the first of three questions. The router asks them in this order and stops as soon as one route is left.',
@@ -115,10 +115,10 @@ export default {
     {
       id: 'trust', title: 'Distance and metric', on: ['ad', 'metric'], body: [
         'Routes come from several sources. A person types them, or other routers announce them with a protocol such as OSPF, EIGRP, RIP or BGP. The **administrative distance** says how much a router trusts each source. These are the values of Cisco routers, and the ones to know.',
-        { table: { cols: ['Source', 'Distance', 'What it means'], rows: DISTANCE.map(d => [d.src, d.ad, NOTE[d.src]]), cover: 1, mono: [1], note: 'In show ip route a letter names the source: C connected, S static, B BGP, D EIGRP, O OSPF, R RIP.' } },
+        { table: { cols: ['Source', 'Distance', 'What it means'], rows: DISTANCE.map(d => [d.src, d.ad, NOTE[d.src]]), cover: 1, mono: [1], note: 'In show ip route a letter names the source: C connected, S static, B BGP, D EIGRP, O OSPF, R RIP. L is an address of the router itself, and an asterisk marks the default route.' } },
         'You can set the distance of a static route yourself. With 200 it loses to OSPF and stays out of the table. When the OSPF route disappears, it steps in. Such a spare is called a **floating static route**.',
         { term: 'EDGE-RTR(config)#ip route 10.43.10.0 255.255.255.0 10.42.10.254 {{200}}', title: 'EDGE-RTR', note: 'A spare way to the branch, for example over a mobile router at 10.42.10.254.' },
-        'The **metric** is how one source compares its own paths. OSPF adds up a cost for every link, EIGRP calculates with bandwidth and delay, RIP counts routers. Numbers from two sources are never compared, like 3 miles and 20 minutes. Two paths with the same metric are usually both used and share the traffic.',
+        'The **metric** is how one source compares its own paths. OSPF adds up a cost for every link, EIGRP calculates with bandwidth and delay, RIP counts the routers on the way (**hop count**). Numbers from two sources are never compared, like 3 miles and 20 minutes. Two paths with the same metric are usually both used and share the traffic.',
         { game: 'M12', text: 'In incident 12 OSPF knows the way to the branch, and still nothing arrives. A forgotten static route has distance 1.' },
       ],
     },

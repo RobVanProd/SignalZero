@@ -140,7 +140,7 @@ export default {
       id: 'ways', title: 'Four ways to operate a device', on: ['ssh', 'gui', 'api', 'console'], body: [
         'A switch has no keyboard and no screen. Still, there are four ways to tell it something.',
         { ul: [
-          `**SSH** brings the command line of the device to your PC, encrypted, over ${port('ssh')}. Commands that worked once can be saved and used again. The older **Telnet** (${port('telnet')}) does the same without encryption, so everybody on the way can read the password.`,
+          `**SSH** brings the command line (CLI) of the device to your PC, encrypted, over ${port('ssh')}. Commands that worked once can be saved and used again. The older **Telnet** (${port('telnet')}) does the same without encryption, so everybody on the way can read the password.`,
           `A **graphical interface (GUI)** is a web page of the device or, on a Windows server, the whole screen over RDP (${port('rdp')}). It is good for looking around and for things you do twice a year. It is bad for changing 80 switches, one after the other. A web page for management belongs on HTTPS.`,
           'An **API** is a way in for programs instead of people. A script sends a request, usually over HTTPS, and gets an answer in a fixed form that a program can read, often the one called JSON. Every device gets exactly the same change. If the change is wrong, every device gets that too.',
           'The **console port** is a socket for a cable from your laptop. It needs no address and no network, so it works on a new device, after a wrong command and when everything else is dead. But you have to stand in front of it. If the screen shows only odd characters, set the terminal program to the speed of the port, often 9600 bits per second.',

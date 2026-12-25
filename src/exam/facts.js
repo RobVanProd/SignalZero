@@ -21,8 +21,8 @@ export const PORTS = [
   { id: 'ntp', name: 'NTP', long: 'Network Time Protocol', ports: [123], l4: 'UDP', does: 'keeps every clock on the same time', group: 'Names, addresses, time' },
   { id: 'snmp', name: 'SNMP', long: 'Simple Network Management Protocol', ports: [161, 162], l4: 'UDP', does: 'lets the monitoring station ask devices on 161; devices send alarms (traps) to 162', group: 'Watching the network' },
   { id: 'syslog', name: 'Syslog', long: 'Syslog', ports: [514], l4: 'UDP', does: 'sends log lines from every device to one collector', group: 'Watching the network' },
-  { id: 'ldap', name: 'LDAP', long: 'Lightweight Directory Access Protocol', ports: [389], l4: 'TCP', does: 'asks the directory about users and groups', twin: 'ldaps', group: 'Directory and data' },
-  { id: 'ldaps', name: 'LDAPS', long: 'Lightweight Directory Access Protocol over SSL', ports: [636], l4: 'TCP', does: 'asks the directory about users and groups, inside TLS', twin: 'ldap', group: 'Directory and data' },
+  { id: 'ldap', name: 'LDAP', long: 'Lightweight Directory Access Protocol', ports: [389], l4: 'TCP', does: 'asks the directory, the central list of users and groups', twin: 'ldaps', group: 'Directory and data' },
+  { id: 'ldaps', name: 'LDAPS', long: 'Lightweight Directory Access Protocol over SSL', ports: [636], l4: 'TCP', does: 'asks the directory inside TLS', twin: 'ldap', group: 'Directory and data' },
   { id: 'sql', name: 'SQL Server', long: 'Structured Query Language Server', ports: [1433], l4: 'TCP', does: 'takes queries for the Microsoft SQL Server database', group: 'Directory and data' },
   { id: 'sip', name: 'SIP', long: 'Session Initiation Protocol', ports: [5060, 5061], l4: 'UDP or TCP', does: 'sets up and ends phone calls; 5061 is the encrypted one', group: 'Voice' },
 ];

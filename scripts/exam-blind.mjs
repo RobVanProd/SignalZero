@@ -42,7 +42,7 @@ export function blockText(b, bank) {
   return JSON.stringify(b);
 }
 const fieldText = (f, name) => `{${f.key}} ${name ? `${name}: ` : ''}${plain(f.label || '')} ${f.pick ? `<one of: ${f.pick.join(' / ')}>` : f.many ? `<any of: ${f.many.join(' / ')}>` : f.order ? `<put in order: ${f.order.join(' / ')}>` : `<text${f.hint ? `, ${f.hint}` : ''}>`}`;
-function formText(form, bank) {
+export function formText(form, bank) {
   return form.map(e => {
     if (typeof e === 'string') return plain(e);
     if (e.grid) return e.grid.rows.map(r => r.map((c, i) => (c && typeof c === 'object' ? fieldText(c, [typeof r[0] === 'object' ? '' : cell(r[0]), e.grid.cols[i]].filter(Boolean).join(', ')) : i ? `(${e.grid.cols[i]}: ${cell(c)})` : cell(c))).join('\n   ')).join('\n');
@@ -67,7 +67,7 @@ export function asked(bank, objs, seed = 1) {
 }
 const jobs = (bank, objs, seed = 1) => objs.flatMap(o => bank.practicalsOf(o)).filter(p => !p.console).map(def => ({ name: `job:${def.id}`, def, at: new Attempt(def, seedOf(seed, def.id)) }));
 
-function askText({ name, item, view }, bank) {
+export function askText({ name, item, view }, bank) {
   const L = [`### ${name}`];
   if (item.show) L.push(blockText(item.show, bank));
   L.push(plain(item.q));
