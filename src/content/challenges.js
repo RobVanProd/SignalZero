@@ -13,8 +13,8 @@ import { saveAllConfigs } from '../cli/ios-show.js';
 import { renderNetplan } from '../engine/parsers/netplan.js';
 // ---- ipv6
 import { v6Reboot, hostAddr6 } from '../engine/net6.js';
-import { isLoopback6 } from '../engine/ipv6.js';
-import { WAN6 } from './district.js';
+import { isLoopback6, parseIp6, withIid, eui64 } from '../engine/ipv6.js';
+import { WAN6, net6 } from './district.js';
 
 export function rngFrom(seed) {
   let a = seed >>> 0;
@@ -94,6 +94,17 @@ function reboot(eng, id) {
 }
 
 const P = eng => eng.s.params;
+
+/** A review asked for the IPv6 filter at the edge, so throwing it away does not close the ticket: from here on the servers are also tried from outside. */
+function watchInbound6(eng) {
+  // the address these servers form from the router's prefix and their own MAC address, also while they have none
+  const at = id => { const d = eng.s.devices[id]; return withIid(parseIp6(net6(P(eng), 'clinic')), eui64(d.ports[d.nic].mac)); };
+  eng.s.flows.push({
+    id: 'inbound6', label: 'Internet ✕ our servers over IPv6', from: 'PORTAL', kind: 'probe', expect: 'blocked', district: 'security',
+    doors: [{ dst: at('CLINIC-APP'), proto: 'tcp', port: 443, name: 'clinic records from the internet' }, { dst: at('CORE-SRV'), proto: 'tcp', port: 22, name: 'CORE-SRV, SSH from the internet' }],
+  });
+  eng.evaluateFlows({ record: false });
+}
 const vl = (eng, r) => eng.s.params.vlans[r];
 
 /**
@@ -241,7 +252,8 @@ export const FAULTS = [
     // An explicit "deny ipv6 any any" comes before IOS's implicit nd-na / nd-ns permits.
     inject(eng) {
       cli(eng)('EDGE-RTR', 'enable', 'configure terminal', 'ipv6 access-list WAN6-IN', 'permit tcp any any established', 'permit icmp any any echo-reply', 'permit icmp any any unreachable', 'permit icmp any any time-exceeded', 'deny ipv6 any any log', 'exit', 'interface g0/0', 'ipv6 traffic-filter WAN6-IN in', 'end');
-      return { change: 'EDGE-RTR: IPv6 edge filter added (security review SR-118)' };
+      watchInbound6(eng);
+      return { change: 'EDGE-RTR: IPv6 edge filter added (security review SR-118: nobody on the internet may open a connection to our servers)' };
     },
     fix(eng) { cli(eng)('EDGE-RTR', 'enable', 'configure terminal', 'ipv6 access-list WAN6-IN', 'sequence 45 permit icmp any any nd-na', 'sequence 46 permit icmp any any nd-ns', 'end'); },
   },
@@ -309,6 +321,7 @@ const COMPLAINTS = {
   voice: ['Dispatch cannot place calls.', 'Dispatch calls are choppy and drop words.'],
   ipv6: ['Dispatch says IPv6-only sites will not load.', 'Dispatch says IPv6-only sites load very slowly.'], // ---- ipv6
   branch: ['The branch clinic cannot open clinic records.', 'The branch clinic says clinic records open very slowly.'],
+  inbound6: ['Security scanner: our servers can be reached from the internet over IPv6.'],
   'branch-share': ['Dispatch cannot open the branch clinic\'s file share.', 'The branch clinic\'s file share is very slow from dispatch.'],
 };
 
@@ -351,6 +364,8 @@ export function generateChallenge(seed, opts = {}) {
       const f = pick(rng, weighted);
       if (!chosen.includes(f)) chosen.push(f);
     }
+    // a service is stopped last: the other fault may restart it on its way in, and the ticket would name a fault that is not there
+    chosen.sort((a, b) => a.id.endsWith('-stopped') - b.id.endsWith('-stopped'));
     const eng = new Engine(JSON.parse(JSON.stringify(snapshot)));
     eng.ensure();
     const ctxs = chosen.map(f => f.inject(eng, rng));
@@ -363,6 +378,14 @@ export function generateChallenge(seed, opts = {}) {
     chosen.forEach((f, i) => f.fix(proof, ctxs[i]));
     proof.advance(3);
     if (!healthReport(proof).ok) continue;
+    // Of two faults each one must hurt by itself: otherwise one repair closes the ticket and the other counts as found.
+    if (chosen.length > 1 && !chosen.every((f, i) => {
+      const rest = new Engine(eng.snapshot());
+      rest.ensure();
+      chosen.forEach((g, k) => { if (k !== i) g.fix(rest, ctxs[k]); });
+      rest.advance(3);
+      return !healthReport(rest).ok;
+    })) continue;
     const failing = broken.flows.filter(f => !f.ok).map(f => f.id);
     saveAllConfigs(eng); // whoever made the change also saved it: startup and running configuration agree
     eng.s.changeLog = ctxs.map(c => ({ t: eng.s.t - 600, desc: c.change, actor: 'change record', seq: 0 }));
@@ -390,8 +413,22 @@ export class ChallengeRun {
     this.evBefore = null;
     this.hints = 0;
     this.startT = this.eng.s.t;
-    this.worst = ch.failing.length;
     this.done = false;
+    // the same network without anybody touching it: it tells what fails by itself while time passes
+    this.untouched = new Engine(this.eng.snapshot());
+    this.untouched.ensure();
+    this.own = new Set(ch.failing);
+    this.hurt = new Set();
+  }
+
+  /** Services that broke after a change by the player and would not have broken without one. */
+  blame(flows) {
+    for (const f of flows) {
+      if (f.ok || this.own.has(f.id) || this.hurt.has(f.id)) continue;
+      const touched = this.eng.s.changeLog.some(c => c.actor === 'player');
+      const alone = touched ? healthReport(this.untouched).flows.find(x => x.id === f.id) : null;
+      (touched && alone?.ok !== false ? this.hurt : this.own).add(f.id);
+    }
   }
 
   markBefore() { this.evBefore = this.eng.s.eventSeq; }
@@ -409,8 +446,9 @@ export class ChallengeRun {
   evaluate(source = 'action') {
     if (this.done) return { status: 'won', result: this.result };
     const h = healthReport(this.eng);
-    const broken = h.flows.filter(f => !f.ok).length;
-    this.worst = Math.max(this.worst, broken);
+    const behind = this.eng.s.t - this.untouched.s.t;
+    if (behind > 0) this.untouched.advance(behind);
+    this.blame(h.flows);
     if (!h.ok) { this.okSince = null; return { status: 'open', health: h }; }
     if (this.okSince === null) this.okSince = source === 'command' && this.evBefore !== null ? this.evBefore : this.eng.s.eventSeq;
     const verified = this.eng.s.events.some(ev => ev.seq > this.okSince && this.proves(ev));
@@ -420,7 +458,7 @@ export class ChallengeRun {
     this.result = {
       seed: this.ch.seed, faults: this.ch.faults.map(f => f.id), objectives: this.ch.objectives,
       simSeconds: Math.round(this.eng.s.t - this.startT), hints: this.hints, changes,
-      collateral: Math.max(0, this.worst - this.ch.failing.length), unguided: this.hints === 0, completedAt: Date.now(),
+      collateral: this.hurt.size, unguided: this.hints === 0, completedAt: Date.now(),
     };
     return { status: 'won', health: h, result: this.result };
   }

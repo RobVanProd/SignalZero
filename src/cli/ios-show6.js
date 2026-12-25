@@ -5,7 +5,7 @@
 import { fmtIp6Ios, fmtCidr6Ios, prefix6, solicitedNode } from '../engine/ipv6.js';
 import { l3Ifaces6, raInfo, hostAddr6, RA_INTERVAL, RA_ROUTER_LIFETIME } from '../engine/net6.js';
 import { longIf, macCisco } from '../engine/model.js';
-import { ifStatus, PORT_NAMES } from './ios-show.js';
+import { ifStatus, portOpText } from './ios-show.js';
 
 const pad = (s, n) => String(s).padEnd(n);
 const lpad = (s, n) => String(s).padStart(n);
@@ -19,16 +19,9 @@ export function addr6Text(spec) {
   return fmtCidr6Ios(spec.addr, spec.len);
 }
 
-function portOp(spec) {
-  if (!spec) return '';
-  const nm = p => PORT_NAMES[p] ?? String(p);
-  if (spec.op === 'range') return ` range ${nm(spec.ports[0])} ${nm(spec.ports[1])}`;
-  return ` ${spec.op} ${spec.ports.map(nm).join(' ')}`;
-}
-
 export function ace6Text(e) {
   if (e.remark) return `remark ${e.remark}`;
-  let t = `${e.action} ${e.proto} ${addr6Text(e.src)}${portOp(e.sop)} ${addr6Text(e.dst)}${portOp(e.dop)}`;
+  let t = `${e.action} ${e.proto} ${addr6Text(e.src)}${portOpText(e.proto, e.sop)} ${addr6Text(e.dst)}${portOpText(e.proto, e.dop)}`;
   if (e.icmpType) t += ` ${e.icmpType}`;
   if (e.established) t += ' established';
   if (e.log) t += ' log';

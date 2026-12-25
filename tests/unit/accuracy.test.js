@@ -286,7 +286,8 @@ test('valid IOS show/ping commands work or answer with a labelled training-image
   assert.match(ipint, /Helper address is 10\.42\.10\.10/);
   assert.match(ipint, /Inbound {2}access list is GUEST-IN/);
   assert.match(rt('ping 203.0.113.20 source 198.51.100.2'), /Packet sent with a source address of 198\.51\.100\.2[\s\S]*!!!!!/);
-  assert.match(rt('ping 203.0.113.20 source g0/1.10'), /Packet sent with a source address of 10\.42\.10\.1[\s\S]*Success rate is 0 percent/, 'router-sourced traffic is not NATed');
+  assert.match(rt('ping 203.0.113.20 source g0/1.10'), /Packet sent with a source address of 10\.42\.10\.1[\s\S]*Success rate is 100 percent/, "the router translates its own packets too, when the rule's list permits their source");
+  assert.match(rt('show ip nat translations'), /^icmp 198\.51\.100\.2:\d+ +10\.42\.10\.1:\d+ +203\.0\.113\.20/m);
   // "show ip protocols" is simulated since the OSPF build (Act II): with no routing protocol IOS prints only the NSF banner.
   assert.match(rt('show ip protocols'), /^\*\*\* IP Routing is NSF aware \*\*\*$/m);
   for (const [dev, c] of [['ACCESS-SW', 'show spanning-tree interface g0/1'], ['ACCESS-SW', 'show ip dhcp snooping binding'], ['ACCESS-SW', 'show errdisable recovery'], ['EDGE-RTR', 'show ip nat statistics']]) {

@@ -182,8 +182,8 @@ test('plain PortFast does nothing on a trunk; "portfast trunk" does, and the por
   assert.equal(pf('g0/2'), 'VLAN0010            enabled', 'an access port is in one VLAN');
 });
 
-test('a real IOS command is never called a mistake: 350 of them get a labelled note, a made-up one does not', () => {
-  const sample = t => t.replace(/<IF>/g, 'g0/2').replace(/<IP(:\w+)?>/g, '10.0.0.1').replace(/<(NUM|VLAN|VLIST)(:\w+)?>/g, '10').replace(/<WORD(:\w+)?>/g, 'x1').replace(/<LINE(:\w+)?>/g, 'x y');
+test('a real IOS command is never called a mistake: more than 400 of them get a labelled note, a made-up one does not', () => {
+  const sample = t => t.replace(/<IF>/g, 'g0/2').replace(/<MASK>/g, '255.255.255.0').replace(/<NH>/g, '10.42.10.9').replace(/<AREA(:\w+)?>/g, '1').replace(/<IP(:\w+)?>/g, '10.0.0.1').replace(/<(NUM|VLAN|VLIST)(:\w+)?>/g, '10').replace(/<WORD(:\w+)?>/g, 'x1').replace(/<LINE(:\w+)?>/g, 'x y');
   const eng = at(12, true);
   let n = 0;
   for (const [kind, dev] of [['switch', 'ACCESS-SW'], ['router', 'EDGE-RTR']]) {
@@ -193,7 +193,9 @@ test('a real IOS command is never called a mistake: 350 of them get a labelled n
     for (const set of [NOT_SIMULATED.both, NOT_SIMULATED[kind]]) {
       on(dev, 'end');
       for (const t of set.show) noted(`show ${sample(t)}`);
-      for (const [mode, enter] of [['config', ['configure terminal']], ['if', ['interface g0/2']]]) {
+      for (const t of set.exec) noted(sample(t));
+      for (const [mode, enter] of [['config', ['configure terminal']], ['if', ['interface g0/2']], ['line', ['line vty 0 4']], ['ospf', ['router ospf 1']]]) {
+        if (!set[mode]) continue;
         on(dev, ...enter);
         for (const t of set[mode]) { noted(sample(t)); if (!t.startsWith('no ')) noted(`no ${sample(t)}`); }
       }

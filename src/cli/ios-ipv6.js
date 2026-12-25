@@ -6,11 +6,11 @@
 // ping / traceroute to IPv6 addresses (a link-local destination prompts for the output interface, as IOS does).
 import { caretLines, tokenize, sameAce } from './parser.js';
 import * as S6 from './ios-show6.js';
+import { portNumber, portHint } from './ios-show.js';
 import { parseIp6, parseCidr6, fmtIp6Ios, isLinkLocal6, prefix6, overlaps6, fmtCidr6Ios } from '../engine/ipv6.js';
 import { canonIf, longIf, parentIf } from '../engine/model.js';
 import { l3Ifaces6, ICMP6_NAMES, routerOwns6 } from '../engine/net6.js';
 
-const PORT_NUM = { www: 80, http: 80, https: 443, domain: 53, bootps: 67, bootpc: 68, telnet: 23, smtp: 25, ftp: 21, tftp: 69, ntp: 123, snmp: 161, syslog: 514, pop3: 110, bgp: 179, isakmp: 500, 'dhcpv6-client': 546, 'dhcpv6-server': 547 };
 const U = fmtIp6Ios;
 
 export function addIpv6Grammar(g) {
@@ -115,23 +115,23 @@ function parseAddr6(toks, i) {
   return { spec: { addr: prefix6(c.addr, c.len), len: c.len }, next: i + 1 };
 }
 
-function portNum(t) {
+function portNum(proto, t) {
   if (t === undefined) return null;
   if (/^\d+$/.test(t)) { const n = Number(t); return n <= 65535 ? n : null; }
-  return PORT_NUM[t.toLowerCase()] ?? null;
+  return portNumber(proto, t);
 }
 
-function parsePort(toks, i) {
+function parsePort(proto, toks, i) {
   const op = toks[i]?.toLowerCase();
   if (!['eq', 'neq', 'lt', 'gt', 'range'].includes(op)) return { spec: null, next: i };
   if (op === 'range') {
-    const a = portNum(toks[i + 1]);
-    const b = portNum(toks[i + 2]);
+    const a = portNum(proto, toks[i + 1]);
+    const b = portNum(proto, toks[i + 2]);
     if (a === null) return { err: i + 1 };
     if (b === null) return { err: i + 2 };
     return { spec: { op, ports: [a, b] }, next: i + 3 };
   }
-  const p = portNum(toks[i + 1]);
+  const p = portNum(proto, toks[i + 1]);
   if (p === null) return { err: i + 1 };
   return { spec: { op, ports: [p] }, next: i + 2 };
 }
@@ -147,11 +147,11 @@ export function parseAce6(toks) {
   let i = s.next;
   let sop = null;
   let dop = null;
-  if (proto === 'tcp' || proto === 'udp') { const sp = parsePort(toks, i); if (sp.err !== undefined) return { errTok: sp.err }; sop = sp.spec; i = sp.next; }
+  if (proto === 'tcp' || proto === 'udp') { const sp = parsePort(proto, toks, i); if (sp.err !== undefined) return { errTok: sp.err }; sop = sp.spec; i = sp.next; }
   const d = parseAddr6(toks, i);
   if (d.err !== undefined) return { errTok: d.err };
   i = d.next;
-  if (proto === 'tcp' || proto === 'udp') { const dp = parsePort(toks, i); if (dp.err !== undefined) return { errTok: dp.err }; dop = dp.spec; i = dp.next; }
+  if (proto === 'tcp' || proto === 'udp') { const dp = parsePort(proto, toks, i); if (dp.err !== undefined) return { errTok: dp.err }; dop = dp.spec; i = dp.next; }
   let icmpType = null;
   if (proto === 'icmp' && toks[i] && ICMP6_NAMES.includes(toks[i].toLowerCase())) { icmpType = toks[i].toLowerCase(); i++; }
   let log = false;
@@ -183,6 +183,8 @@ export function runIpv6(handler, ctx, api) {
   const done = (extra = {}) => ({ lines: L, changed: !!ctx.changed, ...extra });
   const note = text => L.push({ t: 'note', text });
   const mut = () => api.mut(ctx);
+  // a list that was deleted on another console comes back with its next line
+  const list6 = () => ((dev.acls6 ||= {})[sess.ctx.acl6] ||= { entries: [] });
   const no = /^no\s/i.test(ctx.line);
   switch (handler) {
     // ---------------- show
@@ -215,7 +217,7 @@ export function runIpv6(handler, ctx, api) {
       const r = { net, len: pfx.len, nh, iface, ad: args.ad ?? 1 };
       dev.routes6 ||= [];
       const exists = dev.routes6.find(x => x.net === r.net && x.len === r.len && x.nh === r.nh && x.iface === r.iface);
-      if (exists) { exists.ad = r.ad; return done(); }
+      if (exists) { if (exists.ad !== r.ad) { exists.ad = r.ad; mut(); } return done(); }
       dev.routes6.push(r);
       mut();
       return done();
@@ -244,7 +246,7 @@ export function runIpv6(handler, ctx, api) {
     }
     case 'v6-noacl': if (dev.acls6?.[args.name]) { delete dev.acls6[args.name]; mut(); } return done();
     case 'v6-ace': {
-      const acl = dev.acls6[sess.ctx.acl6];
+      const acl = list6();
       let text = ctx.line;
       let seq = null;
       const sm = /^sequence\s+(\d+)\s+(.*)$/i.exec(ctx.line);
@@ -254,7 +256,7 @@ export function runIpv6(handler, ctx, api) {
       if (r.errTok !== undefined) {
         if (r.errTok >= toks.length) return { lines: ['% Incomplete command.', ''] };
         const base = ctx.line.length - text.length;
-        return { lines: caretLines(ctx.prompt, ctx.line, base + tokenize(text)[r.errTok].pos) };
+        return { lines: [...caretLines(ctx.prompt, ctx.line, base + tokenize(text)[r.errTok].pos), ...portHint(toks[r.errTok])] };
       }
       if (acl.entries.some(e => !e.remark && sameAce(e, r.ace))) return done();
       seq ??= nextSeq(acl);
@@ -264,10 +266,10 @@ export function runIpv6(handler, ctx, api) {
       mut();
       return done();
     }
-    case 'v6-remark': { const acl = dev.acls6[sess.ctx.acl6]; acl.entries.push({ seq: nextSeq(acl), remark: args.text }); mut(); return done(); }
-    case 'v6-ace-del': { const acl = dev.acls6[sess.ctx.acl6]; const n = acl.entries.length; acl.entries = acl.entries.filter(e => e.seq !== args.seq); if (n !== acl.entries.length) mut(); return done(); }
+    case 'v6-remark': { const acl = list6(); acl.entries.push({ seq: nextSeq(acl), remark: args.text }); mut(); return done(); }
+    case 'v6-ace-del': { const acl = list6(); const n = acl.entries.length; acl.entries = acl.entries.filter(e => e.seq !== args.seq); if (n !== acl.entries.length) mut(); return done(); }
     case 'v6-ace-no': {
-      const acl = dev.acls6[sess.ctx.acl6];
+      const acl = list6();
       const r = parseAce6(tokenize(ctx.line.replace(/^no\s+/i, '')).map(t => t.v));
       if (!r.ace) return { lines: ['% Invalid access list entry'] };
       const n = acl.entries.length;

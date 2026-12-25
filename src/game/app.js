@@ -6,7 +6,7 @@ import { districtStates, cityGlow, DISTRICT_IDS } from '../brand/halden.js';
 import { STATIONS, PLACES } from '../world/layout.js';
 import { Engine, wallClock } from '../engine/engine.js';
 import { buildDistrict, patchConnect, patchDisconnect, PATCH_PANEL } from '../content/district.js';
-import { MISSIONS, enableFlows, buildMissionStart } from '../content/missions.js';
+import { MISSIONS, enableFlows, refreshFlows, buildMissionStart } from '../content/missions.js';
 import { generateChallenge, ChallengeRun, healthReport } from '../content/challenges.js';
 import { Campaign } from './campaign.js';
 import { Coach } from './coach.js';
@@ -237,6 +237,7 @@ export class App {
     const whole = Object.keys(buildDistrict().devices).every(id => sv.s.devices[id]);
     const eng = whole ? new Engine(sv.s) : buildMissionStart(buildDistrict, Engine, sv.camp.index);
     eng.ensure();
+    refreshFlows(eng);
     if (!whole) { Object.assign(sv.camp, { phase: sv.camp.phase === 'complete' ? 'complete' : 'main', okSince: null, startT: eng.s.t, startChange: eng.s.changeSeq, startEvent: eng.s.eventSeq }); sv.consoles = {}; }
     this.campaign = new Campaign(eng, sv.camp);
     this.elsewhere = false;

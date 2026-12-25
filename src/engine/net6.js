@@ -146,7 +146,7 @@ export function l3Ifaces6(eng, d) {
       out.push({ name, port, tag, ll: v.ll || linkLocalFromIid(iid), addrs, up, cfg });
     };
     for (const p of Object.values(d.ports)) if (v6IfEnabled(p)) mk(p.name, p.name, null, p, eng.portUp(d.id, p.name));
-    for (const s of Object.values(d.subifs || {})) if (v6IfEnabled(s)) mk(s.name, s.parent, s.native ? null : s.vlan, s, eng.portUp(d.id, s.parent) && s.adminUp);
+    for (const s of Object.values(d.subifs || {})) if (v6IfEnabled(s) && s.vlan !== null) mk(s.name, s.parent, s.native ? null : s.vlan, s, eng.portUp(d.id, s.parent) && s.adminUp);
   } else if (d.kind === 'host') {
     const a = hostAddr6(eng, d);
     if (a.enabled) out.push({ name: d.nic, port: d.nic, tag: null, ll: a.ll, addrs: a.addrs.map(x => ({ addr: x.addr, len: x.len })), up: a.linkUp, cfg: d.ports[d.nic], host: a });
@@ -203,16 +203,25 @@ export function routeTable6(eng, d) {
   for (const r of d.routes6 || []) {
     if (r.iface) {
       const i = ifs.find(x => x.name === r.iface);
-      if (i) table.push({ type: 'S', net: r.net, len: r.len, iface: r.iface, nh: r.nh ?? null, ad: r.ad ?? 1, exitIf: true });
+      if (i) table.push({ type: 'S', net: r.net, len: r.len, iface: r.iface, nh: r.nh ?? null, ad: r.ad ?? 1, exitIf: true, cfg: r });
       else notInstalled.push({ route: r, why: `exit interface ${r.iface} is down or has no IPv6` });
       continue;
     }
     const iface = resolve(r.nh, 3);
-    if (iface) table.push({ type: 'S', net: r.net, len: r.len, iface, nh: r.nh, ad: r.ad ?? 1 });
+    if (iface) table.push({ type: 'S', net: r.net, len: r.len, iface, nh: r.nh, ad: r.ad ?? 1, cfg: r });
     else notInstalled.push({ route: r, why: 'next hop is not reachable through any connected IPv6 prefix' });
   }
   if (ifs.length) table.push({ type: 'L', net: FF00, len: 8, iface: 'Null0', nh: null, ad: 0, receive: true, null0: true });
-  return { table, notInstalled };
+  // as in the IPv4 table: one administrative distance per prefix, the best; equal ones stay side by side
+  const bestAd = new Map();
+  for (const r of table) { const k = pfxKey(r.net, r.len); if (!bestAd.has(k) || r.ad < bestAd.get(k)) bestAd.set(k, r.ad); }
+  const installed = [];
+  for (const { cfg, ...r } of table) {
+    const ad = bestAd.get(pfxKey(r.net, r.len));
+    if (r.ad === ad) installed.push(r);
+    else if (cfg) notInstalled.push({ route: cfg, why: `a route with a lower administrative distance (${ad}) is installed for this prefix` });
+  }
+  return { table: installed, notInstalled };
 }
 
 export function lookup6(table, addr) {

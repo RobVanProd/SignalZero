@@ -192,7 +192,8 @@ export const COACH = {
         if (c.goal(0)) return true; // repaired another way, for example with a CNAME
         if (t === null) return false;
         const z = parseZone(t, 'ops.example');
-        return z.ok && z.records.some(r => r.type === 'A' && r.name === 'clinic.ops.example' && r.addr === parseIp(net(c.eng.s.params, 'clinic', 20)));
+        const a = z.ok ? z.records.filter(r => r.type === 'A' && r.name === 'clinic.ops.example') : [];
+        return a.length > 0 && a.every(r => r.addr === parseIp(net(c.eng.s.params, 'clinic', 20)));
       },
       learned: 'The file is right now, but the DNS server still serves the old copy it loaded at startup.',
     },
@@ -213,7 +214,7 @@ export const COACH = {
       how: 'At DISPATCH-01 type ipconfig /flushdns (ipconfig /displaydns shows what it had cached).',
       done: c => {
         const e = c.eng.s.devices['DISPATCH-01'].dnsCache?.['clinic.ops.example'];
-        return !e || e.expires <= c.eng.s.t || e.addr === parseIp(net(c.eng.s.params, 'clinic', 20));
+        return !e || e.expires <= c.eng.s.t || (e.addrs || [e.addr]).every(a => a === parseIp(net(c.eng.s.params, 'clinic', 20)));
       },
       learned: 'The old answer is out of the cache. Browsers, ping and curl use that cache; nslookup does not, which is why nslookup can look fixed while the app is still broken.',
     },

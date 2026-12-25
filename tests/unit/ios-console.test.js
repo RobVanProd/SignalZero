@@ -206,7 +206,7 @@ test('the exam writes some commands in its own way: the console answers as a dev
     const r = on.run(line);
     assert.match(text(r), answer, line);
     assert.ok(notes(r).endsWith(`the command is: ${real}`), `${line}: ${notes(r)}`);
-    assert.equal(notes(on.run('show nonsense')), '');
+    assert.doesNotMatch(notes(on.run('show nonsense')), /the command is/);
   }
   assert.match(text(rtr.run('do show route')), /% Invalid/);
   const saved = rtr.run('configure terminal', 'hostname NEW', 'end', 'show config');

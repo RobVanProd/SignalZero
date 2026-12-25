@@ -3,7 +3,7 @@ import { fmtIp, fmtMask, networkOf, fmtRangeList, inSubnet } from '../engine/ipv
 import { longIf, macCisco } from '../engine/model.js';
 import { carries, stpDisabled, stpRecord, bridgePriority, portCost, knowsVlan, allVlans } from '../engine/switching.js';
 import { l3Ifaces, describeAddr, hostAddr, lookup } from '../engine/routing.js';
-import { wallClock } from '../engine/engine.js';
+import { wallClock, BASE_LOAD } from '../engine/engine.js';
 import { natRows } from '../engine/nat.js';
 import { interfaceConfig6, routesConfig6, aclsConfig6 } from './ios-show6.js'; // ---- ipv6
 import { ospfInterfaceLines, routerOspfConfig, lineConfig, ospfRouteText, ospfRouteEntry, ifBwMtu } from './ios-ospf.js'; // ---- ospf (Act II)
@@ -11,7 +11,22 @@ import { ospfInterfaceLines, routerOspfConfig, lineConfig, ospfRouteText, ospfRo
 const pad = (s, n) => String(s).padEnd(n);
 const lpad = (s, n) => String(s).padStart(n);
 
-export const PORT_NAMES = { 80: 'www', 53: 'domain', 67: 'bootps', 68: 'bootpc', 23: 'telnet', 25: 'smtp', 21: 'ftp', 69: 'tftp', 123: 'ntp', 161: 'snmp', 514: 'syslog', 110: 'pop3', 179: 'bgp' };
+/** The names IOS knows for ports in an access list. There is none for 443, 22 or 3389: those are typed and shown as numbers. */
+const PORT_WORDS = {
+  tcp: {
+    bgp: 179, chargen: 19, cmd: 514, daytime: 13, discard: 9, domain: 53, echo: 7, exec: 512, finger: 79, ftp: 21, 'ftp-data': 20, gopher: 70, hostname: 101, ident: 113, irc: 194, klogin: 543, kshell: 544,
+    login: 513, lpd: 515, nntp: 119, 'pim-auto-rp': 496, pop2: 109, pop3: 110, smtp: 25, sunrpc: 111, tacacs: 49, talk: 517, telnet: 23, time: 37, uucp: 540, whois: 43, www: 80,
+  },
+  udp: {
+    biff: 512, bootpc: 68, bootps: 67, discard: 9, dnsix: 195, domain: 53, echo: 7, isakmp: 500, 'mobile-ip': 434, nameserver: 42, 'netbios-dgm': 138, 'netbios-ns': 137, 'netbios-ss': 139, 'non500-isakmp': 4500,
+    ntp: 123, 'pim-auto-rp': 496, rip: 520, snmp: 161, snmptrap: 162, sunrpc: 111, syslog: 514, tacacs: 49, talk: 517, tftp: 69, time: 37, who: 513, xdmcp: 177,
+  },
+};
+export const portNumber = (proto, word) => PORT_WORDS[proto]?.[word.toLowerCase()] ?? null;
+export const portName = (proto, n) => Object.keys(PORT_WORDS[proto] || {}).find(w => PORT_WORDS[proto][w] === n) ?? String(n);
+/** Names that people try because the service is called so, with the number IOS wants instead. */
+const PORT_NOT_A_WORD = { http: 'www (or 80)', https: '443', ssh: '22', dns: 'domain (or 53)', rdp: '3389', dhcp: 'bootps (67, server) or bootpc (68, client)', ldap: '389', ldaps: '636', smb: '445', sip: '5060', imap: '143', sftp: '22', 'snmp-trap': 'snmptrap (or 162)' };
+export const portHint = t => (PORT_NOT_A_WORD[t?.toLowerCase()] ? [{ t: 'note', text: `trainer: IOS has no port called "${t}". Write: eq ${PORT_NOT_A_WORD[t.toLowerCase()]}` }] : []);
 
 function shortIf(name) { return name.replace(/^Gi/, 'Gi').replace(/^Fa/, 'Fa'); }
 
@@ -20,9 +35,9 @@ function cdpIf(name) {
   return m ? `${m[1] === 'Gi' ? 'Gig' : m[1]} ${m[2]}` : name;
 }
 
-export function portOpText(spec) {
+export function portOpText(proto, spec) {
   if (!spec) return '';
-  const nm = p => PORT_NAMES[p] ?? String(p);
+  const nm = p => portName(proto, p);
   if (spec.op === 'range') return ` range ${nm(spec.ports[0])} ${nm(spec.ports[1])}`;
   return ` ${spec.op} ${spec.ports.map(nm).join(' ')}`;
 }
@@ -35,7 +50,7 @@ export function aceText(acl, e) {
     if (e.src.wild === 0) return `${e.action} host ${fmtIp(e.src.addr)}${log}`;
     return `${e.action} ${fmtIp(e.src.addr)} ${fmtIp(e.src.wild)}${log}`;
   }
-  let t = `${e.action} ${e.proto} ${describeAddr(e.src, fmtIp)}${portOpText(e.sop)} ${describeAddr(e.dst, fmtIp)}${portOpText(e.dop)}`;
+  let t = `${e.action} ${e.proto} ${describeAddr(e.src, fmtIp)}${portOpText(e.proto, e.sop)} ${describeAddr(e.dst, fmtIp)}${portOpText(e.proto, e.dop)}`;
   if (e.icmpType) t += ` ${e.icmpType}`;
   if (e.established) t += ' established';
   return t + log;
@@ -167,7 +182,7 @@ export function runningConfig(eng, d) {
   if (d.kind === 'router') {
     body.push(...routerOspfConfig(d)); // ---- ospf (Act II)
     for (const r of d.nat) body.push(`ip nat inside source list ${r.acl} interface ${longIf(r.iface)}${r.overload ? ' overload' : ''}`);
-    for (const r of d.routes) body.push(`ip route ${fmtIp(r.net)} ${fmtMask(r.len)} ${r.iface ? longIf(r.iface) + (r.nh !== null && r.nh !== undefined ? ' ' + fmtIp(r.nh) : '') : fmtIp(r.nh)}${r.ad && r.ad !== 1 ? ' ' + r.ad : ''}`);
+    for (const r of d.routes) body.push(`ip route ${fmtIp(r.net)} ${fmtMask(r.len)} ${r.iface ? longIf(r.iface) + (r.nh !== null && r.nh !== undefined ? ' ' + fmtIp(r.nh) : '') : fmtIp(r.nh)}${r.ad && r.ad !== 1 ? ' ' + r.ad : ''}${r.name ? ` name ${r.name}` : ''}`);
     body.push('!');
     body.push(...routesConfig6(d)); // ---- ipv6: ipv6 route lines
     for (const [name, acl] of Object.entries(d.acls)) {
@@ -248,9 +263,8 @@ export function showInterface(eng, d, name) {
       `  Hardware is Gigabit Ethernet, address is ${macCisco(parent.mac)} (bia ${macCisco(parent.mac)})`,
       sub.description ? `  Description: ${sub.description}` : null,
       sub.ip ? `  Internet address is ${fmtIp(sub.ip.addr)}/${sub.ip.len}` : '  Internet address is unassigned',
-      `  MTU 1500 bytes, BW ${ifBwMtu(sub, name).bw} Kbit/sec, DLY 10 usec,`,
-      '     reliability 255/255, txload 1/255, rxload 1/255',
-      `  Encapsulation 802.1Q Virtual LAN, Vlan ID  ${sub.vlan}.`,
+      ...metrics(ifBwMtu(eng, d, sub, name), portLoad(parent, st.up)),
+      sub.vlan === null ? '  Encapsulation ARPA, loopback not set' : `  Encapsulation 802.1Q Virtual LAN, Vlan ID  ${sub.vlan}.`,
       '  ARP type: ARPA, ARP Timeout 04:00:00',
       '  Keepalive set (10 sec)',
       '  Last clearing of "show interface" counters never',
@@ -266,26 +280,26 @@ export function showInterface(eng, d, name) {
   ];
   if (p.description) L.push(`  Description: ${p.description}`);
   if (p.ip) L.push(`  Internet address is ${fmtIp(p.ip.addr)}/${p.ip.len}`);
-  L.push(`  MTU 1500 bytes, BW ${ifBwMtu(p, name).bw} Kbit/sec, DLY 10 usec,`, '     reliability 255/255, txload 1/255, rxload 1/255', '  Encapsulation ARPA, loopback not set', '  Keepalive set (10 sec)');
+  const load = portLoad(p, st.up);
+  L.push(...metrics(d.kind === 'switch' && !st.up ? { bw: 10000, dly: 1000 } : ifBwMtu(eng, d, p, name), load), '  Encapsulation ARPA, loopback not set', '  Keepalive set (10 sec)');
   if (st.up) {
     const dup = st.duplex === 'full' ? 'Full-duplex' : 'Half-duplex';
     L.push(`  ${dup}, ${st.speed}Mb/s, media type is 10/100/1000BaseTX`);
   } else L.push('  Auto-duplex, Auto-speed, media type is 10/100/1000BaseTX');
-  const rate = st.up ? Math.round(40 + (c.bcast || 0) / Math.max(1, eng.s.t) ) : 0;
+  const bytes = k => Math.max(0, n(k) - n('bcast')) * 512 + Math.min(n(k), n('bcast')) * 64;
   L.push(
     '  input flow-control is off, output flow-control is unsupported',
     '  ARP type: ARPA, ARP Timeout 04:00:00',
     `  Last clearing of "show interface" counters ${c.cleared !== undefined ? fmtAgo(eng.s.t - c.cleared) : 'never'}`,
     '  Input queue: 0/75/0/0 (size/max/drops/flushes); Total output drops: 0',
     '  Queueing strategy: fifo',
-    `  5 minute input rate ${rate * 780} bits/sec, ${rate} packets/sec`,
-    `  5 minute output rate ${rate * 760} bits/sec, ${rate} packets/sec`,
-    `     ${n('inPkts')} packets input, ${n('inPkts') * 512} bytes, 0 no buffer`,
+    ...['input', 'output'].map(x => `  5 minute ${x} rate ${Math.round(load.bps / 1000) * 1000} bits/sec, ${Math.round(load.pps)} packets/sec`),
+    `     ${n('inPkts')} packets input, ${bytes('inPkts')} bytes, 0 no buffer`,
     `     Received ${n('bcast')} broadcasts (${Math.floor(n('bcast') * 0.3)} multicasts)`,
     `     ${n('runts')} runts, 0 giants, 0 throttles`,
     `     ${n('inErr')} input errors, ${n('crc')} CRC, 0 frame, 0 overrun, 0 ignored`,
     '     0 watchdog, 0 multicast, 0 pause input',
-    `     ${n('outPkts')} packets output, ${n('outPkts') * 505} bytes, 0 underruns`,
+    `     ${n('outPkts')} packets output, ${bytes('outPkts')} bytes, 0 underruns`,
     `     ${n('outErr')} output errors, ${n('collisions')} collisions, 1 interface resets`,
     '     0 unknown protocol drops',
     `     0 babbles, ${n('lateCol')} late collision, 0 deferred`,
@@ -293,6 +307,15 @@ export function showInterface(eng, d, name) {
     '     0 output buffer failures, 0 output buffers swapped out',
   );
   return L;
+}
+
+/** Average traffic of the last five minutes; it fades slowly after a storm and when a link goes down. */
+const portLoad = (p, up) => p.load ?? (up ? BASE_LOAD : { pps: 0, bps: 0 });
+
+/** The two lines from which routing protocols take their numbers: delay and load belong to the speed of the link. */
+function metrics({ bw, dly }, load) {
+  const part = Math.min(255, Math.max(1, Math.round(load.bps / (bw * 1000) * 255)));
+  return [`  MTU 1500 bytes, BW ${bw} Kbit/sec, DLY ${dly} usec,`, `     reliability 255/255, txload ${part}/255, rxload ${part}/255`];
 }
 
 function fmtAgo(sec) {
@@ -478,23 +501,51 @@ export function showClock(eng) {
   return `*${p2(w.hh)}:${p2(w.mm)}:${p2(w.ss)}.${String(Math.floor((eng.s.t % 1) * 1000)).padStart(3, '0')} UTC ${w.dow.slice(0, 3)} ${w.mon} ${w.day} ${w.year}`;
 }
 
-export function showCdp(eng, d) {
+export function showCdp(eng, d, only = null) {
   const L = [
     'Capability Codes: R - Router, T - Trans Bridge, B - Source Route Bridge',
     '                  S - Switch, H - Host, I - IGMP, r - Repeater, P - Phone,',
     '                  D - Remote, C - CVTA, M - Two-port Mac Relay', '',
     `${pad('Device ID', 17)}${pad('Local Intrfce', 18)}${pad('Holdtme', 11)}${pad('Capability', 12)}${pad('Platform', 10)}Port ID`,
   ];
+  const found = cdpNeighbors(eng, d, only);
+  for (const { p, od, peer } of found) {
+    L.push(`${pad(od.hostname, 17)}${pad(cdpIf(p.name), 18)}${pad(cdpHold(od), 11)}${pad(od.kind === 'router' ? 'R B S I' : 'S I', 12)}${pad(od.model.slice(0, 9), 10)}${cdpIf(peer.port)}`);
+  }
+  L.push('', `Total cdp entries displayed : ${found.length}`);
+  return L;
+}
+
+/** What each neighbor says about itself. The address, the native VLAN and the duplex setting stand only here. */
+export function showCdpDetail(eng, d, only = null, name = null) {
+  const L = [], found = cdpNeighbors(eng, d, only).filter(x => !name || x.od.hostname.toLowerCase() === name.toLowerCase());
+  for (const { p, od, peer } of found) {
+    const op = od.ports[peer.port], router = od.kind === 'router';
+    const first = l3Ifaces(eng, od).find(i => i.port === peer.port);
+    const addr = first ? [`  IP address: ${fmtIp(first.addr)}`] : [];
+    L.push('-------------------------', `Device ID: ${od.hostname}`, 'Entry address(es): ', ...addr,
+      `Platform: ${router ? 'Cisco' : 'cisco'} ${od.model},  Capabilities: ${router ? 'Router Source-Route-Bridge Switch IGMP' : 'Switch IGMP'} `,
+      `Interface: ${longIf(p.name)},  Port ID (outgoing port): ${longIf(peer.port)}`, `Holdtime : ${cdpHold(od)} sec`, '',
+      'Version :', `Cisco IOS Software, ${HARDWARE[od.model]?.ios ?? 'Software'}`, '', 'advertisement version: 2',
+      ...(router ? [] : ["VTP Management Domain: ''", `Native VLAN: ${op.mode === 'trunk' ? op.native : op.accessVlan}`]),
+      `Duplex: ${ifStatus(eng, od, op).duplex ?? 'full'}`, 'Management address(es): ', ...addr, '');
+  }
+  L.push('', `Total cdp entries displayed : ${found.length}`);
+  return L;
+}
+
+const cdpHold = od => String(120 + (od.index * 7) % 50);
+/** Cisco devices at the other end of a cable that is up. `only`: the neighbors on this port. */
+function cdpNeighbors(eng, d, only) {
+  const out = [];
   for (const p of Object.values(d.ports)) {
+    if (only && p.name !== only) continue;
     const l = eng.linkAt(d.id, p.name);
     if (!l || !eng.linkStatus(l.id).up) continue;
-    const peer = l.a.dev === d.id && l.a.port === p.name ? l.b : l.a;
-    const od = eng.s.devices[peer.dev];
-    if (od.os !== 'ios') continue;
-    L.push(`${pad(od.hostname, 17)}${pad(cdpIf(p.name), 18)}${pad(String(120 + (od.index * 7) % 50), 11)}${pad(od.kind === 'router' ? 'R B S I' : 'S I', 12)}${pad(od.model.slice(0, 9), 10)}${cdpIf(peer.port)}`);
+    const peer = l.a.dev === d.id && l.a.port === p.name ? l.b : l.a, od = eng.s.devices[peer.dev];
+    if (od.os === 'ios') out.push({ p, od, peer });
   }
-  L.push('', `Total cdp entries displayed : ${L.length - 5}`);
-  return L;
+  return out;
 }
 
 /** What a powered device of each class is granted, in watts (IEEE 802.3af). The WS-C3560G-24PS has 370 W for all its ports. */
@@ -581,6 +632,9 @@ export function showIpRoute(eng, d, only = null) {
   if (!def || !table.includes(def)) ; // no default route, or not one of the kind asked for
   else if (def.type === 'O') L.push(`${def.code.padEnd(6)}0.0.0.0/0 ${ospfRouteText(eng, def)}`);
   else L.push(`S*    0.0.0.0/0 ${staticVia(def)}`);
+  // routes of equal rank share the traffic; IOS prints the prefix once and lines the others up under it
+  const viaText = r => (r.type === 'O' ? ospfRouteText(eng, r) : staticVia(r));
+  if (def && table.includes(def)) for (const r of table) if (r.len === 0 && r !== def) L.push(' '.repeat(16) + viaText(r));
   const groups = new Map();
   for (const r of table) {
     if (r.len === 0) continue;
@@ -592,12 +646,14 @@ export function showIpRoute(eng, d, only = null) {
   for (const { c, routes } of [...groups.values()].sort((a, b) => a.c.net - b.c.net)) {
     // the header describes the whole major network in the table, also in a filtered view (show ip route ospf)
     const inMajor = all.filter(r => r.len !== 0 && classfulOf(r.net).net === c.net && classfulOf(r.net).len === c.len);
-    const masks = new Set(inMajor.map(r => r.len));
-    if (masks.size > 1) L.push(`      ${fmtIp(c.net)}/${c.len} is variably subnetted, ${inMajor.length} subnets, ${masks.size} masks`);
-    else L.push(`      ${fmtIp(c.net)}/${[...masks][0]} is subnetted, ${inMajor.length} subnets`);
+    const masks = new Set(inMajor.map(r => r.len)), subnets = new Set(inMajor.map(r => `${r.net}/${r.len}`)).size;
+    if (masks.size > 1) L.push(`      ${fmtIp(c.net)}/${c.len} is variably subnetted, ${subnets} subnets, ${masks.size} masks`);
+    else L.push(`      ${fmtIp(c.net)}/${[...masks][0]} is subnetted, ${subnets} subnets`);
     routes.sort((a, b) => a.net - b.net || a.len - b.len);
-    for (const r of routes) {
+    for (const [i, r] of routes.entries()) {
       const pfx = masks.size > 1 ? `${fmtIp(r.net)}/${r.len}` : fmtIp(r.net);
+      const before = routes[i - 1];
+      if (before && before.net === r.net && before.len === r.len && before.type === r.type && 'SO'.includes(r.type)) { L.push(' '.repeat(10 + pfx.length) + viaText(r)); continue; }
       if (r.type === 'S') L.push(`S        ${pfx} ${staticVia(r)}`);
       else if (r.type === 'O') L.push(`${r.code.padEnd(9)}${pfx} ${ospfRouteText(eng, r)}`);
       else L.push(`${r.type}        ${pfx} is directly connected, ${longIf(r.iface)}`);
@@ -635,7 +691,7 @@ export function showIpInterface(eng, d, name) {
     L.push(`${longIf(n)} is ${admin ? 'administratively down' : st.up ? 'up' : 'down'}, line protocol is ${!admin && st.up ? 'up' : 'down'}`);
     if (!c.ip) { L.push('  Internet protocol processing disabled'); continue; }
     const helpers = c.helpers || [];
-    L.push(`  Internet address is ${fmtIp(c.ip.addr)}/${c.ip.len}`, '  Broadcast address is 255.255.255.255', '  Address determined by non-volatile memory', `  MTU is ${ifBwMtu(c, n).mtu} bytes`);
+    L.push(`  Internet address is ${fmtIp(c.ip.addr)}/${c.ip.len}`, '  Broadcast address is 255.255.255.255', '  Address determined by non-volatile memory', `  MTU is ${c.mtu ?? 1500} bytes`);
     if (!helpers.length) L.push('  Helper address is not set');
     else L.push(`  Helper address${helpers.length > 1 ? 'es are' : ' is'} ${fmtIp(helpers[0])}`, ...helpers.slice(1).map(h => `${' '.repeat(helpers.length > 1 ? 23 : 20)}${fmtIp(h)}`));
     L.push('  Directed broadcast forwarding is disabled',

@@ -483,6 +483,7 @@ export function applyDhcpResult(eng, client, res) {
     if (moved) { client.dnsCache = {}; flushNeigh(client); }
   } else if (!res.keepLease) {
     client.lease = null;
+    client.released = false; // "renew" switched the client back on: it goes on asking, although this try failed
     if (res.error !== 'media' && client.os === 'windows') client.apipa = apipaFor(client);
     if (res.error !== 'media' && client.os === 'linux') client.apipa = null;
   }
@@ -541,7 +542,7 @@ export function dhcpHostTick(eng, d) {
 /**
  * Fleet devices (e.g. 50 cameras) behave like many dhclient-style DHCP clients behind one access port.
  * Members without a lease run DORA. Leased members follow the RFC 2131 timers (unicast renewal at T1, broadcast
- * rebinding at T2, DORA after expiry). opts.all = the link just came up (PoE bounce, cable re-patched): every
+ * rebinding at T2, DORA after expiry). opts.all = the link just came up (port switched off and on, cable re-patched): every
  * leased member re-confirms its address with INIT-REBOOT, which is when a changed scope NAKs it.
  */
 export function fleetDhcp(eng, fleet, opts = {}) {
@@ -759,19 +760,21 @@ export function queryDns(eng, client, name, type, opts = {}) {
 /**
  * Client-side resolution.
  * opts: { server (override ip), useCache (Windows stub resolver), type }
- * Returns { ok, addr, rcode, server, serverIp, error, fromCache, answers, aa, tried }
+ * Returns { ok, addr, addrs, rcode, server, serverIp, error, fromCache, answers, aa, tried }
+ * A name may have several addresses. They keep the order of the zone file here, and a client uses the first; a real
+ * server shuffles them, so with one wrong address among them about every second request goes wrong.
  */
 export function resolveName(eng, client, name, opts = {}) {
   let qname = name.toLowerCase().replace(/\.$/, '');
   const a = hostAddr(eng, client);
   // both systems answer `localhost` themselves (RFC 6761 6.3); nslookup and dig name a server and really ask it
-  if (qname === 'localhost' && opts.server === undefined) return { ok: true, addr: LOOPBACK, literal: true, qname };
+  if (qname === 'localhost' && opts.server === undefined) return { ok: true, addr: LOOPBACK, addrs: [LOOPBACK], literal: true, qname };
   const literal = parseIp(qname);
-  if (literal !== null) return { ok: true, addr: literal, literal: true, qname };
+  if (literal !== null) return { ok: true, addr: literal, addrs: [literal], literal: true, qname };
   qname = withSuffix(client, a, name);
   if (opts.useCache) {
     const c = client.dnsCache?.[qname];
-    if (c && c.expires > eng.s.t) return { ok: true, addr: c.addr, fromCache: true, qname, ttlLeft: Math.round(c.expires - eng.s.t) };
+    if (c && c.expires > eng.s.t) return { ok: true, addr: c.addr, addrs: c.addrs || [c.addr], fromCache: true, qname, ttlLeft: Math.round(c.expires - eng.s.t) };
   }
   const servers = opts.server !== undefined ? [opts.server] : (a.dns || []);
   if (!servers.length) return { ok: false, error: 'no-dns-servers', qname };
@@ -783,10 +786,11 @@ export function resolveName(eng, client, name, opts = {}) {
     const server = eng.s.devices[p.fwd.at];
     const ans = serverAnswer(eng, server, qname, opts.type || 'A', 0, opts.record ?? true);
     if (ans.rcode === 'NOSERVICE') continue;
-    const aRec = ans.answers.filter(x => x.type === 'A').pop();
+    const [aRec, ...more] = ans.answers.filter(x => x.type === 'A');
     if (ans.rcode === 'NOERROR' && aRec) {
-      if (opts.useCache && client.dnsCache && opts.record !== false) client.dnsCache[qname] = { addr: aRec.addr, expires: eng.s.t + aRec.ttl, ttl: aRec.ttl };
-      return { ok: true, addr: aRec.addr, rcode: 'NOERROR', serverIp: srvIp, server, answers: ans.answers, aa: ans.aa, qname, tried, probe: p };
+      const addrs = [aRec, ...more].map(x => x.addr);
+      if (opts.useCache && client.dnsCache && opts.record !== false) client.dnsCache[qname] = { addr: aRec.addr, ...(more.length ? { addrs } : {}), expires: eng.s.t + aRec.ttl, ttl: aRec.ttl };
+      return { ok: true, addr: aRec.addr, addrs, rcode: 'NOERROR', serverIp: srvIp, server, answers: ans.answers, aa: ans.aa, qname, tried, probe: p };
     }
     return { ok: false, rcode: ans.rcode, error: ans.rcode.toLowerCase(), serverIp: srvIp, server, answers: ans.answers, aa: ans.aa, qname, tried, probe: p };
   }
@@ -876,7 +880,7 @@ export function lookupHost(eng, client, name, opts = {}) {
   }
   const r4 = fam === 6 ? null : resolveName(eng, client, name, { useCache: opts.useCache, record: opts.record });
   const r6 = fam === 4 ? null : (fam === 6 || asksAaaa(eng, client, r4)) ? resolveName6(eng, client, name, { useCache: opts.useCache, record: opts.record }) : null;
-  const v4 = r4?.ok ? [r4.addr] : [];
+  const v4 = r4?.ok ? r4.addrs : [];
   const v6 = r6?.ok ? r6.addrs : [];
   const l4 = v4.map(addr => ({ family: 4, addr }));
   const l6 = v6.map(addr => ({ family: 6, addr }));
@@ -902,7 +906,8 @@ export function parseUrl(url) {
  * Returns { stage, ok, status, headers, body, error:{code,msg}, ip, family, resolve, connect, tls, attempts }
  * stage: 'resolve' | 'connect' | 'tls' | 'http'
  * Dual stack (curl's "Happy Eyeballs", RFC 8305): the first address family in getaddrinfo order is tried first; if that
- * connection fails (at once or after curl's 200 ms head start) the other family is tried. When both fail, curl reports
+ * connection fails (at once or after curl's 200 ms head start) the other family is tried, then the further addresses of
+ * the name. opts.addr asks one of its addresses only. When all fail, curl reports
  * the first family's error (lib/connect.c, "all eyeballers failed"). opts.family 4 | 6 = curl -4 / -6.
  * opts.host: the Host header (curl -H "Host: name"), which is what a web server picks the site by.
  * opts.sport: a fixed source port. opts.record: see Engine.probe().
@@ -913,15 +918,16 @@ export function httpRequest(eng, client, url, opts = {}) {
   const look = lookupHost(eng, client, u.host, { useCache: client.os === 'windows' && !opts.noCache, family: opts.family, record: opts.record });
   const res = look.literal ? { ok: look.ok, addr: look.order[0]?.addr, literal: true, qname: look.qname } : (look.r4 ?? look.r6);
   if (!look.ok) return { stage: 'resolve', ok: false, url: u, resolve: res, lookup: look, error: { code: 6, msg: `Could not resolve host: ${u.host}` } };
-  const families = [];
-  for (const o of look.order) if (!families.some(f => f.family === o.family)) families.push(o);
+  const known = opts.addr === undefined ? look.order : look.order.filter(o => o.addr === opts.addr);
+  const heads = known.filter((o, i) => known.findIndex(x => x.family === o.family) === i);
+  const order = [...heads, ...known.filter(o => !heads.includes(o))];
   const attempts = [];
   let p = null;
   let win = null;
-  for (let i = 0; i < families.length; i++) {
-    const { family, addr } = families[i];
+  for (let i = 0; i < order.length; i++) {
+    const { family, addr } = order[i];
     // The first attempt draws its source port exactly as before; a fallback attempt uses the next port.
-    const drawn = i === 0 ? 51000 + Math.floor(eng.rand() * 9000) : attempts[0].sport + 1;
+    const drawn = i === 0 ? 51000 + Math.floor(eng.rand() * 9000) : attempts[0].sport + i;
     const sport = i === 0 ? opts.sport ?? drawn : drawn;
     const pr = eng.probe({ from: client.id, dst: addr, proto: 'tcp', dport: u.port, sport, record: opts.record ?? true });
     const ok = pr.status === 'ok' && pr.kind === 'syn-ack';

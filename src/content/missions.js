@@ -4,7 +4,7 @@
 import { saveAllConfigs } from '../cli/ios-show.js';
 import { parseIp as ip, inSubnet, fmtIp } from '../engine/ipv4.js';
 import { hostAddr, l3Ifaces, lookup } from '../engine/routing.js';
-import { httpRequest, dhcpDryRun, dhcpClient, applyDhcpResult } from '../engine/services.js';
+import { httpRequest, resolveName, dhcpDryRun, dhcpClient, applyDhcpResult } from '../engine/services.js';
 import { device, addPort, link } from '../engine/model.js';
 import { net, patchConnect, dhcpdConf, zoneFile, bnet, routerIds, BRANCH } from './district.js';
 import { createSession, execute, saveFile } from '../cli/index.js';
@@ -45,6 +45,22 @@ export function reaches(eng, from, dst, proto = 'icmp', port) {
   return r.kind === 'reply';
 }
 
+/**
+ * What a guest must not get through to. Several doors, as an auditor would try them: a filter that closes only the ports
+ * a ticket happens to name leaves the rest of the house open. DNS and DHCP on CORE-SRV are not among them, they may stay.
+ */
+const guestDoors = eng => [
+  { name: 'clinic records, port 443', dst: A(eng, 'clinic', 20), proto: 'tcp', port: 443 },
+  { name: 'clinic records, port 80', dst: A(eng, 'clinic', 20), proto: 'tcp', port: 80 },
+  { name: 'SSH on CORE-SRV', dst: A(eng, 'clinic', 10), proto: 'tcp', port: 22 },
+  { name: 'the video recorder', dst: A(eng, 'clinic', 30), proto: 'tcp', port: 554 },
+  { name: 'CLINIC-APP answers a ping', dst: A(eng, 'clinic', 20), proto: 'icmp' },
+  { name: 'the staff network', dst: A(eng, 'staff', 100), proto: 'icmp' },
+  { name: 'the door controller', dst: A(eng, 'cams', 70), proto: 'tcp', port: 22 },
+];
+const recordsShut = eng => !guestDoors(eng).slice(0, 2).some(q => eng.getsThrough('GUEST-KIOSK', q));
+const houseShut = eng => !guestDoors(eng).some(q => eng.getsThrough('GUEST-KIOSK', q));
+
 export function leaseIn(eng, hostId, role) {
   const d = eng.s.devices[hostId];
   if (!d?.lease || d.lease.serverDev !== 'CORE-SRV') return false;
@@ -60,7 +76,7 @@ export function flowDefs(eng) {
       : { id: 'backup', label: 'Records → offsite backup', from: 'CORE-SRV', kind: 'http', url: 'https://backup.example.net/health', district: 'data' },
     ipv6: { id: 'ipv6', label: 'Dispatch → internet over IPv6', from: 'DISPATCH-01', kind: 'probe', dst: parseIp6(INET6.PORTAL), proto: 'tcp', port: 443, district: 'data' },
     guest: { id: 'guest', label: 'Guest Wi-Fi → internet', from: 'GUEST-KIOSK', kind: 'http', url: 'https://portal.example.net/', district: 'public' },
-    isolation: { id: 'isolation', label: 'Guest ✕ clinic systems', from: 'GUEST-KIOSK', kind: 'probe', dst: A(eng, 'clinic', 20), proto: 'tcp', port: 443, expect: 'blocked', district: 'security' },
+    isolation: { id: 'isolation', label: 'Guest ✕ internal systems', from: 'GUEST-KIOSK', kind: 'probe', expect: 'blocked', doors: guestDoors(eng), district: 'security' },
     nurse: { id: 'nurse', label: 'Ward B → clinic records', from: 'NURSE-STATION', kind: 'http', url: 'https://clinic.ops.example/health', district: 'ward' },
     staff: { id: 'staff', label: 'Staff laptops → records', from: 'STAFF-LAPTOP', kind: 'http', url: 'https://clinic.ops.example/health', district: 'ward' },
     cams: { id: 'cams', label: 'Cameras → video recorder', from: 'CAMERAS', kind: 'fleet', dst: A(eng, 'clinic', 30), proto: 'tcp', port: 554, district: 'security' },
@@ -75,6 +91,12 @@ export function enableFlows(eng, ids) {
   const defs = flowDefs(eng);
   for (const id of ids) if (!eng.s.flows.some(f => f.id === id)) eng.s.flows.push(defs[id]);
   eng.evaluateFlows();
+}
+
+/** A saved shift carries its flows as they were defined when it was saved. It goes on with today's definitions. */
+export function refreshFlows(eng) {
+  const defs = flowDefs(eng);
+  eng.s.flows = eng.s.flows.map(f => defs[f.id] || f);
 }
 
 function powerOn(eng, ids) {
@@ -122,7 +144,11 @@ export const MISSIONS = [
     radioStart: 'Dispatch says their screen shows "No Internet". Start at the PC itself.',
     radioWin: 'Dispatch has an address. But the clinic records app opens a "decommissioned" page. Something sends them to the wrong place.',
     payoff: { view: 'desk', title: 'Dispatch has an address' },
-    goals: [{ label: 'DISPATCH-01 holds a lease from CORE-SRV in the clinic subnet', check: eng => leaseIn(eng, 'DISPATCH-01', 'clinic') }],
+    goals: [
+      { label: 'DISPATCH-01 holds a lease from CORE-SRV in the clinic subnet', check: eng => leaseIn(eng, 'DISPATCH-01', 'clinic') },
+      // a scope that lost its options on the way would pass here and stop the next incidents for no visible reason
+      { label: 'The lease names the clinic gateway and our DNS server', check: eng => { const l = eng.s.devices['DISPATCH-01'].lease; return l?.gw === A(eng, 'clinic', 1) && l.dns?.[0] === A(eng, 'clinic', 10); } },
+    ],
     evidence: [{ label: 'Confirm the lease on DISPATCH-01 (ipconfig)', match: ev => (ev.type === 'dhcp' && ev.host === 'DISPATCH-01' && ev.ok) || (ev.type === 'command' && ev.host === 'DISPATCH-01' && /^ipconfig/i.test(ev.line)) }],
     hints: [
       'At DISPATCH-01 run "ipconfig /all". An "Autoconfiguration IPv4 Address" in 169.254.0.0/16 (APIPA) means the PC asked for DHCP and nobody answered.',
@@ -153,7 +179,7 @@ export const MISSIONS = [
     radioStart: 'Records team swears the new server is healthy. Check what the name resolves to versus the inventory.',
     radioWin: 'Clinic records are loading. Next: the offsite backup has failed every night this week.',
     goals: [
-      { label: 'DNS answers clinic.ops.example with the address of CLINIC-APP', check: eng => httpRequest(eng, eng.s.devices['DISPATCH-01'], 'https://clinic.ops.example/health', { noCache: true, record: false }).ip === A(eng, 'clinic', 20) },
+      { label: 'DNS answers clinic.ops.example with the address of CLINIC-APP', check: eng => { const r = resolveName(eng, eng.s.devices['DISPATCH-01'], 'clinic.ops.example', { record: false }); return r.ok && r.addrs.every(a => a === A(eng, 'clinic', 20)); } },
       // as the PC sees it: with an old answer in its DNS cache it still opens the wrong server
       { label: 'HTTPS health check from DISPATCH-01 succeeds', check: eng => !!httpRequest(eng, eng.s.devices['DISPATCH-01'], 'https://clinic.ops.example/health', { record: false }).ok },
     ],
@@ -225,8 +251,8 @@ export const MISSIONS = [
     },
     goals: [
       { label: 'GUEST-KIOSK has a lease in the guest subnet', check: eng => leaseIn(eng, 'GUEST-KIOSK', 'guest') },
-      { label: 'Guest cannot reach clinic records (TCP 443)', check: eng => !reaches(eng, 'GUEST-KIOSK', A(eng, 'clinic', 20), 'tcp', 443) },
-      { label: 'Guest cannot reach CORE-SRV management (TCP 22)', check: eng => !reaches(eng, 'GUEST-KIOSK', A(eng, 'clinic', 10), 'tcp', 22) },
+      { label: 'Guest cannot open clinic records, with or without encryption', check: recordsShut },
+      { label: 'Guest reaches nothing else internal (DNS and DHCP on CORE-SRV may stay)', check: houseShut },
       { label: 'Guest still reaches https://portal.example.net', check: eng => httpOk(eng, 'GUEST-KIOSK', 'https://portal.example.net/') },
     ],
     constraints: [
@@ -405,7 +431,7 @@ export const MISSIONS = [
     hints: [
       'Only some cameras stream. On CORE-SRV: "journalctl -u isc-dhcp-server | grep -i free". What does "no free leases" say about the scope?',
       'The camera scope is a /27: 30 usable addresses, and the pool (.10–.30) is only 21. Fifty cameras need at least a /26 (62 usable). 10.42.40.64/27 (.64–.95) already belongs to the door controllers (EDGE-RTR Gi0/1.41). A /26 starts on a multiple of 64: 10.42.40.0/26 (.0–.63) and 10.42.40.128/26 (.128–.191) are both free, but 10.42.40.64/26 or 10.42.40.0/25 would contain the door block. Pick a free block.',
-      'Example: 10.42.40.128/26. EDGE-RTR: "interface g0/1.40", "ip address 10.42.40.129 255.255.255.192". dhcpd.conf: "subnet 10.42.40.128 netmask 255.255.255.192", "range 10.42.40.140 10.42.40.190;", "option routers 10.42.40.129;". Restart the service. Cameras without a lease pick up the new scope on their next try. Cameras that have one keep their old address: their renewal at T1 (5 min) is a unicast through their old gateway 10.42.40.1, which no longer exists, so it fails; only at T2 (87.5% of the 10-minute lease) do they broadcast, and the server NAKs the old address ("wrong network"). Do not wait: bounce their PoE port (DIST-SW-B: "interface g0/4", "shutdown", "no shutdown"). On link-up every camera asks for its old address again, gets an immediate NAK and starts over.',
+      'Example: 10.42.40.128/26. EDGE-RTR: "interface g0/1.40", "ip address 10.42.40.129 255.255.255.192". dhcpd.conf: "subnet 10.42.40.128 netmask 255.255.255.192", "range 10.42.40.140 10.42.40.190;", "option routers 10.42.40.129;". Restart the service. Cameras without a lease pick up the new scope on their next try. Cameras that have one keep their old address: their renewal at T1 (5 min) is a unicast through their old gateway 10.42.40.1, which no longer exists, so it fails; only at T2 (87.5% of the 10-minute lease) do they broadcast, and the server NAKs the old address ("wrong network"). Do not wait: switch their port off and on (DIST-SW-B: "interface g0/4", "shutdown", "no shutdown"). On link-up every camera asks for its old address again, gets an immediate NAK and starts over.',
     ],
     debrief: {
       failure: 'The camera subnet was a /27 with a 21-address pool: the scope ran out after 21 cameras ("no free leases").',
@@ -447,9 +473,10 @@ export const MISSIONS = [
     constraints: [{ label: 'Dispatch still reaches clinic records', check: eng => httpOk(eng, 'DISPATCH-01', 'https://clinic.ops.example/health') }],
     evidence: [{ label: 'Place a test call from the dispatch phone (MOS ≥ 4.0), or show 0% loss with pathping', match: ev => (ev.type === 'voip-test' && ev.mos >= 4.0) || (ev.type === 'pathping' && ev.loss === 0) }],
     outcome(eng) {
-      const p = eng.s.devices['EDGE-RTR'].ports['Gi0/1'];
-      const ls = eng.linkStatus(eng.linkAt('EDGE-RTR', 'Gi0/1').id);
-      return { method: p.speed === 'auto' && p.duplex === 'auto' ? 'Returned EDGE-RTR Gi0/1 to auto-negotiation' : `Hard-coded both ends (${ls.speed} Mb/s ${ls.duplexA})`, speed: ls.speed };
+      const l = eng.linkAt('EDGE-RTR', 'Gi0/1'), ls = eng.linkStatus(l.id), far = eng.peerOf('EDGE-RTR', 'Gi0/1');
+      const ends = [eng.s.devices['EDGE-RTR'].ports['Gi0/1'], eng.s.devices[far.dev].ports[far.port]];
+      const auto = ends.filter(p => p.speed === 'auto' && p.duplex === 'auto').length, rate = `${ls.speed} Mb/s, ${ls.duplexA} duplex`;
+      return { method: auto === 2 ? 'Returned EDGE-RTR Gi0/1 to auto-negotiation' : auto ? `Set one end by hand to what the other one falls back to (${rate}): it holds until somebody changes either end` : `Set both ends by hand (${rate})`, speed: ls.speed };
     },
     hints: [
       'Measure before touching anything. At DISPATCH-01: "pathping backup.example.net" shows on which link loss starts.',
@@ -497,7 +524,7 @@ export const MISSIONS = [
       { label: 'A new guest client would get a legitimate lease', check: eng => { const r = dhcpDryRun(eng, eng.s.devices['GUEST-KIOSK']); return r.ok && !r.rogue; } },
     ],
     constraints: [
-      { label: 'Guest isolation still holds', check: eng => !reaches(eng, 'GUEST-KIOSK', A(eng, 'clinic', 20), 'tcp', 443) },
+      { label: 'Guest isolation still holds', check: houseShut },
       { label: 'Dispatch still reaches clinic records', check: eng => httpOk(eng, 'DISPATCH-01', 'https://clinic.ops.example/health') },
     ],
     evidence: [
@@ -528,7 +555,8 @@ export const MISSIONS = [
     outcome(eng, ctx) {
       const sw = eng.s.devices['ACCESS-SW'];
       const snoop = sw.snoop.enabled && sw.snoop.vlans.includes(V(eng, 'guest'));
-      return { method: snoop ? 'DHCP snooping on the guest VLAN (prevention)' : 'Shut the port (containment only)', outage: ctx.outage, prevented: ctx.outage === 0 };
+      const gone = !eng.s.links.rogue && !eng.s.links.rogue2;
+      return { method: snoop ? 'DHCP snooping on the guest VLAN (prevention)' : gone ? 'Unplugged the travel router (containment only: nothing stops the next one)' : 'Shut its port (containment only: another wall jack would do)', outage: ctx.outage, prevented: ctx.outage === 0 };
     },
     hints: [
       'At GUEST-KIOSK, "ipconfig /all". Look at "DHCP Server" and "Default Gateway". Do they belong to this network?',
@@ -585,7 +613,7 @@ export const MISSIONS = [
       { label: 'IPv4 still works: dispatch reaches clinic records', check: eng => httpOk(eng, 'DISPATCH-01', 'https://clinic.ops.example/health') },
       { label: 'IPv4 internet (PAT) still works from the clinic', check: eng => reaches(eng, 'DISPATCH-01', ip('203.0.113.80'), 'tcp', 443) },
       { label: 'Guests still reach the portal', check: eng => httpOk(eng, 'GUEST-KIOSK', 'https://portal.example.net/') },
-      { label: 'Guest isolation still holds', check: eng => !reaches(eng, 'GUEST-KIOSK', A(eng, 'clinic', 20), 'tcp', 443) },
+      { label: 'Guest isolation still holds', check: houseShut },
     ],
     evidence: [{ label: 'From an inside host, curl https://backup6.example.net/health (200 over IPv6)', match: ev => ev.type === 'http' && /backup6\.example\.net/.test(ev.url) && ev.status === 200 && !['BACKUP', 'PORTAL', 'RESOLVER', 'SIP-GW'].includes(ev.host) }],
     hints: [

@@ -144,6 +144,15 @@ export function sendPacket(eng, opts) {
     egressIf = l3Ifaces(eng, src).find(i => i.name === r.iface);
     pkt.src = opts.srcIp ?? egressIf.addr;
     nh = r.nh ?? pkt.dst;
+    // A router translates its own packets too, when the list of the rule permits their source ("ping ... source g0/1.10").
+    // Cisco's documents do not say so; people who saw it on their routers do, also for a source without "ip nat inside".
+    const xl = natOutbound(src, null, egressIf, pkt);
+    if (xl) {
+      const port = patPort(eng, src.id, pkt, xl.outside);
+      nat.push({ router: src.id, proto: pkt.proto, inside: pkt.src, insidePort: pkt.sport, outside: xl.outside, port });
+      notes.push({ dev: src.id, layer: 3, text: `PAT: inside ${fmtIp(pkt.src)}:${pkt.sport} -> outside ${fmtIp(xl.outside)}:${port}` });
+      pkt = { ...pkt, src: xl.outside, sport: port };
+    }
   } else {
     return fail('local-error', src.id, 'not-an-ip-device');
   }
@@ -157,7 +166,7 @@ export function sendPacket(eng, opts) {
       notes.push({ dev: cur.id, layer: 2, text: `ARP for ${fmtIp(nh)} unanswered on ${egressIf.name}${why ? ` (${why.reason} at ${st.devices[why.dev].hostname} ${why.port})` : ''}` });
       if (cur.kind === 'router' && nh === pkt.dst && !inSubnet(nh, egressIf.addr, egressIf.len)) notes.push({ dev: cur.id, layer: 3, text: `static route names only the exit interface: ${cur.hostname} ARPs for every destination and needs proxy ARP from the next router` });
       if (cur.kind === 'host' || cur.kind === 'fleet') return fail('local-error', cur.id, 'arp-fail', { nh });
-      return fail('dropped', cur.id, `ARP for next hop ${fmtIp(nh)} failed (encapsulation failed)`, { nh });
+      return fail('dropped', cur.id, `ARP for next hop ${fmtIp(nh)} failed (encapsulation failed)`, { nh, nobody: nh === pkt.dst });
     }
     if (arp.conflict) notes.push({ dev: cur.id, layer: 2, text: `Duplicate IP: ${arp.conflict.length} devices answer ARP for ${fmtIp(nh)}` });
     if (arp.proxy) notes.push({ dev: arp.ep.dev, layer: 2, text: `proxy ARP answered for ${fmtIp(nh)}` });

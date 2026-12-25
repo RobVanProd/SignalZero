@@ -6,6 +6,7 @@
 //    it detects the speed but cannot learn duplex, so it assumes HALF duplex at 10/100.
 //  - 1000BASE-T always negotiates (master/slave), so fixed 1000 keeps negotiation on.
 //  - Hard-set speeds that differ cannot form a link.
+//  - There is no half duplex at 1000 Mb/s: a port set to half offers 10 and 100 only.
 
 function autonegEnabled(p) {
   if (p.kind === 'wifi') return true;
@@ -14,7 +15,8 @@ function autonegEnabled(p) {
 }
 
 function speedChoices(p) {
-  return p.speed === 'auto' ? p.caps : p.caps.filter(s => s === p.speed);
+  if (p.speed !== 'auto') return p.caps.filter(s => s === p.speed);
+  return p.duplex === 'half' ? p.caps.filter(s => s < 1000) : p.caps;
 }
 
 export function negotiate(pa, pb) {
@@ -29,7 +31,7 @@ export function negotiate(pa, pb) {
   let duplexA;
   let duplexB;
   if (aA && aB) {
-    const half = pa.duplex === 'half' || pb.duplex === 'half';
+    const half = speed < 1000 && (pa.duplex === 'half' || pb.duplex === 'half');
     duplexA = duplexB = half ? 'half' : 'full';
   } else if (aA && !aB) {
     duplexB = pb.duplex;

@@ -58,19 +58,27 @@ export function isPassive(o, name) {
   return o.passiveDefault ? !(o.active || []).includes(name) : (o.passive || []).includes(name);
 }
 
-/** IOS default bandwidth (kbit/s) by interface type; `bandwidth` overrides it. */
-export function ifBandwidth(cfg, name) {
+/** Negotiated speed in Mb/s of the port behind an interface or subinterface; null while it is down. */
+export function linkSpeed(eng, d, name) {
+  const l = eng.linkAt(d.id, name.split('.')[0]);
+  const ls = l && eng.linkStatus(l.id);
+  return ls?.up && typeof ls.speed === 'number' ? ls.speed : null;
+}
+
+/** Bandwidth (kbit/s): what `bandwidth` says, else the negotiated speed, else the default of the interface type. */
+export function ifBandwidth(cfg, name, speed = null) {
   if (cfg?.bw) return cfg.bw;
+  if (speed) return speed * 1000;
   if (/^Te/.test(name)) return 10000000;
   if (/^Fa/.test(name)) return 100000;
   return 1000000;
 }
 
 /** Interface cost: `ip ospf cost`, else reference bandwidth / interface bandwidth, truncated, at least 1. */
-export function ifCost(d, cfg, name) {
+export function ifCost(d, cfg, name, speed = null) {
   if (cfg?.ospf?.cost) return cfg.ospf.cost;
   const ref = (d.ospf?.refBw ?? 100) * 1000;
-  return Math.max(1, Math.min(65535, Math.floor(ref / ifBandwidth(cfg, name))));
+  return Math.max(1, Math.min(65535, Math.floor(ref / ifBandwidth(cfg, name, speed))));
 }
 
 /** OSPF view of a router's L3 interfaces (configuration plus link state), cached until the engine's next change. */
@@ -100,7 +108,7 @@ function computeIfaces(eng, d, o) {
       name: i.name, port: i.port, tag: i.tag, addr: i.addr, len: i.len, up: i.up, cfg: i.cfg, area, areaText, via,
       type: c.net === 'point-to-point' ? 'point-to-point' : 'broadcast',
       hello, dead: c.dead ?? (c.hello ? 4 * c.hello : DEF_DEAD), pri: c.pri ?? 1,
-      cost: ifCost(d, i.cfg, i.name), mtu: i.cfg.mtu ?? 1500, mtuIgnore: !!c.mtuIgnore, passive: isPassive(o, i.name),
+      cost: ifCost(d, i.cfg, i.name, linkSpeed(eng, d, i.name)), mtu: i.cfg.mtu ?? 1500, mtuIgnore: !!c.mtuIgnore, passive: isPassive(o, i.name),
     });
   }
   return out;

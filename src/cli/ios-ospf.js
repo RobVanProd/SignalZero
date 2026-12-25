@@ -4,7 +4,7 @@ import { caretLines, tokenize } from './parser.js';
 import { fmtIp, wildcardMatch } from '../engine/ipv4.js';
 import { longIf, parentIf } from '../engine/model.js';
 import { l3Ifaces } from '../engine/routing.js';
-import { ospfIfaces, ospfNeighbors, ospfInterfaceState, ospfDatabase, rtOf, ospfClearProcess, areaLabel, attachedAreas, isAbr, lsaChecksum, ifBandwidth, OSPF_AD, newOspfProcess, sortNetworks } from '../engine/ospf.js';
+import { ospfIfaces, ospfNeighbors, ospfInterfaceState, ospfDatabase, rtOf, ospfClearProcess, areaLabel, attachedAreas, isAbr, lsaChecksum, ifBandwidth, linkSpeed, OSPF_AD, newOspfProcess, sortNetworks } from '../engine/ospf.js';
 import { sshConnect } from './ssh.js';
 
 const pad = (s, n) => String(s).padEnd(n);
@@ -75,6 +75,7 @@ export function addOspfGrammar(g) {
   g.add('config', 'ip ssh version 2', 'noop');
   g.add('config', 'ip domain name <WORD:dom>', 'noop');
   g.add('config', 'ip domain-name <WORD:dom>', 'noop');
+  for (const t of ['name', 'name <WORD:dom>']) { g.add('config', `no ip domain ${t}`, 'noop'); g.add('config', `no ip domain-${t}`, 'noop'); }
   // router ospf
   const ro = 'router-ospf';
   g.add(ro, 'router-id <IP>', 'ospf-rid');
@@ -88,10 +89,12 @@ export function addOspfGrammar(g) {
   g.add(ro, 'no passive-interface default', 'ospf-nopassive-default');
   g.add(ro, 'auto-cost reference-bandwidth <NUM:ref>', 'ospf-refbw');
   g.add(ro, 'no auto-cost reference-bandwidth', 'ospf-norefbw');
+  g.add(ro, 'no auto-cost reference-bandwidth <NUM:old>', 'ospf-norefbw');
   g.add(ro, 'no auto-cost', 'ospf-norefbw');
   g.add(ro, 'default-information originate', 'ospf-definfo');
   g.add(ro, 'default-information originate always', 'ospf-definfo');
   g.add(ro, 'no default-information originate', 'ospf-nodefinfo');
+  g.add(ro, 'no default-information originate always', 'ospf-nodefinfo');
   g.add(ro, 'log-adjacency-changes', 'ospf-logadj');
   g.add(ro, 'log-adjacency-changes detail', 'ospf-logadj');
   g.add(ro, 'no log-adjacency-changes', 'ospf-logadj');
@@ -104,25 +107,25 @@ export function addOspfGrammar(g) {
   // interface
   const ifm = 'if';
   g.add(ifm, 'ip ospf cost <NUM:v>', 'ospf-if-cost');
-  g.add(ifm, 'no ip ospf cost', 'ospf-if-cost');
+  for (const t of ['cost', 'cost <NUM:old>']) g.add(ifm, `no ip ospf ${t}`, 'ospf-if-cost');
   g.add(ifm, 'ip ospf hello-interval <NUM:v>', 'ospf-if-hello');
-  g.add(ifm, 'no ip ospf hello-interval', 'ospf-if-hello');
+  for (const t of ['hello-interval', 'hello-interval <NUM:old>']) g.add(ifm, `no ip ospf ${t}`, 'ospf-if-hello');
   g.add(ifm, 'ip ospf dead-interval <NUM:v>', 'ospf-if-dead');
-  g.add(ifm, 'no ip ospf dead-interval', 'ospf-if-dead');
+  for (const t of ['dead-interval', 'dead-interval <NUM:old>']) g.add(ifm, `no ip ospf ${t}`, 'ospf-if-dead');
   g.add(ifm, 'ip ospf network point-to-point', 'ospf-if-net');
   g.add(ifm, 'ip ospf network broadcast', 'ospf-if-net');
-  g.add(ifm, 'no ip ospf network', 'ospf-if-net');
+  for (const t of ['network', 'network point-to-point', 'network broadcast']) g.add(ifm, `no ip ospf ${t}`, 'ospf-if-net');
   g.add(ifm, 'ip ospf priority <NUM:v>', 'ospf-if-pri');
-  g.add(ifm, 'no ip ospf priority', 'ospf-if-pri');
+  for (const t of ['priority', 'priority <NUM:old>']) g.add(ifm, `no ip ospf ${t}`, 'ospf-if-pri');
   g.add(ifm, 'ip ospf <NUM:pid> area <AREA:area>', 'ospf-if-area');
   g.add(ifm, 'no ip ospf <NUM:pid> area <AREA:area>', 'ospf-if-noarea');
   g.add(ifm, 'no ip ospf <NUM:pid> area', 'ospf-if-noarea');
   g.add(ifm, 'ip ospf mtu-ignore', 'ospf-if-mtuign');
   g.add(ifm, 'no ip ospf mtu-ignore', 'ospf-if-mtuign');
   g.add(ifm, 'ip mtu <NUM:v>', 'if-ipmtu');
-  g.add(ifm, 'no ip mtu', 'if-ipmtu');
+  for (const t of ['ip mtu', 'ip mtu <NUM:old>']) g.add(ifm, `no ${t}`, 'if-ipmtu');
   g.add(ifm, 'bandwidth <NUM:v>', 'if-bw');
-  g.add(ifm, 'no bandwidth', 'if-bw');
+  for (const t of ['bandwidth', 'bandwidth <NUM:old>']) g.add(ifm, `no ${t}`, 'if-bw');
   g.add(ifm, 'ip ospf authentication', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
   g.add(ifm, 'ip ospf authentication message-digest', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
   g.add(ifm, 'ip ospf authentication-key <WORD:k>', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
@@ -239,7 +242,10 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ospf-norouter': {
-      if (o && o.pid === args.pid) { delete dev.ospf; mut(ctx); }
+      if (!o || o.pid !== args.pid) return done();
+      delete dev.ospf;
+      if (sess.mode === 'router-ospf') { sess.mode = 'config'; sess.ctx = {}; } // typed inside the process: there is nothing left to stand in
+      mut(ctx);
       return done();
     }
     case 'line': {
@@ -643,7 +649,8 @@ export function ospfRouteEntry(eng, d, r) {
 }
 
 /** show interfaces BW/MTU line values. */
-export function ifBwMtu(cfg, name) {
-  return { bw: ifBandwidth(cfg, name), mtu: cfg?.mtu ?? 1500 };
+export function ifBwMtu(eng, d, cfg, name) {
+  const speed = linkSpeed(eng, d, name);
+  return { bw: ifBandwidth(cfg, name, speed), dly: speed ? 10000 / speed : 10 };
 }
 

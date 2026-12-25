@@ -9,6 +9,7 @@ import { STATIONS } from '../world/layout.js';
 import { BRANCH, bnet, branchSite, net } from '../content/district.js';
 import { BOX_NOTE, MAP, ZONES, placeOf, strands } from '../content/topology.js';
 import { wallClock } from '../engine/engine.js';
+import { LAB_LOGIN } from '../cli/ssh.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 function s(tag, attrs = {}, ...kids) {
@@ -25,12 +26,13 @@ export function ipamRows(p, eng) {
     { what: `VLAN ${p.vlans.clinic} CLINIC`, subnet: `${net(p, 'clinic', 0)}/24`, gw: net(p, 'clinic', 1), notes: `DHCP ${net(p, 'clinic', 100)}–199` },
     { what: `VLAN ${p.vlans.staff} STAFF`, subnet: `${net(p, 'staff', 0)}/24`, gw: net(p, 'staff', 1), notes: 'DHCP via relay' },
     { what: `VLAN ${p.vlans.guest} GUEST`, subnet: `${net(p, 'guest', 0)}/24`, gw: net(p, 'guest', 1), notes: 'Internet only. No access to 10.0.0.0/8.' },
-    { what: `VLAN ${p.vlans.cams} CAMERAS`, subnet: camIf?.ip ? `${fmtIp(camIf.ip.addr & ((0xffffffff << (32 - camIf.ip.len)) >>> 0))}/${camIf.ip.len}` : `${net(p, 'cams', 0)}/27`, gw: camIf?.ip ? fmtIp(camIf.ip.addr) : net(p, 'cams', 1), notes: 'Sector B PoE cameras (50)' },
+    { what: `VLAN ${p.vlans.cams} CAMERAS`, subnet: camIf?.ip ? `${fmtIp(camIf.ip.addr & ((0xffffffff << (32 - camIf.ip.len)) >>> 0))}/${camIf.ip.len}` : `${net(p, 'cams', 0)}/27`, gw: camIf?.ip ? fmtIp(camIf.ip.addr) : net(p, 'cams', 1), notes: 'Sector B cameras (50)' },
     { what: `VLAN ${p.vlans.doors} DOORS`, subnet: `${net(p, 'cams', 64)}/27`, gw: net(p, 'cams', 65), notes: 'Door controllers — do not renumber' },
     { what: 'WAN', subnet: '198.51.100.0/30', gw: '198.51.100.1 (ISP)', notes: 'EDGE-RTR Gi0/0 = .2, PAT to the internet' },
     { what: 'BRANCH LAN', subnet: `${bnet(p, 0)}/24`, gw: bnet(p, 1), notes: `Branch clinic (site ${branchSite(p)}), BRANCH-RTR Gi0/2` },
     // the line between the two sites goes into service with the last incident
-    ...(eng.s.flows.some(f => f.id === 'branch') ? [{ what: 'Private WAN', subnet: `${BRANCH.wanNet}/30`, gw: '', notes: `EDGE-RTR Gi0/3 = ${BRANCH.edgeWan}, BRANCH-RTR Gi0/0 = ${BRANCH.branchWan}, over the carrier line` }] : []),
+    ...(eng.s.flows.some(f => f.id === 'branch') ? [{ what: 'Private WAN', subnet: `${BRANCH.wanNet}/30`, gw: '', notes: `EDGE-RTR Gi0/3 = ${BRANCH.edgeWan}, BRANCH-RTR Gi0/0 = ${BRANCH.branchWan}, over the carrier line` },
+      { what: 'Remote login', subnet: '', gw: '', notes: `SSH to BRANCH-RTR and BRANCH-PC: ${LAB_LOGIN.user} / ${LAB_LOGIN.password}` }] : []),
     { what: 'Branch internet line', subnet: '198.51.100.8/30', gw: `${BRANCH.ispInet} (ISP)`, notes: `BRANCH-RTR Gi0/1 = ${BRANCH.inet}, PAT to the internet` },
     { what: 'CORE-SRV', subnet: net(p, 'clinic', 10), gw: '', notes: 'DHCP (isc-dhcp-server) + DNS (BIND), zone ops.example' },
     { what: 'CLINIC-APP', subnet: net(p, 'clinic', 20), gw: '', notes: 'clinic.ops.example (nginx, HTTPS)' },

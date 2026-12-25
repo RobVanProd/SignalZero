@@ -35,7 +35,7 @@ function readIfaces(eng, d) {
       out.push({ name: p.name, port: p.name, tag: null, addr: p.ip.addr, len: p.ip.len, up: eng.portUp(d.id, p.name), cfg: p });
     }
     for (const s of Object.values(d.subifs)) {
-      if (!s.ip) continue;
+      if (!s.ip || s.vlan === null) continue;
       const parentUp = eng.portUp(d.id, s.parent);
       out.push({ name: s.name, port: s.parent, tag: s.native ? null : s.vlan, addr: s.ip.addr, len: s.ip.len, up: parentUp && s.adminUp, cfg: s });
     }
@@ -141,7 +141,7 @@ export function hostNextHop(a, dst) {
 
 // ---------------------------------------------------------------- ACLs
 
-const PROTO_NUM = { icmp: 1, tcp: 6, udp: 17, ospf: 89 };
+const PROTO_NUM = { icmp: 1, igmp: 2, ipinip: 4, tcp: 6, udp: 17, gre: 47, esp: 50, ahp: 51, eigrp: 88, ospf: 89, pim: 103 };
 
 function portMatch(spec, port) {
   if (!spec) return true;
@@ -199,8 +199,7 @@ export function evalAcl(d, name, pkt, record = true) {
 
 /** Find a NAT rule that translates pkt leaving through egress (inside -> outside). */
 export function natOutbound(d, ingress, egress, pkt) {
-  if (!ingress || !egress) return null;
-  if (ingress.cfg.nat !== 'inside' || egress.cfg.nat !== 'outside') return null;
+  if (!egress || (ingress && ingress.cfg.nat !== 'inside') || egress.cfg.nat !== 'outside') return null; // no ingress: the router's own packet
   for (const rule of d.nat) {
     if (rule.iface !== egress.name) continue;
     const r = evalAcl(d, rule.acl, { ...pkt }, false);

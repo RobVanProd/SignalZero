@@ -7,10 +7,9 @@ import { longIf, canonIf, parentIf, portDefaults } from '../engine/model.js';
 import { initialTtl } from '../engine/trace.js';
 import { l3Ifaces } from '../engine/routing.js';
 import { addIpv6Grammar, runIpv6, answerPending } from './ios-ipv6.js'; // ---- ipv6
+import { NOT_SIMULATED } from './ios-known.js';
 import { showIpv6AccessList } from './ios-show6.js';
 import { addOspfGrammar, addLineGrammar, ospfHandle, confirmAnswer } from './ios-ospf.js'; // ---- ospf (Act II)
-
-const PORT_NUM = { www: 80, http: 80, domain: 53, bootps: 67, bootpc: 68, telnet: 23, smtp: 25, ftp: 21, tftp: 69, ntp: 123, snmp: 161, syslog: 514, pop3: 110, bgp: 179, isakmp: 500 };
 
 function promptFor(dev, sess) {
   const h = dev.hostname;
@@ -47,30 +46,32 @@ function parseAddrSpec(toks, i) {
   return { spec: { addr: (ip & ~w) >>> 0, wild: w }, next: i + 2 };
 }
 
-function parsePortNum(t) {
+function parsePortNum(proto, t) {
   if (t === undefined) return null;
   if (/^\d+$/.test(t)) { const n = Number(t); return n <= 65535 ? n : null; }
-  return PORT_NUM[t.toLowerCase()] ?? null;
+  return S.portNumber(proto, t);
 }
 
-function parsePortSpec(toks, i) {
+function parsePortSpec(proto, toks, i) {
   const op = toks[i]?.toLowerCase();
   if (!['eq', 'neq', 'lt', 'gt', 'range'].includes(op)) return { spec: null, next: i };
   if (op === 'range') {
-    const a = parsePortNum(toks[i + 1]);
-    const b = parsePortNum(toks[i + 2]);
+    const a = parsePortNum(proto, toks[i + 1]);
+    const b = parsePortNum(proto, toks[i + 2]);
     if (a === null) return { err: i + 1 };
     if (b === null) return { err: i + 2 };
     return { spec: { op, ports: [a, b] }, next: i + 3 };
   }
   const ports = [];
   let j = i + 1;
-  while (j < toks.length && parsePortNum(toks[j]) !== null && (op === 'eq' || ports.length === 0)) { ports.push(parsePortNum(toks[j])); j++; }
+  while (j < toks.length && parsePortNum(proto, toks[j]) !== null && (op === 'eq' || ports.length === 0)) { ports.push(parsePortNum(proto, toks[j])); j++; }
   if (!ports.length) return { err: i + 1 };
   return { spec: { op, ports }, next: j };
 }
 
-const ICMP_NAMES = ['echo', 'echo-reply', 'unreachable', 'net-unreachable', 'host-unreachable', 'port-unreachable', 'time-exceeded', 'ttl-exceeded'];
+const ICMP_NAMES = ['echo', 'echo-reply', 'unreachable', 'net-unreachable', 'host-unreachable', 'port-unreachable', 'administratively-prohibited', 'packet-too-big', 'redirect', 'time-exceeded', 'ttl-exceeded', 'traceroute'];
+const ICMP_TYPES = { 0: 'echo-reply', 3: 'unreachable', 5: 'redirect', 8: 'echo', 11: 'time-exceeded', 30: 'traceroute' }; // typed as a number, shown as a word
+const PROTOCOLS = ['ip', 'tcp', 'udp', 'icmp', 'ospf', 'eigrp', 'gre', 'esp', 'ahp', 'igmp', 'ipinip', 'pim'];
 
 /** Parse "permit tcp any host 1.2.3.4 eq 443" etc. Returns { ace } or { errTok } (token index). */
 export function parseAce(kind, toks) {
@@ -89,14 +90,14 @@ export function parseAce(kind, toks) {
     return { ace: { action, src: a.spec, ...(log ? { log } : {}) } };
   }
   const proto = toks[1]?.toLowerCase();
-  if (!['ip', 'tcp', 'udp', 'icmp', 'ospf'].includes(proto)) return { errTok: 1 };
+  if (!PROTOCOLS.includes(proto)) return { errTok: 1 };
   const s = parseAddrSpec(toks, 2);
   if (s.err !== undefined) return { errTok: s.err };
   let i = s.next;
   let sop = null;
   let dop = null;
   if (proto === 'tcp' || proto === 'udp') {
-    const sp = parsePortSpec(toks, i);
+    const sp = parsePortSpec(proto, toks, i);
     if (sp.err !== undefined) return { errTok: sp.err };
     sop = sp.spec; i = sp.next;
   }
@@ -104,12 +105,15 @@ export function parseAce(kind, toks) {
   if (d.err !== undefined) return { errTok: d.err };
   i = d.next;
   if (proto === 'tcp' || proto === 'udp') {
-    const dp = parsePortSpec(toks, i);
+    const dp = parsePortSpec(proto, toks, i);
     if (dp.err !== undefined) return { errTok: dp.err };
     dop = dp.spec; i = dp.next;
   }
   let icmpType = null;
-  if (proto === 'icmp' && toks[i] && ICMP_NAMES.includes(toks[i].toLowerCase())) { icmpType = toks[i].toLowerCase(); i++; }
+  if (proto === 'icmp' && toks[i]) {
+    const t = ICMP_TYPES[toks[i]] ?? toks[i].toLowerCase();
+    if (ICMP_NAMES.includes(t)) { icmpType = t; i++; }
+  }
   // Trailing options, in any order: `established` (TCP only) and `log`.
   let log = false;
   let established = false;
@@ -123,37 +127,6 @@ export function parseAce(kind, toks) {
 }
 
 // ------------------------------------------------------------------ grammar
-
-/**
- * Real IOS commands around the topics of the exam that this image does not simulate, by mode. They get a labelled
- * note: calling a command a syntax error that works on every switch would teach something false.
- */
-export const NOT_SIMULATED = {
-  help: {
-    snmp: 'snmp statistics', ntp: 'Network time protocol', lldp: 'LLDP information', 'lldp neighbors': 'LLDP neighbor entries', 'lldp interface': 'LLDP interface status and configuration', 'lldp run': '', controllers: 'Interface controller status', environment: 'Environmental monitor statistics', 'flash:': 'display information about flash: file system', file: 'Show filesystem information',
-    boot: 'show boot attributes', aaa: 'Authentication, Authorization and Accounting', ssh: 'Status of SSH server connections', sessions: 'Information about Telnet connections', hosts: 'IP domain-name, lookup style, nameservers, and host table', 'tech-support': 'Show system information for Tech-Support', license: 'Show license information',
-    'policy-map': 'Show QoS Policy Map', vrrp: 'VRRP information', crypto: 'Encryption module', calendar: 'Display the hardware calendar', archive: 'Archive functions', radius: 'Shows radius information', tacacs: 'Shows tacacs+ server statistics', flow: 'Flow information',
-    debugging: 'State of each debugging option', power: 'Switch Power', 'port-security': 'Show secure port information', monitor: 'SPAN information and configuration', dot1x: 'Dot1x information', authentication: 'Shows Auth Manager registrations or sessions', etherchannel: 'EtherChannel information', lacp: 'Port channel information', mls: 'Show MultiLayer Switching information', udld: 'UDLD information',
-    tcp: 'Status of TCP connections', glbp: 'GLBP information', standby: 'Hot Standby Router Protocol (HSRP) information', users: 'Display information about terminal lines', privilege: 'Show current privilege level', history: 'Display the session command history', inventory: 'Show the physical inventory', line: 'TTY line information', memory: 'Memory statistics', 'storm-control': 'Show storm control configuration', errdisable: 'Error disable',
-    mtu: 'Set the interface Maximum Transmission Unit (MTU)', bandwidth: 'Set bandwidth informational parameter', delay: 'Specify interface throughput delay', 'load-interval': 'Specify interval for load calculation for an interface', 'service-policy': 'Configure CPL Service Policy', mab: 'MAC Authentication Bypass Interface Config Commands', mdix: 'Set Media Dependent Interface with Crossover', 'channel-group': 'Etherchannel/port bundling configuration', keepalive: 'Enable keepalive',
-    username: 'Establish User Name Authentication', banner: 'Define a login banner', service: 'Modify use of network based services', 'snmp-server': 'Modify SNMP engine parameters', 'radius-server': 'Modify RADIUS query parameters', 'tacacs-server': 'Modify TACACS query parameters', key: 'Key management', 'class-map': 'Configure CPL Class Map', system: 'Set the system configuration', 'port-channel': 'EtherChannel configuration', 'route-map': 'Create route-map or enter route-map command mode', reload: 'Halt and perform a cold restart', telnet: 'Open a telnet connection', debug: 'Debugging functions', logout: 'Exit from the EXEC', 'startup-config': 'Contents of startup configuration', protocols: 'Active network routing protocols', router: 'Enable a routing process', version: 'System hardware and software status',
-  },
-  both: {
-    show: ['snmp', 'snmp <LINE:rest>', 'ntp associations', 'lldp neighbors detail', 'lldp interface <IF>', 'controllers', 'environment', 'flash:', 'file systems', 'boot', 'aaa servers', 'ssh', 'sessions', 'hosts', 'tech-support', 'license', 'policy-map', 'policy-map interface <IF>', 'vrrp', 'vrrp brief', 'ip traffic', 'crypto key mypubkey rsa', 'calendar', 'archive', 'radius statistics', 'tacacs', 'flow monitor', 'ip sla statistics', 'interfaces counters', 'interfaces summary'],
-    config: ['ntp master', 'ntp master <NUM:n>', 'logging host <LINE:rest>', 'logging trap <LINE:rest>', 'logging <IP>', 'logging on', 'aaa new-model', 'aaa authentication <LINE:rest>', 'aaa authorization <LINE:rest>', 'aaa accounting <LINE:rest>', 'radius server <WORD:name>', 'radius-server <LINE:rest>', 'tacacs server <WORD:name>', 'tacacs-server <LINE:rest>', 'crypto key generate rsa', 'crypto key generate rsa <LINE:rest>', 'cdp run', 'ip http server', 'ip http secure-server', 'clock timezone <LINE:rest>', 'archive', 'policy-map <WORD:name>', 'class-map <LINE:rest>', 'ip sla <NUM:n>', 'flow exporter <WORD:name>', 'flow monitor <WORD:name>', 'key chain <WORD:name>', 'boot system <LINE:rest>'],
-    if: ['mtu <NUM:n>', 'no mtu', 'delay <NUM:n>', 'no delay', 'load-interval <NUM:n>', 'no load-interval', 'cdp enable', 'lldp transmit', 'lldp receive', 'service-policy <LINE:rest>'],
-  },
-  switch: {
-    show: ['debugging', 'interfaces transceiver', 'interfaces <IF> transceiver', 'interfaces counters errors', 'interfaces <IF> counters errors', 'interfaces <IF> capabilities', 'power inline <IF>', 'port-security interface <IF>', 'port-security address', 'monitor', 'monitor session <WORD:n>', 'dot1x', 'dot1x all', 'authentication sessions', 'ip arp inspection', 'etherchannel', 'etherchannel port-channel', 'lacp neighbor', 'spanning-tree detail', 'spanning-tree active', 'mac address-table static', 'mls qos', 'udld', 'vtp password', 'interfaces port-channel <NUM:n>'],
-    config: ['monitor session <LINE:rest>', 'dot1x system-auth-control', 'vtp domain <WORD:name>', 'vtp mode server', 'vtp mode client', 'vtp password <WORD:name>', 'ip arp inspection vlan <VLIST>', 'port-channel load-balance <WORD:how>', 'interface port-channel <NUM:n>', 'mls qos', 'errdisable recovery interval <NUM:s>', 'spanning-tree portfast bpduguard default', 'spanning-tree loopguard default', 'system mtu <NUM:n>', 'system mtu jumbo <NUM:n>'],
-    if: ['bandwidth <NUM:n>', 'no bandwidth', 'power inline <LINE:rest>', 'dot1x <LINE:rest>', 'authentication <LINE:rest>', 'mab', 'ip arp inspection trust', 'ip verify source', 'mdix auto', 'spanning-tree guard root', 'spanning-tree cost <NUM:n>', 'spanning-tree port-priority <NUM:n>', 'switchport mode dynamic auto', 'switchport mode dynamic desirable', 'switchport protected', 'switchport block unicast', 'mls qos trust <WORD:what>', 'udld port'],
-  },
-  router: {
-    show: ['ip eigrp neighbors', 'ip bgp', 'ip bgp summary', 'crypto ipsec sa', 'crypto isakmp sa', 'ip dhcp pool', 'ip dhcp conflict', 'glbp brief', 'interfaces tunnel <NUM:n>', 'ip route eigrp', 'ip route bgp', 'ip nat statistics detail'],
-    config: ['router rip', 'router eigrp <NUM:n>', 'router bgp <NUM:n>', 'ip dhcp pool <WORD:name>', 'ip dhcp excluded-address <LINE:rest>', 'interface tunnel <NUM:n>', 'ip nat inside source static <LINE:rest>', 'ip nat pool <LINE:rest>', 'ip prefix-list <LINE:rest>', 'route-map <LINE:rest>', 'crypto isakmp <LINE:rest>', 'crypto ipsec <LINE:rest>', 'crypto map <LINE:rest>'],
-    if: ['standby <LINE:rest>', 'vrrp <LINE:rest>', 'glbp <LINE:rest>', 'ip tcp adjust-mss <NUM:n>', 'ip address dhcp', 'ip flow ingress', 'crypto map <WORD:name>', 'keepalive <NUM:n>', 'no keepalive'],
-  },
-};
 
 function buildGrammar(kind) {
   const g = new Grammar();
@@ -192,7 +165,11 @@ function buildGrammar(kind) {
   g.add(ex, 'show interfaces', 'sh-int-all');
   g.add(ex, 'show interfaces <IF>', 'sh-int');
   g.add(ex, 'show cdp neighbors', 'sh-cdp');
-  g.add(ex, 'show cdp neighbors detail', 'sh-cdp');
+  g.add(ex, 'show cdp neighbors detail', 'sh-cdp-detail');
+  g.add(ex, 'show cdp neighbors <IF>', 'sh-cdp');
+  g.add(ex, 'show cdp neighbors <IF> detail', 'sh-cdp-detail');
+  g.add(ex, 'show cdp entry *', 'sh-cdp-detail');
+  g.add(ex, 'show cdp entry <WORD:name>', 'sh-cdp-detail');
   g.add(ex, 'show lldp', 'sh-lldp');
   g.add(ex, 'show lldp neighbors', 'sh-lldp-nei');
   g.add('exec', 'show logging', 'sh-log');
@@ -209,9 +186,11 @@ function buildGrammar(kind) {
   g.add('exec', 'show running-config interface <IF>', 'sh-run-if');
   // Valid IOS that this image does not simulate: answer with a labelled note, never a fake syntax error.
   const unimpl = (modes, template, alt) => g.add(modes, template, 'unimpl', { alt });
+  // The same, and its "no" form: every line of a configuration can be taken back.
+  const known = (modes, template, alt) => { unimpl(modes, template, alt); if (!template.startsWith('no ')) unimpl(modes, `no ${template}`, alt); };
   for (const t of ['show interfaces description', 'show protocols', 'show users', 'show privilege', 'show history', 'show inventory', 'show line', 'show ntp status', 'show ip ssh', 'terminal monitor']) unimpl(ex, t);
   for (const t of ['show memory', 'reload', 'debug ip <LINE:rest>', 'telnet <LINE:rest>', 'clear arp-cache']) unimpl('exec', t);
-  for (const t of ['username <LINE:rest>', 'enable secret <LINE:rest>', 'banner motd <LINE:rest>', 'service password-encryption', 'logging buffered <LINE:rest>', 'ntp server <LINE:rest>', 'snmp-server <LINE:rest>', 'ip name-server <LINE:rest>']) unimpl('config', t);
+  for (const t of ['username <LINE:rest>', 'enable secret <LINE:rest>', 'banner motd <LINE:rest>', 'service password-encryption', 'logging buffered <LINE:rest>', 'ntp server <LINE:rest>', 'snmp-server <LINE:rest>', 'ip name-server <LINE:rest>']) known('config', t);
   for (const t of ['interface loopback <NUM:n>', 'interface vlan <VLAN>']) g.add(['config', 'if', 'if-ghost'], t, 'if-ghost');
   if (kind === 'switch') {
     g.add(ex, 'show interfaces status', 'sh-int-status');
@@ -241,8 +220,8 @@ function buildGrammar(kind) {
     unimpl(ex, 'show vlan id <VLAN>', 'show vlan brief');
     for (const t of ['show interfaces switchport', 'show mac address-table count', 'show mac address-table aging-time', 'show port-security', 'show etherchannel summary', 'show storm-control']) unimpl(ex, t);
     unimpl('exec', 'clear mac address-table dynamic', 'show mac address-table');
-    for (const t of ['ip default-gateway <IP>', 'errdisable recovery cause <LINE:rest>', 'spanning-tree portfast default', 'mac address-table aging-time <NUM:s>']) unimpl('config', t);
-    for (const t of ['switchport port-security', 'switchport port-security <LINE:rest>', 'switchport voice vlan <VLAN>', 'channel-group <LINE:rest>', 'storm-control <LINE:rest>', 'ip dhcp snooping limit rate <NUM:pps>']) unimpl('if', t);
+    for (const t of ['ip default-gateway <IP>', 'errdisable recovery cause <LINE:rest>', 'spanning-tree portfast default', 'mac address-table aging-time <NUM:s>']) known('config', t);
+    for (const t of ['switchport port-security', 'switchport port-security <LINE:rest>', 'switchport voice vlan <VLAN>', 'channel-group <LINE:rest>', 'storm-control <LINE:rest>', 'ip dhcp snooping limit rate <NUM:pps>']) known('if', t);
     unimpl(ex, 'show errdisable recovery', 'show interfaces status err-disabled');
     g.add(ex, 'show ip dhcp snooping', 'sh-snoop');
     g.add(ex, 'show vtp status', 'sh-vtp');
@@ -265,6 +244,10 @@ function buildGrammar(kind) {
     for (const t of ['show ip route summary', 'show ip dhcp binding', 'show ip cef', 'show tcp brief', 'ping <IP> repeat <LINE:rest>', 'ping <IP> size <LINE:rest>']) unimpl(ex, t);
     unimpl(ex, 'show ip nat statistics', 'show ip nat translations');
     unimpl('exec', 'clear ip nat translation *', 'show ip nat translations');
+    g.add('exec', 'clear access-list counters', 'clear-acl');
+    g.add('exec', 'clear access-list counters <WORD:name>', 'clear-acl');
+    g.add('exec', 'clear ip access-list counters', 'clear-acl');
+    g.add('exec', 'clear ip access-list counters <WORD:name>', 'clear-acl');
     unimpl(ex, 'show standby', 'show ip interface brief (no HSRP is configured here)');
     unimpl(ex, 'show standby brief', 'show ip interface brief (no HSRP is configured here)');
     g.add(ex, 'show ip arp', 'sh-arp');
@@ -282,11 +265,18 @@ function buildGrammar(kind) {
   g.add(['config', 'if', 'acl-ext', 'acl-std', 'vlan'], 'end', 'end');
   g.add(['config', 'if', 'acl-ext', 'acl-std', 'vlan'], 'do <LINE:cmd>', 'do');
   g.add(cfg, 'hostname <WORD:name>', 'hostname');
+  g.add(cfg, 'no hostname', 'hostname');
+  g.add(cfg, 'no hostname <WORD:old>', 'hostname');
+  g.add([cfg, 'if', 'if-ghost'], 'no interface <IF>', 'no-interface');
+  g.add([cfg, 'if', 'if-ghost'], 'no interface vlan <VLAN>', 'no-interface');
+  g.add([cfg, 'if', 'if-ghost'], 'no interface loopback <NUM:n>', 'no-interface');
   g.add(cfg, 'lldp run', 'lldp');
   g.add(cfg, 'no lldp run', 'lldp');
   g.add(['config', 'if', 'acl-ext', 'acl-std', 'vlan'], 'interface <IF>', 'interface');
   g.add(cfg, 'no ip domain-lookup', 'noop');
   g.add(cfg, 'no ip domain lookup', 'noop');
+  g.add(cfg, 'ip domain-lookup', 'noop');
+  g.add(cfg, 'ip domain lookup', 'noop');
   g.add(cfg, 'ip routing', 'noop');
   g.add(cfg, 'service timestamps log datetime msec', 'noop');
   g.add(cfg, 'service timestamps debug datetime msec', 'noop');
@@ -294,18 +284,21 @@ function buildGrammar(kind) {
   g.add(cfg, 'version <WORD:v>', 'noop');
   if (kind === 'switch') {
     g.add(['config', 'if'], 'interface range <LINE:range>', 'if-range');
-    g.add(['config', 'vlan'], 'vlan <VLAN>', 'vlan');
-    g.add(cfg, 'no vlan <VLAN>', 'no-vlan');
+    g.add(['config', 'vlan'], 'vlan <VLIST>', 'vlan');
+    g.add(['config', 'vlan'], 'no vlan <VLIST>', 'no-vlan');
     g.add('vlan', 'name <WORD:name>', 'vlan-name');
+    g.add('vlan', 'no name', 'vlan-name');
+    g.add('vlan', 'no name <WORD:old>', 'vlan-name');
     g.add('vlan', 'exit', 'sub-exit');
     g.add(cfg, 'spanning-tree mode pvst', 'stp-mode');
     g.add(cfg, 'spanning-tree mode rapid-pvst', 'stp-mode');
+    for (const t of ['no spanning-tree mode', 'no spanning-tree mode pvst', 'no spanning-tree mode rapid-pvst']) g.add(cfg, t, 'stp-mode');
     g.add(cfg, 'spanning-tree vlan <VLIST>', 'stp-on');
     g.add(cfg, 'no spanning-tree vlan <VLIST>', 'stp-off');
     g.add(cfg, 'spanning-tree vlan <VLIST> priority <NUM:prio>', 'stp-prio');
     g.add(cfg, 'spanning-tree vlan <VLIST> root primary', 'stp-root');
     g.add(cfg, 'spanning-tree vlan <VLIST> root secondary', 'stp-root');
-    g.add(cfg, 'no spanning-tree vlan <VLIST> priority', 'stp-prio-clear');
+    for (const t of ['priority', 'priority <NUM:old>', 'root', 'root primary', 'root secondary']) g.add(cfg, `no spanning-tree vlan <VLIST> ${t}`, 'stp-prio-clear');
     g.add(cfg, 'ip dhcp snooping', 'snoop-on');
     g.add(cfg, 'no ip dhcp snooping', 'snoop-off');
     g.add(cfg, 'ip dhcp snooping vlan <VLIST>', 'snoop-vlan');
@@ -313,12 +306,15 @@ function buildGrammar(kind) {
     g.add(cfg, 'ip dhcp snooping information option', 'snoop-o82');
     g.add(cfg, 'no ip dhcp snooping information option', 'snoop-o82');
     for (const t of ['vtp mode transparent', 'spanning-tree extend system-id', 'ip domain-name <WORD:dom>', 'ip ssh version 2']) g.add(cfg, t, 'noop');
+    for (const t of ['no ip domain-name', 'no ip domain-name <WORD:dom>']) g.add(cfg, t, 'noop');
   }
   if (kind === 'router') {
     g.add(cfg, 'ip route <IP:net> <MASK> <NH>', 'route');
     g.add(cfg, 'ip route <IP:net> <MASK> <NH> <NUM:ad>', 'route');
     g.add(cfg, 'ip route <IP:net> <MASK> <IF> <IP:nh>', 'route-ifnh');
-    g.add(cfg, 'no ip route <IP:net> <MASK> <NH>', 'no-route');
+    g.add(cfg, 'ip route <IP:net> <MASK> <IF> <IP:nh> <NUM:ad>', 'route-ifnh');
+    for (const t of ['name <WORD:label>', '<NUM:ad> name <WORD:label>']) { g.add(cfg, `ip route <IP:net> <MASK> <NH> ${t}`, 'route'); g.add(cfg, `ip route <IP:net> <MASK> <IF> <IP:nh> ${t}`, 'route-ifnh'); }
+    for (const t of ['', ' <NUM:ad>', ' name <WORD:label>', ' <NUM:ad> name <WORD:label>']) { g.add(cfg, `no ip route <IP:net> <MASK> <NH>${t}`, 'no-route'); g.add(cfg, `no ip route <IP:net> <MASK> <IF> <IP:via>${t}`, 'no-route'); }
     g.add(cfg, 'no ip route <IP:net> <MASK>', 'no-route-all');
     g.add(['config', 'acl-ext', 'acl-std'], 'ip access-list extended <WORD:name>', 'acl-ext');
     g.add(['config', 'acl-ext', 'acl-std'], 'ip access-list standard <WORD:name>', 'acl-std');
@@ -326,6 +322,7 @@ function buildGrammar(kind) {
     g.add(cfg, 'no ip access-list standard <WORD:name>', 'no-acl');
     g.add(cfg, 'access-list <NUM:num> <LINE:rest>', 'acl-num');
     g.add(cfg, 'no access-list <NUM:num>', 'no-acl-num');
+    g.add(cfg, 'no access-list <NUM:num> <LINE:rest>', 'no-acl-num');
     g.add(cfg, 'ip dhcp relay information trust-all', 'relay-trust-all');
     g.add(cfg, 'no ip dhcp relay information trust-all', 'relay-trust-all');
     g.add(cfg, 'ip nat inside source list <WORD:acl> interface <IF> overload', 'nat-rule');
@@ -341,7 +338,7 @@ function buildGrammar(kind) {
   }
   // interface config
   // Vlan and Loopback interfaces: real, not modelled. Their lines are accepted and change nothing.
-  for (const t of ['ip address <IP> <MASK>', 'no ip address', 'shutdown', 'no shutdown', 'description <LINE:text>', 'no description']) g.add('if-ghost', t, 'noop');
+  for (const t of ['ip address <IP> <MASK>', 'no ip address', 'shutdown', 'no shutdown', 'description <LINE:text>', 'no description', 'no description <LINE:text>', 'no ip address <IP> <MASK>', 'ip address dhcp', 'no ip address dhcp']) g.add('if-ghost', t, 'noop');
   g.add('if-ghost', 'exit', 'sub-exit');
   g.add('if-ghost', 'end', 'end');
   g.add('if-ghost', 'do <LINE:cmd>', 'do');
@@ -352,43 +349,52 @@ function buildGrammar(kind) {
   g.add(ifm, 'no shutdown', 'noshut');
   g.add(ifm, 'description <LINE:text>', 'desc');
   g.add(ifm, 'no description', 'nodesc');
+  g.add(ifm, 'no description <LINE:old>', 'nodesc');
   g.add(ifm, 'speed 10', 'speed');
   g.add(ifm, 'speed 100', 'speed');
   g.add(ifm, 'speed 1000', 'speed');
   g.add(ifm, 'speed auto', 'speed');
-  g.add(ifm, 'no speed', 'speed-auto');
+  for (const v of ['', ' 10', ' 100', ' 1000', ' auto']) g.add(ifm, `no speed${v}`, 'speed-auto');
   g.add(ifm, 'duplex full', 'duplex');
   g.add(ifm, 'duplex half', 'duplex');
   g.add(ifm, 'duplex auto', 'duplex');
-  g.add(ifm, 'no duplex', 'duplex-auto');
+  for (const v of ['', ' full', ' half', ' auto']) g.add(ifm, `no duplex${v}`, 'duplex-auto');
   if (kind === 'switch') {
     g.add(ifm, 'switchport mode access', 'sw-mode');
     g.add(ifm, 'switchport mode trunk', 'sw-mode');
     g.add(ifm, 'switchport access vlan <VLAN>', 'sw-access');
     g.add(ifm, 'no switchport access vlan', 'sw-access-default');
+    g.add(ifm, 'no switchport access vlan <VLAN>', 'sw-access-default');
+    for (const v of ['', ' access', ' trunk']) g.add(ifm, `no switchport mode${v}`, 'sw-mode-default');
     g.add(ifm, 'switchport trunk allowed vlan <VLIST>', 'sw-allowed');
     g.add(ifm, 'switchport trunk allowed vlan add <VLIST>', 'sw-allowed-add');
     g.add(ifm, 'switchport trunk allowed vlan remove <VLIST>', 'sw-allowed-remove');
+    g.add(ifm, 'switchport trunk allowed vlan except <VLIST>', 'sw-allowed-except');
     g.add(ifm, 'switchport trunk allowed vlan all', 'sw-allowed-all');
     g.add(ifm, 'switchport trunk allowed vlan none', 'sw-allowed-none');
     g.add(ifm, 'switchport trunk native vlan <VLAN>', 'sw-native');
     g.add(ifm, 'no switchport trunk native vlan', 'sw-native-default');
+    g.add(ifm, 'no switchport trunk native vlan <VLAN>', 'sw-native-default');
     g.add(ifm, 'no switchport trunk allowed vlan', 'sw-allowed-all');
+    g.add(ifm, 'no switchport trunk allowed vlan <VLIST>', 'sw-allowed-all');
     g.add(ifm, 'no switchport nonegotiate', 'noop');
     g.add(ifm, 'switchport trunk encapsulation dot1q', 'noop');
+    g.add(ifm, 'no switchport trunk encapsulation', 'noop');
+    g.add(ifm, 'no switchport trunk encapsulation dot1q', 'noop');
     g.add(ifm, 'switchport nonegotiate', 'noop');
     g.add(ifm, 'spanning-tree portfast', 'portfast');
     g.add(ifm, 'spanning-tree portfast trunk', 'portfast');
-    g.add(ifm, 'no spanning-tree portfast', 'no-portfast');
+    for (const v of ['', ' trunk', ' disable']) g.add(ifm, `${v === ' disable' ? '' : 'no '}spanning-tree portfast${v}`, 'no-portfast');
     g.add(ifm, 'spanning-tree bpduguard enable', 'bpduguard');
     g.add(ifm, 'spanning-tree bpduguard disable', 'no-bpduguard');
-    g.add(ifm, 'no spanning-tree bpduguard', 'no-bpduguard');
+    for (const v of ['', ' enable', ' disable']) g.add(ifm, `no spanning-tree bpduguard${v}`, 'no-bpduguard');
     g.add(ifm, 'ip dhcp snooping trust', 'snoop-trust');
     g.add(ifm, 'no ip dhcp snooping trust', 'snoop-untrust');
   }
   if (kind === 'router') {
     g.add(ifm, 'ip address <IP> <MASK>', 'ip-addr');
     g.add(ifm, 'no ip address', 'no-ip-addr');
+    g.add(ifm, 'no ip address <IP> <MASK>', 'no-ip-addr');
     g.add(ifm, 'ip dhcp relay information trusted', 'relay-trust');
     g.add(ifm, 'no ip dhcp relay information trusted', 'relay-trust');
     g.add(ifm, 'ip helper-address <IP>', 'helper');
@@ -404,6 +410,7 @@ function buildGrammar(kind) {
     g.add(ifm, 'no ip nat outside', 'no-nat-if');
     g.add(ifm, 'encapsulation dot1Q <VLAN>', 'encap');
     g.add(ifm, 'encapsulation dot1Q <VLAN> native', 'encap');
+    for (const v of ['', ' dot1Q', ' dot1Q <VLAN>', ' dot1Q <VLAN> native']) g.add(ifm, `no encapsulation${v}`, 'no-encap');
     g.add(ifm, 'ip proxy-arp', 'proxy');
     g.add(ifm, 'no ip proxy-arp', 'no-proxy');
     g.add(ifm, 'ip unreachables', 'unreach');
@@ -415,8 +422,11 @@ function buildGrammar(kind) {
   g.kwHelp(NOT_SIMULATED.help);
   for (const set of [NOT_SIMULATED.both, NOT_SIMULATED[kind]]) {
     for (const t of set.show) unimpl(ex, `show ${t}`);
-    for (const m of ['config', 'if']) for (const t of set[m]) { unimpl(m, t); if (!t.startsWith('no ')) unimpl(m, `no ${t}`); }
+    for (const t of set.exec) unimpl('exec', t);
+    for (const [m, list] of Object.entries({ config: set.config, if: set.if, line: set.line, 'router-ospf': set.ospf })) for (const t of list || []) known(m, t);
   }
+  g.add(ex, 'ping <WORD:name>', 'no-name');
+  g.add(ex, 'traceroute <WORD:name>', 'no-name');
   return g;
 }
 
@@ -487,6 +497,8 @@ export function iosExecute(eng, sess, raw) {
   let line = normaliseIfSpacing(raw.replace(/\t/g, ' '));
   if (!line.trim()) return { lines: [], prompt };
   if (line.trim().startsWith('!')) return { lines: [], prompt };
+  // What this prompt stands in may have been removed on another console: then the line is read as global configuration.
+  if ((sess.ctx.sub && !dev.subifs[sess.ctx.sub]) || (sess.mode === 'router-ospf' && !dev.ospf)) { sess.mode = 'config'; sess.ctx = {}; }
   if (line.endsWith('?')) {
     const word = /^\s*(?:sh|show|do)\b.*\|\s*(\S*)\?$/i.exec(line);
     if (word) return { lines: Object.entries(FILTERS).filter(([k]) => k.startsWith(word[1].toLowerCase())).map(([k, v]) => `  ${k.padEnd(9)} ${v}`), prompt, keep: line.slice(0, -1) };
@@ -509,6 +521,8 @@ export function iosExecute(eng, sess, raw) {
     const say = exam ? [{ t: 'note', text: `trainer: the exam's list writes it like this. On a Cisco ${exam[1]} the command is: ${exam[2]}` }] : [];
     if (m.error === 'incomplete') return { lines: ['% Incomplete command.', '', ...say], prompt };
     if (sess.mode === 'user' && /^\s*(conf|sh\w*\s+(run|start|conf|cable|log)|wr|test\s|cl)/i.test(line)) return { lines: [...caretLines(prompt, line, m.pos), '(Hint: privileged commands need "enable" first.)'].map((x, i) => (i === 2 ? { t: 'note', text: x } : x)), prompt };
+    // Once for each console: what the mark means, and that a refused command can still be a real one.
+    if (!sess.caret && !exam) { sess.caret = true; say.push({ t: 'note', text: 'trainer: the ^ stands under the first character the device could not use. Type ? to see what fits there. This image knows only a part of IOS.' }); }
     return { lines: [...caretLines(prompt, line, m.pos), ...say], prompt };
   }
   const ctx = { eng, dev, sess, args: m.args, line: line.trim(), raw, prompt, cmd: m.cmd };
@@ -552,7 +566,7 @@ function run(handler, ctx) {
       sess.mode = saved;
       return { ...r, changed: r.changed };
     }
-    case 'hostname': dev.hostname = args.name; mut(ctx); return done();
+    case 'hostname': dev.hostname = args.name ?? (dev.kind === 'router' ? 'Router' : 'Switch'); mut(ctx); return done();
 
     // ---------------- show
     case 'sh-run': L.push(...S.runningConfig(eng, dev)); return done();
@@ -597,7 +611,8 @@ function run(handler, ctx) {
       eng.event({ type: 'show', host: dev.id, what: 'mac', filter: f });
       return done();
     }
-    case 'sh-cdp': L.push(...S.showCdp(eng, dev)); return done();
+    case 'sh-cdp': L.push(...S.showCdp(eng, dev, args.if)); return done();
+    case 'sh-cdp-detail': L.push(...S.showCdpDetail(eng, dev, args.if, args.name)); return done();
     case 'sh-power': L.push(...S.showPowerInline(eng, dev)); return done();
     case 'sh-arp-none': L.push(S.ARP_HEAD); note('trainer: a switch without an IP address of its own has no ARP entries. The router knows which MAC address belongs to which IP address: type show arp there'); return done();
     case 'sh-lldp': L.push(...S.showLldp(eng, dev)); return done();
@@ -609,6 +624,12 @@ function run(handler, ctx) {
       L.push(`Clear "show interface" counters on ${args.if ? 'this interface' : 'all interfaces'} [confirm]`);
       for (const p of Object.values(dev.ports)) if (!args.if || p.name === args.if) p.counters = { inPkts: 0, outPkts: 0, bcast: 0, crc: 0, runts: 0, lateCol: 0, collisions: 0, inErr: 0, outErr: 0, cleared: eng.s.t };
       eng.syslog(dev, '%CLEAR-5-COUNTERS', `Clear counter on ${args.if ? 'interface ' + longIf(args.if) : 'all interfaces'} by console`);
+      return done();
+    }
+    case 'clear-acl': for (const [n, acl] of [...Object.entries(dev.acls || {}), ...Object.entries(dev.acls6 || {})]) if (!args.name || n === args.name) for (const e of acl.entries) delete e.matches; return done();
+    case 'no-name': {
+      L.push(`Translating "${args.name}"`, '', '% Unrecognized host or address, or protocol not running.');
+      note(`trainer: no name server is set on this ${dev.kind}, so it knows no names. Give the IP address.`);
       return done();
     }
     case 'sh-cpu': L.push(...S.showCpu(eng, dev)); return done();
@@ -700,6 +721,17 @@ function run(handler, ctx) {
       return done();
     }
     case 'if-ghost': return ghostInterface(ctx, note, done);
+    case 'no-interface': {
+      const name = args.if;
+      if (!name || !dev.ports[parentIf(name)]) { note(`training image: "${ctx.line}" is valid IOS. Vlan and Loopback interfaces are not simulated here, so nothing has changed.`); return done(); }
+      if (name === parentIf(name)) { L.push('% Removal of physical interfaces is not permitted.'); return done(); }
+      if (!dev.subifs[name]) return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.toLowerCase().lastIndexOf(' ') + 1) };
+      delete dev.subifs[name];
+      if (sess.ctx.sub === name) { sess.mode = 'config'; sess.ctx = {}; }
+      L.push('% Not all config may be removed and may reappear after reactivating the logical-interface/sub-interfaces');
+      mut(ctx);
+      return done();
+    }
     case 'if-range': {
       const { names, bad } = portRange(dev, args.range);
       if (bad !== undefined) return { lines: [...caretLines(ctx.prompt, ctx.raw, Math.max(0, ctx.raw.indexOf(bad))), { t: 'note', text: 'trainer: write a range as "interface range g0/10 - 20", or several with commas: "g0/1 - 4 , g0/9".' }] };
@@ -708,19 +740,30 @@ function run(handler, ctx) {
       return done();
     }
     case 'vlan': {
-      if (!dev.vlans[args.vlan]) { dev.vlans[args.vlan] = `VLAN${String(args.vlan).padStart(4, '0')}`; mut(ctx); }
+      const fresh = args.vlist.filter(v => !dev.vlans[v]);
+      for (const v of fresh) dev.vlans[v] = vlanName(v);
+      if (fresh.length) mut(ctx);
       sess.mode = 'vlan';
-      sess.ctx = { vlan: args.vlan };
+      sess.ctx = { vlans: args.vlist };
       return done();
     }
-    case 'vlan-name': dev.vlans[sess.ctx.vlan] = args.name; mut(ctx); return done();
-    case 'no-vlan': {
-      if (args.vlan === 1) { L.push('%Default VLAN 1 may not be deleted.'); return done(); }
-      delete dev.vlans[args.vlan];
+    case 'vlan-name': {
+      const [v, second] = sess.ctx.vlans;
+      if (second && args.name) { note('trainer: a name belongs to one VLAN. Open that VLAN alone, for example: vlan 10'); return done(); }
+      for (const x of sess.ctx.vlans) if (dev.vlans[x]) dev.vlans[x] = args.name ?? vlanName(x);
+      if (args.name && !dev.vlans[v]) dev.vlans[v] = args.name; // deleted on another console: the name brings it back
       mut(ctx);
       return done();
     }
-    case 'stp-mode': dev.stp.mode = /rapid/i.test(ctx.line) ? 'rapid-pvst' : 'pvst'; mut(ctx); return done();
+    case 'no-vlan': {
+      if (args.vlist.includes(1)) { L.push('%Default VLAN 1 may not be deleted.'); return done(); }
+      const gone = args.vlist.filter(v => dev.vlans[v]);
+      for (const v of gone) delete dev.vlans[v];
+      if (sess.mode === 'vlan' && sess.ctx.vlans.every(v => !dev.vlans[v])) { sess.mode = 'config'; sess.ctx = {}; }
+      if (gone.length) mut(ctx);
+      return done();
+    }
+    case 'stp-mode': dev.stp.mode = /rapid/i.test(ctx.line) && !/^no\s/i.test(ctx.line) ? 'rapid-pvst' : 'pvst'; mut(ctx); return done(); // "no": back to PVST+
     case 'stp-on': {
       dev.stp.disabled = subtractRanges(dev.stp.disabled || [], args.vlist);
       mut(ctx);
@@ -770,14 +813,15 @@ function run(handler, ctx) {
     case 'route':
     case 'route-ifnh': {
       if (networkOf(args.net, args.mask) !== args.net) { L.push('%Inconsistent address and mask'); return done(); }
-      const nh = handler === 'route-ifnh' ? args.nh : args.nh;
-      if (args.ad !== undefined && (args.ad < 1 || args.ad > 255)) return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.lastIndexOf(' ') + 1) }; // distance <1-255>
+      const nh = args.nh;
+      if (args.ad !== undefined && (args.ad < 1 || args.ad > 255)) return { lines: caretLines(ctx.prompt, ctx.line, tokenize(ctx.line).find((t, i) => i > 4 && t.v === String(args.ad))?.pos ?? 0) }; // distance <1-255>
       const r = { net: args.net, len: args.mask, nh: typeof nh === 'number' ? nh : null, iface: typeof nh === 'string' ? nh : null, ad: args.ad ?? 1 };
       if (handler === 'route-ifnh') { r.iface = args.if; r.nh = args.nh; }
       if (r.iface && !dev.ports[parentIf(r.iface)]) return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.lastIndexOf(' ') + 1) };
       if (r.nh !== null && l3Owns(dev, r.nh)) { L.push(`%Invalid next hop address (it's this router)`); return done(); }
       const exists = dev.routes.find(x => x.net === r.net && x.len === r.len && (x.nh ?? null) === r.nh && (x.iface ?? null) === r.iface);
-      if (exists) { if ((exists.ad ?? 1) !== r.ad) { exists.ad = r.ad; mut(ctx); } return done(); }
+      if (args.label) r.name = args.label;
+      if (exists) { if ((exists.ad ?? 1) !== r.ad || (r.name && exists.name !== r.name)) { exists.ad = r.ad; if (r.name) exists.name = r.name; mut(ctx); } return done(); }
       dev.routes.push(r);
       mut(ctx);
       return done();
@@ -785,7 +829,10 @@ function run(handler, ctx) {
     case 'no-route': {
       const nh = args.nh;
       const before = dev.routes.length;
-      dev.routes = dev.routes.filter(x => !(x.net === args.net && x.len === args.mask && (typeof nh === 'number' ? x.nh === nh : x.iface === nh)));
+      // the line of the configuration, word for word, or its beginning: distance and name count only when they are given
+      const same = x => (args.via !== undefined ? x.iface === args.if && x.nh === args.via : typeof nh === 'number' ? x.nh === nh && !x.iface : x.iface === nh && x.nh == null)
+        && (args.ad === undefined || (x.ad ?? 1) === args.ad);
+      dev.routes = dev.routes.filter(x => !(x.net === args.net && x.len === args.mask && same(x)));
       if (dev.routes.length === before) L.push('%No matching route to delete');
       else mut(ctx);
       return done();
@@ -814,7 +861,7 @@ function run(handler, ctx) {
     }
     case 'acl-num': {
       const n = args.num;
-      const kind = n >= 1 && n <= 99 ? 'standard' : n >= 100 && n <= 199 ? 'extended' : null;
+      const kind = (n >= 1 && n <= 99) || (n >= 1300 && n <= 1999) ? 'standard' : (n >= 100 && n <= 199) || (n >= 2000 && n <= 2699) ? 'extended' : null;
       if (!kind) return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.indexOf(String(n))) };
       const toks = tokenize(args.rest).map(t => t.v);
       if (toks[0]?.toLowerCase() === 'remark') {
@@ -824,17 +871,23 @@ function run(handler, ctx) {
         return done();
       }
       const r = parseAce(kind, toks);
-      if (r.errTok !== undefined) return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.indexOf(args.rest) + tokenize(args.rest)[Math.min(r.errTok, toks.length - 1)]?.pos || 0) };
+      if (r.errTok >= toks.length) return { lines: ['% Incomplete command.', ''] };
+      if (r.errTok !== undefined) return { lines: [...caretLines(ctx.prompt, ctx.line, ctx.line.indexOf(args.rest) + tokenize(args.rest)[r.errTok].pos), ...S.portHint(toks[r.errTok])] };
       const acl = (dev.acls[String(n)] ||= { kind, entries: [] });
       if (acl.entries.some(e => sameAce(e, r.ace))) return done();
       acl.entries.push({ seq: nextSeq(acl), ...r.ace });
       mut(ctx);
       return done();
     }
-    case 'no-acl-num': delete dev.acls[String(args.num)]; mut(ctx); return done();
+    case 'no-acl-num': {
+      const n = String(args.num);
+      if (dev.acls[n]) { delete dev.acls[n]; mut(ctx); }
+      if (args.rest !== undefined) note(`trainer: "no access-list ${n} ..." deletes the whole list ${n}, not one line of it. To take out one line: ip access-list ${args.num < 100 || (args.num >= 1300 && args.num < 2000) ? 'standard' : 'extended'} ${n}, then "no" and the number of the line.`);
+      return done();
+    }
     case 'ace':
     case 'ace-seq': {
-      const acl = dev.acls[sess.ctx.acl];
+      const acl = openAcl(dev, sess);
       const text = handler === 'ace' ? ctx.line : args.rest;
       const toks = tokenize(text).map(t => t.v);
       if (handler === 'ace-seq' && toks[0]?.toLowerCase() === 'remark') {
@@ -847,7 +900,7 @@ function run(handler, ctx) {
         const base = ctx.line.indexOf(text);
         const tk = tokenize(text)[Math.min(r.errTok, toks.length - 1)];
         if (r.errTok >= toks.length) return { lines: ['% Incomplete command.', ''] };
-        return { lines: caretLines(ctx.prompt, ctx.line, base + (tk ? tk.pos : 0)) };
+        return { lines: [...caretLines(ctx.prompt, ctx.line, base + (tk ? tk.pos : 0)), ...S.portHint(tk?.v)] };
       }
       if (acl.entries.some(e => !e.remark && sameAce(e, r.ace))) return done();
       const seq = handler === 'ace-seq' ? args.seq : nextSeq(acl);
@@ -857,16 +910,16 @@ function run(handler, ctx) {
       mut(ctx);
       return done();
     }
-    case 'remark': { const acl = dev.acls[sess.ctx.acl]; acl.entries.push({ seq: nextSeq(acl), remark: args.text }); mut(ctx); return done(); }
+    case 'remark': { const acl = openAcl(dev, sess); acl.entries.push({ seq: nextSeq(acl), remark: args.text }); mut(ctx); return done(); }
     case 'ace-del': {
-      const acl = dev.acls[sess.ctx.acl];
+      const acl = openAcl(dev, sess);
       const before = acl.entries.length;
       acl.entries = acl.entries.filter(e => e.seq !== args.seq);
       if (before !== acl.entries.length) mut(ctx);
       return done();
     }
     case 'ace-no': {
-      const acl = dev.acls[sess.ctx.acl];
+      const acl = openAcl(dev, sess);
       const toks = tokenize(ctx.line.replace(/^no\s+/i, '')).map(t => t.v);
       const r = parseAce(acl.kind, toks);
       if (!r.ace) return { lines: ['% Invalid access list entry'] };
@@ -900,8 +953,9 @@ function run(handler, ctx) {
       return done();
     }
     case 'sw-mode': for (const p of ifTargets(ctx)) { p.mode = /trunk/i.test(ctx.line) ? 'trunk' : 'access'; } mut(ctx); return done();
+    case 'sw-mode-default': note(`training image: "${ctx.line}" is valid IOS: the port would negotiate its mode again (dynamic auto). This image knows only access and trunk, so nothing has changed.`); return done();
     case 'sw-access': {
-      if (!dev.vlans[args.vlan]) { dev.vlans[args.vlan] = `VLAN${String(args.vlan).padStart(4, '0')}`; L.push('% Access VLAN does not exist. Creating vlan ' + args.vlan); }
+      if (!dev.vlans[args.vlan]) { dev.vlans[args.vlan] = vlanName(args.vlan); L.push('% Access VLAN does not exist. Creating vlan ' + args.vlan); }
       for (const p of ifTargets(ctx)) p.accessVlan = args.vlan;
       mut(ctx);
       return done();
@@ -910,7 +964,13 @@ function run(handler, ctx) {
     case 'sw-allowed': for (const p of ifTargets(ctx)) p.allowed = [...args.vlist]; mut(ctx); return done();
     case 'sw-allowed-add': for (const p of ifTargets(ctx)) p.allowed = p.allowed === 'all' ? 'all' : [...new Set([...p.allowed, ...args.vlist])].sort((a, b) => a - b); mut(ctx); return done();
     case 'sw-allowed-remove': for (const p of ifTargets(ctx)) { const base = p.allowed === 'all' ? range(1, 4094) : p.allowed; p.allowed = base.filter(v => !args.vlist.includes(v)); } mut(ctx); return done();
-    case 'sw-allowed-all': for (const p of ifTargets(ctx)) p.allowed = 'all'; mut(ctx); return done();
+    case 'sw-allowed-except': for (const p of ifTargets(ctx)) p.allowed = range(1, 4094).filter(v => !args.vlist.includes(v)); mut(ctx); return done();
+    case 'sw-allowed-all': {
+      for (const p of ifTargets(ctx)) p.allowed = 'all';
+      mut(ctx);
+      if (args.vlist) note('trainer: this puts the whole list back to its default, all VLANs. To take out single ones: switchport trunk allowed vlan remove <list>');
+      return done();
+    }
     case 'sw-allowed-none': for (const p of ifTargets(ctx)) p.allowed = []; mut(ctx); return done();
     case 'sw-native': for (const p of ifTargets(ctx)) p.native = args.vlan; mut(ctx); return done();
     case 'sw-native-default': for (const p of ifTargets(ctx)) p.native = 1; mut(ctx); return done();
@@ -943,7 +1003,14 @@ function run(handler, ctx) {
       mut(ctx);
       return done();
     }
-    case 'no-ip-addr': for (const p of ifTargets(ctx)) p.ip = null; mut(ctx); return done();
+    case 'no-ip-addr': {
+      for (const p of ifTargets(ctx)) {
+        if (args.ip !== undefined && !(p.ip && p.ip.addr === args.ip && p.ip.len === args.mask)) { note(`trainer: this is not the address of this interface, so nothing was removed. It has ${p.ip ? `${fmtIp(p.ip.addr)} ${fmtMask(p.ip.len)}` : 'none'}.`); return done(); }
+        p.ip = null;
+      }
+      mut(ctx);
+      return done();
+    }
     case 'helper': for (const p of ifTargets(ctx)) { if (!p.helpers.includes(args.ip)) p.helpers.push(args.ip); } mut(ctx); return done();
     case 'no-helper': for (const p of ifTargets(ctx)) p.helpers = args.ip !== undefined ? p.helpers.filter(h => h !== args.ip) : []; mut(ctx); return done();
     case 'acg': {
@@ -968,6 +1035,16 @@ function run(handler, ctx) {
       s.vlan = args.vlan;
       s.native = /native/i.test(ctx.line);
       mut(ctx);
+      return done();
+    }
+    case 'no-encap': {
+      const s = sess.ctx.sub && dev.subifs[sess.ctx.sub];
+      if (!s || s.vlan === null) return done();
+      if (args.vlan !== undefined && args.vlan !== s.vlan) { note(`trainer: this subinterface carries VLAN ${s.vlan}, so nothing was removed.`); return done(); }
+      s.vlan = null;
+      s.native = false;
+      mut(ctx);
+      note('trainer: without a VLAN ID this subinterface carries no traffic, whatever address it has.');
       return done();
     }
     case 'proxy': for (const p of ifTargets(ctx)) p.proxyArp = true; mut(ctx); return done();
@@ -1020,6 +1097,13 @@ function allL3(dev) {
 
 function l3Owns(dev, ip) { return allL3(dev).some(x => x.ip.addr === ip); }
 
+const vlanName = v => `VLAN${String(v).padStart(4, '0')}`;
+
+/** The list this prompt stands in. If it was deleted on another console, its next line brings it back. */
+function openAcl(dev, sess) {
+  return (dev.acls[sess.ctx.acl] ||= { kind: sess.mode === 'acl-std' ? 'standard' : 'extended', entries: [] });
+}
+
 function nextSeq(acl) {
   return acl.entries.length ? Math.max(...acl.entries.map(e => e.seq)) + 10 : 10;
 }
@@ -1058,4 +1142,4 @@ export function iosComplete(eng, sess, line) {
   return g.complete(sess.mode, normaliseIfSpacing(line));
 }
 
-export { promptFor };
+export { promptFor, NOT_SIMULATED };

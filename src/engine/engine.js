@@ -7,11 +7,15 @@ import { natRemember } from './nat.js';
 import { dhcpClient, applyDhcpResult, fleetDhcp, dhcpHostTick, httpRequest, namedLoad, dhcpdStart } from './services.js';
 import { longIf, macCisco } from './model.js';
 import { routeTable6, v6AfterChange, v6Periodic, RA_INTERVAL } from './net6.js';
+import { fmtAddr } from './ipv6.js';
 // ---- ospf (Act II)
 import { ospfTick, ospfReconcile, ospfRib } from './ospf.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** Quiet traffic on a link in service, and how much of a link a loop fills. */
+export const BASE_LOAD = { pps: 40, bps: 40 * 512 * 8 };
+const STORM_LOAD = 0.9;
 export const EPOCH_MS = Date.UTC(2026, 9, 15, 2, 17, 0); // shift starts 02:17 (displayed as local wall time)
 
 export function wallClock(t) {
@@ -340,16 +344,21 @@ export class Engine {
   tickCounters(dt) {
     const s = this.s;
     const storms = this.storms();
+    const fade = 1 - Math.exp(-dt / 300); // "5 minute rate": an average in which older traffic counts less and less
     for (const l of Object.values(s.links)) {
       const ls = this.linkStatus(l.id);
-      if (!ls.up) continue;
-      let stormRate = 0;
-      for (const [, links] of storms) if (links.has(l.id)) stormRate += 48000;
+      const looping = ls.up && [...storms.values()].some(links => links.has(l.id));
+      const stormRate = looping ? STORM_LOAD * (ls.speed === 'wifi' ? 100 : ls.speed) * 1e6 / 672 : 0; // frames of 64 bytes with preamble and gap
+      const rate = ls.up ? BASE_LOAD.pps + stormRate : 0;
+      const bits = ls.up ? BASE_LOAD.bps + stormRate * 512 : 0;
       for (const [side, dup] of [['a', ls.duplexA], ['b', ls.duplexB]]) {
         const end = l[side];
         const p = s.devices[end.dev].ports[end.port];
+        const avg = (p.load ||= { ...(ls.up ? BASE_LOAD : { pps: 0, bps: 0 }) });
+        avg.pps += (rate - avg.pps) * fade;
+        avg.bps += (bits - avg.bps) * fade;
+        if (!ls.up) continue;
         const c = (p.counters ||= { inPkts: 0, outPkts: 0, bcast: 0, crc: 0, runts: 0, lateCol: 0, collisions: 0, inErr: 0, outErr: 0 });
-        const rate = 40 + stormRate;
         c.inPkts += rate * dt;
         c.outPkts += rate * dt;
         c.bcast += (2 + stormRate) * dt;
@@ -471,6 +480,16 @@ export class Engine {
     return p.mode === 'access' ? p.accessVlan : p.native;
   }
 
+  /**
+   * Does a packet get past every filter on its way? An answer is not needed for that: a refused connection has arrived,
+   * and where the last router looks for an address that nobody has, nothing has stopped the packet either. The game asks
+   * here, not a device, so no filter counts the packet. Returns the probe or null.
+   */
+  getsThrough(from, { dst, proto = 'icmp', port }) {
+    const r = this.probe({ from, dst, proto, dport: port, record: false });
+    return r.fwd?.nobody || (r.status === 'ok' && ['syn-ack', 'rst', 'reply', 'udp-reply', 'port-unreachable'].includes(r.kind)) ? r : null;
+  }
+
   // ------------------------------------------------------------ service flows (the "living city")
   /** opts.record false: the game checks a goal; the devices must not notice (see probe()). */
   evaluateFlows({ record = 'app' } = {}) {
@@ -485,9 +504,15 @@ export class Engine {
       let metric = null;
       if (f.kind === 'http') {
         // one long-lived client per flow, so one source port and one row in the PAT table
-        const r = httpRequest(this, from, f.url, { record, sport: 52100 + n });
+        const ask = opts => httpRequest(this, from, f.url, { record, sport: 52100 + n, ...opts });
+        const says = x => (x.status ? `HTTP ${x.status}` : x.error?.msg || x.stage);
+        const r = ask();
         ok = r.ok;
-        detail = r.ok ? `HTTP ${r.status}` : r.status ? `HTTP ${r.status}` : r.error?.msg || r.stage;
+        detail = says(r);
+        // a name with several addresses: a real server shuffles them, so each one must lead to a page that works
+        const others = r.lookup?.order.filter(o => o.family === r.family && o.addr !== r.ip) ?? [];
+        const bad = r.ok ? others.map(o => ask({ addr: o.addr, record: false })).find(x => !x.ok) : null;
+        if (bad) { ok = false; detail = `one of ${others.length + 1} addresses fails: ${fmtAddr(bad.ip)}, ${says(bad)}`; }
         hops = [...(r.connect?.fwd?.hops || []), ...(r.connect?.rep?.hops || [])];
         degraded = r.ok && r.connect && r.connect.pass < 0.9;
       } else if (f.kind === 'fleet') {
@@ -514,13 +539,19 @@ export class Engine {
         detail = up ? `MOS ${mos.toFixed(1)} · loss ${loss.toFixed(1)}% · jitter ${(r.jitter || 0).toFixed(0)} ms` : 'no SIP response';
         hops = [...(r.fwd?.hops || []), ...(r.rep?.hops || [])];
       } else {
-        // `expect: blocked` is the game asking whether a filter holds, not an application: it must not count on the ACL
-        const r = this.probe({ from: from.id, dst: f.dst, proto: f.proto || 'icmp', dport: f.port, sport: 52100 + n, record: f.expect === 'blocked' ? false : record });
-        const reach = r.status === 'ok' && (f.proto === 'tcp' ? r.kind === 'syn-ack' : r.kind === 'reply' || r.kind === 'udp-reply');
-        ok = f.expect === 'blocked' ? !reach : reach;
-        detail = f.expect === 'blocked' ? (reach ? 'EXPOSED: reachable' : 'blocked') : reach ? `${r.rttMs.toFixed(1)} ms` : r.lostReason || r.reason || 'timeout';
-        degraded = reach && r.pass < 0.9;
-        hops = [...(r.fwd?.hops || []), ...(r.rep?.hops || [])];
+        // `expect: blocked`: one open door is enough to fail, so all of them are tried
+        let r = null;
+        if (f.expect === 'blocked') {
+          const open = (f.doors || [f]).find(q => (r = this.getsThrough(from.id, q)));
+          ok = !open;
+          detail = open ? `EXPOSED: ${open.name || 'reachable'}` : 'blocked';
+        } else {
+          r = this.probe({ from: from.id, dst: f.dst, proto: f.proto || 'icmp', dport: f.port, sport: 52100 + n, record });
+          ok = r.status === 'ok' && (f.proto === 'tcp' ? r.kind === 'syn-ack' : r.kind === 'reply' || r.kind === 'udp-reply');
+          detail = ok ? `${r.rttMs.toFixed(1)} ms` : r.lostReason || r.reason || 'timeout';
+          degraded = ok && r.pass < 0.9;
+        }
+        hops = [...(r?.fwd?.hops || []), ...(r?.rep?.hops || [])];
       }
       s.flowState[f.id] = { ok, degraded, detail, metric, t: s.t, links: hops.filter(h => h.kind === 'l2').map(h => ({ link: h.link, from: h.from.dev, to: h.to.dev })) };
     }

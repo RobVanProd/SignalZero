@@ -275,12 +275,12 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
   trunk(swb, 'Gi0/24', 'RISER B to NOC');
   access(swb, 'Gi0/2', v.clinic, 'NURSE-STATION');
   access(swb, 'Gi0/3', v.staff, 'STAFF-LAPTOP');
-  access(swb, 'Gi0/4', v.cams, 'CAMERA PoE BANK');
+  access(swb, 'Gi0/4', v.cams, 'CAMERA BANK');
   access(swb, 'Gi0/5', v.doors, 'DOOR-CTRL');
   access(swb, 'Gi0/6', v.clinic, 'VOIP-PHONE');
   const nurse = win('NURSE-STATION', 'eth0', { role: 'Ward nurse station', zone: 'sectorb' });
   const staff = win('STAFF-LAPTOP', 'eth0', { role: 'Staff laptop', zone: 'sectorb' });
-  const cams = add(device('CAMERAS', 'fleet', 'linux', { count: 50, role: '50 PoE IP cameras', zone: 'sectorb' }));
+  const cams = add(device('CAMERAS', 'fleet', 'linux', { count: 50, role: '50 IP cameras behind one small switch with its own power', zone: 'sectorb' }));
   addPort(cams, 'eth0');
   lin('DOOR-CTRL', net(p, "cams", 70), 27, net(p, "cams", 65), { sshd: sshd() }, { role: 'Door access controller', zone: 'sectorb' });
   const phone = add(device('VOIP-PHONE', 'host', 'linux', { ipcfg: { dhcp: true, static: null }, role: 'Dispatch desk phone', zone: 'sectorb' }));

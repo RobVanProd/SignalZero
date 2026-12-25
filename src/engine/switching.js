@@ -169,7 +169,7 @@ export function computeStpRoles(eng, v, pvid = pvidInconsistencies(eng)) {
       const op = od.ports[other.port];
       const ls = eng.linkStatus(l.id);
       const cost = portCost(ls.speed);
-      const att = { dev: d.id, port: me.port, cost, edgeCfg: p.portfast === 'trunk' || (!!p.portfast && p.mode !== 'trunk'), p2p: ls.duplexA === 'full' && ls.duplexB === 'full' };
+      const att = { dev: d.id, port: me.port, cost, edgeCfg: p.portfast === 'trunk' || (!!p.portfast && p.mode !== 'trunk'), p2p: (me === l.a ? ls.duplexA : ls.duplexB) === 'full' };
       if (isSpeaker(od)) {
         if (!consistentCarriage(d, p, od, op, v)) { segments.push({ atts: [att], edge: true }); continue; }
         // two-speaker segment keyed by link id; add once per side
@@ -263,7 +263,7 @@ export function computeStpRoles(eng, v, pvid = pvidInconsistencies(eng)) {
   for (const b of broken) {
     const l = eng.linkAt(b.dev, b.port);
     const ls = l ? eng.linkStatus(l.id) : null;
-    roles.set(`${b.dev}|${b.port}`, { role: 'designated', edge: false, inc: 'PVID', rootId: rootOf[b.dev], cost: dist[b.dev] ?? 0, p2p: !!ls && ls.duplexA === 'full' && ls.duplexB === 'full', peer: null });
+    roles.set(`${b.dev}|${b.port}`, { role: 'designated', edge: false, inc: 'PVID', rootId: rootOf[b.dev], cost: dist[b.dev] ?? 0, p2p: !!ls && (l.a.dev === b.dev && l.a.port === b.port ? ls.duplexA : ls.duplexB) === 'full', peer: null });
   }
   // Transparent switches forward on every carrying port.
   for (const d of Object.values(st.devices)) {

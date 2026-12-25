@@ -390,7 +390,7 @@ function nslookup(eng, d, args0) {
     if (r.ok) {
       if (!r.aa) L.push('Non-authoritative answer:');
       if (qt === 'AAAA') for (const x of v6) L.push(`${r.qname}\tAAAA IPv6 address = ${fmtIp6(x)}`);
-      else L.push(`${r.qname}\tinternet address = ${fmtIp(r.addr)}`);
+      else for (const x of r.addrs) L.push(`${r.qname}\tinternet address = ${fmtIp(x)}`);
       L.push('');
     } else if (no) L.push(`*** UnKnown can't find ${name}: ${no}`);
     else L.push(`*** UnKnown can't find ${name}: No answer`, '');
@@ -401,7 +401,7 @@ function nslookup(eng, d, args0) {
     const src = r.ok ? r : r6;
     if (!src.aa) L.push('Non-authoritative answer:');
     const cn = (src.answers || []).filter(x => x.type === 'CNAME');
-    const all = [...v6.map(fmtIp6), ...(r.ok ? [fmtIp(r.addr)] : [])];
+    const all = [...v6.map(fmtIp6), ...(r.ok ? r.addrs.map(fmtIp) : [])];
     L.push(`Name:    ${cn.length ? cn[cn.length - 1].target : src.qname}`);
     if (all.length > 1) L.push(`Addresses:  ${all[0]}`, ...all.slice(1).map(x => `          ${x}`));
     else L.push(`Address:  ${all[0]}`);
@@ -529,13 +529,13 @@ function displayDns(eng, d) {
   const entries = Object.entries(d.dnsCache || {}).filter(([, c]) => c.expires > eng.s.t);
   if (!entries.length) { L.push('Could not display the DNS Resolver Cache.'); return L; }
   for (const [key, c] of entries) {
-    if (c.type === 'AAAA') { // ---- ipv6: AAAA entries (record type 28, 16 bytes of data)
-      const name = key.replace(/#AAAA$/, '');
-      for (const x of c.addrs) L.push(`    ${name}`, '    ----------------------------------------', `    Record Name . . . . . : ${name}`, '    Record Type . . . . . : 28', `    Time To Live  . . . . : ${Math.round(c.expires - eng.s.t)}`, '    Data Length . . . . . : 16', '    Section . . . . . . . : Answer', `    AAAA Record . . . . . : ${fmtIp6(x)}`, '', '');
-      continue;
+    const six = c.type === 'AAAA'; // record type 28, 16 bytes of data
+    const name = key.replace(/#AAAA$/, '');
+    L.push(`    ${name}`, '    ----------------------------------------');
+    for (const x of c.addrs || [c.addr]) {
+      L.push(`    Record Name . . . . . : ${name}`, `    Record Type . . . . . : ${six ? 28 : 1}`, `    Time To Live  . . . . : ${Math.round(c.expires - eng.s.t)}`,
+        `    Data Length . . . . . : ${six ? 16 : 4}`, '    Section . . . . . . . : Answer', `    ${six ? 'AAAA Record . . . . .' : 'A (Host) Record . . .'} : ${six ? fmtIp6(x) : fmtIp(x)}`, '', '');
     }
-    const name = key;
-    L.push(`    ${name}`, '    ----------------------------------------', `    Record Name . . . . . : ${name}`, '    Record Type . . . . . : 1', `    Time To Live  . . . . : ${Math.round(c.expires - eng.s.t)}`, '    Data Length . . . . . : 4', '    Section . . . . . . . : Answer', `    A (Host) Record . . . : ${fmtIp(c.addr)}`, '', '');
   }
   return L;
 }

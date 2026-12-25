@@ -10,6 +10,7 @@
 import { norm, sameNumber } from './items.js';
 import { rngOf } from './rng.js';
 import { Engine } from '../engine/engine.js';
+import { saveAllConfigs } from '../cli/ios-show.js';
 
 /** Seconds the network gets before it is checked: a port that was just moved needs half a minute of spanning tree. */
 const SETTLE = 45;
@@ -73,7 +74,9 @@ export class Attempt {
   }
 
   /** The network behind the consoles, built when it is first needed: a whole healthy district takes a quarter of a second. */
-  get eng() { return (this.net ??= this.def.console ? this.restored() || this.def.net(this.d) : null); }
+  get eng() { return (this.net ??= this.def.console ? this.restored() || this.fresh() : null); }
+  /** Whoever set these devices up saved the configuration: `show startup-config` has something to show, and a comparison means something. */
+  fresh() { const eng = this.def.net(this.d); if (eng instanceof Engine) saveAllConfigs(eng); return eng; }
   restored() { try { return this.saved && new Engine(JSON.parse(this.saved)); } catch { return null; } }
 
   brief() { return [this.def.brief(this.d)].flat(); }

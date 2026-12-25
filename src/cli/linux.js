@@ -725,19 +725,37 @@ function linuxCommand(eng, sess, cmd, args, input) {
       const t = fileText(eng, d, path);
       if (t === undefined || d.ipcfg.dhcp) return out(['netplan: this host is configured by DHCP']);
       const r = parseNetplan(t, path, d.nic);
-      if (!r.ok) { eng.event({ type: 'configtest', host: d.id, what: 'netplan', ok: false }); return out([r.error], 1); }
-      d.ipcfg.static = { ...d.ipcfg.static, ...r.cfg };
-      // ---- ipv6: static IPv6 addresses / default route from netplan; accept-ra
-      d.ipcfg.static6 = r.v6.addrs.length || r.v6.gw ? r.v6 : null;
-      if (r.acceptRa !== undefined) d.ipcfg.acceptRa = r.acceptRa;
-      eng.mutated(`${d.hostname}: netplan apply`);
-      eng.event({ type: 'netplan', host: d.id, ok: true });
-      return out(args[0] === 'try' ? ['Do you want to keep these settings?', '', 'Press ENTER before the timeout to accept the new configuration', '', 'Configuration accepted.'] : []);
+      if (!r.ok) { eng.event({ type: 'configtest', host: d.id, what: 'netplan', ok: false }); return out(r.error.split('\n'), 1); }
+      const said = netplanSays(r, d, eng.s.t);
+      if (r.cfg) {
+        d.ipcfg.static = { ...d.ipcfg.static, ...r.cfg };
+        // ---- ipv6: static IPv6 addresses / default route from netplan; accept-ra
+        d.ipcfg.static6 = r.v6.addrs.length || r.v6.gw ? r.v6 : null;
+        if (r.acceptRa !== undefined) d.ipcfg.acceptRa = r.acceptRa;
+        eng.mutated(`${d.hostname}: netplan apply`);
+        eng.event({ type: 'netplan', host: d.id, ok: true });
+      }
+      return out([...said, ...(args[0] === 'try' ? ['Do you want to keep these settings?', '', 'Press ENTER before the timeout to accept the new configuration', '', 'Configuration accepted.'] : [])]);
     }
     default:
       if (LINUX_REAL.has(cmd)) return out([simNote(`"${cmd}" is a real Linux command that SignalZero does not simulate.${{ tcpdump: ' In the apprenticeship bench, the FRAMES panel shows what "tcpdump -n -e" would print for your last command.', wget: ' Use curl.', host: ' Use dig.', resolvectl: ' "cat /etc/resolv.conf" shows the DNS servers, dig asks them.' }[cmd] ?? ''} Type help for the commands this image supports.`)]);
       return out([`${cmd}: command not found`], 127);
   }
+}
+
+/** What `netplan apply` prints about a file that is right, and what this simulator leaves out of it. */
+function netplanSays(r, d, t) {
+  const L = [], w = wallClock(t), at = `${p2(w.hh)}:${p2(w.mm)}:${p2(w.ss)}.000`;
+  for (const k of new Set(r.warnings)) {
+    if (k.startsWith('gateway')) L.push('', `** (generate:4711): WARNING **: ${at}: \`${k}\` has been deprecated, use default routes instead.`, "See the 'Default routes' section of the documentation for more details.");
+    else L.push('', `** (generate:4711): WARNING **: ${at}: Problem encountered while validating default route consistency.Please set up multiple routing tables and use \`routing-policy\` instead.`, `Error: Conflicting default route declarations for IPv${k.at(-1)} (table: main, metric: default), first declared in ${d.nic} but also in ${d.nic}`);
+  }
+  if (!r.cfg) {
+    L.push(simNote(r.dhcp ? `The file is right, and a real server would now ask a DHCP server for its address. Here ${d.hostname} keeps the address it has: SignalZero gives this server only fixed addresses.`
+      : !r.found ? `The file is right, but it has no section for ${d.nic}${r.others.length ? ` (it names ${r.others.join(', ')})` : ''}, so nothing changes on this server.`
+        : `The file is right, but it gives ${d.nic} no IPv4 address. SignalZero leaves the server as it was.`));
+  } else if (r.notes.length) L.push(simNote(`Accepted, but not simulated here: ${[...new Set(r.notes)].join(', ')}.`));
+  return L;
 }
 
 // Real commands on Ubuntu that this image does not model: say so instead of pretending they do not exist.
