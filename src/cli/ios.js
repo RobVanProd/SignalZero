@@ -228,6 +228,7 @@ function buildGrammar(kind) {
     g.add(ex, 'show mac address-table dynamic address <WORD:mac>', 'sh-mac');
     g.add(ex, 'show interfaces <IF> switchport', 'sh-int-sw');
     g.add(ex, 'show interfaces <IF> status', 'sh-int-status');
+    g.add(ex, 'show interfaces <IF> trunk', 'sh-int-trunk');
     g.add(ex, 'show interfaces status err-disabled', 'sh-int-errdis');
     g.add(ex, 'show spanning-tree interface <IF> portfast', 'sh-stp-pf');
     unimpl(ex, 'show spanning-tree interface <IF>', 'show spanning-tree vlan <id>');
@@ -559,7 +560,7 @@ function run(handler, ctx) {
     case 'sh-int': L.push(...S.showInterface(eng, dev, args.if)); return done();
     case 'sh-int-all': for (const p of Object.values(dev.ports)) if (p.kind === 'eth') L.push(...S.showInterface(eng, dev, p.name)); return done();
     case 'sh-int-status': { const t = S.showIntStatus(eng, dev); L.push(...(args.if ? [t[0], ...t.slice(1).filter(l => l.startsWith(`${args.if} `))] : t)); return done(); }
-    case 'sh-int-trunk': L.push(...S.showIntTrunk(eng, dev)); return done();
+    case 'sh-int-trunk': L.push(...S.showIntTrunk(eng, dev, args.if)); return done();
     case 'sh-vlan': L.push(...S.showVlanBrief(eng, dev)); return done();
     case 'sh-stp': L.push(...S.showSpanningTree(eng, dev, args.vlan)); eng.event({ type: 'show', host: dev.id, what: 'stp' }); return done();
     case 'sh-stp-pf': L.push(...S.showPortfast(eng, dev, args.if)); return done();

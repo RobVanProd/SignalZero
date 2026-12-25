@@ -106,7 +106,7 @@ The coach (`COACH.M11`) has 10 steps: `ipconfig`, `nslookup`, `ip -6 route`, `sh
 - **ACL denies:** IPv6 ACL denies are silent drops, as in the IPv4 model; IOS may send ICMPv6 administratively prohibited.
 - **Router without unicast-routing:** a router without `ipv6 unicast-routing` still originates IPv6 (ping, traceroute) using its own routes. Whether IOS uses its static routes there is unverified.
 - **Out of scope:** cameras (the fleet device) are IPv4-only. The guest VLAN has no IPv6; the optional guest-VLAN step of the plan was not built.
-- **ipconfig layout:** labels are 34 characters wide before the colon, as in Microsoft's sample for [Embedded Compact](https://learn.microsoft.com/en-us/previous-versions/windows/embedded/jj919366(v=winembedded.80)). A text sample from a desktop Windows was not at hand, so this is inferred.
+- **ipconfig layout:** labels are 34 characters wide before the colon, and `/all` has one blank line under its heading, as in a [listing from a Windows PC](https://forum.netgate.com/assets/uploads/files/1554372030807-ipconfigall.txt) and in Microsoft's sample for [Embedded Compact](https://learn.microsoft.com/en-us/previous-versions/windows/embedded/jj919366(v=winembedded.80)). The second blank line of plain `ipconfig` is from memory.
 
 ## Output wording sources
 

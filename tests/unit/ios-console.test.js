@@ -118,6 +118,29 @@ test('a port whose VLAN was deleted disappears from show vlan and is inactive', 
   assert.match(text(run('show interfaces status')), /^Gi0\/6 .* inactive +30 /m);
 });
 
+test('show interfaces: the status heading as a Catalyst prints it, and the trunk view of a single port', () => {
+  const { run } = consoleOn('ACCESS-SW', 3);
+  run('enable');
+  const [head, first] = text(run('show interfaces status')).split('\n');
+  assert.equal(head, 'Port      Name               Status       Vlan       Duplex  Speed Type');
+  assert.equal(first.indexOf('10/100'), head.indexOf('Type'), 'the last column stands under its heading');
+  const one = text(run('show interfaces g0/1 trunk'));
+  assert.match(one, /^Gi0\/1 +on +802\.1q +trunking +1$/m);
+  assert.equal(one.match(/^Gi/gm).length, 4, 'its four tables, and no other port');
+  assert.match(text(run('show interfaces g0/6 trunk')), /^Gi0\/6 +off +802\.1q +not-trunking +1\n\nPort +Vlans allowed on trunk\nGi0\/6 +10$/m, 'an access port: its own VLAN');
+});
+
+test('a switch that loses a link reports the line protocol first, then the link; on the way up it is the other way round', () => {
+  const { eng } = consoleOn('ACCESS-SW', 3);
+  const log = eng.s.devices['ACCESS-SW'].logging;
+  const link = Object.values(eng.s.links).find(l => [l.a, l.b].some(e => e.dev === 'ACCESS-SW' && e.port === 'Gi0/6'));
+  const far = [link.a, link.b].find(e => e.dev !== 'ACCESS-SW');
+  const since = log.length, other = eng.s.devices[far.dev].ports[far.port];
+  for (const up of [false, true]) { other.adminUp = up; eng.mutated('test'); }
+  const codes = log.slice(since).filter(l => /GigabitEthernet0\/6/.test(l.text)).map(l => `${l.text.match(/%([A-Z]+)/)[1]} ${l.text.match(/(up|down)$/)[1]}`);
+  assert.deepEqual(codes, ['LINEPROTO down', 'LINK down', 'LINK up', 'LINEPROTO up']);
+});
+
 test('show version names hardware that really has these ports', () => {
   assert.match(text(consoleOn('EDGE-RTR').run('show version')), /C3900e-UNIVERSALK9-M[\s\S]*4 Gigabit Ethernet interfaces[\s\S]*0x2102/);
   assert.match(text(consoleOn('BRANCH-RTR', 11).run('show version')), /C2900-UNIVERSALK9-M[\s\S]*3 Gigabit Ethernet interfaces/);

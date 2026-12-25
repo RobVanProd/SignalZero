@@ -213,7 +213,7 @@ export function showIpIntBrief(eng, d) {
 }
 
 export function showIntStatus(eng, d) {
-  const L = [`${pad('Port', 10)}${pad('Name', 19)}${pad('Status', 13)}${pad('Vlan', 11)}${pad('Duplex', 7)}${pad('Speed', 7)}Type`];
+  const L = [`${pad('Port', 10)}${pad('Name', 19)}${pad('Status', 13)}${pad('Vlan', 11)}${pad('Duplex', 8)}${pad('Speed', 6)}Type`];
   for (const p of Object.values(d.ports)) {
     if (p.kind === 'console') continue;
     const st = ifStatus(eng, d, p);
@@ -293,13 +293,14 @@ function fmtAgo(sec) {
   return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export function showIntTrunk(eng, d) {
-  const trunks = Object.values(d.ports).filter(p => p.mode === 'trunk' && p.kind === 'eth');
-  const up = trunks.filter(p => ifStatus(eng, d, p).up);
+/** All trunks that are up, or one port whatever it is: asked by name, a switch also shows a port that is no trunk. */
+export function showIntTrunk(eng, d, only) {
+  const trunk = p => p.mode === 'trunk';
+  const up = Object.values(d.ports).filter(p => p.kind === 'eth' && (only ? p.name === only : trunk(p) && ifStatus(eng, d, p).up));
   const L = ['', `${pad('Port', 12)}${pad('Mode', 13)}${pad('Encapsulation', 15)}${pad('Status', 14)}Native vlan`];
-  for (const p of up) L.push(`${pad(p.name, 12)}${pad('on', 13)}${pad('802.1q', 15)}${pad('trunking', 14)}${p.native}`);
+  for (const p of up) L.push(`${pad(p.name, 12)}${pad(trunk(p) ? 'on' : 'off', 13)}${pad('802.1q', 15)}${pad(trunk(p) && ifStatus(eng, d, p).up ? 'trunking' : 'not-trunking', 14)}${p.native}`);
   L.push('', `${pad('Port', 12)}Vlans allowed on trunk`);
-  for (const p of up) L.push(`${pad(p.name, 12)}${p.allowed === 'all' ? '1-4094' : fmtRangeList(p.allowed) || 'none'}`);
+  for (const p of up) L.push(`${pad(p.name, 12)}${!trunk(p) ? p.accessVlan : p.allowed === 'all' ? '1-4094' : fmtRangeList(p.allowed) || 'none'}`);
   L.push('', `${pad('Port', 12)}Vlans allowed and active in management domain`);
   for (const p of up) {
     const act = Object.keys(d.vlans).map(Number).filter(v => carries(d, p, v));

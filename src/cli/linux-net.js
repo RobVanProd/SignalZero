@@ -9,7 +9,7 @@ import { hostAddr6 } from '../engine/net6.js';
 import { lookupHost, resolveName, resolveName6, queryDns, reverseName, parseUrl } from '../engine/services.js';
 import { pidOf, wallClock } from '../engine/engine.js';
 import { unixOptions, recentTcp } from './shell.js';
-import { curlRun, curlOutput, curlTimeout, curlNoAnswer, hostHeader } from './curl.js';
+import { curlRun, curlOutput, curlTimeout, curlNoAnswer, hostHeader, httpReason } from './curl.js';
 
 const p2 = n => String(n).padStart(2, '0');
 export const simNote = text => ({ t: 'note', sim: true, text: `simulator: ${text}` });
@@ -468,7 +468,7 @@ export function curlLinux(eng, d, args) {
     if (o.v && u.scheme === 'http') V.push(`> ${o.I ? 'HEAD' : 'GET'} ${u.path} HTTP/1.1`, `> Host: ${hostHeader(o, u)}`, `> User-Agent: ${o.A ?? 'curl/8.5.0'}`, '> Accept: */*', '> ', `* ${part.err[0].replace(/^curl: \(\d+\) /, '')}`, '* Closing connection');
   }
   else {
-    const reason = { 200: 'OK', 404: 'Not Found', 503: 'Service Unavailable', 301: 'Moved Permanently' }[r.status] || '';
+    const reason = httpReason(r.status);
     const w = wallClock(eng.s.t);
     const headers = ['Server: nginx/1.24.0 (Ubuntu)', `Date: ${w.dow.slice(0, 3)}, ${p2(w.day)} ${w.mon} ${w.year} ${p2(w.hh)}:${p2(w.mm)}:${p2(w.ss)} GMT`, `Content-Type: ${r.type}`, `Content-Length: ${r.body.length}`, 'Connection: keep-alive'];
     if (o.v) V.push(`> ${o.I ? 'HEAD' : 'GET'} ${u.path} HTTP/1.1`, `> Host: ${hostHeader(o, u)}`, `> User-Agent: ${o.A ?? 'curl/8.5.0'}`, '> Accept: */*', '> ', `< HTTP/1.1 ${r.status} ${reason}`, ...headers.map(h => `< ${h}`), '< ');

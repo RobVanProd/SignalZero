@@ -6,7 +6,7 @@ import { hostAddr } from '../engine/routing.js';
 import { dhcpClient, applyDhcpResult, dhcpRelease, resolveName, queryDns, reverseName, parseUrl, leaseTimes, resolveName6, lookupHost, asksAaaa } from '../engine/services.js';
 import { wallClock } from '../engine/engine.js';
 import { cut, winWords, winOptions, throughFilter, runChain, recentTcp } from './shell.js';
-import { curlRun, curlOutput, curlTimeout, curlNoAnswer, hostHeader } from './curl.js';
+import { curlRun, curlOutput, curlTimeout, curlNoAnswer, hostHeader, httpReason } from './curl.js';
 // ---- ipv6
 import { fmtIp6, parseIp6, parseIp6Zone, fmtAddr, isLinkLocal6, LOOPBACK6 } from '../engine/ipv6.js';
 import { hostAddr6, hostV6Enabled } from '../engine/net6.js';
@@ -442,7 +442,7 @@ function curl(eng, d, args) {
   else if (r.stage === 'connect') {
     part.code = r.error.code;
     if (r.error.code === 28) part.err = [curlTimeout(o, u) ?? `curl: (28) Failed to connect to ${u.host} port ${u.port} after 21${String(Math.floor(eng.rand() * 900)).padStart(3, '0')} ms: Timed out`];
-    else part.err = [`curl: (7) Failed to connect to ${u.host} port ${u.port} after ${r.error.refused ? Math.max(1, Math.round(r.connect?.rttMs || 1)) : 0} ms: Could not connect to server`];
+    else part.err = [`curl: (7) Failed to connect to ${u.host} port ${u.port} after ${r.error.refused ? 2020 + Math.round(3 * (r.connect?.rttMs || 1)) : 0} ms: Could not connect to server`]; // Windows knocks three times, so a refusal takes two seconds
     if (r.error.refused) N.push({ t: 'note', text: 'trainer: the host answered with a TCP reset: it is reachable, but nothing is listening on that port.' });
     else if (r.error.code === 28) N.push({ t: 'note', text: 'trainer: no answer at all (timeout) usually means a path, routing or filtering problem, not a stopped service.' });
   } else if (r.stage === 'tls') {
@@ -451,7 +451,7 @@ function curl(eng, d, args) {
     Object.assign(part, { err: [curlNoAnswer(r, u, true)], code: r.error.code });
     if (r.error.code !== 56) N.push({ t: 'note', text: 'trainer: the connection was made, so the port is open. What listens there is not a web server.' });
   } else {
-    const reason = { 200: 'OK', 404: 'Not Found', 503: 'Service Unavailable', 301: 'Moved Permanently' }[r.status] || '';
+    const reason = httpReason(r.status);
     if (o.v) V.push(`> ${o.I ? 'HEAD' : 'GET'} ${u.path} HTTP/1.1`, `> Host: ${hostHeader(o, u)}`, `> User-Agent: ${o.A ?? 'curl/8.9.1'}`, '> Accept: */*', '>', `< HTTP/1.1 ${r.status} ${reason}`, '< Server: nginx/1.24.0', `< Content-Type: ${r.type}`, '<');
     if (o.i || o.I) part.head = [`HTTP/1.1 ${r.status} ${reason}`, 'Server: nginx/1.24.0', `Date: ${httpDate(eng)}`, `Content-Type: ${r.type}`, `Content-Length: ${r.body.length}`, 'Connection: keep-alive', ''];
     if (!o.I) part.body = r.body;

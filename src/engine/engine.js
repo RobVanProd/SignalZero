@@ -253,8 +253,10 @@ export class Engine {
         const d = s.devices[end.dev];
         if (!silent && (d.os === 'ios') && d.logging) {
           const adminDown = !d.ports[end.port].adminUp;
-          this.syslog(d, adminDown ? '%LINK-5-CHANGED' : '%LINK-3-UPDOWN', `Interface ${longIf(end.port)}, changed state to ${up ? 'up' : adminDown ? 'administratively down' : 'down'}`);
-          this.syslog(d, '%LINEPROTO-5-UPDOWN', `Line protocol on Interface ${longIf(end.port)}, changed state to ${up ? 'up' : 'down'}`);
+          const link = () => this.syslog(d, adminDown ? '%LINK-5-CHANGED' : '%LINK-3-UPDOWN', `Interface ${longIf(end.port)}, changed state to ${up ? 'up' : adminDown ? 'administratively down' : 'down'}`);
+          const line = () => this.syslog(d, '%LINEPROTO-5-UPDOWN', `Line protocol on Interface ${longIf(end.port)}, changed state to ${up ? 'up' : 'down'}`);
+          // a switch that loses a link reports the line protocol first, a moment later the link
+          for (const say of d.kind === 'switch' && !up && !adminDown ? [line, link] : [link, line]) say();
         }
         if (up) ups.push(end);
       }

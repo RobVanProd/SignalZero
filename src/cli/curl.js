@@ -56,6 +56,9 @@ export function curlNoAnswer(r, u, windows) {
   return `curl: (35) ${talks === 'ssh' ? 'OpenSSL/3.0.13: error:0A00010B:SSL routines::wrong version number' : `OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to ${u.host}:${u.port} `}`;
 }
 
+/** The words behind a status as nginx sends them; its 503 is wordier than the standard's "Service Unavailable". */
+export const httpReason = status => ({ 200: 'OK', 301: 'Moved Permanently', 404: 'Not Found', 503: 'Service Temporarily Unavailable' })[status] || '';
+
 const METER = ['  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current', '                                 Dload  Upload   Total   Spent    Left  Speed'];
 
 /**
