@@ -42,7 +42,7 @@ function voice() {
     box(300, y + 18, 108, 30, 'data', { cls: 'fd d', size: 13 }), text(292, y + 38, 'no tag', { size: 12.5, anchor: 'end' }),
     arrow(476, y - 12, 520, y - 46, { cls: 'a' }), arrow(476, y + 12, 520, y + 46, { cls: 'd' }),
     zone(522, 30, 122, 72, 'voice VLAN 50', 'l'), zone(522, 130, 122, 72, 'data VLAN 10', 'l'),
-    text(583, 78, 'priority, own', { size: 12.5 }), text(583, 94, 'addresses', { size: 12.5 }), text(583, 178, 'like any other', { size: 12.5 }), text(583, 194, 'PC', { size: 12.5 }),
+    text(583, 78, 'priority, its', { size: 12.5 }), text(583, 94, 'own addresses', { size: 12.5 }), text(583, 178, 'like any other', { size: 12.5 }), text(583, 194, 'PC', { size: 12.5 }),
     dev('pc', 48, y, 'PC'), dev('phone', 214, y, 'phone'), dev('switch', 448, y, ['switch', 'Gi0/7']),
     text(130, 216, 'one cable to the wall is enough for both', { size: 12.5, cls: 'q' }));
 }

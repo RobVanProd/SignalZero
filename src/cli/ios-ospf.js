@@ -231,7 +231,7 @@ export function ospfHandle(handler, ctx) {
       const r = sshConnect(eng, dev, { user: args.user, host: args.host, client: 'ios' });
       return { lines: r.lines, changed: false, ...(r.ok ? { sshOpen: r.open } : {}) };
     }
-    case 'ssh-nouser': note('training image: give the user name with -l, for example "ssh -l admin 172.16.42.2".'); return done();
+    case 'ssh-nouser': note('training image: give the username with -l, for example "ssh -l admin 172.16.42.2".'); return done();
 
     // ---- global config
     case 'ospf-router': {

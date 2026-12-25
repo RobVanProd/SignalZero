@@ -7,7 +7,7 @@ export const KIT = {
     'A branch office has an IP network of its own and gets a leased line to headquarters. A device has to forward packets between the two.', 'The internet provider\'s circuit has to be connected to the internal network.', 'Packets for addresses all over the world have to leave on the right link.'], ['l3', 'fw', 'vpn'],
     { sw: 'It connects hosts within one network and does not read IP addresses.', ap: 'It connects wireless devices to the wired network, within one network.' }],
   sw: ['Layer 2 switch', 'switch', 'connects the hosts of one network by their MAC addresses', [
-    'Twelve wired PCs in one room should all be in the same network.', 'All wall jacks in a room are in use, and three more wired PCs have to join the same network.', 'Frames should leave only through the port of their destination, according to its MAC address.'], ['l3', 'ap', 'router'],
+    'Twelve wired PCs in one room should all be on the same network.', 'All wall jacks in a room are in use, and three more wired PCs have to join the same network.', 'Frames should leave only through the port of their destination, according to its MAC address.'], ['l3', 'ap', 'router'],
     { fw: 'It decides what may pass between networks. Here nothing has to be decided.', wlc: 'It manages access points. It does not connect wired hosts.' }],
   l3: ['Layer 3 switch', 'switch', 'connects hosts and also routes between the networks of a building', [
     'One device should connect 48 wall jacks and also route between three VLANs, at the full speed of the cable.', 'Nearly all traffic runs between the VLANs of one building, and the small router at the edge has become a bottleneck.', 'Offices, cameras and servers are VLANs on the same switch. It should route between them itself.'], ['router', 'fw'],
@@ -70,7 +70,7 @@ function ttlDrill(rng) {
   }
   const start = rng.pick([64, 128]), n = rng.int(2, 9), sw = rng.int(1, 3), who = start === 64 ? 'a Linux server' : 'a Windows PC';
   if (rng.chance(0.5)) {
-    const opts = rng.near(start - n, [[start - n - sw, `That also counts the ${sw === 1 ? 'switch' : 'switches'}. A switch does not touch the TTL.`], [start, 'That would be the value in the same network, without a router.'], [start - n + 1, 'One router too few. The first one counts as well.'], [start - n - 1, 'One too many. Only the routers on the path subtract 1, not the destination host.'], [n, 'That is the number of routers.'], [start + n, 'Routers subtract, they do not add.']]);
+    const opts = rng.near(start - n, [[start - n - sw, `That also counts the ${sw === 1 ? 'switch' : 'switches'}. A switch does not touch the TTL.`], [start, 'That would be the value on the same network, without a router.'], [start - n + 1, 'One router too few. The first one counts as well.'], [start - n - 1, 'One too many. Only the routers on the path subtract 1, not the destination host.'], [n, 'That is the number of routers.'], [start + n, 'Routers subtract, they do not add.']]);
     return { q: `A packet from ${who} starts with a TTL of ${start}. It passes through ${n} routers and ${sw} layer 2 ${sw === 1 ? 'switch' : 'switches'}. What is its TTL when it arrives?`, a: String(start - n), x: opts, why: `Each router subtracts 1: ${start} − ${n} = ${start - n}. Switches forward frames and do not touch the packet.` };
   }
   return { q: `A reply from ${who} arrives with a TTL of ${start - n}. It was sent with ${start}. How many routers did it pass through?`, a: String(n), x: rng.near(n, [[start - n, 'That is what is left over.'], [n + 1, 'One too many. Each router subtracts exactly 1.'], [n - 1, 'One too few. The first router also subtracts 1.'], ...(n % 2 ? [] : [[n / 2, 'Nothing has to be halved. The number counts one way only, that of the reply.']]), [start, 'That was the value at the start.']]), why: `${start} − ${start - n} = ${n}. Each router subtracts 1.` };
@@ -98,7 +98,7 @@ export default {
   manual: [
     {
       id: 'forward', title: 'Who forwards what', on: ['switch', 'router'], body: [
-        'STAFF-LAPTOP prints to a printer next door, opens a record on a server in another network and reads the news on the internet. Three kinds of devices could forward this traffic. They differ in the address they read.',
+        'STAFF-LAPTOP prints to a printer next door, opens a record from a server on another network and reads the news on the internet. Three kinds of devices could forward this traffic. They differ in the address they read.',
         { ul: ['A **switch** connects the hosts of one network. It reads the MAC address and sends the frame out of the one port where that host is. Its exact name is **layer 2 switch**.', 'A **router** connects networks. It reads the IP address, looks up the route and builds a new frame, as you saw in [[1.1]].', 'A **layer 3 switch** (or **multilayer switch**) can also route between its own networks, with special chips at the full speed of the cable. Where offices, servers and cameras are separate networks (**VLANs**), their traffic then does not have to go to the router and back. It seldom replaces the router on the link to the provider, the WAN **circuit**, because many models cannot translate addresses (NAT, [[2.1]]).'] },
         'How does a switch know the right port? It learns. It reads the **source** MAC address of every frame and writes it into its **MAC address table** (or CAM table), together with the port the frame came in on. If the destination is not in the table, it sends the frame out of all other ports in the same VLAN. This is called **flooding**. The intended host replies, and now its port is known too.',
         { ask: 'Guests and staff are two VLANs on the same layer 2 switch. How does a frame get from one to the other?', a: 'It does not. For the switch these are two separate networks. The traffic has to go to a router or a layer 3 switch, and there a rule can decide whether it is allowed. That is often the reason for separating them.' },
@@ -109,7 +109,7 @@ export default {
         ] } },
         { table: { title: 'More names you will meet', cols: ['Name', 'What it is'], rows: [
           ['Bridge', 'connects two parts of one network by MAC addresses: a switch with only two ports. A switch is also called a **multiport bridge**'], ['Repeater', 'a hub with only two ports. It sends a weak signal on at full strength, so that it gets farther'],
-          ['Unmanaged switch', 'has no settings. You plug it in and it works, with all ports in one network'], ['Managed switch', 'can be configured: VLANs, priorities, which device may use a port. You can also monitor it from your desk'],
+          ['Unmanaged switch', 'has no settings. You plug it in and it works, with all ports on one network'], ['Managed switch', 'can be configured: VLANs, priorities, which device may use a port. You can also monitor it from your desk'],
         ], cover: 1 } },
       ],
     },
@@ -121,7 +121,7 @@ export default {
           ['**Stateful firewall**', 'also tracks the open connections', 'return traffic is allowed without a rule of its own'],
           ['**Next-generation firewall** (NGFW)', 'also recognizes applications, users and many attacks', 'it inspects packets up to the application layer: **deep packet inspection** (DPI). An IPS, see below, is usually built in'],
           ['**UTM** (unified threat management)', 'firewall, IPS, virus scanner, web filter and VPN in one device', 'only one device to manage, which suits small offices'],
-          ['**Host-based firewall**', 'software on a single PC or server', 'it also protects this host from its neighbors in the same network'],
+          ['**Host-based firewall**', 'software on a single PC or server', 'it also protects this host from its neighbors on the same network'],
         ], note: 'More in [[4.3]].' } },
         'Rules for addresses and ports do not see everything. Web traffic is allowed, and one in a thousand web requests carries an attack. To find it, a device has to inspect the content. **Signature-based detection** looks for the patterns of known attacks, their **signatures**. **Anomaly-based detection**, also called behavior-based, has learned what is normal and reports what differs. It can also find new attacks, but it raises more false alarms (false positives). The device can be in two places.',
         { fig: 'appliance-ids-ips', cap: 'The IDS sees only a copy. The attack itself has already arrived.' },

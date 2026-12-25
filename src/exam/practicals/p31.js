@@ -83,7 +83,7 @@ const fits = (order, jobs, length) => { let t = 0; return order.every(i => { t +
 const DAY = 86400000;
 const iso = d => new Date(d * DAY).toISOString().slice(0, 10);
 const ACTS = { replace: 'Plan its replacement', firmware: 'Install the newer firmware', contract: 'Renew its contract', remove: 'Finish decommissioning it', none: 'Nothing for now' };
-const ROLES = [['FW', 'F-90', 'Firewall'], ['RTR', 'R-400', 'Router'], ['CORE', 'S-48X', 'Core switch'], ['SW-2', 'S-24P', 'Switch, floor 2'], ['NVR', 'V-16', 'Video recorder'], ['FILES', 'N-8', 'File server'], ['DOORS', 'D-4', 'Door control'], ['WLC', 'W-50', 'Wireless controller']];
+const ROLES = [['FW', 'F-90', 'Firewall'], ['RTR', 'R-400', 'Router'], ['CORE', 'S-48X', 'Core switch'], ['SW-2', 'S-24P', 'Switch, floor 2'], ['NVR', 'V-16', 'Video recorder'], ['FILES', 'N-8', 'File server'], ['DOORS', 'D-4', 'Door controller'], ['WLC', 'W-50', 'Wireless controller']];
 const PLACES = [['HARBOR', 'harbor office', '10.61.1'], ['DEPOT', 'tram depot', '10.60.1'], ['LIBRARY', 'library', '10.64.1'], ['WATER', 'waterworks', '10.66.1']];
 const mirror = n => Number(String(n).split('').reverse().join(''));
 const swap = (s, i) => s.slice(0, i) + s[i + 1] + s[i] + s.slice(i + 2);
@@ -134,7 +134,7 @@ export default [
       { grid: { cols: ['Ticket', 'Type'], rows: d.tickets.map((t, i) => [TICKETS[t][0], { key: `t${i}`, pick: KINDS }]) } },
       { key: 'order', label: 'The four changes of the night, first one on top', order: d.shown.map(i => d.jobs[i].name) },
       'If a test fails, you troubleshoot only as long as the rollback still fits into the window.',
-      ...d.ask.map((i, n) => ({ key: `back${n}`, label: `"${d.jobs[i].name}" fails. At what time must the rollback begin at the latest?`, type: 'text', hint: 'a time, such as 01:20' })),
+      ...d.ask.map((i, n) => ({ key: `back${n}`, label: `"${d.jobs[i].name}" fails. What is the latest time the rollback can begin?`, type: 'text', hint: 'a time, such as 01:20' })),
     ],
     key: d => ({
       poor: d.poor.map(i => ENTRIES[i]),
@@ -190,8 +190,8 @@ export default [
       return { place, today, dev, where, bad, wrong, ghost, contracts: rng.shuffle(dev.map((_, i) => i)), makers: rng.shuffle(dev.map((_, i) => i)) };
     },
     brief: d => [
-      `Nobody has compared the lists of the ${d.place} for a long time. Today is **${iso(d.today)}**. Decide for each device what has to be done. The policy: plan a replacement if vendor support has ended or ends **within 12 months**. Renew a contract that has ended or ends **within 60 days**. Install the firmware that the vendor recommends. What was removed on paper has to be gone from the network too. Each device needs one thing at most.`,
-      'Exactly **one number in the lists is wrong**: a version, a serial number or an address. Where a list and a device disagree, believe the device. And one device answered that is in no list at all.',
+      `Nobody at the ${d.place} has compared the lists for a long time. Today is **${iso(d.today)}**. Decide for each device what has to be done. The policy: plan a replacement if vendor support has ended or ends **within 12 months**. Renew a contract that has ended or ends **within 60 days**. Install the firmware that the vendor recommends. What was removed on paper has to be gone from the network too. Each device needs one thing at most.`,
+      'Exactly **one number in the lists is wrong**: a version, a serial number or an address. Where a list and a device disagree, believe the device. And one device that answered is not on any list.',
     ],
     shows: d => {
       const inv = (x, i) => (d.where === 'Inventory' && i === d.bad ? d.wrong : x.version);
@@ -205,7 +205,7 @@ export default [
         { title: 'What the vendors say', body: [{ table: { cols: ['Model', 'Sold until', 'Support until', 'Firmware to run'], mono: [0, 3], rows: d.makers.map(i => [d.dev[i].model, iso(d.dev[i].sold), iso(d.dev[i].support), d.dev[i].good]) } }] },
         { title: 'Support contracts', body: [{ table: { cols: ['Serial', 'Covers', 'Until'], mono: [0], rows: d.contracts.map(i => [ser(i), d.dev[i].does, iso(d.dev[i].contract)]) } }] },
         { title: 'IPAM', body: [{ table: { cols: ['Address', 'Name', 'Status'], mono: [0], rows: ipam } }] },
-        { title: 'Scan of last night: which devices answered, and what they report', body: [{ table: { cols: ['Address', 'Name', 'Serial', 'Firmware'], mono: [0], rows: scan } }] },
+        { title: 'Last night\'s scan: which devices answered, and what they report', body: [{ table: { cols: ['Address', 'Name', 'Serial', 'Firmware'], mono: [0], rows: scan } }] },
       ];
     },
     form: d => [
@@ -213,7 +213,7 @@ export default [
       { key: 'badname', label: 'For which device is an entry wrong?', pick: d.dev.map(x => x.name) },
       { key: 'badlist', label: 'Which list contains the wrong entry?', pick: ['Inventory', 'Contracts', 'IPAM'] },
       { key: 'right', label: 'What should this entry say?', type: 'text', hint: 'version, serial or address' },
-      { key: 'ghost', label: 'Which address belongs to the device that is in no list?', type: 'text', hint: 'an IPv4 address' },
+      { key: 'ghost', label: 'Which address belongs to the device that is not on any list?', type: 'text', hint: 'an IPv4 address' },
     ],
     key: d => ({
       ...Object.fromEntries(d.dev.map((x, i) => [`act${i}`, ACTS[x.kind]])),

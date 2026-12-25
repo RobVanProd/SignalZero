@@ -225,7 +225,7 @@ export default [
         root: same ? `Several switches share the lowest priority, ${R.prio}. Among them the lowest MAC address decides: ${R.mac}.` : `${R.prio} is the lowest priority. The MAC addresses are not even compared.`,
         ...Object.fromEntries(ends(d).map(([c, me, other]) => [`${c.i}${me}`, endWhy(d, t, c, me, other)])),
         then: d.what === 'cut' ? (after ? `Without this link the best path from ${d.x} goes through ${after.via} and costs ${after.cost}. A port that was blocked or designated until now becomes the root port.` : 'This was its only path.') : d.what === 'fail' ? `The election starts again among the others. ${next.name} has the lowest bridge ID that is left: priority ${next.prio}, then the MAC address.`
-          : `The root has priority ${R.prio}. Every lower number wins. With ${R.prio} itself the MAC addresses decide, and the one of ${d.x} is ${X.mac < R.mac ? 'lower, so it wins as well' : 'higher, so it loses'}.`,
+          : `The root has priority ${R.prio}. Every lower number wins. With ${R.prio} itself the MAC addresses decide, and ${d.x} has the ${X.mac < R.mac ? 'lower one, so it wins as well' : 'higher one, so it loses'}.`,
       };
     },
   },

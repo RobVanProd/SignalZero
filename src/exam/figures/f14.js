@@ -5,7 +5,7 @@ const Y = [58, 126, 194];
 /** Four small networks that show who hears a message. */
 function traffic() {
   const cells = [
-    ['Unicast', 'one to one', [1], []], ['Broadcast', 'one to everyone in the network', [0, 1, 2], []],
+    ['Unicast', 'one to one', [1], []], ['Broadcast', 'one to everyone on the network', [0, 1, 2], []],
     ['Multicast', 'one to everyone who joined the group', [0, 2], [0, 2]], ['Anycast', 'one to the nearest of several', [0], []],
   ];
   return svg(640, 500, 'Four panels. Unicast: one sender, one of three hosts receives. Broadcast: all three receive. Multicast: the two hosts that joined the group receive. Anycast: three servers share one address and only the nearest answers.',

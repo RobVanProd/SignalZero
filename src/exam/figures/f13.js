@@ -51,7 +51,7 @@ function elastic() {
   const curve = load.map((v, i) => `${i ? 'L' : 'M'}${Math.round(sx(i))} ${Math.round(h(v) * 10) / 10}`).join('');
   const steps = load.map((v, i) => Math.ceil(Math.max(v, load[Math.min(n - 1, i + 1)], load[Math.max(0, i - 1)]) + 0.2));
   const stair = steps.reduce((d, v, i) => `${d}${i ? `V${h(v)}` : `M${X0} ${h(v)}`}H${Math.round(Math.min(X1, sx(i + 0.5)))}`, '');
-  return svg(660, 236, 'The load of a ticket shop over one day: low at night, a peak at noon. Without elasticity ten servers run all day. With elasticity the number of servers follows the load in steps, up in the morning and down in the evening.',
+  return svg(660, 236, 'The load on a ticket shop over one day: low at night, a peak at noon. Without elasticity ten servers run all day. With elasticity the number of servers follows the load in steps, up in the morning and down in the evening.',
     line(X0, BASE, X1, BASE, 'k'), line(X0, 24, X0, BASE, 'k'), text(6, 16, 'servers', { ...LEFT, ...Q }), text(36, h(10) + 4, '10', { anchor: 'end', size: 12.5 }), text(36, h(2) + 4, '2', { anchor: 'end', size: 12.5 }),
     line(X0, h(10), X1, h(10), 'r', true), path(stair, 'g'), path(curve, 'd'),
     text(60, h(10) - 8, 'fixed: ten servers day and night', { ...LEFT, size: 12.5, b: true }), text(457, h(7.9), 'elastic: as many as needed', { ...LEFT, size: 12.5, b: true }), text(356, h(6.2), 'load', { size: 12.5, b: true }),

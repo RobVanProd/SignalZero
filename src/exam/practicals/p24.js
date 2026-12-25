@@ -2,7 +2,7 @@
 import { RACK, unitY } from '../figures/f24.js';
 
 // ------------------------------------------------------------------ rack-plan: one rack, from the weights to the air
-const PLACES = ['The harbor office', 'The tram depot', 'The city library', 'The town hall', 'The waterworks', 'The hospital laboratory'];
+const PLACES = ['The harbor office', 'The tram depot', 'The city library', 'City hall', 'The waterworks', 'The hospital laboratory'];
 const GEAR = ['UPS', 'Storage array', 'New server', 'Switch'], BLANK = 'Blanking panel';
 // heaviest first: the order from the bottom of the rack to the top. A UPS with lithium batteries can be lighter than a storage full of disks.
 const ORDERS = [['UPS', 'Storage array', 'New server'], ['UPS', 'New server', 'Storage array'], ['Storage array', 'UPS', 'New server'], ['Storage array', 'New server', 'UPS']];

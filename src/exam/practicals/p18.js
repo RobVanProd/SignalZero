@@ -179,7 +179,7 @@ const v6Sites = {
     { key: 'both', label: 'Where does every device still need an IPv4 address of its own?', many: d.places.map(p => p.name) },
     { key: 'short', label: 'The address of ROUTER in its shortest form', hint: 'address', wide: true },
     { key: 'full', label: 'The address of RECORDER with all 32 digits', hint: 'eight groups of four', wide: true },
-    { key: 'near', label: 'Which devices are in the same network as GATEWAY?', many: d.devices.map(x => x.name) },
+    { key: 'near', label: 'Which devices are on the same network as GATEWAY?', many: d.devices.map(x => x.name) },
     { key: 'made', label: 'One of the four names has only an IPv4 address, and DNS64 made an IPv6 address for it. Which name?', pick: d.hosts.map(h => h.name) },
   ],
   key: d => ({

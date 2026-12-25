@@ -30,7 +30,7 @@ const layer2 = () => svg(W, 312, 'Layer 2 diagram of the same network: ACCESS-SW
   text(151, 92, 'trunk: VLAN 10, 20', { size: 12 }), text(404, 86, 'riser A, trunk: VLAN 10, 20', { size: 12 }), path('M519 100l12 12M531 100l-12 12', 'r'), text(404, 124, 'riser B, blocked at Gi0/24', { size: 12 }),
   people(), tag(185, 172, 10), tag(262, 172, 10), tag(532, 178, 10), tag(604, 178, 20));
 
-const layer3 = () => svg(W, 322, 'Layer 3 diagram of the same network: EDGE-RTR connects three networks. 198.51.100.0/30 leads to the provider, 10.42.10.0/24 contains CORE-SRV, DISPATCH-01 and NURSE-STATION, 10.42.20.0/24 contains STAFF-LAPTOP. No switch is drawn, because switches do not route.',
+const layer3 = () => svg(W, 322, 'Layer 3 diagram of the same network: EDGE-RTR connects three networks. 198.51.100.0/30 leads to the provider, 10.42.10.0/24 contains CORE-SRV, DISPATCH-01 and NURSE-STATION, 10.42.20.0/24 contains STAFF-LAPTOP. No switch is drawn, because these switches do not route.',
   line(72, 164, 222, 164), line(252, 153, 300, 118), line(252, 175, 300, 212),
   ...[362, 474, 592].map(x => line(x, 74, x, 104, 'd')), line(474, 226, 474, 250, 'g'),
   dev('cloud', 44, 164, 'provider'), dev('router', 240, 164, 'EDGE-RTR'),
@@ -63,7 +63,7 @@ const heatmap = () => {
   const x = 8, y = 26, w = 544, h = 268;
   const ap = [[150, 124], [330, 196]];
   const ring = (r, cls) => ap.map(([ax, ay]) => circle(ax, ay, r, cls));
-  return svg(560, 356, 'Heat map of a library floor. Around the two access points the signal is minus 55 dBm or better, farther out minus 67 or better. The archive in the upper right corner, behind a thick wall, gets only minus 78 dBm.',
+  return svg(560, 356, 'Heat map of a library floor. Around the two access points the signal is minus 55 dBm or better, farther out minus 67 or better. The archive in the upper right corner, behind a thick wall, gets only minus 78 dBm. The room marked Children, below it, gets minus 72 dBm.',
     text(x, 16, 'Library, first floor. Survey of the 5 GHz band', { anchor: 'start', b: true, size: 13.5 }),
     '<clipPath id="hm31"><rect x="8" y="26" width="544" height="268"/></clipPath>', rect(x, y, w, h, 'fr l'),
     '<g clip-path="url(#hm31)">', ring(150, 'fa l'), ring(76, 'fg l'), '</g>', rect(452, y, 100, 124, 'fr'),

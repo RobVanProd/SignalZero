@@ -14,11 +14,11 @@ const LIMITS = [['one hour', 'two hours'], ['6 hours', '12 hours'], ['two days',
 const PLACES = [
   { n: 'swimming pool', tag: 'POOL', lease: 0, say: 'Guests stay for an hour or two, and new ones come all day.', hand: 'The turnstile', keep: ['PRINTER', 'ticket printer'], others: ['CASH-1', 'DISPLAY'] },
   { n: 'ferry terminal', tag: 'FERRY', lease: 0, say: 'Passengers wait for their boat and then leave.', hand: 'The gate', keep: ['DISPLAY', 'departure board'], others: ['CASH-1', 'PRINTER'] },
-  { n: 'library', tag: 'LIB', lease: 1, say: 'Readers bring laptops and stay for a few hours.', hand: 'The self-checkout machine', keep: ['PRINTER', 'printer'], others: ['DESK-1', 'DISPLAY'] },
-  { n: 'building inspection', tag: 'INSP', lease: 2, say: 'Tablets come and go, and many are away for days.', hand: 'The plotter', keep: ['SCANNER', 'plan scanner'], others: ['DESK-1', 'PRINTER'] },
+  { n: 'library', tag: 'LIB', lease: 1, say: 'Visitors bring laptops and stay for a few hours.', hand: 'The self-checkout machine', keep: ['PRINTER', 'printer'], others: ['DESK-1', 'DISPLAY'] },
+  { n: 'building inspection office', tag: 'INSP', lease: 2, say: 'Tablets come and go, and many are away for days.', hand: 'The plotter', keep: ['SCANNER', 'plan scanner'], others: ['DESK-1', 'PRINTER'] },
   { n: 'tax office', tag: 'TAX', lease: 3, say: 'The PCs stay on the same desks for months.', hand: 'The door controller', keep: ['PRINTER', 'printer'], others: ['DESK-1', 'DESK-2'] },
-  { n: 'town hall', tag: 'HALL', lease: 4, phones: true, say: 'These are desk phones. They stay where they are for years.', hand: 'The intercom at the door', keep: ['ALARM', 'phone of the alarm desk'], others: ['LOBBY', 'MAYOR'] },
-  { n: 'bus depot', tag: 'DEPOT', lease: 3, phones: true, say: 'These are desk phones. Now and then one is moved or replaced.', hand: 'The loudspeaker', keep: ['CONTROL', 'phone of the control room'], others: ['GATE', 'WORKSHOP'] },
+  { n: 'city hall', tag: 'HALL', lease: 4, phones: true, say: 'These are desk phones. They stay where they are for years.', hand: 'The intercom at the door', keep: ['ALARM', 'alarm desk phone'], others: ['LOBBY', 'MAYOR'] },
+  { n: 'bus depot', tag: 'DEPOT', lease: 3, phones: true, say: 'These are desk phones. Now and then one is moved or replaced.', hand: 'The loudspeaker', keep: ['CONTROL', 'control room phone'], others: ['GATE', 'WORKSHOP'] },
 ];
 const LOW = { 26: [10, 12, 15, 20], 25: [10, 20, 25, 30], 24: [20, 30, 40, 50], 23: [30, 50, 60, 100] };
 const MANY = { 26: [30, 35, 40, 45], 25: [60, 75, 80, 100], 24: [100, 120, 150, 200], 23: [280, 300, 350, 400] };
@@ -53,9 +53,9 @@ const scope = {
       `${d.p.say} When a device has left, its address must be free again within **${d.limit}**. Choose the longest lease that meets this limit, because every renewal is work for the server.`,
       ...(d.p.phones ? ['The phones load their settings from the server for IP phones.'] : []),
     ] }] },
-    { title: 'Servers of the city, network 10.42.10.0/24', body: [{ table: { cols: ['Server', 'Address', 'Role'], rows: d.servers.map(([n, h, job]) => [n, `10.42.10.${h}`, job]) } }] },
+    { title: 'City servers, network 10.42.10.0/24', body: [{ table: { cols: ['Server', 'Address', 'Role'], rows: d.servers.map(([n, h, job]) => [n, `10.42.10.${h}`, job]) } }] },
     { title: 'Interfaces of the two routers', body: [{ table: { cols: ['Router', 'Interface', 'Address'], rows: d.ifs } }] },
-    { title: 'These devices are in the old network until tonight', body: [{ table: { cols: ['Device', 'MAC address', 'Address today'], mono: [1, 2], rows: d.old.map(o => [o.n, o.mac, o.ip]) } }] },
+    { title: 'These devices are on the old network until tonight', body: [{ table: { cols: ['Device', 'MAC address', 'Address today'], mono: [1, 2], rows: d.old.map(o => [o.n, o.mac, o.ip]) } }] },
   ],
   form: d => [
     { grid: { cols: ['', 'First address', 'Last address'], rows: [['Range', { key: 'first', type: 'text' }, { key: 'last', type: 'text' }]] } },
@@ -85,22 +85,22 @@ const scope = {
       first: d.rule === 'low' ? `The ${d.n} lowest usable addresses are ${fmtIp(d.net + 1)} to ${fmtIp(d.net + d.n)}. The range starts right above.` : d.rule === 'high' ? `The range ends at ${L}. With both ends counted, ${d.n} addresses start ${d.n - 1} below that.` : d.top ? `${fmtIp(d.net)} is the network itself, so the first usable address is one above. Nobody has it yet.` : `The first usable address is ${fmtIp(d.gw)}, and it belongs to the gateway. The next one is the lowest that the server can hand out.`,
       last: d.rule === 'from' ? `The range starts at ${F}. With both ends counted, ${d.n} addresses end ${d.n - 1} above that.` : lent,
       hand: `${d.p.hand} keeps ${fmtIp(d.hand)} whatever the server does. If the server leases it to another device, there is an IP address conflict, and both devices are in trouble.`,
-      mac: `It is in the line of ${d.keepName}. The server recognizes a device by its MAC address, not by its name.`,
+      mac: `It is in the row for ${d.keepName}. The server recognizes a device by its MAC address, not by its name.`,
       keep: `The request says: the ${d.keepLast ? 'last' : 'first'} address of the range. The address in the list belongs to the old network and does not work in the new one.`,
       'gw-no': 'Option 3 carries the router, which is the default gateway.', gw: `The ${d.top ? 'last' : 'first'} usable address of the network. The interface list shows it too.`,
       'dns-no': 'Option 6 carries the DNS servers.', dns: `In the list of servers, ${d.servers.find(s => /DNS/.test(s[2]))[0]} is the one for DNS.`,
       ...(d.p.phones ? { 'tftp-no': 'Option 150 lists the addresses of TFTP servers with settings for phones. Option 66 names one such server. Both are right here.', tftp: 'PHONE-SRV has the settings for IP phones.' } : { count: `From ${F} to ${L} there are ${size} addresses. The excluded one is never handed out, and the reserved one is kept for one device: ${size} minus 2.` }),
       lease: `If a device leaves right after a renewal, its address stays leased for the whole lease time. ${LEASES[d.p.lease]} is within the limit of ${d.limit}.${LEASES[d.p.lease + 1] ? ` ${LEASES[d.p.lease + 1]} is not.` : ''} Anything shorter only causes more renewals.`,
       iface: `The Discover message of a new device is a broadcast. It arrives at the interface that is the gateway of this network, ${fmtIp(d.gw)}, and at no other. That interface has to forward it.`,
-      helper: `The request has to go to the DHCP server, and that is ${server}.${d.one ? '' : ' DNS runs on another server.'} The router sends it there as a unicast, no longer as a broadcast.`,
+      helper: `The request has to go to the DHCP server, and that is ${server}. The router sends it there as a unicast, no longer as a broadcast.${d.one ? '' : ' DNS runs on another server.'}`,
     };
   },
 };
 
 // ---- the records of a small company --------------------------------------------------------------------------------
 const FIRMS = [
-  { dom: 'oakbakery.example', n: 'A bakery', app: ['order', 'order page'] }, { dom: 'riverboats.example', n: 'A boat rental', app: ['book', 'booking page'] }, { dom: 'saltcinema.example', n: 'A cinema', app: ['seats', 'page for reservations'] },
-  { dom: 'northvets.example', n: 'An animal clinic', app: ['visit', 'page for appointments'] }, { dom: 'hillhotel.example', n: 'A hotel', app: ['rooms', 'booking page'] }, { dom: 'quietbikes.example', n: 'A bicycle shop', app: ['repair', 'repair page'] },
+  { dom: 'oakbakery.example', n: 'A bakery', app: ['order', 'order page'] }, { dom: 'riverboats.example', n: 'A boat rental', app: ['book', 'booking page'] }, { dom: 'saltcinema.example', n: 'A movie theater', app: ['seats', 'reservation page'] },
+  { dom: 'northvets.example', n: 'An animal clinic', app: ['visit', 'appointment page'] }, { dom: 'hillhotel.example', n: 'A hotel', app: ['rooms', 'booking page'] }, { dom: 'quietbikes.example', n: 'A bicycle shop', app: ['repair', 'repair page'] },
 ];
 const TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'PTR'];
 const WRONG = {
@@ -121,14 +121,14 @@ const SEEN = {
 };
 /** What can be wrong in today's zone. has: the extra record it needs; not: an extra record that would soften it. */
 const SLIPS = [
-  { k: 'web-old', w: 'target', s: 'web', at: 'www A', put: d => d.gone, why: d => `No server of the company has the address ${d.gone} anymore. The web server has ${d.web}.` },
+  { k: 'web-old', w: 'target', s: 'web', at: 'www A', put: d => d.gone, why: d => `None of the company's servers has the address ${d.gone} anymore. The web server has ${d.web}.` },
   { k: 'mail-web', w: 'target', s: 'in', not: 'mx2', at: 'mail A', put: d => d.web, why: d => `${d.web} is the web server, and it accepts no mail. The mail server has ${d.mail}.` },
   { k: 'mx-www', w: 'target', s: 'in', not: 'mx2', at: '@ MX', put: () => '10 www', why: () => 'www is the web server, and it accepts no mail. The mail server is called mail.' },
-  { k: 'mx-old', w: 'target', s: 'in', not: 'mx2', at: '@ MX', put: () => '10 mx.oldmail.example.', why: () => 'mx.oldmail.example is not a server of this company. Mail for the company has to go to its own mail server.' },
+  { k: 'mx-old', w: 'target', s: 'in', not: 'mx2', at: '@ MX', put: () => '10 mx.oldmail.example.', why: () => 'mx.oldmail.example is not one of this company\'s servers. Mail for the company has to go to its own mail server.' },
   { k: 'apex', w: 'kind', s: 'load', at: '@ A', type: 'CNAME', put: () => 'www', why: () => 'A CNAME must be the only record for its name. The domain itself has NS and MX records, so it cannot be a CNAME. It needs an A record.' },
   { k: 'shop-dot', w: 'dot', s: 'shop', has: 'cname', at: 'shop CNAME', put: d => d.shop, why: d => `Without the dot the name of the zone is added, and shop points to ${d.shop}.${d.dom}. That name does not exist.` },
   { k: 'shop-ip', w: 'name', s: 'shop', has: 'cname', at: 'shop CNAME', put: d => d.shopIp, why: d => `A CNAME points to a name, never to an address. Even if the address is right today, the value must be ${d.shop} with a dot at the end.` },
-  { k: 'shop-www', w: 'target', s: 'shop', has: 'cname', at: 'shop CNAME', put: () => 'www', why: d => `shop points to the web server of the company itself. But another company hosts the shop, at ${d.shop}.` },
+  { k: 'shop-www', w: 'target', s: 'shop', has: 'cname', at: 'shop CNAME', put: () => 'www', why: d => `shop points to the company's own web server. But another company hosts the shop, at ${d.shop}.` },
   { k: 'spf-old', w: 'target', s: 'out', has: 'txt', at: '@ TXT', put: d => `"v=spf1 ip4:${d.gone} -all"`, why: d => `The SPF entry allows only ${d.gone} to send mail. The mail server has ${d.mail}, so its mail looks forged.` },
   { k: 'six-old', w: 'target', s: 'six', has: 'aaaa', at: 'www AAAA', put: d => d.gone6, why: d => `The web server has ${d.web6}. Visitors with IPv4 use the A record and notice nothing.` },
   { k: 'second-first', w: 'number', s: 'second', has: 'mx2', at: '@ MX 2', put: d => `${d.low} mail2`, why: d => `The lowest number is tried first. With ${d.low} the second mail server comes before the first one, which has 10.` },
@@ -146,7 +146,7 @@ const zone = {
   },
   brief: d => [`${d.n} in Halden is moving its domain **${d.dom}** to a new DNS server. The current zone file is there, but it is incomplete, and one line in it is wrong.`, 'Write the five missing records, each value exactly as it has to be in the file. Then find the wrong line.'],
   shows: d => [
-    { title: 'Servers of the company', body: [{ table: { cols: ['Name', 'Role', 'Address'], rows: [['`www`', 'web server', d.web], ['`www`', 'web server, IPv6', d.web6], ['`mail`', 'mail server', d.mail], ['`mail2`', 'second mail server', d.second], ['`ns1`', 'DNS server', d.ns], ['no name yet', d.app[1], d.appIp]] } }] },
+    { title: 'The company\'s servers', body: [{ table: { cols: ['Name', 'Role', 'Address'], rows: [['`www`', 'web server', d.web], ['`www`', 'web server, IPv6', d.web6], ['`mail`', 'mail server', d.mail], ['`mail2`', 'second mail server', d.second], ['`ns1`', 'DNS server', d.ns], ['no name yet', d.app[1], d.appIp]] } }] },
     { title: 'What the current zone should do', body: [{ ul: [
       `\`www\` and the domain itself point to the web server${d.extra.includes('aaaa') ? ', and `www` does so over IPv6 too' : ''}.`,
       d.extra.includes('mx2') ? 'Mail for the domain goes to the mail server. It goes to the second mail server only if the first one does not answer.' : 'Mail for the domain goes to the mail server.',
@@ -161,7 +161,7 @@ const zone = {
     { key: 'rev', label: `The company gets a reverse zone for all addresses that begin with ${d.net}. What is the name of this zone?`, type: 'text' },
     { key: 'line', label: 'Which line of the zone file is wrong?', pick: linesOf(d).map(r => `${r.name} ${r.type} ${r.value}`) },
     { key: 'slip', label: 'What is wrong with it?', pick: Object.values(WRONG) },
-    { key: 'seen', label: 'What do users notice?', pick: Object.values(SEEN) },
+    { key: 'seen', label: 'What is the direct effect?', pick: Object.values(SEEN) },
   ],
   key: d => {
     const s = SLIPS.find(x => x.k === d.slip), bad = linesOf(d).find(r => r.bad);
@@ -195,11 +195,11 @@ const full = name => ({ test: (s, all, typed) => typed.toLowerCase() === `${name
 const DOT = 'In a zone file a full name (FQDN) ends with a dot. Without it the server adds the name of the zone.';
 const NEED = {
   app: { type: 'A', n: d => d.app[1][0].toUpperCase() + d.app[1].slice(1), say: d => `gets the name \`${d.app[0]}.${d.dom}\` and runs on its own server.`, key: d => d.appIp, kind: 'From a name to an IPv4 address: that is an A record.', why: d => `The server for the ${d.app[1]} has this address.` },
-  aaaa: { type: 'AAAA', n: () => 'Website over IPv6', say: () => 'visitors who use IPv6 have to reach `www` too.', key: d => d.web6, kind: 'From a name to an IPv6 address: that is an AAAA record.', why: () => 'The IPv6 address of the web server, from the list of servers.' },
+  aaaa: { type: 'AAAA', n: () => 'Website over IPv6', say: () => 'visitors who use IPv6 must be able to reach `www` too.', key: d => d.web6, kind: 'From a name to an IPv6 address: that is an AAAA record.', why: () => 'The IPv6 address of the web server, from the list of servers.' },
   cname: { type: 'CNAME', n: () => 'Shop', say: d => `another company hosts it as \`${d.shop}\` and changes its addresses without notice. \`shop.${d.dom}\` must point there.`, key: d => full(d.shop), kind: 'From a name to another name: that is a CNAME. If their address changes, you do not have to change anything.', why: () => `A CNAME points to the name at the other company, never to an address. ${DOT}` },
   mx2: { type: 'MX', n: () => 'Second mail server', say: () => 'mail for the domain goes there if the first mail server does not answer. Write the number and the name.', key: d => ({ test: (s, all, typed) => { const m = /^(\d+)\s+(\S+)$/.exec(typed.toLowerCase()); return !!m && Number(m[1]) > 10 && Number(m[1]) < 65536 && [`mail2.${d.dom}.`, 'mail2'].includes(m[2]); }, show: '20 mail2' }), kind: 'MX records say where the mail of a domain goes.', why: () => 'The first mail server has the number 10, and the lowest number is tried first. So the second one needs any higher number. Its name is mail2, short and without a dot, or in full with one.' },
-  txt: { type: 'TXT', n: () => 'Who may send mail', say: () => 'other mail servers want to check that only the mail server of the company sends mail for the domain. The text begins with `v=spf1 ip4:`. Write only the address that follows.', key: d => ({ test: s => s.replace(/^"?(v=spf1 )?(ip4:)?|( ?-all)?"?$/g, '') === d.mail, show: d.mail }), kind: 'A text that other programs read: that is a TXT record. This one is an SPF entry.', why: () => 'The address of the mail server. It is the only one that may send.' },
-  ns: { type: 'NS', n: () => 'Second DNS server', say: d => `\`${d.ns2}\`, a server of the provider, will answer for the domain too.`, key: d => full(d.ns2), kind: 'NS records say which DNS servers answer for a zone.', why: () => `An NS record points to the name of the DNS server. ${DOT}` },
+  txt: { type: 'TXT', n: () => 'Who may send mail', say: () => 'other mail servers want to check that only the company\'s mail server sends mail for the domain. The text begins with `v=spf1 ip4:`. Write only the address that follows.', key: d => ({ test: s => s.replace(/^"?(v=spf1 )?(ip4:)?|( ?-all)?"?$/g, '') === d.mail, show: d.mail }), kind: 'A text that other programs read: that is a TXT record. This one is an SPF entry.', why: () => 'The address of the mail server. It is the only one that may send.' },
+  ns: { type: 'NS', n: () => 'Second DNS server', say: d => `\`${d.ns2}\`, one of the provider's servers, will answer for the domain too.`, key: d => full(d.ns2), kind: 'NS records say which DNS servers answer for a zone.', why: () => `An NS record points to the name of the DNS server. ${DOT}` },
   ptr: { type: 'PTR', n: () => 'Reverse lookup', say: d => `other mail servers look up which name belongs to ${d.mail}.`, key: d => full(`mail.${d.dom}`), kind: 'From an address to a name: that is a PTR record. It is in the reverse zone.', why: d => `${d.mail} is the mail server. In the reverse zone its name is written in full, with a dot at the end.` },
 };
 
@@ -212,7 +212,7 @@ const CAUSE = {
   zone: 'The DNS server still answers with an old copy of its zone',
   cache: 'The PC has an old entry in its DNS cache',
 };
-const REACH = { one: 'Only this PC', net: 'Every device in this network that needs a new address', all: 'Every device in all networks that needs a new address', ask: 'Everyone who uses this DNS server' };
+const REACH = { one: 'Only this PC', net: 'Every device on this network that needs a new address', all: 'Every device on all networks that needs a new address', ask: 'Everyone who uses this DNS server' };
 const OF = { relay: 'net', aim: 'net', dhcp: 'all', dns: 'ask', zone: 'ask', cache: 'one' };
 const NAME = 'clinic.ops.example';
 const addr = (d, role, host) => `10.${d.par.site}.${d.par.octets[role]}.${host}`;
@@ -244,12 +244,12 @@ const client = {
     if (d.cause === 'cache') D[d.who].dnsCache[NAME] = { addr: old, expires: eng.s.t + 80000, ttl: 86400 };
     return eng;
   },
-  brief: d => [`The user at **${d.who}** calls: "${['relay', 'aim', 'dhcp'].includes(d.cause) ? 'My PC was off for two weeks, and now nothing works.' : 'I can no longer open the patient records.'}"`, 'Find the cause and fix it. Afterward the PC may need a command of its own before it notices.'],
-  shows: d => [{ title: 'Network plan', body: [{ table: { cols: ['Network', 'Addresses', 'Gateway: EDGE-RTR', 'PC with a console'], rows: [['Clinic', `${addr(d, 'clinic', 0)}/24`, addr(d, 'clinic', 1), 'NURSE-STATION'], ['Staff', `${addr(d, 'staff', 0)}/24`, addr(d, 'staff', 1), 'STAFF-LAPTOP']] } }, { ul: [`CORE-SRV, \`${addr(d, 'clinic', 10)}\`, is the DHCP server for all networks (service \`isc-dhcp-server\`) and the DNS server (service \`named\`).`, `The patient records run on \`${addr(d, 'clinic', 20)}\`. Their name is \`${NAME}\`.`] }] }],
+  brief: d => [`The user at **${d.who}** calls: "${['relay', 'aim', 'dhcp'].includes(d.cause) ? 'My PC was off for two weeks, and now nothing works.' : 'I can no longer open the patient records.'}"`, 'Find the cause and fix it. Afterward you may have to run a command on the PC too, so that it picks up the change.'],
+  shows: d => [{ title: 'Network plan', body: [{ table: { cols: ['Network', 'Addresses', 'Gateway: EDGE-RTR', 'PC with a console'], rows: [['Clinic', `${addr(d, 'clinic', 0)}/24`, addr(d, 'clinic', 1), 'NURSE-STATION'], ['Staff', `${addr(d, 'staff', 0)}/24`, addr(d, 'staff', 1), 'STAFF-LAPTOP']] } }, { ul: [`CORE-SRV, \`${addr(d, 'clinic', 10)}\`, is the DHCP server for all networks (service \`isc-dhcp-server\`) and the DNS server (service \`named\`).`, `The server with the patient records is \`${addr(d, 'clinic', 20)}\`. Its name is \`${NAME}\`.`] }] }],
   tasks: d => {
     const role = d.who === 'STAFF-LAPTOP' ? 'staff' : 'clinic', noLease = ['relay', 'aim', 'dhcp'].includes(d.cause), app = parseIp(addr(d, 'clinic', 20));
     return [
-      { key: 'lease', keep: !noLease, text: `${d.who} has an address in ${addr(d, role, 0)}/24.`, check: e => { const l = e.s.devices[d.who].lease; return !!l && inSubnet(l.addr, parseIp(addr(d, role, 0)), 24); }, why: noLease ? `First fix the cause, then run \`ipconfig /renew\` on ${d.who}. An address that begins with 169.254 means that no DHCP server answered.` : 'The address was fine from the start. The problem was the name resolution.' },
+      { key: 'lease', keep: !noLease, text: `${d.who} has an address in ${addr(d, role, 0)}/24.`, check: e => { const l = e.s.devices[d.who].lease; return !!l && inSubnet(l.addr, parseIp(addr(d, role, 0)), 24); }, why: noLease ? `First fix the cause, then run \`ipconfig /renew\` on ${d.who}. An address that begins with 169.254 means that no DHCP server answered.` : 'The address was fine from the start. The problem was name resolution.' },
       { key: 'name', text: `On ${d.who} the name ${NAME} resolves to ${addr(d, 'clinic', 20)}.`, check: e => { const r = resolveName(e, e.s.devices[d.who], NAME, { useCache: true, record: false }); return r.ok && r.addrs.every(a => a === app); }, why: { zone: 'The record in the file is right, but the server had not reloaded the file. `rndc reload` does that, and `ipconfig /flushdns` makes the PC ask again.', cache: '`nslookup` asks the server and gets the right address. `ping` uses the DNS cache of the PC and gets the old one. `ipconfig /flushdns` clears that cache.', dns: '`systemctl start named` on CORE-SRV starts the DNS server.' }[d.cause] || 'With the address the PC also learns its DNS server.' },
       { key: 'open', text: `${d.who} reaches the patient records by name.`, check: e => { const r = resolveName(e, e.s.devices[d.who], NAME, { useCache: true, record: false }); return r.ok && r.addr === app && reach(e, d.who, app, 'tcp', 443); }, why: 'This is what the user needs. Always end with a test from the desk of the person who called.' },
       { key: 'rest', keep: true, text: 'The router still forwards the DHCP requests of the other networks.', check: e => helpers(e).filter(x => ['GUEST', 'CAMERAS'].includes(x.description)).every(x => x.helpers.includes(parseIp(addr(d, 'clinic', 10)))), why: 'Every network has its own `ip helper-address` line on the router. Change only the one that is wrong.' },
@@ -262,7 +262,7 @@ const client = {
   key: d => ({ cause: CAUSE[d.cause], reach: REACH[OF[d.cause]] }),
   why: d => ({
     cause: {
-      relay: 'On EDGE-RTR the interface of the staff network has no `ip helper-address`. NURSE-STATION is in the same network as the server and needs no relay, so it still gets an address.',
+      relay: 'On EDGE-RTR the interface of the staff network has no `ip helper-address`. NURSE-STATION is on the same network as the server and needs no relay, so it still gets an address.',
       aim: `On EDGE-RTR the interface of the staff network has \`ip helper-address ${addr(d, 'clinic', d.aim)}\`. That server does not run DHCP, so nobody answers.`,
       dhcp: '`systemctl status isc-dhcp-server` on CORE-SRV says inactive. PCs that still have an address keep it until their lease expires.',
       dns: '`nslookup` gets no answer, but `ping` with the address works. `systemctl status named` says inactive.',

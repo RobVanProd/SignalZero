@@ -175,8 +175,7 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
     // A term that is only in the list is not learned: it has to come up in practice, and on a paper.
     const terms = bank.terms.get(o.id) || [];
     n.terms = terms.length;
-    if (!terms.length) warn.push('no "terms" yet: the exam\'s words for what the page explains');
-    else if (terms.length < TERMS[0] || terms.length > TERMS[1]) bad.push(`${terms.length} entries in "terms", the exam's words for what the page explains: ${TERMS[0]} to ${TERMS[1]} are wanted`);
+    if (terms.length < TERMS[0] || terms.length > TERMS[1]) bad.push(`${terms.length} entries in "terms", the exam's words for what the page explains: ${TERMS[0]} to ${TERMS[1]} are wanted`);
     if (new Set(terms.map(([t]) => t.toLowerCase())).size !== terms.length) bad.push('a term is listed twice');
     for (const [t, m] of terms) {
       if (t.length > 44) bad.push(`term "${t}": ${t.length} characters, at most 44`);

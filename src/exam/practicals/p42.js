@@ -98,7 +98,7 @@ const REPORTS = {
       { table: { title: 'Connections to the web server, last minute', cols: ['Source address', 'Started', 'Established'], mono: [0, 1, 2], rows: e.rows } },
     ],
     mark: e => ({ label: 'Which address does the attack come from?', pick: e.rows.map(r => r[0]), key: e.bad, why: `It is not the busiest one: the branch office completes what it starts. ${e.bad} starts thousands of connections and completes none.` }),
-    stop: { label: 'What is the quickest measure that is enough?', of: ['Block this address on our router', 'Order a faster internet connection', 'Block everyone except the branch office', 'Obtain a new certificate for the page'], why: 'There is one source, and the link has room. So one rule on your own router is enough. A faster connection would not help a server that has no room left.' },
+    stop: { label: 'What is the quickest fix that works?', of: ['Block this address on our router', 'Order a faster internet connection', 'Block everyone except the branch office', 'Obtain a new certificate for the page'], why: 'There is one source, and the link has room. So one rule on your own router is enough. A faster connection would not help a server that has no room left.' },
   },
   ddos: {
     name: 'DDoS, many sources',
@@ -183,7 +183,7 @@ const REPORTS = {
         file: [['From', `Help desk <helpdesk@${fake}>`], ['To', `office@${real}`], ['Subject', e.topic], ['Text', e.text], ['Attachment', '1 file, 212 KB']],
         reply: [['From', `Help desk <helpdesk@${real}>`], ['Reply to', `helpdesk@${fake}`], ['To', `office@${real}`], ['Subject', e.topic], ['Text', e.text]],
       }[e.way];
-      return [`Forty employees received this email this morning. All email addresses and web pages of the company end in ${real}.`, { table: { title: 'The email', cols: ['Line', 'Content'], rows } }];
+      return [`Forty employees received this email this morning. All of our email addresses and web pages end in ${real}.`, { table: { title: 'The email', cols: ['Line', 'Content'], rows } }];
     },
     mark: e => ({ label: 'Which line gives it away?', pick: { link: ['From', 'To', 'Subject', 'Text', 'Link leads to'], file: ['From', 'To', 'Subject', 'Text', 'Attachment'], reply: ['From', 'Reply to', 'To', 'Subject', 'Text'] }[e.way], key: { link: 'Link leads to', file: 'From', reply: 'Reply to' }[e.way], why: `${e.trick ? `${e.who}-example.net is not the same domain as ${e.who}.example. Anyone can register a similar name.` : 'Read a domain name from its end: this one belongs to login-check.net. The part in front can be anything.'}${e.way === 'file' ? '' : ' The sender in the From line can be forged.'}` }),
     stop: e => ({ label: 'What should an employee do first?', of: [{ link: 'Report it and click nothing', file: 'Report it and open nothing', reply: 'Report it and send nothing' }[e.way], 'Reply and ask whether it is legitimate', { link: 'Open the link and look at the page', file: 'Open the attachment and look at it', reply: 'Send only the phone number' }[e.way], 'Forward it to all colleagues as a warning'], why: 'The network office can warn everyone and block the sender. A reply reaches the attacker, and a forwarded email finds someone who falls for it.' }),
@@ -192,7 +192,7 @@ const REPORTS = {
 const NAMES = Object.values(REPORTS).map(r => r.name).sort();
 // one report from each of three groups, so that no two of them are about the same thing
 const GROUPS = [['arp', 'dhcp', 'dnsp'], ['flood', 'hop'], ['dos', 'ddos', 'worm'], ['twin', 'rap'], ['tail', 'phish']];
-const PLACES = [['the library', 'library'], ['the tram depot', 'depot'], ['the town hall', 'townhall'], ['the harbor office', 'harbor'], ['the waterworks', 'waterworks'], ['the school', 'school'], ['the theater', 'theater']];
+const PLACES = [['the library', 'library'], ['the tram depot', 'depot'], ['city hall', 'townhall'], ['the harbor office', 'harbor'], ['the waterworks', 'waterworks'], ['the school', 'school'], ['the theater', 'theater']];
 const each = (d, fn) => d.map((x, i) => fn(REPORTS[x.kind], x.e, i, x));
 const stopOf = (r, e) => (typeof r.stop === 'function' ? r.stop(e) : r.stop);
 

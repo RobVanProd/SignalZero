@@ -44,7 +44,7 @@ const IF = '.1.3.6.1.2.1.2.2.1';
 const EV = '.1.3.6.1.6.3.1.1';
 
 const snmpPlan = {
-  id: 'snmp-plan', title: 'Who polls whom, and how well protected', on: ['ver', 'auth', 'comm', 'snmp', 'trap', 'mib'], minutes: 11, exam: true,
+  id: 'snmp-plan', title: 'Who polls whom, and how securely', on: ['ver', 'auth', 'comm', 'snmp', 'trap', 'mib'], minutes: 11, exam: true,
   make(rng) {
     for (;;) {
       const site = rng.pick(SITES), swap = rng.chance(0.5), open = swap ? site.b : site.a, tunnel = swap ? site.a : site.b;
@@ -113,7 +113,7 @@ const snmpPlan = {
     const set = r => {
       if (r.set === 'no') return `It cannot encrypt, and the link to the ${d.open} is unencrypted. By the third rule it is not monitored from here. A tunnel would change that.`;
       if (r.can === 'priv') return 'SHA or MD5 is for authentication, AES or DES for encryption. The device supports both, so it gets both.';
-      const way = r.way === 'in' ? 'Inside the building that is allowed.' : `On the way to the ${site(r)} the tunnel encrypts.`;
+      const way = r.way === 'in' ? 'Inside the building that is allowed.' : `On the way to the ${site(r)}, the tunnel encrypts the data.`;
       return r.can === 'auth' ? `It can check who is asking, but it cannot encrypt. ${way}` : `It does not support version 3, so there is only the community string. ${way}`;
     };
     const out = {};
@@ -277,7 +277,7 @@ const logDesk = {
     { key: 'first', label: 'What happened first, after you correct the clock?', pick: d.events },
     { key: 'when', label: 'What was the correct time of that event?', type: 'text', hint: 'hh:mm' },
     { key: 'sev', label: `Which severity does \`${d.asked}\` have?`, pick: SEVERITY },
-    { key: 'lost', label: `Starting tomorrow, the devices send only severity ${d.limit} (${SEVERITY[d.limit]}) and more severe. Which of these messages would be missing?`, many: d.codes },
+    { key: 'lost', label: `Starting tomorrow, the devices send only messages of severity ${d.limit} (${SEVERITY[d.limit]}) and more severe ones. Which of these messages would be missing?`, many: d.codes },
     { key: 'odd', label: 'Which metric shows unusual activity?', pick: d.values.map(x => x.name) },
     { key: 'talk', label: 'Which conversation in the flow data explains it?', pick: [...d.flows.map(f => f[0]), NONE] },
     { key: 'limit', label: `Set a threshold that raises an alert on a night like the last, but not on an ordinary one: ${d.low ? 'fewer' : 'more'} than …`, type: 'number', hint: 'a number' },
@@ -300,7 +300,7 @@ const logDesk = {
       first: `As written, the first log entry is ${hms(d.naive.own)} on ${d.naive.dev}. ${d.naive.dev === d.bad ? `But that clock is ${mins} minutes slow: the correct time is ${hms(d.naive.own + mins * 60)}.` : `But ${d.bad} is ${mins} minutes fast. Subtract that, and its first log entry comes before all others.`}`,
       when: d.bad === d.first.dev ? `${d.first.dev} wrote ${hms(own)}, and its clock is ${mins} minutes fast: ${hms(d.first.at)}.` : `${d.first.dev} wrote ${hms(own)}, and its clock is correct.`,
       sev: `The digit between the hyphens is ${degree(d.asked)}: ${SEVERITY[degree(d.asked)]}.`,
-      lost: `Severity ${d.limit} and more severe means 0 to ${d.limit}. ${lost.length > 1 ? 'These messages have' : 'This message has'} a higher number. That counts as less severe, but often such a message explains the rest.`,
+      lost: `Severity ${d.limit} and everything more severe means 0 to ${d.limit}. ${lost.length > 1 ? 'These messages have' : 'This message has'} a higher number. That counts as less severe, but often such a message explains the rest.`,
       odd: `The usual range is ${big(o.lo)} to ${u(o.hi)}, and last night it was ${u(o.now)} at worst. "${loud.name}" looks high at ${big(loud.now)}${loud.unit}, but it is like that every night.`,
       talk: d.talkWhy,
       limit: d.low ? `Every number above ${u(o.now)} and up to ${u(o.lo)} works: last night would have triggered the alert, an ordinary night would not. The middle leaves room on both sides.` : `Every number from ${u(o.hi)} to just below ${u(o.now)} works: last night would have triggered the alert, an ordinary night would not. Stay well above what is usual.`,

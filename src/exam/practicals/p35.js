@@ -18,12 +18,12 @@ const REASON = {
 };
 const ASK = {
   s2s: [
-    ['Harbor office', 'The harbor office is moving. In the new building, 25 PCs, some phones and a printer need access to the network in the city hall day and night, over the internet connection there. Nobody should have to install or start anything.'],
-    ['Tram depot', 'The ticket machines in the tram depot report to a server in the city hall, over the depot\'s internet connection. No software can be installed on them.'],
+    ['Harbor office', 'The harbor office is moving. In the new building, 25 PCs, some phones and a printer need access to the network at city hall day and night, over the building\'s own internet connection. Nobody should have to install or start anything.'],
+    ['Tram depot', 'The ticket machines in the tram depot report to a server at city hall, over the depot\'s internet connection. No software can be installed on them.'],
     ['Second library', 'The second library has an internet connection. All its devices should use the servers of the main library as if they were in the same building. Nobody should have to log in for the connection.'],
   ],
   split: [
-    ['Planner at home', 'A planner works at home on a city laptop. Their drawing program needs the file server in the city hall. Their video calls with other companies must not put load on the city\'s internet line.'],
+    ['Planner at home', 'A planner works at home on a city laptop. Their drawing program needs the file server at city hall. Their video calls with other companies must not put load on the city\'s internet line.'],
     ['Clerk at home', 'A clerk works at home on a city laptop. They need the booking program, which has a port of its own. Websites should open directly from home, as fast as they do now.'],
   ],
   full: [
@@ -31,20 +31,20 @@ const ASK = {
     ['Auditor on trains', 'An auditor works on trains and in cafés on a city laptop and needs programs that run from the file server. The owners of the Wi-Fi networks there must not see which websites the auditor opens.'],
   ],
   clientless: [
-    ['Outside architect', 'An architect from another company needs one web application of the city for three weeks. The PC belongs to that company, and nothing may be installed on it.'],
-    ['Council member', 'A council member wants to read the internal web pages of the council on borrowed PCs, after a login. Nothing may be installed on these PCs.'],
+    ['Outside architect', 'An architect from another company needs one of the city\'s web applications for three weeks. The PC belongs to that company, and nothing may be installed on it.'],
+    ['Council member', 'A council member wants to read the council\'s internal web pages on borrowed PCs, after a login. Nothing may be installed on these PCs.'],
   ],
   jump: [
-    ['Server room', 'Six administrators manage the servers in the city hall. The servers should accept logins from a single machine only, and this machine should record each session.'],
-    ['Isolated network', 'The management interfaces of switches and routers get an isolated network. Administrators should log in to one hardened machine first and connect to the devices from there.'],
+    ['Server room', 'Six administrators manage the servers at city hall. The servers should accept logins from a single machine only, and this machine should record each session.'],
+    ['Isolated network', 'The management interfaces of the switches and routers are on an isolated network. Administrators should log in to one hardened machine first and connect to the devices from there.'],
   ],
   console: [
     ['New switch', 'A new switch is on the workbench in front of you. It has no address yet and needs its initial configuration.'],
     ['Router next door', 'Someone has given the router in the next room an incorrect address. It can no longer be reached over the network. You can go there with a laptop.'],
   ],
   oob: [
-    ['Pumping station', 'The pumping station on the island has one internet line, and nobody is there. When this line is down, you still need command-line access to the router.'],
-    ['Radio mast', 'The router at the radio mast is an hour up the hill and has one line. If a wrong command cuts off this line, you want to repair it from your desk.'],
+    ['Pumping station', 'The pumping station on the island has one internet line, and nobody works there. When this line is down, you still need command-line access to the router.'],
+    ['Radio tower', 'The router at the radio tower is an hour up the hill and has one line. If a wrong command cuts off this line, you want to repair it from your desk.'],
   ],
   api: [
     ['Port counters', 'Every night a program has to read the port counters of 140 switches and write them to a database. No person is involved.'],
@@ -116,8 +116,8 @@ export default [{
     ...Object.fromEntries(d.asks.map((a, i) => [`way-${i + 1}`, REASON[a.k]])),
     ...Object.fromEntries(d.three.flatMap((p, i) => [
       [`split-${i + 1}`, {
-        in: `${fmtIp(p.a)} is in 10.42.0.0/16, so the packet takes the tunnel. The server is in the city network, so the path ends there.`,
-        list: `${net(d.list, d.len)} covers ${ENDS(d.list, d.len)}, so the packet to ${fmtIp(p.a)} takes the tunnel. But this address is not in the city network. From the gateway the packet goes out to the internet.`,
+        in: `${fmtIp(p.a)} is in 10.42.0.0/16, so the packet takes the tunnel. The server is on the city network, so the path ends there.`,
+        list: `${net(d.list, d.len)} covers ${ENDS(d.list, d.len)}, so the packet to ${fmtIp(p.a)} takes the tunnel. But this address is not on the city network. From the gateway the packet goes out to the internet.`,
         near: `${net(d.list, d.len)} covers only ${ENDS(d.list, d.len)}. ${fmtIp(p.a)} is outside it, so the packet stays out of the tunnel.`,
         far: `${fmtIp(p.a)} is in neither of the two networks, so the packet stays out of the tunnel.`,
       }[p.w]],
@@ -127,6 +127,6 @@ export default [{
     'from-full': `The packet takes path B. The city's gateway sends it out and replaces the source address with its own, ${fmtIp(d.gw)}.`,
     last: d.last === 'portal'
       ? `The portal accepts only the address of the city's gateway. So the packets to the portal have to take path B. A route for this one address does that. Everything else stays as it is.`
-      : `The friend uses 10.42.10.0/24, and the server has an address from the same range. The laptop looks for it in the friend's network and never sends the packet into the tunnel: /24 is more specific than /16.`,
+      : `The friend uses 10.42.10.0/24, and the server has an address from the same range. The laptop looks for it on the friend's network and never sends the packet into the tunnel: /24 is more specific than /16.`,
   }),
 }];

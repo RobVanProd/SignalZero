@@ -96,7 +96,7 @@ function company(o) {
   const { web = 'lb', core = true, store = 'nas', radio = 'ap', staff = true, no = { p1: 1, p2: 2, p3: 3, web: 4, core: 5, nas: 6, radio: 7, staff: 8 } } = o;
   const place = id => { const [x, y] = SPOT[id]; return [rect(x - 77, y - 19, 154, 38, 'n k'), circle(x - 77, y - 21, 10, 'fa k'), text(x - 77, y - 16.5, String(no[id]), { b: true, size: 13 })]; };
   const BUS = 244, two = web === 'lb';
-  return svg(680, 452, 'The network of the company. From the internet a link leads through place 1 and place 2 to the switch in the middle. Place 3 is beside this link and only gets a copy of the traffic. From the switch, links lead to the web servers, to the storage, to the rooms with Wi-Fi and to the staff PCs. The numbered places are to be filled.',
+  return svg(680, 452, 'The company\'s network. From the internet a link leads through place 1 and place 2 to the switch in the middle. Place 3 is beside this link and only gets a copy of the traffic. From the switch, links lead to the web servers, to the storage, to the rooms with Wi-Fi and to the staff PCs. The numbered places are to be filled.',
     // outside, the two places in the line, the one beside it
     line(66, 58, 454, 58, 'k'), line(454, 58, 454, 168, 'k'), arrow(454, 58, 518, 58, { cls: 'l', dash: true }), text(464, 48, 'only a', { ...LEFT, ...Q }), text(464, 78, 'copy', { ...LEFT, ...Q }),
     dev('cloud', 40, 58, 'Internet'),

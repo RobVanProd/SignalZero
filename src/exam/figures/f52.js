@@ -30,7 +30,7 @@ function wires(kind, pins, g) {
 function one({ kind = 'ok', pins = [], ends = ['this end', 'other end'] } = {}) {
   const g = { a: 74, b: 406, y: 40, row: 19, gap: 7 };
   const { y, out } = wires(kind, pins, g);
-  const says = { ok: 'All eight wires arrive at the pin with the same number.', open: `The wire of pin ${pins.join(' and pin ')} does not arrive.`, short: `The wires of pins ${pins.join(' and ')} touch each other.`, reversed: `The wires of pins ${pins.join(' and ')} arrive swapped.`, crossed: 'Two pairs arrive swapped.', split: 'All eight wires arrive at the pin with the same number.' }[kind];
+  const says = { ok: 'All eight wires arrive at the pin with the same number.', open: pins.length > 1 ? `The wires of pins ${pins.join(' and ')} do not arrive.` : `The wire of pin ${pins[0]} does not arrive.`, short: `The wires of pins ${pins.join(' and ')} touch each other.`, reversed: `The wires of pins ${pins.join(' and ')} arrive swapped.`, crossed: 'Two pairs arrive swapped.', split: 'All eight wires arrive at the pin with the same number.' }[kind];
   return svg(480, 206, `Wire map of a cable with eight wires. ${says}`,
     text(62, 18, ends[0], { b: true, size: 13 }), text(418, 18, ends[1], { b: true, size: 13 }), out,
     ORDER.flatMap(p => [text(62, y(p) + 4.5, p, { b: true, size: 13 }), text(418, y(p) + 4.5, p, { b: true, size: 13 })]));
@@ -59,7 +59,7 @@ const crosstalk = () => svg(640, 216, 'Two pairs of wires in one cable. A device
   line(78, 60, 562, 60, 'k'), line(78, 72, 562, 72, 'k'), line(78, 128, 562, 128, 'k'), line(78, 140, 562, 140, 'k'),
   arrow(250, 48, 390, 48, { cls: 'd' }), text(320, 38, 'the signal, weaker with every meter', { size: 12.5 }),
   path('M150 74C150 104 146 118 110 118', 'r'), arrow(118, 118, 88, 118, { cls: 'r' }), text(166, 96, 'near-end crosstalk (NEXT)', { anchor: 'start', size: 13, b: true }), text(166, 112, 'strong: the signal is still fresh', { anchor: 'start', size: 12.5, cls: 'q' }),
-  path('M522 74C522 104 524 118 536 118', 'r', true), arrow(532, 118, 556, 118, { cls: 'r' }), text(508, 96, 'far-end crosstalk (FEXT)', { anchor: 'end', size: 13, b: true }), text(508, 112, 'weak, after a long way', { anchor: 'end', size: 12.5, cls: 'q' }),
+  path('M522 74C522 104 524 118 536 118', 'r', true), arrow(532, 118, 556, 118, { cls: 'r' }), text(508, 96, 'far-end crosstalk (FEXT)', { anchor: 'end', size: 13, b: true }), text(508, 112, 'weak, after a long run', { anchor: 'end', size: 12.5, cls: 'q' }),
   text(320, 162, 'the pair next to it, on which the PC is sending', { size: 12.5 }), text(320, 204, 'Most of it happens where the pairs are not twisted: in connectors and jacks.', { size: 12.5, cls: 'q' }));
 
 // ------------------------------------------------------------------ light
@@ -96,7 +96,7 @@ function budget({ tx = -3, hi = 0.5, lo = -14.4, steps = [['panel', 0.75], ['6 k
   });
   d += `H${R}`;
   const bottom = y(min), rest = v - lo, ax = R - 16;
-  return svg(640, 330, `The level of the light on a fiber link. The sender starts at ${show(tx)} dBm. ${steps.map(([n, dB]) => `${n}: ${dB} dB less`).join('. ')}. The receiver gets ${show(v)} dBm. It can read levels from ${show(lo)} to ${show(hi)} dBm.`,
+  return svg(640, 330, `The level of the light on a fiber link. The sender starts at ${show(tx)} dBm. ${steps.map(([n, dB]) => `${n}: ${dB} dB less`).join('. ')}. The receiver gets ${show(v)} dBm. It works with levels from ${show(lo)} to ${show(hi)} dBm.`,
     rect(L, top, R - L, y(hi) - top, 'fr'), rect(L, y(hi), R - L, y(lo) - y(hi), 'fg'), rect(L, y(lo), R - L, bottom - y(lo), 'fr'), rect(L, top, R - L, bottom - top, 'k'),
     [0, -5, -10, -15].map(t => line(L - 5, y(t), L, y(t), 'k') + text(L - 9, y(t) + 4.5, `${t < 0 ? '\u2212' : ''}${Math.abs(t)}`, { anchor: 'end', size: 12.5 })), text(L - 9, top - 6, 'dBm', { anchor: 'end', size: 12.5, b: true }),
     marks.map(([mx, my, name, dB]) => [line(mx, 46, mx, my, 'l', true), text(mx, 20, name, { size: 12.5, b: true }), text(mx, 37, `\u2212${dB} dB`, { size: 12.5 })]),

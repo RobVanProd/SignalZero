@@ -25,7 +25,7 @@ function half(y, full) {
 function paths({ lap = '192.168.1.23', vpn = '10.42.200.7', home = '198.51.100.61', gw = '203.0.113.9', net = '10.42.0.0/16' } = {}) {
   const mono = (x, y, s) => text(x, y, s, { size: 12.5, mono: true });
   const tag = (x, y, s, cls) => [circle(x, y, 10, `n ${cls}`), text(x, y + 4.5, s, { size: 13, b: true })];
-  return svg(640, 246, `A map with three paths. The laptop has the address ${lap} at home and ${vpn} in the VPN. The home router has ${home} on the outside, the city's gateway ${gw}. Behind the gateway is the network ${net} with the servers. Path A goes through the tunnel and ends at a server of the city. Path B goes through the tunnel to the gateway and from there out to the internet. Path C stays outside the tunnel and goes through the home router directly to the internet.`,
+  return svg(640, 246, `A map with three paths. The laptop has the address ${lap} at home and ${vpn} in the VPN. The home router has ${home} on the outside, the city's gateway ${gw}. Behind the gateway is the network ${net} with the servers. Path A goes through the tunnel and ends at one of the city's servers. Path B goes through the tunnel to the gateway and from there out to the internet. Path C stays outside the tunnel and goes through the home router directly to the internet.`,
     zone(394, 98, 240, 142), small(624, 116, 'city', { b: true, cls: 'q', anchor: 'end' }),
     rect(90, 135, 336, 36, 'fd d', 12), small(326, 188, 'encrypted tunnel', { cls: 'q' }),
     arrow(96, 145, 420, 145, { cls: 'd' }), arrow(96, 161, 420, 161, { cls: 'a', dash: true }),
@@ -41,7 +41,7 @@ export default {
   'vpn-split': () => svg(640, 392, 'Two pictures of a laptop with a VPN. With a split tunnel only packets for the company go through the encrypted tunnel, and the web is reached directly. With a full tunnel all packets go through the tunnel to the company\'s gateway, and packets for the web go out to the internet from there.',
     half(0, false), line(6, 196, 634, 196, 'l'), half(204, true)),
 
-  'mgmt-jump': () => svg(620, 226, 'An administrator logs in to a jump host with a second factor. From the jump host they reach the router, the switch and the server in the management network. Another PC that tries to reach the devices directly is blocked.',
+  'mgmt-jump': () => svg(620, 226, 'An administrator logs in to a jump host with a second factor. From the jump host they reach the router, the switch and the server on the management network. Another PC that tries to reach the devices directly is blocked.',
     zone(372, 8, 240, 210, 'management network'),
     dev('pc', 54, 66, 'administrator'), dev('pc', 54, 164, 'any other PC'), dev('server', 236, 66, 'jump host'),
     dev('router', 536, 52, 'router'), dev('switch', 536, 118, 'switch'), dev('server', 536, 180, 'server'),

@@ -60,7 +60,7 @@ function records() {
 /** One question from the PC, three from its resolver. */
 function lookup() {
   const S = [['root server', 'knows who answers for .example', 60], ['server for .example', 'knows who answers for harbor.example', 168], ['server for harbor.example', 'holds the zone: authoritative', 276]];
-  return svg(660, 366, 'A recursive lookup. The PC asks its DNS server once for www.harbor.example. That server asks the root server, then the server for .example, then the server for harbor.example, step by step, and gives the finished answer 192.0.2.10 to the PC.',
+  return svg(660, 366, 'A recursive lookup. The PC asks its DNS server once for www.harbor.example. That server asks the root server, then the server for .example, then the server for harbor.example, step by step, and returns the final answer 192.0.2.10 to the PC.',
     zone(2, 2, 214, 362, 'recursive: once, for the result'), zone(226, 2, 432, 362, 'iterative: step by step'),
     dev('pc', 40, 196, 'PC'), dev('server', 220, 196, null, { cls: 'on' }),
     rect(174, 230, 88, 38, 'n k'), text(218, 245, 'DNS server', { size: 12.5, b: true }), text(218, 261, 'the resolver', { size: 12, cls: 'q' }),
@@ -89,7 +89,7 @@ export default {
     msgs: [
       { from: 0, to: 1, text: 'Discover: is there a DHCP server?', note: 'broadcast to everyone, from UDP 68 to UDP 67', cls: 'a' },
       { from: 1, to: 0, text: 'Offer: you can have 10.42.10.101', note: 'from UDP 67 to UDP 68' },
-      { from: 0, to: 1, text: 'Request: I take 10.42.10.101 from CORE-SRV', note: 'broadcast, so that other servers withdraw their offers', cls: 'a' },
+      { from: 0, to: 1, text: 'Request: I\'ll take 10.42.10.101 from CORE-SRV', note: 'broadcast, so that other servers withdraw their offers', cls: 'a' },
       { from: 1, to: 0, text: 'Acknowledge: it is yours for 8 hours', note: 'with mask, gateway and DNS server', cls: 'g' },
     ],
   }),

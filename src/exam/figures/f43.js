@@ -29,7 +29,7 @@ function dot1x() {
 
 /** A packet falls through the list GUEST-IN until one line matches. */
 function firstMatch() {
-  const rows = [['10', 'permit', 'anyone, UDP 67 (DHCP)'], ['20', 'permit', 'guests, UDP 53 to CORE-SRV'], ['30', 'deny', 'guests to 10.42.0.0/16'], ['40', 'permit', 'anyone to everywhere'], ['', 'deny', 'everything else (nobody wrote this line)']];
+  const rows = [['10', 'permit', 'anyone, UDP 67 (DHCP)'], ['20', 'permit', 'guests, UDP 53 to CORE-SRV'], ['30', 'deny', 'guests to 10.42.0.0/16'], ['40', 'permit', 'anyone to anywhere'], ['', 'deny', 'everything else (nobody wrote this line)']];
   const y = i => 56 + i * 40, mid = i => y(i) + 16, hit = 2;
   return svg(640, 256, 'A packet from GUEST-KIOSK to CLINIC-APP, TCP 443, meets the list. Line 10 is about DHCP and line 20 about DNS, so neither matches. Line 30 matches and says deny, so the packet is dropped. Line 40, which would have permitted it, is never read. After the last line comes an unwritten deny for everything else.',
     box(8, 6, 268, 30, 'GUEST-KIOSK to CLINIC-APP, TCP 443', { cls: 'fd d', size: 13, b: true }),

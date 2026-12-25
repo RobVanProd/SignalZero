@@ -7,12 +7,12 @@ const ABC = ['A', 'B', 'C'];
 // ------------------------------------------------------------------ cable-bench
 const FAULT = {
   good: 'nothing, the cable is good', open: 'a wire does not arrive (open)', short: 'two wires touch (short)', reversed: 'two wires of one pair are swapped', crossed: 'two whole pairs are swapped',
-  split: 'pins 3 and 6 are not twisted together (split)', next: 'the pairs are untwisted too far at one end', long: 'the cable exceeds the maximum length',
+  split: 'wires 3 and 6 are not twisted together (split)', next: 'the pairs are untwisted too far at one end', long: 'the cable exceeds the maximum length',
 };
 const FIX = {
   rack: 'new connector or jack at the rack', far: 'new connector or jack at the far end', cable: 'new cable', same: 'wire one end like the other', both: 're-terminate both ends, pair by pair', between: 'a switch in between, or fiber', none: 'nothing, look elsewhere',
 };
-const WAYS = ['the front desk', 'the camera at the gate', 'the meeting room', 'the archive', 'the loading dock', 'the lab', 'the ticket office', 'the staff room'];
+const WAYS = ['the front desk', 'the camera at the gate', 'the meeting room', 'the archive', 'the loading dock', 'the lab', 'the ticket office', 'the break room'];
 const PAIRS = [[1, 2], [3, 6], [4, 5], [7, 8]];
 const pairName = p => p.join('-');
 const VISIBLE = ['open', 'short', 'reversed', 'crossed'], HIDDEN = ['split', 'next', 'long', 'good'];
@@ -48,7 +48,7 @@ const faultWhy = c => ({
 const fixWhy = c => ({
   good: 'The cable carries what it should. The fault is somewhere else: port, device or setting.',
   reversed: 'One end does not follow the same order as the other. Re-terminate that end.', crossed: 'One end is T568A and the other T568B. Give both the same order.',
-  split: 'Both ends have the same mistake, so the map looks right. Both must be wired again: 1-2, 3-6, 4-5, 7-8.', next: `The mistake is at the end where it was measured: ${c.at === 'rack' ? 'at the rack' : 'at the far end'}. There the pairs must stay twisted up to the contacts.`,
+  split: 'Both ends have the same mistake, so the map looks right. Both must be wired again: 1-2, 3-6, 4-5, 7-8.', next: `The mistake is at the end where NEXT failed: ${c.at === 'rack' ? 'at the rack' : 'at the far end'}. There the pairs must stay twisted up to the contacts.`,
   long: 'No new connector makes it shorter. A switch sends out a fresh signal, and fiber reaches farther.',
 }[c.kind] || { rack: `The pair ${c.pair} ends after ${c.where} m. That is in the connector or jack at the rack.`, far: `The pair ${c.pair} is as long as the others, ${c.where} m. So the fault is at the far end.`, cable: `The pair ${c.pair} ends after ${c.where} m, and the others are much longer. The fault is inside the cable.` }[c.at]);
 
@@ -59,7 +59,7 @@ const CAUSES = {
   duplex: ['a duplex mismatch', 'set both ends to auto'],
   giant: ['jumbo frames from the other end', 'set the same MTU at both ends'],
   drop: ['more traffic than the link can carry', 'add bandwidth'],
-  admin: ['a port that was shut by hand', 'find out why it was shut'],
+  admin: ['a port that was shut by hand', 'find out why someone shut it'],
   err: ['a port that the switch has shut', 'remove the connected device'],
   susp: ['a bundle missing at the other end', 'enable LACP at the other end'],
   weak: ['too little light', 'clean the connectors'],
@@ -106,9 +106,9 @@ function evidence(rng, kind, i, used) {
     admin: () => ({ text: copper(p, { is: 'administratively down', word: 'disabled' }) }),
     err: () => ({ text: `${copper(p, { is: 'down', word: 'err-disabled' })}\n\n%PM-4-ERR_DISABLE: bpduguard error detected on ${short}, putting ${short} in err-disable state` }),
     susp: () => ({ text: `${copper(p, { word: 'suspended' })}\n\n%EC-5-L3DONTBNDL2: ${short} suspended: LACP currently not enabled on the remote port.` }),
-    weak: () => { const rx = -rng.int(152, 196) / 10; return { text: optic(p, { ...opt, rx }), rx, note: 'Both ends have a 10GBASE-LR module. It reads from \u221214.4 to +0.5 dBm. The link worked for a year, until the panel was moved last week.' }; },
+    weak: () => { const rx = -rng.int(152, 196) / 10; return { text: optic(p, { ...opt, rx }), rx, note: 'Both ends have a 10GBASE-LR module. It works with levels from \u221214.4 to +0.5 dBm. The link worked for a year, until the panel was moved last week.' }; },
     dark: () => ({ text: optic(p, { ...opt, rx: -40 }), note: `The link is new. Both ends have a 10GBASE-LR module. The other end sends ${db(far)} dBm and receives \u221240.0 dBm, too.` }),
-    strong: () => { const rx = rng.int(8, 21) / 10; return { text: optic(p, { ...opt, tx: rng.int(18, 34) / 10, rx }), rx, note: `Both ends have a 10GBASE-ER module, made for 40 km. It reads from \u221215.8 to \u22121.0 dBm. The link is ${rng.int(3, 9) * 100} m long.` }; },
+    strong: () => { const rx = rng.int(8, 21) / 10; return { text: optic(p, { ...opt, tx: rng.int(18, 34) / 10, rx }), rx, note: `Both ends have a 10GBASE-ER module, made for 40 km. It works with levels from \u221215.8 to \u22121.0 dBm. The link is ${rng.int(3, 9) * 100} m long.` }; },
     xmis: () => ({ text: optic(p, { ...opt, rx: -rng.int(310, 366) / 10 }), note: `The module here is a 10GBASE-LR (1310 nm). The module at the other end is a 10GBASE-SR (850 nm). Both send.` }),
   }[kind]();
   return { ...p, ...make };
@@ -118,7 +118,7 @@ const portWhy = e => ({
   duplex: `The port runs at half duplex and counts ${e.n} late collisions. The controller has fixed settings and gave no answer, so the port had to assume half.`, giant: `${e.n} frames were longer than this port accepts, and nothing else is wrong.`,
   drop: `No damaged frames, but ${e.n} frames found no room in the queue. The port sends ${Math.round(e.rate / 1e6)} Mbps, and 1,000 is the limit.`, admin: '"Administratively down" means that somebody typed `shutdown`.',
   err: 'The log names BPDU guard: somebody has connected a switch.', susp: 'The log says it: LACP is not enabled on the port at the other end.',
-  weak: `${db(e.rx || 0)} dBm arrive, and the module needs at least \u221214.4.`, dark: 'Both ends send, and neither receives anything. So transmit meets transmit.', strong: `${db(e.rx || 0)} dBm arrive, and the module takes at most \u22121.0.`, xmis: 'The two modules use light of different wavelengths. Each sends what the other cannot read.',
+  weak: `${db(e.rx || 0)} dBm arrives, and the module needs at least \u221214.4.`, dark: 'Both ends send, and neither receives anything. So transmit meets transmit.', strong: `${db(e.rx || 0)} dBm arrives, and the module takes at most \u22121.0.`, xmis: 'The two modules use light of different wavelengths. Each sends what the other cannot read.',
 }[e.kind]);
 const doWhy = {
   crc: 'It is the part most likely to be damaged, and the quickest to replace.', pair: 'A good cable has four working pairs, and the link comes back at 1 Gbps.', duplex: 'If both ends negotiate, both choose full duplex.', giant: 'Both ends of a link must agree on the largest frame size.',
@@ -183,7 +183,7 @@ export default [
       for (const e of list) { while (taken.has(e.to)) e.to = rng.pick(LIGHT.includes(e.kind) ? HALLS : DESKS); taken.add(e.to); }
       return { ports: list };
     },
-    brief: () => ['Five ports of a switch at the waterworks have problems, each for a different reason. All counters were cleared 15 minutes ago.', 'Use the evidence to identify the cause of each problem and what you do FIRST.'],
+    brief: () => ['Five ports of a switch at the waterworks have problems, each for a different reason. All counters were cleared 15 minutes ago.', 'Use the evidence to identify the cause of each problem, and decide what to do FIRST.'],
     shows: d => d.ports.map(e => ({ title: `${e.short}: to ${e.to}`, body: [{ term: e.text, note: e.note || undefined }] })),
     form: d => [{ grid: { cols: ['Port', 'What is the cause?', 'What do you do first?'], rows: d.ports.map((e, i) => [e.short, { key: `cause${i}`, pick: Object.values(CAUSES).map(c => c[0]) }, { key: `do${i}`, pick: [...new Set(Object.values(CAUSES).map(c => c[1]))] }]) } }],
     key: d => Object.fromEntries(d.ports.flatMap((e, i) => [[`cause${i}`, CAUSES[e.kind][0]], [`do${i}`, CAUSES[e.kind][1]]])),
@@ -213,14 +213,14 @@ export default [
     brief: d => [
       `A ticket office has a new switch with 8 PoE ports. Each port supports ${std(POE.find(p => p.std === d.std))} and supplies at most ${d.max} W. The power budget is ${d.budget} W for all ports together.`,
       { h: 'How this switch allocates its power' },
-      { ol: ['A device that needs more than one port may supply stays dark, no matter how much is left.', 'The other ports are served one by one, from the lowest number up.', 'For each device, the switch sets aside the full amount of its class, even if the device uses less.', 'If that is more than what is left, the device gets nothing, and the switch continues with the next port.'] },
+      { ol: ['A device that needs more power than one port can supply stays dark, no matter how much is left.', 'The other ports are served one by one, from the lowest number up.', 'For each device, the switch sets aside the full amount of its class, even if the device uses less.', 'If that is more than what is left, the device gets nothing, and the switch continues with the next port.'] },
       'Determine what happens when the switch is turned on.',
     ],
     shows: () => ({ title: 'What the switch sets aside', body: [{ table: { cols: ['Class of the device', 'Watts at the port'], rows: Object.entries(WATT).map(([c, w]) => [`class ${c}`, `${w} W`]) } }] }),
     form: d => [
       { grid: { cols: ['Port', 'Device', 'What happens?'], rows: d.loads.map(l => [String(l.port), `${l.what}, class ${l.cls}`, { key: `p${l.port}`, pick: [RUNS, EMPTY, WEAK] }]) } },
       { key: 'used', label: 'How many watts does the switch set aside in total?', type: 'number', hint: 'watts' },
-      { key: 'std', label: `The device on port ${d.far} should run as well. Which is the lowest PoE standard that is sufficient for it?`, pick: POE.map(std) },
+      { key: 'std', label: `The device on port ${d.far} needs power, too. Which is the lowest PoE standard that is sufficient for it?`, pick: POE.map(std) },
       { key: 'supply', label: `The device on port ${d.far} gets an injector of its own. Which is the smallest power supply that lets the switch power all the others?`, pick: d.sizes.map(s => `${s} W`) },
     ],
     key: d => {
@@ -230,10 +230,10 @@ export default [
     why: d => {
       const out = share(d), runs = out.filter(l => l.state === RUNS), far = d.loads[d.far - 1];
       return {
-        ...Object.fromEntries(out.map(l => [`p${l.port}`, l.state === WEAK ? `Class ${l.cls} needs ${l.w} W, and one port supplies at most ${d.max} W.` : l.state === RUNS ? `${w1(l.before)} W were left, and class ${l.cls} takes ${l.w} W. ${w1(l.before - l.w)} W remain.` : `Class ${l.cls} needs ${l.w} W, and only ${w1(l.before)} W were left.`])),
+        ...Object.fromEntries(out.map(l => [`p${l.port}`, l.state === WEAK ? `Class ${l.cls} needs ${l.w} W, and one port supplies at most ${d.max} W.` : l.state === RUNS ? `${w1(l.before)} W was left, and class ${l.cls} takes ${l.w} W. ${w1(l.before - l.w)} W remains.` : `Class ${l.cls} needs ${l.w} W, and only ${w1(l.before)} W was left.`])),
         used: `${runs.map(l => l.w).join(' + ')} = ${w1(sum(runs))} W.`,
         std: `Class ${far.cls} takes ${WATT[far.cls]} W at the port. The standards supply 15.4, 30, 60 and 90 W.`,
-        supply: `Without port ${d.far} the devices need ${w1(d.need)} W together. ${d.sizes.find(s => s >= d.need)} W is the first size above that.`,
+        supply: `Without port ${d.far} the devices need ${w1(d.need)} W together. ${d.sizes.find(s => s >= d.need)} W is the first size that is enough.`,
       };
     },
   },

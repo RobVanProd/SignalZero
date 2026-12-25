@@ -29,7 +29,7 @@ function sdwan() {
 /** A frame travels inside a packet from one data center to the other. */
 function vxlan() {
   const Y = 206;
-  return svg(640, 308, 'Two servers in the network 10.50.1.0/24 are in two data centers with routers between them. The endpoint in data center 1, called VTEP, packs the frame of the first server into a UDP packet to port 4789 with the VNI 5001. The routers see only the outer addresses. The endpoint in data center 2 unpacks the frame. The tunnel between the endpoints is the overlay, the network of the routers below it the underlay.',
+  return svg(640, 308, 'Two servers on the network 10.50.1.0/24 are in two data centers with routers between them. The endpoint in data center 1, called VTEP, packs the frame of the first server into a UDP packet to port 4789 with the VNI 5001. The routers see only the outer addresses. The endpoint in data center 2 unpacks the frame. The tunnel between the endpoints is the overlay, the network of the routers below it the underlay.',
     zone(10, 10, 196, 132, 'data center 1'), zone(434, 10, 196, 132, 'data center 2'),
     dev('server', 62, 78, ['server A', '10.50.1.20'], { size: 12 }), dev('server', 578, 78, ['server B', '10.50.1.21'], { size: 12 }),
     dev('switch', 156, 78, 'VTEP 1'), dev('switch', 484, 78, 'VTEP 2'), dev('router', 270, 78, 'router'), dev('router', 370, 78, 'router'),

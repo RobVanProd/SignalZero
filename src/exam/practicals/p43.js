@@ -91,7 +91,7 @@ const CASES = {
     swap: ['The PC in the waiting room can print', 'Nobody at the branch can print', 'The branch can reach the offices'], swapWhy: 'The PC in the waiting room is part of the branch. If the permit comes first, it lets this PC through, and the deny below is never read.',
   }),
 };
-const HOUSES = ['the tram depot', 'the city library', 'the waterworks', 'the harbor office', 'the town hall', 'the school'];
+const HOUSES = ['the tram depot', 'the city library', 'the waterworks', 'the harbor office', 'city hall', 'the school'];
 const NOTHING = 'Nothing, the same three lines are still there';
 const COLS = ['act', 'from', 'to', 'port'];
 const caseOf = d => CASES[d.kind](d.site, d.host);
@@ -137,7 +137,7 @@ const aclBuild = {
 };
 
 // ================================================================== guest-acl
-const PLACES = [['the city library', 'library'], ['the museum', 'museum'], ['the town hall', 'townhall'], ['the hospital', 'hospital'], ['the theater', 'theater']];
+const PLACES = [['the city library', 'library'], ['the museum', 'museum'], ['city hall', 'townhall'], ['the hospital', 'hospital'], ['the theater', 'theater']];
 const EXTRA = { booking: [443, 'open the booking page', 'opens the booking page'], print: [631, 'use the print page', 'opens the print page'] };
 const NEWS = '198.51.100.80', LISTNAME = 'GUEST-IN';
 /** Which interface leads to which network. */
@@ -222,7 +222,7 @@ const guestAcl = {
       'GUEST-PC': { pc: 'windows', ip: `${h.guest}/24`, gw: `${n}.30.1`, dns: [h.dns] }, 'OFFICE-PC': { pc: 'windows', ip: `${h.office}/24`, gw: `${n}.20.1`, dns: [h.dns] },
     }, ['R1 Gi0/0 - ISP Gi0/0', 'NEWS - ISP Gi0/1', `R1 ${I.servers} - SW1 Gi0/1`, 'DNS - SW1 Gi0/2', 'SRV - SW1 Gi0/3', `OFFICE-PC - R1 ${I.offices}`, `GUEST-PC - R1 ${I.guests}`]);
     const D = eng.s.devices, any = { any: true }, page = name => `${name}.${dom}`;
-    D.SRV.services.web = site(['booking', 'print', 'staff'].map(page), `This is SRV in ${d.place[0]}.`, [443, 631, 8443]);
+    D.SRV.services.web = site(['booking', 'print', 'staff'].map(page), `This is SRV at ${d.place[0]}.`, [443, 631, 8443]);
     D.NEWS.services.web = site(['www.news.example'], 'The news of the day.', [443]);
     D.NEWS.services['public-dns'] = { kind: 'dns', unit: 'unbound', active: true, listen: [{ proto: 'udp', port: 53 }] };
     eng.s.internet.names['www.news.example'] = NEWS;
@@ -267,7 +267,7 @@ const HOMES = [
   { place: 'the city library', sw: 'LIB-SW3', pcs: ['LOAN-PC', 'RETURNS-PC', 'ARCHIVE-PC'], things: ['BOOK-SORTER', 'RECEIPT-PRINTER', 'DOOR-COUNTER'], cam: 'FOYER-CAM' },
   { place: 'the waterworks', sw: 'WATER-SW4', pcs: ['BILLING-PC', 'LAB-PC', 'PLANNING-PC'], things: ['PUMP-DISPLAY', 'LEVEL-SENSOR', 'LAB-PRINTER'], cam: 'GATE-CAM' },
   { place: 'the museum', sw: 'MUSEUM-SW2', pcs: ['TICKET-PC', 'SHOP-PC', 'ARCHIVE-PC'], things: ['TICKET-PRINTER', 'CLIMATE-SENSOR', 'AUDIO-GUIDE-BOX'], cam: 'HALL-CAM' },
-  { place: 'the city pool', sw: 'POOL-SW1', pcs: ['TILL-PC', 'COACH-PC', 'OFFICE-PC'], things: ['TURNSTILE', 'TILL-PRINTER', 'WATER-SENSOR'], cam: 'ENTRANCE-CAM' },
+  { place: 'the city pool', sw: 'POOL-SW1', pcs: ['CASHIER-PC', 'COACH-PC', 'OFFICE-PC'], things: ['TURNSTILE', 'RECEIPT-PRINTER', 'WATER-SENSOR'], cam: 'ENTRANCE-CAM' },
 ];
 const FIX = { ok: 'nothing', login: '802.1X is missing', none: 'port security is missing', max: 'the port security maximum', mode: 'the port security violation mode', vlan: 'the VLAN' };
 const WHOSE = { swap: 'The camera installed there now', stranger: 'A device that does not belong there', loop: 'The switch itself' };
@@ -286,7 +286,7 @@ const QUERY = {
   role: ['A PC logs in with 802.1X. Which role does the switch have?', 'Authenticator: it forwards the login and opens the port', ['Authentication server: it checks the password', 'Supplicant: it logs in for the PC', 'None: the login goes past it, straight to the server'], 'The PC is the supplicant, and the RADIUS server decides. The switch is between them and opens the port, or does not.'],
   guest: ['A visitor unplugs the network cable from a PC that uses 802.1X and plugs it into a laptop. What does the port let through?', 'Only the login, until it succeeds', ['Everything, because the port has already authenticated', 'Nothing, the port is disabled at once', 'Everything except traffic to the servers'], 'The login belongs to the device, not to the port. When the link goes down, the old login is gone, and the laptop has to start over.'],
 };
-const mac = rng => `${rng.pick(['0242', '3c5a', '50f7', '8f0c', 'a03d', 'c4b2'])}.${hex4(rng)}.${hex4(rng)}`;
+const mac = rng => `${rng.pick(['0242', '3c5a', '50f7', '8c0f', 'a03d', 'c4b2'])}.${hex4(rng)}.${hex4(rng)}`;
 const hex4 = rng => Array.from({ length: 4 }, () => '0123456789abcdef'[rng.int(0, 15)]).join('');
 
 function inspection(rng) {
@@ -314,7 +314,7 @@ function searched(d) {
 const hardenSwitch = {
   id: 'harden-switch', title: 'Inspect a new switch', on: ['unused', 'defaults', 'portsec', 'dot1x'], minutes: 10, exam: true,
   make: inspection,
-  brief: d => [`"${d.home.sw} at ${d.home.place} is ready," says the contractor. Compare it with the security policy before you sign off, and note what still has to change.`, 'No port has more than one fault. 802.1X is enabled where a port has the line "authentication port-control auto". Settings that the switch does not show have their defaults: for port security, that is a maximum of 1 and the violation mode shutdown.'],
+  brief: d => [`"${d.home.sw} at ${d.home.place} is ready," says the contractor. Compare it with the security policy before you sign off, and note what still has to change.`, 'No port in use has more than one fault. 802.1X is enabled where a port has the line "authentication port-control auto". Settings that the switch does not show have their defaults: for port security, that is a maximum of 1 and the violation mode shutdown.'],
   shows: d => [
     { title: 'The security policy', body: [{ ul: [`A port without a name has no device. It is shut down and in VLAN ${d.park}.`, `PCs are in VLAN ${d.pc} and authenticate with 802.1X. They need no port security.`, `Printers, cameras and other devices that do not support 802.1X are in VLAN ${d.thing}. They have port security instead: one address, and an unauthorized device turns the port off.`, 'Administrators connect over SSH and nothing else. The web interface is disabled.', 'SNMP only in version 3. No default credentials.'] }] },
     { title: 'All ports', body: [{ term: status(d), title: d.home.sw }] },
@@ -326,7 +326,7 @@ const hardenSwitch = {
     { key: 'idle', label: 'Which ports still have to be shut down?', many: [...d.idle, d.away, d.cam].map(p => p.port).sort((a, b) => a - b).map(gi) },
     { grid: { cols: ['Port', 'What has to change'], rows: d.inUse.map(p => [`${gi(p.port)}, ${p.name}`, { key: `port-${p.port}`, label: `${gi(p.port)}, ${p.name}`, pick: Object.values(FIX) }]) } },
     { key: 'lines', label: 'Which of these lines violate the policy?', many: searched(d) },
-    { key: 'whose', label: `Whose MAC address turned ${gi(d.cam.port)} off?`, pick: Object.values(WHOSE) },
+    { key: 'whose', label: `Whose MAC address caused the violation on ${gi(d.cam.port)}?`, pick: Object.values(WHOSE) },
     { key: 'back', label: 'What is needed to bring this camera back online? Choose no more than necessary.', pick: Object.values(BACK) },
     { key: 'dot1x', label: QUERY[d.query][0], pick: d.query === 'need' ? [QUERY.need[2][0], QUERY.need[1], ...QUERY.need[2].slice(1)] : [...QUERY[d.query][2].slice(0, 2), QUERY[d.query][1], QUERY[d.query][2][2]] },
   ],

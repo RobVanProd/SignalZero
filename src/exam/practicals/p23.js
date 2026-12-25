@@ -282,10 +282,10 @@ const PLACES = [
     key: [['SCAN', 'Warehouse', 'handheld scanners', 'the warehouse server', 'STOCK'], ['PHONE', 'Switchboard', 'Wi-Fi phones', 'the call server', 'VOICE'], ['TIDE', 'Building services', 'tide sensors', 'the sensor server', 'TECH']],
     guest: ['CREW', 'Seafarers\' club', 'Ship crews'] },
   { name: 'The city library', where: 'its new reading hall', pre: 'LIB',
-    vlans: { OFFICE: 'email, files, printers', LENDING: 'lending server, catalog', VOICE: 'call server', TECH: 'doors, sensor server', GUEST: 'the internet, nothing else', MGMT: 'the switches and access points themselves' },
-    own: [['STAFF', 'Administration', 'laptops', 'email and printers', 'OFFICE'], ['DESK', 'Lending desk', 'tablets', 'the lending server', 'LENDING']],
-    key: [['SCAN', 'Lending desk', 'barcode scanners', 'the lending server', 'LENDING'], ['PHONE', 'Switchboard', 'Wi-Fi phones', 'the call server', 'VOICE'], ['CLIMATE', 'Archive', 'climate sensors', 'the sensor server', 'TECH']],
-    guest: ['READER', 'Front desk', 'Readers'] },
+    vlans: { OFFICE: 'email, files, printers', CIRC: 'circulation server, catalog', VOICE: 'call server', TECH: 'doors, sensor server', GUEST: 'the internet, nothing else', MGMT: 'the switches and access points themselves' },
+    own: [['STAFF', 'Administration', 'laptops', 'email and printers', 'OFFICE'], ['DESK', 'Circulation desk', 'tablets', 'the circulation server', 'CIRC']],
+    key: [['SCAN', 'Circulation desk', 'barcode scanners', 'the circulation server', 'CIRC'], ['PHONE', 'Switchboard', 'Wi-Fi phones', 'the call server', 'VOICE'], ['CLIMATE', 'Archive', 'climate sensors', 'the sensor server', 'TECH']],
+    guest: ['PATRON', 'Front desk', 'Patrons'] },
 ];
 /** What a department says about sign-in and about its clients. sec: Personal, Enterprise or Open. cl: see CLIENTS. */
 const SAYS = {
@@ -294,7 +294,7 @@ const SAYS = {
     { sec: 'Enterprise', text: 'Everyone signs in with their own account, so the log shows who was connected and when.', cl: 'none', ask: 'There are no other requirements.', why: 'Nobody asked for a portal or for isolation.' },
   ],
   key: [
-    { sec: 'Personal', text: 'They have no user accounts. One long passphrase is stored in all of them.', cl: 'apart', ask: 'Each one talks only to the server. None of them may reach another one.', why: 'They talk only to the server and may not reach one another. That is client isolation. A portal would lock out devices without a browser.' },
+    { sec: 'Personal', text: 'They have no user accounts. One long passphrase is stored in all of them.', cl: 'apart', ask: 'Each one talks only to the server. None of them may reach any of the others.', why: 'They talk only to the server and may not reach one another. That is client isolation. A portal would lock out devices without a browser.' },
     { sec: 'Personal', text: 'They have no user accounts. One long passphrase is stored in all of them.', cl: 'none', ask: 'They also exchange data with one another directly.', why: 'They exchange data with one another directly, and isolation would stop that.' },
   ],
   guest: [

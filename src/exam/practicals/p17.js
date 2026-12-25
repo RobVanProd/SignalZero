@@ -141,7 +141,7 @@ const ABOUT = {
   gateway: { ask: d => ({ label: 'One device can communicate with all the correctly configured ones, but with nothing outside this network. Which one?', pick: d.rows.map(h => h.name) }), key: h => h.name,
     why: h => `${h.name}. Its address and its prefix are correct, so it reaches its neighbors directly. It sends everything else to ${fmtIp(h.gw)}, and there is no router at that address.` },
   prefix: { ask: (d, h) => ({ label: `The device with the incorrect prefix calculates the wrong network. At which address does the network ${ends(d, h) ? 'end' : 'start'}, from its point of view?`, hint: 'address' }), key: (h, d) => fmtIp((ends(d, h) ? broadcastOf : networkOf)(h.ip, h.len)),
-    why: (h, d) => `With /${h.len}, ${h.name} believes that its network goes from ${fmtIp(networkOf(h.ip, h.len))} to ${fmtIp(broadcastOf(h.ip, h.len))}. ${h.len < d.len ? 'So it treats devices in a neighboring network as its own neighbors.' : 'So it treats some of its real neighbors as if they were in another network.'}` },
+    why: (h, d) => `With /${h.len}, ${h.name} believes that its network goes from ${fmtIp(networkOf(h.ip, h.len))} to ${fmtIp(broadcastOf(h.ip, h.len))}. ${h.len < d.len ? 'So it treats devices on a neighboring network as its own neighbors.' : 'So it treats some of its real neighbors as if they were on another network.'}` },
   twice: { ask: () => ({ label: 'Two devices have intermittent connectivity: when one of them works, the other one does not. Which address do they both have?', hint: 'address' }), key: h => fmtIp(h.ip), why: (h, d) => WHY.twice(h, d) },
 };
 const WHY = {
@@ -151,7 +151,7 @@ const WHY = {
   twice: (h, d) => `${d.rows.filter(x => x.kind === 'twice').map(x => x.name).join(' and ')} both have ${fmtIp(h.ip)}. Replies reach one of them now and the other one a moment later.`,
   other: (h, d) => `${fmtIp(h.ip)} is a private address, but this network goes from ${span(d)}. The device cannot even reach the router.`,
   public: (h, d) => `${fmtIp(h.ip)} is not in 10.x, 172.16 to 172.31 or 192.168.x. It does not belong in this network, ${fmtIp(d.base)}/${d.len}.`,
-  prefix: (h, d) => `It has /${h.len}${h.asMask ? ` (${fmtMask(h.len)})` : ''}, but the router has ${fmtMask(d.len)}, which is /${d.len}. Every device in a network must have the same prefix.`,
+  prefix: (h, d) => `It has /${h.len}${h.asMask ? ` (${fmtMask(h.len)})` : ''}, but the router has ${fmtMask(d.len)}, which is /${d.len}. Every device on a network must have the same prefix.`,
   gateway: (h, d) => `It sends all packets for other networks to ${fmtIp(h.gw)}. The router has ${fmtIp(d.gw)}.`,
 };
 
@@ -159,11 +159,11 @@ const oddHost = {
   id: 'odd-host', title: 'Which of them does not belong?', on: ['subnet', 'pubpriv', 'rfc1918', 'cidr'], minutes: 8, exam: true,
   make: devices,
   brief: d => [
-    `Seven devices at ${d.site.at} were configured by hand, and some of them are causing problems. The router ${d.site.rtr} is configured correctly. It is the only router there, and the list shows every device in this network.`,
+    `Seven devices at ${d.site.at} were configured by hand, and some of them are causing problems. The router ${d.site.rtr} is configured correctly. It is the only router there, and the list shows every device on this network.`,
     'Determine which network the router is in. Then check each device: is it configured correctly, and if not, what is wrong? No device has more than one mistake.',
   ],
   shows: d => [
-    { title: `${d.site.rtr}, the interface in this network`, body: [{ term: `interface GigabitEthernet0/1.${d.vlan}\n description ${d.site.name}\n encapsulation dot1Q ${d.vlan}\n ip address ${fmtIp(d.gw)} ${fmtMask(d.len)}` }] },
+    { title: `${d.site.rtr}, the interface on this network`, body: [{ term: `interface GigabitEthernet0/1.${d.vlan}\n description ${d.site.name}\n encapsulation dot1Q ${d.vlan}\n ip address ${fmtIp(d.gw)} ${fmtMask(d.len)}` }] },
     { title: 'Device settings, collected this morning', body: [{ table: { cols: ['Device', 'Address', 'Prefix or mask', 'Gateway'], mono: [1, 2, 3], rows: d.rows.map(h => [h.name, fmtIp(h.ip), h.asMask ? fmtMask(h.len) : `/${h.len}`, fmtIp(h.gw)]) } }] },
   ],
   form: d => [

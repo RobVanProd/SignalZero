@@ -72,7 +72,7 @@ const TICKETS = {
     const ask = mac => `${WIN}arp -a | findstr ${p}\n  ${p.padEnd(22)}${mac}     dynamic`;
     return {
       say: '"The office printer works for a few minutes, then it is offline, then it works again."', body: [{ term: two.map(ask).join('\n\n'), note: `Typed twice, at 9:${at[0]} and at 9:${at[1]}. The label on the printer says ${own}.` }],
-      fix: [`Assign ${other} a new IP address`, `Assign ${own} a new IP address`, 'Replace the cable of the printer', 'Clear the ARP table of the PC', `Move the printer to VLAN ${d.g}`],
+      fix: [`Give the device with ${other} a new IP address`, `Give the device with ${own} a new IP address`, 'Replace the cable of the printer', 'Clear the ARP table of the PC', `Move the printer to VLAN ${d.g}`],
       why: [`The same IP address, ${p}, first with one MAC address and then with another. So two devices reply for it.`, `${own} is the printer, and the plan gives it this address. The other device has to change. Look for ${other} in the MAC address table of the switch.`],
     };
   },
@@ -88,7 +88,7 @@ const TICKETS = {
   defroute: d => ({
     say: '"Nobody in the building can get on the internet. Our own servers work."', body: [{ term: routes(d, `10.${d.t}.0.0/16 [1/0] via ${net(d, d.a)}.2`, false) }],
     fix: ['ip route 0.0.0.0 0.0.0.0 203.0.113.1', 'ip route 0.0.0.0 0.0.0.0 203.0.113.2', 'ip route 203.0.113.0 255.255.255.252 203.0.113.1', `ip route 10.${d.s}.0.0 255.255.0.0 203.0.113.1`, 'Set the gateway of all PCs to 203.0.113.1'],
-    why: ['The first line says it: "Gateway of last resort is not set". R1 has no route for addresses on the internet.', 'A default route is 0.0.0.0 with the mask 0.0.0.0, and its next hop is the router of the provider, 203.0.113.1. 203.0.113.2 is R1 itself.'],
+    why: ['The first line says it: "Gateway of last resort is not set". R1 has no route for addresses on the internet.', 'A default route is 0.0.0.0 with the mask 0.0.0.0, and its next hop is the provider\'s router, 203.0.113.1. 203.0.113.2 is R1 itself.'],
   }),
   badroute: (d, rng) => {
     const kind = rng.pick(['hop', 'hop', 'net', 'mask']), to = `10.${d.t}.0.0/16`, via = `${net(d, d.a)}.2`, hop = rng.pick([`${net(d, d.b)}.2`, `${net(d, d.a)}.${rng.pick([12, 20, 22])}`]);
@@ -103,7 +103,7 @@ const TICKETS = {
     const wiki = `${net(d, d.b)}.30`, m = () => `(${rng.int(40, 4000)} matches)`;
     return {
       say: `"From the offices we can ping the new wiki, ${wiki}, but its page (TCP 443) does not open. In ${d.h.rooms} it opens."`,
-      body: [{ term: `R1#show access-lists OFFICE-IN\nExtended IP access list OFFICE-IN\n    10 permit udp any any eq bootps ${m()}\n    20 permit icmp any any ${m()}\n    30 permit tcp any host ${net(d, d.b)}.10 eq 443 ${m()}\n    40 deny ip any ${net(d, d.b)}.0 0.0.0.255 ${m()}\n    50 permit ip any any ${m()}`, note: `This inbound list checks what comes in from VLAN ${d.a}. ${net(d, d.b)}.10 is the ${d.h.srv}. Except for the wiki, everything else in VLAN ${d.b} must remain blocked for the offices.` }],
+      body: [{ term: `R1#show access-lists OFFICE-IN\nExtended IP access list OFFICE-IN\n    10 permit udp any any eq bootps ${m()}\n    20 permit icmp any any ${m()}\n    30 permit tcp any host ${net(d, d.b)}.10 eq 443 ${m()}\n    40 deny ip any ${net(d, d.b)}.0 0.0.0.255 ${m()}\n    50 permit ip any any ${m()}`, note: `This inbound list checks what comes in from VLAN ${d.a}. ${net(d, d.b)}.10 is the ${d.h.srv}. The offices may open the wiki's page. Everything else in VLAN ${d.b} that is blocked for them now must remain blocked.` }],
       fix: [`35 permit tcp any host ${wiki} eq 443`, `45 permit tcp any host ${wiki} eq 443`, `35 permit icmp any host ${wiki}`, `35 permit udp any host ${wiki} eq 443`, 'no 40'],
       why: [`Line 30 permits only the ${d.h.srv}. The wiki matches line 40, which denies the rest of VLAN ${d.b}. Line 20 permits ping.`, `The new line must come before line 40, and a web page needs TCP. Without line 40 the offices would reach everything in VLAN ${d.b}.`],
     };
@@ -181,7 +181,7 @@ export default [
     brief: d => [`Four tickets from ${d.h.place}, from four days. Each of them has one cause. A technician has already taken a look and added the evidence.`, `Compare it with the plan. For each ticket, choose the cause and the fix that solves it for good. All four users work in the offices, VLAN ${d.a}, unless the ticket says otherwise.`],
     shows: d => [
       { title: 'The plan', body: [{ table: { cols: ['VLAN', 'Network', 'Gateway (R1)'], rows: [[d.a, 'OFFICE'], [d.b, d.h.b], [d.g, 'GUEST']].sort((x, y) => x[0] - y[0]).map(([v, n]) => [`${v} ${n}`, `${net(d, v)}.0/24`, `${net(d, v)}.1`]), mono: [1, 2] } },
-        { ul: ['DHCP assigns .100 to .149 in each of these networks.', `Static addresses: office printer ${net(d, d.a)}.20, ${d.h.srv} ${net(d, d.b)}.10.`, 'R1 is 203.0.113.2 on the link to the provider. The router of the provider is 203.0.113.1.', `${d.h.far[0].toUpperCase()}${d.h.far.slice(1)} has the network 10.${d.t}.0.0/16. Its router is ${net(d, d.a)}.2.`] }] },
+        { ul: ['DHCP assigns .100 to .149 in each of these networks.', `Static addresses: office printer ${net(d, d.a)}.20, ${d.h.srv} ${net(d, d.b)}.10.`, 'R1 is 203.0.113.2 on the link to the provider. The provider\'s router is 203.0.113.1.', `${d.h.far[0].toUpperCase()}${d.h.far.slice(1)} has the network 10.${d.t}.0.0/16. Its router is ${net(d, d.a)}.2.`] }] },
       ...d.list.map((t, i) => ({ title: `Ticket ${i + 1}: ${t.day}, ${t.desk}`, body: [t.say, ...t.body] })),
     ],
     form: d => d.list.flatMap((t, i) => [{ key: `cause${i + 1}`, label: `Ticket ${i + 1}, ${t.desk}: the cause`, pick: Object.values(CAUSES) }, { key: `fix${i + 1}`, label: `Ticket ${i + 1}, ${t.desk}: the fix`, pick: t.fixes }]),
@@ -207,7 +207,7 @@ export default [
       }, ['R1 Gi0/0 - MAIN Gi0/0', 'PORTAL - MAIN Gi0/1', 'R1 Gi0/1 - SW1 Gi0/1', 'SW1 Gi0/12 - SW2 Gi0/12', `PC-A - SW1 Gi0/${d.pa}`, `SRV - SW1 Gi0/${d.ps}`, `PC-B - SW2 Gi0/${d.pb}`]);
       const D = e.s.devices, house = n => ({ addr: parseIp(`10.${d.s}.${n}.0`), wild: 255 }), to = t => (t === 'any' ? { any: true } : t === 'net' ? house(d.a) : { addr: parseIp(`10.${d.s}.${d.a}.${t === 'srv' ? 10 : t}`), wild: 0 });
       D.SRV.services.web = page(`The ${d.page}.`);
-      D.PORTAL.services.web = page('The portal of the main building.');
+      D.PORTAL.services.web = page('The main building\'s portal.');
       D.R1.acls[LIST(d)] = { kind: 'extended', entries: (f.lines || GOOD).map(([seq, action, proto, t, port]) => ({ seq, action, proto, src: house(d.b), sop: null, dst: to(t), dop: port ? { op: 'eq', ports: [port] } : null, icmpType: null, log: false })) };
       e.changed();
       return e;

@@ -86,7 +86,7 @@ function antennas() {
 function login() {
   return svg(640, 262, 'Two ways to authenticate a device. Personal: laptop and access point hold the same password and check it between themselves. Enterprise: the laptop presents the credentials of one person, the access point forwards them to a RADIUS server, and the server says yes or no.',
     text(4, 18, 'Personal: one password for everyone', { anchor: 'start', b: true, size: 14 }),
-    dev('laptop', 60, 62, null), dev('ap', 292, 62, null), arrow(94, 60, 262, 60, { both: true, label: 'do we know the same password?' }), text(60, 98, 'knows the password', { size: 12, cls: 'q' }), text(292, 98, 'knows the same one', { size: 12, cls: 'q' }), text(352, 66, 'no server is asked', { size: 12.5, anchor: 'start', cls: 'q' }),
+    dev('laptop', 60, 62, null), dev('ap', 292, 62, null), arrow(94, 60, 262, 60, { both: true, label: 'do we know the same password?' }), text(60, 98, 'knows the password', { size: 12, cls: 'q' }), text(292, 98, 'knows the same one', { size: 12, cls: 'q' }), text(352, 66, 'no server involved', { size: 12.5, anchor: 'start', cls: 'q' }),
     line(4, 122, 636, 122, 'l'),
     text(4, 146, 'Enterprise: everyone has a login of their own', { anchor: 'start', b: true, size: 14 }),
     dev('laptop', 60, 194, null), dev('ap', 292, 194, null), dev('server', 570, 194, null), arrow(94, 192, 262, 192, { both: true, label: '802.1X: I am j.berg' }), arrow(326, 192, 546, 192, { both: true, label: 'RADIUS: may j.berg join?' }),
