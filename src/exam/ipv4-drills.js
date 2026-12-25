@@ -18,7 +18,7 @@ export function block(ip, len) {
 /** The way to the answer in one or two sentences. */
 export function method(ip, len) {
   const b = block(ip, len);
-  if (b.size === 1) return `/${len} ends exactly after the ${NTH[b.i]} number: what stands before it is the network, the rest belongs to the hosts.`;
+  if (b.size === 1) return `/${len} ends exactly after the ${NTH[b.i]} number: everything up to there is the network, the rest belongs to the hosts.`;
   return `/${len} is ${fmtMask(len)}, and 256 \u2212 ${256 - b.size} = ${b.size}: networks start at multiples of ${b.size}${b.i < 3 ? ` in the ${NTH[b.i]} number` : ''}. ${b.v} lies in the block ${b.start} to ${b.end}.`;
 }
 
@@ -48,7 +48,8 @@ function limits(rng) {
   const used = new Set([right]);
   const take = (n, reason) => { n >>>= 0; if (used.has(n)) return []; used.add(n); return [[fmtIp(n), reason]]; };
   const inside = rng.shuffle([...Object.keys(VALUES).filter(k => k !== what).map(k => [VALUES[k].of(ip, len), `That is ${VALUES[k].is} of this network.`]), [broadcastOf(ip, len) + 1, 'There the next network begins.']]);
-  const slips = rng.shuffle([len + 1, len - 1, ...(len > 25 ? [24] : [])]).map(l => [VALUES[what].of(ip, l), `Right for /${l}, but the prefix is /${len}.`]);
+  const slips = rng.shuffle([...(len < 30 ? [len + 1] : []), len - 1, ...(len > 25 ? [24] : [])]) // a /31 has neither a network address nor a broadcast to take for one
+    .map(l => [VALUES[what].of(ip, l), `Right for /${l}, but the prefix is /${len}.`]);
   const x = [];
   for (const [n, reason] of [slips[0], inside[0], slips[1], inside[1], inside[2], inside[3]]) if (x.length < 3) x.push(...take(n, reason));
   return { q, a: fmtIp(right), x, why };
@@ -73,7 +74,7 @@ function fit(rng) {
   const what = rng.pick(['cameras', 'phones', 'sensors', 'laptops', 'card readers']);
   return {
     q: `${fmt(need - 1)} ${what} and their gateway need a network of their own. Which is the smallest one that is large enough?`, a: `/${len}`,
-    x: [[`/${len + 1}`, `It has room for ${fmt(room(len + 1))}, and ${fmt(need)} are needed: the gateway counts too.`], [`/${len - 1}`, `It is large enough, but half of its ${fmt(room(len - 1))} addresses would do.`], [`/${len + 2}`, `It has room for only ${fmt(room(len + 2))}.`]],
+    x: [[`/${len + 1}`, `It has room for ${fmt(room(len + 1))}, and ${fmt(need)} are needed: the gateway counts too.`], [`/${len - 1}`, `It is large enough, but half of its ${fmt(room(len - 1))} addresses would do.`], [`/${len + 2}`, len + 2 > 30 ? 'That leaves two addresses, enough only for a line between two routers.' : `It has room for only ${fmt(room(len + 2))}.`]],
     why: `${fmt(need)} addresses are needed. /${len + 1} offers ${fmt(room(len + 1))}, /${len} offers ${fmt(room(len))}.`,
   };
 }
@@ -82,7 +83,7 @@ function mask(rng) {
   const len = rng.pick([12, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30]);
   const i = Math.floor((len - 1) / 8), size = 2 ** ((i + 1) * 8 - len);
   const others = rng.some([len - 1, len + 1, len - 2, len + 2, len + 8 <= 30 ? len + 8 : len - 8].filter(l => l > 8 && l < 31 && l !== len), 3);
-  const why = `${i * 8} bits fill ${i === 1 ? 'the first number' : `the first ${['', '', 'two', 'three'][i]} numbers`} with 255. ${len - i * 8} more bits make ${256 - size} in the ${NTH[i]}.`;
+  const why = `${i * 8} bits fill ${i === 1 ? 'the first number' : `the first ${['', '', 'two', 'three'][i]} numbers`} with 255. ${len - i * 8} more ${len - i * 8 === 1 ? 'bit makes' : 'bits make'} ${256 - size} in the ${NTH[i]}.`;
   if (rng.chance(0.5)) return { q: `Which subnet mask belongs to /${len}?`, a: fmtMask(len), x: others.map(l => [fmtMask(l), `That is /${l}.`]), why };
   return { q: `A device shows the subnet mask ${fmtMask(len)}. How is that written as a prefix?`, a: `/${len}`, x: others.map(l => [`/${l}`, `/${l} is ${fmtMask(l)}.`]), why };
 }
@@ -111,7 +112,7 @@ function cut(rng) {
     return {
       q: `${fmtIp(base)}/${from} is cut into equal networks with the prefix /${to}. How many are there?`, a: fmt(n),
       x: [[fmt(n * 2), `That would take /${to + 1}.`], [fmt(n === 2 ? 1 : n / 2), n === 2 ? 'Then nothing would have been cut.' : `That would be the result of /${to - 1}.`], [fmt(2 ** (32 - to)), `That is the number of addresses in one /${to}.`]].filter(([v], i, l) => v !== fmt(n) && l.findIndex(y => y[0] === v) === i).concat([[fmt(n * 4), `That would take /${to + 2}.`]]).slice(0, 3),
-      why: `The prefix grows by ${bits} ${bits === 1 ? 'bit' : 'bits'}, and every bit doubles the number: ${Array.from({ length: bits }, () => 2).join(' x ')} = ${n}.`,
+      why: `The prefix grows by ${bits} ${bits === 1 ? 'bit' : 'bits'}, and every bit doubles the number: ${bits > 1 ? `${Array.from({ length: bits }, () => 2).join(' x ')} = ` : ''}${n}.`,
     };
   }
   const k = rng.int(2, Math.min(n, 5)), step = 2 ** (32 - to);
@@ -119,8 +120,8 @@ function cut(rng) {
   const nth = ['', 'first', 'second', 'third', 'fourth', 'fifth'];
   return {
     q: `${fmtIp(base)}/${from} is cut into /${to} networks. Which one is the ${nth[k]}?`, a: at(k),
-    x: [[at(k + 1), `Counting starts with ${at(1)}, so this is one further.`], [at(k + (k === 2 ? 2 : -1)), k === 2 ? 'That is two further.' : 'That is the one before.'], [`${fmtIp(base + (k - 1) * step * 2)}/${to}`, `The step is ${fmt(step)} addresses here, not ${fmt(step * 2)}.`]].filter(([v], i, l) => v !== at(k) && l.findIndex(y => y[0] === v) === i).concat([[at(k + 3), 'Too far along the row.'], [at(k + 4), 'Too far along the row.']]).slice(0, 3),
-    why: `Each /${to} has ${fmt(step)} addresses. The row starts ${[1, 2, 3].map(at).join(', ')}.`,
+    x: [[at(k + 1), `Counting starts with ${at(1)}, so this is one further.`], [at(k + (k === 2 ? 2 : -1)), k === 2 ? 'That is two further.' : 'That is the one before.'], [`${fmtIp(base + (k - 1) * step * 2)}/${to}`, `The step is ${fmt(step)} addresses here, not ${fmt(step * 2)}.`]].filter(([v], i, l) => v !== at(k) && l.findIndex(y => y[0] === v) === i).concat([k + 3, k + 4].map(j => [at(j), j > n ? `It lies outside ${fmtIp(base)}/${from}.` : 'Too far along the row.'])).slice(0, 3),
+    why: `Each /${to} has ${fmt(step)} addresses. ${n === 2 ? `The two are ${at(1)} and ${at(2)}` : `The row starts ${[1, 2, 3].map(at).join(', ')}`}.`,
   };
 }
 
@@ -154,7 +155,7 @@ function klass(rng, id) {
 // first two numbers of addresses that look alike
 const KIND = {
   private: { a: 'Private', make: rng => rng.pick([`10.${rng.int(0, 255)}`, `172.${rng.pick([16, 20, 24, 31, rng.int(16, 31)])}`, '192.168']), why: 'Private are 10.0.0.0/8, 172.16.0.0/12 (172.16 to 172.31) and 192.168.0.0/16. Routers on the internet do not carry them.' },
-  public: { a: 'Public', make: rng => rng.pick([`172.${rng.pick([15, 32, 33, 48])}`, `192.${rng.pick([167, 169, 170])}`, `11.${rng.int(0, 255)}`, `9.${rng.int(0, 255)}`, `169.${rng.pick([253, 255])}`, `126.${rng.int(1, 200)}`]), why: 'It looks close to a reserved range, but lies outside: private are only 10.x, 172.16 to 172.31, and 192.168.x.' },
+  public: { a: 'Public', make: rng => rng.pick([`172.${rng.pick([15, 32, 33, 48])}`, `192.${rng.pick([167, 169, 170])}`, `11.${rng.int(0, 255)}`, `9.${rng.int(0, 255)}`, `169.${rng.pick([253, 255])}`, `126.${rng.int(1, 200)}`]), why: 'It looks close to a range that is set aside, but lies outside. Set aside are 10.x, 172.16 to 172.31, 192.168.x, 127.x and 169.254.x.' },
   apipa: { a: 'Link-local (APIPA)', make: () => '169.254', why: '169.254.0.0/16: the device asked for an address by DHCP, got no answer, and gave itself one.' },
   loopback: { a: 'Loopback', make: rng => `127.${rng.pick([0, 0, rng.int(1, 255)])}`, why: 'The whole range 127.0.0.0/8 means "this machine". Such packets never leave it.' },
   multicast: { a: 'Multicast', make: rng => `${rng.pick([224, 239, rng.int(225, 238)])}.${rng.int(0, 255)}`, why: '224 to 239 (class D) are groups. No single device has such an address as its own.' },
@@ -174,7 +175,7 @@ function whichPrivate(rng) {
   const priv = rng.shuffle([`172.${rng.pick([16, 19, 28, 31])}.${tail()}`, `10.${tail()}.${rng.int(1, 254)}`, `192.168.${tail()}`]);
   const pub = rng.shuffle([`172.${rng.pick([32, 33, 40])}.${tail()}`, `172.${rng.pick([12, 14, 15])}.${tail()}`, `192.${rng.pick([167, 169])}.${tail()}`, `11.${tail()}.${rng.int(1, 254)}`]);
   return isPrivate
-    ? { q: 'Which of these addresses is private?', a: priv[0], x: pub.slice(0, 3).map(a => [a, a.startsWith('172') ? 'Only 172.16 to 172.31 are private.' : a.startsWith('192') ? 'Only 192.168 is private.' : 'Only what starts with 10 is private, not 11.']), why: KIND.private.why }
+    ? { q: 'Which of these addresses is private?', a: priv[0], x: pub.slice(0, 3).map(a => [a, a.startsWith('172') ? 'Of the 172 addresses only 172.16 to 172.31 are private.' : a.startsWith('192') ? 'Of the 192 addresses only 192.168 is private.' : 'What starts with 10 is private. This starts with 11.']), why: KIND.private.why }
     : { q: 'Which of these addresses can be used on the internet?', a: pub[0], x: priv.map(a => [a, a.startsWith('172') ? 'It lies between 172.16 and 172.31, so it is private.' : a.startsWith('192') ? 'Everything in 192.168 is private.' : 'Everything that starts with 10 is private.']), why: KIND.public.why };
 }
 

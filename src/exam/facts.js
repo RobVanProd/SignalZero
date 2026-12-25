@@ -2,28 +2,28 @@
 
 /**
  * The twenty services the objectives name. l4: what they run on. `name` as the exam writes it, `long` spelled out,
- * `does` in plain words, `twin` the encrypted (or the plain) counterpart.
+ * `does` in plain words, beginning with a verb so that "it ..." fits in front, `twin` the encrypted (or the plain) counterpart.
  */
 export const PORTS = [
-  { id: 'ftp', name: 'FTP', long: 'File Transfer Protocol', ports: [20, 21], l4: 'TCP', does: 'copies files; 21 carries the commands, 20 the files', twin: 'sftp', group: 'Files' },
+  { id: 'ftp', name: 'FTP', long: 'File Transfer Protocol', ports: [20, 21], l4: 'TCP', does: 'copies files; 21 carries the commands, 20 the files in active mode', twin: 'sftp', group: 'Files' },
   { id: 'sftp', name: 'SFTP', long: 'Secure File Transfer Protocol', ports: [22], l4: 'TCP', does: 'copies files inside an SSH connection', twin: 'ftp', group: 'Files' },
   { id: 'tftp', name: 'TFTP', long: 'Trivial File Transfer Protocol', ports: [69], l4: 'UDP', does: 'copies files with no login at all: firmware, phone settings, network boot', group: 'Files' },
-  { id: 'smb', name: 'SMB', long: 'Server Message Block', ports: [445], l4: 'TCP', does: 'Windows file shares and printers', group: 'Files' },
-  { id: 'ssh', name: 'SSH', long: 'Secure Shell', ports: [22], l4: 'TCP', does: 'an encrypted command line on another machine', twin: 'telnet', group: 'Remote control' },
-  { id: 'telnet', name: 'Telnet', long: 'Telnet', ports: [23], l4: 'TCP', does: 'the same without encryption: everyone on the path can read the password', twin: 'ssh', group: 'Remote control' },
-  { id: 'rdp', name: 'RDP', long: 'Remote Desktop Protocol', ports: [3389], l4: 'TCP', does: 'the screen of a Windows computer, from a distance', group: 'Remote control' },
-  { id: 'smtp', name: 'SMTP', long: 'Simple Mail Transfer Protocol', ports: [25], l4: 'TCP', does: 'mail from one mail server to the next', twin: 'smtps', group: 'Mail and web' },
-  { id: 'smtps', name: 'SMTPS', long: 'Simple Mail Transfer Protocol Secure', ports: [587], l4: 'TCP', does: 'mail from a user\'s program to the mail server, encrypted', twin: 'smtp', group: 'Mail and web' },
-  { id: 'http', name: 'HTTP', long: 'Hypertext Transfer Protocol', ports: [80], l4: 'TCP', does: 'web pages, readable by anyone on the path', twin: 'https', group: 'Mail and web' },
-  { id: 'https', name: 'HTTPS', long: 'Hypertext Transfer Protocol Secure', ports: [443], l4: 'TCP', does: 'web pages inside TLS', twin: 'http', group: 'Mail and web' },
-  { id: 'dns', name: 'DNS', long: 'Domain Name System', ports: [53], l4: 'UDP and TCP', does: 'names to addresses; TCP for large answers and zone transfers', group: 'Names, addresses, time' },
+  { id: 'smb', name: 'SMB', long: 'Server Message Block', ports: [445], l4: 'TCP', does: 'gives access to Windows file shares and printers', group: 'Files' },
+  { id: 'ssh', name: 'SSH', long: 'Secure Shell', ports: [22], l4: 'TCP', does: 'opens an encrypted command line on another machine', twin: 'telnet', group: 'Remote control' },
+  { id: 'telnet', name: 'Telnet', long: 'Telnet', ports: [23], l4: 'TCP', does: 'opens a command line without encryption: everyone on the path can read the password', twin: 'ssh', group: 'Remote control' },
+  { id: 'rdp', name: 'RDP', long: 'Remote Desktop Protocol', ports: [3389], l4: 'TCP', does: 'shows the screen of a Windows computer from a distance', group: 'Remote control' },
+  { id: 'smtp', name: 'SMTP', long: 'Simple Mail Transfer Protocol', ports: [25], l4: 'TCP', does: 'passes mail from one mail server to the next', twin: 'smtps', group: 'Mail and web' },
+  { id: 'smtps', name: 'SMTPS', long: 'Simple Mail Transfer Protocol Secure', ports: [587], l4: 'TCP', does: 'takes mail from a user\'s program to the mail server, encrypted', twin: 'smtp', group: 'Mail and web' },
+  { id: 'http', name: 'HTTP', long: 'Hypertext Transfer Protocol', ports: [80], l4: 'TCP', does: 'brings web pages, readable by anyone on the path', twin: 'https', group: 'Mail and web' },
+  { id: 'https', name: 'HTTPS', long: 'Hypertext Transfer Protocol Secure', ports: [443], l4: 'TCP', does: 'brings web pages inside TLS', twin: 'http', group: 'Mail and web' },
+  { id: 'dns', name: 'DNS', long: 'Domain Name System', ports: [53], l4: 'UDP and TCP', does: 'turns names into addresses; TCP for large answers and zone transfers', group: 'Names, addresses, time' },
   { id: 'dhcp', name: 'DHCP', long: 'Dynamic Host Configuration Protocol', ports: [67, 68], l4: 'UDP', does: 'hands out addresses; the server listens on 67, the client on 68', group: 'Names, addresses, time' },
   { id: 'ntp', name: 'NTP', long: 'Network Time Protocol', ports: [123], l4: 'UDP', does: 'keeps every clock on the same time', group: 'Names, addresses, time' },
-  { id: 'snmp', name: 'SNMP', long: 'Simple Network Management Protocol', ports: [161, 162], l4: 'UDP', does: 'the monitoring station asks devices on 161; devices send alarms (traps) to 162', group: 'Watching the network' },
-  { id: 'syslog', name: 'Syslog', long: 'Syslog', ports: [514], l4: 'UDP', does: 'log lines from every device to one collector', group: 'Watching the network' },
-  { id: 'ldap', name: 'LDAP', long: 'Lightweight Directory Access Protocol', ports: [389], l4: 'TCP', does: 'questions to the directory: who is this user, which groups?', twin: 'ldaps', group: 'Directory and data' },
-  { id: 'ldaps', name: 'LDAPS', long: 'Lightweight Directory Access Protocol over SSL', ports: [636], l4: 'TCP', does: 'the same inside TLS', twin: 'ldap', group: 'Directory and data' },
-  { id: 'sql', name: 'SQL Server', long: 'Structured Query Language Server', ports: [1433], l4: 'TCP', does: 'the Microsoft SQL Server database', group: 'Directory and data' },
+  { id: 'snmp', name: 'SNMP', long: 'Simple Network Management Protocol', ports: [161, 162], l4: 'UDP', does: 'lets the monitoring station ask devices on 161; devices send alarms (traps) to 162', group: 'Watching the network' },
+  { id: 'syslog', name: 'Syslog', long: 'Syslog', ports: [514], l4: 'UDP', does: 'sends log lines from every device to one collector', group: 'Watching the network' },
+  { id: 'ldap', name: 'LDAP', long: 'Lightweight Directory Access Protocol', ports: [389], l4: 'TCP', does: 'asks the directory about users and groups', twin: 'ldaps', group: 'Directory and data' },
+  { id: 'ldaps', name: 'LDAPS', long: 'Lightweight Directory Access Protocol over SSL', ports: [636], l4: 'TCP', does: 'asks the directory about users and groups, inside TLS', twin: 'ldap', group: 'Directory and data' },
+  { id: 'sql', name: 'SQL Server', long: 'Structured Query Language Server', ports: [1433], l4: 'TCP', does: 'takes queries for the Microsoft SQL Server database', group: 'Directory and data' },
   { id: 'sip', name: 'SIP', long: 'Session Initiation Protocol', ports: [5060, 5061], l4: 'UDP or TCP', does: 'sets up and ends phone calls; 5061 is the encrypted one', group: 'Voice' },
 ];
 export const portOf = id => PORTS.find(p => p.id === id);
@@ -38,7 +38,7 @@ export const IP_PROTOCOLS = [
 // ------------------------------------------------------------------ tables several objectives need
 /** 802.11 standards. rate = the highest theoretical rate, which nobody measures in a real building. */
 export const WIFI = [
-  { std: '802.11b', wifi: '', year: 1999, bands: '2.4 GHz', rate: '11 Mbps', width: '20 MHz', news: 'the first one everybody had' },
+  { std: '802.11b', wifi: '', year: 1999, bands: '2.4 GHz', rate: '11 Mbps', width: '22 MHz', news: 'the first one everybody had' },
   { std: '802.11a', wifi: '', year: 1999, bands: '5 GHz', rate: '54 Mbps', width: '20 MHz', news: 'the 5 GHz band' },
   { std: '802.11g', wifi: '', year: 2003, bands: '2.4 GHz', rate: '54 Mbps', width: '20 MHz', news: 'the speed of a in the band of b' },
   { std: '802.11n', wifi: 'Wi-Fi 4', year: 2009, bands: '2.4 and 5 GHz', rate: '600 Mbps', width: 'up to 40 MHz', news: 'MIMO: several antennas send several streams' },
@@ -49,7 +49,7 @@ export const WIFI = [
 /** Twisted-pair categories. */
 export const COPPER = [
   { cat: 'Cat 5', mhz: 100, speed: '100 Mbps', dist: '100 m', note: 'no longer installed' },
-  { cat: 'Cat 5e', mhz: 100, speed: '1 Gbps', dist: '100 m', note: 'the least one installs' },
+  { cat: 'Cat 5e', mhz: 100, speed: '1 Gbps', dist: '100 m', note: 'the least to install today' },
   { cat: 'Cat 6', mhz: 250, speed: '10 Gbps', dist: '55 m', note: '1 Gbps over the full 100 m' },
   { cat: 'Cat 6a', mhz: 500, speed: '10 Gbps', dist: '100 m', note: 'thicker; also for access points and strong PoE' },
   { cat: 'Cat 7', mhz: 600, speed: '10 Gbps', dist: '100 m', note: 'always shielded, rare in North America' },
