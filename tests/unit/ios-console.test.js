@@ -180,3 +180,40 @@ test('an access-list line that already exists is ignored, and "no" plus the line
   run('no permit udp any any eq bootps');
   assert.deepEqual(seqs(), [20, 30, 40]);
 });
+
+test('LLDP is off until somebody turns it on, on both sides; a phone introduces itself', () => {
+  const { eng, run } = consoleOn('DIST-SW-B', 11);
+  const cable = Object.values(eng.s.links).find(l => [l.a, l.b].every(x => ['DIST-SW-B', 'ACCESS-SW'].includes(x.dev)) && eng.linkStatus(l.id).up);
+  const port = (cable.a.dev === 'ACCESS-SW' ? cable.a : cable.b).port;
+  run('enable');
+  assert.equal(text(run('show lldp neighbors')), '% LLDP is not enabled');
+  run('configure terminal', 'lldp run', 'end');
+  assert.match(text(run('show lldp')), /Status: ACTIVE/);
+  assert.match(text(run('show lldp neighbors')), /^VOIP-PHONE +Gi0\/6 +\d+ +B,T +[0-9a-f.]{14}\n\nTotal entries displayed: 1$/m);
+  const other = createSession(eng, 'ACCESS-SW');
+  for (const c of ['enable', 'configure terminal', 'lldp run']) execute(eng, other, c);
+  assert.match(text(run('show lldp neighbors')), new RegExp(`^ACCESS-SW +Gi0/\\d+ +\\d+ +B +${port}$`, 'm'));
+  assert.match(text(run('show running-config')), /^lldp run$/m);
+  assert.doesNotMatch(text(run('show startup-config')), /^lldp run$/m, 'not saved yet');
+  run('configure terminal', 'no lldp run', 'end');
+  assert.equal(text(run('show lldp neighbors')), '% LLDP is not enabled');
+});
+
+test('the exam writes some commands in its own way: the console answers as a device does and names its own spelling', () => {
+  const sw = consoleOn('ACCESS-SW'), rtr = consoleOn('EDGE-RTR');
+  sw.run('enable'); rtr.run('enable');
+  for (const [on, line, answer, real] of [[sw, 'show mac-address-table', /% Invalid input/, 'show mac address-table'], [sw, 'show power', /% Incomplete command/, 'show power inline'], [rtr, 'show route', /% Invalid input/, 'show ip route']]) {
+    const r = on.run(line);
+    assert.match(text(r), answer, line);
+    assert.ok(notes(r).endsWith(`the command is: ${real}`), `${line}: ${notes(r)}`);
+    assert.equal(notes(on.run('show nonsense')), '');
+  }
+  assert.match(text(rtr.run('do show route')), /% Invalid/);
+  const saved = rtr.run('configure terminal', 'hostname NEW', 'end', 'show config');
+  assert.match(text(saved), /^Using \d+ out of 262136 bytes\n[\s\S]*^hostname EDGE-RTR$/m, 'show config shows what is saved');
+  assert.match(notes(saved), /show running-config/);
+  assert.equal(notes(rtr.run('show startup-config')), '');
+  assert.match(text(sw.run('show startup-config')), /^Using \d+ out of 524288 bytes$/m);
+  assert.match(text(sw.run('show lldp ?')), /neighbors +LLDP neighbor entries/);
+  assert.match(text(sw.run('show cdp ?')), /neighbors +CDP neighbor entries/);
+});

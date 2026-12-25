@@ -229,7 +229,7 @@ export default [
           firmware: `The device itself reports ${x.version}, and the maker wants ${x.good}. Support and contract still run.`,
           contract: `Its contract (${x.serial}) ${x.contract < d.today ? 'ended' : 'ends'} on ${iso(x.contract)}. The maker supports the model until ${iso(x.support)}, so it is worth renewing.`,
           remove: `Written off on ${iso(x.removed)}, and yet it answered last night at ${x.ip}. It still has power and a network, and its contract is still paid.`,
-          none: `It runs ${x.good} as it should, and contract and support last long enough.${x.sold < d.today ? ` The model is no longer sold since ${iso(x.sold)}, but it gets fixes until ${iso(x.support)}.` : ''}`,
+          none: `It runs ${x.good} as it should, and contract and support last long enough.${x.sold < d.today ? ` The model has not been sold since ${iso(x.sold)}, but it gets fixes until ${iso(x.support)}.` : ''}`,
         }[x.kind]])),
         badname: { Inventory: `The inventory says ${d.wrong}, but ${b.name} reports ${b.version}.`, Contracts: `No device has the serial number ${d.wrong}. ${b.name} reports ${b.serial}.`, IPAM: `Nobody answers at ${d.wrong}. ${b.name} answered at ${b.ip}.` }[d.where],
         badlist: { Inventory: 'The version stands only there and in the scan, and the device is right.', Contracts: 'The inventory and the device name the same serial number. Two digits were swapped in the contract.', IPAM: 'The address stands only there and in the scan, and the device is right.' }[d.where],

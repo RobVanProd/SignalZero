@@ -117,7 +117,7 @@ export class Grammar {
     for (const c of alive) {
       const spec = c.spec[i];
       if (!spec) { if (!partial) cr = true; continue; }
-      if (spec.kw) { if (spec.kw.startsWith(frag)) out.set(spec.kw, this.help[spec.kw] || ''); }
+      if (spec.kw) { if (spec.kw.startsWith(frag)) out.set(spec.kw, this.help[`${c.spec[i - 1]?.kw} ${spec.kw}`] ?? this.help[spec.kw] ?? ''); }
       else if (!partial) out.set(`<${spec.arg}>`, spec.type.help);
     }
     const lines = [...out.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, h]) => (partial ? k : `  ${k.padEnd(18)} ${h}`));

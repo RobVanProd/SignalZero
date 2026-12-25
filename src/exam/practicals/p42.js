@@ -53,7 +53,7 @@ const REPORTS = {
     body: e => {
       const ask = (server, answer) => [`C:\\Users\\operator>nslookup ${e.host} ${server}`, 'Server:  UnKnown', `Address:  ${server}`, '', 'Non-authoritative answer:', `Name:    ${e.host}`, `Address:  ${answer}`];
       const two = [ask(`${e.n}.10`, e.false), ask(e.other, e.right)];
-      return [`Since noon everyone in the house who opens ${e.host} lands on a copy of the page. All PCs use the resolver ${e.n}.10. The owner of the page says that its address has always been ${e.right}. You asked two resolvers.`, { term: [...two[e.first], '', ...two[1 - e.first]].join('\n'), title: 'PC in the office' }];
+      return [`Since noon everyone in the house who opens ${e.host} has landed on a copy of the page. All PCs use the resolver ${e.n}.10. The owner of the page says that its address has always been ${e.right}. You asked two resolvers.`, { term: [...two[e.first], '', ...two[1 - e.first]].join('\n'), title: 'PC in the office' }];
     },
     mark: e => ({ label: 'Which server holds the false record?', pick: [`${e.n}.10`, e.other, e.false, e.right].sort(), key: `${e.n}.10`, why: `${e.n}.10 answers with an address that its owner has never used. ${e.other} gives the right one. ${e.false} is only where the lie leads.` }),
     stop: { label: 'What brings the right page back for everyone?', of: ['Clear the cache of the resolver', 'Clear the DNS cache of every PC', 'Turn off the other resolver', 'Get a new certificate for the page'], why: 'The PCs would only ask the same resolver again. Once its cache is empty, it asks the owner of the name. An update and DNSSEC keep the lie from coming back.' },

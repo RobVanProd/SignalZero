@@ -285,6 +285,7 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
   lin('DOOR-CTRL', net(p, "cams", 70), 27, net(p, "cams", 65), { sshd: sshd() }, { role: 'Door access controller', zone: 'sectorb' });
   const phone = add(device('VOIP-PHONE', 'host', 'linux', { ipcfg: { dhcp: true, static: null }, role: 'Dispatch desk phone', zone: 'sectorb' }));
   addPort(phone, 'eth0');
+  phone.lldp = true; // phones introduce themselves to the switch
   for (const d of [swb, nurse, staff, cams, D['DOOR-CTRL'], phone]) d.powered = false;
 
   // ---------------------------------------------------------- links

@@ -40,7 +40,7 @@ const ASK = {
   ],
   console: [
     ['New switch', 'A new switch lies on the workbench in front of you. It has no address yet and needs its first settings.'],
-    ['Router next door', 'Someone has given the router in the next room a wrong address. It cannot be reached over the network any more. You can go there with a laptop.'],
+    ['Router next door', 'Someone has given the router in the next room a wrong address. It cannot be reached over the network anymore. You can go there with a laptop.'],
   ],
   oob: [
     ['Pumping station', 'The pumping station on the island has one internet line, and nobody is there. When this line is down, you still want to reach the command line of the router.'],
@@ -84,11 +84,11 @@ export default [{
     portal.n = PORTAL;
     return { asks, lap, vpn, home, gw, homeNet, len, list, three, inside, last, portal, guest: parseIp('10.42.10.0') + rng.int(100, 200) };
   },
-  brief: () => ['Five requests lie on the desk of the network office. Choose for each of them the way in that fits BEST.', 'Then look at a laptop at home. Until yesterday its VPN was a full tunnel. Since today it is a split tunnel. Follow three packets, first with the new setting and then with the old one.'],
+  brief: () => ['Five requests lie on the desk of the network office. Choose for each of them the way in that fits BEST.', 'Then look at a laptop at home. Until yesterday its VPN was a full tunnel. As of today it is a split tunnel. Follow three packets, first with the new setting and then with the old one.'],
   shows: d => [
     { title: 'Requests', body: [{ ol: d.asks.map(a => `**${a.t}.** ${a.q}`) }] },
     { title: 'The laptop at home and three ways', body: [{ fig: 'vpn-paths', args: { lap: fmtIp(d.lap), vpn: fmtIp(d.vpn), home: fmtIp(d.home), gw: fmtIp(d.gw) } }] },
-    { title: 'Since today: networks through the tunnel', body: [{ term: `10.42.0.0/16\n${net(d.list, d.len)}`, title: 'VPN program, split tunnel' }] },
+    { title: 'As of today: networks through the tunnel', body: [{ term: `10.42.0.0/16\n${net(d.list, d.len)}`, title: 'VPN program, split tunnel' }] },
     { title: 'Three packets of the laptop', body: [{ table: { cols: ['To', 'What is there'], mono: [0], rows: d.three.map(p => [fmtIp(p.a), p.n]) } }] },
   ],
   form: d => [
@@ -98,7 +98,7 @@ export default [{
     `Which address does the ${PORTAL} (\`${fmtIp(d.portal.a)}\`) see as the sender?`,
     { grid: { cols: ['', 'Split tunnel', 'Full tunnel'], rows: [['Sender', ...['split', 'full'].map(k => ({ key: `from-${k}`, pick: [d.lap, d.vpn, d.home, d.gw].map(fmtIp) }))]] } },
     d.last === 'portal'
-      ? { key: 'last', label: `The ${PORTAL} lets in only visitors with the address \`${fmtIp(d.gw)}\`. Since today it refuses the laptop. The split tunnel has to stay. What do you do?`, pick: [
+      ? { key: 'last', label: `The ${PORTAL} lets in only visitors with the address \`${fmtIp(d.gw)}\`. Today it refuses the laptop. The split tunnel has to stay. What do you do?`, pick: [
         `Send ${fmtIp(d.portal.a)} through the tunnel`, 'Take 10.42.0.0/16 out of the tunnel', `Send ${net(d.homeNet, 24)} through the tunnel`, `Set the address ${fmtIp(d.gw)} on the laptop`] }
       : { key: 'last', label: `In the home of a friend the laptop gets the address \`${fmtIp(d.guest)}/24\`. The split tunnel is up, but \`${fmtIp(d.inside.a)}\` does not answer. What is the MOST likely reason?`, pick: [
         'The friend\'s network uses the same addresses', 'The friend\'s router has no VPN program', 'A split tunnel reaches no server of the city', 'The address in the VPN has expired'] },

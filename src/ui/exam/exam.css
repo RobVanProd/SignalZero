@@ -295,7 +295,8 @@ td.x-cov{padding:3px 8px 3px 0!important}
 .x-job>p{font-size:16px;line-height:1.52;margin:10px 0}
 .x-ev{padding:18px 18px 40px;display:flex;flex-direction:column;gap:14px;background-image:var(--dots);background-size:12px 12px}
 .x-pane.con .x-ev{padding-bottom:18px}
-.x-inline{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:14px 0 18px -14px}
+.x-inline{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:14px 0 18px}
+.x-inline .x-exh{padding-left:10px;padding-right:10px}
 .x-inline>*{min-width:0}
 .x-exh{padding:12px 15px 14px;box-shadow:none}
 .x-exh>h4{margin:0 0 6px;font:600 14px var(--sans);color:var(--paper2)}

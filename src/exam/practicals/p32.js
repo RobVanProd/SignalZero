@@ -207,7 +207,7 @@ const NIGHTS = {
       odd: [`Damaged frames per hour, ${sw1}`, '', 0, 4, rng.int(31, 79) * 100], quiet: ['temp', 'space', 'wifi', 'bc', 'load', 'delay'], loud: ['mem'],
       flows: [[`Cameras to the recorder`, 'in the house', '93 GB', '90 to 100 GB'], ['Office PCs to many websites', 'provider', '2 GB', '1 to 3 GB'], [`${nas} to the backup site`, 'line of its own', '298 GB', '290 to 320 GB'], [`${p.pre}-RTR to 203.0.113.53, DNS`, 'provider', '4 MB', '3 to 5 MB']],
       talk: NONE, talkWhy: 'All rows are as usual. Damaged frames come from one link, whoever is talking on it. The log of the two switches explains them, not the flow data.',
-      endWhy: `${who} logs in to ${sw1}, port 24 goes down and up again, the configuration is changed, and ${sw2} reports different duplex modes. Since then frames get damaged on this link. (The nightly copy has no part in it.)`,
+      endWhy: `${who} logs in to ${sw1}, port 24 goes down and up again, the configuration is changed, and ${sw2} reports different duplex modes. Since then frames have been damaged on this link. (The nightly copy has no part in it.)`,
     };
   },
   power: (p, rng) => {

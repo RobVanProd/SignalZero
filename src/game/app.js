@@ -127,7 +127,7 @@ export class App {
 
   /**
    * Another tab has stored something. What it wrote is newer than what this tab holds, so it is taken over; a shift that
-   * went on over there is not saved from here any more.
+   * went on over there is not saved from here anymore.
    */
   onOtherTab(key, value) {
     if (this.store.wiped || (key !== null && !key.startsWith(PREFIX))) return;

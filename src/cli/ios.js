@@ -130,7 +130,7 @@ export function parseAce(kind, toks) {
  */
 export const NOT_SIMULATED = {
   help: {
-    snmp: 'snmp statistics', ntp: 'Network time protocol', lldp: 'LLDP information', controllers: 'Interface controller status', environment: 'Environmental monitor statistics', 'flash:': 'display information about flash: file system', file: 'Show filesystem information',
+    snmp: 'snmp statistics', ntp: 'Network time protocol', lldp: 'LLDP information', 'lldp neighbors': 'LLDP neighbor entries', 'lldp interface': 'LLDP interface status and configuration', 'lldp run': '', controllers: 'Interface controller status', environment: 'Environmental monitor statistics', 'flash:': 'display information about flash: file system', file: 'Show filesystem information',
     boot: 'show boot attributes', aaa: 'Authentication, Authorization and Accounting', ssh: 'Status of SSH server connections', sessions: 'Information about Telnet connections', hosts: 'IP domain-name, lookup style, nameservers, and host table', 'tech-support': 'Show system information for Tech-Support', license: 'Show license information',
     'policy-map': 'Show QoS Policy Map', vrrp: 'VRRP information', crypto: 'Encryption module', calendar: 'Display the hardware calendar', archive: 'Archive functions', radius: 'Shows radius information', tacacs: 'Shows tacacs+ server statistics', flow: 'Flow information',
     debugging: 'State of each debugging option', power: 'Switch Power', 'port-security': 'Show secure port information', monitor: 'SPAN information and configuration', dot1x: 'Dot1x information', authentication: 'Shows Auth Manager registrations or sessions', etherchannel: 'EtherChannel information', lacp: 'Port channel information', mls: 'Show MultiLayer Switching information', udld: 'UDLD information',
@@ -139,8 +139,8 @@ export const NOT_SIMULATED = {
     username: 'Establish User Name Authentication', banner: 'Define a login banner', service: 'Modify use of network based services', 'snmp-server': 'Modify SNMP engine parameters', 'radius-server': 'Modify RADIUS query parameters', 'tacacs-server': 'Modify TACACS query parameters', key: 'Key management', 'class-map': 'Configure CPL Class Map', system: 'Set the system configuration', 'port-channel': 'EtherChannel configuration', 'route-map': 'Create route-map or enter route-map command mode', reload: 'Halt and perform a cold restart', telnet: 'Open a telnet connection', debug: 'Debugging functions', logout: 'Exit from the EXEC', 'startup-config': 'Contents of startup configuration', protocols: 'Active network routing protocols', router: 'Enable a routing process', version: 'System hardware and software status',
   },
   both: {
-    show: ['snmp', 'snmp <LINE:rest>', 'ntp associations', 'lldp', 'lldp neighbors detail', 'lldp interface <IF>', 'controllers', 'environment', 'flash:', 'file systems', 'boot', 'aaa servers', 'ssh', 'sessions', 'hosts', 'tech-support', 'license', 'policy-map', 'policy-map interface <IF>', 'vrrp', 'vrrp brief', 'ip traffic', 'crypto key mypubkey rsa', 'calendar', 'archive', 'radius statistics', 'tacacs', 'flow monitor', 'ip sla statistics', 'interfaces counters', 'interfaces summary'],
-    config: ['ntp master', 'ntp master <NUM:n>', 'logging host <LINE:rest>', 'logging trap <LINE:rest>', 'logging <IP>', 'logging on', 'aaa new-model', 'aaa authentication <LINE:rest>', 'aaa authorization <LINE:rest>', 'aaa accounting <LINE:rest>', 'radius server <WORD:name>', 'radius-server <LINE:rest>', 'tacacs server <WORD:name>', 'tacacs-server <LINE:rest>', 'crypto key generate rsa', 'crypto key generate rsa <LINE:rest>', 'lldp run', 'cdp run', 'ip http server', 'ip http secure-server', 'clock timezone <LINE:rest>', 'archive', 'policy-map <WORD:name>', 'class-map <LINE:rest>', 'ip sla <NUM:n>', 'flow exporter <WORD:name>', 'flow monitor <WORD:name>', 'key chain <WORD:name>', 'boot system <LINE:rest>'],
+    show: ['snmp', 'snmp <LINE:rest>', 'ntp associations', 'lldp neighbors detail', 'lldp interface <IF>', 'controllers', 'environment', 'flash:', 'file systems', 'boot', 'aaa servers', 'ssh', 'sessions', 'hosts', 'tech-support', 'license', 'policy-map', 'policy-map interface <IF>', 'vrrp', 'vrrp brief', 'ip traffic', 'crypto key mypubkey rsa', 'calendar', 'archive', 'radius statistics', 'tacacs', 'flow monitor', 'ip sla statistics', 'interfaces counters', 'interfaces summary'],
+    config: ['ntp master', 'ntp master <NUM:n>', 'logging host <LINE:rest>', 'logging trap <LINE:rest>', 'logging <IP>', 'logging on', 'aaa new-model', 'aaa authentication <LINE:rest>', 'aaa authorization <LINE:rest>', 'aaa accounting <LINE:rest>', 'radius server <WORD:name>', 'radius-server <LINE:rest>', 'tacacs server <WORD:name>', 'tacacs-server <LINE:rest>', 'crypto key generate rsa', 'crypto key generate rsa <LINE:rest>', 'cdp run', 'ip http server', 'ip http secure-server', 'clock timezone <LINE:rest>', 'archive', 'policy-map <WORD:name>', 'class-map <LINE:rest>', 'ip sla <NUM:n>', 'flow exporter <WORD:name>', 'flow monitor <WORD:name>', 'key chain <WORD:name>', 'boot system <LINE:rest>'],
     if: ['mtu <NUM:n>', 'no mtu', 'delay <NUM:n>', 'no delay', 'load-interval <NUM:n>', 'no load-interval', 'cdp enable', 'lldp transmit', 'lldp receive', 'service-policy <LINE:rest>'],
   },
   switch: {
@@ -159,7 +159,7 @@ function buildGrammar(kind) {
   const g = new Grammar();
   g.kwHelp({
     show: 'Show running system information', enable: 'Turn on privileged commands', configure: 'Enter configuration mode', terminal: 'Configure from the terminal',
-    interface: 'Select an interface to configure', ip: 'Global IP configuration subcommands', route: 'Establish static routes', 'running-config': 'Current operating configuration',
+    interface: 'Select an interface to configure', ip: 'Global IP configuration subcommands', route: 'Establish static routes', 'running-config': 'Current operating configuration', configuration: 'Contents of Non-Volatile memory',
     shutdown: 'Shutdown the selected interface', no: 'Negate a command or set its defaults', description: 'Interface specific description', exit: 'Exit from configure mode',
     end: 'Exit from configure mode', switchport: 'Set switching mode characteristics', vlan: 'VLAN commands', 'spanning-tree': 'Spanning Tree Subsystem', ping: 'Send echo messages',
     traceroute: 'Trace route to destination', brief: 'Brief summary of IP status and configuration', interfaces: 'Interface status and configuration', status: 'Show interface line status',
@@ -185,6 +185,7 @@ function buildGrammar(kind) {
   g.add(ex, 'terminal length <NUM>', 'noop');
   g.add('exec', 'show running-config', 'sh-run');
   g.add('exec', 'show startup-config', 'sh-start');
+  g.add('exec', 'show configuration', 'sh-start', { old: true });
   g.add(ex, 'show version', 'sh-ver');
   g.add(ex, 'show clock', 'sh-clock');
   g.add(ex, 'show ip interface brief', 'sh-ipib');
@@ -192,6 +193,8 @@ function buildGrammar(kind) {
   g.add(ex, 'show interfaces <IF>', 'sh-int');
   g.add(ex, 'show cdp neighbors', 'sh-cdp');
   g.add(ex, 'show cdp neighbors detail', 'sh-cdp');
+  g.add(ex, 'show lldp', 'sh-lldp');
+  g.add(ex, 'show lldp neighbors', 'sh-lldp-nei');
   g.add('exec', 'show logging', 'sh-log');
   g.add('exec', 'clear logging', 'clear-log');
   g.add('exec', 'clear counters', 'clear-counters');
@@ -206,7 +209,7 @@ function buildGrammar(kind) {
   g.add('exec', 'show running-config interface <IF>', 'sh-run-if');
   // Valid IOS that this image does not simulate: answer with a labelled note, never a fake syntax error.
   const unimpl = (modes, template, alt) => g.add(modes, template, 'unimpl', { alt });
-  for (const t of ['show interfaces description', 'show protocols', 'show users', 'show privilege', 'show history', 'show inventory', 'show lldp neighbors', 'show line', 'show ntp status', 'show ip ssh', 'terminal monitor']) unimpl(ex, t);
+  for (const t of ['show interfaces description', 'show protocols', 'show users', 'show privilege', 'show history', 'show inventory', 'show line', 'show ntp status', 'show ip ssh', 'terminal monitor']) unimpl(ex, t);
   for (const t of ['show memory', 'reload', 'debug ip <LINE:rest>', 'telnet <LINE:rest>', 'clear arp-cache']) unimpl('exec', t);
   for (const t of ['username <LINE:rest>', 'enable secret <LINE:rest>', 'banner motd <LINE:rest>', 'service password-encryption', 'logging buffered <LINE:rest>', 'ntp server <LINE:rest>', 'snmp-server <LINE:rest>', 'ip name-server <LINE:rest>']) unimpl('config', t);
   for (const t of ['interface loopback <NUM:n>', 'interface vlan <VLAN>']) g.add(['config', 'if', 'if-ghost'], t, 'if-ghost');
@@ -276,6 +279,8 @@ function buildGrammar(kind) {
   g.add(['config', 'if', 'acl-ext', 'acl-std', 'vlan'], 'end', 'end');
   g.add(['config', 'if', 'acl-ext', 'acl-std', 'vlan'], 'do <LINE:cmd>', 'do');
   g.add(cfg, 'hostname <WORD:name>', 'hostname');
+  g.add(cfg, 'lldp run', 'lldp');
+  g.add(cfg, 'no lldp run', 'lldp');
   g.add(['config', 'if', 'acl-ext', 'acl-std', 'vlan'], 'interface <IF>', 'interface');
   g.add(cfg, 'no ip domain-lookup', 'noop');
   g.add(cfg, 'no ip domain lookup', 'noop');
@@ -420,6 +425,13 @@ export function iosSession(dev) {
 
 export function iosPrompt(eng, sess) { return promptFor(eng.s.devices[sess.dev], sess); }
 
+/** How CompTIA's list of commands writes some of them, and how the device wants them: whoever learns for the exam types these. */
+const EXAM_SPELLING = [
+  [/^\s*(do\s+)?sho?w?\s+mac-address-table\b/i, 'switch', 'show mac address-table'],
+  [/^\s*(do\s+)?sho?w?\s+route\s*$/i, 'router', 'show ip route'],
+  [/^\s*(do\s+)?sho?w?\s+power\s*$/i, 'switch', 'show power inline'],
+];
+
 /** What may follow "|" after a show command, with the words "?" prints. */
 const FILTERS = {
   append: 'Append redirected output to URL (URLs supporting append operation only)', begin: 'Begin with the line that matches', count: 'Count number of lines which match regexp',
@@ -490,9 +502,11 @@ export function iosExecute(eng, sess, raw) {
   }
   if (m.error) {
     if (m.error === 'ambiguous') return { lines: [`% Ambiguous command:  "${line.trim()}"`], prompt };
-    if (m.error === 'incomplete') return { lines: ['% Incomplete command.', ''], prompt };
-    if (sess.mode === 'user' && /^\s*(conf|sh\w*\s+(run|start|cable|log)|wr|test\s|cl)/i.test(line)) return { lines: [...caretLines(prompt, line, m.pos), '(Hint: privileged commands need "enable" first.)'].map((x, i) => (i === 2 ? { t: 'note', text: x } : x)), prompt };
-    return { lines: caretLines(prompt, line, m.pos), prompt };
+    const exam = EXAM_SPELLING.find(([re]) => re.test(line));
+    const say = exam ? [{ t: 'note', text: `trainer: the exam's list writes it like this. On a Cisco ${exam[1]} the command is: ${exam[2]}` }] : [];
+    if (m.error === 'incomplete') return { lines: ['% Incomplete command.', '', ...say], prompt };
+    if (sess.mode === 'user' && /^\s*(conf|sh\w*\s+(run|start|conf|cable|log)|wr|test\s|cl)/i.test(line)) return { lines: [...caretLines(prompt, line, m.pos), '(Hint: privileged commands need "enable" first.)'].map((x, i) => (i === 2 ? { t: 'note', text: x } : x)), prompt };
+    return { lines: [...caretLines(prompt, line, m.pos), ...say], prompt };
   }
   const ctx = { eng, dev, sess, args: m.args, line: line.trim(), raw, prompt, cmd: m.cmd };
   const out = run(m.cmd.handler, ctx);
@@ -550,8 +564,8 @@ function run(handler, ctx) {
     case 'sh-route-entry': L.push(...S.showIpRouteEntry(eng, dev, args.ip)); eng.event({ type: 'show', host: dev.id, what: 'route' }); return done();
     case 'unimpl': note(`training image: "${ctx.line}" is valid IOS but is not simulated here.${ctx.cmd.alt ? ` Try: ${ctx.cmd.alt}` : ''}`); return done();
     case 'sh-start': {
-      if (!dev.startup) { L.push(...S.runningConfig(eng, dev).slice(2)); return done(); }
-      L.push(...dev.startup);
+      L.push(...S.startupConfig(eng, dev));
+      if (ctx.cmd.old) note('trainer: this is the saved configuration, the same as "show startup-config". The settings in force now: show running-config');
       return done();
     }
     case 'sh-ver': L.push(...S.showVersion(eng, dev)); return done();
@@ -581,6 +595,9 @@ function run(handler, ctx) {
       return done();
     }
     case 'sh-cdp': L.push(...S.showCdp(eng, dev)); return done();
+    case 'sh-lldp': L.push(...S.showLldp(eng, dev)); return done();
+    case 'sh-lldp-nei': L.push(...S.showLldpNeighbors(eng, dev)); return done();
+    case 'lldp': if (/^no/i.test(ctx.line)) delete dev.lldp; else dev.lldp = true; mut(ctx); return done();
     case 'sh-log': L.push(...S.showLogging(eng, dev)); eng.event({ type: 'show', host: dev.id, what: 'logging' }); return done();
     case 'clear-log': dev.logging = []; L.push('Clear logging buffer [confirm]', ''); return done();
     case 'clear-counters': {

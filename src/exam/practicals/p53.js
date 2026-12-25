@@ -111,13 +111,13 @@ const TICKETS = {
   loop: (d, rng) => {
     const p = rng.int(5, 19), mac = `0242.1a00.${hex(rng, 2).join('')}`, m = rng.int(10, 48), s = rng.int(10, 24), flap = x => `09:${m}:${s + x}: %SW_MATM-4-MACFLAP_NOTIF: Host ${mac} in vlan ${d.a} is flapping\n between port Gi0/${p} and port Gi0/24`;
     return {
-      say: '"Nobody in the house can work any more. Even the phones are dead, and all lights on the switch flicker."', body: [{ term: `09:${m}:${s}: %LINK-3-UPDOWN: Interface GigabitEthernet0/${p}, changed state to up\n${flap(18)}\n${flap(23)}\n${flap(28)}`, note: 'Log of SW-A. Gi0/24 is the old cable to SW-B.' }],
+      say: '"Nobody in the house can work anymore. Even the phones are dead, and all lights on the switch flicker."', body: [{ term: `09:${m}:${s}: %LINK-3-UPDOWN: Interface GigabitEthernet0/${p}, changed state to up\n${flap(18)}\n${flap(23)}\n${flap(28)}`, note: 'Log of SW-A. Gi0/24 is the old cable to SW-B.' }],
       fix: [`Unplug the cable at Gi0/${p}`, 'Restart SW-A', `Switch off the PC with ${mac}`, 'Clear the MAC address table of SW-A', `Turn on PortFast at Gi0/${p}`],
       why: [`One MAC address jumps between Gi0/${p} and Gi0/24, again and again. Its frames go around in a ring.`, `It began seconds after the link at Gi0/${p} came up. Without this cable the ring is open. Then find out why spanning tree did not block it.`],
     };
   },
   root: (d, rng) => ({
-    say: '"Since the new switch came, copies between the two server rooms take ages. Nothing is broken."',
+    say: '"Since the new switch came, copies between the two server rooms have taken ages. Nothing is broken."',
     body: [`SW-A and SW-B stand in the two server rooms and are joined with 10 Gbps, at Te0/1. SW-C is new. It has one cable with 1 Gbps to each of them. On SW-A it is Gi0/${d.up}.`, { term: `SW-A#show spanning-tree vlan ${d.b} | begin Interface\n${TREE}\n${leaf(`Gi0/${d.up}`, 'Root', 'FWD', 4, d.up)}\n${leaf('Te0/1', 'Altn', 'BLK', 2, 25)}` }],
     fix: rng.pick([['A', 'C'], ['B', 'C']]).map(x => `Priority 4096 for VLAN ${d.b} on SW-${x}`).concat([`Priority 61440 for VLAN ${d.b} on SW-A`, 'no shutdown at Te0/1', 'Set Te0/1 to 1 Gbps by hand']),
     why: [`SW-A reaches the root bridge through Gi0/${d.up}, so SW-C is the root. The fast cable at Te0/1 is only the spare way.`, 'The lowest priority wins. The root belongs in a server room, where the fast cable is. Te0/1 is not shut down, it is blocked, and it opens by itself.'],

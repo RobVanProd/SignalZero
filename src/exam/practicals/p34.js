@@ -121,7 +121,7 @@ const SEEN = {
 };
 /** What can be wrong in today's zone. has: the extra record it needs; not: an extra record that would soften it. */
 const SLIPS = [
-  { k: 'web-old', w: 'target', s: 'web', at: 'www A', put: d => d.gone, why: d => `${d.gone} is no machine of the company any more. The web server has ${d.web}.` },
+  { k: 'web-old', w: 'target', s: 'web', at: 'www A', put: d => d.gone, why: d => `${d.gone} is no machine of the company anymore. The web server has ${d.web}.` },
   { k: 'mail-web', w: 'target', s: 'in', not: 'mx2', at: 'mail A', put: d => d.web, why: d => `${d.web} is the web server, and it takes no mail. The mail server has ${d.mail}.` },
   { k: 'mx-www', w: 'target', s: 'in', not: 'mx2', at: '@ MX', put: () => '10 www', why: () => 'www is the web server, and it takes no mail. The mail server is called mail.' },
   { k: 'mx-old', w: 'target', s: 'in', not: 'mx2', at: '@ MX', put: () => '10 mx.oldmail.example.', why: () => 'mx.oldmail.example is a server of somebody else. Mail for the company has to go to its own mail server.' },
@@ -241,7 +241,7 @@ const client = {
     if (d.cause === 'cache') D[d.who].dnsCache[NAME] = { addr: old, expires: eng.s.t + 80000, ttl: 86400 };
     return eng;
   },
-  brief: d => [`The person at **${d.who}** calls: "${['relay', 'aim', 'dhcp'].includes(d.cause) ? 'My PC was off for two weeks, and now nothing works any more.' : 'The page with the patient records does not open any more.'}"`, 'Find the cause and repair it. The PC may need a command of its own afterwards, before it notices.'],
+  brief: d => [`The person at **${d.who}** calls: "${['relay', 'aim', 'dhcp'].includes(d.cause) ? 'My PC was off for two weeks, and now nothing works anymore.' : 'The page with the patient records does not open anymore.'}"`, 'Find the cause and repair it. The PC may need a command of its own afterwards, before it notices.'],
   shows: d => [{ title: 'Network plan', body: [{ table: { cols: ['Network', 'Addresses', 'Gateway: EDGE-RTR', 'PC with a console'], rows: [['Clinic', `${addr(d, 'clinic', 0)}/24`, addr(d, 'clinic', 1), 'NURSE-STATION'], ['Staff', `${addr(d, 'staff', 0)}/24`, addr(d, 'staff', 1), 'STAFF-LAPTOP']] } }, { ul: [`CORE-SRV, \`${addr(d, 'clinic', 10)}\`, is the DHCP server of all networks (service \`isc-dhcp-server\`) and the DNS server (service \`named\`).`, `The patient records run on \`${addr(d, 'clinic', 20)}\`. Their name is \`${NAME}\`.`] }] }],
   tasks: d => {
     const role = d.who === 'STAFF-LAPTOP' ? 'staff' : 'clinic', noLease = ['relay', 'aim', 'dhcp'].includes(d.cause), app = parseIp(addr(d, 'clinic', 20));
@@ -266,7 +266,7 @@ const client = {
       zone: `The file has ${addr(d, 'clinic', 20)}, but the server answers ${addr(d, 'clinic', 99)}. Somebody has changed the file and forgotten \`rndc reload\`.`,
       cache: `The DNS server answers ${addr(d, 'clinic', 20)}, and yet the PC goes to ${addr(d, 'clinic', 99)}. \`ipconfig /displaydns\` shows the old entry.`,
     }[d.cause],
-    reach: { relay: 'The line belongs to the staff network. A device that has an address renews it directly at the server and notices nothing. One without an address has to call, and the call ends at the router.', aim: 'The line belongs to the staff network. A device that has an address renews it directly at the server and notices nothing. One without an address has to call, and the call goes to the wrong machine.', dhcp: 'All networks use this one server. It strikes first where a device has no address yet.', dns: 'Nobody gets an answer from it any more.', zone: 'The wrong answer comes from the server, so everybody gets it.', cache: 'The memory belongs to this one PC. Others who ask now get the right address.' }[d.cause],
+    reach: { relay: 'The line belongs to the staff network. A device that has an address renews it directly at the server and notices nothing. One without an address has to call, and the call ends at the router.', aim: 'The line belongs to the staff network. A device that has an address renews it directly at the server and notices nothing. One without an address has to call, and the call goes to the wrong machine.', dhcp: 'All networks use this one server. It strikes first where a device has no address yet.', dns: 'Nobody gets an answer from it anymore.', zone: 'The wrong answer comes from the server, so everybody gets it.', cache: 'The memory belongs to this one PC. Others who ask now get the right address.' }[d.cause],
   }),
   solve: d => {
     const vlan = d.par.vlans.staff, dhcp = addr(d, 'clinic', 10), fix = ['EDGE-RTR', 'enable', 'configure terminal', `interface Gi0/1.${vlan}`];

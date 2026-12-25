@@ -123,6 +123,12 @@ export function saveAllConfigs(eng) {
   for (const d of Object.values(eng.s.devices)) if (d.os === 'ios') { delete d.cfgAt; d.startup = runningConfig(eng, d).slice(2); }
 }
 
+/** The saved configuration. The first line says how much of the memory it takes; both sizes are those of the real models. */
+export function startupConfig(eng, d) {
+  const [first, ...rest] = d.startup || runningConfig(eng, d).slice(2);
+  return [`Using ${/\d+/.exec(first)[0]} out of ${d.kind === 'router' ? 262136 : 524288} bytes`, ...rest];
+}
+
 export function runningConfig(eng, d) {
   const L = [];
   const w = wallClock(d.cfgAt ?? eng.s.savedAt ?? eng.s.t);
@@ -136,6 +142,7 @@ export function runningConfig(eng, d) {
   // ---- ospf (Act II): the local account and SSH server the vty lines rely on (placeholder hashes: type 9 = scrypt, type 5 = MD5 on the older switch image)
   body.push(`username admin privilege 15 secret ${d.kind === 'router' ? '9 $9$nhEmQVczB7dqsO$X.HsgL6x1il0RxkOSSvyQYwucySCt7qFm4v7pqCxkKM' : '5 $1$bac996e2$qOIAhVE8NdotO4CZIWy151'}`, '!', 'ip ssh version 2', '!');
   if (d.relayTrustAll) body.push('ip dhcp relay information trust-all', '!');
+  if (d.lldp) body.push('lldp run', '!');
   if (d.kind === 'switch') {
     if (d.snoop.vlans.length) body.push(`ip dhcp snooping vlan ${fmtRangeList(d.snoop.vlans)}`);
     if (d.snoop.opt82 === false) body.push('no ip dhcp snooping information option');
@@ -486,6 +493,29 @@ export function showCdp(eng, d) {
   }
   L.push('', `Total cdp entries displayed : ${L.length - 5}`);
   return L;
+}
+
+const LLDP_OFF = '% LLDP is not enabled';
+
+export function showLldp(eng, d) {
+  return d.lldp ? ['', 'Global LLDP Information:', '    Status: ACTIVE', '    LLDP advertisements are sent every 30 seconds', '    LLDP hold time advertised is 120 seconds', '    LLDP interface reinitialisation delay is 2 seconds'] : [LLDP_OFF];
+}
+
+/** Off until somebody types "lldp run", on both sides: whoever does not speak it is not seen. Phones speak it by themselves. */
+export function showLldpNeighbors(eng, d) {
+  if (!d.lldp) return [LLDP_OFF];
+  const rows = [];
+  for (const p of Object.values(d.ports)) {
+    const l = eng.linkAt(d.id, p.name);
+    if (!l || !eng.linkStatus(l.id).up) continue;
+    const peer = l.a.dev === d.id && l.a.port === p.name ? l.b : l.a;
+    const od = eng.s.devices[peer.dev];
+    if (!od.lldp) continue;
+    const ios = od.os === 'ios';
+    rows.push(`${pad(od.hostname.slice(0, 20), 20)}${pad(p.name, 15)}${pad(String(91 + (od.index * 7) % 30), 11)}${pad(ios ? (od.kind === 'router' ? 'R' : 'B') : 'B,T', 16)}${ios ? peer.port : macCisco(od.ports[peer.port].mac)}`);
+  }
+  return ['', 'Capability codes:', '    (R) Router, (B) Bridge, (T) Telephone, (C) DOCSIS Cable Device', '    (W) WLAN Access Point, (P) Repeater, (S) Station, (O) Other', '',
+    `${pad('Device ID', 20)}${pad('Local Intf', 15)}${pad('Hold-time', 11)}${pad('Capability', 16)}Port ID`, ...rows, '', `Total entries displayed: ${rows.length}`, ''];
 }
 
 export function showLogging(eng, d) {

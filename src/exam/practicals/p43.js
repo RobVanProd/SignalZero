@@ -62,7 +62,7 @@ const CASES = {
       ['deny', ['anyone'], ['anywhere'], ['all'], 'The implicit deny would stop the rest as well, but it does not count.', 'Whoever it is.', 'Every packet that is turned away should be counted, wherever it wants to go.', 'On every port.'],
     ],
     at: ['Gi0/0, in', 'Gi0/0, out', 'Gi0/2, in', 'Gi0/1.10, in'], atWhy: 'What comes from the internet enters the router through Gi0/0. There it is stopped before it is inside.',
-    swap: ['The attackers reach the web page again', 'Nobody reaches the web page any more', 'Everything from the internet gets in'], swapWhy: '"anyone" includes the attackers. If the permit comes first, it lets them through, and the deny below is never read.',
+    swap: ['The attackers reach the web page again', 'Nobody reaches the web page anymore', 'Everything from the internet gets in'], swapWhy: '"anyone" includes the attackers. If the permit comes first, it lets them through, and the deny below is never read.',
   }),
   desk: (s, h) => ({
     list: 'SERVERS-OUT', nets: [['Internet', 'provider', 'Gi0/0'], ['Offices', `10.${s}.20.0/24`, 'Gi0/1.20', 'front desk PC'], ['Servers', `10.${s}.10.0/24`, 'Gi0/1.10', 'app server'], ['Guests', `10.${s}.30.0/24`, 'Gi0/1.30']],
@@ -184,7 +184,7 @@ const FOUND = {
     seen: d => `\`show ip interface ${ifs(d).guests}\` named ${LISTNAME} as the outgoing list. So it checked what goes to the guests. All of that has an address of the house as its destination, and the deny caught it.`,
   },
   office: {
-    cause: 'place', say: `${OPEN} The offices cannot open it any more.`, on: ['offices', 'aclIn'], lines: GOOD, hits: { names: 77, shut: 58, rest: 1290 }, works: ['names', 'net', 'extra'], fix: d => [`interface ${ifs(d).offices}`, `no ip access-group ${LISTNAME} in`, ...move(d)],
+    cause: 'place', say: `${OPEN} The offices cannot open it anymore.`, on: ['offices', 'aclIn'], lines: GOOD, hits: { names: 77, shut: 58, rest: 1290 }, works: ['names', 'net', 'extra'], fix: d => [`interface ${ifs(d).offices}`, `no ip access-group ${LISTNAME} in`, ...move(d)],
     seen: d => `${LISTNAME} was applied to ${ifs(d).offices}, where the offices are. They were checked, and the guests were not.`,
   },
   loose: {
@@ -204,7 +204,7 @@ const FOUND = {
     tells: (p, d) => `A list called ${LISTNAME} keeps the guests of ${p} away from the servers, and it works. From today on they should also be able to ${EXTRA[d.extra][1]}.`,
   },
 };
-const story = d => { const f = FOUND[d.kind], [p] = d.place; return f.tells ? f.tells(p, d) : `Since yesterday a list called ${LISTNAME} is supposed to keep the guests of ${p} away from the servers. ${f.say}`; };
+const story = d => { const f = FOUND[d.kind], [p] = d.place; return f.tells ? f.tells(p, d) : `Since yesterday a list called ${LISTNAME} has been supposed to keep the guests of ${p} away from the servers. ${f.say}`; };
 const site = (names, body, ports) => ({ kind: 'web', unit: 'nginx', active: true, listen: ports.map(port => ({ proto: 'tcp', port })), sites: [{ names, cert: { names }, routes: { '/': { status: 200, body } }, default: true }] });
 
 const guestAcl = {

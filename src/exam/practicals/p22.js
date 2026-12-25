@@ -53,7 +53,7 @@ const MODES = { passive: ['active'], active: ['active', 'passive'], on: ['on'] }
 // ---------------------------------------------------------------- stp-election
 const COST = { '100 Mbps': 19, '1 Gbps': 4, '10 Gbps': 2 };
 const ROLES = { root: 'root port', desg: 'designated', block: 'blocked' };
-const NOWAY = 'It does not reach it any more', NOBODY = 'None, the election is over';
+const NOWAY = 'It does not reach it anymore', NOBODY = 'None, the election is over';
 /** Where the switches stand, which cables join them, and where the names go. */
 const SHAPES = {
   triangle: { h: 366, at: { SW1: [320, 60], SW2: [130, 318], SW3: [510, 318] }, up: ['SW1'], cables: [['SW1', 'SW2'], ['SW1', 'SW3'], ['SW2', 'SW3']] },

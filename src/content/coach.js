@@ -304,7 +304,7 @@ COACH.M11 = [
     id: 'wan', must: true, title: 'Address the WAN link', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 address 2001:db8:ffff:1::2/64' },
     how: 'Type interface g0/0, then ipv6 address 2001:db8:ffff:1::2/64 (the address on the ISP\'s sheet).',
     done: c => has6(c, 'Gi0/0', '2001:db8:ffff:1::2'),
-    learned: 'This is the address the ISP routes the clinic\'s whole 2001:db8:42::/48 to. There is no NAT for IPv6 here: every clinic address is globally unique and is routed end to end. That also means nothing hides the clinic\'s hosts from the internet any more; that is a firewall\'s job.',
+    learned: 'This is the address the ISP routes the clinic\'s whole 2001:db8:42::/48 to. There is no NAT for IPv6 here: every clinic address is globally unique and is routed end to end. That also means nothing hides the clinic\'s hosts from the internet anymore; that is a firewall\'s job.',
   },
   {
     id: 'lan', must: true, title: 'Give the clinic VLAN a /64', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 address 2001:db8:42:10::1/64' },
