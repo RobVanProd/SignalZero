@@ -24,8 +24,17 @@ export function normalize(raw, obj) {
   return it;
 }
 
+// Units of one kind, so that 600 Mbps stands before 6.9 Gbps, and 550 m before 5 km. All others count as they are.
+const SCALE = { kbps: 1e3, Mbps: 1e6, Gbps: 1e9, 'Mb/s': 1e6, 'Gb/s': 1e9, MHz: 1e6, GHz: 1e9, m: 1, km: 1e3, ms: 1e-3, second: 1, minute: 60, hour: 3600, day: 86400 };
+const UNIT = '%|[kMG]bps|[MG]b\\/s|[MG]Hz|km|ms|m|W|V|dBm|dB|(?:second|minute|hour|day)s?';
+const AMOUNT = new RegExp(`^[-−]?[\\d.,:/ ]+(?: ?(${UNIT}))?$`);
+
 /** Numbers in the order a person would write them: "/8" before "/16", "9,000 hours" before "12,000 hours", 10.0.9.0 before 10.0.20.0. */
-const sizes = t => (/^\d+\.\d+\.\d+\.\d+/.test(t) ? t.split(/[./]/).map(Number) : [parseFloat(t.replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/^\//, ''))]);
+function sizes(t) {
+  if (/^\d+\.\d+\.\d+\.\d+/.test(t)) return t.split(/[./]/).map(Number);
+  const unit = AMOUNT.exec(t)?.[1] || '';
+  return [parseFloat(t.replace('−', '-').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/^\//, '')) * (SCALE[unit] ?? SCALE[unit.replace(/s$/, '')] ?? 1)];
+}
 const bySize = (a, b) => { const x = sizes(a), y = sizes(b), i = x.findIndex((v, k) => v !== y[k]); return i < 0 ? x.length - y.length || a.localeCompare(b) : x[i] - (y[i] ?? -1); };
 
 /**
@@ -34,7 +43,7 @@ const bySize = (a, b) => { const x = sizes(a), y = sizes(b), i = x.findIndex((v,
  */
 export function present(item, rng) {
   if (item.kind === 'one' || item.kind === 'many') {
-    const sorted = item.options.every(o => /^-?[\d.,:/ ]+( ?(%|GHz|MHz|Gbps|Mbps|ms|m|km|W|V|dBm|dB|hours?|minutes?|days?))?$/.test(o.t));
+    const sorted = item.options.every(o => AMOUNT.test(o.t));
     const idx = item.options.map((_, i) => i);
     // numbers stand in order, as on the real paper; everything else is shuffled
     return { order: sorted ? idx.sort((a, b) => bySize(item.options[a].t, item.options[b].t)) : rng.shuffle(idx) };

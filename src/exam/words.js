@@ -95,7 +95,7 @@ export const WORDS = [
   // radio
   { g: 'radio', a: 'AP', t: 'Access Point', m: 'connects wireless devices to the cabled network' },
   { g: 'radio', a: 'WAP', t: 'Wireless Access Point', m: 'a box that lets phones and laptops into the cabled network by radio' },
-  { g: 'radio', a: 'BSSID', t: 'Basic Service Set Identifier', m: 'the MAC address of one radio of one access point' },
+  { g: 'radio', a: 'BSSID', t: 'Basic Service Set Identifier', m: 'the MAC address under which one radio of an access point sends one network name' },
   { g: 'radio', a: 'SSID', t: 'Service Set Identifier', m: 'the name of a wireless network' },
   { g: 'radio', a: 'ESSID', t: 'Extended Service Set Identifier', m: 'one network name shared by many access points, so that people can roam' },
   { g: 'radio', a: 'MIMO', t: 'Multiple Input Multiple Output', m: 'several antennas send several streams at once' },

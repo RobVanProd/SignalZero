@@ -228,7 +228,7 @@ const survey = {
       { ul: [
         `In every room the loudest access point is heard with ${minus(NEED.signal)} dBm or better at the cross. One room is out of reach whatever you set. Name it.`,
         `In the other rooms the loudest access point is at least ${NEED.apart} dB louder than any other one on the same channel or on one that overlaps it.`,
-        d.band === 'g24' ? 'Channels are 20 MHz wide. Use only the three that never overlap one another.' : 'Channels are 40 MHz wide, so each takes two numbers. Use none on which an access point has to give way to radar, because the harbor is in sight.',
+        d.band === 'g24' ? 'Channels are 20 MHz wide. Use only the three that never overlap one another.' : 'Channels are 40 MHz wide, so each takes two numbers. Use none on which an access point has to give way to radar. The ships in the harbor use it all day.',
         d.taken ? `The building next door fills ${d.taken}. Leave that pair to it.` : null,
       ].filter(Boolean) },
     ];
@@ -307,7 +307,7 @@ const SAYS = {
 const setup = {
   id: 'wlan-setup', title: 'Three networks, one set of access points', on: ['g24', 'g5', 'g6', 'wpa2', 'wpa3', 'psk', 'guest', 'portal'], minutes: 9, exam: true,
   make(rng) {
-    const P = rng.pick(PLACES), net = rng.int(11, 90), ids = rng.shuffle([110, 120, 130, 140, 150, 160, 170, 180]).slice(0, Object.keys(P.vlans).length).sort((a, b) => a - b);
+    const P = rng.pick(PLACES), n = rng.int(11, 90), net = n === 42 || n === 43 ? n + 50 : n, /* 10.42 and 10.43 are the clinic and its branch */ ids = rng.shuffle([110, 120, 130, 140, 150, 160, 170, 180]).slice(0, Object.keys(P.vlans).length).sort((a, b) => a - b);
     const vlans = rng.shuffle(Object.entries(P.vlans)).map(([name, holds], i) => ({ id: ids[i], name, holds }));
     const mix = rng.pick([['own', 'key', 'guest'], ['own', 'key', 'guest'], ['own', 'key', 'key'], ['own', 'own', 'guest']]);
     const left = { own: rng.shuffle(P.own), key: rng.shuffle(P.key), guest: [P.guest] };

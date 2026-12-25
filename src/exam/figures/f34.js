@@ -14,7 +14,7 @@ function relay() {
     num(426, 80, 2), say(442, 68, 'to 10.42.10.10: a PC', { anchor: 'start' }), say(442, 85, 'behind 10.42.20.1 asks', { anchor: 'start', b: true }), arrow(344, 106, 566, 106, { cls: 'd' }),
     line(588, 170, 588, 206, 'v'), box(430, 206, 196, 46, ['10.42.20.1 belongs to', 'the scope of VLAN 20'], { cls: 'fv v', size: 12.5 }), num(430, 206, 3),
     arrow(566, 130, 344, 130, { cls: 'g' }), num(426, 150, 4), say(442, 154, 'offer, to 10.42.20.1', { anchor: 'start' }),
-    arrow(296, 130, 86, 130, { cls: 'g' }), num(106, 150, 5), say(122, 154, '10.42.20.100 is free', { anchor: 'start' }));
+    arrow(296, 130, 86, 130, { cls: 'g' }), num(116, 150, 5), say(132, 154, 'free: 10.42.20.100', { anchor: 'start' }));
 }
 
 /** What an IPv6 address made without a server consists of. */
@@ -22,7 +22,7 @@ function slaac() {
   return svg(620, 268, 'SLAAC. The PC asks all routers whether there is a router. The router tells everyone the prefix 2001:db8:42:10::/64 and that it is the way out. The PC adds a second half of its own and has a complete address.',
     dev('pc', 56, 62, 'DISPATCH-01'), dev('router', 564, 62, 'EDGE-RTR'),
     arrow(94, 44, 534, 44, { cls: 'a' }), say(314, 36, 'router solicitation: is there a router?', { b: true }),
-    arrow(534, 86, 94, 86, { cls: 'd' }), say(314, 78, 'router advertisement: this is 2001:db8:42:10::/64,', { b: true }), say(314, 104, 'and I am the way out', { b: true }),
+    arrow(534, 86, 94, 86, { cls: 'd' }), say(314, 62, 'router advertisement: this is 2001:db8:42:10::/64,', { b: true }), say(314, 78, 'and I am the way out', { b: true }),
     path('M56 108V150', 'g'), path('M50 141l6 9 6-9', 'g'),
     strip(6, 154, 608, 42, [['2001:db8:42:10', 1, 'fd'], ['8343:2941:57e8:5257', 1, 'fg']], { size: 15 }),
     say(158, 216, 'the network'), say(158, 232, 'the same for everyone, from the router', { cls: 'q' }), say(462, 216, 'the device'), say(462, 232, 'made by the PC itself', { cls: 'q' }),

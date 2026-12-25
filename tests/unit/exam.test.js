@@ -75,6 +75,10 @@ test('options are shuffled, numbers stand in order, steps are never handed over 
     assert.deepEqual(present(nets, rngOf(3)).order.map(i => nets.options[i].t), row);
   }
   const order = normalize({ id: 'c', on: ['dns'], q: '?', order: ['1', '2', '3'], why: '.' }, '1.4');
+  for (const row of [['54 Mbps', '600 Mbps', '6.9 Gbps', '9.6 Gbps'], ['30 m', '100 m', '550 m', '10 km'], ['45 minutes', '2 hours', '1 day', '3 days'], ['−89 dBm', '−71 dBm', '−58 dBm', '5 dBm'], ['5 GHz', '6 GHz', '24 GHz', '60 GHz'], ['800 ms', '900 ms', '1 minute', '2 minutes']]) {
+    const units = normalize({ id: 'u', on: ['dns'], q: '?', a: row[2], x: [row[3], row[0], row[1]].map(t => [t, '.']), why: '.' }, '1.4');
+    assert.deepEqual(present(units, rngOf(5)).order.map(i => units.options[i].t), row, 'amounts are compared, not figures');
+  }
   for (let s = 0; s < 200; s++) assert.equal(mark(order, present(order, rngOf(s)).steps).right, false);
 });
 
