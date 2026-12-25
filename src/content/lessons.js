@@ -137,10 +137,10 @@ export const LESSONS = [
       },
       {
         id: 'cache', kind: 'task', teaches: ['arp-cache', 'arp-failure'], title: 'What PC-A remembered', bench: 'A', support: 'guided',
-        body: ['The answer to an ARP request is kept in the neighbour table (the ARP cache), so the next packets do not need to ask again.'],
-        goal: 'Read PC-A\'s neighbour table, ping PC-B once more and compare the frames. Then see what happens when nobody answers ARP.',
+        body: ['The answer to an ARP request is kept in the neighbor table (the ARP cache), so the next packets do not need to ask again.'],
+        goal: 'Read PC-A\'s neighbor table, ping PC-B once more and compare the frames. Then see what happens when nobody answers ARP.',
         commands: [
-          { dev: 'PC-A', text: 'ip neigh', words: [word('ip neigh', 'show the neighbour (ARP) table: IP address → MAC address, and how fresh the entry is')] },
+          { dev: 'PC-A', text: 'ip neigh', words: [word('ip neigh', 'show the neighbor (ARP) table: IP address → MAC address, and how fresh the entry is')] },
           { dev: 'PC-A', text: `ping -c 1 ${A['PC-B']}`, words: [word('-c 1', 'a single echo')] },
           { dev: 'PC-A', text: `ping -c 2 ${A.nobody}`, words: [word(A.nobody, 'an address on PC-A\'s network that no device owns')] },
           { dev: 'PC-A', text: 'ip neigh', words: [word('ip neigh', 'look at the table again')] },
@@ -148,7 +148,7 @@ export const LESSONS = [
         predict: {
           q: 'When you ping PC-B again now, will PC-A broadcast another ARP request?',
           options: [
-            { text: 'No: the MAC is still in its neighbour table', correct: true, why: 'The entry is REACHABLE, so PC-A sends the echo at once.' },
+            { text: 'No: the MAC is still in its neighbor table', correct: true, why: 'The entry is REACHABLE, so PC-A sends the echo at once.' },
             { text: 'Yes: ARP happens before every packet', why: 'That would double the traffic; hosts cache ARP answers.' },
           ],
         },
@@ -210,7 +210,7 @@ export const LESSONS = [
           'R1 is a router, so it accepts the packet, looks up 192.168.20.0/24 (its eth1 network), lowers the TTL from 64 to 63 and sends a new frame from its own eth1 MAC, after ARPing for the server on that network. The reply comes back the same way: the server sends it to its own gateway, R1. "ttl=63" in the output is that one router hop.',
           'Only a router does this. A PC that receives a packet for someone else\'s IP address discards it (IP forwarding is off on hosts), so a default gateway has to be a router.',
         ],
-        check: { q: `Run "ip neigh" on PC-A. Why is ${A.SRV} not in PC-A's neighbour table?`, options: [{ text: 'PC-A never sends frames to the server directly; it sends them to R1', correct: true }, { text: 'The server did not answer ARP', misconception: 'arp-remote' }, { text: 'The table only keeps one entry' }] },
+        check: { q: `Run "ip neigh" on PC-A. Why is ${A.SRV} not in PC-A's neighbor table?`, options: [{ text: 'PC-A never sends frames to the server directly; it sends them to R1', correct: true }, { text: 'The server did not answer ARP', misconception: 'arp-remote' }, { text: 'The table only keeps one entry' }] },
         objectives: ['5.3', '1.1', '5.5'],
       },
       {

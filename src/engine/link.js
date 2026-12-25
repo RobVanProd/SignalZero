@@ -59,7 +59,7 @@ export function linkStatus(state, link) {
   if (!pa || !pb) return { up: false, reason: 'unknown endpoint' };
   if (link.cut) return { up: false, reason: 'cable fault (open circuit)', fault: 'cut' };
   if (pa.kind !== pb.kind) {
-    return { up: false, reason: `incompatible ports (${pa.kind} ↔ ${pb.kind}); a console port does not carry Ethernet`, fault: 'incompatible' };
+    return { up: false, reason: `incompatible ports (${pa.kind} and ${pb.kind}); a console port does not carry Ethernet`, fault: 'incompatible' };
   }
   if (pa.kind === 'console') return { up: false, reason: 'two console ports: serial lines, no Ethernet and no link light', fault: 'incompatible' };
   if (pa.media !== pb.media || (link.media !== pa.media && link.media !== 'wifi')) {

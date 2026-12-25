@@ -282,6 +282,21 @@ test('names: city, network and room are said in one place', () => {
   assert.deepEqual(loose, []);
 });
 
+test('voice: one English, that of the exam and of the consoles, and no sign that a phone may draw as a coloured picture', () => {
+  const bare = f => read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/ .*$/gm, '$1'); // without comments
+  const british = /\b\w*(?:neighbour|behaviour|colour|centre|labell(?!edby)|modell|judgement|randomis|recognis)\w*|\bfibre\b(?! channel)/gi;
+  const picture = /(?![\d#*\u00a9\u00ae\u2122])\p{Emoji}/gu;
+  const found = [];
+  for (const f of files('src', /\.js$/)) {
+    const text = bare(f);
+    // what real tools print is not ours to spell, and the drawing code has no sentences
+    if (!/src[\\/]cli|world[\\/](holo|textures|style|roomlight)\.js$/.test(f)) for (const m of text.matchAll(british)) found.push(`${f}: ${m[0]}`);
+    // inside the engine a patch cord is called A\u2194B; nobody sees that
+    for (const m of text.replace(/\u2194(?=\$\{b\}`|')/g, '').matchAll(picture)) found.push(`${f}: ${m[0]}`);
+  }
+  assert.deepEqual(found, []);
+});
+
 test('the restoration scene looks into the open room, never at a wall', () => {
   const free = (x, z) => x > ROOM.x0 + 0.5 && x < ROOM.x1 - 0.5 && z > ROOM.z0 + 0.5 && z < ROOM.z1 - 0.5 && !(x > LOBBY.x0 - 0.3 && z > LOBBY.z0 - 0.3);
   for (const [name, [x, z, yaw, , fov]] of Object.entries(VIEWS)) {

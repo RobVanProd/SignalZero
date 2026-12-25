@@ -240,7 +240,7 @@ export const FAULTS = [
   },
   {
     id: 'ipv6-default-route', title: 'IPv6 default route points at a host that does not exist', objectives: ['2.1', '1.8', '5.3'],
-    hint: 'Follow the packet past the gateway in the address family that fails: tracert -6 from the affected client, then the router\'s IPv6 routes and neighbours. Does the next hop exist?',
+    hint: 'Follow the packet past the gateway in the address family that fails: tracert -6 from the affected client, then the router\'s IPv6 routes and neighbors. Does the next hop exist?',
     // ::9 is inside the connected WAN /64, so IOS installs the route; Neighbor Discovery for it then fails and
     // EDGE-RTR returns ICMPv6 address unreachable.
     inject(eng) { cli(eng)('EDGE-RTR', 'enable', 'configure terminal', `no ipv6 route ::/0 ${WAN6.isp}`, 'ipv6 route ::/0 2001:db8:ffff:1::9', 'end'); return { change: 'EDGE-RTR: WAN migration prep (IPv6)' }; },
@@ -342,7 +342,7 @@ const HINTS = {
   '4.3': 'Read the ACL hit counters (show access-lists) while repeating the failing test.',
   '5.3': 'Separate name, address, path and service: nslookup, ping by IP, tracert, then curl -v.',
   '1.4': 'Which protocol and port does the failing application need, and does anything filter it?',
-  '1.8': 'Check IPv6 layer by layer: does the client have a global IPv6 address and a default router (ipconfig, ip -6 addr, ip -6 route)? Does the router advertise, route and resolve neighbours (show ipv6 interface, show ipv6 route, show ipv6 neighbors, show ipv6 access-list)?', // ---- ipv6
+  '1.8': 'Check IPv6 layer by layer: does the client have a global IPv6 address and a default router (ipconfig, ip -6 addr, ip -6 route)? Does the router advertise, route and resolve neighbors (show ipv6 interface, show ipv6 route, show ipv6 neighbors, show ipv6 access-list)?', // ---- ipv6
 };
 
 /**

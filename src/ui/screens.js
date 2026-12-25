@@ -74,7 +74,7 @@ export function titleScreen(app) {
         lead === 'begin' ? null : item(save ? 'New campaign' : 'Begin night shift', plural(MISSIONS.length, 'incident'), () => app.newCampaign()),
         lead === 'lesson' ? null : item('Lesson 1: Next hop', lesson || 'learn it working first', openLesson, 'apprentice'),
         item('Incident replay', 'any solved incident', () => app.openMissionSelect()),
-        item('Night Shift challenge', 'randomised, unguided', () => app.openChallengeSetup()),
+        item('Night Shift challenge', 'randomized, unguided', () => app.openChallengeSetup()),
         item('Skill evidence', 'what you have shown', () => app.openSkills()),
         item('Settings', '', () => app.openSettings()))),
     h('footer', { class: 'title-foot' }, 'Unofficial training game. Not affiliated with or endorsed by CompTIA or Cisco. Network+ is a trademark of CompTIA. Device shells imitate real output formats but are a bounded simulation. ', h('button', { onclick: () => app.openAbout() }, 'About the simulation: what is and is not real')));
@@ -95,7 +95,7 @@ export function briefing(app, m, onGo) {
     h('h4', {}, 'How you win'), h('ul', { class: 'clean' }, m.goals.map(g => h('li', {}, g.label)), (m.constraints || []).map(c => h('li', { class: 'muted' }, `Without breaking: ${c.label}`))),
     untaught.length ? h('div', { class: 'hintbox' }, h('b', {}, 'New to this? '), `This incident assumes what ${untaught.map(L => `Apprenticeship ${L.code.split('· ')[1].toLowerCase()} ("${L.title}")`).join(', ')} teaches on a working network first. You can play the incident anyway; the lesson is on the title screen.`) : null,
     app.coach.steps && app.settings.coach !== false ? h('div', { class: 'hintbox coachbrief' }, h('b', {}, 'COACH IS ON. '), `This incident is broken into ${app.coach.steps.length} small steps. The NEXT STEP slip (top left) says what to do and where; an orange marker points at the place; each step is explained when you finish it. You can turn the coach off in Settings.`) : null,
-    h('p', { class: 'muted small' }, 'The simulator checks real behaviour (does traffic actually flow?), not a specific command. Any correct fix works. After the fix you must verify it from where users are.'),
+    h('p', { class: 'muted small' }, 'The simulator checks real behavior (does traffic actually flow?), not a specific command. Any correct fix works. After the fix you must verify it from where users are.'),
     objectiveTags(m.objectives),
   ], h('button', { class: 'btn primary', onclick: () => { ov.remove(); onGo(); } }, 'Start incident', icon('go')));
   const ov = overlay(card, { dismissable: false });
@@ -212,7 +212,7 @@ export function skills(app) {
   const close = () => { ov.remove(); app.afterMenu(); };
   const shown = OBJECTIVES.filter(o => level(p.objectives[o.id]) > 0).length;
   const card = sheet({ form: 'practice', width: 1000, eyebrow: 'On shift · mapped to Network+ N10-009 (unofficial)', title: 'What you have shown, not what you have read', info: [['With evidence', `${shown} / ${OBJECTIVES.length}`], ['Unguided', String(OBJECTIVES.filter(o => level(p.objectives[o.id]) > 1).length)]] }, [
-    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomised challenge with no hints. DELAYED: an unguided success at least a day after the first success of any kind. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', app.courseOn ? ' "No incident" means that the shift does not touch it: the exam course does.' : ''),
+    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomized challenge with no hints. DELAYED: an unguided success at least a day after the first success of any kind. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', app.courseOn ? ' "No incident" means that the shift does not touch it: the exam course does.' : ''),
     h('div', { class: 'ladder' }, ['ID', 'Objective', 'Guided', 'Unguided', 'Delayed', 'Transfer'].map(x => h('div', { class: 'lh' }, x)), rows),
     h('h4', {}, 'Transfer labs (outside the game)'),
     h('div', { class: 'labs' }, Object.entries(TRANSFER_LABS).map(([id, text]) => h('div', { class: 'sideblock' }, h('b', { class: 'mono' }, id), ' ', h('span', { class: 'muted' }, objTitle(id)), h('p', {}, text),
@@ -250,7 +250,7 @@ export function guide(app) {
       h('li', {}, 'The room runs on the network too: its ceiling lights need the link between EDGE-RTR and ACCESS-SW. In the dark, follow the lamps that are still on.')),
     h('h4', {}, 'How an incident is won'),
     h('ul', { class: 'clean' },
-      h('li', {}, 'The simulator checks behaviour (does the traffic actually flow?), never a specific command. Any correct fix works; breaking something else fails the "do not break" checks.'),
+      h('li', {}, 'The simulator checks behavior (does the traffic actually flow?), never a specific command. Any correct fix works; breaking something else fails the "do not break" checks.'),
       h('li', {}, 'After the fix you must prove it from where users are, e.g. curl from the PC. The checklist shows VERIFY when that is the last thing missing.'),
       h('li', {}, `Incidents ${COACHED} have a coach: the NEXT STEP slip and an orange marker. The others have hints only (each costs reputation). T fast-forwards time when something needs to wait (spanning tree, DHCP retries).`)),
     h('h4', {}, 'Which tool answers which question'),
@@ -301,7 +301,7 @@ export function settingsCard(app) {
 export function about(app) {
   const close = () => { ov.remove(); app.afterMenu(); };
   const card = sheet({ form: 'scope', width: 880, eyebrow: 'About the simulation', title: 'What is real here, and what is not' }, [
-    h('h4', {}, 'Modelled'),
+    h('h4', {}, 'Modeled'),
     h('ul', { class: 'clean' },
       h('li', {}, 'One deterministic network engine drives every console, the 3D world and every win condition.'),
       h('li', {}, 'Layer 1: links, speed/duplex auto-negotiation and parallel detection (duplex mismatch), cut cables, console vs Ethernet ports.'),
@@ -312,8 +312,8 @@ export function about(app) {
     h('h4', {}, 'Simplified or missing'),
     h('ul', { class: 'clean' },
       h('li', {}, 'Command shells are subsets. Output imitates Cisco IOS 15/IOS-XE, Windows 11 and Ubuntu 24.04 formats closely, but is not byte-identical.'),
-      h('li', {}, 'On shift: no wireless RF, VPN, NTP, SNMP, cloud, link aggregation, QoS or real TCP state machines. ACL denies are silent drops. Windows negative DNS caching is not modelled.'),
-      h('li', {}, 'Packet loss, latency and voice MOS are modelled per link and are illustrative, not measured.'),
+      h('li', {}, 'On shift: no wireless RF, VPN, NTP, SNMP, cloud, link aggregation, QoS or real TCP state machines. ACL denies are silent drops. Windows negative DNS caching is not modeled.'),
+      h('li', {}, 'Packet loss, latency and voice MOS are modeled per link and are illustrative, not measured.'),
       h('li', {}, 'The city and the room lights are a display of service health, not a model of a power grid.'),
       app.courseOn ? h('li', {}, 'What the shift cannot simulate (radio, cloud, VPN, monitoring, recovery) is taught in the exam course with questions and practicals. They are our own; none comes from the real exam.') : null,
       h('li', {}, app.courseOn ? 'This has not been validated with learners yet. Neither finishing the shift nor meeting the bar of the exam course is proof that you will pass the Network+ exam: nobody has compared them with exam results so far.'
@@ -345,7 +345,7 @@ export function pauseMenu(app) {
 export function phoneDialog(app) {
   const close = () => { ov.remove(); app.afterMenu(); };
   const powered = app.eng.s.devices['VOIP-PHONE'].powered !== false;
-  const out = h('div', { class: 'mono', role: 'status', style: { margin: '10px 0', minHeight: '66px', lineHeight: 1.7, whiteSpace: 'pre-line' } }, powered ? 'Handset off hook. Press "Test call" to call the regional dispatch centre.' : 'The phone has no power.');
+  const out = h('div', { class: 'mono', role: 'status', style: { margin: '10px 0', minHeight: '66px', lineHeight: 1.7, whiteSpace: 'pre-line' } }, powered ? 'Handset off hook. Press "Test call" to call the regional dispatch center.' : 'The phone has no power.');
   const call = () => {
     const r = app.testCall();
     clear(out).append(r.ok ? `Connected to sip.example.net\nMOS ${r.mos.toFixed(2)} · loss ${r.loss.toFixed(1)}% · jitter ${r.jitter.toFixed(0)} ms\n${r.mos >= 4 ? 'Clear audio.' : r.mos >= 3.6 ? 'Usable but noticeably degraded.' : 'Robotic, words dropping out.'}` : 'Call failed: no response from the SIP gateway.');

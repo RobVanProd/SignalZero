@@ -44,7 +44,7 @@ function bar(x) {
       return h('div', { class: `x-crit ${r.ok ? 'ok' : ''}` }, h('div', { class: 'x-ck' }, r.ok ? icon('check', 13) : null), h('div', {}, h('b', {}, name), h('small', {}, how)), h('span', { class: 'mono' }, `${r.have}/${r.need}`),
         h('div', { class: 'x-meter', role: 'progressbar', 'aria-label': name, 'aria-valuemin': 0, 'aria-valuemax': r.need, 'aria-valuenow': r.have }, h('i', { style: { width: pct(share) } })));
     }),
-    h('p', { class: 'x-honest' }, 'We set this bar ourselves. Nobody has yet compared it with real exam results, so it is a judgement, not a promise.'));
+    h('p', { class: 'x-honest' }, 'We set this bar ourselves. Nobody has yet compared it with real exam results, so it is a judgment, not a promise.'));
 }
 
 /** Scores of past papers as dots over time, against the bar. One series, so no legend; the table below says it in words. */

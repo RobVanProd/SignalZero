@@ -74,7 +74,7 @@ export class PatchWindow {
     const cord = app.eng.s.patch.cords.find(c => c.includes(id));
     if (!this.sel && cord) {
       const r = app.unpatch(id);
-      this.outEl.textContent = r.ok ? `Unplugged ${r.cord[0]} ↔ ${r.cord[1]}.` : r.msg;
+      this.outEl.textContent = r.ok ? `Unplugged the cord between ${r.cord[0]} and ${r.cord[1]}.` : r.msg;
     } else if (!this.sel) {
       this.sel = id;
       this.outEl.textContent = `${id} selected. Choose the other end.`;
@@ -86,7 +86,7 @@ export class PatchWindow {
       this.sel = null;
       const r = app.patch(a, id);
       const ls = r.ok ? app.eng.linkStatus(r.id) : null;
-      this.outEl.textContent = !r.ok ? r.msg : ls.up ? `Patched ${a} ↔ ${id}. Link light: ON (${ls.speed} Mb/s ${ls.duplexA}-duplex).` : `Patched ${a} ↔ ${id}. Link light: OFF (${ls.fault === 'incompatible' ? `no Ethernet signal on ${/^two console/.test(ls.reason) ? 'either' : 'one'} end` : 'no link'}).`;
+      this.outEl.textContent = !r.ok ? r.msg : ls.up ? `Patched ${a} to ${id}. Link light: ON (${ls.speed} Mb/s ${ls.duplexA}-duplex).` : `Patched ${a} to ${id}. Link light: OFF (${ls.fault === 'incompatible' ? `no Ethernet signal on ${/^two console/.test(ls.reason) ? 'either' : 'one'} end` : 'no link'}).`;
     }
     this.render();
   }

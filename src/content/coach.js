@@ -48,7 +48,7 @@ const B = {
     id: 'walk', basic: true, title: 'Walk',
     how: { desktop: 'Hold W to walk forward; A, S and D strafe and back up.', touch: 'Push the stick in the bottom-left corner to walk.' },
     done: c => c.app.walkTravel > 1.5,
-    learned: 'You can walk anywhere in the operations centre. The racks stand along the left-hand wall, the dispatch desk in front of the window. The lobby is the corner room on the right-hand side, level with where you started.',
+    learned: 'You can walk anywhere in the operations center. The racks stand along the left-hand wall, the dispatch desk in front of the window. The lobby is the corner room on the right-hand side, level with where you started.',
   },
   map: {
     id: 'map', basic: true, title: 'Open the network map',
@@ -231,7 +231,7 @@ export const COACH = {
     {
       id: 'trace', title: 'Trace the path to the backup service', where: 'DISPATCH-01', cmd: { dev: 'DISPATCH-01', text: 'tracert 203.0.113.20' },
       how: 'At DISPATCH-01 type tracert 203.0.113.20 (the backup service\'s address). Use the address, not the name: tonight even external names fail to resolve, because the DNS server also needs the internet to look them up.',
-      done: c => c.ev(e => e.type === 'trace' && e.host === 'DISPATCH-01' && e.stop === 'host-unreachable' && e.ip >>> 16 !== 0x0a2a), // not to a neighbour in 10.42
+      done: c => c.ev(e => e.type === 'trace' && e.host === 'DISPATCH-01' && e.stop === 'host-unreachable' && e.ip >>> 16 !== 0x0a2a), // not to a neighbor in 10.42
       learned: 'Hop 1 is the clinic gateway, EDGE-RTR (10.42.10.1). Hop 2: "10.42.10.1 reports: Destination host unreachable." The router itself has nowhere to send traffic for the internet.',
     },
     {
@@ -289,7 +289,7 @@ COACH.M11 = [
     id: 'server-route', title: 'Check the backup server\'s IPv6 routes', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'ip -6 route' },
     how: 'Open CORE-SRV (it runs the backup job) and type ip -6 route.',
     done: c => c.ran('CORE-SRV', l => /^ip\s+-6\s+r/i.test(l.trim())),
-    learned: 'Only "fe80::/64": the server can reach its link-local neighbours and nothing else, so "curl" fails at once ("Network is unreachable"). IPv6 hosts learn their prefix and default router from Router Advertisements (RAs) sent by the router, and none has arrived.',
+    learned: 'Only "fe80::/64": the server can reach its link-local neighbors and nothing else, so "curl" fails at once ("Network is unreachable"). IPv6 hosts learn their prefix and default router from Router Advertisements (RAs) sent by the router, and none has arrived.',
   },
   {
     id: 'brief', title: 'See where IPv6 is enabled on the router', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ipv6 interface brief' },
@@ -344,7 +344,7 @@ function timersMatch(eng) {
   const b = wanIf(eng, 'BRANCH-RTR', 'Gi0/0');
   return !!a && !!b && a.hello === b.hello && a.dead === b.dead && a.area === b.area;
 }
-/** How many hellos in a row must be lost before the neighbour counts as dead ("four" with every usual setting). */
+/** How many hellos in a row must be lost before the neighbor counts as dead ("four" with every usual setting). */
 function deadCount(eng) {
   const i = wanIf(eng, 'EDGE-RTR', 'Gi0/3');
   const n = Math.floor(i.dead / i.hello);
@@ -354,10 +354,10 @@ const ranRoute = (c, dev) => c.ran(dev, l => /^\s*(do\s+)?sh\w*\s+ip\s+ro\w*\s+\
 
 COACH.M12 = [
   {
-    id: 'nbr', title: 'Look for an OSPF neighbour', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip ospf neighbor' },
+    id: 'nbr', title: 'Look for an OSPF neighbor', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip ospf neighbor' },
     how: 'Open the EDGE-RTR console in RACK A. Type enable, then show ip ospf neighbor.',
     done: c => c.ran('EDGE-RTR', l => iosIs(l, 'show ip ospf neighbor')),
-    learned: 'Nothing at all is printed: EDGE-RTR has no OSPF neighbour, although Gi0/3 to the carrier is up. OSPF routers learn routes only from neighbours, and two routers become neighbours only when their hello packets agree on area, subnet and mask, and on the hello and dead timers.',
+    learned: 'Nothing at all is printed: EDGE-RTR has no OSPF neighbor, although Gi0/3 to the carrier is up. OSPF routers learn routes only from neighbors, and two routers become neighbors only when their hello packets agree on area, subnet and mask, and on the hello and dead timers.',
   },
   {
     id: 'if-edge', title: 'Read the clinic end\'s OSPF settings', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip ospf interface g0/3' },
@@ -375,19 +375,19 @@ COACH.M12 = [
     id: 'if-branch', title: 'Read the branch end\'s OSPF settings', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip ospf interface g0/0' },
     how: 'Still at the BRANCH-RTR# prompt, type show ip ospf interface g0/0 (Gi0/0 is the branch router\'s WAN port).',
     done: c => c.ran('BRANCH-RTR', l => iosIs(l, 'show ip ospf interface g0/0')),
-    learned: '"Hello 5, Dead 20": the contractor\'s "faster failover" tweak, made on this end only. Setting the hello interval also set the dead interval to four times the hello. Each router discards hellos whose timers differ from its own, so neither one ever lists the other as a neighbour.',
+    learned: '"Hello 5, Dead 20": the contractor\'s "faster failover" tweak, made on this end only. Setting the hello interval also set the dead interval to four times the hello. Each router discards hellos whose timers differ from its own, so neither one ever lists the other as a neighbor.',
   },
   {
     id: 'fix-timers', must: true, title: 'Make the timers match', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'configure terminal' },
     how: 'On BRANCH-RTR type, one per line: configure terminal · interface g0/0 · no ip ospf hello-interval · end. (Setting the same timers on EDGE-RTR Gi0/3 would also work: what matters is that both ends agree.)',
     done: c => timersMatch(c.eng),
-    learned: c => `Both ends now send a hello every ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').hello} s and declare a neighbour dead after ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').dead} s. The next hellos are accepted, and the neighbour moves through INIT, 2WAY, EXSTART, EXCHANGE and LOADING to FULL within a few seconds.`,
+    learned: c => `Both ends now send a hello every ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').hello} s and declare a neighbor dead after ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').dead} s. The next hellos are accepted, and the neighbor moves through INIT, 2WAY, EXSTART, EXCHANGE and LOADING to FULL within a few seconds.`,
   },
   {
     id: 'full', title: 'Watch the adjacency come up', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip ospf neighbor' },
     how: 'Wait a few seconds, then type show ip ospf neighbor on BRANCH-RTR. Repeat until the State column reads FULL.',
     done: c => c.goal(0),
-    learned: c => `FULL: both routers now hold the same link-state database. On Ethernet the state also names the neighbour's role: one router is elected DR and the other BDR (highest priority, then highest router ID; whoever has the job keeps it). The Dead Time column counts down from ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').dead} and resets with every hello. If ${deadCount(c.eng)} hellos in a row are lost it reaches zero and the neighbour is declared dead: that is how long a silent failure (a cut beyond the carrier's box, where the port stays up) takes to detect.`,
+    learned: c => `FULL: both routers now hold the same link-state database. On Ethernet the state also names the neighbor's role: one router is elected DR and the other BDR (highest priority, then highest router ID; whoever has the job keeps it). The Dead Time column counts down from ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').dead} and resets with every hello. If ${deadCount(c.eng)} hellos in a row are lost it reaches zero and the neighbor is declared dead: that is how long a silent failure (a cut beyond the carrier's box, where the port stays up) takes to detect.`,
   },
   {
     id: 'route', title: 'Ask the clinic router how it reaches the branch', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'show ip route 10.43.10.50' },

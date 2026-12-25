@@ -34,13 +34,13 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, questions with a reason for every wrong answer, practical exercises, mock papers under exam conditions, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (12 incidents, one persistent network; incidents 1–4, 11 and 12 come with a step-by-step coach) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. |
-| **Night Shift challenge** | Unguided: randomised addressing and VLAN IDs, one or two faults from a library of 22, a trouble ticket that names symptoms only. The generator proves each challenge is solvable before handing it out. |
+| **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 22, a trouble ticket that names symptoms only. The generator proves each challenge is solvable before handing it out. |
 | **Skill evidence** | Per N10-009 objective: guided → unguided → delayed (24 h or more later) → transfer (self-reported). |
 
 Design rules:
 
 - **Coach, then fade.** The coached incidents are broken into small steps. Each step says what to do and where, an orange marker points at the place, and the coach explains each result as it appears. Steps are detected from what you actually did and never block a correct fix. The other incidents have hints only, and a challenge solved with a hint does not count as unguided.
-- **The shift has no quiz gates.** Win conditions are behavioural checks against the simulator ("does Ward B's HTTPS request to the records app actually succeed?"), never "did you type this exact line". Any correct fix passes; a "fix" that breaks another service fails the constraints. Questions live in the course, because the exam asks them.
+- **The shift has no quiz gates.** Win conditions are behavioral checks against the simulator ("does Ward B's HTTPS request to the records app actually succeed?"), never "did you type this exact line". Any correct fix passes; a "fix" that breaks another service fails the constraints. Questions live in the course, because the exam asks them.
 - **Fix, then verify.** An incident completes only after the player produces evidence from a user-facing test *after* the fix (e.g. `curl` from the affected PC).
 - **Several valid interventions with measurable trade-offs.** In the broadcast storm, Rapid PVST+, PVST+ and "shut a riser" all stop the storm; a scripted riser cut later measures the outage each choice causes (1 to 2 s with Rapid PVST+ on both switches, about 30 s with PVST+ or a mixed pair, or until a human reacts). In the rogue DHCP incident, shutting the port contains it; DHCP snooping prevents the repeat.
 
@@ -49,7 +49,7 @@ Design rules:
 The world is an ink drawing, and **only live signal glows**: link LEDs, packets, screens, and the windows of districts whose services work. People write on paper forms, machines speak in light, and a healthy city hums a chord in which an outage is a missing note. What it all stands for is in [`docs/IDENTITY.md`](docs/IDENTITY.md), how the picture is made in [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md).
 
 ![Title](docs/screenshots/title.jpg)
-![Operations centre with the HUD](docs/screenshots/noc.jpg)
+![Operations center with the HUD](docs/screenshots/noc.jpg)
 ![Console](docs/screenshots/console.jpg)
 ![Incident report](docs/screenshots/debrief.jpg)
 ![The Network+ course](docs/screenshots/course.jpg)
@@ -94,4 +94,4 @@ node scripts/playtest-report.mjs roster.json    # score exported playtest logs a
 - **Realism:** the server consoles print the same as the real Ubuntu tools on all 210 recorded commands; in Lesson 1, 110 of 111 commands and all 10 frame captures match real Linux kernels ([`docs/apprenticeship/VALIDATION.md`](docs/apprenticeship/VALIDATION.md)). Cisco IOS and Windows output has not been compared with real devices ([`docs/SIMULATION_MODEL.md`](docs/SIMULATION_MODEL.md)).
 - **Rendering:** exercised in headless Chromium with a software WebGL 2 implementation, not on real GPUs or phones. Frame rate on real devices is unmeasured. Whether the art style helps or hinders reading the network over a full shift is untested.
 
-Unofficial. Not affiliated with or endorsed by CompTIA or Cisco. Network+ is a trademark of CompTIA. The course's questions are written for this game; none comes from the real exam. Addresses use RFC 1918 and documentation ranges (198.51.100.0/24, 203.0.113.0/24); domains use `.example`. Third-party licences (three.js MIT; fonts SIL OFL 1.1): [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).
+Unofficial. Not affiliated with or endorsed by CompTIA or Cisco. Network+ is a trademark of CompTIA. The course's questions are written for this game; none comes from the real exam. Addresses use RFC 1918 and documentation ranges (198.51.100.0/24, 203.0.113.0/24); domains use `.example`. Third-party licenses (three.js MIT; fonts SIL OFL 1.1): [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).

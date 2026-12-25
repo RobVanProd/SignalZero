@@ -125,7 +125,7 @@ export class MapWindow {
       const len = Math.hypot(bx - ax, by - ay) || 1;
       const [nx, ny] = [(-(by - ay) / len) * off, ((bx - ax) / len) * off];
       const [x1, y1, x2, y2] = [ax + nx, ay + ny, bx + nx, by + ny].map(v => +v.toFixed(1));
-      svg.append(s('line', { class: cls, x1, y1, x2, y2 }, s('title', {}, `${a.hostname} ${l.a.port} ↔ ${b.hostname} ${l.b.port}${ls.up ? ` · ${ls.speed} ${ls.duplexA}/${ls.duplexB}` : ` · DOWN: ${ls.reason || ''}`}`)));
+      svg.append(s('line', { class: cls, x1, y1, x2, y2 }, s('title', {}, `${a.hostname} ${l.a.port} to ${b.hostname} ${l.b.port}${ls.up ? ` · ${ls.speed} ${ls.duplexA}/${ls.duplexB}` : ` · DOWN: ${ls.reason || ''}`}`)));
       if (!ls.up) svg.append(s('path', { class: 'cut', d: `M${(x1 + x2) / 2 - 1} ${(y1 + y2) / 2 + 9}l9 -18m-1 18l9 -18` }));
     }
     const bad = new Set(st.flows.filter(f => !st.flowState[f.id]?.ok).map(f => f.from));

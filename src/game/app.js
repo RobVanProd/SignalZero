@@ -623,8 +623,8 @@ export class App {
     if (!l) return null;
     const ls = this.eng.linkStatus(l.id);
     const state = ls.up ? `link up · ${ls.speed}${ls.speed === 'wifi' ? '' : ' Mb/s'}${ls.mismatch ? ' · DUPLEX MISMATCH' : ` ${ls.duplexA}-duplex`}` : `NO LINK (${ls.reason || 'down'})`;
-    if (info.kind === 'cord') return { type: 'cable-patch', label: `PATCH CORD · ${l.label.replace('↔', ' ↔ ')}`, sub: `${l.a.dev} ${l.a.port} ↔ ${l.b.dev} ${l.b.port} · ${state}` };
-    return { type: 'cable', label: `CABLE · ${l.a.dev} ${l.a.port} ↔ ${l.b.dev} ${l.b.port}`, sub: `${state}. A permanent cable: you work on it from the switch ports at either end.` };
+    if (info.kind === 'cord') return { type: 'cable-patch', label: `PATCH CORD · ${l.label.replace('↔', ' to ')}`, sub: `${l.a.dev} ${l.a.port} to ${l.b.dev} ${l.b.port} · ${state}` };
+    return { type: 'cable', label: `CABLE · ${l.a.dev} ${l.a.port} to ${l.b.dev} ${l.b.port}`, sub: `${state}. A permanent cable: you work on it from the switch ports at either end.` };
   }
 
   interact() {

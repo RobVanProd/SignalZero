@@ -22,7 +22,7 @@ const WIDE = {
   view: [698, 344], near: [3, 3, 302, 338], far: [385, 3, 310, 338],
   at: { 'PC-A': [94, 120], 'PC-B': [94, 224], SW1: [237, 172], R1: [345, 172], SW2: [453, 172], SRV: [605, 172] },
   arp: { 'PC-A': [-80, -42, -15, 'start'], 'PC-B': [-80, 49, 15, 'start'], SRV: [80, 49, 15, 'end'] },
-  ports: [['◀ eth0', 0, 46, 'middle'], ['▶ eth1', 0, 62, 'middle']],
+  ports: [['‹ eth0', 0, 46, 'middle'], ['› eth1', 0, 62, 'middle']],
 };
 const TALL = {
   view: [392, 436], near: [3, 3, 386, 188], far: [3, 254, 386, 179],
@@ -247,7 +247,7 @@ export class BenchScreen {
         h('ul', { class: 'clean' },
           h('li', {}, 'PC-A, PC-B and SRV behave as Ubuntu 24.04 hosts. Commands and outputs follow iproute2 6.1 (ip route, ip route get, ip neigh) and iputils 20240117 (ping), compared line by line with the same network built from real Linux kernels (docs/apprenticeship/VALIDATION.md).'),
           h('li', {}, 'The forwarding decision (on-link or gateway), ARP for the next hop, TTL, the router\'s forwarding, the missing return path and every error message on this bench.'),
-          h('li', {}, 'A real command this simulator does not model is labelled SIMULATOR, never reported as invalid.')),
+          h('li', {}, 'A real command this simulator does not model is labeled SIMULATOR, never reported as invalid.')),
         h('h4', {}, 'Simplified or left out'),
         h('ul', { class: 'clean' },
           h('li', {}, 'IPv4 only (IPv6 is switched off on the bench). No DHCP or DNS here: addresses are static.'),

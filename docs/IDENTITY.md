@@ -47,7 +47,7 @@ Forms keep their number wherever they appear (`FORMS` in `src/ui/forms.js`): wor
 
 ## Type
 
-Big Shoulders Display for names and headings, as on a street sign. IBM Plex Mono for whatever a device prints and for typed form values. IBM Plex Sans Condensed for sentences. All three are embedded, so nothing is loaded from elsewhere. The embedded files hold Latin and a few signs (↑ ↓ − ∕ … • ×, but not → or ✓); anything else falls back to a system font, so check a new character before using it, or draw it with `icon()`.
+Big Shoulders Display for names and headings, as on a street sign. IBM Plex Mono for whatever a device prints and for typed form values. IBM Plex Sans Condensed for sentences. All three are embedded, so nothing is loaded from elsewhere. The embedded files hold Latin and a few signs (↑ ↓ − ∕ … • ×, but not → or ✓); anything else falls back to a system font, so check a new character before using it, or draw it with `icon()`. Characters that some phones draw as colored pictures (↔ ▶ ◀ and all others with an emoji form) are not used.
 
 ## Voice
 
@@ -58,6 +58,7 @@ The city's network office, at night, to a colleague.
 - No praise, no exclamation marks, no countdown pressure. A repair is praised by the light coming back.
 - Never claim more than the simulator knows. "Not simulated here" is a sentence the game says often, and it says who found something out: a device, a person, or nobody yet.
 - An error message names the thing that is wrong, not the player.
+- American spelling, because the exam and the consoles have it: neighbor, center, behavior. What a real tool prints stays as the tool prints it.
 
 ## The city
 
