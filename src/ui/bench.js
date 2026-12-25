@@ -2,7 +2,9 @@
 // Everything shown is read from the one bench engine the lesson runtime owns (src/game/lesson.js): the diagram's
 // addresses, routes and ARP tables, the frames (derived from the probes the last command really sent) and the
 // step's completion (a live check of the network, re-checked before any "done" is shown).
-import { h, clear, overlay } from './dom.js';
+import { h, clear, overlay, ask, outLine } from './dom.js';
+import { icon } from './icons.js';
+import { sheet, lightMark } from './forms.js';
 import { fmtIp, networkOf } from '../engine/ipv4.js';
 import { hostAddr } from '../engine/routing.js';
 import { neighbors } from '../engine/neighbor.js';
@@ -13,7 +15,23 @@ import { OBJECTIVES } from '../content/objectives.js';
 import { LessonRun } from '../game/lesson.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
-const POS = { 'PC-A': [92, 92], 'PC-B': [92, 252], SW1: [262, 172], R1: [392, 172], SW2: [522, 172], SRV: [662, 172] };
+// Where things stand on the diagram: in a row on a wide screen, from top to bottom on a phone. `arp` = where the ARP
+// table of a host is written: [x, y of the first line, line step, text-anchor], clear of every cable.
+const HOST = [160, 66];
+const WIDE = {
+  view: [698, 344], near: [3, 3, 302, 338], far: [385, 3, 310, 338],
+  at: { 'PC-A': [94, 120], 'PC-B': [94, 224], SW1: [237, 172], R1: [345, 172], SW2: [453, 172], SRV: [605, 172] },
+  arp: { 'PC-A': [-80, -42, -15, 'start'], 'PC-B': [-80, 49, 15, 'start'], SRV: [80, 49, 15, 'end'] },
+  ports: [['◀ eth0', 0, 46, 'middle'], ['▶ eth1', 0, 62, 'middle']],
+};
+const TALL = {
+  view: [392, 436], near: [3, 3, 386, 188], far: [3, 254, 386, 179],
+  at: { 'PC-A': [92, 90], 'PC-B': [300, 90], SW1: [196, 160], R1: [196, 224], SW2: [196, 288], SRV: [196, 356] },
+  arp: { 'PC-A': [-82, -42, -13, 'start'], 'PC-B': [82, -42, -13, 'end'], SRV: [0, 47, 13, 'middle'] },
+  ports: [['▲ eth0', 52, -4, 'start'], ['▼ eth1', 52, 13, 'start']],
+};
+const phone = matchMedia('(max-width: 620px)');
+const plan = () => (phone.matches ? TALL : WIDE);
 const HOSTS = ['PC-A', 'PC-B', 'SRV'];
 const SPEEDS = [0.25, 0.5, 1];
 
@@ -43,8 +61,8 @@ export class BenchScreen {
   // ------------------------------------------------------------------ layout
   build() {
     const L = this.lesson;
-    this.card = h('div', { class: 'bn-card scroll' });
-    this.svg = s('svg', { class: 'bn-svg', viewBox: '0 0 760 340', role: 'img', 'aria-label': 'bench network diagram' });
+    this.card = h('div', { class: 'bn-card scroll', tabindex: -1 });
+    this.svg = s('svg', { class: 'bn-svg', role: 'group', 'aria-label': 'bench network diagram' });
     this.frameBox = h('div', { class: 'bn-frames' });
     this.term = h('div', { class: 'bn-term' });
     this.progress = h('div', { class: 'bn-progress' });
@@ -55,12 +73,12 @@ export class BenchScreen {
     this.tabs = h('div', { class: 'bn-tabs' }, ['lesson', 'network', 'console'].map(t => h('button', { class: 'bn-tab', 'data-tab': t, onclick: () => this.setTab(t) }, t.toUpperCase())));
     this.root = h('div', { class: 'bench', role: 'dialog', 'aria-label': `${L.code} ${L.title}` },
       h('div', { class: 'bn-top' },
-        h('div', {}, h('div', { class: 'eyebrow' }, L.code), h('div', { class: 'bn-title' }, L.title, h('span', {}, L.subtitle))),
+        lightMark(30), h('div', {}, h('div', { class: 'eyebrow' }, L.code), h('div', { class: 'bn-title' }, L.title, h('span', {}, L.subtitle))),
         this.progress, labels,
         h('button', { class: 'btn small ghost', onclick: () => this.exit() }, 'Exit lesson')),
       this.tabs,
       h('div', { class: 'bn-body' },
-        h('section', { class: 'bn-col bn-lesson', 'data-pane': 'lesson' }, this.card),
+        h('section', { class: 'bn-col bn-lesson sheet holes', 'data-pane': 'lesson' }, this.card),
         h('section', { class: 'bn-col bn-net', 'data-pane': 'network' }, h('div', { class: 'bn-svgwrap' }, this.svg), this.frameBox),
         h('section', { class: 'bn-col bn-con', 'data-pane': 'console' }, this.term)));
     this.ov = overlay(this.root, { dismissable: false, cls: 'bench-ov' });
@@ -69,7 +87,7 @@ export class BenchScreen {
 
   setTab(t) {
     this.tab = t;
-    for (const b of this.tabs.children) b.classList.toggle('on', b.dataset.tab === t);
+    for (const b of this.tabs.children) { b.classList.toggle('on', b.dataset.tab === t); b.setAttribute('aria-pressed', String(b.dataset.tab === t)); }
     for (const p of this.root.querySelectorAll('[data-pane]')) p.classList.toggle('show', p.dataset.pane === t);
   }
 
@@ -92,7 +110,13 @@ export class BenchScreen {
   // ------------------------------------------------------------------ lesson card
   renderCard() {
     const run = this.run;
+    // a new step or phase starts at its top, and the keyboard focus stays on the worksheet
+    const at = run.finished ? 'end' : `${run.st.i}|${run.phase}`;
+    const held = this.card.contains(document.activeElement);
+    if (at !== this.cardAt) this.card.scrollTop = 0;
+    this.cardAt = at;
     const c = clear(this.card);
+    if (held) c.focus({ preventScroll: true });
     if (run.finished) return this.renderSummary(c);
     const st = run.step;
     const remedy = run.phase === 'next' ? run.pendingRemedy() : null;
@@ -107,7 +131,7 @@ export class BenchScreen {
     if (st.analogy) c.append(h('div', { class: 'bn-analogy' }, h('div', { class: 'eyebrow' }, 'ANALOGY'), h('p', {}, st.analogy.text), h('p', {}, h('b', {}, 'On the real network: '), st.analogy.tie)));
 
     if (run.phase === 'read') {
-      c.append(h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => this.advance() }, 'Start →'),
+      c.append(h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => this.advance() }, 'Start', icon('go')),
         st.id === 'intro' && this.lesson.placement ? h('button', { class: 'btn', onclick: () => this.placement() }, 'I know this: test me (4 questions)') : null));
       return;
     }
@@ -135,11 +159,11 @@ export class BenchScreen {
       // a success stamp only while the network really is in the required state
       if (!run.isDone()) { run.phase = 'task'; this.notDone = 'The network no longer meets this step\'s goal (something changed). Check it and try again.'; return this.renderCard(); }
       this.notDone = null;
-      c.append(h('div', { class: 'bn-stamp' }, '✓ VERIFIED ON THE LIVE NETWORK'));
+      c.append(h('div', { class: 'bn-stamp' }, 'VERIFIED ON THE LIVE NETWORK'));
       if (st.predict) c.append(this.predictionNote(st, true));
       c.append(h('div', { class: 'bn-learned' }, (st.learned || []).map(t => h('p', {}, t))));
       if (run.lastFrames?.frames.length) c.append(h('button', { class: 'btn small', onclick: () => { this.setTab('network'); this.play(0); } }, 'Replay the frames'));
-      c.append(h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { run.afterResult(); this.advance(); } }, 'Continue →')));
+      c.append(h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { run.afterResult(); this.advance(); } }, 'Continue', icon('go'))));
       return;
     }
     if (run.phase === 'check') {
@@ -147,13 +171,13 @@ export class BenchScreen {
       c.append(h('div', { class: 'bn-q' }, h('div', { class: 'eyebrow' }, 'EXPLAIN IT'), h('p', {}, st.check.q),
         h('div', { class: 'bn-opts' }, st.check.options.map((o, k) => h('button', { class: `bn-opt ${ans && ans.k === k ? (ans.correct ? 'right' : 'wrong') : ''}`, disabled: !!ans, onclick: () => { const r = run.answerCheck(k); this.checkAnswer = { k, ...r }; run.phase = 'check'; this.renderCard(); } }, o.text))),
         ans ? h('p', { class: ans.correct ? 'ok' : 'bad' }, ans.correct ? 'Right. ' : 'Not quite. ', ans.option.why || (ans.correct ? '' : `The answer: ${(st.check.options.find(o => o.correct || o.fault === run.st.transferFault) || {}).text || ''}.`)) : null,
-        ans ? h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { this.checkAnswer = null; run.afterResult(); this.advance(); } }, 'Continue →')) : null));
+        ans ? h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { this.checkAnswer = null; run.afterResult(); this.advance(); } }, 'Continue', icon('go'))) : null));
       return;
     }
     if (run.phase === 'explain') {
-      const ta = h('textarea', { class: 'note', rows: 4, placeholder: 'For example: "The ping printed …, and ip route showed …, so …"' });
+      const ta = h('textarea', { class: 'note', rows: 4, 'aria-label': 'Your explanation', placeholder: 'For example: "The ping printed …, and ip route showed …, so …"' });
       c.append(h('div', { class: 'bn-q' }, h('div', { class: 'eyebrow' }, 'IN YOUR OWN WORDS'), h('p', {}, st.explain.q), ta,
-        h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { run.answerExplain(ta.value); this.advance(); } }, 'Submit →'))));
+        h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { run.answerExplain(ta.value); this.advance(); } }, 'Submit', icon('go')))));
       return;
     }
     if (run.phase === 'next') this.advance();
@@ -178,7 +202,7 @@ export class BenchScreen {
     const r = MISCONCEPTIONS[m];
     c.append(h('div', { class: 'eyebrow' }, 'A QUICK REFRESHER'), h('h2', {}, r.title), r.body.map(t => h('p', {}, t)),
       r.replay && this.run.lastFrames?.frames.length ? h('button', { class: 'btn small', onclick: () => { this.setTab('network'); this.play(0); } }, 'Replay the last frames with this in mind') : null,
-      h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { this.run.taught(m); if (this.run.phase === 'next') this.advance(); else this.renderCard(); } }, 'Got it →')));
+      h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { this.run.taught(m); if (this.run.phase === 'next') this.advance(); else this.renderCard(); } }, 'Got it', icon('go'))));
   }
 
   renderSummary(c) {
@@ -199,26 +223,25 @@ export class BenchScreen {
     const L = this.lesson;
     const answers = L.placement.map(() => null);
     let ov;
-    const body = h('div', { class: 'bd' }, h('p', {}, 'Answer all four correctly and you skip straight to the troubleshooting cases. You still have to show it on the network.'),
+    const body = [h('p', {}, 'Answer all four correctly and you skip straight to the troubleshooting cases. You still have to show it on the network.'),
       L.placement.map((q, i) => h('div', { class: 'bn-q' }, h('p', {}, `${i + 1}. ${q.q}`), h('div', { class: 'bn-opts' }, q.options.map((o, k) => {
-        const b = h('button', { class: 'bn-opt', onclick: () => { answers[i] = k; for (const x of b.parentNode.children) x.classList.remove('sel'); b.classList.add('sel'); } }, o.text);
+        const b = h('button', { class: 'bn-opt', 'aria-pressed': 'false', onclick: () => { answers[i] = k; for (const x of b.parentNode.children) { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', String(x === b)); } } }, o.text);
         return b;
-      })))));
-    const card = h('div', { class: 'card glass', style: { width: 'min(720px,96vw)' } }, h('div', { class: 'hd' }, h('div', { class: 'eyebrow' }, 'PLACEMENT CHECK'), h('h2', {}, 'Do you already know this?')), body,
-      h('div', { class: 'ft' }, h('button', { class: 'btn ghost', onclick: () => ov.remove() }, 'Cancel'), h('button', { class: 'btn primary', onclick: () => {
-        if (answers.some(a => a === null)) { alert('Answer all four first.'); return; }
+      }))))];
+    const card = sheet({ form: 'placement', eyebrow: 'PLACEMENT CHECK', title: 'Do you already know this?' }, body,
+      [h('button', { class: 'btn ghost', onclick: () => ov.remove() }, 'Cancel'), h('button', { class: 'btn primary', onclick: () => {
+        if (answers.some(a => a === null)) { ask({ title: 'Answer all four first', text: `${answers.filter(a => a === null).length} still open. A guess is fine: a wrong answer only means the lesson starts at the beginning.`, cancel: null }); return; }
         const r = this.run.placement(answers);
         ov.remove();
         if (!r.passed) { this.run.next(); this.placementMsg = `You got ${r.right.filter(Boolean).length} of 4. The lesson starts from the beginning; the parts you know will go quickly.`; }
         this.after();
-      } }, 'Check my answers')));
-    ov = overlay(card, { dismissable: false });
+      } }, 'Check my answers')]);
+    ov = overlay(card, { onClose: () => ov.remove(), dismissable: false });
   }
 
   scope(which) {
     let ov;
-    const card = h('div', { class: 'card glass', style: { width: 'min(760px,96vw)' } }, h('div', { class: 'hd' }, h('div', { class: 'eyebrow' }, 'WHAT IS REAL HERE'), h('h2', {}, 'Scope of this bench')),
-      h('div', { class: 'bd scroll', style: { maxHeight: '70vh' } },
+    const card = sheet({ form: 'scope', eyebrow: 'WHAT IS REAL HERE', title: 'Scope of this bench' }, [
         h('h4', { class: which === undefined ? 'hl' : '' }, 'Real, and checked against a real Linux lab'),
         h('ul', { class: 'clean' },
           h('li', {}, 'PC-A, PC-B and SRV behave as Ubuntu 24.04 hosts. Commands and outputs follow iproute2 6.1 (ip route, ip route get, ip neigh) and iputils 20240117 (ping), compared line by line with the same network built from real Linux kernels (docs/apprenticeship/VALIDATION.md).'),
@@ -234,8 +257,8 @@ export class BenchScreen {
         h('h4', { class: which === 'time' ? 'hl' : '' }, 'Accelerated time'),
         h('p', {}, 'Commands finish at once. On a real network ping sends one echo per second, a failed ARP takes about 3 s (three requests 1 s apart), and confirmations happen seconds later. The frame view marks the frames that would come later.'),
         h('h4', { class: which === 'tutorial' ? 'hl' : '' }, 'Tutorial-only controls'),
-        h('p', {}, 'The diagram, the frame view, Reset bench, predictions, hints and refreshers exist only for learning. On a real network the closest tools are tcpdump -n -e (the frame view prints the same lines) and Wireshark.')),
-      h('div', { class: 'ft' }, h('button', { class: 'btn primary', onclick: () => ov.remove() }, 'Close')));
+        h('p', {}, 'The diagram, the frame view, Reset bench, predictions, hints and refreshers exist only for learning. On a real network the closest tools are tcpdump -n -e (the frame view prints the same lines) and Wireshark.'),
+    ], h('button', { class: 'btn primary', onclick: () => ov.remove() }, 'Close'));
     ov = overlay(card, { onClose: () => ov.remove() });
   }
 
@@ -269,8 +292,9 @@ export class BenchScreen {
    * change and every second, without touching the links or the packet layer, so an animation keeps running. */
   renderDiagram() {
     const eng = this.run.eng;
-    const key = `${eng.s.bench}|${this.run.st.i}|${Object.keys(eng.s.links).join(',')}`;
+    const key = `${eng.s.bench}|${this.run.st.i}|${Object.keys(eng.s.links).join(',')}|${phone.matches}`;
     if (this.diagKey !== key || !this.devLayer) this.drawStatic(key);
+    this.heldDev = this.devLayer.contains(document.activeElement) ? document.activeElement.dataset.dev : null;
     const layer = clear(this.devLayer);
     for (const l of Object.values(eng.s.links)) this.linkEls[l.id]?.classList.toggle('down', !eng.linkStatus(l.id).up);
     this.drawDevices(layer);
@@ -281,13 +305,15 @@ export class BenchScreen {
     const eng = this.run.eng;
     const svg = clear(this.svg);
     const v = this.run.v;
-    svg.append(
-      s('rect', { x: 14, y: 16, width: 320, height: 312, class: 'bn-netbox' }), s('text', { x: 24, y: 36, class: 'bn-netlabel' }, `${v.lan.net}/${v.lan.len}`),
-      s('rect', { x: 452, y: 16, width: 294, height: 312, class: 'bn-netbox far' }), s('text', { x: 462, y: 36, class: 'bn-netlabel' }, `${v.far.net}/${v.far.len}`));
+    const { view, near, far, at } = plan();
+    svg.setAttribute('viewBox', `0 0 ${view.join(' ')}`);
+    svg.classList.toggle('tall', phone.matches);
+    for (const [[x, y, width, height], net, cls] of [[near, v.lan, ''], [far, v.far, 'far']])
+      svg.append(s('rect', { x, y, width, height, class: `bn-netbox ${cls}` }), s('text', { x: x + 10, y: y + 20, class: 'bn-netlabel' }, `${net.net}/${net.len}`));
     this.linkEls = {};
     for (const l of Object.values(eng.s.links)) {
-      const a = POS[l.a.dev];
-      const b = POS[l.b.dev];
+      const a = at[l.a.dev];
+      const b = at[l.b.dev];
       const up = eng.linkStatus(l.id).up;
       const el = s('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: `bn-link ${up ? '' : 'down'}`, 'data-link': l.id });
       this.linkEls[l.id] = el;
@@ -300,28 +326,34 @@ export class BenchScreen {
 
   drawDevices(layer) {
     const eng = this.run.eng;
-    for (const [id, [x, y]] of Object.entries(POS)) {
+    const held = this.heldDev; // the PC that had the keyboard focus before the redraw
+    const { at, arp, ports } = plan();
+    for (const [id, [x, y]] of Object.entries(at)) {
       const d = eng.s.devices[id];
       const g = s('g', { class: `bn-dev ${d.kind}`, transform: `translate(${x},${y})`, 'data-dev': id });
       if (d.kind === 'host') {
+        for (const [k, v] of [['tabindex', 0], ['role', 'button'], ['aria-label', `Open the console of ${id}`]]) g.setAttribute(k, v);
         const a = hostAddr(eng, d);
         // troubleshooting steps show documentation only: gateways and ARP tables are evidence for the console
         const docs = this.run.step?.diagram === 'docs';
-        const gw = docs ? 'gateway: check on the host' : a.gw !== null && a.gw !== undefined ? `gw ${fmtIp(a.gw)}` : 'no default gateway';
-        g.append(s('rect', { x: -66, y: -30, width: 132, height: 60, rx: 2 }), s('text', { x: 0, y: -12, class: 'nm' }, id), s('text', { x: 0, y: 5, class: 'ad' }, `${fmtIp(a.addr)}/${a.len}`), s('text', { x: 0, y: 20, class: `gw ${a.gw === null || a.gw === undefined ? 'none' : ''}` }, gw));
+        const gw = docs ? 'gateway: check the host' : a.gw !== null && a.gw !== undefined ? `gw ${fmtIp(a.gw)}` : 'no default gateway';
+        g.append(s('rect', { x: -HOST[0] / 2, y: -HOST[1] / 2, width: HOST[0], height: HOST[1] }), s('text', { x: 0, y: -12, class: 'nm' }, id), s('text', { x: 0, y: 6, class: 'ad' }, `${fmtIp(a.addr)}/${a.len}`), s('text', { x: 0, y: 23, class: `gw ${a.gw === null || a.gw === undefined ? 'none' : ''}` }, gw));
         const n = docs ? [] : neighbors(eng, d).slice(-3);
-        n.forEach((e, k) => g.append(s('text', { x: -64, y: 44 + k * 13, class: `nb ${e.state}` }, `${fmtIp(e.ip)} → ${e.mac ? macLinux(e.mac).slice(-5) : '—'} ${e.state}`)));
-        if (!n.length) g.append(s('text', { x: -64, y: 44, class: 'nb empty' }, docs ? 'ARP table: use ip neigh' : 'ARP table empty'));
-        g.addEventListener('click', () => { this.dev = id; this.setTab('console'); this.renderTerm(); });
+        const [ax, ay, step, anchor] = arp[id];
+        const line = (k, state, text) => g.append(s('text', { x: ax, y: ay + k * step, 'text-anchor': anchor, class: `nb ${state}` }, text));
+        n.forEach((e, k) => line(k, e.state, `${fmtIp(e.ip)} → ${e.mac ? macLinux(e.mac).slice(-5) : '—'} ${e.state}`));
+        if (!n.length) line(0, 'empty', docs ? 'ARP table: use ip neigh' : 'ARP table empty');
+        const openConsole = () => { this.dev = id; this.setTab('console'); this.renderTerm(); if (!this.app.touch) this.input.focus(); };
+        g.addEventListener('click', openConsole);
+        g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openConsole(); } });
       } else if (d.kind === 'router') {
-        g.append(s('rect', { x: -40, y: -26, width: 80, height: 52, rx: 26 }), s('text', { x: 0, y: -2, class: 'nm' }, 'R1'), s('text', { x: 0, y: 13, class: 'ad' }, 'router'));
-        const p0 = d.ports.eth0.ip;
-        const p1 = d.ports.eth1.ip;
-        g.append(s('text', { x: 0, y: 44, class: 'ad pt' }, `◀ eth0 ${fmtIp(p0.addr)}`), s('text', { x: 0, y: 59, class: 'ad pt' }, `eth1 ${fmtIp(p1.addr)} ▶`));
+        g.append(s('rect', { x: -42, y: -25, width: 84, height: 50 }), s('text', { x: 0, y: -2, class: 'nm' }, 'R1'), s('text', { x: 0, y: 14, class: 'ad' }, 'router'));
+        ['eth0', 'eth1'].forEach((p, k) => { const [label, px, py, anchor] = ports[k]; g.append(s('text', { x: px, y: py, 'text-anchor': anchor, class: 'ad pt' }, `${label} ${fmtIp(d.ports[p].ip.addr)}`)); });
       } else {
-        g.append(s('rect', { x: -32, y: -16, width: 64, height: 32, rx: 2 }), s('text', { x: 0, y: 5, class: 'nm sm' }, id));
+        g.append(s('rect', { x: -32, y: -16, width: 64, height: 32 }), s('text', { x: 0, y: 5, class: 'nm sm' }, id));
       }
       layer.append(g);
+      if (held === id) g.focus({ preventScroll: true });
     }
   }
 
@@ -332,9 +364,9 @@ export class BenchScreen {
     const ctl = h('div', { class: 'bn-fctl' },
       h('div', { class: 'eyebrow' }, 'FRAMES', h('span', { class: 'muted' }, lf ? `  ·  ${lf.dev}$ ${lf.line}` : '')),
       h('div', { class: 'bn-fbtns' },
-        h('button', { class: 'btn small', title: 'Previous frame', onclick: () => this.stepFrame(-1), disabled: !lf?.frames.length }, '◀'),
+        h('button', { class: 'btn small', title: 'Previous frame', 'aria-label': 'Previous frame', onclick: () => this.stepFrame(-1), disabled: !lf?.frames.length }, icon('prev', 15)),
         h('button', { class: 'btn small', onclick: () => (this.playing ? this.pause() : this.play(this.frameIdx >= (lf?.frames.length || 1) - 1 ? 0 : this.frameIdx)), disabled: !lf?.frames.length }, this.playing ? 'Pause' : 'Play'),
-        h('button', { class: 'btn small', title: 'Next frame', onclick: () => this.stepFrame(1), disabled: !lf?.frames.length }, '▶'),
+        h('button', { class: 'btn small', title: 'Next frame', 'aria-label': 'Next frame', onclick: () => this.stepFrame(1), disabled: !lf?.frames.length }, icon('next', 15)),
         h('button', { class: 'btn small', onclick: () => this.play(0), disabled: !lf?.frames.length }, 'Replay'),
         h('select', { 'aria-label': 'speed', onchange: e => { this.speed = Number(e.target.value); } }, SPEEDS.map(x => h('option', { value: x, selected: x === this.speed }, `${x}×`)))));
     box.append(ctl);
@@ -448,17 +480,18 @@ export class BenchScreen {
     for (const el of Object.values(this.linkEls || {})) el.classList.remove('lit', 'bc');
     if (!this.pktLayer) return;
     clear(this.pktLayer);
+    const { at } = plan();
     if (!f || f.note || !f.links) {
-      if (f && (f.at || f.from) && POS[f.at || f.from]) {
-        const [x, y] = POS[f.at || f.from];
-        this.pktLayer.append(s('rect', { x: x - 74, y: y - 36, width: 148, height: 72, class: `bn-mark ${/home|delivered/.test(f.kind) ? 'ok' : 'bad'}` }));
+      if (f && (f.at || f.from) && at[f.at || f.from]) {
+        const [x, y] = at[f.at || f.from];
+        this.pktLayer.append(s('rect', { x: x - HOST[0] / 2 - 6, y: y - HOST[1] / 2 - 6, width: HOST[0] + 12, height: HOST[1] + 12, class: `bn-mark ${/home|delivered/.test(f.kind) ? 'ok' : 'bad'}` }));
       }
       return;
     }
     for (const id of f.links) this.linkEls[id]?.classList.add('lit', f.bcast ? 'bc' : 'uc');
-    const sw = f.seg && POS[f.seg] ? POS[f.seg] : null;
-    const from = POS[f.from];
-    const tos = (f.to || []).map(t => POS[t]).filter(Boolean);
+    const sw = at[f.seg] || null;
+    const from = at[f.from];
+    const tos = (f.to || []).map(t => at[t]).filter(Boolean);
     if (!from || !sw) return;
     const cls = f.kind === 'ip' ? 'ip' : 'arp';
     const dots = tos.map(() => s('circle', { r: 7, class: `bn-pkt ${cls}` }));
@@ -486,14 +519,14 @@ export class BenchScreen {
   renderTerm() {
     const box = clear(this.term);
     const devs = HOSTS;
-    box.append(h('div', { class: 'bn-devtabs' }, devs.map(id => h('button', { class: `bn-devtab ${id === this.dev ? 'on' : ''}`, onclick: () => { this.dev = id; this.renderTerm(); } }, id, h('small', {}, ' Ubuntu')))));
+    box.append(h('div', { class: 'bn-devtabs' }, devs.map(id => h('button', { class: `bn-devtab ${id === this.dev ? 'on' : ''}`, 'aria-pressed': String(id === this.dev), onclick: () => { this.dev = id; this.renderTerm(); if (!this.app.touch) this.input.focus(); } }, id, h('small', {}, ' Ubuntu')))));
     const c = this.run.console(this.dev);
     if (!c.lines.length) c.lines.push({ t: 'note', sim: true, text: `${this.dev}: Ubuntu 24.04, logged in as root. Type a command and press Enter; help lists the supported ones.` });
     this.out = h('div', { class: 'term scroll os-linux bn-out', role: 'log', 'aria-live': 'polite' });
     for (const l of c.lines.slice(-300)) {
       if (l.t === 'cmd') this.out.append(h('div', { class: 'ln cmd' }, h('span', { class: 'pr' }, `${l.prompt} `), l.text));
       else if (l.t === 'note') this.out.append(h('span', { class: `note ${l.sim ? 'sim' : ''} ${l.lesson ? 'lesson' : ''}` }, l.text));
-      else this.out.append(h('div', { class: 'ln' }, l.text));
+      else this.out.append(outLine(l.text));
     }
     this.input = h('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': `command on ${this.dev}`, placeholder: 'type a command' });
     this.input.addEventListener('keydown', e => this.key(e));
@@ -517,7 +550,7 @@ export class BenchScreen {
       e.preventDefault();
       this.histIdx = Math.max(0, Math.min(c.hist.length, this.histIdx + (e.key === 'ArrowUp' ? -1 : 1)));
       this.input.value = c.hist[this.histIdx] ?? '';
-    } else if (e.key === 'Tab') {
+    } else if (e.key === 'Tab' && !e.shiftKey) { // Shift+Tab leaves the prompt
       e.preventDefault();
       const done = this.run.complete(this.dev, this.input.value);
       if (done) this.input.value = done;

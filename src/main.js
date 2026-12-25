@@ -1,20 +1,12 @@
 // Entry point: loading screen, WebGL capability check, then the game.
 import { App } from './game/app.js';
+import { h, clear } from './ui/dom.js';
 
-function fail(msg, err) {
+function fail(title, msg, err) {
   console.error(err || msg);
   const el = document.getElementById('loading');
-  if (el) {
-    el.innerHTML = '';
-    const box = document.createElement('div');
-    box.className = 'ld';
-    box.style.maxWidth = '560px';
-    box.style.padding = '24px';
-    box.innerHTML = '<div class="eyebrow" style="color:#ff4d6d">COULD NOT START</div><h2 style="margin:10px 0">SIGNAL//ZERO needs WebGL 2</h2><p style="color:#9fb6c2;line-height:1.6"></p><pre style="white-space:pre-wrap;color:#ff9aa9;font-size:12px"></pre>';
-    box.querySelector('p').textContent = msg;
-    box.querySelector('pre').textContent = err ? String(err.stack || err.message || err) : '';
-    el.append(box);
-  }
+  if (!el) return;
+  clear(el).append(h('div', { class: 'ld err', role: 'alert' }, h('div', { class: 'eyebrow' }, 'SIGNAL//ZERO could not start'), h('h1', { class: 'fail' }, title), h('p', {}, msg), err ? h('pre', {}, String(err.stack || err.message || err)) : null));
 }
 
 function webgl2() {
@@ -29,7 +21,7 @@ function fontsReady() {
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
-  if (!webgl2()) return fail('Your browser or device did not provide a WebGL 2 context. Try a current Chrome, Edge, Firefox or Safari, and check that hardware acceleration is enabled.');
+  if (!webgl2()) return fail('This needs WebGL 2', 'The browser did not provide a WebGL 2 context. Use a current Chrome, Edge, Firefox or Safari, and check that hardware acceleration is switched on in its settings.');
   await fontsReady();
   requestAnimationFrame(() => {
     try {
@@ -38,7 +30,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       el.style.opacity = '0';
       setTimeout(() => el.remove(), 700);
     } catch (e) {
-      fail('The game failed to initialise.', e);
+      fail('Something broke while the room was being built', 'Reloading the page may help. If it happens again, the details below tell the developers where to look.', e);
     }
   });
 });

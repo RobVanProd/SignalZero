@@ -140,7 +140,7 @@ export const COACH = {
     },
     {
       id: 'edit', title: 'Fix the config file', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'nano /etc/dhcp/dhcpd.conf' },
-      how: 'Type nano /etc/dhcp/dhcpd.conf. Add the missing ";" at the end of line 13, then save with Ctrl+O and exit with Ctrl+X (or the buttons at the bottom of the editor).',
+      how: 'Type nano /etc/dhcp/dhcpd.conf. Add the missing ";" at the end of line 13, then save with Ctrl+O and Enter, and exit with Ctrl+X (or use the buttons at the bottom of the editor).',
       done: c => { const t = c.file('CORE-SRV', '/etc/dhcp/dhcpd.conf'); return t !== null && parseDhcpd(t).ok; },
       learned: 'Saved. A changed config file does nothing until the service reads it again.',
     },
@@ -184,7 +184,7 @@ export const COACH = {
     },
     {
       id: 'edit', title: 'Fix the DNS record', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'nano /etc/bind/db.ops.example' },
-      how: 'On CORE-SRV type nano /etc/bind/db.ops.example. Change the "clinic" A record to 10.42.10.20 and add 1 to the serial number. Save (Ctrl+O) and exit (Ctrl+X).',
+      how: 'On CORE-SRV type nano /etc/bind/db.ops.example. Change the "clinic" A record to 10.42.10.20 and add 1 to the serial number. Save (Ctrl+O, Enter) and exit (Ctrl+X).',
       done: c => {
         const t = c.file('CORE-SRV', '/etc/bind/db.ops.example');
         if (t === null) return false;

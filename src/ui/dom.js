@@ -1,4 +1,4 @@
-// Minimal DOM helpers (no framework).
+// Minimal DOM helpers (no framework): elements, modal overlays with keyboard handling, and in-game dialogs.
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -23,11 +23,86 @@ export function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
+let dialogs = 0;
+
+/**
+ * A modal layer. The dialog itself takes the focus (never its main button: a key pressed for the console must not
+ * confirm a card that has just appeared), Tab stays inside, Escape closes it if it can be closed, and the focus
+ * returns to where it was. Remove it with `ov.remove()`.
+ */
 export function overlay(content, { onClose, dismissable = true, cls = '' } = {}) {
+  const before = document.activeElement;
   const ov = h('div', { class: `overlay ${cls}` }, content);
+  if (!content.hasAttribute('role')) content.setAttribute('role', 'dialog');
+  content.setAttribute('aria-modal', 'true');
+  const head = content.querySelector('h2');
+  if (head && !content.hasAttribute('aria-label')) { head.id ||= `dlg-${++dialogs}`; content.setAttribute('aria-labelledby', head.id); }
+  content.tabIndex = -1;
+  ov.closeByUser = onClose || null;
   if (dismissable) ov.addEventListener('pointerdown', e => { if (e.target === ov && onClose) onClose(); });
+  ov.addEventListener('keydown', e => {
+    if (e.defaultPrevented) return;
+    if (e.key === 'Escape' && onClose) { e.preventDefault(); e.stopPropagation(); onClose(); return; }
+    if (e.key !== 'Tab') return;
+    const els = [...content.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length);
+    if (!els.length) { e.preventDefault(); return; }
+    const at = els.indexOf(document.activeElement);
+    if (e.shiftKey ? at <= 0 : at === els.length - 1) { e.preventDefault(); els[e.shiftKey ? els.length - 1 : 0].focus(); }
+  });
   document.getElementById('ui').append(ov);
+  content.focus({ preventScroll: true });
+  // a form that goes on below its lower edge says so (.more, see styles.css)
+  const bd = content.querySelector(':scope > .bd');
+  const more = () => content.classList.toggle('more', bd.scrollHeight - bd.scrollTop - bd.clientHeight > 8);
+  const watch = bd && new ResizeObserver(more);
+  if (bd) { bd.addEventListener('scroll', more, { passive: true }); watch.observe(bd); more(); }
+  const rm = ov.remove.bind(ov);
+  ov.remove = () => { watch?.disconnect(); rm(); if (before && before !== document.body && before.isConnected) before.focus({ preventScroll: true }); };
   return ov;
+}
+
+/**
+ * Ask in the game's own voice instead of a browser dialog. Resolves to true/false, or with `input` (a placeholder)
+ * to the text or null. `cancel: null` makes it a plain message.
+ */
+export function ask({ title, text, ok = 'OK', cancel = 'Cancel', danger = false, input = null }) {
+  return new Promise(resolve => {
+    const field = input === null ? null : h('input', { class: 'field', type: 'text', maxlength: 400, 'aria-label': title, placeholder: input });
+    const no = cancel ? h('button', { class: 'btn', type: 'button', onclick: () => done(false) }, cancel) : null;
+    const yes = h('button', { class: `btn ${danger ? 'danger' : 'primary'}`, type: 'submit' }, ok);
+    const form = h('form', { class: 'card glass ask', onsubmit: e => { e.preventDefault(); done(true); } },
+      h('div', { class: 'hd' }, h('h2', {}, title)), h('div', { class: 'bd' }, text ? h('p', {}, text) : null, field), h('div', { class: 'ft' }, no, yes));
+    const ov = overlay(form, { onClose: () => done(false), cls: 'ask-ov' });
+    const done = v => { ov.remove(); resolve(field ? (v && field.value.trim()) || null : v); };
+    (field || no || yes).focus();
+  });
+}
+
+/** One line of console output. Lines in columns keep them on a phone and scroll sideways there. */
+export const outLine = text => h('div', { class: /\S {2,}\S/.test(text) ? 'ln columnar' : 'ln' }, text);
+
+/** A strip of tabs (arrow keys move along it). onShow(name) runs for every choice; call select(name) to mark it. */
+export function tabBar(defs, onShow, label) {
+  const btns = {};
+  const el = h('div', { class: 'tabs', role: 'tablist', 'aria-label': label }, defs.map(([k, text]) => (btns[k] = h('button', { class: 'tab', role: 'tab', onclick: () => onShow(k) }, text))));
+  el.addEventListener('keydown', e => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const names = Object.keys(btns);
+    const k = names[(names.findIndex(n => btns[n] === document.activeElement) + step + names.length) % names.length];
+    onShow(k);
+    btns[k].focus();
+  });
+  const select = name => {
+    for (const [k, b] of Object.entries(btns)) {
+      b.classList.toggle('on', k === name);
+      b.setAttribute('aria-selected', String(k === name));
+      b.tabIndex = k === name ? 0 : -1;
+    }
+  };
+  return { el, btns, select };
 }
 
 export function fmtDuration(sec) {

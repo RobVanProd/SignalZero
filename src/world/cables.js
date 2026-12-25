@@ -1,6 +1,7 @@
 // Physical cables for every simulated link, plus the packet particle system that animates real traces.
 import * as THREE from 'three';
-import { toonMaterial } from './style.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { toonMaterial, INK } from './style.js';
 import { routeBetween, PLACES } from './layout.js';
 import { PATCH_PANEL } from '../content/district.js';
 
@@ -8,7 +9,12 @@ const OFFSITE = new Set(['ISP-PE', 'INTERNET', 'BACKUP', 'PORTAL', 'RESOLVER', '
 // Devices outside the building (the internet, the branch clinic, a home office) are drawn as the sky link.
 const OFFSITE_ZONES = new Set(['offsite', 'branch', 'home']);
 const isOffsite = (st, id) => OFFSITE.has(id) || OFFSITE_ZONES.has(st.devices[id]?.zone);
-const CORD_COLORS = { 'P01-P04': 0x1f7bff, 'P07-P09': 0xffd23f, 'P08-P10': 0xffd23f };
+const CORD_COLORS = { 'P07-P09': 'sodium', 'P08-P10': 'sodium' };
+// Jackets are paint. State shows as light on the jacket, so a cable that works is quiet and a broken one is not.
+const JACKET = {
+  run: { color: 0x6d7d88 }, console: { color: 0x4f93b5 }, wan: { color: INK.sodium }, cord: { color: 0x3f9fd0 }, sodium: { color: INK.sodium },
+};
+const GLOW = { up: null, down: { emissive: 0x5a0a18, emissiveIntensity: 0.5 }, mismatch: { emissive: INK.sodium, emissiveIntensity: 0.6 }, storm: { emissive: INK.fault, emissiveIntensity: 1.8 } };
 
 function anchorFor(anchors, dev, port) {
   return anchors[`${dev}|${port}`] || null;
@@ -56,6 +62,9 @@ export class Cables {
     // These runs always exist; a patch cord on the front is what joins two of them.
     this.proxies = [];
     this.runs = {};
+    this.mats = {};
+    this.meshes = [];
+    const fixed = { run: [], console: [] };
     PATCH_PANEL.forEach((p, i) => {
       const A = anchorFor(anchors, p.dev, p.port);
       const PA = patchPorts[p.id];
@@ -63,14 +72,16 @@ export class Cables {
       const pts = dedupe(spread(routeBetween(A.p.toArray(), A.out, PA.toArray(), [1, 0, 0]), 20 + i));
       const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
       this.runs[p.id] = pts;
-      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(400, Math.max(24, Math.floor(curve.getLength() * 22))), 0.0035, 5, false), toonMaterial({ color: /CONSOLE/.test(p.label) ? 0x6fa6c8 : 0x5d6b78 }));
-      this.group.add(mesh);
+      fixed[/CONSOLE/.test(p.label) ? 'console' : 'run'].push(new THREE.TubeGeometry(curve, Math.min(300, Math.max(24, Math.floor(curve.getLength() * 18))), 0.0035, 5, false));
       const proxy = pickProxy(curve, { kind: 'run', panel: p.id, dev: p.dev, port: p.port, label: p.label });
       this.group.add(proxy);
       this.proxies.push(proxy);
     });
+    for (const [k, list] of Object.entries(fixed)) if (list.length) this.group.add(new THREE.Mesh(mergeGeometries(list, false), this.material(k, 'up')));
     this.linkProxies = [];
   }
+
+  material(jacket, state) { return (this.mats[`${jacket}|${state}`] ||= toonMaterial({ ...JACKET[jacket], ...GLOW[state] })); }
 
   /** (Re)build cable meshes when the set of links changes. */
   sync(eng) {
@@ -79,7 +90,8 @@ export class Cables {
     const sig = ids.join(',') + '|' + ids.map(id => (st.links[id].cut ? 1 : 0)).join('');
     if (sig !== this.signature) {
       this.signature = sig;
-      for (const [, l] of this.links) if (l.mesh) { this.group.remove(l.mesh); l.mesh.geometry.dispose(); }
+      this.stateSig = '';
+      for (const l of this.links.values()) l.geo?.dispose();
       for (const m of this.linkProxies) { this.group.remove(m); m.geometry.dispose(); }
       this.linkProxies = [];
       this.links.clear();
@@ -89,28 +101,38 @@ export class Cables {
         const built = this.buildLink(link, idx++, st);
         if (!built) continue;
         this.links.set(id, built);
-        if (built.mesh) {
+        if (built.geo) {
           const proxy = pickProxy(built.drawn || built.curve, { kind: link.patch ? 'cord' : 'cable', link: id });
           this.group.add(proxy);
           this.linkProxies.push(proxy);
         }
       }
     }
-    // appearance
-    const storms = eng.storms();
-    const stormLinks = new Set();
-    for (const [, set] of storms) for (const id of set) stormLinks.add(id);
+    // appearance: one mesh per jacket and state, merged again only when a state changes
+    const storm = new Set();
+    for (const [, set] of eng.storms()) for (const id of set) storm.add(id);
+    const groups = new Map();
     for (const [id, l] of this.links) {
-      if (!l.mesh) continue;
+      if (!l.geo) continue;
       const ls = eng.linkStatus(id);
-      const m = l.mesh.material;
-      l.storm = stormLinks.has(id);
-      l.up = ls.up;
-      l.mismatch = !!ls.mismatch;
-      m.emissive.setHex(l.storm ? 0xff2244 : l.mismatch ? 0xffa020 : ls.up ? 0x000000 : 0x330008);
-      m.emissiveIntensity = l.storm ? 1.6 : l.mismatch ? 0.7 : ls.up ? 0 : 0.6;
+      l.state = storm.has(id) ? 'storm' : ls.up ? (ls.mismatch ? 'mismatch' : 'up') : 'down';
+      const k = `${l.jacket}|${l.state}`;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(id);
     }
+    const stateSig = [...groups].map(([k, v]) => `${k}:${v}`).join(';');
+    if (stateSig === this.stateSig) return;
+    this.stateSig = stateSig;
+    for (const m of this.meshes) { this.group.remove(m); m.geometry.dispose(); }
+    this.meshes = [...groups].map(([k, list]) => {
+      const m = new THREE.Mesh(mergeGeometries(list.map(id => this.links.get(id).geo), false), this.material(...k.split('|')));
+      this.group.add(m);
+      return m;
+    });
   }
+
+  /** Slow pulse on cables that carry a loop (below one flash per second). */
+  pulse(t) { for (const j of Object.keys(JACKET)) { const m = this.mats[`${j}|storm`]; if (m) m.emissiveIntensity = 1.3 + Math.sin(t * 5) * 0.5; } }
 
   buildLink(link, index, st) {
     const a = link.a;
@@ -152,10 +174,7 @@ export class Cables {
       let full = dedupe([...this.runs[panelA], ...cord.slice(1, -1), ...this.runs[panelB].slice().reverse()]);
       if (devA !== a) full = full.reverse();
       const curve = new THREE.CatmullRomCurve3(full, false, 'centripetal');
-      const color = CORD_COLORS[link.label.replace('↔', '-')] ?? 0x2d8cff;
-      const mesh = new THREE.Mesh(new THREE.TubeGeometry(drawn, 48, 0.0042, 6, false), toonMaterial({ color, emissive: 0x000000 }));
-      this.group.add(mesh);
-      return { kind: 'cable', curve, length: curve.getLength(), mesh, drawn };
+      return { kind: 'cable', curve, length: curve.getLength(), geo: new THREE.TubeGeometry(drawn, 40, 0.0046, 6, false), jacket: CORD_COLORS[link.label.replace('↔', '-')] ?? 'cord', drawn };
     } else {
       const A = anchorFor(this.anchors, a.dev, a.port);
       const B = anchorFor(this.anchors, b.dev, b.port);
@@ -164,17 +183,10 @@ export class Cables {
     }
     const curve = new THREE.CatmullRomCurve3(dedupe(spread(pts, index)), false, 'centripetal');
     const length = curve.getLength();
-    const color = link.id === 'wan' ? 0xff8a1e : 0x5d6b78;
-    const mat = toonMaterial({ color, emissive: 0x000000 });
-    const geo = new THREE.TubeGeometry(curve, Math.min(600, Math.max(24, Math.floor(length * 22))), 0.0035, 5, false);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = false;
-    this.group.add(mesh);
-    if (link.cut) {
-      // show the cut: hide the middle of the run
-      geo.setDrawRange(0, Math.floor(geo.index.count * 0.45));
-    }
-    return { kind: 'cable', curve, length, mesh };
+    const geo = new THREE.TubeGeometry(curve, Math.min(500, Math.max(24, Math.floor(length * 18))), 0.0035, 5, false);
+    // a cut cable stops in mid-run
+    if (link.cut) geo.setIndex(Array.from(geo.index.array.slice(0, Math.floor(geo.index.count * 0.45 / 3) * 3)));
+    return { kind: 'cable', curve, length, geo, jacket: link.id === 'wan' ? 'wan' : 'run' };
   }
 
   /** Convert engine hop list ([{link, from, to}]) into curve segments for the packet system. */

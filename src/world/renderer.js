@@ -1,4 +1,4 @@
-// Renderer and the Night Ink post chain, with quality tiers.
+// Renderer and the Night Ink post chain, with quality tiers and live adjustment.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -7,11 +7,12 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { InkShader, PrintShader } from './style.js';
+import { STEPS } from './governor.js';
 
 export const QUALITY = {
-  low: { name: 'low', pixelRatio: 1, bloom: false, shadows: false, fxaa: false, particles: 400, city: 0.55 },
-  medium: { name: 'medium', pixelRatio: 1.25, bloom: true, shadows: false, fxaa: true, particles: 900, city: 0.8 },
-  high: { name: 'high', pixelRatio: 2, bloom: true, shadows: true, fxaa: true, particles: 1500, city: 1 },
+  low: { name: 'low', pixelRatio: 1, bloom: false, fxaa: false, particles: 400, city: 0.7, lights: 0, floor: 2048 },
+  medium: { name: 'medium', pixelRatio: 1.25, bloom: true, fxaa: true, particles: 900, city: 0.9, lights: 1, floor: 2048 },
+  high: { name: 'high', pixelRatio: 2, bloom: true, fxaa: true, particles: 1500, city: 1, lights: 2, floor: 3072 },
 };
 
 export function detectQuality() {
@@ -29,10 +30,11 @@ export function createRenderer(container, qName) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // Tone is set by the ink and print passes; OutputPass only converts to sRGB.
   renderer.toneMapping = THREE.NoToneMapping;
-  renderer.shadowMap.enabled = q.shadows;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
   container.appendChild(renderer.domElement);
-  const ctx = { renderer, q, composer: null, grade: null, bloom: null };
+  const ctx = { renderer, q, composer: null, grade: null, bloom: null, scale: 1, lost: false };
+  // A driver reset takes the picture away, not the shift: stop drawing until the context is back.
+  renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); ctx.lost = true; });
+  renderer.domElement.addEventListener('webglcontextrestored', () => { ctx.lost = false; });
   return ctx;
 }
 
@@ -52,7 +54,7 @@ export function setupPost(ctx, scene, camera) {
   composer.addPass(ink);
   ctx.ink = ink;
   if (q.bloom) {
-    const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.55, 0.5, 0.85);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.5, 0.5, 0.85);
     composer.addPass(bloom);
     ctx.bloom = bloom;
   }
@@ -66,6 +68,7 @@ export function setupPost(ctx, scene, camera) {
     ctx.fxaa = fx;
   }
   ctx.composer = composer;
+  ctx.composer.setPixelRatio(renderer.getPixelRatio());
   sizeUniforms(ctx);
 }
 
@@ -74,10 +77,24 @@ function sizeUniforms(ctx) {
   const dpr = ctx.renderer.getPixelRatio();
   ctx.ink.uniforms.res.value.set(size.x, size.y);
   ctx.ink.uniforms.px.value = Math.max(1, dpr);
-  ctx.ink.uniforms.cell.value = 5.5 * dpr;
+  ctx.ink.uniforms.cell.value = Math.max(4, 5.5 * dpr);
   ctx.grade.uniforms.res.value.set(size.x, size.y);
-  ctx.grade.uniforms.shift.value = 0.9 * dpr;
+  ctx.register = 0.9 * dpr;
   if (ctx.fxaa) ctx.fxaa.uniforms.resolution.value.set(1 / size.x, 1 / size.y);
+  ctx.onScale?.(dpr);
+}
+
+/** Apply a governor step (index into STEPS) without rebuilding anything. */
+export function applyStep(ctx, i) {
+  const s = STEPS[i];
+  if (!s) return;
+  ctx.scale = s.scale;
+  if (ctx.bloom) ctx.bloom.enabled = s.bloom;
+  if (ctx.fxaa) ctx.fxaa.enabled = s.fxaa;
+  const pr = Math.min(window.devicePixelRatio || 1, ctx.q.pixelRatio) * s.scale;
+  ctx.renderer.setPixelRatio(pr);
+  ctx.composer?.setPixelRatio(pr);
+  if (ctx.composer) sizeUniforms(ctx);
 }
 
 export function resize(ctx, camera) {
@@ -91,10 +108,12 @@ export function resize(ctx, camera) {
   }
 }
 
-export function render(ctx, scene, camera, t, alarm) {
+/** disorder 0..1: how far out of register the plates are printed (a broken city is a bad print). */
+export function render(ctx, scene, camera, t, disorder) {
+  if (ctx.lost) return;
   if (ctx.grade) {
     ctx.grade.uniforms.time.value = t;
-    ctx.grade.uniforms.alarm.value = alarm;
+    ctx.grade.uniforms.shift.value = ctx.register * (0.5 + disorder * 1.1);
   }
   if (ctx.composer) ctx.composer.render();
   else ctx.renderer.render(scene, camera);

@@ -94,6 +94,7 @@ export const MISSIONS = [
     task: 'Find the missing physical link between EDGE-RTR and ACCESS-SW, restore it, and confirm on a device that the interface came up.',
     radioStart: 'Operator, the whole clinic floor lost the gateway at 01:50. Start at the access switch and work outward.',
     radioWin: 'Uplink is up. Dispatch still has no usable address though. Check the DHCP service.',
+    payoff: { view: 'room', title: 'The floor has its uplink back' },
     goals: [{ label: 'EDGE-RTR Gi0/1 ↔ ACCESS-SW Gi0/1 has link', check: eng => { const p = eng.peerOf('EDGE-RTR', 'Gi0/1'); return !!p && p.dev === 'ACCESS-SW' && p.port === 'Gi0/1' && eng.portUp('EDGE-RTR', 'Gi0/1'); } }],
     evidence: [{ label: 'Confirm the link from a device console (a show command on ACCESS-SW or EDGE-RTR)', match: ev => isShow(ev) && ['ACCESS-SW', 'EDGE-RTR'].includes(ev.host) }],
     hints: [
@@ -119,6 +120,7 @@ export const MISSIONS = [
     task: 'Work out why the dispatch PC has no usable address, repair the DHCP service, and get the PC a real lease.',
     radioStart: 'Dispatch says their screen shows "No Internet". Start at the PC itself.',
     radioWin: 'Dispatch has an address. But the clinic records app opens a "decommissioned" page. Something sends them to the wrong place.',
+    payoff: { view: 'desk', title: 'Dispatch has an address' },
     goals: [{ label: 'DISPATCH-01 holds a lease from CORE-SRV in the clinic subnet', check: eng => leaseIn(eng, 'DISPATCH-01', 'clinic') }],
     evidence: [{ label: 'Confirm the lease on DISPATCH-01 (ipconfig)', match: ev => (ev.type === 'dhcp' && ev.host === 'DISPATCH-01' && ev.ok) || (ev.type === 'command' && ev.host === 'DISPATCH-01' && /^ipconfig/i.test(ev.line)) }],
     hints: [
@@ -471,10 +473,10 @@ export const MISSIONS = [
     brief: 'The lobby kiosk rebooted and now gets an address nobody here assigned. Its gateway is not ours. Anything a guest types could be going through someone else\'s box.',
     task: 'Find where the rogue DHCP server is plugged in, contain it, prevent it from happening again, and get the kiosk a legitimate lease.',
     radioStart: 'A visitor left a "travel router" somewhere in the lobby. Find it from the network side.',
-    radioWin: 'Lobby is clean. That is the night. Good work, operator.',
+    radioWin: 'Lobby is clean, and every district on this side of the river is lit. One vendor ticket is still open: the backup company is dropping IPv4.',
     setup(eng) {
       const s = eng.s;
-      const rogue = device('ROGUE-AP', 'host', 'linux', { index: 90, ipcfg: { dhcp: false, static: { addr: ip('192.168.8.1'), len: 24, gw: null, dns: [] } }, map: { x: 720, y: 460 }, role: 'Unknown device (travel router)', zone: 'lobby' });
+      const rogue = device('ROGUE-AP', 'host', 'linux', { index: 90, ipcfg: { dhcp: false, static: { addr: ip('192.168.8.1'), len: 24, gw: null, dns: [] } }, role: 'Unknown device (travel router)', zone: 'lobby' });
       addPort(rogue, 'eth0');
       rogue.services = { 'rogue-dhcp': { kind: 'dhcp', unit: 'dnsmasq', active: true, listen: [{ proto: 'udp', port: 67 }], first: ip('192.168.8.100'), len: 24, gw: ip('192.168.8.1'), dns: [ip('192.168.8.1')] } };
       s.devices['ROGUE-AP'] = rogue;

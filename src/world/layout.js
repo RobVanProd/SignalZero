@@ -18,15 +18,16 @@ export const RACKS = [
 ];
 const U = 0.04445;
 export const RACK_DEVICES = [
-  { dev: 'EDGE-RTR', rack: 'A', y: 1.32, units: 2, face: 'router' },
+  // role: printed on the label plate above the device
+  { dev: 'EDGE-RTR', rack: 'A', y: 1.32, units: 2, face: 'router', role: 'router' },
   { dev: 'ISP-NTE', rack: 'A', y: 1.62, units: 1, face: 'generic', label: 'ISP NTE · DC-44817', sub: 'Provider demarcation', decor: true },
-  { dev: 'ACCESS-SW', rack: 'B', y: 1.42, units: 1, face: 'switch' },
-  { dev: 'SW-SPARE', rack: 'B', y: 1.18, units: 1, face: 'generic', label: 'SPARE-SW (unused)', sub: 'C9200-24T', decor: true },
-  { dev: 'PATCH', rack: 'C', y: 1.40, units: 2, face: 'patch' },
-  { dev: 'CORE-SRV', rack: 'D', y: 1.52, units: 1, face: 'server', model: 'PowerEdge R650 · Ubuntu 24.04' },
-  { dev: 'CLINIC-APP', rack: 'D', y: 1.36, units: 1, face: 'server', model: 'PowerEdge R650 · nginx' },
-  { dev: 'CLINIC-OLD', rack: 'D', y: 1.20, units: 1, face: 'server', model: 'PowerEdge R640 · legacy', tag: 'DECOM PENDING', tint: '#2a2224' },
-  { dev: 'CCTV-NVR', rack: 'D', y: 0.96, units: 2, face: 'server', model: 'NVR-64 · RTSP ingest' },
+  { dev: 'ACCESS-SW', rack: 'B', y: 1.42, units: 1, face: 'switch', role: 'access switch' },
+  { dev: 'SW-SPARE', rack: 'B', y: 1.18, units: 1, face: 'generic', label: 'SPARE SWITCH', sub: 'C9200-24T · not in service', decor: true },
+  { dev: 'PATCH', rack: 'C', y: 1.40, units: 2, face: 'patch', name: 'PATCH PANEL', role: 'cords' },
+  { dev: 'CORE-SRV', rack: 'D', y: 1.52, units: 1, face: 'server', model: 'PowerEdge R650', role: 'DHCP and DNS' },
+  { dev: 'CLINIC-APP', rack: 'D', y: 1.36, units: 1, face: 'server', model: 'PowerEdge R650', role: 'records, web' },
+  { dev: 'CLINIC-OLD', rack: 'D', y: 1.20, units: 1, face: 'server', model: 'PowerEdge R640', role: 'old records', tag: 'DECOM PENDING' },
+  { dev: 'CCTV-NVR', rack: 'D', y: 0.98, units: 2, face: 'server', model: 'NVR-64', role: 'video recorder' },
   { dev: 'SAN-A', rack: 'E', y: 1.30, units: 2, face: 'generic', label: 'SAN-A', sub: 'storage array', decor: true },
   { dev: 'SAN-B', rack: 'E', y: 1.00, units: 2, face: 'generic', label: 'SAN-B', sub: 'storage array', decor: true },
   { dev: 'UPS-1', rack: 'F', y: 0.42, units: 3, face: 'generic', label: 'UPS-1  5kVA', sub: 'online · 82% load', decor: true },

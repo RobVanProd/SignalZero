@@ -1,6 +1,8 @@
 // Device console window: a real-feeling shell (history, Tab completion, IOS "?" help), a packet-capture tab,
 // field notes, and a sidebar with the live mission checklist, quick commands and hints.
-import { h, clear, overlay } from './dom.js';
+import { h, clear, overlay, tabBar, outLine } from './dom.js';
+import { icon } from './icons.js';
+import { tick } from './hud.js';
 import { createSession, execute, complete, prompt as promptOf } from '../cli/index.js';
 import { renderCapture } from './capture.js';
 import { fmtIp } from '../engine/ipv4.js';
@@ -18,7 +20,7 @@ const QUICK = {
 const CHEATS = {
   ios: [['enable', 'privileged mode (# prompt)'], ['configure terminal', 'enter config mode'], ['interface g0/6', 'select an interface'], ['do show …', 'run show commands from config mode'], ['?', 'list what can come next'], ['Tab', 'complete a keyword'], ['end / exit', 'leave config modes'], ['… | include TEXT', 'filter show output'], ['write memory', 'save running-config']],
   windows: [['ipconfig /all', 'address, mask, gateway, DHCP server, DNS'], ['ping host', 'ICMP reachability (not the app)'], ['tracert host', 'path, hop by hop'], ['nslookup name', 'ask DNS directly (skips cache)'], ['curl -v https://…', 'test the actual application'], ['ipconfig /displaydns', 'this PC\'s DNS cache']],
-  linux: [['systemctl status UNIT', 'is the service running?'], ['journalctl -u UNIT', 'why did it stop?'], ['nano FILE', 'edit (Ctrl+O save, Ctrl+X exit)'], ['dhcpd -t -cf FILE', 'test DHCP config'], ['named-checkzone ZONE FILE', 'test a DNS zone'], ['rndc reload', 'apply zone changes'], ['… | grep TEXT', 'filter output']],
+  linux: [['systemctl status UNIT', 'is the service running?'], ['journalctl -u UNIT', 'why did it stop?'], ['nano FILE', 'edit (Ctrl+O, Enter saves; Ctrl+X exits)'], ['dhcpd -t -cf FILE', 'test DHCP config'], ['named-checkzone ZONE FILE', 'test a DNS zone'], ['rndc reload', 'apply zone changes'], ['… | grep TEXT', 'filter output']],
 };
 
 export class TerminalWindow {
@@ -49,15 +51,14 @@ export class TerminalWindow {
     const form = h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.pr, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵'));
     this.capture = h('div', { class: 'capture scroll hidden' });
     this.notes = h('div', { class: 'capture scroll hidden' });
-    const tabs = [['console', 'Console'], ['capture', 'Packet capture'], ['notes', 'Field notes']];
-    this.tabBtns = {};
-    const tabBar = h('div', { class: 'tabs' }, tabs.map(([k, label]) => (this.tabBtns[k] = h('button', { class: `tab ${k === 'console' ? 'on' : ''}`, onclick: () => this.tab(k) }, label))));
+    this.tabs = tabBar([['console', 'Console'], ['capture', 'Packet capture'], ['notes', 'Field notes']], k => this.tab(k), `${d.hostname} views`);
+    this.tabs.select('console');
     this.side = h('div', { class: 'wside scroll' });
-    const body = h('div', { class: 'wbody' }, h('div', { class: 'wmain' }, tabBar, this.out, this.capture, this.notes, form), this.side);
+    const body = h('div', { class: 'wbody' }, h('div', { class: 'wmain' }, this.tabs.el, this.out, this.capture, this.notes, form), this.side);
     const win = h('div', { class: 'window glass', role: 'dialog', 'aria-label': `${d.hostname} console` },
       h('div', { class: 'wbar' }, h('div', { class: 'ic' }, osBadge), h('div', { class: 'ti' }, h('b', {}, station.label), h('small', {}, station.sub)),
         h('button', { class: 'btn small ghost mobile-only', onclick: () => this.side.classList.toggle('show') }, 'Goals'),
-        h('button', { class: 'wclose', 'aria-label': 'Close', onclick: () => app.closeOverlay() }, '×')),
+        h('button', { class: 'wclose', 'aria-label': 'Close', onclick: () => app.closeOverlay() }, icon('close'))),
       body);
     this.ov = overlay(win, { onClose: () => app.closeOverlay() });
     this.render();
@@ -86,7 +87,7 @@ export class TerminalWindow {
   }
 
   tab(k) {
-    for (const [name, b] of Object.entries(this.tabBtns)) b.classList.toggle('on', name === k);
+    this.tabs.select(k);
     this.out.classList.toggle('hidden', k !== 'console');
     this.capture.classList.toggle('hidden', k !== 'capture');
     this.notes.classList.toggle('hidden', k !== 'notes');
@@ -102,7 +103,7 @@ export class TerminalWindow {
       // simulator notes (a real command that is not modelled, a disclosed simplification) always show
       if (l.t === 'note') { if (l.sim || (l.coach ? this.app.coach.active : this.app.trainerNotes)) frag.append(h('span', { class: `note${l.coach ? ' coach' : ''}${l.sim ? ' sim' : ''}` }, l.text)); continue; }
       if (l.t === 'cmd') { frag.append(h('div', { class: 'ln cmd' }, h('span', { class: 'pr' }, l.prompt + ' '), l.text)); continue; }
-      frag.append(h('div', { class: 'ln' }, l.text));
+      frag.append(outLine(l.text));
     }
     this.out.append(frag);
     this.out.scrollTop = this.out.scrollHeight;
@@ -139,7 +140,7 @@ export class TerminalWindow {
   }
 
   capBadge() {
-    const b = this.tabBtns.capture;
+    const b = this.tabs.btns.capture;
     if (!b.querySelector('.badge')) b.append(h('span', { class: 'badge' }, 'new'));
   }
 
@@ -153,7 +154,7 @@ export class TerminalWindow {
       this.input.value = c.hist[this.histIdx] ?? '';
       return;
     }
-    if (e.key === 'Tab') {
+    if (e.key === 'Tab' && !e.shiftKey) { // Shift+Tab leaves the prompt, so the keyboard is never trapped in it
       e.preventDefault();
       const done = complete(app.eng, c.sess, this.input.value);
       if (done) this.input.value = done;
@@ -179,31 +180,31 @@ export class TerminalWindow {
     if (step) {
       const how = typeof step.how === 'string' ? step.how : app.touch ? step.how.touch : step.how.desktop;
       const here = step.cmd && step.cmd.dev === this.devId;
-      side.append(h('h5', {}, `NEXT STEP ${app.coach.steps.indexOf(step) + 1} OF ${app.coach.steps.length}`), h('div', { class: 'sideblock coachside' },
+      side.append(h('h5', {}, `NEXT STEP ${app.coach.steps.indexOf(step) + 1} OF ${app.coach.steps.length}`), h('div', { class: 'slip canary coachside' },
         h('div', { class: 't' }, step.title), h('div', { class: 'how' }, how),
-        here ? h('button', { class: 'chip go', title: 'Fill the prompt with this command, then press Enter', onclick: () => { this.input.value = step.cmd.text; if (!app.touch) this.input.focus(); } }, `▸ ${step.cmd.text}`) : null,
+        here ? h('button', { class: 'chip go', title: 'Fill the prompt with this command, then press Enter', onclick: () => { this.input.value = step.cmd.text; if (!app.touch) this.input.focus(); } }, step.cmd.text) : null,
         step.cmd && !here ? h('div', { class: 'elsewhere' }, `This step runs on ${step.cmd.dev}. Close this window (Esc) and follow the orange marker.`) : null,
         step.where && step.where !== this.devId && !step.cmd ? h('div', { class: 'elsewhere' }, `Next: ${step.where === 'PATCH' ? 'the patch panel in RACK C' : step.where}. Close this window (Esc) and follow the orange marker.`) : null));
     }
     const last = app.coach.active ? app.coach.last : null;
     if (last?.learned) side.append(h('h5', {}, `LAST RESULT · ${last.title.toUpperCase()}`), h('div', { class: 'sideblock lastres' }, last.learned));
     if (m) {
-      side.append(h('h5', {}, m.code), h('div', { class: 'sideblock' }, h('div', { style: { fontWeight: 800, marginBottom: '6px' } }, m.title),
-        h('ul', { class: 'checklist' }, [...(ev.goals || []).map(g => h('li', { class: g.ok ? 'ok' : '' }, h('span', { class: 'ck' }, g.ok ? '✓' : ''), g.label)),
-          ...(ev.status === 'verify' || (ev.evidence || []).some(e => e.ok) ? (ev.evidence || []).map(e => h('li', { class: `ev ${e.ok ? 'ok' : ''}` }, h('span', { class: 'ck' }, e.ok ? '✓' : ''), e.label)) : [])])));
-      if (ev.status === 'verify') side.append(h('div', { class: 'hintbox', style: { borderColor: 'rgba(255,181,71,.5)' } }, 'The fix looks in place. Now prove it the way a user would experience it.'));
+      side.append(h('h5', {}, m.code), h('div', { class: 'sideblock' }, h('h3', { style: { marginBottom: '8px' } }, m.title),
+        h('ul', { class: 'checklist' }, [...(ev.goals || []).map(g => h('li', { class: g.ok ? 'ok' : '' }, tick(g.ok), g.label)),
+          ...(ev.status === 'verify' || (ev.evidence || []).some(e => e.ok) ? (ev.evidence || []).map(e => h('li', { class: `ev ${e.ok ? 'ok' : ''}` }, tick(e.ok), e.label)) : [])])));
+      if (ev.status === 'verify') side.append(h('div', { class: 'hintbox slip canary' }, 'The fix looks in place. Now prove it the way a user would experience it.'));
     }
     const q = d.os === 'ios' ? QUICK.ios[d.kind === 'router' ? 'router' : 'switch'] : QUICK[d.os] || [];
     side.append(h('h5', {}, 'QUICK COMMANDS'), h('div', { class: 'chips' }, q.map(cmd => h('button', { class: 'chip', title: cmd.endsWith(' ') || cmd.endsWith('//') ? 'fills the prompt; add a target' : 'click to fill, Enter to run', onclick: () => { this.input.value = cmd; if (!app.touch) this.input.focus(); } }, cmd))));
     if (m && app.hintsAllowed()) {
       const hint = app.currentHint();
       side.append(h('h5', {}, 'STUCK?'), h('button', { class: 'btn small', onclick: () => { app.useHint(); this.renderSide(); } }, hint.next ? `Reveal hint ${hint.next}/${hint.total} (−${hint.cost} rep)` : 'All hints shown'));
-      if (hint.text) side.append(h('div', { class: 'hintbox' }, hint.text));
+      if (hint.text) side.append(h('div', { class: 'hintbox slip' }, hint.text));
     }
   }
 
   renderCapture() {
-    const b = this.tabBtns.capture.querySelector('.badge');
+    const b = this.tabs.btns.capture.querySelector('.badge');
     if (b) b.remove();
     renderCapture(this.capture, this.app, this.devId);
   }

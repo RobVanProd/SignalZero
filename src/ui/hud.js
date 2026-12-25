@@ -1,84 +1,110 @@
-// Heads-up display: mission card, live service list, radio, interaction prompt, selection brackets, toasts.
+// Heads-up display: the order you carry, the skyline with its live services, the radio, the aim prompt and the
+// lower third that names what came back.
 import { h, clear } from './dom.js';
+import { icon } from './icons.js';
+import { lightMark, skyline } from './forms.js';
+import { districtStates } from '../brand/halden.js';
+
+const VERB = { console: 'OPEN CONSOLE', patch: 'WORK THE PATCH PANEL', map: 'VIEW NETWORK', phone: 'PICK UP PHONE', cctv: 'CHECK FEEDS', rogue: 'INSPECT DEVICE', 'cable-patch': 'OPEN THE PATCH PANEL', cable: 'INSPECT CABLE' };
+export const tick = (ok, bad = false) => h('span', { class: 'ck' }, ok ? icon('check') : bad ? icon('alert') : null, h('span', { class: 'vh' }, ok ? 'Done: ' : bad ? 'Broken: ' : 'Open: '));
+const brk = () => h('span', { class: 'brk', 'aria-hidden': 'true' }, h('i'), h('i'));
 
 export class Hud {
   constructor(app) {
     this.app = app;
     const ui = document.getElementById('ui');
     this.root = h('div', { id: 'hud', class: 'hidden' });
-    this.brandEl = h('div', { class: 'brand' }, h('b', {}, 'SIGNAL', h('em', {}, '//'), 'ZERO'), h('span', {}, 'NIGHT SHIFT'));
     this.code = h('div', { class: 'code' });
     this.title = h('div', { class: 'title' });
     this.task = h('div', { class: 'task' });
     this.list = h('ul', { class: 'checklist' });
     this.state = h('div', { class: 'state hidden' });
-    this.coachEl = h('div', { class: 'coach hidden' });
-    this.mission = h('div', { class: 'mission glass area' }, this.code, this.title, this.task, this.list, this.state, this.coachEl);
+    this.coachEl = h('div', { class: 'coach slip canary hidden' });
+    this.mission = h('section', { class: 'mission glass area', 'aria-label': 'Incident' }, brk(), this.code, this.title, this.task, this.list, this.state, this.coachEl);
     this.clock = h('b', {}, '02:17');
     this.rep = h('b', {}, '0');
-    this.warp = h('button', { class: 'ibtn', id: 'warp', title: 'Fast-forward time ×8 (T)', onclick: () => app.toggleWarp() }, '⏩');
+    const tool = (name, label, onclick) => h('button', { class: 'ibtn', title: label, 'aria-label': label, onclick }, icon(name));
+    this.warp = tool('warp', 'Fast-forward time ×8 (T)', () => app.toggleWarp());
+    this.warp.setAttribute('aria-pressed', 'false');
+    this.sky = h('div');
+    this.count = h('b');
     this.svcList = h('div');
-    this.services = h('div', { class: 'services glass area' }, h('h4', {}, 'CITY SERVICES · LIVE'), this.svcList);
-    const tool = h('div', { class: 'toolbar area' },
-      h('div', { class: 'stat glass' }, this.clock, h('small', {}, 'SHIFT CLOCK')),
-      h('div', { class: 'stat glass' }, this.rep, h('small', {}, 'REPUTATION')),
-      this.warp,
-      h('button', { class: 'ibtn', title: 'Network map, IPAM and quick travel (M)', onclick: () => app.openMap() }, '⌖'),
-      h('button', { class: 'ibtn', title: 'Field guide (H)', onclick: () => app.openGuide() }, '?'),
-      h('button', { class: 'ibtn', title: 'Menu (Esc)', onclick: () => app.openMenu() }, '≡'),
-    );
-    this.root.append(
-      h('div', { class: 'hud-top' }, h('div', {}, this.brandEl, this.mission), h('div', { class: 'hud-right' }, tool, this.services)),
-    );
-    this.radio = h('div', { id: 'radio', class: 'glass' }, h('div', { class: 'who' }, 'SHIFT LEAD · RADIO'), h('div', { class: 'msg' }));
+    this.services = h('section', { class: 'services glass area', 'aria-label': 'City services' }, brk(), h('h4', {}, 'CITY SERVICES', this.count), this.sky, this.svcList);
+    this.root.append(h('div', { class: 'hud-top' },
+      h('div', {}, h('div', { class: 'brand' }, lightMark(26), h('b', {}, 'SIGNAL', h('em', {}, '//'), 'ZERO'), h('span', {}, 'NIGHT SHIFT')), this.mission),
+      h('div', { class: 'hud-right' }, h('div', { class: 'toolbar area' },
+        h('div', { class: 'stat glass' }, this.clock, h('small', {}, 'SHIFT CLOCK')), h('div', { class: 'stat glass' }, this.rep, h('small', {}, 'REPUTATION')),
+        this.warp, tool('map', 'Network map, IPAM and quick travel (M)', () => app.openMap()), tool('guide', 'Field guide (H)', () => app.openGuide()), tool('menu', 'Menu (Esc)', () => app.openMenu())), this.services)));
+    this.radio = h('div', { id: 'radio', class: 'slip', role: 'status' }, h('div', { class: 'who' }), h('div', { class: 'msg' }));
     this.prompt = h('div', { id: 'prompt', class: 'glass' }, h('b'), h('small'), h('div', { class: 'act' }));
-    this.hintBar = h('div', { class: 'hint-bar glass area' }, h('span', {}, h('span', { class: 'kbd' }, 'WASD'), ' move'), h('span', {}, h('span', { class: 'kbd' }, 'E'), ' use'), h('span', {}, h('span', { class: 'kbd' }, 'M'), ' map'), h('span', {}, h('span', { class: 'kbd' }, 'H'), ' guide'), h('span', {}, h('span', { class: 'kbd' }, 'T'), ' fast-forward'), h('span', {}, h('span', { class: 'kbd' }, 'Esc'), ' menu'));
+    this.hintBar = h('div', { class: 'hint-bar glass area' }, [['WASD', 'move'], ['E', 'use'], ['M', 'map'], ['H', 'guide'], ['T', 'fast-forward'], ['Esc', 'menu']].map(([k, t]) => h('span', {}, h('span', { class: 'kbd' }, k), ` ${t}`)));
     this.root.append(this.radio, this.prompt, this.hintBar);
-    this.lookHint = h('div', { class: 'glass', style: { position: 'fixed', left: '50%', top: '58%', transform: 'translateX(-50%)', padding: '10px 16px', font: '600 13px var(--sans)', pointerEvents: 'none', zIndex: 3 } }, 'Click to look around · ', h('span', { class: 'kbd' }, 'Esc'), ' releases the mouse');
-    this.lookHint.classList.add('hidden');
+    this.lookHint = h('div', { id: 'lookhint', class: 'glass hidden' }, 'Click to look around · ', h('span', { class: 'kbd' }, 'Esc'), ' releases the mouse');
     this.reticle = h('div', { id: 'reticle', class: 'hidden' });
     this.waypoint = h('div', { id: 'waypoint', class: 'hidden' }, h('i', { class: 'pin' }), h('b'), h('small'));
     this.brackets = h('div', { id: 'brackets' }, h('i'), h('i'), h('i'), h('i'));
-    this.toast = h('div', { id: 'toast' }, h('div', { class: 'k' }), h('div', { class: 't' }), h('div', { class: 's' }));
-    ui.append(this.root, this.reticle, this.brackets, this.toast, this.lookHint, this.waypoint);
+    this.lower = h('div', { id: 'lower', role: 'status' }, h('div', { class: 'in' }, h('div', { class: 'rule' }), h('div', { class: 'k' }), h('div', { class: 't' }), h('div', { class: 's' }), h('div', { class: 'skip' })));
+    ui.append(this.root, this.reticle, this.brackets, this.lower, this.lookHint, this.waypoint);
   }
 
   show(on) {
     this.root.classList.toggle('hidden', !on);
     this.reticle.classList.toggle('hidden', !on);
-    if (!on) this.brackets.classList.remove('on');
+    if (on) return;
+    this.brackets.classList.remove('on');
+    this.lookHint.classList.add('hidden');
+    this.waypoint.classList.add('hidden');
+    this.radio.classList.remove('on');
+    this.hideLower();
+  }
+
+  /** The instruments step aside while the city is the message (restoration sequence). */
+  quiet(on) {
+    this.root.classList.toggle('quiet', on);
+    this.reticle.classList.toggle('quiet', on);
+    if (!on) return;
+    this.radio.classList.remove('on');
+    this.setWaypoint(null);
+    this.setPrompt(null);
   }
 
   setMission(m, ev) {
     if (!m) return;
+    const key = JSON.stringify([m.code, m.title, m.task, ev.status, ev.goals, ev.constraints, ev.evidence]);
+    if (key === this.missionKey) return;
+    this.missionKey = key;
     this.code.textContent = m.code;
     this.title.textContent = m.title;
     this.task.textContent = m.task;
+    this.mission.classList.toggle('whole', ev.status === 'won');
     clear(this.list);
-    for (const g of ev.goals || []) this.list.append(h('li', { class: g.ok ? 'ok' : '' }, h('span', { class: 'ck' }, g.ok ? '✓' : ''), g.label));
+    for (const g of ev.goals || []) this.list.append(h('li', { class: g.ok ? 'ok' : '' }, tick(g.ok), g.label));
     if (ev.constraints?.length) {
       this.list.append(h('li', { class: 'sep' }, 'DO NOT BREAK'));
-      for (const c of ev.constraints) this.list.append(h('li', { class: `con ${c.ok ? 'ok' : ''}` }, h('span', { class: 'ck' }, c.ok ? '✓' : '!'), c.label));
+      for (const c of ev.constraints) this.list.append(h('li', { class: `con ${c.ok ? 'ok' : ''}` }, tick(c.ok, !c.ok), c.label));
     }
     if (ev.evidence?.length && (ev.status === 'verify' || ev.evidence.some(e => e.ok))) {
       this.list.append(h('li', { class: 'sep' }, 'VERIFY'));
-      for (const e of ev.evidence) this.list.append(h('li', { class: `ev ${e.ok ? 'ok' : ''}` }, h('span', { class: 'ck' }, e.ok ? '✓' : ''), e.label));
+      for (const e of ev.evidence) this.list.append(h('li', { class: `ev ${e.ok ? 'ok' : ''}` }, tick(e.ok), e.label));
     }
-    const st = this.state;
-    st.className = 'state hidden';
-    if (ev.status === 'verify') { st.className = 'state verify'; st.textContent = '● Fixed? Now prove it from where users are.'; }
-    else if (ev.status === 'armed') { st.className = 'state armed'; st.textContent = '● Stand by: something is about to happen…'; }
-    else if (ev.status === 'after') { st.className = 'state armed'; st.textContent = '● Aftershock: restore service.'; }
+    const [cls, text] = { verify: ['verify', 'Fixed? Now prove it from where users are.'], armed: ['armed', 'Stand by: something is about to happen…'], after: ['armed', 'Aftershock: restore service.'] }[ev.status] || ['hidden', ''];
+    this.state.className = `state ${cls}`;
+    this.state.textContent = text;
   }
 
   setServices(eng) {
+    const st = eng.s;
+    const rows = st.flows.map(f => { const s = st.flowState[f.id] || {}; return [f.label, !s.ok ? 'bad' : s.degraded ? 'warn' : 'ok', s.detail || '']; });
+    const key = JSON.stringify(rows);
+    if (key === this.svcKey) return;
+    this.svcKey = key;
+    const up = rows.filter(r => r[1] === 'ok').length;
+    this.count.textContent = rows.length ? `${up}/${rows.length} UP` : '';
+    this.services.classList.toggle('whole', up === rows.length);
+    clear(this.sky).append(skyline(districtStates(st)));
     clear(this.svcList);
-    for (const f of eng.s.flows) {
-      const s = eng.s.flowState[f.id] || {};
-      const cls = !s.ok ? 'bad' : s.degraded ? 'warn' : 'ok';
-      this.svcList.append(h('div', { class: `svc ${cls}` }, h('span', { class: 'dot' }), h('span', {}, f.label), h('em', { title: s.detail || '' }, !s.ok ? 'DOWN' : s.degraded ? 'DEGRADED' : 'OK')));
-    }
-    if (!eng.s.flows.length) this.svcList.append(h('div', { class: 'muted', style: { fontSize: '12px' } }, 'No monitored services yet.'));
+    for (const [label, cls, detail] of rows) this.svcList.append(h('div', { class: `svc ${cls}` }, h('span', { class: 'dot' }), h('span', {}, label), h('em', { title: detail }, { bad: 'DOWN', warn: 'DEGRADED', ok: 'OK' }[cls])));
+    if (!rows.length) this.svcList.append(h('div', { class: 'muted small' }, 'No monitored services yet.'));
   }
 
   setClock(text, rep) {
@@ -91,7 +117,7 @@ export class Hud {
     this.radio.querySelector('.msg').textContent = text;
     this.radio.classList.add('on');
     clearTimeout(this.radioT);
-    this.radioT = setTimeout(() => this.radio.classList.remove('on'), ms);
+    this.radioT = setTimeout(() => this.radio.classList.remove('on'), Math.max(ms, 2500 + text.length * 55)); // long messages stay long enough to read
   }
 
   setPrompt(station, rect) {
@@ -100,38 +126,47 @@ export class Hud {
     this.reticle.classList.toggle('hot', on);
     this.brackets.classList.toggle('on', on && !!rect);
     if (!on) return;
-    this.prompt.querySelector('b').textContent = station.label;
-    this.prompt.querySelector('small').textContent = station.sub;
-    const verb = { console: 'OPEN CONSOLE', patch: 'WORK THE PATCH PANEL', map: 'VIEW NETWORK', phone: 'PICK UP PHONE', cctv: 'CHECK FEEDS', rogue: 'INSPECT DEVICE', 'cable-patch': 'OPEN THE PATCH PANEL', cable: 'INSPECT CABLE' }[station.type] || 'USE';
-    this.prompt.querySelector('.act').textContent = `${this.app.touch ? 'TAP USE' : 'PRESS E'} · ${verb}`;
+    const key = `${station.type}|${station.label}|${station.sub}`;
+    if (key !== this.promptKey) { // called every frame
+      this.promptKey = key;
+      this.prompt.querySelector('b').textContent = station.label;
+      this.prompt.querySelector('small').textContent = station.sub;
+      this.prompt.querySelector('.act').textContent = `${this.app.touch ? 'TAP USE' : 'PRESS E'} · ${VERB[station.type] || 'USE'}`;
+    }
     if (rect) {
       const pad = 10;
       Object.assign(this.brackets.style, { left: `${rect.x0 - pad}px`, top: `${rect.y0 - pad}px`, width: `${Math.max(30, rect.x1 - rect.x0 + pad * 2)}px`, height: `${Math.max(30, rect.y1 - rect.y0 + pad * 2)}px` });
     }
   }
 
-  flash(kicker, title, sub, ms = 4200) {
-    this.toast.querySelector('.k').textContent = kicker;
-    this.toast.querySelector('.t').textContent = title;
-    this.toast.querySelector('.s').textContent = sub;
-    this.toast.classList.add('on');
-    clearTimeout(this.toastT);
-    this.toastT = setTimeout(() => this.toast.classList.remove('on'), ms);
+  /** Lower third. ms = 0 keeps it until hideLower(). */
+  flash(kicker, title, sub, ms = 4600, skip = '') {
+    const el = this.lower;
+    for (const [k, v] of [['.k', kicker], ['.t', title], ['.s', sub], ['.skip', skip]]) el.querySelector(k).textContent = v;
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+    clearTimeout(this.lowerT);
+    if (ms) this.lowerT = setTimeout(() => this.hideLower(), ms);
   }
 
-  setWarp(on) { this.warp.classList.toggle('on', on); }
+  hideLower() { clearTimeout(this.lowerT); this.lower.classList.remove('on'); }
 
-  /** NEXT STEP card under the mission checklist. */
+  setWarp(on) { this.warp.classList.toggle('on', on); this.warp.setAttribute('aria-pressed', String(on)); }
+
+  /** NEXT STEP slip clipped under the mission checklist. */
   setCoach(coach) {
     const el = this.coachEl;
     const s = coach.active ? coach.current() : null;
     el.classList.toggle('hidden', !s);
-    if (!s) return;
+    const key = s ? `${s.id}|${coach.done.size}` : '';
+    if (!s || key === this.coachKey) { this.coachKey = key; return; }
+    this.coachKey = key;
     clear(el);
     const n = coach.steps.indexOf(s);
     const how = typeof s.how === 'string' ? s.how : this.app.touch ? s.how.touch : s.how.desktop;
     el.append(...[
-      h('div', { class: 'pips' }, coach.steps.map((x, i) => h('i', { class: coach.done.has(x.id) ? 'ok' : i === n ? 'now' : '' }))),
+      h('div', { class: 'pips', 'aria-hidden': 'true' }, coach.steps.map((x, i) => h('i', { class: coach.done.has(x.id) ? 'ok' : i === n ? 'now' : '' }))),
       h('div', { class: 'k' }, `NEXT STEP ${n + 1} OF ${coach.steps.length}`),
       h('div', { class: 't' }, s.title),
       h('div', { class: 'how' }, how),

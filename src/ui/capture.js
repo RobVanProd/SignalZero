@@ -32,7 +32,7 @@ function hopList(app, hops, label, withNotes, notes, outcome) {
   }
   if (outcome) list.append(h('div', { class: 'hop' }, h('div', { class: 'n' }, '■'), h('div', {}, h('div', { class: 'h' }, h('span', { class: `layer ${outcome.ok ? 'l4' : 'drop'}` }, outcome.ok ? 'END' : 'STOP'), h('b', {}, outcome.text)), withNotes && outcome.why ? h('div', { class: 'd' }, outcome.why) : null)));
   const box = h('div', {}, h('div', { class: 'eyebrow', style: { margin: '6px 0 8px' } }, label), list);
-  if (withNotes && notes?.length) box.append(h('div', { class: 'sideblock', style: { marginTop: '8px' } }, h('div', { class: 'eyebrow', style: { color: 'var(--violet)', marginBottom: '4px' } }, 'TRAINER DECODE'), h('ul', { class: 'clean', style: { margin: 0 } }, notes.map(x => h('li', {}, `${hostname(app, x.dev)}: ${x.text}`)))));
+  if (withNotes && notes?.length) box.append(h('div', { class: 'decode' }, h('div', { class: 'eyebrow' }, 'TRAINER DECODE'), h('ul', { class: 'clean' }, notes.map(x => h('li', {}, `${hostname(app, x.dev)}: ${x.text}`)))));
   return box;
 }
 

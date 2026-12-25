@@ -1,16 +1,40 @@
-// Holographic topology above the network table: the live logical network, coloured by state.
+// Holographic topology above the network table: the live logical network, coloured by state. The whole table is four
+// draw calls (field, links, nodes, labels), and geometry is rebuilt only when the picture changes.
 import * as THREE from 'three';
-import { labelTexture } from './textures.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { canvas, FONT } from './textures.js';
+import { INKS } from '../brand/inks.js';
+import { onTable } from '../content/topology.js';
 
 const CENTER = new THREE.Vector3(0, 0.9, 1.0);
 const KIND_Y = { router: 0.95, switch: 0.68, bridge: 0.55, host: 0.38, fleet: 0.4 };
+const SHAPES = {
+  router: () => new THREE.OctahedronGeometry(0.085, 0),
+  switch: () => new THREE.BoxGeometry(0.14, 0.045, 0.09),
+  bridge: () => new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12),
+  fleet: () => new THREE.IcosahedronGeometry(0.07, 0),
+  host: () => new THREE.SphereGeometry(0.05, 12, 8),
+};
+const ink = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
+const LIVE = ink(INKS.data, 1.9);
+const FAULT = ink(INKS.fault, 1.9);
+const WARN = ink(INKS.sodium, 1.8);
+const DEAD = ink(INKS.fault, 0.5);
+const STEM = ink(INKS.haze, 0.16);
+const COLS = 2;
+const ROWS = 24;
+const [LW, LH] = [512, 64];
 
-function shapeFor(kind) {
-  if (kind === 'router') return new THREE.OctahedronGeometry(0.085, 0);
-  if (kind === 'switch') return new THREE.BoxGeometry(0.14, 0.045, 0.09);
-  if (kind === 'bridge') return new THREE.CylinderGeometry(0.055, 0.055, 0.03, 16);
-  if (kind === 'fleet') return new THREE.IcosahedronGeometry(0.07, 0);
-  return new THREE.SphereGeometry(0.05, 16, 10);
+/** Every vertex of `g` gets the node centre and a colour; the shader turns it about the centre. */
+function tag(g, centre, color) {
+  const n = g.attributes.position.count;
+  const c = new Float32Array(n * 3);
+  const k = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { c.set([centre.x, centre.y, centre.z], i * 3); k.set([color.r, color.g, color.b], i * 3); }
+  g.setAttribute('aC', new THREE.BufferAttribute(c, 3));
+  g.setAttribute('aK', new THREE.BufferAttribute(k, 3));
+  g.deleteAttribute('uv');
+  return g;
 }
 
 export class Holo {
@@ -19,110 +43,121 @@ export class Holo {
     this.group.position.copy(CENTER);
     parent.add(this.group);
     this.sig = '';
-    this.nodes = new Map();
-    this.edges = new Map();
     this.t = 0;
-    // scan disc
-    const scanMat = new THREE.ShaderMaterial({
+    this.time = { value: 0 };
+    const field = new THREE.Mesh(new THREE.CircleGeometry(1.4, 56), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { t: { value: 0 } },
+      uniforms: { t: this.time, ink: { value: new THREE.Color(INKS.data) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform float t; varying vec2 vUv;
-        void main(){ vec2 c = vUv - 0.5; float r = length(c)*2.0; if (r>1.0) discard;
-          float a = atan(c.y, c.x); float sweep = mod(a - t*1.2, 6.2831853)/6.2831853;
-          float ring = smoothstep(0.02,0.0,abs(fract(r*6.0 - t*0.2)-0.5)-0.47);
-          float g = pow(1.0 - sweep, 18.0)*0.55 + ring*0.12 + smoothstep(1.0,0.96,r)*0.25;
-          gl_FragColor = vec4(vec3(0.25,0.9,1.0)*g, g*0.8); }`,
-    });
-    this.scan = new THREE.Mesh(new THREE.CircleGeometry(1.4, 64), scanMat);
-    this.scan.rotation.x = -Math.PI / 2;
-    this.scan.position.y = 0.002;
-    this.group.add(this.scan);
-    const vol = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.4, 1.3, 64, 1, true), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      uniforms: { t: { value: 0 } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform float t; varying vec2 vUv; void main(){ float a = pow(1.0 - vUv.y, 3.0) * 0.16 + smoothstep(0.02,0.0,abs(fract(vUv.y*14.0 - t*0.4)-0.5)-0.48)*0.05*(1.0-vUv.y); gl_FragColor = vec4(vec3(0.25,0.85,1.0)*a, a); }',
+      fragmentShader: `uniform float t; uniform vec3 ink; varying vec2 vUv;
+        void main(){ vec2 c = (vUv - 0.5) * 2.0; float r = length(c); if (r > 1.0) discard;
+          float sweep = mod(atan(c.y, c.x) - t * 0.9, 6.2831853) / 6.2831853;
+          float grid = max(1.0 - smoothstep(0.0, 0.035, abs(fract(c.x * 6.0) - 0.5) * 2.0 - 0.0), 1.0 - smoothstep(0.0, 0.035, abs(fract(c.y * 6.0) - 0.5) * 2.0));
+          float g = 0.05 + pow(1.0 - sweep, 14.0) * 0.16 + grid * 0.10 + smoothstep(0.985, 1.0, r) * 0.4;
+          gl_FragColor = vec4(ink * g, 1.0); }`,
     }));
-    vol.position.y = 0.65;
-    this.group.add(vol);
-    this.vol = vol;
-    this.light = new THREE.PointLight(0x5cc8ff, 2.2, 6, 2);
-    this.light.position.set(0, 1.2, 0);
+    field.rotation.x = -Math.PI / 2;
+    field.position.y = 0.002;
+    this.group.add(field);
+    this.light = new THREE.PointLight(INKS.data, 1.8, 6, 2);
+    this.light.position.set(0, 0.9, 0);
     this.group.add(this.light);
+
+    const live = { transparent: true, depthWrite: false };
+    this.nodes = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
+      uniforms: { t: this.time },
+      vertexShader: `uniform float t; attribute vec3 aC; attribute vec3 aK; varying vec3 vK;
+        void main(){ float a = t * 0.8 + aC.x * 7.0; mat2 r = mat2(cos(a), -sin(a), sin(a), cos(a));
+          vec3 p = position; p.xz = r * p.xz; vec3 n = normal; n.xz = r * n.xz;
+          p.y += sin(t * 1.5 + aC.x * 9.0 + aC.z * 5.0) * 0.008;
+          vK = aK * (0.75 + 0.35 * n.y);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(aC + p, 1.0); }`,
+      fragmentShader: 'varying vec3 vK; void main(){ gl_FragColor = vec4(vK, 1.0); }',
+    }));
+    this.edges = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, ...live, blending: THREE.AdditiveBlending }));
+    this.sheet = canvas(COLS * LW, ROWS * LH);
+    this.labelTex = new THREE.CanvasTexture(this.sheet);
+    this.labelTex.colorSpace = THREE.SRGBColorSpace;
+    this.labels = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
+      ...live,
+      uniforms: { map: { value: this.labelTex } },
+      vertexShader: 'attribute vec3 aC; varying vec2 vUv; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(aC, 1.0); p.xy += position.xy; gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main(){ vec4 c = texture2D(map, vUv); if (c.a < 0.05) discard; gl_FragColor = vec4(c.rgb * 1.7, c.a); }',
+    }));
+    for (const m of [this.nodes, this.edges, this.labels]) { m.frustumCulled = false; this.group.add(m); }
+    this.labels.renderOrder = 11;
   }
 
   place(d) {
-    const x = ((d.map?.x ?? 400) - 400) / 400 * 1.15;
-    const z = ((d.map?.y ?? 350) - 350) / 300 * 1.0;
-    return new THREE.Vector3(x, KIND_Y[d.kind] ?? 0.3, z);
+    const [x, z] = onTable(d);
+    return new THREE.Vector3(x * 1.32, KIND_Y[d.kind] ?? 0.3, z * 1.2);
   }
 
   sync(eng) {
     const st = eng.s;
     const devs = Object.values(st.devices).filter(d => d.powered !== false);
-    const sig = devs.map(d => d.id).join(',') + '|' + Object.keys(st.links).sort().join(',');
-    if (sig !== this.sig) {
-      this.sig = sig;
-      for (const n of this.nodes.values()) this.group.remove(n.group);
-      for (const e of this.edges.values()) this.group.remove(e.line);
-      this.nodes.clear();
-      this.edges.clear();
-      for (const d of devs) {
-        const g = new THREE.Group();
-        g.position.copy(this.place(d));
-        const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.2, 2.6), toneMapped: false, transparent: true, opacity: 0.95 });
-        const m = new THREE.Mesh(shapeFor(d.kind), mat);
-        g.add(m);
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, g.position.y, 4), new THREE.MeshBasicMaterial({ color: 0x1f6f80, transparent: true, opacity: 0.5 }));
-        stem.position.y = -g.position.y / 2;
-        g.add(stem);
-        const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(d.hostname, { w: 512, h: 96, font: 'bold 44px monospace', fg: '#bff6ff', bg: 'rgba(0,20,28,0.55)' }), transparent: true, depthWrite: false }));
-        lab.scale.set(0.36, 0.068, 1);
-        lab.position.y = 0.12;
-        g.add(lab);
-        this.group.add(g);
-        this.nodes.set(d.id, { group: g, mesh: m, mat });
-      }
-      for (const l of Object.values(st.links)) {
-        const a = this.nodes.get(l.a.dev);
-        const b = this.nodes.get(l.b.dev);
-        if (!a || !b) continue;
-        const curve = new THREE.LineCurve3(a.group.position.clone(), b.group.position.clone());
-        const geo = new THREE.TubeGeometry(curve, 1, 0.006, 5, false);
-        const mat = new THREE.MeshBasicMaterial({ color: 0x5cc8ff, transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
-        const line = new THREE.Mesh(geo, mat);
-        this.group.add(line);
-        this.edges.set(l.id, { line, mat, a: a.group.position, b: b.group.position });
-      }
-    }
-    const storms = eng.storms();
-    const stormLinks = new Set();
-    for (const [, s] of storms) for (const id of s) stormLinks.add(id);
-    for (const [id, e] of this.edges) {
-      const ls = eng.linkStatus(id);
-      e.storm = stormLinks.has(id);
-      e.mat.color.setHex(e.storm ? 0xff3d5a : ls.up ? (ls.mismatch ? 0xffa53b : 0x5cc8ff) : 0xff3d5a).multiplyScalar(ls.up ? 1.6 : 1.2);
-      e.mat.opacity = ls.up ? 0.85 : 0.35;
-    }
-    // node health: red if any flow from this node fails
+    const storm = new Set();
+    for (const [, s] of eng.storms()) for (const id of s) storm.add(id);
     const bad = new Set();
     for (const f of st.flows) if (!st.flowState[f.id]?.ok) bad.add(f.from);
-    for (const [id, n] of this.nodes) {
-      const isBad = bad.has(id);
-      n.mat.color.copy(isBad ? new THREE.Color(3, 0.4, 0.6) : new THREE.Color(0.4, 2.2, 2.6));
+    const links = Object.values(st.links).map(l => { const s = eng.linkStatus(l.id); return { l, k: storm.has(l.id) ? 's' : !s.up ? 'd' : s.mismatch ? 'm' : 'u' }; });
+    const sig = `${devs.map(d => `${d.id}${d.hostname}${bad.has(d.id) ? '!' : ''}`).join()}|${links.map(x => x.l.id + x.k).sort().join()}`;
+    if (sig === this.sig) return;
+    this.sig = sig;
+    const at = new Map(devs.map(d => [d.id, this.place(d)]));
+
+    const nodeGeo = devs.map(d => { const g = (SHAPES[d.kind] || SHAPES.host)(); return tag(g.index ? g.toNonIndexed() : g, at.get(d.id), bad.has(d.id) ? FAULT : LIVE); });
+    this.swap(this.nodes, nodeGeo);
+
+    const tube = (a, b, r, color) => {
+      const g = new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, r, 4, false).toNonIndexed();
+      const n = g.attributes.position.count;
+      const c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.set([color.r, color.g, color.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      return g;
+    };
+    const edgeGeo = devs.map(d => { const p = at.get(d.id); return tube(new THREE.Vector3(p.x, 0, p.z), p, 0.002, STEM); });
+    for (const { l, k } of links) {
+      const [a, b] = [at.get(l.a.dev), at.get(l.b.dev)];
+      if (a && b) edgeGeo.push(tube(a, b, k === 's' ? 0.011 : 0.006, { s: FAULT, d: DEAD, m: WARN, u: LIVE }[k]));
     }
+    this.swap(this.edges, edgeGeo);
+
+    const x = this.sheet.getContext('2d');
+    x.clearRect(0, 0, this.sheet.width, this.sheet.height);
+    x.textBaseline = 'middle';
+    const labelGeo = devs.slice(0, COLS * ROWS).map((d, i) => {
+      const [cx, cy] = [(i % COLS) * LW, Math.floor(i / COLS) * LH];
+      x.font = `800 50px ${FONT.display}`;
+      const w = Math.min(LW - 8, x.measureText(d.hostname).width + 28);
+      x.fillStyle = 'rgba(6,13,24,0.72)';
+      x.fillRect(cx + 2, cy + 2, w, LH - 4);
+      x.fillStyle = bad.has(d.id) ? INKS.fault : INKS.paper;
+      x.fillText(d.hostname, cx + 16, cy + LH / 2 + 3, LW - 24);
+      const hw = (w + 4) * 0.00046;
+      const hh = LH * 0.00046;
+      const g = new THREE.PlaneGeometry(hw * 2, hh * 2).toNonIndexed();
+      const uv = g.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, (cx + uv.getX(k) * (w + 4)) / this.sheet.width, 1 - (cy + (1 - uv.getY(k)) * LH) / this.sheet.height);
+      const p = at.get(d.id);
+      const c = new Float32Array(uv.count * 3);
+      for (let k = 0; k < uv.count; k++) c.set([p.x, p.y + 0.125, p.z], k * 3);
+      g.setAttribute('aC', new THREE.BufferAttribute(c, 3));
+      return g;
+    });
+    this.labelTex.needsUpdate = true;
+    this.swap(this.labels, labelGeo);
+  }
+
+  swap(mesh, parts) {
+    mesh.geometry.dispose();
+    mesh.geometry = parts.length ? mergeGeometries(parts, false) : new THREE.BufferGeometry();
+    for (const g of parts) g.dispose();
   }
 
   frame(dt) {
     this.t += dt;
-    this.scan.material.uniforms.t.value = this.t;
-    this.vol.material.uniforms.t.value = this.t;
-    let i = 0;
-    for (const n of this.nodes.values()) {
-      n.mesh.rotation.y += dt * 0.8;
-      n.group.position.y += Math.sin(this.t * 1.5 + i++) * 0.0003;
-    }
-    for (const e of this.edges.values()) if (e.storm) e.mat.opacity = 0.4 + 0.6 * Math.abs(Math.sin(this.t * 14));
+    this.time.value = this.t;
   }
 }

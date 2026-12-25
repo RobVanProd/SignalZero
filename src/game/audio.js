@@ -1,55 +1,94 @@
-// Procedural audio (no files): room tone, server fans that rise with load, UI clicks, alerts.
-export class Sound {
-  constructor() { this.ctx = null; this.volume = 0.6; this.stress = 0; }
+// Procedural audio (no files). Three layers: the room (air, fans that rise with load), the city (one voice per
+// district, see score.js: an outage is a missing note), and the short sounds of hands on equipment.
+import { cityChord, pitch, SIGNATURE } from './score.js';
+import { DISTRICTS } from '../brand/halden.js';
 
+export class Sound {
+  constructor() { this.ctx = null; this.volume = 0.6; this.stress = 0; this.bedLevel = 1; this.states = null; }
+
+  /** Create the audio graph on the first user gesture (browsers refuse earlier). */
   ensure() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return this.ctx; }
+    if (this.ctx) { if (this.ctx.state === 'suspended' && !this.asleep) this.ctx.resume(); return this.ctx; }
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       const ctx = (this.ctx = new AC());
-      this.master = ctx.createGain();
-      this.master.gain.value = this.volume;
-      this.master.connect(ctx.destination);
-      // brown-noise room tone + fan bed
+      const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
+      this.master = gain(this.volume, ctx.destination);
+      this.bed = gain(0, this.master); // room and city fade together (silent in the lesson)
+      // brown noise through a low-pass: air handling and fans
       const len = ctx.sampleRate * 4;
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = buf.getChannelData(0);
       let last = 0;
-      for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; data[i] = last * 3.2; }
+      for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; data[i] = last * 3.2; }
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 420;
-      this.fanGain = ctx.createGain();
-      this.fanGain.gain.value = 0.09;
-      src.connect(lp).connect(this.fanGain).connect(this.master);
+      this.fanFilter = ctx.createBiquadFilter();
+      this.fanFilter.type = 'lowpass';
+      this.fanFilter.frequency.value = 420;
+      this.fanGain = gain(0.075, this.bed);
+      src.connect(this.fanFilter).connect(this.fanGain);
       src.start();
-      this.fanFilter = lp;
-      // mains hum
-      for (const [f, g] of [[50, 0.012], [100, 0.006]]) {
-        const o = ctx.createOscillator();
-        o.frequency.value = f;
-        const gg = ctx.createGain();
-        gg.gain.value = g;
-        o.connect(gg).connect(this.master);
-        o.start();
+      // the city: each voice is two slightly detuned triangles behind one soft filter
+      const soft = ctx.createBiquadFilter();
+      soft.type = 'lowpass';
+      soft.frequency.value = 700;
+      soft.connect(this.bed);
+      this.voices = {};
+      for (const v of cityChord({})) {
+        const g = gain(0, soft);
+        const lfo = ctx.createOscillator();
+        const depth = gain(0, g.gain);
+        lfo.frequency.value = 0.7;
+        lfo.connect(depth);
+        lfo.start();
+        const osc = [-3, 3].map(cents => { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = v.freq; o.detune.value = cents; o.connect(g); o.start(); return o; });
+        this.voices[v.id] = { g, depth, osc };
       }
+      this.applyBed(3);
+      if (this.states) this.setCity(this.states);
       return ctx;
     } catch { return null; }
   }
 
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
 
-  /** 0..1: fans spin up during storms / outages. */
+  /** 1 in the operations room, less on the title screen, 0 in the lesson. */
+  setBed(level) { if (level === this.bedLevel) return; this.bedLevel = level; this.applyBed(0.8); }
+  applyBed(slow) { if (this.ctx) this.bed.gain.setTargetAtTime(this.bedLevel, this.ctx.currentTime, slow); }
+
+  /** No hum from a tab nobody is looking at. */
+  sleep(on) { this.asleep = on; if (this.ctx) { if (on) this.ctx.suspend(); else this.ctx.resume(); } }
+
+  /** 0..1: fans spin up during storms and outages, and the chord drifts out of tune. */
   setStress(s) {
+    if (s === this.stress && this.stressSet) return;
     this.stress = s;
     if (!this.ctx) return;
+    this.stressSet = true;
     const t = this.ctx.currentTime;
-    this.fanGain.gain.setTargetAtTime(0.09 + s * 0.22, t, 0.6);
+    this.fanGain.gain.setTargetAtTime(0.075 + s * 0.22, t, 0.6);
     this.fanFilter.frequency.setTargetAtTime(420 + s * 1600, t, 0.6);
+    const drift = s >= 1 ? 38 : 3;
+    for (const v of Object.values(this.voices)) v.osc.forEach((o, i) => o.detune.setTargetAtTime(i ? drift : -drift, t, 1.2));
+  }
+
+  /** Which districts hum. */
+  setCity(states) {
+    const key = JSON.stringify(states);
+    if (key === this.cityKey && this.ctx) return;
+    this.states = states;
+    if (!this.ctx) return;
+    this.cityKey = key;
+    const t = this.ctx.currentTime;
+    for (const v of cityChord(states)) {
+      const { g, depth } = this.voices[v.id];
+      const a = v.level * 0.02;
+      g.gain.setTargetAtTime(a, t, v.level ? 1.4 : 0.25);
+      depth.gain.setTargetAtTime(v.waver ? a * 0.6 : 0, t, 0.6);
+    }
   }
 
   tone(freq, dur = 0.08, type = 'sine', vol = 0.06, when = 0) {
@@ -68,28 +107,56 @@ export class Sound {
     o.stop(t + dur + 0.02);
   }
 
-  key() {
+  /** A burst of filtered noise: keys, taps, cloth, air. */
+  noise({ dur = 0.014, freq = 1800, type = 'highpass', vol = 0.12, when = 0, q = 0.7, to = null, decay = 6 } = {}) {
     const ctx = this.ensure();
     if (!ctx) return;
-    const t = ctx.currentTime;
-    const b = ctx.createBuffer(1, 600, ctx.sampleRate);
+    const t = ctx.currentTime + when;
+    const n = Math.max(64, Math.floor(ctx.sampleRate * dur));
+    const b = ctx.createBuffer(1, n, ctx.sampleRate);
     const d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 6);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** decay;
     const s = ctx.createBufferSource();
     s.buffer = b;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(freq, t);
+    if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur);
     const g = ctx.createGain();
-    g.gain.value = 0.12;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 1800;
-    s.connect(hp).connect(g).connect(this.master);
+    g.gain.value = vol;
+    s.connect(f).connect(g).connect(this.master);
     s.start(t);
   }
 
-  use() { this.tone(660, 0.07, 'triangle', 0.05); }
+  key() { this.noise(); }
+  use() { this.noise({ freq: 900, type: 'bandpass', vol: 0.3, dur: 0.03 }); this.tone(660, 0.07, 'triangle', 0.035); }
   deny() { this.tone(180, 0.12, 'square', 0.03); }
-  ok() { this.tone(523, 0.12, 'sine', 0.05); this.tone(784, 0.18, 'sine', 0.045, 0.09); }
-  win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.05, i * 0.09)); }
+  ok() { this.tone(pitch(24), 0.14, 'sine', 0.05); this.tone(pitch(31), 0.2, 'sine', 0.045, 0.09); }
   alarm() { this.tone(880, 0.15, 'square', 0.025); this.tone(660, 0.15, 'square', 0.025, 0.18); }
   radio() { this.tone(1400, 0.05, 'square', 0.02); this.tone(1100, 0.05, 'square', 0.02, 0.06); }
+
+  /** The name as a sound: tap, tap, and the line closes. Heard when a shift starts and when an incident is won. */
+  win() {
+    for (const when of SIGNATURE.taps) this.noise({ freq: 1500, type: 'bandpass', vol: 0.75, dur: 0.045, when, q: 2.5 });
+    SIGNATURE.notes.forEach((n, i) => this.tone(pitch(n), 1.5 - i * 0.2, 'triangle', 0.07 - i * 0.015, SIGNATURE.tone));
+  }
+
+  /** A district comes back: its own note, struck once, before it joins the hum. */
+  district(id) {
+    const f = pitch(DISTRICTS[id].note + 12);
+    this.tone(f, 2.4, 'sine', 0.085);
+    this.tone(f * 2, 1.1, 'sine', 0.028);
+    this.tone(f * 3.01, 0.4, 'sine', 0.012);
+  }
+
+  /** The ceiling lights: a contactor, then the ballasts. */
+  mains() {
+    this.noise({ freq: 240, type: 'lowpass', vol: 1.3, dur: 0.09 });
+    this.tone(62, 0.22, 'sine', 0.2);
+    this.tone(100, 1.6, 'sawtooth', 0.012, 0.08);
+  }
+
+  swish() { this.noise({ freq: 500, to: 3200, type: 'bandpass', vol: 0.28, dur: 0.3, decay: 1.4, q: 0.9 }); }
+  stamp() { this.tone(92, 0.13, 'sine', 0.26, 0.46); this.noise({ freq: 700, type: 'lowpass', vol: 0.9, dur: 0.05, when: 0.46 }); }
 }

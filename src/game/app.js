@@ -1,7 +1,8 @@
 // Game controller: modes (title, campaign, replay, challenge), input, the loop, saving, and glue between the
 // network engine, the 3D world and the UI.
 import { World } from '../world/world.js';
-import { detectQuality } from '../world/renderer.js';
+import { detectQuality, QUALITY } from '../world/renderer.js';
+import { districtStates, cityGlow, DISTRICT_IDS } from '../brand/halden.js';
 import { STATIONS, PLACES } from '../world/layout.js';
 import { Engine, wallClock } from '../engine/engine.js';
 import { buildDistrict, patchConnect, patchDisconnect, PATCH_PANEL } from '../content/district.js';
@@ -21,7 +22,8 @@ import { openEditor } from '../ui/editor.js';
 import { BenchScreen } from '../ui/bench.js';
 import { LESSONS, lessonById } from '../content/lessons.js';
 import * as S from '../ui/screens.js';
-import { h } from '../ui/dom.js';
+import { h, ask } from '../ui/dom.js';
+import { payoff, Scene, Toll } from './payoff.js';
 
 const SAVE_KEY = 'signalzero.save.v3';
 const SETTINGS_KEY = 'signalzero.settings.v1';
@@ -37,10 +39,13 @@ function store(key, value) {
 export class App {
   constructor() {
     this.touch = matchMedia('(pointer: coarse)').matches;
-    this.settings = { quality: null, sensitivity: 1, invertY: false, trainerNotes: true, coach: true, volume: 0.6, unlockAll: false, ...load(SETTINGS_KEY, {}) };
+    this.settings = { quality: null, motion: null, sensitivity: 1, invertY: false, trainerNotes: true, coach: true, volume: 0.6, unlockAll: false, ...load(SETTINGS_KEY, {}) };
     const params = new URLSearchParams(location.search);
-    const q = params.get('q') || this.settings.quality || detectQuality();
-    this.world = new World(document.getElementById('view'), q);
+    // An explicit choice (link or setting) is kept as it is; otherwise the picture adapts to the machine.
+    const chosen = [params.get('q'), this.settings.quality].find(q => q && QUALITY[q]);
+    this.calm = this.settings.motion ? this.settings.motion === 'reduced' : matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.documentElement.classList.toggle('calm', this.calm);
+    this.world = new World(document.getElementById('view'), chosen || detectQuality(), { auto: !chosen, calm: this.calm });
     this.progress = load(PROGRESS_KEY, null) || emptyProgress();
     this.telemetry = new Telemetry(load(TELEMETRY_KEY, null));
     this.sound = new Sound();
@@ -50,6 +55,8 @@ export class App {
     this.patchWin = new PatchWindow(this);
     this.mapWin = new MapWindow(this);
     this.coach = new Coach(this);
+    this.toll = new Toll();
+    this.goalsMet = new Set();
     this.mode = 'title';
     this.consoles = {};
     this.captures = {};
@@ -60,6 +67,7 @@ export class App {
     // a demo network for the title screen
     this.eng = buildMissionStart(buildDistrict, Engine, 9);
     this.world.sync(this.eng, {});
+    this.world.onLights = () => this.sound.mains();
     this.bindInput();
     this.touchControls();
     this.last = performance.now();
@@ -84,11 +92,21 @@ export class App {
 
   hasSave() { return !!load(SAVE_KEY, null); }
 
-  saveLabel() {
-    const s = load(SAVE_KEY, null);
-    if (!s) return '';
-    const m = MISSIONS[s.camp?.index ?? 0];
-    return m ? `${m.id} · ${m.title}` : '';
+  /** The saved shift for the title screen: the incident it continues with, its clock and the state of the city. */
+  saveInfo() {
+    const sv = load(SAVE_KEY, null);
+    const i = sv?.camp?.index ?? 0;
+    if (!sv?.s || !MISSIONS[i]) return null;
+    const mission = sv.camp?.phase === 'complete' && MISSIONS[i + 1] ? MISSIONS[i + 1] : MISSIONS[i];
+    return { mission, t: sv.s.t, states: districtStates(sv.s), done: !!sv.camp?.done || (sv.camp?.phase === 'complete' && !MISSIONS[i + 1]) };
+  }
+
+  /** What the picture settings do right now, in words (settings card). */
+  pictureNote() {
+    const { q, scale = 1 } = this.world.ctx;
+    const now = `${q.name} quality at ${Math.round(scale * 100)}% resolution`;
+    if (this.world.governor) return `Auto adapts the picture to this device. Right now: ${now}.`;
+    return this.settings.quality ? `The picture is fixed at ${now}. Auto lets it adapt to this device.` : `The address of this page asks for ${now} (?q=).`;
   }
 
   save() {
@@ -99,7 +117,11 @@ export class App {
     if (!ok && !this.saveWarned) { this.saveWarned = true; this.hud.say('Browser storage is unavailable: progress will not be saved when you close this tab.', 'SYSTEM'); }
   }
 
-  saveProgress() { store(PROGRESS_KEY, this.progress); store(TELEMETRY_KEY, this.telemetry.data); }
+  saveProgress() {
+    store(PROGRESS_KEY, this.progress);
+    // storage full: old logs make room, the campaign and the progress never do
+    while (!store(TELEMETRY_KEY, this.telemetry.data) && this.telemetry.dropOldest());
+  }
 
   resetAll() {
     for (const k of [SAVE_KEY, PROGRESS_KEY, TELEMETRY_KEY, LESSON_KEY]) { try { localStorage.removeItem(k); } catch { /* ignore */ } }
@@ -118,10 +140,14 @@ export class App {
 
   // ---------------------------------------------------------------- modes
   showTitle() {
+    this.endScene();
     this.mode = 'title';
+    this.titleCity = this.saveInfo()?.states || null;
+    this.attractTick = null;
     this.hud.show(false);
     this.world.controls.enabled = false;
     document.exitPointerLock?.();
+    this.sound.setBed(0.55);
     this.titleEl?.remove();
     this.titleEl = S.titleScreen(this);
   }
@@ -129,6 +155,8 @@ export class App {
   hideTitle() { this.titleEl?.remove(); this.titleEl = null; }
 
   startEngine(eng, mode) {
+    this.endScene();
+    this.toll.reset();
     this.eng = eng;
     this.mode = mode;
     this.consoles = {};
@@ -136,13 +164,17 @@ export class App {
     this.applySettings();
     this.world.packets.items = [];
     this.world.sync(eng, this.view());
+    this.world.settle();
+    this.world.setFov(72);
+    this.sound.setBed(1);
+    this.sound.win();
     this.hud.show(true);
     this.world.controls.enabled = true;
     this.world.controls.teleport(0, 6.6, 0, -0.04);
   }
 
-  newCampaign() {
-    if (this.hasSave() && !confirm('Start a new campaign? Your saved shift will be replaced.')) return;
+  async newCampaign() {
+    if (this.hasSave() && !await ask({ title: 'Start a new shift?', text: 'Your saved shift will be replaced. Solved incidents and skill evidence stay.', ok: 'Start over', cancel: 'Keep my shift', danger: true })) return;
     this.hideTitle();
     const eng = new Engine(buildDistrict());
     eng.converge();
@@ -174,17 +206,20 @@ export class App {
     this.campaign = new Campaign(eng, { index: i, phase: 'main', okSince: null, startT: eng.s.t, startChange: eng.s.changeSeq, startEvent: eng.s.eventSeq, hints: {}, results: [], done: false });
     this.startEngine(eng, 'replay');
     this.coach.reset(MISSIONS[i]);
-    this.telemetry.log('replay', { mission: MISSIONS[i].id });
+    this.goalsMet = new Set();
+    this.telemetry.log('replay', { mission: MISSIONS[i].id, coach: this.coach.active });
     S.briefing(this, MISSIONS[i], () => { this.hud.say(MISSIONS[i].radioStart); this.evaluate('action'); });
     this.evaluate('action');
   }
 
   beginMission(i) {
     const r = this.campaign.begin(i);
+    this.toll.reset();
     this.coach.reset(MISSIONS[i], this.campaign.st.coach?.[MISSIONS[i].id]);
     this.world.sync(this.eng, this.view());
     this.evaluate('action');
-    this.telemetry.log('mission-start', { id: MISSIONS[i].id });
+    this.goalsMet = new Set();
+    this.telemetry.log('mission-start', { id: MISSIONS[i].id, coach: this.coach.active });
     this.world.controls.enabled = false;
     S.briefing(this, MISSIONS[i], () => { this.world.controls.enabled = true; this.hud.say(r.radio); this.sound.radio(); this.save(); });
   }
@@ -193,7 +228,7 @@ export class App {
     this.hideTitle();
     const seed = opts?.seed ?? (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
     let ch;
-    try { ch = generateChallenge(seed, opts); } catch (e) { alert(`Could not generate a challenge: ${e.message}`); return this.showTitle(); }
+    try { ch = generateChallenge(seed, opts); } catch (e) { this.showTitle(); ask({ title: 'No shift this time', text: `The generator could not build a solvable challenge (${e.message}). Try again: every attempt uses a new seed.`, cancel: null }); return; }
     this.challenge = new ChallengeRun(ch);
     this.campaign = null;
     this.coach.reset(null);
@@ -206,6 +241,7 @@ export class App {
 
   quitToTitle() {
     this.save();
+    this.endScene();
     this.closeOverlay();
     this.coach.reset(null);
     this.campaign = null;
@@ -238,7 +274,13 @@ export class App {
   evalCampaign(source) {
     const camp = this.campaign;
     if (!camp || camp.done || camp.st.phase === 'complete') return null;
+    this.toll.note(districtStates(this.eng.s));
     const ev = camp.evaluate(source);
+    for (const g of ev.goals || []) {
+      if (!g.ok || this.goalsMet.has(g.label)) continue;
+      this.goalsMet.add(g.label);
+      this.telemetry.log('goal', { mission: camp.mission.id, goal: g.label });
+    }
     if (camp.st.phase === 'after' && ev.status === 'open') ev.status = 'after';
     if (camp.st.phase === 'armed') ev.status = 'armed';
     this.lastEval = { ...this.lastEval, ...ev, goals: ev.goals?.length ? ev.goals : this.lastEval?.goals || [], evidence: ev.evidence || this.lastEval?.evidence || [] };
@@ -259,21 +301,79 @@ export class App {
     recordMission(this.progress, m, r);
     this.saveProgress();
     this.telemetry.log('mission-win', { id: m.id, sec: r.simSeconds, hints: r.hints, changes: r.changes });
-    this.sound.win();
-    this.hud.flash('INCIDENT RESOLVED', m.title, `${r.simSeconds}s · ${r.commands} commands · ${r.hints} hints`);
     this.world.sync(this.eng, this.view());
     this.save();
-    setTimeout(() => {
-      this.closeOverlay();
-      this.world.controls.enabled = false;
-      document.exitPointerLock?.();
-      const last = this.campaign.st.index === MISSIONS.length - 1;
-      S.debrief(this, m, ev, {
-        last: this.mode === 'campaign' && last,
-        onNext: () => { if (this.mode === 'campaign') this.advanceCampaign(); else this.showTitle(); },
-        onReplay: () => this.replayMission(MISSIONS.indexOf(m)),
-      });
-    }, 1600);
+    this.showPayoff(m, r.simSeconds, () => S.debrief(this, m, ev, {
+      last: this.mode === 'campaign' && this.campaign.st.index === MISSIONS.length - 1,
+      onNext: () => { if (this.mode === 'campaign') this.advanceCampaign(); else this.showTitle(); },
+      onReplay: () => this.replayMission(MISSIONS.indexOf(m)),
+    }));
+  }
+
+  /**
+   * Every win: the console closes, you stand where the result can be seen, and what works again lights up. Then the
+   * report. Any key, click or tap goes straight to the report. Nothing depends on this sequence: the result is
+   * recorded and saved before it starts, and leaving the shift cancels it.
+   */
+  async showPayoff(mission, seconds, report) {
+    const scene = (this.scene = new Scene());
+    this.sound.win();
+    const now = districtStates(this.eng.s);
+    const p = payoff({ worst: this.toll.worst, now, flows: this.eng.s.flows, mission, seconds });
+    const hold = (this.world.hold = new Set(p.back));
+    await scene.wait(1300); // time to read the answer that proved it
+    while (this.editorOpen && !scene.cancelled) await scene.wait(400);
+    if (scene.cancelled) return;
+    this.closeOverlay();
+    this.overlayKind = 'scene';
+    this.world.controls.enabled = false;
+    document.exitPointerLock?.();
+    this.hud.quiet(true);
+    scene.skippableAt = performance.now() + 700; // the key that proved the fix must not skip what it did
+    await this.wipe(scene, () => this.world.face(p.view));
+    await scene.wait(450);
+    for (const id of p.back) { hold.delete(id); this.sound.district(id); this.sound.setCity(this.audible()); await scene.wait(480); }
+    if (scene.cancelled) return;
+    if (!scene.skipped) this.hud.flash(`SERVICE RESTORED · ${S.clockText(this.eng.s.t)}`, p.title, p.detail, 0, this.touch ? 'Tap for the report' : 'Press any key for the report');
+    await scene.wait(4200);
+    if (scene.cancelled) return;
+    this.endScene();
+    this.overlayKind = null;
+    this.world.controls.enabled = false;
+    this.sound.stamp();
+    report();
+  }
+
+  /** What the city sounds like: districts the sequence has not reached yet are still silent. */
+  audible() {
+    const states = districtStates(this.eng.s);
+    for (const id of this.world.hold || []) states[id] = 'down';
+    return states;
+  }
+
+  endScene() {
+    if (!this.scene) return;
+    this.scene.cancel();
+    this.scene = null;
+    this.world.hold = null;
+    this.hud.quiet(false);
+    this.hud.hideLower();
+    if (this.overlayKind === 'scene') this.overlayKind = null;
+  }
+
+  skipScene() { if (this.scene && performance.now() > (this.scene.skippableAt ?? Infinity)) this.scene.skip(); }
+
+  /** The two strokes sweep across the view; `swap` runs while it is covered. With reduced motion it is a plain cut. */
+  async wipe(scene, swap) {
+    if (this.calm || scene.skipped) { swap(); return; }
+    this.wipeEl ||= document.getElementById('ui').appendChild(h('div', { id: 'wipe', 'aria-hidden': 'true' }, h('i')));
+    const el = this.wipeEl;
+    this.sound.swish();
+    el.className = 'in';
+    await scene.wait(330);
+    swap();
+    el.className = 'in out';
+    setTimeout(() => { if (el.className === 'in out') el.className = ''; }, 420);
   }
 
   advanceCampaign() {
@@ -294,6 +394,7 @@ export class App {
     const h0 = ev.health || healthReport(this.eng);
     const goals = h0.flows.map(f => ({ label: f.label, ok: f.ok }));
     if (h0.storm) goals.unshift({ label: 'No switching loop', ok: false });
+    this.toll.note(districtStates(this.eng.s));
     this.lastEval = { status: ev.status, goals, evidence: [{ label: 'Verify from a user device after your fix (curl, ping, renew…)', ok: ev.status === 'won' }], constraints: [] };
     this.hud.setMission({ code: 'NIGHT SHIFT · UNGUIDED', title: `INC-${String(run.ch.seed).slice(-6)}`, task: run.ch.ticket.join(' ') }, this.lastEval);
     if (ev.status === 'won' && !run.reported) {
@@ -301,8 +402,7 @@ export class App {
       recordChallenge(this.progress, ev.result);
       this.saveProgress();
       this.telemetry.log('challenge-win', { seed: run.ch.seed, sec: ev.result.simSeconds, hints: ev.result.hints });
-      this.sound.win();
-      setTimeout(() => { this.closeOverlay(); this.world.controls.enabled = false; document.exitPointerLock?.(); S.challengeDone(this, ev); }, 1400);
+      this.showPayoff(null, ev.result.simSeconds, () => S.challengeDone(this, ev));
     }
     return ev;
   }
@@ -328,9 +428,10 @@ export class App {
     this.campaign?.markBefore();
     this.challenge?.markBefore();
     let r;
+    const before = eng.s.changeSeq;
     try { r = execute(eng, sess, line); } catch (e) { console.error(e); r = { lines: [`% internal simulator error: ${e.message}`] }; }
     const last = eng.s.events[eng.s.events.length - 1];
-    this.telemetry.command(devId, line, last?.type === 'command' && last.unknown);
+    this.telemetry.command(devId, line, { unknown: last?.type === 'command' && !!last.unknown, changed: eng.s.changeSeq > before });
     const tips = this.coach.onCommand(devId, line, r);
     if (tips.length) r = { ...r, lines: [...(r.lines || []), ...tips.map(t => ({ ...t, coach: true }))] };
     if (r.trace || r.frames) {
@@ -493,6 +594,7 @@ export class App {
     const saved = this.lessonSaves()[id];
     const resume = !restart && saved && saved.i < L.steps.length ? saved : null;
     this.hideTitle();
+    this.sound.setBed(0);
     this.mode = 'lesson';
     this.hud.show(false);
     this.world.controls.enabled = false;
@@ -532,7 +634,10 @@ export class App {
   travelTo(id) {
     const st = STATIONS.find(s => s.id === id);
     if (!st) return;
-    this.world.controls.flyTo(st.stand[0], st.stand[1], st.stand[2], -0.12);
+    const c = this.world.controls;
+    const [x, z, yaw] = st.stand;
+    if (!this.calm && Math.hypot(x - c.pos.x, z - c.pos.z) < 7) c.flyTo(x, z, yaw, -0.12);
+    else this.wipe(new Scene(), () => c.teleport(x, z, yaw, -0.12)); // no flying through walls
   }
 
   toggleWarp() { this.warp = !this.warp; this.hud.setWarp(this.warp); }
@@ -549,6 +654,7 @@ export class App {
     const dom = this.world.ctx.renderer.domElement;
     dom.addEventListener('click', () => {
       this.sound.ensure();
+      if (this.overlayKind === 'scene') { this.skipScene(); return; }
       if (this.mode !== 'title' && this.mode !== 'lesson' && !this.overlayKind && !this.touch && document.pointerLockElement !== dom) dom.requestPointerLock?.();
       else if (document.pointerLockElement === dom) this.interact();
     });
@@ -556,9 +662,12 @@ export class App {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (this.mode === 'lesson') return; // the bench screen handles its own keys
       this.sound.ensure();
-      // modal cards (briefing, debrief, pause…) are plain .overlay elements without an overlayKind
-      const modal = !!document.querySelector('#ui > .overlay');
+      if (this.overlayKind === 'scene') { if (!e.repeat) this.skipScene(); return; }
+      // Escape inside a card is handled by the card. This is for when the focus has fallen back to the page.
+      const cards = document.querySelectorAll('#ui > .overlay');
+      const modal = cards[cards.length - 1];
       if (e.code === 'Escape') {
+        if (modal?.closeByUser) { e.preventDefault(); modal.closeByUser(); return; }
         if (this.overlayKind && this.overlayKind !== 'menu') { e.preventDefault(); this.closeOverlay(); return; }
         if (!this.overlayKind && !modal && this.mode !== 'title') { e.preventDefault(); this.openMenu(); }
         return;
@@ -570,7 +679,7 @@ export class App {
       else if (e.code === 'KeyT') { e.preventDefault(); this.toggleWarp(); }
     });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === dom; });
-    addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); this.saveProgress(); } });
+    addEventListener('visibilitychange', () => { this.sound.sleep(document.hidden); this.telemetry.log(document.hidden ? 'hide' : 'show'); if (document.hidden) { this.save(); this.saveProgress(); } });
     addEventListener('pagehide', () => { this.save(); this.saveProgress(); });
   }
 
@@ -582,8 +691,7 @@ export class App {
     const map = h('button', { class: 'mini', onclick: () => this.openMap() }, 'MAP');
     const menu = h('button', { class: 'mini', onclick: () => this.openMenu() }, 'MENU');
     wrap.append(stick, h('div', { class: 'tbtns' }, menu, map, use));
-    document.getElementById('ui').append(wrap);
-    this.touchEl = wrap;
+    this.hud.root.append(wrap); // part of the instruments: gone on the title screen, in a lesson and while the city is the message
     let sid = null;
     const move = e => {
       const r = stick.getBoundingClientRect();
@@ -610,60 +718,99 @@ export class App {
 
   // ---------------------------------------------------------------- loop
   loop(now) {
-    const dt = Math.min(0.05, (now - this.last) / 1000);
-    this.last = now;
-    const playing = this.mode !== 'title' && this.mode !== 'lesson';
-    if (playing) {
-      const simDt = dt * (this.warp ? 8 : 1);
-      this.eng.advance(simDt);
-      this.acc.sync += dt;
-      this.acc.eval += dt;
-      this.acc.save += dt;
-      if (this.acc.eval >= 1) {
-        this.acc.eval = 0;
-        const t = this.campaign?.tick();
-        if (t) {
-          if (t.radio) { this.hud.say(t.radio); this.sound.alarm(); }
-          if (t.status === 'won') this.onMissionWon(t);
-          else this.evaluate('tick');
-        } else this.evaluate('tick');
-      }
-      if (this.acc.sync >= 0.5) {
-        this.acc.sync = 0;
-        this.world.sync(this.eng, this.view());
-        this.hud.setServices(this.eng);
-        const w = wallClock(this.eng.s.t);
-        const rep = this.campaign ? this.campaign.reputation : 0;
-        this.hud.setClock(`${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')}`, rep);
-        this.sound.setStress(this.world.alarmTarget || 0);
-        if (this.overlayKind === 'patch') this.patchWin.render();
-      }
-      if (this.acc.save >= 5 && this.dirty) { this.acc.save = 0; this.dirty = false; this.save(); this.saveProgress(); }
-      this.hud.setLookHint(!this.touch && !this.locked && !this.overlayKind && this.world.controls.enabled && !document.querySelector('.overlay'));
-      this.coach.track(this.world.controls);
-      if (!this.overlayKind && this.world.controls.enabled) {
-        this.pick = this.world.pick();
-        if (this.pick?.cable) this.hud.setPrompt(this.describeCable(this.pick.cable), null);
-        else {
-          const st = this.pick && STATIONS.find(s => s.id === this.pick.station);
-          const ok = st && (!st.dev || this.eng.s.devices[st.dev]?.powered !== false);
-          this.hud.setPrompt(ok ? st : null, ok ? this.world.screenRect(this.pick.object) : null);
-        }
-      } else this.hud.setPrompt(null);
-      const step = this.coach.active && !this.overlayKind && !document.querySelector('#ui > .overlay') ? this.coach.current() : null;
-      const target = step?.where && this.pick?.station !== step.where ? this.world.projectStation(step.where) : null;
-      this.hud.setWaypoint(target ? { ...target, label: STATIONS.find(s => s.id === step.where)?.label || step.where } : null);
-    } else {
-      // attract mode: slow orbit through the room
-      const t = now / 1000;
-      const c = this.world.controls;
-      c.pos.set(Math.sin(t * 0.05) * 6.2, 0, 2.2 + Math.cos(t * 0.05) * 4.8);
-      c.yaw = Math.atan2(c.pos.x - 0, c.pos.z - (-2.5));
-      c.pitch = -0.06;
-      if (Math.floor(t * 2) !== this.attractTick) { this.attractTick = Math.floor(t * 2); this.eng.advance(0.5); this.world.sync(this.eng, {}); }
+    // Re-armed first: one bad frame must not end the shift. The error still reaches the console (and the tests).
+    requestAnimationFrame(t => this.loop(t));
+    try { this.tick(now); } catch (e) {
+      const msg = String(e?.message || e);
+      if (this.frameErrors?.has(msg)) return;
+      (this.frameErrors ||= new Set()).add(msg);
+      setTimeout(() => { throw e; });
     }
-    this.world.frame(dt);
-    requestAnimationFrame(t2 => this.loop(t2));
+  }
+
+  tick(now) {
+    const ms = now - this.last;
+    const dt = Math.min(0.05, ms / 1000);
+    this.last = now;
+    const lesson = this.mode === 'lesson';
+    const covered = (!!this.overlayKind && this.overlayKind !== 'scene') || !!document.querySelector('#ui > .overlay');
+    if (this.mode === 'title') this.attract(now / 1000);
+    else if (!lesson) this.play(dt, covered, now);
+    // The lesson bench hides the whole view, so nothing is drawn. Behind a window the view is a backdrop: 20 frames
+    // per second are plenty.
+    const draw = !lesson && !(covered && now - (this.drawnAt || 0) < 48);
+    this.world.frame(dt, { seen: !covered && !lesson, draw });
+    if (!draw) return;
+    if (!covered && now - this.drawnAt < 500) this.world.pace(now - this.drawnAt);
+    this.drawnAt = now;
+  }
+
+  play(dt, covered, now) {
+    if (!covered && !this.scene) this.world.easeFov(72, dt);
+    this.eng.advance(dt * (this.warp && !this.scene ? 8 : 1));
+    this.acc.sync += dt;
+    this.acc.eval += dt;
+    this.acc.save += dt;
+    if (this.acc.eval >= 1) {
+      this.acc.eval = 0;
+      const t = this.campaign?.tick();
+      if (t) {
+        if (t.radio) { this.hud.say(t.radio); this.sound.alarm(); }
+        if (t.status === 'won') this.onMissionWon(t);
+        else this.evaluate('tick');
+      } else this.evaluate('tick');
+    }
+    if (this.acc.sync >= 0.5) {
+      this.acc.sync = 0;
+      this.world.sync(this.eng, this.view());
+      this.hud.setServices(this.eng);
+      const w = wallClock(this.eng.s.t);
+      const rep = this.campaign ? this.campaign.reputation : 0;
+      this.hud.setClock(`${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')}`, rep);
+      this.sound.setStress(this.world.stormLinks.size ? 1 : (this.world.alarmTarget || 0));
+      this.sound.setCity(this.audible());
+      if (this.overlayKind === 'patch') this.patchWin.render();
+    }
+    if (this.acc.save >= 5) {
+      this.acc.save = 0;
+      this.telemetry.alive();
+      if (this.dirty) { this.dirty = false; this.save(); this.saveProgress(); }
+    }
+    this.hud.setLookHint(!this.touch && !this.locked && !covered && this.world.controls.enabled);
+    this.coach.track(this.world.controls);
+    if (!this.overlayKind && this.world.controls.enabled) {
+      if (now - (this.pickedAt || 0) > 60) { this.pickedAt = now; this.pick = this.world.pick(); } // raycasts: 16 per second
+      if (this.pick?.cable) this.hud.setPrompt(this.describeCable(this.pick.cable), null);
+      else {
+        const st = this.pick && STATIONS.find(s => s.id === this.pick.station);
+        const ok = st && (!st.dev || this.eng.s.devices[st.dev]?.powered !== false);
+        this.hud.setPrompt(ok ? st : null, ok ? this.world.screenRect(this.pick.object) : null);
+      }
+    } else this.hud.setPrompt(null);
+    const step = this.coach.active && !covered && !this.scene ? this.coach.current() : null;
+    const target = step?.where && this.pick?.station !== step.where ? this.world.projectStation(step.where) : null;
+    this.hud.setWaypoint(target ? { ...target, label: STATIONS.find(s => s.id === step.where)?.label || step.where } : null);
+  }
+
+  /**
+   * Title screen: standing at the window. A returning player sees the city as they left it. A new player sees what
+   * the job is: the line is cut and the city is dark, then district by district it comes back.
+   */
+  attract(t) {
+    this.world.stand(t);
+    if (Math.floor(t * 2) === this.attractTick) return;
+    const first = this.attractTick === null;
+    this.attractTick = Math.floor(t * 2);
+    this.eng.advance(0.5);
+    this.world.sync(this.eng, {});
+    if (first) this.titleT0 = t;
+    const k = this.calm ? 12 : (t - this.titleT0) % 44;
+    const order = ['clinic', 'ward', 'public', 'data', 'security', 'voice', 'branch'];
+    const states = this.titleCity || Object.fromEntries(DISTRICT_IDS.map(id => [id, k > 3 + order.indexOf(id) * 2.8 && k < 38 ? 'ok' : 'down']));
+    this.world.city.setDistricts(states);
+    if (first && this.titleCity) this.world.city.settle();
+    this.titleEl?.querySelector('.logo')?.style.setProperty('--lit', cityGlow(states).toFixed(3));
+    this.sound.setCity(states);
   }
 
   // ---------------------------------------------------------------- test API (used by browser tests)

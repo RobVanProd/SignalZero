@@ -100,7 +100,6 @@ export function device(id, kind, os, opts = {}) {
     mac: macFromIndex(idx, 0),
     managed: opts.managed ?? true,
     ports: {},
-    map: opts.map ?? { x: 0, y: 0 },
     role: opts.role ?? '',
     zone: opts.zone ?? 'noc',
   };

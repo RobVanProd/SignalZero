@@ -1,16 +1,19 @@
 // Assembles the 3D operations centre and keeps it in sync with the network engine.
 import * as THREE from 'three';
-import { createRenderer, setupPost, resize, render, QUALITY } from './renderer.js';
-import { toonify, INK } from './style.js';
-import { materials, Batcher } from './materials.js';
+import { createRenderer, setupPost, resize, render, applyStep } from './renderer.js';
+import { INK, toonMaterial } from './style.js';
+import { roomUniforms, MOON } from './roomlight.js';
+import { materials, Batcher, Atlas } from './materials.js';
 import { buildRoom } from './room.js';
-import { buildRacks, buildDesk, buildHoloBase, buildVideoWall, buildLobby, buildSectorB, buildDemarc, LedBank, wallLabel } from './props.js';
+import { buildRacks, buildDesk, buildHoloBase, buildVideoWall, buildLobby, buildSectorB, buildDemarc, LedBank, hitbox } from './props.js';
 import { Cables, Packets } from './cables.js';
 import { Holo } from './holo.js';
-import { City, DISTRICTS } from './city.js';
+import { City } from './city.js';
 import { Controls } from './controls.js';
-import { drawTerminal, drawDashboard, drawCctv, drawKiosk, drawPhone, SCR } from './screens.js';
-import { PLACES, STATIONS, RACK, ROOM, DOOR_B, SECTOR_B, CORRIDOR, LOBBY } from './layout.js';
+import { Governor } from './governor.js';
+import { drawTerminal, drawDashboard, drawSkyline, drawNumber, drawLog, drawCctv, drawKiosk, drawPhone, SCR } from './screens.js';
+import { PLACES, STATIONS, RACK, RACK_DEVICES, ROOM, DOOR_B, SECTOR_B, CORRIDOR } from './layout.js';
+import { districtStates, roomPower, ROOM_LEVEL } from '../brand/halden.js';
 import { PATCH_PANEL } from '../content/district.js';
 import { stpRecord, carries } from '../engine/switching.js';
 import { fmtIp } from '../engine/ipv4.js';
@@ -25,50 +28,68 @@ const C = {
   amber: ink(INK.sodium, 1.8),
   red: ink(INK.fault, 2.0),
   blue: ink(INK.data, 1.9),
-  white: ink(INK.paper, 1.8),
+  sys: ink(INK.phosphor, 0.44), // the wide status bars are twenty times the area of a port LED
 };
+const ease = (from, to, k) => from + (to - from) * Math.min(1, k);
 
 export class World {
-  constructor(container, qName) {
+  /** opts: { auto: adapt the picture to the machine, calm: reduced motion } */
+  constructor(container, qName, { auto = false, calm = false } = {}) {
     this.ctx = createRenderer(container, qName);
     this.q = this.ctx.q;
+    this.calm = calm;
+    this.governor = auto ? new Governor() : null;
     const renderer = this.ctx.renderer;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(INK.night);
+    this.scene.background = new THREE.Color(INK.ink);
     this.camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 3000);
     this.scene.add(this.camera);
     this.t = 0;
-    this.alarm = 0;
+    this.disorder = 0;
+    this.beacon = 0;
+    this.power = { room: 0.08, lobby: 0.08, east: 0.08 };
+    this.powerTarget = { room: 0.08, lobby: 0.08, east: 0.08 };
     const M = (this.M = materials());
     const root = (this.root = new THREE.Group());
     this.scene.add(root);
 
-    const room = (this.room = buildRoom(this.scene, M, this.q));
+    // Static geometry goes into two batches so that everything behind the Sector B door can be skipped while it is shut.
     const B = new Batcher();
+    const E = new Batcher();
+    const faces = new Atlas();
+    const signs = new Atlas();
+    const facesE = new Atlas(1024);
+    const signsE = new Atlas(1024);
+    const room = (this.room = buildRoom(this.scene, M, B, E, signs));
     const leds = (this.leds = new LedBank());
     const hits = (this.hits = []);
-    const racks = buildRacks(root, M, B, leds, hits);
+    const racks = buildRacks(root, M, B, faces, signs, leds, hits);
     this.anchors = racks.anchors;
     this.patchPorts = racks.patchPorts;
     this.kvm = racks.kvm;
-    const dd = buildDesk(root, M, B, PLACES['DISPATCH-01'].desk, { monitors: 3, lamp: true, width: 2.6 });
-    this.dispatchScreens = dd.screens;
-    hits.push(this.hitbox(2.4, 0.9, 0.9, new THREE.Vector3(0, 1.0, -5.05), 'DISPATCH-01'));
+    this.dispatchScreens = buildDesk(root, M, B, PLACES['DISPATCH-01'].desk, { monitors: 3, lamp: true, width: 2.6 }).screens;
+    hits.push(hitbox(root, 2.4, 0.9, 0.9, new THREE.Vector3(0, 1.0, -5.05), 'DISPATCH-01'));
     this.anchors['DISPATCH-01|eth0'] = { p: new THREE.Vector3(...PLACES['DISPATCH-01'].nic), out: [0, 0, -1] };
-    buildHoloBase(root, M);
-    hits.push(this.hitbox(2.8, 1.2, 2.8, new THREE.Vector3(0, 0.9, 1.0), 'HOLO'));
+    buildHoloBase(M, B);
+    hits.push(hitbox(root, 2.8, 1.2, 2.8, new THREE.Vector3(0, 0.9, 1.0), 'HOLO'));
     const vw = buildVideoWall(root, M, B);
     this.wallScreens = vw.screens;
     this.supScreens = vw.deskScreens;
-    hits.push(this.hitbox(0.6, 2.4, 6, new THREE.Vector3(ROOM.x1 - 0.5, 2.4, 0), 'WALL'));
-    const lobby = buildLobby(root, M, B, leds, hits, this.anchors);
+    hits.push(hitbox(root, 0.6, 2.4, 6, new THREE.Vector3(ROOM.x1 - 0.5, 2.4, 0), 'WALL'));
+    const lobby = buildLobby(root, M, B, signs, leds, hits, this.anchors);
     this.kioskScreen = lobby.kioskScreen;
     this.rogue = lobby.rogue;
-    const sb = buildSectorB(root, M, B, leds, hits, this.anchors);
-    this.sb = sb;
-    buildDemarc(root, M, B, this.anchors);
-    wallLabel(root, 'LOBBY JACKS L-09 / L-10', new THREE.Vector3(11.88, 0.75, 6.6), -Math.PI / 2, 0.9);
-    B.build(root, { shadows: this.q.shadows });
+    this.sb = buildSectorB(room.east, M, E, facesE, signsE, leds, hits, this.anchors);
+    buildDemarc(M, B, signs, this.anchors);
+    B.build(root);
+    E.build(room.east);
+    const faceMat = (map, emissiveMap) => toonMaterial({ map, emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.6 });
+    // signs are battery-backed: they stay readable in a power cut
+    const signMat = map => toonMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.085, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+    faces.build(root, faceMat);
+    signs.build(root, signMat);
+    facesE.build(room.east, faceMat);
+    signsE.build(room.east, signMat);
     leds.build(root);
 
     this.city = new City(this.scene, this.q);
@@ -101,7 +122,7 @@ export class World {
     this.doorOpen = 0;
     this.doorUnlocked = false;
 
-    this.toonCache = toonify(this.scene);
+    this.ctx.onScale = dpr => this.city.setPixelRatio(dpr);
     setupPost(this.ctx, this.scene, this.camera);
     addEventListener('resize', () => resize(this.ctx, this.camera));
     this.raycaster = new THREE.Raycaster();
@@ -111,107 +132,95 @@ export class World {
     this.stormLinks = new Set();
   }
 
-  hitbox(w, h, d, pos, station) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
-    m.position.copy(pos);
-    m.userData.station = station;
-    this.root.add(m);
-    return m;
-  }
-
+  /**
+   * The luminaires, the moon and the city are computed in roomlight.js. Only five lamps are real lights: the two work
+   * lamps that stay on during a power cut (racks, desk), the glow of the video wall and of the network table, and the
+   * warning beacon. The first three follow the player into Sector B, where the same three jobs exist.
+   */
   lights() {
     const s = this.scene;
-    const tier0 = this.q.name;
-    s.add(new THREE.HemisphereLight(0x8fa8e0, 0x2a3060, tier0 === 'low' ? 1.6 : 1.3));
-    // wall washers: soft gradients so walls read as surfaces, not voids (each light costs per-pixel work,
-    // so lower tiers get fewer)
-    const tier = tier0;
-    const washers = tier === 'high' ? 8 : tier === 'medium' ? 4 : 0;
-    for (const [x, y, z, tx, tz, col] of [[-10.5, 0.2, 3, -12, 3, 0x2a9fd0], [-10.5, 0.2, -8, -12, -8, 0x2a9fd0], [-4, 0.2, 8.2, -4, 9, 0x6fc7ff], [8, 0.2, 8.2, 8, 9, 0xffb07a], [11.2, 0.2, 6.5, 12, 6.5, 0xffb07a], [24, 0.2, -10.2, 24, -11, 0x39d0c0], [28.2, 0.2, -2, 29, -2, 0x39d0c0], [15.5, 0.2, -6.5, 15.5, -7.4, 0x39d0c0]].slice(0, washers)) {
-      const w = new THREE.SpotLight(col, 14, 6, 0.9, 1, 1.5);
-      w.position.set(x, y, z);
-      w.target.position.set(tx, 2.6, tz);
-      s.add(w, w.target);
-    }
-    const moon = new THREE.DirectionalLight(0x8fb8ff, 0.9);
-    moon.position.set(-14, 22, -40);
-    moon.target.position.set(0, 0, 0);
-    if (this.q.shadows) {
-      moon.castShadow = true;
-      moon.shadow.mapSize.set(2048, 2048);
-      Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 14, bottom: -14, near: 1, far: 90 });
-      moon.shadow.bias = -0.0004;
-      moon.shadow.normalBias = 0.02;
-    }
-    s.add(moon, moon.target);
-    const ceilingPts = [[-5.4, -5], [0, -5.6], [5.4, -4.8], [-5.4, 1.8], [5.4, 1.8], [0, 6.2], [-5.4, 6.4]];
-    for (const [x, z] of tier === 'low' ? ceilingPts.filter((_, i) => i % 2 === 0) : ceilingPts) {
-      const p = new THREE.PointLight(0xd8f0ff, 5, 9.5, 1.7);
-      p.position.set(x, ROOM.h - 0.25, z);
-      s.add(p);
-    }
-    const rackSpot = new THREE.SpotLight(0xe6f6ff, 70, 14, 0.62, 0.75, 1.4);
-    rackSpot.position.set(-4.6, ROOM.h - 0.1, -4.0);
-    rackSpot.target.position.set(-7.8, 1.0, -4.0);
-    if (this.q.shadows) { rackSpot.castShadow = true; rackSpot.shadow.mapSize.set(1024, 1024); rackSpot.shadow.bias = -0.0005; }
-    s.add(rackSpot, rackSpot.target);
-    const deskSpot = new THREE.SpotLight(0xffdcb0, 26, 9, 0.7, 0.8, 1.4);
-    deskSpot.position.set(0, ROOM.h - 0.1, -3.2);
-    deskSpot.target.position.set(0, 0.7, -5);
-    s.add(deskSpot, deskSpot.target);
-    const wallGlow = new THREE.PointLight(0x3ab8e6, 6, 8, 1.6);
-    wallGlow.position.set(10.6, 2.4, 0);
-    s.add(wallGlow);
-    for (const [x, z] of [[6.5, 6.8], [10, 6.8]]) { const p = new THREE.PointLight(0xffd7a8, 10, 8, 1.5); p.position.set(x, ROOM.h - 0.3, z); s.add(p); }
-    for (const [x, z] of (tier === 'low' ? [[23, -6], [15.5, -6.5]] : [[21, -9], [25, -9], [21, -3], [26, -3], [15.5, -6.5]])) { const p = new THREE.PointLight(0xd8f0ff, tier === 'low' ? 16 : 10, tier === 'low' ? 12 : 9, 1.5); p.position.set(x, SECTOR_B.h - 0.25, z); s.add(p); }
-    this.alarms = [];
-    for (const [x, z] of [[-11.4, 8.4], [11.4, -8.4]]) {
-      const a = new THREE.SpotLight(0xff2a3a, 0, 18, 0.35, 0.5, 1.2);
-      a.position.set(x, ROOM.h - 0.2, z);
-      const tgt = new THREE.Object3D();
-      s.add(tgt);
-      a.target = tgt;
-      s.add(a);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.02, 0.02), toneMapped: false }));
-      bulb.position.copy(a.position);
-      s.add(bulb);
-      this.alarms.push({ light: a, tgt, bulb, x, z });
-    }
+    const spot = (color, k, dist, angle, soft) => { const l = new THREE.SpotLight(color, k, dist, angle, soft, 1.4); s.add(l, l.target); return l; };
+    this.lamps = {
+      racks: spot(0xd6ecf5, 34, 14, 0.62, 0.8),
+      desk: spot(0xffc98a, 2.6, 5, 1.15, 0.9),
+      wall: new THREE.PointLight(0x9fd4ea, 5, 7, 1.6),
+      beacon: spot(INK.fault, 0, 16, 0.32, 0.4),
+    };
+    s.add(this.lamps.wall);
+    this.lampPlaces = {
+      noc: { racks: [[-4.6, ROOM.h - 0.1, -4.0], [-7.8, 1.0, -4.0]], desk: [[-1.0, 1.42, -5.06], [-0.7, 0, -4.7]], wall: [10.4, 2.3, 0] },
+      east: { racks: [[21, SECTOR_B.h - 0.1, -7.6], [21, 1.2, -10.8]], desk: [[22.7, 1.42, -9.06], [23.0, 0, -8.7]], wall: [27.6, 1.9, -6.5] },
+    };
+    this.placeLamps('noc');
+    const [bx, by, bz] = [ROOM.x0 + 0.35, ROOM.h - 0.35, 0.8];
+    this.lamps.beacon.position.set(bx, by, bz);
+    this.beaconBulb = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.16, 14), new THREE.MeshBasicMaterial({ color: 0x1a0508 }));
+    this.beaconBulb.position.set(bx, by, bz);
+    s.add(this.beaconBulb);
   }
 
+  placeLamps(where) {
+    if (this.lampsAt === where) return;
+    this.lampsAt = where;
+    const P = this.lampPlaces[where];
+    this.lamps.racks.intensity = where === 'noc' ? 34 : 13; // the cabinet in Sector B is much closer to its lamp
+    for (const k of ['racks', 'desk']) { this.lamps[k].position.set(...P[k][0]); this.lamps[k].target.position.set(...P[k][1]); }
+    this.lamps.wall.position.set(...P.wall);
+  }
+
+  /** Dust hangs in the moonlight and in the lamp over the racks; it drifts on the GPU. */
   dust() {
-    const n = 500;
+    const n = 420;
     const p = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { p[i * 3] = -11 + Math.random() * 22; p[i * 3 + 1] = 0.2 + Math.random() * 3.8; p[i * 3 + 2] = -8.5 + Math.random() * 17; }
+    for (let i = 0; i < n; i++) p.set([-11 + Math.random() * 22, Math.random() * 4, -8.8 + Math.random() * 12], i * 3);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    this.dustPts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9fdcff, size: 0.012, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.dustMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { t: { value: 0 }, px: { value: 1 }, ...roomUniforms },
+      vertexShader: `uniform float t; uniform float px; uniform vec4 rlPower; varying float vA;
+        void main(){
+          vec3 p = position;
+          p.y = mod(p.y + t * 0.03, 4.0) + 0.1;
+          p.x += sin(t * 0.3 + position.z * 7.0) * 0.12;
+          float dz = p.z + 9.0;
+          float y = p.y + ${(MOON.y / -MOON.z).toFixed(4)} * dz;
+          float beam = step(0.45, y) * step(y, 3.85) * smoothstep(0.05, 0.12, abs(mod(p.x - ${(MOON.x / MOON.z).toFixed(4)} * dz + 13.2, 2.4) - 1.2));
+          vA = 0.012 + 0.10 * beam * (1.0 - 0.7 * rlPower.w);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = clamp(9.0 * px / -mv.z, 1.0, 4.0 * px);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(vec3(0.7, 0.9, 1.0) * vA, 1.0); }',
+    });
+    this.dustPts = new THREE.Points(g, this.dustMat);
+    this.dustPts.frustumCulled = false;
     this.scene.add(this.dustPts);
   }
 
+  /** Rain on the wind, drawn at the slope of the two strokes in the name. */
   rain() {
-    const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
-      uniforms: { t: { value: 0 } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform float t; varying vec2 vUv;
-        float h(float n){ return fract(sin(n*12.9898)*43758.5453); }
+    this.rainMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { t: { value: 0 }, ...roomUniforms },
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform float t; uniform vec4 rlPower; varying vec2 vP;
+        float h(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
         void main(){
           float a = 0.0;
-          for (int k=0;k<2;k++){
-            float sc = k==0 ? 140.0 : 70.0;
-            vec2 g = vec2(vUv.x*sc, vUv.y*(k==0?6.0:3.0) + t*(k==0?1.6:0.7));
-            float col = floor(g.x); float r = h(col + float(k)*17.0);
-            float y = fract(g.y + r*7.0);
-            float streak = smoothstep(0.0,0.03,y)*(1.0-smoothstep(0.03,0.35,y));
-            float w = 1.0 - smoothstep(0.0,0.18,abs(fract(g.x)-0.5));
-            a += streak*w*step(0.82, r)*(k==0?0.5:0.8);
+          for (int k = 0; k < 2; k++) {
+            float s = k == 0 ? 6.0 : 3.2;
+            vec2 g = vec2((vP.x - vP.y * 0.36) * s, vP.y * (k == 0 ? 0.55 : 0.32) + t * (k == 0 ? 1.7 : 1.1));
+            float c = floor(g.x);
+            float r = h(c + float(k) * 17.0);
+            float y = fract(g.y + r * 7.0);
+            float w = 1.0 - smoothstep(0.02, 0.06, abs(fract(g.x) - 0.5));
+            a += smoothstep(0.0, 0.02, y) * (1.0 - smoothstep(0.02, 0.16, y)) * w * step(0.62, r) * (k == 0 ? 0.6 : 1.0);
           }
-          gl_FragColor = vec4(vec3(0.6,0.8,0.95), a*0.22);
+          gl_FragColor = vec4(mix(vec3(0.45, 0.75, 0.9), vec3(1.0, 0.72, 0.4), rlPower.w * 0.6) * a * 0.10, 1.0);
         }`,
     });
-    this.rainMat = mat;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x1 - ROOM.x0, ROOM.h - 0.8), mat);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x1 - ROOM.x0, ROOM.h - 0.8), this.rainMat);
     m.position.set(0, 0.45 + (ROOM.h - 0.8) / 2, ROOM.z0 - 0.06);
     m.renderOrder = 4;
     this.scene.add(m);
@@ -273,59 +282,62 @@ export class World {
     this.ledState.set('CAMERAS|dome', st.devices.CAMERAS.powered === false ? 'off' : cams?.ok ? 'rec' : 'err');
     this.ledState.set('DOOR-CTRL|eth0', st.devices['DOOR-CTRL'].powered === false ? 'off' : eng.portUp('DOOR-CTRL', 'eth0') ? 'up' : 'off');
 
-    // city districts from flows
-    const dist = {};
-    for (const f of st.flows) {
-      const s = st.flowState[f.id];
-      if (!s) continue;
-      const cur = dist[f.district];
-      const v = !s.ok ? 'down' : s.degraded ? 'degraded' : 'ok';
-      const rank = { ok: 0, degraded: 1, down: 2 };
-      if (!cur || rank[v] > rank[cur]) dist[f.district] = v;
-    }
+    for (const d of RACK_DEVICES) if (d.role) this.ledState.set(`sys|${d.dev}`, st.devices[d.dev]?.powered === false ? 'off' : 'sys');
+    this.ledState.set('sys|DIST-SW-B', st.devices['DIST-SW-B'].powered === false ? 'off' : 'sys');
+
+    // the city and the room: both are lit by services that work
+    const dist = districtStates(st);
     this.city.setDistricts(dist);
     const failing = st.flows.filter(f => !st.flowState[f.id]?.ok).length;
     this.alarmTarget = this.stormLinks.size ? 1 : failing ? Math.min(0.6, failing * 0.2) : 0;
+    const mains = ROOM_LEVEL[roomPower(eng)];
+    this.powerTarget = { room: mains, lobby: mains, east: this.doorUnlocked ? 1 : ROOM_LEVEL.emergency };
 
     // screens
     this.consoles = view.consoles || this.consoles;
-    const flowRows = st.flows.map(f => ({ label: f.label, ok: !!st.flowState[f.id]?.ok, degraded: !!st.flowState[f.id]?.degraded, detail: st.flowState[f.id]?.detail || '' }));
+    const flowRows = st.flows.map(f => ({ label: f.label, ok: !!st.flowState[f.id]?.ok, degraded: !!st.flowState[f.id]?.degraded }));
     const w = wallClock(st.t);
-    const clock = `${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')}`;
+    const clock = `${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}`;
     const term = (scr, dev, title, os) => {
-      const lines = this.consoles[dev] || [`${title}`, '', 'idle — walk up and press E to use this console'];
-      drawTerminal(scr, title, lines, { os, status: eng.portUp(dev, st.devices[dev]?.nic || 'eth0') ? 'LINK' : 'NO LINK', statusColor: eng.portUp(dev, st.devices[dev]?.nic || 'eth0') ? SCR.phos : SCR.fault });
+      const lines = this.consoles[dev] || ['', 'idle', 'walk up and press E to use this console'];
+      const up = eng.portUp(dev, st.devices[dev]?.nic || 'eth0');
+      drawTerminal(scr, title, lines, { os, status: up ? 'LINK' : 'NO LINK', statusColor: up ? SCR.phos : SCR.fault });
     };
-    term(this.dispatchScreens[0], 'DISPATCH-01', 'DISPATCH-01 · cmd', 'windows');
-    drawDashboard(this.dispatchScreens[1], 'SERVICE HEALTH', flowRows, `District 04 · ${clock}`);
-    drawDashboard(this.dispatchScreens[2], view.mission?.title || 'NIGHT SHIFT', (view.mission?.goals || []).map(g => ({ label: g.label, ok: g.ok, detail: '' })), view.mission?.code || '');
-    drawDashboard(this.wallScreens[0], 'CITY SERVICES', flowRows, `updated ${clock}`);
-    drawDashboard(this.wallScreens[1], 'DISTRICTS', Object.entries(DISTRICTS).map(([k, d]) => ({ label: d.label, ok: dist[k] !== 'down', degraded: dist[k] === 'degraded' || !dist[k], detail: dist[k] ? dist[k].toUpperCase() : 'NOT MONITORED' })), '');
+    const goals = (view.mission?.goals || []).map(g => ({ label: g.label, ok: g.ok, word: g.ok ? 'DONE' : 'OPEN' }));
+    const evidence = (view.mission?.evidence || []).map(g => ({ label: g.label, ok: g.ok, word: g.ok ? 'PROVEN' : 'TO PROVE' }));
+    const upN = flowRows.filter(r => r.ok && !r.degraded).length;
+    term(this.dispatchScreens[0], 'DISPATCH-01', 'DISPATCH-01 // cmd', 'windows');
+    drawDashboard(this.dispatchScreens[1], 'Services', flowRows, clock);
+    drawDashboard(this.dispatchScreens[2], view.mission?.title || 'Night shift', goals, view.mission?.code || '');
+    drawNumber(this.wallScreens[0], { title: 'Night shift', big: clock, small: 'Network Operations, District 04', mark: true });
+    drawDashboard(this.wallScreens[1], 'Services', flowRows);
+    drawSkyline(this.wallScreens[2], dist);
+    drawDashboard(this.wallScreens[3], view.mission?.title || 'No open incident', [...goals, ...evidence], view.mission?.code || '');
+    drawNumber(this.wallScreens[4], { title: 'Services up', big: flowRows.length ? `${upN}/${flowRows.length}` : '--', small: upN === flowRows.length ? 'Every monitored service answers' : `${flowRows.length - upN} need work`, tone: upN === flowRows.length ? 'ok' : failing ? 'down' : 'degraded' });
     const logs = [];
-    for (const d of Object.values(st.devices)) for (const e of (d.logging || []).slice(-4)) logs.push(e);
+    for (const d of Object.values(st.devices)) for (const e of (d.logging || []).slice(-10)) logs.push(e);
     logs.sort((a, b) => a.t - b.t);
-    drawTerminal(this.wallScreens[2], 'SYSLOG · ALL DEVICES', logs.slice(-14).map(e => e.text.replace(/^\*\w+ \d+ /, '')), { status: logs.length ? 'LIVE' : 'QUIET' });
-    drawTerminal(this.wallScreens[3], 'CHANGE LOG', st.changeLog.slice(-14).map(c => `${c.actor.slice(0, 8).padEnd(8)} ${c.desc}`), { status: `${st.changeLog.length} CHANGES` });
-    drawDashboard(this.wallScreens[4], view.mission?.title || 'NIGHT SHIFT', [...(view.mission?.goals || []), ...(view.mission?.evidence || [])].map(g => ({ label: g.label.slice(0, 60), ok: g.ok, detail: '' })), view.mission?.code || '');
-    drawTerminal(this.wallScreens[5], `CLOCK ${clock}`, [`shift time  ${clock}`, `devices     ${Object.values(st.devices).filter(d => d.powered !== false).length}`, `links up    ${Object.values(st.links).filter(l => eng.linkStatus(l.id).up).length}/${Object.keys(st.links).length}`, `loops       ${eng.storms().size ? 'STORM IN VLAN ' + [...eng.storms().keys()].join(',') : 'none'}`], { status: clock });
-    drawDashboard(this.supScreens[0], 'SERVICE HEALTH', flowRows, clock);
-    drawTerminal(this.supScreens[1], 'CHANGE LOG', st.changeLog.slice(-12).map(c => `${c.actor.slice(0, 8).padEnd(8)} ${c.desc}`), {});
+    drawLog(this.wallScreens[5], 'Device log', logs.map(e => e.text.replace(/^\*\w+ \d+ /, '')));
+    drawDashboard(this.supScreens[0], 'Services', flowRows, clock);
+    drawTerminal(this.supScreens[1], 'Change log', st.changeLog.slice(-12).map(c => `${c.actor.slice(0, 8).padEnd(8)} ${c.desc}`));
     const kvmDev = view.kvm || 'CORE-SRV';
-    term(this.kvm, kvmDev, `KVM · ${kvmDev}`, 'linux');
-    if (this.sb.nurseScreens) {
-      term(this.sb.nurseScreens[0], 'NURSE-STATION', 'NURSE-STATION · cmd', 'windows');
-      drawDashboard(this.sb.nurseScreens[1], 'WARD B', flowRows.filter(r => /Ward|Staff|voice|Camera/i.test(r.label)), clock);
-      term(this.sb.laptopScreen, 'STAFF-LAPTOP', 'STAFF-LAPTOP · cmd', 'windows');
-      const v = st.flowState.voice;
-      drawPhone(this.sb.phoneScreen, st.devices['VOIP-PHONE'].powered === false ? { ok: false, text: 'NO POWER' } : { ok: !!v?.ok, text: v?.metric ? `MOS ${v.metric.mos.toFixed(1)}` : 'REGISTERING', text2: v?.metric ? `loss ${v.metric.loss.toFixed(1)}%  jit ${v.metric.jitter.toFixed(0)}ms` : '' });
-      const camsDev = st.devices.CAMERAS;
-      drawCctv(this.sb.cctv, camsDev.powered === false ? 0 : cams?.metric?.reach ?? 0, camsDev.count, this.t);
-    }
-    const k = st.devices['GUEST-KIOSK'];
-    const ka = hostAddr(eng, k);
+    term(this.kvm, kvmDev, `KVM // ${kvmDev}`, 'linux');
     const g = st.flowState.guest;
-    drawKiosk(this.kioskScreen, { online: !!g?.ok, line: g ? (g.ok ? 'portal.example.net reachable' : g.detail) : 'Guest services not monitored yet', ip: ka.addr !== null ? fmtIp(ka.addr) : null });
+    const ka = hostAddr(eng, st.devices['GUEST-KIOSK']);
+    drawKiosk(this.kioskScreen, { online: !!g?.ok, line: g ? (g.ok ? 'portal.example.net answers' : g.detail) : 'Guest services are not monitored yet', ip: ka.addr !== null ? fmtIp(ka.addr) : null });
+    if (!this.doorUnlocked) return; // Sector B is dark and locked: nobody can see its screens
+    term(this.sb.nurseScreens[0], 'NURSE-STATION', 'NURSE-STATION // cmd', 'windows');
+    drawDashboard(this.sb.nurseScreens[1], 'Ward B', flowRows.filter(r => /Ward|Staff|voice|Camera/i.test(r.label)), clock);
+    term(this.sb.laptopScreen, 'STAFF-LAPTOP', 'STAFF-LAPTOP // cmd', 'windows');
+    const v = st.flowState.voice;
+    drawPhone(this.sb.phoneScreen, st.devices['VOIP-PHONE'].powered === false ? { ok: false, text: 'NO POWER' } : { ok: !!v?.ok, text: v?.metric ? `MOS ${v.metric.mos.toFixed(1)}` : 'REGISTERING', text2: v?.metric ? `loss ${v.metric.loss.toFixed(1)}%  jit ${v.metric.jitter.toFixed(0)}ms` : '' });
+    const camsDev = st.devices.CAMERAS;
+    this.cctvState = { live: camsDev.powered === false ? 0 : cams?.metric?.reach ?? 0, total: camsDev.count };
+    if (this.cctvSeen()) drawCctv(this.sb.cctv, this.cctvState.live, this.cctvState.total, this.calm ? 0 : Math.floor(this.t));
   }
+
+  /** The camera wall is the largest canvas in the game: draw it only for someone who can see it. */
+  cctvSeen() { return this.controls.pos.x > ROOM.x1 - 1 || !this.sb.cctv.draws; }
 
   /** Animate a command's packet path. */
   playProbe(eng, probe) {
@@ -336,14 +348,14 @@ export class World {
     const back = this.cables.route(eng, repHops);
     const ok = probe.status === 'ok';
     const okKind = ok && !['net-unreachable', 'ttl-exceeded', 'rst', 'port-unreachable'].includes(probe.kind);
-    const replyColor = okKind ? 0x3dffb4 : 0xffa53b;
+    const replyColor = okKind ? INK.phosphor : INK.sodium;
     if (!segs.length) {
       const here = this.anchorOfDevice(eng, probe.fwd.at);
-      if (here) this.packets.burst(here, 0xff3d5a, 18);
+      if (here) this.packets.burst(here, INK.fault, 18);
       return;
     }
     this.packets.spawn(segs, {
-      color: 0xe9fbff, speed: 7, size: 0.07, trail: 5,
+      color: INK.paper, speed: 7, size: 0.07, trail: 5,
       then: () => {
         if (back.length) this.packets.spawn(back, { color: replyColor, speed: 7, size: 0.065, trail: 5, then: probe.replyLost ? () => this.burstAtEnd(back) : null });
         else if (!ok) this.burstAtEnd(segs);
@@ -354,7 +366,7 @@ export class World {
   burstAtEnd(segs) {
     const s = segs[segs.length - 1];
     const p = s.curve.getPointAt(s.rev ? 0 : 1);
-    this.packets.burst(p, 0xff3d5a, 18);
+    this.packets.burst(p, INK.fault, 18);
   }
 
   anchorOfDevice(eng, devId) {
@@ -365,83 +377,135 @@ export class World {
   }
 
   // ------------------------------------------------------------------ per frame
-  frame(dt) {
+  /** Jump to the current state of the city and the room without fades (new shift, title screen). */
+  settle() {
+    this.city.settle();
+    Object.assign(this.power, this.powerTarget);
+    this.lit = this.powerTarget.room > 0.5;
+    this.hold = null;
+  }
+
+  /** Stand where the result of an incident can be seen: a district through the window, the room, or the desk. */
+  face(view) {
+    const c = this.controls;
+    if (view === 'room') { c.teleport(5.6, 5.4, 0.82, 0.02); this.setFov(62); return; }
+    if (view === 'desk') { c.teleport(1.55, -2.7, 0.5, -0.12); this.setFov(50); return; }
+    const x = 1.6;
+    const z = -6.4;
+    const { yaw, pitch } = this.city.lookAt(view, x, z);
+    c.teleport(x, z, yaw, Math.min(0.2, pitch * 0.75));
+    this.setFov(40);
+  }
+
+  /**
+   * opts.seen: false while something covers the view (city lights that come back wait to be seen).
+   * opts.draw: false when nothing of the 3D view is visible: state advances, no picture is made.
+   */
+  frame(dt, { seen = true, draw = true } = {}) {
     this.t += dt;
     const t = this.t;
     this.controls.update(dt);
-    // door animation
-    const target = this.doorUnlocked ? 1 : 0;
-    this.doorOpen += (target - this.doorOpen) * Math.min(1, dt * 1.8);
+    // power: luminaires come up in a second (once somebody can see it, like the city) and go down faster
+    for (const k of ['room', 'lobby', 'east']) {
+      const up = this.powerTarget[k] - this.power[k];
+      if (k === 'room' && up > 0.5 && seen && !this.lit) this.onLights?.();
+      if (k === 'room') this.lit = up <= 0.5;
+      if (up <= 0 || seen) this.power[k] = ease(this.power[k], this.powerTarget[k], dt * (up > 0 ? 1.6 : 5));
+    }
+    this.city.frame(dt, { seen, hold: this.hold });
+    if (!draw) return;
+    const glow = this.city.glow;
+    const brown = this.stormLinks.size && !this.calm ? 0.85 + 0.15 * Math.sin(t * 2.7) : 1;
+    roomUniforms.rlPower.value.set(this.power.room * brown, this.power.lobby * brown, this.power.east, glow);
+    this.M.powerRoom.emissiveIntensity = 0.02 + 0.6 * this.power.room * brown;
+    this.M.powerLobby.emissiveIntensity = 0.02 + 0.6 * this.power.lobby * brown;
+    this.M.powerEast.emissiveIntensity = 0.02 + 0.6 * this.power.east;
+    // door to Sector B; behind it, everything is skipped until it opens
+    this.doorOpen = ease(this.doorOpen, this.doorUnlocked ? 1 : 0, dt * 1.8);
     this.room.door.position.z = (DOOR_B.z0 + DOOR_B.z1) / 2 - this.doorOpen * 1.55;
-    // LEDs (blink patterns)
-    const phase = Math.floor(t * 8);
-    if (phase !== this.lastLedPhase) {
-      this.lastLedPhase = phase;
-      for (const [key, s] of this.ledState) {
-        let c = C.off;
-        const r = Math.random();
-        switch (s) {
-          case 'up': c = C.green; break;
-          case 'busy': c = r > 0.35 ? C.green : C.off; break;
-          case 'storm': c = r > 0.5 ? C.green : r > 0.25 ? C.amber : C.off; break;
-          case 'blocking': c = C.amber; break;
-          case 'stp': c = phase % 4 < 2 ? C.amber : C.off; break;
-          case 'err': c = phase % 2 ? C.amber : C.off; break;
-          case 'mismatch': c = r > 0.3 ? C.green : C.amber; break;
-          case 'amberSolid': c = C.amber; break;
-          case 'power': c = C.blue; break;
-          case 'apblue': c = C.blue; break;
-          case 'rec': c = phase % 8 < 6 ? C.red : C.off; break;
-          default: c = C.off;
-        }
-        this.leds.set(key, c);
-      }
-      this.leds.commit();
-    }
-    // flow packets
-    if (this.eng) {
-      const st = this.eng.s;
-      for (const f of st.flows) {
-        const fs = st.flowState[f.id];
-        if (!fs || !fs.links?.length) continue;
-        this.flowTimers[f.id] = (this.flowTimers[f.id] ?? Math.random()) - dt;
-        if (this.flowTimers[f.id] > 0) continue;
-        this.flowTimers[f.id] = fs.ok ? 1.1 + Math.random() * 0.5 : 2.2;
-        const segs = this.cables.route(this.eng, fs.links);
-        if (!segs.length) continue;
-        const color = !fs.ok ? 0xff3d5a : fs.degraded ? 0xffa53b : f.kind === 'voice' ? 0x8a7dff : 0x5cc8ff;
-        this.packets.spawn(segs, { color, speed: 5.5, size: 0.045, trail: 3, then: fs.ok ? null : () => this.burstAtEnd(segs) });
-      }
-      if (this.stormLinks.size && Math.random() < dt * 40) {
-        const ids = [...this.stormLinks];
-        const id = ids[Math.floor(Math.random() * ids.length)];
-        const l = this.cables.links.get(id);
-        if (l && l.curve) this.packets.spawn([{ curve: l.curve, length: l.length, rev: Math.random() > 0.5 }], { color: 0xff3d5a, speed: 14, size: 0.05, trail: 2 });
-      }
-      // storm cables pulse
-      for (const [, l] of this.cables.links) if (l.storm && l.mesh) l.mesh.material.emissiveIntensity = 0.8 + Math.abs(Math.sin(t * 13)) * 1.6;
-    }
+    this.room.east.visible = this.doorOpen > 0.01 || this.controls.pos.x > ROOM.x1;
+    this.placeLamps(this.controls.pos.x > ROOM.x1 + 2 ? 'east' : 'noc');
+    this.blink(t);
+    this.traffic(dt, t);
     this.packets.update(dt);
     this.holo.frame(dt);
-    this.city.frame(dt);
-    if (this.rainMat) this.rainMat.uniforms.t.value = t;
-    // dust drift
-    const dp = this.dustPts.geometry.attributes.position;
-    for (let i = 0; i < dp.count; i++) {
-      let y = dp.getY(i) + dt * 0.03;
-      if (y > 4) y = 0.2;
-      dp.setY(i, y);
-      dp.setX(i, dp.getX(i) + Math.sin(t * 0.3 + i) * dt * 0.02);
+    if (!this.calm) { this.rainMat.uniforms.t.value = t; this.dustMat.uniforms.t.value = t; }
+    // beacon: only a switching loop starts it (half a turn per second, one flash per turn)
+    this.beacon = ease(this.beacon, this.stormLinks.size ? 1 : 0, dt * 2);
+    this.lamps.beacon.intensity = this.beacon * 70;
+    this.lamps.beacon.target.position.set(ROOM.x0 + 0.35 + Math.cos(t * 2.2) * 5, 0, 0.8 + Math.sin(t * 2.2) * 5);
+    this.beaconBulb.material.color.setRGB(0.05 + this.beacon * (1.4 + Math.cos(t * 2.2)), 0.012, 0.02);
+    this.disorder = ease(this.disorder, this.stormLinks.size ? 1 : this.alarmTarget ? 0.45 : 0, dt * 1.5);
+    render(this.ctx, this.scene, this.camera, t, this.disorder);
+  }
+
+  /** Title view: at the window, looking over the river to the clinic, drifting slowly. */
+  stand(t) {
+    const c = this.controls;
+    const k = this.calm ? 0 : t;
+    c.pos.set(3.1 + Math.sin(k * 0.045) * 0.35, 0, -5.9 + Math.cos(k * 0.06) * 0.12);
+    c.yaw = 0.47 + Math.sin(k * 0.05) * 0.035;
+    c.pitch = 0.05;
+    this.setFov(46);
+  }
+
+  setFov(v) { if (Math.abs(this.camera.fov - v) > 0.01) { this.camera.fov = v; this.camera.updateProjectionMatrix(); } }
+  easeFov(v, dt) { this.setFov(Math.abs(this.camera.fov - v) < 0.3 ? v : ease(this.camera.fov, v, dt * 5)); }
+
+  /** Feed the time between two drawn frames to the governor (auto quality only). */
+  pace(ms) {
+    const step = this.governor?.push(ms);
+    if (step !== null && step !== undefined) applyStep(this.ctx, step);
+  }
+
+  blink(t) {
+    const phase = Math.floor(t * 8);
+    if (phase === this.lastLedPhase) return;
+    this.lastLedPhase = phase;
+    for (const [key, s] of this.ledState) {
+      let c = C.off;
+      const r = this.calm ? 1 : Math.random();
+      switch (s) {
+        case 'up': c = C.green; break;
+        case 'sys': c = C.sys; break;
+        case 'busy': c = r > 0.35 ? C.green : C.off; break;
+        case 'storm': c = r > 0.5 ? C.green : r > 0.25 ? C.amber : C.off; break;
+        case 'blocking': c = C.amber; break;
+        case 'stp': c = phase % 4 < 2 ? C.amber : C.off; break;
+        case 'err': c = phase % 4 < 2 ? C.amber : C.off; break;
+        case 'mismatch': c = r > 0.3 ? C.green : C.amber; break;
+        case 'amberSolid': c = C.amber; break;
+        case 'power': case 'apblue': c = C.blue; break;
+        case 'rec': c = phase % 8 < 6 ? C.red : C.off; break;
+        default: c = C.off;
+      }
+      this.leds.set(key, c);
     }
-    dp.needsUpdate = true;
-    // alarms
-    this.alarm += ((this.alarmTarget || 0) - this.alarm) * Math.min(1, dt * 2);
-    for (const a of this.alarms) {
-      a.light.intensity = this.alarm * 60;
-      a.tgt.position.set(a.x + Math.cos(t * 3) * 4, 0, a.z + Math.sin(t * 3) * 4);
-      a.bulb.material.color.setRGB(0.2 + this.alarm * 3 * (Math.sin(t * 6) > 0 ? 1 : 0.3), 0.03, 0.04);
+    this.leds.commit();
+  }
+
+  /** Packets on the wires: one traveller per monitored service, at the pace and in the colour of its health. */
+  traffic(dt, t) {
+    if (!this.eng) return;
+    const st = this.eng.s;
+    for (const f of st.flows) {
+      const fs = st.flowState[f.id];
+      if (!fs || !fs.links?.length) continue;
+      this.flowTimers[f.id] = (this.flowTimers[f.id] ?? Math.random()) - dt;
+      if (this.flowTimers[f.id] > 0) continue;
+      this.flowTimers[f.id] = fs.ok ? 1.1 + Math.random() * 0.5 : 2.2;
+      const segs = this.cables.route(this.eng, fs.links);
+      if (!segs.length) continue;
+      const color = !fs.ok ? INK.fault : fs.degraded ? INK.sodium : INK.data;
+      this.packets.spawn(segs, { color, speed: 5.5, size: 0.045, trail: 3, then: fs.ok ? null : () => this.burstAtEnd(segs) });
     }
-    render(this.ctx, this.scene, this.camera, t, this.alarm * 0.6);
+    if (!this.stormLinks.size) return;
+    if (!this.calm) this.cables.pulse(t);
+    if (Math.random() < dt * 40) {
+      const ids = [...this.stormLinks];
+      const l = this.cables.links.get(ids[Math.floor(Math.random() * ids.length)]);
+      if (l?.geo) this.packets.spawn([{ curve: l.curve, length: l.length, rev: Math.random() > 0.5 }], { color: INK.fault, speed: 14, size: 0.05, trail: 2 });
+    }
   }
 
   /** Station under the reticle (raycast) or the nearest one in front of the player. */
@@ -516,4 +580,3 @@ export class World {
   }
 }
 
-export { STATIONS, QUALITY, LOBBY };

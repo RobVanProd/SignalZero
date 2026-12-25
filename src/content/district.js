@@ -158,7 +158,7 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
   const add = d => { D[d.id] = d; return d; };
 
   // ---------------------------------------------------------- EDGE-RTR
-  const rtr = add(device('EDGE-RTR', 'router', 'ios', { model: 'ISR4331', map: { x: 260, y: 90 }, role: 'Gateway / inter-VLAN routing / NAT' }));
+  const rtr = add(device('EDGE-RTR', 'router', 'ios', { model: 'ISR4331', role: 'Gateway / inter-VLAN routing / NAT' }));
   addPort(rtr, 'Gi0/0', { ip: { addr: ip(p.wan.local), len: p.wan.len }, nat: 'outside', description: 'WAN to ISP (circuit DC-44817)' });
   addPort(rtr, 'Gi0/1', { description: 'TRUNK to ACCESS-SW Gi0/1' });
   addPort(rtr, 'Gi0/2', { adminUp: false, proxyArp: true }); // unconfigured spare: IOS defaults (proxy ARP on)
@@ -181,14 +181,13 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
   rtr.routes.push({ net: 0, len: 0, nh: ip('198.51.100.5') });
 
   // ---------------------------------------------------------- ISP + Internet
-  const isp = add(device('ISP-PE', 'router', 'isp', { managed: false, model: 'Provider edge', map: { x: 90, y: 90 }, role: 'Internet service provider edge', zone: 'offsite' }));
+  const isp = add(device('ISP-PE', 'router', 'isp', { managed: false, model: 'Provider edge', role: 'Internet service provider edge', zone: 'offsite' }));
   addPort(isp, 'Gi0/0', { ip: { addr: ip(p.wan.peer), len: p.wan.len } });
   addPort(isp, 'Gi0/1', { ip: { addr: ip('203.0.113.1'), len: 24 } });
-  const inet = add(device('INTERNET', 'bridge', 'none', { managed: false, map: { x: 90, y: 230 }, zone: 'offsite' }));
+  const inet = add(device('INTERNET', 'bridge', 'none', { managed: false, zone: 'offsite' }));
   for (let i = 1; i <= 6; i++) addPort(inet, `p${i}`);
-  const inetPos = { BACKUP: { x: 40, y: 330 }, PORTAL: { x: 120, y: 360 }, RESOLVER: { x: 40, y: 420 }, 'SIP-GW': { x: 120, y: 450 } };
   const inetHost = (id, addr, services, role) => {
-    const d = add(device(id, 'host', 'linux', { managed: false, ipcfg: { dhcp: false, static: { addr: ip(addr), len: 24, gw: ip('203.0.113.1'), dns: [] } }, services, role, zone: 'offsite', map: inetPos[id] }));
+    const d = add(device(id, 'host', 'linux', { managed: false, ipcfg: { dhcp: false, static: { addr: ip(addr), len: 24, gw: ip('203.0.113.1'), dns: [] } }, services, role, zone: 'offsite' }));
     addPort(d, 'eth0');
     return d;
   };
@@ -200,7 +199,7 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
   addIpv6Internet(p, D); // ---- ipv6 (Act II)
 
   // ---------------------------------------------------------- ACCESS-SW
-  const sw = add(device('ACCESS-SW', 'switch', 'ios', { model: 'C9200-24P', map: { x: 420, y: 190 }, role: 'Access switch, NOC floor' }));
+  const sw = add(device('ACCESS-SW', 'switch', 'ios', { model: 'C9200-24P', role: 'Access switch, NOC floor' }));
   for (let i = 1; i <= 24; i++) addPort(sw, `Gi0/${i}`, { portfast: true });
   addPort(sw, 'Con0', { kind: 'console' });
   sw.vlans = { 1: 'default', [v.clinic]: 'CLINIC', [v.staff]: 'STAFF', [v.guest]: 'GUEST', [v.cams]: 'CAMERAS', [v.doors]: 'DOORS' };
@@ -231,7 +230,7 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
     addPort(d, 'eth0');
     return d;
   };
-  const dispatch = win('DISPATCH-01', 'eth0', { map: { x: 300, y: 300 }, role: 'Clinic dispatch workstation' });
+  const dispatch = win('DISPATCH-01', 'eth0', { role: 'Clinic dispatch workstation' });
   dispatch.apipa = ip('169.254.17.44'); // booted while the uplink was down: DHCP failed
   dispatch.nextDhcpRetry = 300;
 
@@ -239,7 +238,7 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
     'isc-dhcp-server': { kind: 'dhcp', unit: 'isc-dhcp-server', active: false, failed: true, conf: '/etc/dhcp/dhcpd.conf', listen: [{ proto: 'udp', port: 67 }], leases: {} },
     named: { kind: 'dns', unit: 'named', active: true, listen: [{ proto: 'udp', port: 53 }, { proto: 'tcp', port: 53 }], zones: [{ zone: 'ops.example', file: '/etc/bind/db.ops.example' }], forwarders: [ip('203.0.113.53')], recursion: true },
     sshd: sshd(),
-  }, { map: { x: 560, y: 90 }, role: 'DHCP + DNS server (Ubuntu 24.04)' });
+  }, { role: 'DHCP + DNS server (Ubuntu 24.04)' });
   // FAULT (M2): last night's edit left a missing semicolon; the service crashed at 01:52.
   core.files['/etc/dhcp/dhcpd.conf'] = dhcpdConf(p, { clinicTypo: true });
   // FAULT (M3): clinic still points at the decommissioned server.
@@ -257,18 +256,18 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
   ];
 
   const clinicHealth = { '/health': { status: 200, body: '{"service":"clinic-records","state":"healthy","db":"ok"}' }, '/': { status: 200, body: '<html><title>Clinic Records</title></html>', type: 'text/html' } };
-  lin('CLINIC-APP', net(p, "clinic", 20), 24, net(p, "clinic", 1), { nginx: web([nginxSite(['clinic.ops.example'], clinicHealth, { default: true })]), sshd: sshd() }, { map: { x: 720, y: 190 }, role: 'Clinic records application (nginx)' });
-  lin('CLINIC-OLD', net(p, "clinic", 99), 24, net(p, "clinic", 1), { nginx: web([nginxSite(['clinic.ops.example'], { '*': { status: 503, body: '<html><title>503</title>This server was decommissioned on 2026-10-01. Records moved.</html>', type: 'text/html' } }, { default: true })]) }, { map: { x: 720, y: 290 }, role: 'Decommissioned clinic server (still powered)' });
-  lin('CCTV-NVR', net(p, "clinic", 30), 24, net(p, "clinic", 1), { rtsp: { kind: 'rtsp', unit: 'nvr-ingest', active: true, listen: [{ proto: 'tcp', port: 554 }] }, sshd: sshd() }, { map: { x: 560, y: 300 }, role: 'Video recorder (RTSP ingest)' });
+  lin('CLINIC-APP', net(p, "clinic", 20), 24, net(p, "clinic", 1), { nginx: web([nginxSite(['clinic.ops.example'], clinicHealth, { default: true })]), sshd: sshd() }, { role: 'Clinic records application (nginx)' });
+  lin('CLINIC-OLD', net(p, "clinic", 99), 24, net(p, "clinic", 1), { nginx: web([nginxSite(['clinic.ops.example'], { '*': { status: 503, body: '<html><title>503</title>This server was decommissioned on 2026-10-01. Records moved.</html>', type: 'text/html' } }, { default: true })]) }, { role: 'Decommissioned clinic server (still powered)' });
+  lin('CCTV-NVR', net(p, "clinic", 30), 24, net(p, "clinic", 1), { rtsp: { kind: 'rtsp', unit: 'nvr-ingest', active: true, listen: [{ proto: 'tcp', port: 554 }] }, sshd: sshd() }, { role: 'Video recorder (RTSP ingest)' });
 
   // Guest Wi-Fi: unmanaged AP bridging the kiosk.
-  const ap = add(device('GUEST-AP', 'bridge', 'none', { managed: false, map: { x: 560, y: 380 }, role: 'Guest wireless access point' }));
+  const ap = add(device('GUEST-AP', 'bridge', 'none', { managed: false, role: 'Guest wireless access point' }));
   addPort(ap, 'eth0');
   addPort(ap, 'wlan0', { kind: 'wifi', media: 'wifi' });
-  const kiosk = win('GUEST-KIOSK', 'wlan0', { map: { x: 720, y: 380 }, role: 'Lobby guest kiosk (Wi-Fi)' });
+  const kiosk = win('GUEST-KIOSK', 'wlan0', { role: 'Lobby guest kiosk (Wi-Fi)' });
 
   // ---------------------------------------------------------- Sector B (Act I)
-  const swb = add(device('DIST-SW-B', 'switch', 'ios', { model: 'C9200-24P', map: { x: 420, y: 470 }, role: 'Sector B distribution switch', zone: 'sectorb' }));
+  const swb = add(device('DIST-SW-B', 'switch', 'ios', { model: 'C9200-24P', role: 'Sector B distribution switch', zone: 'sectorb' }));
   for (let i = 1; i <= 24; i++) addPort(swb, `Gi0/${i}`, { portfast: true });
   addPort(swb, 'Con0', { kind: 'console' });
   swb.vlans = { ...sw.vlans };
@@ -279,12 +278,12 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
   access(swb, 'Gi0/4', v.cams, 'CAMERA PoE BANK');
   access(swb, 'Gi0/5', v.doors, 'DOOR-CTRL');
   access(swb, 'Gi0/6', v.clinic, 'VOIP-PHONE');
-  const nurse = win('NURSE-STATION', 'eth0', { map: { x: 300, y: 560 }, role: 'Ward nurse station', zone: 'sectorb' });
-  const staff = win('STAFF-LAPTOP', 'eth0', { map: { x: 420, y: 600 }, role: 'Staff laptop', zone: 'sectorb' });
-  const cams = add(device('CAMERAS', 'fleet', 'linux', { count: 50, map: { x: 560, y: 560 }, role: '50 PoE IP cameras', zone: 'sectorb' }));
+  const nurse = win('NURSE-STATION', 'eth0', { role: 'Ward nurse station', zone: 'sectorb' });
+  const staff = win('STAFF-LAPTOP', 'eth0', { role: 'Staff laptop', zone: 'sectorb' });
+  const cams = add(device('CAMERAS', 'fleet', 'linux', { count: 50, role: '50 PoE IP cameras', zone: 'sectorb' }));
   addPort(cams, 'eth0');
-  lin('DOOR-CTRL', net(p, "cams", 70), 27, net(p, "cams", 65), { sshd: sshd() }, { map: { x: 700, y: 560 }, role: 'Door access controller', zone: 'sectorb' });
-  const phone = add(device('VOIP-PHONE', 'host', 'linux', { ipcfg: { dhcp: true, static: null }, map: { x: 200, y: 600 }, role: 'Dispatch desk phone', zone: 'sectorb' }));
+  lin('DOOR-CTRL', net(p, "cams", 70), 27, net(p, "cams", 65), { sshd: sshd() }, { role: 'Door access controller', zone: 'sectorb' });
+  const phone = add(device('VOIP-PHONE', 'host', 'linux', { ipcfg: { dhcp: true, static: null }, role: 'Dispatch desk phone', zone: 'sectorb' }));
   addPort(phone, 'eth0');
   for (const d of [swb, nurse, staff, cams, D['DOOR-CTRL'], phone]) d.powered = false;
 
@@ -321,10 +320,10 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
     // Gi0/2 stays the spare behind patch-panel port P02.
     addPort(rtr, 'Gi0/3', { adminUp: false, proxyArp: true });
     addPort(isp, 'Gi0/2', { ip: { addr: ip(bp.ispInet), len: 30 }, description: 'Customer: branch clinic DC-51207' });
-    const carrier = add(device('CARRIER', 'bridge', 'none', { index: 60, managed: false, model: 'Metro-Ethernet EVC (provider network)', map: { x: 180, y: 40 }, role: 'Carrier private WAN (EVC MEF-42-0043)', zone: 'offsite' }));
+    const carrier = add(device('CARRIER', 'bridge', 'none', { index: 60, managed: false, model: 'Metro-Ethernet EVC (provider network)', role: 'Carrier private WAN (EVC MEF-42-0043)', zone: 'offsite' }));
     addPort(carrier, 'uni-a');
     addPort(carrier, 'uni-b');
-    const br = add(device('BRANCH-RTR', 'router', 'ios', { index: 61, model: 'ISR4321', map: { x: 70, y: 520 }, role: 'Branch clinic router (site 43)', zone: 'branch' }));
+    const br = add(device('BRANCH-RTR', 'router', 'ios', { index: 61, model: 'ISR4321', role: 'Branch clinic router (site 43)', zone: 'branch' }));
     addPort(br, 'Gi0/0', { ip: { addr: ip(bp.branchWan), len: 30 }, description: 'PRIVATE WAN to EDGE-RTR (EVC MEF-42-0043)' });
     addPort(br, 'Gi0/1', { ip: { addr: ip(bp.inet), len: 30 }, nat: 'outside', description: 'INTERNET (ISP circuit DC-51207)' });
     addPort(br, 'Gi0/2', { ip: { addr: ip(bnet(p, 1)), len: 24 }, nat: 'inside', description: 'BRANCH LAN' });
@@ -338,10 +337,10 @@ export function buildDistrict(params = DEFAULT_PARAMS) {
     br.vty = { acl: 'VTY-MGMT', transport: ['ssh'] };
     br.nat.push({ acl: 'NAT-INSIDE', iface: 'Gi0/1', overload: true });
     br.routes.push({ net: 0, len: 0, nh: ip(bp.ispInet) });
-    const bsw = add(device('BRANCH-SW', 'bridge', 'none', { index: 62, managed: false, model: 'Unmanaged 8-port gigabit switch', map: { x: 70, y: 580 }, role: 'Branch LAN switch (unmanaged)', zone: 'branch' }));
+    const bsw = add(device('BRANCH-SW', 'bridge', 'none', { index: 62, managed: false, model: 'Unmanaged 8-port gigabit switch', role: 'Branch LAN switch (unmanaged)', zone: 'branch' }));
     for (let i = 1; i <= 8; i++) addPort(bsw, `p${i}`);
     const bpc = add(device('BRANCH-PC', 'host', 'windows', {
-      index: 63, map: { x: 160, y: 600 }, role: 'Branch clinic reception PC (file share, remote support SSH)', zone: 'branch',
+      index: 63, role: 'Branch clinic reception PC (file share, remote support SSH)', zone: 'branch',
       // DNS: the clinic's server first, a public resolver second (internet names keep working when the WAN is down)
       ipcfg: { dhcp: false, static: { addr: ip(bnet(p, 50)), len: 24, gw: ip(bnet(p, 1)), dns: [ip(net(p, 'clinic', 10)), ip('203.0.113.53')] } },
       services: {

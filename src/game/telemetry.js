@@ -1,63 +1,62 @@
-// Local-only playtest telemetry. Nothing is sent anywhere; the player can export a JSON file.
-// The metrics mirror the pre-registered playtest in docs/QA_AND_NEXT_ITERATION.md:
-//   first useful action, help/hint use and hypothesis-driven changes, voluntary repeat, frustration points.
+// Local-only playtest log. Nothing is sent anywhere; the player can export it as a JSON file. What the log says is
+// worked out in playtest.js, with the definitions of the pre-registered playtests.
+import { campaignReport, lessonReport } from './playtest.js';
+
 export const TELEMETRY_KEY = 'signalzero.telemetry.v1';
+/** Bumped when the meaning of a logged field changes, so that logs are never compared across meanings. */
+export const INSTRUMENT = 2;
+const MAX_EVENTS = 6000;
 
-const READ_ONLY = /^(sh|sho|show|do\s+sh|ping|tracert|traceroute|pathping|nslookup|dig|curl|ipconfig(\s+\/all)?\s*$|ipconfig\s+\/displaydns|arp|route\s+print|netstat|cat|less|ls|journalctl|systemctl\s+(status|is-active)|ss|ip\s+(a|addr|r|route|link)|dhcpd\s+-t|named-checkzone|dhcp-lease-list|test\s+cable|hostname|getmac|help|\?)/i;
+// Commands that only look. Whether a command changed the network is not guessed from its text: the engine knows.
+const LOOKS = new RegExp(`^(${[
+  'sh|sho|show', 'ping6?', 'trace\\w*', 'pathping', 'mtr', 'nslookup', 'dig', 'host', 'curl', 'wget',
+  'ipconfig(\\s+/(all|displaydns))?\\s*$', 'route\\s+print', 'arp(?!.*\\s-[ds]\\b)', 'netstat', 'getmac', 'hostname', 'netsh\\s.*\\bshow',
+  'cat|less|more|head|tail|grep|ls', 'journalctl', 'systemctl\\s+(status|is-active|is-enabled|list-\\S+|cat)', 'ss', 'tcpdump', 'rdisc6', 'resolvectl(\\s+(status|query))?',
+  'ip(\\s+-\\S+)*\\s+(a|addr|address|l|link|r|ro|route|n|neigh|neighbor)\\b(?!.*\\b(add|del|delete|change|replace|append|flush|set)\\b)',
+  'dhcpd\\s+-t', 'dhcp-lease-list', 'named-check\\w+', 'nginx\\s+-t', 'test\\s+cable\\S*',
+].join('|')})(\\s|$)`, 'i');
 
-export function classify(line) {
-  const l = line.trim();
+/** empty | help | rejected (the shell refused it) | change (the network changed) | diagnostic (it only looked) | other */
+export function classify(line, { unknown = false, changed = false } = {}) {
+  const l = line.trim().replace(/^(sudo|do)\s+/i, '');
   if (!l) return 'empty';
-  if (/^(help|\?)$/i.test(l) || l.endsWith('?')) return 'help';
-  return READ_ONLY.test(l) ? 'diagnostic' : 'change';
+  if (/^help$/i.test(l) || l.endsWith('?')) return 'help';
+  if (unknown) return 'rejected';
+  if (changed) return 'change';
+  return LOOKS.test(l) ? 'diagnostic' : 'other';
 }
 
 export class Telemetry {
-  constructor(saved) {
-    this.data = saved && saved.v === 1 ? saved : { v: 1, sessions: [] };
-    this.session = { id: Math.random().toString(36).slice(2, 10), start: Date.now(), ua: typeof navigator !== 'undefined' ? navigator.userAgent : 'node', events: [] };
+  constructor(saved, clock = Date.now) {
+    this.clock = clock;
+    this.data = saved && saved.v === 1 && Array.isArray(saved.sessions) ? saved : { v: 1, sessions: [] };
+    this.session = { id: Math.random().toString(36).slice(2, 10), start: clock(), inst: INSTRUMENT, last: 0, ua: typeof navigator !== 'undefined' ? navigator.userAgent : 'node', events: [] };
     this.data.sessions.push(this.session);
     if (this.data.sessions.length > 30) this.data.sessions.splice(0, this.data.sessions.length - 30);
   }
 
   log(type, data = {}) {
-    this.session.events.push({ dt: Date.now() - this.session.start, type, ...data });
-    if (this.session.events.length > 4000) this.session.events.splice(0, 500);
+    this.alive();
+    // Never drop old events: the first ones carry the start of the campaign. A full log says so instead.
+    if (this.session.events.length >= MAX_EVENTS) { this.session.full = true; return; }
+    this.session.events.push({ dt: this.clock() - this.session.start, type, ...data });
   }
 
-  command(host, line, unknown) { this.log('command', { host, kind: classify(line), unknown: !!unknown, len: line.length }); }
+  /** Someone is looking at the page now. Without this, giving up in silence would look like nothing. */
+  alive() { this.session.last = this.clock() - this.session.start; }
 
-  summary(session = this.session) {
-    const ev = session.events;
-    const firstDiag = ev.find(e => e.type === 'command' && e.kind === 'diagnostic');
-    const cmds = ev.filter(e => e.type === 'command');
-    const wins = ev.filter(e => e.type === 'mission-win');
-    const replays = ev.filter(e => e.type === 'replay' || (e.type === 'challenge-start' && wins.length > 0));
-    return {
-      session: session.id,
-      minutes: Math.round((Date.now() - session.start) / 600) / 100,
-      firstUsefulActionSec: firstDiag ? Math.round(firstDiag.dt / 1000) : null,
-      commands: cmds.length,
-      diagnostic: cmds.filter(c => c.kind === 'diagnostic').length,
-      changes: cmds.filter(c => c.kind === 'change').length,
-      unknownCommands: cmds.filter(c => c.unknown).length,
-      helpUses: cmds.filter(c => c.kind === 'help').length,
-      hints: ev.filter(e => e.type === 'hint').length,
-      missionsWon: wins.map(w => ({ id: w.id, sec: w.sec, hints: w.hints })),
-      voluntaryReplays: replays.length,
-      stuckPeriods: stuckPeriods(ev),
-    };
-  }
+  command(host, line, { unknown = false, changed = false } = {}) { this.log('command', { host, kind: classify(line, { unknown, changed }), unknown, len: line.length }); }
+
+  /** Make room when the browser's storage is full: the oldest page load goes first. */
+  dropOldest() { if (this.data.sessions.length < 2) return false; this.data.sessions.shift(); return true; }
 
   export() {
-    return JSON.stringify({ exportedAt: new Date().toISOString(), note: 'SIGNAL//ZERO local playtest log. Contains your browser user-agent and the answers you typed in apprenticeship lessons; nothing else personal.', summaries: this.data.sessions.map(s => this.summary(s)), raw: this.data }, null, 2);
+    return JSON.stringify({
+      exportedAt: new Date(this.clock()).toISOString(),
+      note: 'SIGNAL//ZERO local playtest log. Contains your browser user-agent, and the commands and answers you typed in apprenticeship lessons; nothing else personal.',
+      campaign: campaignReport(this.data),
+      lesson: lessonReport(this.data),
+      raw: this.data,
+    }, null, 2);
   }
-}
-
-/** Periods of 3+ minutes without a successful mission step or a diagnostic command. */
-function stuckPeriods(ev) {
-  const marks = ev.filter(e => (e.type === 'command' && e.kind === 'diagnostic') || e.type === 'mission-win' || e.type === 'goal').map(e => e.dt);
-  let n = 0;
-  for (let i = 1; i < marks.length; i++) if (marks[i] - marks[i - 1] > 180000) n++;
-  return n;
 }

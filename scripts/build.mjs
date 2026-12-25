@@ -4,6 +4,8 @@ import * as esbuild from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cssInks, INKS } from '../src/brand/inks.js';
+import { faviconHref } from '../src/brand/mark.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const watch = process.argv.includes('--watch');
@@ -41,9 +43,11 @@ async function build() {
     define: { 'process.env.NODE_ENV': '"production"', __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   });
   const js = res.outputFiles[0].text;
-  const css = fontFaces() + readFileSync(join(root, 'src/ui/styles.css'), 'utf8');
+  // The inks and the mark have one source, src/brand. (--watch does not re-read those two modules: restart it.)
+  const css = fontFaces() + cssInks() + '\n' + readFileSync(join(root, 'src/ui/styles.css'), 'utf8');
   let html = readFileSync(join(root, 'src/index.html'), 'utf8');
-  html = html.replace('/*__STYLES__*/', () => css).replace('/*__SCRIPT__*/', () => js.replace(/<\/script/gi, '<\\/script'));
+  html = html.replace('__INK__', INKS.ink).replace('__FAVICON__', () => faviconHref())
+    .replace('/*__STYLES__*/', () => css).replace('/*__SCRIPT__*/', () => js.replace(/<\/script/gi, '<\\/script'));
   mkdirSync(join(root, 'dist'), { recursive: true });
   writeFileSync(join(root, 'dist/signal-zero.html'), html);
   console.log(`Built dist/signal-zero.html  ${(html.length / 1024).toFixed(0)} KB  in ${Date.now() - t0} ms`);

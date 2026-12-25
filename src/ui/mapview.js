@@ -1,11 +1,13 @@
 // Network map window: live topology, IPAM documentation, service status, change log and quick travel.
-import { h, clear, overlay } from './dom.js';
-import { fmtIp, fmtMask } from '../engine/ipv4.js';
+import { h, clear, overlay, tabBar } from './dom.js';
+import { icon } from './icons.js';
+import { fmtIp } from '../engine/ipv4.js';
 import { hostAddr, l3Ifaces } from '../engine/routing.js';
 import { l3Ifaces6 } from '../engine/net6.js';
 import { fmtIp6 } from '../engine/ipv6.js';
 import { STATIONS } from '../world/layout.js';
 import { net } from '../content/district.js';
+import { BOX_NOTE, MAP, ZONES, placeOf, strands } from '../content/topology.js';
 import { wallClock } from '../engine/engine.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -44,13 +46,12 @@ export class MapWindow {
     const app = this.app;
     this.tabName = tab;
     this.body = h('div', { class: 'mapwrap' });
-    this.tabBtns = {};
-    const tabs = [['topology', 'Topology'], ['ipam', 'IPAM & docs'], ['services', 'Services'], ['changes', 'Change log'], ['travel', 'Quick travel']];
-    const bar = h('div', { class: 'tabs' }, tabs.map(([k, l]) => (this.tabBtns[k] = h('button', { class: `tab ${k === tab ? 'on' : ''}`, onclick: () => this.show(k) }, l))));
+    this.scrolled = null;
+    this.tabs = tabBar([['topology', 'Topology'], ['ipam', 'IPAM & docs'], ['services', 'Services'], ['changes', 'Change log'], ['travel', 'Quick travel']], k => this.show(k), 'Network views');
     this.side = h('div', { class: 'wside scroll' });
     const win = h('div', { class: 'window glass', role: 'dialog', 'aria-label': 'network map' },
-      h('div', { class: 'wbar' }, h('div', { class: 'ic' }, '⌖'), h('div', { class: 'ti' }, h('b', {}, 'DISTRICT 04 · NETWORK'), h('small', {}, 'Live topology from the simulator · documentation · quick travel')), h('button', { class: 'wclose', onclick: () => app.closeOverlay() }, '×')),
-      h('div', { class: 'wbody' }, h('div', { class: 'wmain' }, bar, this.body), this.side));
+      h('div', { class: 'wbar' }, h('div', { class: 'ic' }, icon('map', 22)), h('div', { class: 'ti' }, h('b', {}, 'DISTRICT 04 · NETWORK'), h('small', {}, 'Live topology from the simulator · documentation · quick travel')), h('button', { class: 'wclose', 'aria-label': 'Close', onclick: () => app.closeOverlay() }, icon('close'))),
+      h('div', { class: 'wbody' }, h('div', { class: 'wmain' }, this.tabs.el, this.body), this.side));
     this.ov = overlay(win, { onClose: () => app.closeOverlay() });
     this.show(tab);
   }
@@ -58,7 +59,7 @@ export class MapWindow {
   show(k) {
     this.tabName = k;
     this.app.coach?.noteOpen(`map:${k}`);
-    for (const [n, b] of Object.entries(this.tabBtns)) b.classList.toggle('on', n === k);
+    this.tabs.select(k);
     clear(this.body);
     if (k === 'topology') this.topology();
     else if (k === 'ipam') this.ipam();
@@ -69,44 +70,55 @@ export class MapWindow {
   }
 
   topology() {
-    const app = this.app;
-    const eng = app.eng;
+    const eng = this.app.eng;
     const st = eng.s;
+    const on = id => st.devices[id] && st.devices[id].powered !== false;
     const devs = Object.values(st.devices).filter(d => d.powered !== false);
-    const svg = s('svg', { viewBox: '0 40 820 620', role: 'img', 'aria-label': 'network topology' });
-    // offsite services fan out under INTERNET so their boxes (116 px wide) never overlap
-    const OFFSITE = { BACKUP: [60, 330], PORTAL: [180, 330], RESOLVER: [60, 420], 'SIP-GW': [180, 420] };
-    const pos = d => OFFSITE[d.id] || [d.map?.x ?? 400, d.map?.y ?? 300];
+    const at = d => placeOf(d);
+    const svg = s('svg', { viewBox: `0 0 ${MAP.w} ${MAP.h}`, role: 'group', 'aria-label': 'Network topology' });
+    for (const z of ZONES) {
+      if (!devs.some(d => { const [x, y] = at(d); return x > z.x && x < z.x + z.w && y > z.y && y < z.y + z.h; })) continue;
+      svg.append(s('g', { class: 'zone', 'aria-hidden': 'true' }, s('rect', { x: z.x, y: z.y, width: z.w, height: z.h }), s('text', { x: z.right ? z.x + z.w - 9 : z.x + 9, y: z.y + 16, 'text-anchor': z.right ? 'end' : 'start' }, z.label)));
+    }
     const storms = new Set();
     for (const [, set] of eng.storms()) for (const id of set) storms.add(id);
-    for (const l of Object.values(st.links)) {
-      const a = st.devices[l.a.dev];
-      const b = st.devices[l.b.dev];
-      if (!a || !b || a.powered === false || b.powered === false) continue;
+    for (const { l, off } of strands(Object.values(st.links).filter(l => on(l.a.dev) && on(l.b.dev)))) {
+      const [a, b] = [st.devices[l.a.dev], st.devices[l.b.dev]];
       const ls = eng.linkStatus(l.id);
       const cls = ['edge', !ls.up ? 'down' : '', storms.has(l.id) ? 'storm' : '', ls.mismatch ? 'mismatch' : '', l.media === 'wifi' ? 'wifi' : ''].join(' ');
-      const [x1, y1] = pos(a);
-      const [x2, y2] = pos(b);
+      const [[ax, ay], [bx, by]] = [at(a), at(b)];
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      const [nx, ny] = [(-(by - ay) / len) * off, ((bx - ax) / len) * off];
+      const [x1, y1, x2, y2] = [ax + nx, ay + ny, bx + nx, by + ny].map(v => +v.toFixed(1));
       svg.append(s('line', { class: cls, x1, y1, x2, y2 }, s('title', {}, `${a.hostname} ${l.a.port} ↔ ${b.hostname} ${l.b.port}${ls.up ? ` · ${ls.speed} ${ls.duplexA}/${ls.duplexB}` : ` · DOWN: ${ls.reason || ''}`}`)));
+      if (!ls.up) svg.append(s('path', { class: 'cut', d: `M${(x1 + x2) / 2 - 1} ${(y1 + y2) / 2 + 9}l9 -18m-1 18l9 -18` }));
     }
     const bad = new Set(st.flows.filter(f => !st.flowState[f.id]?.ok).map(f => f.from));
     for (const d of devs) {
-      const [x, y] = pos(d);
+      const [x, y] = at(d);
       const a = d.kind === 'host' || d.kind === 'fleet' ? hostAddr(eng, d) : null;
-      const sub = a ? (a.addr !== null ? fmtIp(a.addr) : 'no IP') : d.kind === 'router' ? 'router' : d.kind === 'switch' ? 'switch' : d.kind === 'bridge' ? (d.id === 'INTERNET' ? 'internet' : 'AP') : '';
-      const g = s('g', { class: `node ${this.sel === d.id ? 'sel' : ''} ${bad.has(d.id) ? 'bad' : ''}`, transform: `translate(${x},${y})`, style: 'cursor:pointer' },
-        s('rect', { x: -58, y: -20, width: 116, height: 40, rx: 8 }), s('text', { y: -3 }, d.hostname), s('text', { class: 'sub', y: 12 }, sub));
-      g.addEventListener('click', () => { this.sel = d.id; this.show('topology'); });
+      const sub = a ? (a.addr !== null ? fmtIp(a.addr) : 'no IP') : BOX_NOTE[d.id] || d.kind;
+      const g = s('g', { class: `node ${this.sel === d.id ? 'sel' : ''} ${bad.has(d.id) ? 'bad' : ''}`, transform: `translate(${x},${y})`, tabindex: 0, role: 'button', 'data-dev': d.id, 'aria-pressed': this.sel === d.id, 'aria-label': `${d.hostname}, ${sub}${bad.has(d.id) ? ', a service is down for this user' : ''}` },
+        s('rect', { x: -MAP.box[0] / 2, y: -MAP.box[1] / 2, width: MAP.box[0], height: MAP.box[1] }), s('text', { y: -2 }, d.hostname), s('text', { class: 'sub', y: 13 }, sub));
+      const select = () => { this.sel = d.id; this.show('topology'); this.body.querySelector(`[data-dev="${d.id}"]`)?.focus({ preventScroll: true }); };
+      g.addEventListener('click', select);
+      g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } });
       svg.append(g);
     }
-    this.body.append(h('div', { class: 'map-svg' }, svg), h('div', { class: 'muted', style: { padding: '0 14px 10px', fontSize: '12px' } }, 'Solid blue = link up · red dashed = down · amber dashed = duplex mismatch · flashing red = loop. Red box = a user on that device has a broken service. Click a device for details.'));
+    const sample = (cls, text) => h('span', {}, s('svg', { viewBox: '0 0 34 12', width: 34, height: 12, 'aria-hidden': 'true' }, s('line', { class: `edge ${cls}`, x1: 1, y1: 6, x2: 33, y2: 6 }), ...(cls === 'down' ? [s('path', { class: 'cut', d: 'M12 11l5 -10m1 10l5 -10' })] : [])), text);
+    this.body.append(h('div', { class: 'map-svg' }, svg), h('div', { class: 'legend' },
+      sample('', 'link up'), sample('down', 'link down'), sample('storm', 'loop: frames circling'), sample('mismatch', 'duplex mismatch'), sample('wifi', 'Wi-Fi'),
+      h('span', {}, h('i'), 'a user here has a broken service')));
+    const pane = svg.parentElement; // where the drawing is wider than the screen, start with the floor you stand on
+    if (pane.scrollWidth > pane.clientWidth) pane.scrollLeft = this.scrolled ?? (svg.clientWidth * ZONES.find(z => z.id === 'floor').x) / MAP.w;
+    pane.addEventListener('scroll', () => { this.scrolled = pane.scrollLeft; }, { passive: true });
   }
 
   ipam() {
     const app = this.app;
     const rows = ipamRows(app.eng.s.params, app.eng);
     this.body.append(h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'IP ADDRESS MANAGEMENT · DOCUMENTED DESIGN'),
-      h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'This is documentation, not live state. When documentation and the network disagree, find out which one is wrong.'),
+      h('p', { class: 'muted small' }, 'This is documentation, not live state. When documentation and the network disagree, find out which one is wrong.'),
       h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Item', 'Subnet / address', 'Gateway', 'Notes'].map(x => h('th', {}, x)))), h('tbody', {}, rows.map(r => h('tr', {}, h('td', {}, r.what), h('td', { class: 'mono' }, r.subnet), h('td', { class: 'mono' }, r.gw), h('td', {}, r.notes)))))));
   }
 
@@ -121,7 +133,7 @@ export class MapWindow {
     const eng = this.app.eng;
     const fmt = t => { const w = wallClock(t); return `${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')}`; };
     this.body.append(h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'CHANGE LOG · newest first'),
-      h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'Most outages start with a change. Check what changed before you change anything.'),
+      h('p', { class: 'muted small' }, 'Most outages start with a change. Check what changed before you change anything.'),
       h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Time', 'Who', 'Change'].map(x => h('th', {}, x)))),
         h('tbody', {}, [...eng.s.changeLog].reverse().slice(0, 80).map(c => h('tr', {}, h('td', { class: 'mono' }, c.t < 0 ? 'earlier' : fmt(c.t)), h('td', {}, c.actor), h('td', { class: 'mono' }, c.desc)))))));
   }
@@ -129,27 +141,29 @@ export class MapWindow {
   travel() {
     const app = this.app;
     const zoneOpen = z => z !== 'sectorb' || app.world.doorUnlocked;
-    this.body.append(h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'QUICK TRAVEL'), h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'Walk, or jump straight to a station.'),
+    this.body.append(h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'QUICK TRAVEL'), h('p', { class: 'muted small' }, 'Walk, or jump straight to a station.'),
       h('div', { class: 'mgrid' }, STATIONS.filter(st => st.type !== 'rogue' || app.world.rogue.visible).map(st => h('button', { class: `mtile ${zoneOpen(st.zone) ? '' : 'locked'}`, disabled: !zoneOpen(st.zone), onclick: () => { app.closeOverlay(); app.travelTo(st.id); } },
-        h('div', { class: 'c' }, st.zone.toUpperCase()), h('div', { class: 't' }, st.label), h('div', { class: 's' }, st.sub))))));
+        h('div', { class: 'c' }, { noc: 'OPERATIONS', lobby: 'LOBBY', sectorb: 'SECTOR B' }[st.zone] || st.zone.toUpperCase()), h('div', { class: 't' }, st.label), h('div', { class: 's' }, st.sub))))));
   }
 
   renderSide() {
     const app = this.app;
     const side = clear(this.side);
     const d = this.sel && app.eng.s.devices[this.sel];
+    side.classList.toggle('show', !!d && this.tabName === 'topology'); // on a phone the details slide over the map
     if (!d) {
-      side.append(h('h5', {}, 'SELECT A DEVICE'), h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'Click a node on the topology to see its interfaces and addresses.'));
+      side.append(h('h5', {}, 'SELECT A DEVICE'), h('p', { class: 'muted small' }, 'Choose a device on the map to see its interfaces and addresses.'));
       return;
     }
-    side.append(h('h5', {}, d.kind.toUpperCase()), h('div', { style: { fontWeight: 800, fontSize: '16px' } }, d.hostname), h('p', { class: 'muted', style: { fontSize: '12.5px' } }, d.role || ''));
+    side.append(h('h5', {}, d.kind.toUpperCase()), h('h3', {}, d.hostname), h('p', { class: 'muted small' }, d.role || ''));
     const ifs = l3Ifaces(app.eng, d);
     if (ifs.length) side.append(h('h5', {}, 'L3 INTERFACES'), h('table', { class: 'table' }, h('tbody', {}, ifs.map(i => h('tr', {}, h('td', { class: 'mono' }, i.name), h('td', { class: 'mono' }, `${fmtIp(i.addr)}/${i.len}`), h('td', {}, i.up ? 'up' : 'down'))))));
     const ifs6 = l3Ifaces6(app.eng, d).filter(i => i.addrs.length || i.ll);
     if (ifs6.length) side.append(h('h5', {}, 'IPv6'), h('table', { class: 'table' }, h('tbody', {}, ifs6.flatMap(i => [i.ll ? { name: i.name, a: `${fmtIp6(i.ll)} (link-local)` } : null, ...i.addrs.map(a => ({ name: i.name, a: `${fmtIp6(a.addr)}/${a.len}` }))].filter(Boolean).map(r => h('tr', {}, h('td', { class: 'mono' }, r.name), h('td', { class: 'mono', style: { wordBreak: 'break-all' } }, r.a)))))));
     const st = STATIONS.find(x => x.dev === d.id || x.id === d.id);
-    if (st) side.append(h('button', { class: 'btn small', style: { marginTop: '10px' }, onclick: () => { app.closeOverlay(); app.travelTo(st.id); } }, 'Go to this device'));
-    void fmtMask;
+    side.append(h('div', { class: 'row' },
+      st ? h('button', { class: 'btn small', onclick: () => { app.closeOverlay(); app.travelTo(st.id); } }, 'Go to this device') : null,
+      h('button', { class: 'btn small ghost mobile-only', onclick: () => { this.sel = null; this.show('topology'); } }, 'Back to the map')));
   }
 
   close() { if (this.ov) { this.ov.remove(); this.ov = null; } }
