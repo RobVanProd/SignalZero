@@ -97,10 +97,13 @@ Proposed on 25 December 2026. Change the thresholds before the first person take
 | Order | every engineer scores higher than every novice. By chance that happens once in 20 times | the paper measures something else. Stop |
 | Level | every engineer reaches 70 % | the paper is harder than the job, or strange. Look at what they missed before anything else |
 | Keys | an engineer can defend their answer in at most 3 of the 270 questions | the chapters need a reading by people before anybody learns from them |
+| Time | every engineer hands in before the clock ends | our papers ask for more than the exam does in the same 90 minutes. Fewer or shorter practicals |
+
+The time is a guess so far. The questions of a paper have about 50 words each and its five practicals about 1,600 together. At reading speeds and pauses that we assumed, a paper takes a quick reader 40 minutes and a slow one 75 to 80. Nobody has been timed. The report of a paper says how long practicals and questions took.
 
 Even without a single defended answer, 270 questions only show that at most 1.1 % of all are wrong (95 % confidence): up to 19 of 1,740.
 
-One engineer and 90 minutes are enough to fail the last two. **This is the smallest next step, and it needs no preparation.**
+One engineer and 90 minutes are enough to fail the last three. **This is the smallest next step, and it needs no preparation.**
 
 **Step 1. Does it carry over to questions we did not write?** Ten people who reached the bar sit a complete practice test by a publisher who has nothing to do with this project, once, on the clock, never seen before. Which test, and its pass mark, is written down here before the first of them begins. Passed if at least 8 of 10 reach that pass mark. If the course gets nine of ten people there, this step succeeds with a probability of 93 %; if only six of ten, with 17 %.
 

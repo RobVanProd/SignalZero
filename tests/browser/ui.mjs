@@ -581,6 +581,13 @@ const GROUPS = {
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#title').count(), 1);
     });
+    await check('course: the end of the shift leads to it, and from there back to the title', async () => {
+      await app(p, a => { a.newCampaign(); a.campaign.st.index = 11; document.querySelectorAll('.overlay').forEach(o => o.remove()); a.advanceCampaign(); });
+      await p.click('.overlay >> text=Open the exam course');
+      await p.waitForSelector('.ex .x-record');
+      await p.keyboard.press('Escape');
+      assert.deepEqual(await p.evaluate(() => [document.querySelectorAll('#ui > .overlay').length, document.querySelectorAll('#title').length]), [0, 1]);
+    });
     await check('course: a console practical is judged by what the network does', async () => {
       await app(p, a => a.openExam('practical', { id: 'new-desk', seed: 7 }));
       await p.waitForSelector('.ex .cmdline input');
@@ -661,6 +668,9 @@ const GROUPS = {
       await p.keyboard.press('Escape');
       assert.equal(await course(), false, 'menu');
       assert.equal(await app(p, a => { a.openExam(); return !!a.exam; }), false);
+      await app(p, a => { document.querySelectorAll('.overlay').forEach(o => o.remove()); a.campaign.st.index = 11; a.advanceCampaign(); });
+      await p.waitForSelector('text=SHIFT END');
+      assert.equal(await course(), false, 'end of the shift');
       assert.equal(await app(p, a => a.telemetry.session.playtest), true);
     });
     return u.errors;
