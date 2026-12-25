@@ -1,16 +1,18 @@
 // Figures for objective 1.8: who decides in a network, what is packed into what, and how a change gets into a device.
 import { svg, text, rect, box, line, path, circle, arrow, zone, dev, brace } from './kit.js';
 
-/** The two jobs of every switch, and what a controller takes over. */
+/** The two jobs of every switch, what a controller takes over, and who tells the controller what is wanted. */
 function planes() {
-  const L = i => 10 + i * 100, R = i => 338 + i * 100;
+  const L = i => 10 + i * 100, R = i => 338 + i * 100, D = 70; // D: the room for the programs above the controller
   const job = (x, y, a, b, cls, w = 80) => box(x, y, w, 44, [[a, { b: true }], [b, { size: 12 }]], { cls: `${cls} k` });
-  const unit = (x, y, h, name) => [rect(x, y, 92, h, 'n l'), text(x + 46, 222, name, { size: 12.5, cls: 'q' })];
-  return svg(640, 232, 'On the left three switches: each one decides for itself, which is the control plane, and forwards, which is the data plane. On the right a controller decides for all three and sends them rules. The switches only forward.',
-    text(10, 20, 'Every switch decides for itself', { anchor: 'start', b: true, size: 14 }), text(338, 20, 'The controller decides for all', { anchor: 'start', b: true, size: 14 }),
-    [0, 1, 2].map(i => [unit(L(i), 36, 170, `switch ${i + 1}`), job(L(i) + 6, 44, 'decides', 'control plane', 'fa'), job(L(i) + 6, 154, 'forwards', 'data plane', 's')]),
-    job(338, 44, 'controller: decides', 'control plane', 'fa', 292),
-    [0, 1, 2].map(i => [unit(R(i), 146, 60, `switch ${i + 1}`), job(R(i) + 6, 154, 'forwards', 'data plane', 's'), arrow(R(i) + 46, 89, R(i) + 46, 145, { cls: 'a' })]), text(R(1) + 54, 121, 'rules', { anchor: 'start', size: 12.5 }));
+  const unit = (x, y, h, name) => [rect(x, y, 92, h, 'n l'), text(x + 46, D + 222, name, { size: 12.5, cls: 'q' })];
+  const by = (y, a, b) => [text(R(1) + 54, y, a, { anchor: 'start', size: 12.5, b: true }), text(R(1) + 54, y + 15, b, { anchor: 'start', size: 12.5 })];
+  return svg(640, D + 232, 'On the left three switches: each one decides for itself, which is the control plane, and forwards, which is the data plane. On the right a controller decides for all three. Programs above it tell it through the northbound interface what is wanted. Through the southbound interface it sends rules to the switches below, and they only forward.',
+    text(10, D + 20, 'Every switch decides for itself', { anchor: 'start', b: true, size: 14 }), text(338, 20, 'The controller decides for all', { anchor: 'start', b: true, size: 14 }),
+    [0, 1, 2].map(i => [unit(L(i), D + 36, 170, `switch ${i + 1}`), job(L(i) + 6, D + 44, 'decides', 'control plane', 'fa'), job(L(i) + 6, D + 154, 'forwards', 'data plane', 's')]),
+    box(338, 32, 292, 30, 'programs: say what is wanted', { cls: 'n k' }), arrow(R(1) + 46, 62, R(1) + 46, D + 43, { cls: 'a' }), by(82, 'northbound', 'wishes'),
+    job(338, D + 44, 'controller: decides', 'control plane', 'fa', 292),
+    [0, 1, 2].map(i => [unit(R(i), D + 146, 60, `switch ${i + 1}`), job(R(i) + 6, D + 154, 'forwards', 'data plane', 's'), arrow(R(i) + 46, D + 89, R(i) + 46, D + 145, { cls: 'a' })]), by(D + 114, 'southbound', 'rules'));
 }
 
 /** One branch, three lines, one policy. */
@@ -27,12 +29,12 @@ function sdwan() {
 /** A frame travels inside a packet from one data center to the other. */
 function vxlan() {
   const Y = 206;
-  return svg(640, 308, 'Two servers in the network 10.50.1.0/24 stand in two data centers with routers between them. The end point in data center 1, called VTEP, packs the frame of the first server into a UDP packet to port 4789 with the VNI 5001. The routers see only the outer addresses. The end point in data center 2 unpacks the frame.',
+  return svg(640, 308, 'Two servers in the network 10.50.1.0/24 stand in two data centers with routers between them. The end point in data center 1, called VTEP, packs the frame of the first server into a UDP packet to port 4789 with the VNI 5001. The routers see only the outer addresses. The end point in data center 2 unpacks the frame. The tunnel between the end points is the overlay, the network of the routers below it the underlay.',
     zone(10, 10, 196, 132, 'data center 1'), zone(434, 10, 196, 132, 'data center 2'),
     dev('server', 62, 78, ['server A', '10.50.1.20'], { size: 12 }), dev('server', 578, 78, ['server B', '10.50.1.21'], { size: 12 }),
     dev('switch', 156, 78, 'VTEP 1'), dev('switch', 484, 78, 'VTEP 2'), dev('router', 270, 78, 'router'), dev('router', 370, 78, 'router'),
     line(80, 78, 134, 78), line(506, 78, 560, 78), line(178, 78, 250, 78), line(290, 78, 350, 78), line(390, 78, 462, 78),
-    arrow(178, 40, 462, 40, { cls: 'a' }), text(320, 30, 'packed', { size: 12.5, b: true }),
+    arrow(178, 40, 462, 40, { cls: 'a' }), text(320, 30, 'overlay: the tunnel', { size: 12.5, b: true }), text(320, 132, 'underlay: the routers', { size: 12.5, b: true }),
     box(10, Y, 176, 46, [['outer addresses', { b: true }], ['VTEP 1 to VTEP 2', { size: 12 }]], { cls: 'fd k' }), box(186, Y, 92, 46, [['UDP', { b: true }], ['port 4789', { size: 12 }]], { cls: 'fd k' }), box(278, Y, 92, 46, [['VNI 5001', { b: true }], ['24 bits', { size: 12 }]], { cls: 'fd k' }),
     box(370, Y, 260, 46, [['the whole frame', { b: true }], ['server A to server B, with all its data', { size: 12 }]], { cls: 'fa k' }),
     text(10, Y - 12, 'What crosses the routers', { anchor: 'start', b: true, size: 14 }),

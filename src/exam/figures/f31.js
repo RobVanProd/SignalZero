@@ -79,12 +79,12 @@ const heatmap = () => {
 const lifecycle = () => {
   const X = yr => 128 + (yr - 2020) * 42;
   const bar = (y, a, b, name, s, cls) => [text(118, y + 15, name, { anchor: 'end', size: 12.5, b: true }), rect(X(a), y, X(b) - X(a), 22, `${cls} k`), text(X(a) + 9, y + 15, s, { anchor: 'start', size: 12 })];
-  return svg(620, 184, 'Three bars on a time line from 2020 to 2031. The model is sold until the middle of 2025: end of life. The maker publishes fixes until the middle of 2030: end of support. Our support contract runs until the end of 2027. Today is late in 2026, between the first two dates.',
-    bar(34, 2020, 2025.5, 'on sale', 'the maker sells the model', 'fd'), bar(66, 2020, 2030.5, 'fixes', 'the maker closes bugs and security holes', 'fg'), bar(98, 2021.5, 2028, 'our contract', 'broken units are replaced', 's'),
+  return svg(620, 184, 'Three bars on a time line from 2020 to 2031. The model is sold until the middle of 2025: end of life. The maker closes security holes until the middle of 2030: end of support. Our support contract runs until the end of 2027. Today is late in 2026, between the first two dates.',
+    bar(34, 2020, 2025.5, 'on sale', 'the maker sells the model', 'fd'), bar(66, 2020, 2030.5, 'patches', 'the maker closes security holes', 'fg'), bar(98, 2021.5, 2028, 'our contract', 'broken units are replaced', 's'),
     line(X(2020), 134, X(2031), 134, 'l'), [2020, 2022, 2024, 2026, 2028, 2030].map(yr => [line(X(yr), 130, X(yr), 138, 'k'), q(X(yr), 153, String(yr))]),
     line(X(2026.8), 24, X(2026.8), 134, 'a'), text(X(2026.8), 17, 'today', { size: 12.5, b: true }),
     text(X(2025.5) + 7, 49, 'EOL', { anchor: 'start', b: true, size: 13 }), text(X(2030.5) + 7, 81, 'EOS', { anchor: 'start', b: true, size: 13 }),
-    q(128, 177, 'From EOL to EOS there is time to plan. After EOS every new hole stays open.', { anchor: 'start' }));
+    q(128, 177, 'After EOL new functions soon stop. After EOS no patches come either.', { anchor: 'start' }));
 };
 
 /** Where the three configurations live and what goes from one to the other. */

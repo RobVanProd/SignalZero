@@ -3,7 +3,7 @@ const NEEDS = {
   RADIUS: [
     ['Everyone joins the Wi-Fi with a personal account. The access points let a central server decide and get back the right VLAN in the same answer.', 'Wi-Fi with personal accounts', 'People get onto the network, and one answer brings the yes and the VLAN. That is RADIUS.'],
     ['Whoever works from outside opens the VPN with a personal account. The gateway can send its questions only to UDP 1812.', 'Login to the VPN', 'UDP 1812 is the port of RADIUS, and a VPN is a way onto the network.'],
-    ['The wall sockets in the meeting rooms stay closed until a central server knows who has plugged in (802.1X).', 'Wall sockets that ask first', '802.1X switches ask a RADIUS server before they open a port.'],
+    ['The wall jacks in the meeting rooms stay closed until a central server knows who has plugged in (802.1X).', 'Wall jacks that ask first', '802.1X switches ask a RADIUS server before they open a port.'],
   ],
   'TACACS+': [
     ['Administrators log in to the switches. Every single command is checked against a central list before it runs.', 'Administrators on the switches', 'Rights down to single commands, on network devices: TACACS+.'],

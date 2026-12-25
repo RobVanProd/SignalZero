@@ -39,7 +39,7 @@ export const IP_PROTOCOLS = [
 /** 802.11 standards. rate = the highest theoretical rate, which nobody measures in a real building. */
 export const WIFI = [
   { std: '802.11b', wifi: '', year: 1999, bands: '2.4 GHz', rate: '11 Mbps', width: '22 MHz', news: 'the first one everybody had' },
-  { std: '802.11a', wifi: '', year: 1999, bands: '5 GHz', rate: '54 Mbps', width: '20 MHz', news: 'the 5 GHz band' },
+  { std: '802.11a', wifi: '', year: 1999, bands: '5 GHz', rate: '54 Mbps', width: '20 MHz', news: 'a second band, with more room' },
   { std: '802.11g', wifi: '', year: 2003, bands: '2.4 GHz', rate: '54 Mbps', width: '20 MHz', news: 'the speed of a in the band of b' },
   { std: '802.11n', wifi: 'Wi-Fi 4', year: 2009, bands: '2.4 and 5 GHz', rate: '600 Mbps', width: 'up to 40 MHz', news: 'MIMO: several antennas send several streams' },
   { std: '802.11ac', wifi: 'Wi-Fi 5', year: 2013, bands: '5 GHz', rate: '6.9 Gbps', width: 'up to 160 MHz', news: 'MU-MIMO: streams to several clients at once' },

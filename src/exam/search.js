@@ -6,7 +6,8 @@ import { texts, plain, unmarked } from './markup.js';
 function source(word, stem) {
   let w = word.replace(/^wifi$/, 'wi-fi').replace(/^e-?mail$/, 'mail');
   if (stem) w = w.replace(/^(.{4,})ing$/, '$1').replace(/([a-z])\1$/, '$1').replace(/^(.{3,}[a-z])s$/, '$1');
-  return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/-/g, '[- ]?').replace(/([a-z])(?=\d)|(\d)(?=[a-z])/g, '$&[- ]?');
+  w = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/-/g, '[- ]?').replace(/([a-z])(?=\d)|(\d)(?=[a-z])/g, '$&[- ]?');
+  return w.replace(/^mail/, '(?:e-?)?mail');
 }
 
 /** Sections whose text contains every word of the query, best first. */

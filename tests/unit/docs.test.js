@@ -44,7 +44,7 @@ test('the document about the course counts what there is and gives the bar as th
   row('Exam objectives', `${SYLLABUS.length}, `);
   row('Points', `${POINTS.size}, `);
   row('Manual', `${CONTENTS.length} pages in ${CONTENTS.reduce((n, c) => n + c.manual.length, 0)} sections, with ${figures} drawings `);
-  row('Questions for practice', `${items.length - spare} written ones, and ${bank.drills.size} drills `);
+  row('Questions for practice', `${(items.length - spare).toLocaleString('en-US')} written ones, and ${bank.drills.size} drills `);
   row('Questions kept for mock papers', `${spare}, `);
   row('Practicals', `${jobs.length}, with a new problem at every attempt, ${consoles} of them on the game's own consoles `);
   row('Abbreviations', `${bank.words.size ?? Object.keys(bank.words).length} `);
@@ -57,7 +57,7 @@ test('the document about the course counts what there is and gives the bar as th
   assert.equal(R.paper.inRow, 2);
   says(`| ${WORD[R.tickets][0].toUpperCase()}${WORD[R.tickets].slice(1)} Night Shift tickets closed without a hint |`);
   assert.equal(R.paper.again, 7 * DAY);
-  says(`papers come a week apart, the one after a good one after ${WORD[R.paper.confirm / DAY]} days`);
+  says(`Papers come a week apart, the one after a good one after ${WORD[R.paper.confirm / DAY]} days`);
   says(`${PAPERS.full.questions} questions in ${PAPERS.full.minutes} minutes`);
   // step 0: none of 270 answers defended still leaves room for this many wrong ones among all
   assert.equal(3 * PAPERS.full.questions, 270);

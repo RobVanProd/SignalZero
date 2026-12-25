@@ -78,8 +78,8 @@ function antennas() {
   return svg(640, 219, 'Four antennas seen from above. Omnidirectional: a circle around the antenna. Patch: a wide lobe to one side. Yagi: a narrower and longer lobe. Dish: a thin beam that reaches farthest.',
     cell(0, ['Omnidirectional', ['all around: the middle', 'of a room']], wash(disc(78, 98, 52), 'fa'), circle(78, 98, 52, 'a'), circle(78, 98, 4, 's k')),
     cell(1, ['Patch', ['one side: from a wall', 'into a hall']], wash(lobe(38, 98, 84, 65 * deg), 'fa'), path(lobe(38, 98, 84, 65 * deg), 'a'), rect(32, 82, 6, 32, 's k')),
-    cell(2, ['Yagi', ['a narrow lobe: along', 'a corridor or a track']], wash(lobe(30, 98, 108, 28 * deg), 'fa'), path(lobe(30, 98, 108, 28 * deg), 'a'), line(12, 98, 32, 98, 'k'), line(14, 88, 14, 108, 'k'), line(20, 90, 20, 106, 'k'), line(26, 92, 26, 104, 'k')),
-    cell(3, ['Dish', ['a thin beam: from', 'building to building']], wash(lobe(26, 98, 124, 9 * deg), 'fa'), path(lobe(26, 98, 124, 9 * deg), 'a'), path('M24 76q-14 22 0 44', 'k'), line(16, 98, 26, 98, 'k')));
+    cell(2, ['Yagi', ['a narrow lobe: along a', 'corridor or a track, or', 'to the next building']], wash(lobe(30, 98, 108, 28 * deg), 'fa'), path(lobe(30, 98, 108, 28 * deg), 'a'), line(12, 98, 32, 98, 'k'), line(14, 88, 14, 108, 'k'), line(20, 90, 20, 106, 'k'), line(26, 92, 26, 104, 'k')),
+    cell(3, ['Dish', ['a thin beam: from', 'building to building,', 'over long distances']], wash(lobe(26, 98, 124, 9 * deg), 'fa'), path(lobe(26, 98, 124, 9 * deg), 'a'), path('M24 76q-14 22 0 44', 'k'), line(16, 98, 26, 98, 'k')));
 }
 
 // ------------------------------------------------------------------ who checks the login

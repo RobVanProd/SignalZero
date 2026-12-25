@@ -29,6 +29,19 @@ function slaac() {
     text(310, 260, 'Then it asks once whether anybody uses this address already.', { size: 12.5, cls: 'q' }));
 }
 
+/** From a MAC address to the second half of an IPv6 address (RFC 4291, appendix A; the values were calculated by a script). */
+function eui64() {
+  const X = i => 150 + i * 57, H = 34, cell = (i, y, s, cls = 'n') => box(X(i), y, 57, H, s, { cls: `${cls} k`, mono: true, b: true, size: 15 });
+  const row = (y, b, mark = {}) => b.map((s, i) => (s ? cell(i, y, s, mark[i]) : ''));
+  const step = (y, a, b) => [text(4, y + (b ? 15 : 22), a, { anchor: 'start', b: true, size: 12.5 }), b ? text(4, y + 31, b, { anchor: 'start', b: true, size: 12.5 }) : ''];
+  return svg(620, 262, 'EUI-64. The MAC address 00:00:5e:00:53:01 is cut in the middle, and ff:fe is put in between. Then the seventh bit is turned, so that the first pair 00 becomes 02. The result is the second half of the IPv6 address: 0200:5eff:fe00:5301.',
+    step(8, 'The MAC address,', 'cut in the middle'), row(8, ['00', '00', '5e', '', '', '00', '53', '01']), line(X(4), 4, X(4), 46, 'a', true),
+    step(66, 'ff:fe goes', 'in between'), row(66, ['00', '00', '5e', 'ff', 'fe', '00', '53', '01'], { 3: 'fa', 4: 'fa' }),
+    step(124, 'The seventh bit', 'is turned'), row(124, ['02', '00', '5e', 'ff', 'fe', '00', '53', '01'], { 0: 'fg' }),
+    text(X(0), 176, 'In bits: 0000 0000 becomes 0000 0010.', { anchor: 'start', size: 12.5, cls: 'q' }), text(X(0), 193, 'With a MAC address from the factory it is 2 more. After 9 come a to f: 08 becomes 0a.', { anchor: 'start', size: 12.5, cls: 'q' }),
+    step(212, 'The second half', 'of the address'), box(X(0), 212, 8 * 57, 40, '0200:5eff:fe00:5301', { cls: 's k', mono: true, b: true, size: 17 }));
+}
+
 /** Which record points where: names on the left, addresses on the right. */
 function records() {
   const name = (y, s, sub) => box(2, y, 214, 44, sub ? [[s, { mono: true, b: true, size: 12.5 }], [sub, { size: 12, cls: 'q' }]] : [[s, { mono: true, b: true, size: 12.5 }]], { cls: 'n k' });
@@ -82,6 +95,7 @@ export default {
   }),
   'dhcp-relay': relay,
   'ipv6-slaac': slaac,
+  'ipv6-eui64': eui64,
   'dns-records': records,
   'dns-recursive': lookup,
   'time-strata': strata,

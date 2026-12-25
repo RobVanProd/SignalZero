@@ -73,11 +73,11 @@ function inside() {
   const wire = (x, y, r, core) => circle(x, y, r, 'n k') + circle(x, y, core, 'h a');
   const cells = [
     ['Twisted pair', ['four pairs, eight wires', 'each pair is twisted'], () => circle(0, 0, 52) + [[-19, -19, 0.8], [19, -19, -0.6], [-19, 19, -0.9], [19, 19, 0.5]].map(([x, y, a]) => circle(x, y, 18, 'l dash') + wire(x - 8.5 * Math.cos(a), y - 8.5 * Math.sin(a), 8, 3) + wire(x + 8.5 * Math.cos(a), y + 8.5 * Math.sin(a), 8, 3)).join('')],
-    ['Coax', ['one conductor', 'in one shield'], () => circle(0, 0, 52) + circle(0, 0, 42, 's d') + circle(0, 0, 37, 'n l') + circle(0, 0, 8, 'h a')],
-    ['Twinax', ['two conductors', 'in one shield'], () => rect(-56, -34, 112, 68, 'n k', 34) + rect(-48, -26, 96, 52, 's d', 26) + wire(-21, 0, 20, 6) + wire(21, 0, 20, 6)],
+    ['Coax', ['one wire', 'inside one shield'], () => circle(0, 0, 52) + circle(0, 0, 42, 's d') + circle(0, 0, 37, 'n l') + circle(0, 0, 8, 'h a')],
+    ['Twinax', ['two wires', 'inside one shield'], () => rect(-56, -34, 112, 68, 'n k', 34) + rect(-48, -26, 96, 52, 's d', 26) + wire(-21, 0, 20, 6) + wire(21, 0, 20, 6)],
     ['Fiber', ['one thread of glass', 'no metal, only light'], () => circle(0, 0, 52) + circle(0, 0, 40, 'l dash') + circle(0, 0, 25, 's k') + circle(0, 0, 13, 'n k') + circle(0, 0, 3.4, 'h a')],
   ];
-  return svg(640, 226, 'Four cables cut through. Twisted pair: eight wires in four twisted pairs. Coax: one conductor in the middle of one shield. Twinax: two conductors side by side in one shield. Fiber: a thread of glass with a thin core.',
+  return svg(640, 226, 'Four cables cut through. Twisted pair: eight wires in four twisted pairs. Coax: one wire in the middle, and one shield around it. Twinax: two wires side by side inside one shield. Fiber: a thread of glass with a thin core.',
     cells.map(([name, note, draw], i) => [text(80 + i * 160, 18, name, { b: true, size: 14.5 }), at(80 + i * 160, 86, draw()), note.map((t, k) => text(80 + i * 160, 164 + k * 16, t, { size: 12.5 }))]),
     line(150, 212, 176, 212, 'd'), text(184, 216, 'shield', { anchor: 'start', size: 12.5, cls: 'q' }), circle(300, 212, 5, 'h a'), text(312, 216, 'copper, or the core that carries the light', { anchor: 'start', size: 12.5, cls: 'q' }));
 }

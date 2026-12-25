@@ -62,7 +62,8 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
       const label = /aria-label="([^"]*)"/.exec(markup)?.[1] || '';
       if (label.length < 30) bad.push(`${at}: the label must say what the drawing shows`);
       const w = Number(/viewBox="0 0 ([\d.]+)/.exec(markup)?.[1] || 0);
-      if (w < 420 || w > 720) warn.push(`${at}: ${w} units wide; 480 to 660 is what fits the page`);
+      const narrow = /^<svg [^>]*min-width:0/.test(markup); // drawn to fit a phone as it is
+      if ((w < 420 && !narrow) || w > 720) warn.push(`${at}: ${w} units wide; 480 to 660 is what fits the page`);
       const small = [...markup.matchAll(/font-size="([\d.]+)"/g)].map(m => Number(m[1])).filter(n => n < 11.5);
       if (small.length) bad.push(`${at}: text of ${Math.min(...small)}, at least 11.5`);
       for (const m of markup.matchAll(/<text[^>]*>([^<]*)</g)) if (GLYPH.test(m[1])) bad.push(`${at}: character ${JSON.stringify(GLYPH.exec(m[1])[0])} is not in the game's fonts`);

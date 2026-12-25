@@ -73,10 +73,12 @@ Begin with something concrete: a situation, a question, a piece of evidence. Say
 { …, q: '… (Choose two.)', a: ['one', 'two'], x: [ three or more ] }
 { …, order: ['first', 'second', 'third'] }                      // 3 to 8 steps with exactly one sensible order
 { …, match: [['left', 'right'], …], extra: ['a right side nobody needs'] }
-{ …, type: ['show ip route', 'sh ip route'], hint: 'a command' }   // typed answer; list every form that is right
+{ …, type: ['show ip route', 'sh ip route'], hint: 'a command' }   // typed answer; list every form that is right, see below
 { …, show: block }                                              // evidence above the options: term, table, fig …
 { …, see: 'channels' }                                          // the section that explains it
 ```
+
+Typed answers are forgiving about form, not about content. Capitals, repeated spaces, a dot at the end and the space in `7 in` never decide, so do not list such variants. A number may be written `1,433`, `1 433` or `57,2`, and the unit named in `hint` (`watts`, `minutes`, `ms`, `percent`, `lines`) may stand behind it. Everything else that is right must be in the list. Fields of a practical follow the same rules; the forms of numbers count there with `type: 'number'`.
 
 After a wrong answer the course offers "Read it up". Without `see` it takes, among the sections that name one of the question's points, the one that shares most words with the question and its explanation. That is right about nine times in ten, so where several sections name the point, give `see`.
 
@@ -91,11 +93,14 @@ What makes a good question:
 - Wrong options are what someone with a real misunderstanding would choose: the neighboring term, the right device for another problem, the step that comes later. Never jokes, never invented words, never "all of the above".
 - The reason next to a wrong option says why it is wrong **here**, and if possible when it would be right. That is where most learning happens, so do not write "incorrect" or repeat the question.
 - `why` explains the right answer from its cause, in one or two sentences. It does not start with "Because" and does not repeat the option.
+- The right option does not echo the story. If only one option mentions the printer from the question, it gives itself away to someone who understands nothing.
 - The right option is not longer, more careful or more precise than the others. The lint counts this. Options have the same grammatical form and similar length.
 - Numbers as options: pick values that come from real mistakes.
 - Do not test spelling, standards dates or vendor trivia.
 
-Practice questions use plain words and Halden's machines. Questions kept for papers sound like an exam: a short case about a company, then "Which of the following is the MOST likely cause?", "What should the technician do FIRST?", "Which of the following would BEST meet the requirement?". Write a third to a half of them that way, and vary the companies.
+Practice questions use plain words and Halden's machines. Questions kept for papers sound like an exam: a short case about a company, then "Which of the following is the MOST likely cause?", "What should the technician do FIRST?", "Which of the following would BEST meet the requirement?". Write a third to a half of them that way, and vary the companies. The exam also asks short and direct questions. So keep three to five per objective for papers that have no story: fewer than 18 words, options of one to three words, all of the same kind.
+
+No question kept for papers is the twin of a practice question. The same idea in another case is what papers are for; the same case with other names measures memory.
 
 Never write down a question you remember from a real exam, a practice test or a book. Invent the case.
 
@@ -132,7 +137,7 @@ Practicals are the course's performance-based questions: evidence on one side, s
 }
 ```
 
-Fields: `{ key, label, pick: [choices] }`, `{ key, label, type: 'text' | 'number', hint }` (`wide: true` for a long line), `{ key, label, many: [choices] }` (tick all that apply), `{ key, label, order: [steps] }`, `{ grid: { cols, rows: [[text or field, …]] } }`, and fields placed on a drawing: `{ svg or fig, args, spots: [{ key, label, x, y, w, pick }] }` with positions in the drawing's units. Strings between fields are paragraphs. A key is a string, a list of accepted strings, or `{ test: s => …, show: 'what to print' }`; for `many` and `order` a list. `live(d, answers)` may return blocks that are drawn again after every change, for example a heat map that follows the access points the player places. It is drawn on mock papers too, so it shows what was chosen, never whether that is right.
+Fields: `{ key, label, pick: [choices] }`, `{ key, label, type: 'text' | 'number', hint }` (`wide: true` for a long line), `{ key, label, many: [choices] }` (tick all that apply), `{ key, label, order: [steps] }`, `{ grid: { cols, rows: [[text or field, …]] } }`, and fields placed on a drawing: `{ svg or fig, args, spots: [{ key, label, x, y, w, pick }] }` with positions in the drawing's units. Strings between fields are paragraphs. A key is a string, a list of accepted strings, or `{ test: (s, all, typed) => …, show: 'what to print' }`; for `many` and `order` a list. `s` is the answer in small letters and without superfluous spaces, `all` the answers of the whole form, for a field that depends on another one, and `typed` the text as it was entered, for the rare case where a dot at the end or capitals are the point. `live(d, answers)` may return blocks that are drawn again after every change, for example a heat map that follows the access points the player places. It is drawn on mock papers too, so it shows what was chosen, never whether that is right.
 
 On a phone everything stands in one column: the brief, the evidence, the form. So write "the survey" or "the list", not "on the right". Keep choices short enough for their column, about 25 characters in a table with two choice columns. A longer one is printed in full below its field once it is chosen.
 
@@ -147,7 +152,7 @@ A practical with consoles uses the game's own engine:
   solve: d => [['SW1', 'enable', 'configure terminal', …]],
 ```
 
-`src/exam/lab.js` explains `lab()` and `reach()`. Tasks check the state of the network, never what was typed. Mark tasks that are true from the start with `keep: true` ("the others still work"). The lint runs `solve` for 20 seeds and expects every task to be met, and nothing to be met before. If your problem has rare cases, try more seeds yourself.
+`src/exam/lab.js` explains `lab()` and `reach()`. Tasks check the state of the network, never what was typed. Mark tasks that are true from the start with `keep: true` ("the others still work"). The lint runs `solve` for 20 seeds and expects every task to be met, and nothing to be met before. After a mock paper the player sees the commands of `solve` as "one way that works", so write them as a good engineer would type them. If your problem has rare cases, try more seeds yourself.
 
 What the consoles can do. **Switch**: VLANs and their names, access and trunk ports, allowed VLANs, native VLAN, descriptions, shutdown, speed, duplex, spanning tree with priorities, portfast and BPDU guard, DHCP snooping, cable test (TDR), neighbors by CDP and LLDP (off until `lldp run`), MAC table, `show power inline`, `show interfaces …`. **Router**: addresses, subinterfaces, static routes, OSPF, standard and extended ACLs, NAT and PAT, DHCP relay (`ip helper-address`), IPv6 addresses and routes, ARP. **Windows PC**: `ipconfig`, `ping`, `tracert`, `pathping`, `nslookup`, `arp -a`, `route print`, `netstat -ano`, `curl`, `ssh`. **Linux**: `ip`, `ss`, `ping`, `traceroute`, `dig`, `nslookup`, `curl`, `systemctl`, `journalctl`, editing files. Not simulated: port security, voice VLAN, link aggregation, storm control, SVIs, HSRP, 802.1X, SNMP. Such skills need a form practical.
 

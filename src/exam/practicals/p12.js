@@ -26,7 +26,7 @@ const WISH = {
   l2: () => 'All machines inside are in one IP network, and that stays so. In the middle they only need enough ports.',
   nas: () => 'Everyone needs one shared folder and opens files in it by name, over the network that is there.',
   san: () => 'The two database servers need more disk. It should look like a disk that is built in.',
-  ap: () => 'Visitors in the meeting room bring laptops and phones. There is a wall socket, but no Wi-Fi yet.',
+  ap: () => 'Visitors in the meeting room bring laptops and phones. There is a wall jack, but no Wi-Fi yet.',
   wlc: () => 'Forty access points hang in the building. They should get their settings from one place.',
   fp: () => 'Web pages for the staff should be fetched by one machine. It refuses some kinds of websites and writes a log.',
 };

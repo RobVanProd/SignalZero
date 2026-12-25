@@ -30,8 +30,8 @@ function blocks({ ip = '10.42.40.150', len = 26 } = {}) {
   const X = more ? 34 : 10, W = 640 - 2 * X, w = W / shown, y = 62;
   const net = networkOf(a, len), bc = broadcastOf(a, len);
   const left = X + (b.start / b.size - from) * w, hit = left + ((b.v - b.start + 0.5) / b.size) * w;
-  return svg(640, 240, `${more ? `Eight of the ${n}` : `The ${n}`} blocks of ${b.size} in the ${PLACE[b.i]} number. ${b.v} lies in the block ${b.start} to ${b.end}. This block is the network ${fmtIp(net)}, its last address ${fmtIp(bc)} is the broadcast address, and the addresses between them are for devices.`,
-    text(X, 20, `The ${PLACE[b.i]} number, in blocks of ${b.size}`, { anchor: 'start', b: true, size: 14 }),
+  return svg(640, 240, `${more ? `Eight of the ${n}` : `The ${n}`} blocks of ${b.size} in the ${PLACE[b.i]} octet. ${b.v} lies in the block ${b.start} to ${b.end}. This block is the network ${fmtIp(net)}, its last address ${fmtIp(bc)} is the broadcast address, and the addresses between them are for devices.`,
+    text(X, 20, `The ${PLACE[b.i]} octet, in blocks of ${b.size}`, { anchor: 'start', b: true, size: 14 }),
     Array.from({ length: shown }, (_, k) => { const s = (from + k) * b.size, own = s === b.start; return box(X + k * w, y, w, 38, `${s} to ${s + b.size - 1}`, { cls: `${own ? 'fa' : 'n'} k`, b: own, size: shown > 6 ? 12.5 : 14 }); }),
     more && from > 0 ? text(18, y + 24, '…', { size: 18 }) : '', more && from + shown < n ? text(622, y + 24, '…', { size: 18 }) : '',
     arrow(hit, 40, hit, y - 1, { cls: 'a' }), text(Math.min(596, Math.max(44, hit)), 34, String(b.v), { mono: true, b: true, size: 15 }),

@@ -20,11 +20,11 @@ The goal the course was built for goes further: someone who has mastered it shou
 |---|---|
 | Exam objectives | 25, all of the published list (N10-009, document version 6.0) |
 | Points | 416, one for each thing the list names: the smallest unit that is taught, asked about and counted |
-| Manual | 25 pages in 165 sections, with 107 drawings |
-| Questions for practice | 978 written ones, and 306 drills that make a new question every time |
-| Questions kept for mock papers | 468, never shown in practice |
+| Manual | 25 pages in 165 sections, with 110 drawings |
+| Questions for practice | 1,096 written ones, and 309 drills that make a new question every time |
+| Questions kept for mock papers | 572, never shown in practice |
 | Practicals | 47, with a new problem at every attempt, 7 of them on the game's own consoles |
-| Abbreviations | 208 |
+| Abbreviations | 245 |
 
 The structure follows the published objectives. Every text, question and practical is our own. Questions from the real exam are not used, not wanted and not accepted: CompTIA withdraws the certificate of people who learn from them, and a course that contains them measures nothing.
 
@@ -60,15 +60,30 @@ Two scripts put made-up students through the course. They show whether the rules
 
 **Can one get there by guessing?** `node scripts/exam-odds.mjs`: students who truly know a share of the points and guess the rest sit our papers. "Informed" guessers can always rule out one wrong option first.
 
-<!-- odds -->
+| Truly knows | Average paper | Passes one | Two in a row within six |
+|---|---|---|---|
+| 70 % | 73 % | 0 % | 0 % |
+| 80 % | 80 % | 6 % | 2 % |
+| 85 % | 84 % | 28 % | 31 % |
+| 90 % | 88 % | 67 % | 87 % |
+| 95 % | 92 % | 94 % | 100 % |
+
+(Informed guessers, 200 papers with 1,000 students each. Blind ones do worse: two in a row at 85 % in 13 of 100 cases, at 90 % in 74.) So the papers stop whoever knows less than 80 %. They let through three in ten of those who know 85 %. The other conditions have to do the rest.
 
 **Does the plan lead anywhere, and how long does it take?** `node scripts/exam-learner.mjs`: a simulated student whose memory follows FSRS-5 with its published default parameters does each day what the course suggests. Reading speed, how much sticks from a page and how well knowledge carries over to a new question are our estimates.
 
-<!-- learner -->
+Eight students of each kind; all 32 got there.
+
+| Student | A day | At the bar after | Work | Answers | Full papers | Expected on unseen questions 1 / 14 / 30 days later, without any study |
+|---|---|---|---|---|---|---|
+| quick to learn | 60 min | 53 to 62 days | 58 to 65 h | 2,500 to 2,900 | 2 to 3 | 88 to 89 / 85 to 86 / 81 to 83 % |
+| quick to learn | 30 min | 105 to 112 days | 65 to 69 h | 3,000 to 3,300 | 2 | 88 to 89 / 86 / 83 to 84 % |
+| slow | 60 min | 89 to 155 days | 100 to 145 h | 3,800 to 6,000 | 2 to 12 | 81 to 82 / 75 to 78 / 71 to 75 % |
+| slow | 30 min | 211 to 261 days | 133 to 163 h | 5,700 to 7,300 | 2 to 10 | 81 to 82 / 77 to 79 / 73 to 76 % |
 
 Three things came out that are worth knowing before one trusts the bar.
 
-- **It lets people through who are not safe.** The slow student meets it with about 81 % expected on questions they have never seen. The two papers that let them through lie 4 to 10 points above that, 7 on average, because some of their questions have been seen, and because two good days in a row are partly luck.
+- **It lets people through who are not safe.** The slow student meets it with 81 to 82 % expected on questions they have never seen. The two papers that let them through lie 4 to 11 points above that, 7 on average, because some of their questions have been seen, and because two good days in a row are partly luck. How far 81 % is from passing nobody can say. The figure itself is mostly our assumption: we let this student carry only 85 of 100 known points over to a new question, so with a perfect memory it would still be 85 %. Whether people are like that is a question for step 1.
 - **It goes stale.** Without repetition the expected score falls by several points within two weeks. The record card therefore says: book the exam for one of the next days, and keep answering until then.
 - **The first version of the plan did not work.** It repeated every question until it sat, which took over 150 hours or ended with no unseen questions left. The second one had a dead end for slow learners, which only showed with the complete question bank. Both are tests now (`tests/unit/exam-plan.test.js`).
 
@@ -78,13 +93,39 @@ Pages, questions and practicals were written by AI agents and read a second time
 
 **The second reader answers first and looks at the key afterwards**, questions, drills and practicals alike, then settles every difference with a primary source: RFCs, IEEE summaries, vendor documents. Then they check the statements that would hurt most if they were wrong, whether the page teaches what the questions ask, and whether an answer gives itself away.
 
-<!-- readers -->
+| The second readers of the 25 chapters | |
+|---|---|
+| Answered before looking at the key | 4,496 answers. 4,491 were as in the key at the first try, the other five were slips of the reader |
+| Corrected afterwards | 543 places: 118 misleading, 86 asked about but not taught, 85 false, 80 unclear, 51 with a second option one could defend, 46 where the answer gave itself away, 19 taught but never asked about, 1 wrong key, 57 others |
+
+One more reader went through all 25 pages in the order in which they are learned. They still found 27 places, most of them words used before they were explained, some up to sixteen chapters early.
 
 **Agreement is not proof.** In chapter 1.7 the second reader agreed with the key in all 223 answers, and one key was still wrong: both had made the same mistake about a PC that calls a 169.254 address. A second key had been right once and is no longer true for today's browsers. Both were found by the reading afterwards, not by the comparison. Most of what was wrong stood in explanations, where no comparison looks.
 
 What a machine checks in every test run: that every point is taught, asked about in practice and kept for papers; that every one of 400 variants of each drill has one right answer and three different wrong ones; that every practical can be solved and is not solved from the start; that console practicals are solved by the commands we say solve them; that the right option is not the longest one, nor always in the same place; that no text is cut off, hidden or printed as "undefined". `python3 scripts/ipv4-check.py` works out all IPv4 questions a second time without the game's code; to show that it would notice, `--break` falsifies every key first, and it catches all of them.
 
 What no machine here can check is whether a sentence is true.
+
+## What questions by others found
+
+Pages and questions came from the same hands, so they cannot show what is missing. Four agents therefore collected 1,152 free practice questions for N10-009 from 17 other publishers, among them CompTIA itself, Professor Messer, Wiley (Sybex), Pearson, Crucial Exams, ITU Online and Proftia. For each one they asked: does our page give the answer? None of these questions is in this repository. 119 ask for something the published objectives do not name, 38 were faulty. That leaves 995.
+
+| Domain | Questions | The page answers it | The page, and one step of thinking | Together | Not on the page |
+|---|---|---|---|---|---|
+| 1 Concepts | 396 | 239 | 111 | 88 % | 46 |
+| 2 Implementation | 173 | 134 | 23 | 91 % | 16 |
+| 3 and 4 Operations, Security | 300 | 247 | 41 | 96 % | 12 |
+| 5 Troubleshooting | 126 | 88 | 30 | 94 % | 8 |
+| All | 995 | 708 (71 %) | 205 | 92 % | 82 |
+
+What was missing came down to 72 gaps, most of them terms that no page explained. They were closed afterwards, except for two terms that the objectives do not name (switch stacks, split horizon). That brought 222 new questions. Second readers answered all 309 new or changed ones before looking at the key, agreed with every key, and then still corrected 90 places. **So the table describes the course before the repair, and nothing measures it since:** whoever closes gaps with a set of questions can no longer test with it. That is what step 1 below is for, with a publisher nobody here has looked at.
+
+What the figures are worth: the judge was an agent of the same kind as the authors, and it knew the answers. The largest sets weigh most, and they differ: in the sense of "together", the pages carried 83 % of the questions in the two Wiley books, and 97 % of all others in domain 1. Proftia's set, a quarter of all questions, is the simplest one. One publisher calls its questions "real" on one page and "original" on another; its 55 questions are in the count.
+
+The same agents turned on our own questions.
+
+- **Answers without the question.** An agent that knows the subject saw only the options of 200 questions and picked the right one in 162. In 74 cases that was knowledge: the other three were false whatever was asked. In 93 it went by the look and was right in 73. A person without knowledge would do worse; how much worse nobody has measured. The questions that gave most away were rewritten.
+- **Twins.** In a quarter of all simulated first papers two questions asked the same thing, and a first paper held 12 on average that practice had already asked in other words. 51 questions were replaced, after which it was 7. In 63 pairs the same idea stands in another case, on purpose.
 
 ## The test
 
@@ -101,7 +142,7 @@ Proposed on 25 December 2026. Change the thresholds before the first person take
 
 The time is a guess so far. The questions of a paper have about 50 words each and its five practicals about 1,600 together. At reading speeds and pauses that we assumed, a paper takes a quick reader 40 minutes and a slow one 75 to 80. Nobody has been timed. The report of a paper says how long practicals and questions took.
 
-Even without a single defended answer, 270 questions only show that at most 1.1 % of all are wrong (95 % confidence): up to 19 of 1,752.
+Even without a single defended answer, 270 questions only show that at most 1.1 % of all are wrong (95 % confidence): up to 21 of 1,977.
 
 One engineer and 90 minutes are enough to fail the last three. **This is the smallest next step, and it needs no preparation.**
 

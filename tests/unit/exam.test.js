@@ -370,6 +370,8 @@ test('the manual is found by what people type, however they spell it', () => {
   const first = q => search(course, q)[0]?.obj, among = q => search(course, q).map(h => `${h.obj}#${h.id}`);
   for (const [q, obj] of [['nat', '2.1'], ['cat6', '1.5'], ['cat 6a', '1.5'], ['rj-45', '1.5'], ['5ghz', '2.3'], ['2.4 ghz', '2.3'], ['wifi', '5.4'], ['802.1x', '2.3'], ['syslog levels', '3.2'], ['spanning-tree', '2.2'], ['mttr', '3.3'], ['subnetting', '1.7'], ['apipa', '1.7'], ['osi', '1.1']]) assert.equal(first(q), obj, q);
   assert.deepEqual(among('e-mail'), among('email'));
+  assert.deepEqual(among('mail'), among('email'));
+  assert.ok(search(course, 'mail', 99).some(h => h.id === 'people'), 'what a text calls an email is found under "mail"');
   assert.deepEqual(among('rj45'), among('rj-45'));
   for (const q of ['', ' ', 'a', '(', '*', '[x', 'c++', 'xyzzy']) assert.deepEqual(search(course, q), [], JSON.stringify(q));
 });

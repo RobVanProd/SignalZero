@@ -4,6 +4,22 @@ import { svg, text, box, rect, line, path, circle, arrow, dev, zone } from './ki
 const LEFT = { anchor: 'start' };
 const Q = { size: 12.5, cls: 'q' };
 
+/** Where can two signals meet? Behind a hub everywhere, behind a switch only on one cable. */
+function domains() {
+  const half = (x0, title, name, own) => {
+    const X = [x0 + 52, x0 + 150, x0 + 248];
+    return [
+      text(x0 + 4, 18, title, { ...LEFT, b: true, size: 14 }),
+      own ? X.map(x => zone(x - 36, 78, 72, 122)) : zone(x0 + 4, 32, 292, 168),
+      rect(x0 + 16, 44, 268, 34, `${own ? 'fg' : 'fr'} k`), text(x0 + 150, 66, name, { b: true, size: 14 }),
+      X.map((x, i) => [own ? [arrow(x - 7, 148, x - 7, 80, { cls: 'd' }), arrow(x + 7, 80, x + 7, 148, { cls: 'd' })] : i === 1 ? line(x, 78, x, 150, 'k') : arrow(x, 148, x, 80, { cls: 'r' }), dev('pc', x, 172)]),
+    ];
+  };
+  return svg(660, 226, 'Left: three PCs at a hub, all inside one dashed area. Two of them send at the same moment, and their signals meet in the hub. Right: three PCs at a switch. Each port with its cable and its PC is a dashed area of its own, and each cable carries both directions at once.',
+    half(6, 'Hub: one collision domain', 'HUB', false), half(350, 'Switch: one for each port', 'SWITCH', true),
+    text(156, 218, 'two send at once: both signals are spoiled', Q), text(500, 218, 'both directions at once, and nothing collides', Q));
+}
+
 /** The same attack, once beside the line and once in the line. */
 function idsIps() {
   const half = (x0, title, inLine) => {
@@ -60,6 +76,17 @@ function qos() {
     text(4, 204, '46 is the mark for voice. Nothing gets faster, but the calls no longer wait.', { ...LEFT, ...Q }));
 }
 
+/** Two guests, the virtual switch between them, and the one real card that leads out. */
+function hostNet() {
+  const guest = (x, name, job) => [box(x, 36, 128, 52, [[name, { b: true }], [job, { size: 12, cls: 'q' }]], { cls: 'n k', size: 13.5 }), box(x + 38, 88, 52, 22, 'vNIC', { cls: 'fd k', size: 12 })];
+  return svg(660, 246, 'A server, the host. On it two guests, a web server and a database, each with a virtual network card. Both cards are plugged into a virtual switch, which is part of the hypervisor. A line shows that traffic from one guest to the other goes through the virtual switch and stays inside the host. A second line leads from the virtual switch to the real network card of the host and from there to a real switch outside.',
+    zone(6, 6, 440, 234, 'host, a real server'), guest(40, 'guest 1', 'web server'), guest(212, 'guest 2', 'database'),
+    rect(24, 138, 336, 88, 's l'), text(34, 218, 'hypervisor', { ...LEFT, size: 12.5, cls: 'q' }), rect(52, 150, 280, 48, 'fg k'), text(192, 190, 'virtual switch', { b: true, size: 13.5 }),
+    path('M104 118V166H276V122', 'd'), arrow(276, 130, 276, 111, { cls: 'd' }), arrow(104, 130, 104, 111, { cls: 'd' }),
+    line(332, 174, 376, 174, 'k'), box(376, 152, 60, 44, ['network', 'card'], { cls: 'fa k', size: 12, b: true }), line(436, 174, 528, 174, 'k'), dev('switch', 554, 174, 'real switch'),
+    line(572, 161, 616, 110, 'k'), dev('pc', 624, 94), text(500, 40, 'outside', { ...LEFT, b: true, size: 12.5, cls: 'q' }));
+}
+
 // ------------------------------------------------------------------ the company network of the practical "place-devices"
 /** Where the places are, in drawing units. The practical puts its lists there. */
 export const SPOT = { p1: [160, 58], p2: [336, 58], p3: [596, 58], web: [250, 168], core: [454, 168], nas: [118, 312], san: [118, 400], radio: [342, 312], staff: [570, 312] };
@@ -89,4 +116,4 @@ function company(o) {
     ['p1', 'p2', 'p3', web ? 'web' : '', core ? 'core' : '', store || '', radio ? 'radio' : '', staff ? 'staff' : ''].filter(Boolean).map(place));
 }
 
-export default { 'appliance-ids-ips': idsIps, 'appliance-proxy': proxy, 'appliance-storage': storage, 'appliance-qos': qos, 'appliance-place': company };
+export default { 'appliance-domains': domains, 'appliance-host': hostNet, 'appliance-ids-ips': idsIps, 'appliance-proxy': proxy, 'appliance-storage': storage, 'appliance-qos': qos, 'appliance-place': company };
