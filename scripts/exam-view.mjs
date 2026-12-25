@@ -1,7 +1,7 @@
 // Pictures of the exam course without starting the game: about two seconds for a page.
 //   node scripts/exam-view.mjs manual 1.4 [section]      the page (or one section of it)
 //   node scripts/exam-view.mjs figure tcp-handshake       one drawing, on paper and on glass
-//   node scripts/exam-view.mjs question 1.4/rst           the question before and after the answer
+//   node scripts/exam-view.mjs question 1.4/rst           the question before and after the answer; gen/port:ssh is a drill
 //   node scripts/exam-view.mjs practical subnet-plan      a practical, empty and after "Show me"
 //   node scripts/exam-view.mjs record | practice | paper | words
 // Options: --phone (390 x 844), --seed 7, --out <folder>. Prints the paths of the pictures.
@@ -12,7 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { pageStyles } from './build.mjs';
-import { FILE, whereIs } from './lib/exam-load.mjs';
+import { FILE, whereIs, drillIs } from './lib/exam-load.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -26,7 +26,7 @@ if (!what) { console.error('usage: node scripts/exam-view.mjs manual 1.4 | figur
 mkdirSync(out, { recursive: true });
 
 // Only the chapter that is asked for has to be in order; the others are left out unless the picture needs them all.
-const target = what === 'manual' ? name : what === 'question' ? name?.split('/')[0] : what === 'figure' || what === 'practical' ? whereIs(name) : null;
+const target = what === 'manual' ? name : what === 'question' ? (/^gen\//.test(name) ? await drillIs(name) : /^\d/.test(name || '') ? name.split('/')[0] : null) : what === 'figure' || what === 'practical' ? whereIs(name) : null;
 const others = { name: 'other-chapters', setup(b) {
   b.onLoad({ filter: FILE }, async a => {
     const [, folder, , d, n] = FILE.exec(a.path);
@@ -46,7 +46,7 @@ page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width"><style>${pageStyles()}</style><body><div id="ui"></div></body>`);
 await page.addScriptTag({ content: js });
-await page.evaluate(() => document.fonts.ready);
+await page.evaluate(() => Promise.all([...document.fonts].map(f => f.load()))); // a letter that is not there yet has another width
 const files = [];
 const shot = async (label, clip) => { const f = join(out, `${label.replace(/[^\w.-]+/g, '-')}${phone ? '-phone' : ''}.png`); await page.screenshot({ path: f, ...(clip ? { clip } : {}) }); files.push(f); };
 /** Everything a scrolling element holds, in pictures of at most 1500 lines each. */

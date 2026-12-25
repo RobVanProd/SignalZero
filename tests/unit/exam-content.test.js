@@ -1,5 +1,5 @@
-// The exam course's content, checked by the same rules its authors work with (scripts/exam-lint.mjs), and those rules
-// checked against a chapter with one mistake of every kind: a check nobody has seen fail proves nothing.
+// The rules the chapters of the exam course are checked by (scripts/exam-lint.mjs), tried on a chapter with one mistake
+// of every kind: a check nobody has seen fail proves nothing. The chapters themselves: exam-chapters-*.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bank, CONTENTS } from '../../src/exam/index.js';
@@ -7,14 +7,9 @@ import { Bank } from '../../src/exam/bank.js';
 import { lint } from '../../scripts/lib/exam-lint.mjs';
 import { layoutFaults } from '../../scripts/lib/labels.mjs';
 import { svg, text, box } from '../../src/exam/figures/kit.js';
-import { asked, read, keyOf } from '../../scripts/exam-blind.mjs';
+import { asked, read, keyOf, ticked } from '../../scripts/exam-blind.mjs';
+import { drillIs } from '../../scripts/lib/exam-load.mjs';
 import { mark } from '../../src/exam/items.js';
-
-const written = CONTENTS.filter(c => c.items.length).map(c => c.id);
-
-for (const report of lint(bank, { only: written })) {
-  test(`chapter ${report.obj} ${report.title} follows the rules`, () => assert.deepEqual(report.bad, []));
-}
 
 const good = (id, o = {}) => ({ id, on: ['tier3'], lv: 2, q: `Question ${id}?`, a: 'right one', x: [['wrong one', 'Because.'], ['wrong two', 'Because.'], ['wrong three', 'Because.']], why: 'So it is.', ...o });
 const faults = (items, extra = {}) => lint(new Bank({ contents: [{ id: '1.6', manual: [], items, drills: [], ...extra.content }], practicals: extra.practicals, figures: extra.figures }), { only: ['1.6'], seeds: 6 })[0].bad;
@@ -78,10 +73,19 @@ test('drawings: labels off the edge, on top of each other, or too wide for their
 
 test('the second reader\'s tool: whoever answers with the key is right, whoever answers something else is not', () => {
   let n = 0;
-  for (const obj of written) for (const q of asked(bank, [obj])) {
+  for (const { id } of CONTENTS) for (const q of asked(bank, [id])) {
     n++;
     assert.ok(mark(q.item, read(q, keyOf(q))).right, `${q.name}: ${keyOf(q)}`);
     if (q.item.kind === 'one') assert.ok(!mark(q.item, read(q, 'abcdef'.replace(keyOf(q), '')[0])).right, q.name);
   }
   assert.ok(n > 80, `${n} questions`);
+});
+
+test('a second reader may write several ticks as a line of text, and finds the drills by their name', async () => {
+  const all = ['Telnet (tcp 23)', 'FTP (tcp 21)', 'SSH (tcp 22)', 'FTP'];
+  assert.deepEqual(ticked(all, 'FTP (tcp 21), Telnet (tcp 23)').sort(), ['FTP (tcp 21)', 'Telnet (tcp 23)']);
+  assert.deepEqual(ticked(all, 'SSH (tcp 22) / FTP').sort(), ['FTP', 'SSH (tcp 22)']);
+  assert.equal(await drillIs('gen/port:ssh'), '1.4');
+  assert.equal(await drillIs('gen/limits'), '1.7');
+  assert.equal(await drillIs('gen/no-such-drill'), null);
 });

@@ -6,14 +6,15 @@
 //                                                                              practicals without consoles
 //                              ... --only questions | drills | jobs           with another seed, drills and practicals
 //                                                                              come with other numbers
-//   node scripts/exam-blind.mjs mark answers.json [--seed 1]                   what differs from the key, and the score
+//   node scripts/exam-blind.mjs mark answers.json [1.4 ...] [--seed 1]         what differs from the key, and the score;
+//                                                                              with --only as for `ask`
 //
 // answers.json: { "1.4/some-id": "b", "1.4/choose-two": "a,d", "1.4/put-in-order": "c,a,b,d", "1.4/match-pairs":
 // "1=c,2=a,3=b", "1.4/typed": "text", "job:subnet-plan": { "fieldKey": "one of its options, or text" } }. An answer
 // may also be { "a": "b", "note": "c is just as true, because ..." }. Use the same seed for both commands.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { loadBank, whereIs } from './lib/exam-load.mjs';
+import { loadBank, whereIs, drillIs } from './lib/exam-load.mjs';
 import { rngOf, seedOf } from '../src/exam/rng.js';
 import { present, mark, solution } from '../src/exam/items.js';
 import { Attempt } from '../src/exam/practical.js';
@@ -87,6 +88,11 @@ export function read({ item, view }, a) {
   if (item.kind === 'match') return Object.fromEntries(s.split(/[,\s]+/).filter(Boolean).map(p => { const [l, r] = p.split('='); return [view.left[Number(l) - 1], view.right[at(r || '?')]]; }));
   return s;
 }
+/** Which of these choices a line of text names, however they are separated. */
+export function ticked(choices, text) {
+  let rest = text;
+  return [...choices].sort((a, b) => b.length - a.length).filter(c => { const at = rest.indexOf(c); if (at < 0) return false; rest = rest.slice(0, at) + '\n' + rest.slice(at + c.length); return true; });
+}
 /** The key in the reader's notation. */
 export function keyOf({ item, view }) {
   const k = solution(item);
@@ -115,7 +121,7 @@ async function main(argv) {
     if (out) { writeFileSync(out, L.join('\n')); console.log(`${some(bank, rest).length} questions, ${work(bank, rest).length} practicals: ${out}`); } else console.log(L.join('\n'));
   } else if (what === 'mark' && rest.length) {
     const answers = JSON.parse(readFileSync(rest[0], 'utf8'));
-    const objs = [...new Set(await Promise.all(Object.keys(answers).map(async k => (k.startsWith('job:') ? whereIs(k.slice(4)) : /^\d\.\d/.test(k) ? k.slice(0, 3) : null))))].filter(Boolean);
+    const objs = [...new Set(await Promise.all(Object.keys(answers).map(async k => (k.startsWith('job:') ? whereIs(k.slice(4)) : k.startsWith('gen/') ? drillIs(k.split('#')[0]) : /^\d\.\d/.test(k) ? k.slice(0, 3) : null))))].filter(Boolean);
     const wantObjs = rest.slice(1).length ? rest.slice(1) : objs;
     const bank = await loadBank(wantObjs);
     let n = 0, right = 0;
@@ -132,7 +138,7 @@ async function main(argv) {
     for (const { name, at } of work(bank, wantObjs)) {
       const a = answers[name];
       if (!a) { missing.push(name); continue; }
-      for (const f of at.fields) if (f.kind !== 'order' || a[f.key]) at.answers[f.key] = f.kind === 'many' && typeof a[f.key] === 'string' ? a[f.key].split(' / ').filter(Boolean) : f.kind === 'order' && typeof a[f.key] === 'string' ? a[f.key].split(' / ') : a[f.key];
+      for (const f of at.fields) if (f.kind !== 'order' || a[f.key]) at.answers[f.key] = f.kind === 'many' && typeof a[f.key] === 'string' ? ticked(f.many, a[f.key]) : f.kind === 'order' && typeof a[f.key] === 'string' ? a[f.key].split(' / ') : a[f.key];
       const m = at.mark();
       n += m.total; right += m.right;
       for (const p of m.parts) if (!p.ok) console.log(`DIFFERS  ${name} {${p.key}}  reader: ${JSON.stringify(a[p.key])}   key: ${p.want}\n   why: ${plain(p.why || '')}`);

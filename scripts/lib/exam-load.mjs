@@ -25,6 +25,16 @@ export async function loadBank(only) {
   return new Bank({ contents, practicals, figures, words: WORDS });
 }
 
+/** The objective a drill belongs to; `gen/port:ssh` and `gen/port` are the drill `port`. */
+export async function drillIs(name) {
+  const id = name.replace(/^gen\//, '').split(':')[0];
+  for (const f of readdirSync(join(dir, 'content'))) {
+    const m = /^o(\d)(\d)\.js$/.exec(f);
+    try { if (m && (await get('content', f)).drills?.some(d => d.id === id)) return `${m[1]}.${m[2]}`; } catch { /* a chapter that does not load has no say */ }
+  }
+  return null;
+}
+
 /** The objective whose files define this practical (`id: 'name'`) or, failing that, mention this figure by name. */
 export function whereIs(name) {
   const own = new RegExp(`\\bid: *['"]${name}['"]`);

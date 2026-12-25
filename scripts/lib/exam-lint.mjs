@@ -26,7 +26,7 @@ const same = s => plain(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const alike = s => (/\d/.test(s) ? plain(s).toLowerCase().replace(/\s+/g, ' ').trim() : same(s) || s);
 
 /** @returns {{ obj:string, bad:string[], warn:string[], n:object }[]} one report per objective */
-export function lint(bank, { only = null, seeds = 40, whole = !only } = {}) {
+export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !only } = {}) {
   const out = [];
   const seenQ = new Map();
   for (const it of bank.items.values()) { const k = same(it.q) + (it.show ? JSON.stringify(it.show) : ''); if (!seenQ.has(k)) seenQ.set(k, []); seenQ.get(k).push(it.id); }
@@ -81,6 +81,7 @@ export function lint(bank, { only = null, seeds = 40, whole = !only } = {}) {
         if (marked(b.term).some(x => !x.hit && /\{\{|\}\}/.test(x.v))) bad.push(`${at}: {{ }} not closed`);
         if (/undefined|NaN/.test(b.term)) bad.push(`${at}: console text prints undefined`);
         for (const l of b.term.replace(/\{\{|\}\}/g, '').split('\n')) if (/^ {3}[A-Z][\w -]+?[. ]+\. ?: ?/.test(l) && l.indexOf(':') !== 37) bad.push(`${at}: ipconfig puts the colon 34 characters after the label begins, not ${l.indexOf(':') - 3}: "${l.trim().slice(0, 48)}". Copy the line from the simulator again (its layout was wrong until December 25)`);
+        for (const l of b.term.split('\n')) if (/^Port +Name +Status/.test(l) && l.trimEnd() !== 'Port      Name               Status       Vlan       Duplex  Speed Type') bad.push(`${at}: the heading of show interfaces status is "… Vlan       Duplex  Speed Type"`);
         if (Math.max(...b.term.replace(/\{\{|\}\}/g, '').split('\n').map(l => l.length)) > 96) warn.push(`${at}: console lines longer than 96 characters have to be scrolled`);
       }
       if (b.fig) figure(`${at} ${b.fig}`, bank.figure(b.fig, b.args));
@@ -147,8 +148,8 @@ export function lint(bank, { only = null, seeds = 40, whole = !only } = {}) {
     for (const d of [...bank.drills.values()].filter(x => x.obj === o.id)) {
       for (const p of d.points) if (!POINTS.has(p)) bad.push(`${d.id}: unknown point "${p}"`);
       const variants = new Set();
-      for (let s = 0; s < seeds; s++) { let it; try { it = bank.item(d.id, s); } catch (e) { bad.push(`${d.id} (seed ${s}): ${e.message}`); break; } variants.add(JSON.stringify([it.q, it.options?.map(x => x.t), it.show, it.accept, it.pairs])); const before = bad.length; check(it, `${d.id} (seed ${s})`); if (bad.length > before) break; }
-      if (variants.size < 4) warn.push(`${d.id}: only ${variants.size} different questions in ${seeds} seeds`);
+      for (let s = 0; s < drills; s++) { let it; try { it = bank.item(d.id, s); } catch (e) { bad.push(`${d.id} (seed ${s}): ${e.message}`); break; } variants.add(JSON.stringify([it.q, it.options?.map(x => x.t), it.show, it.accept, it.pairs])); const before = bad.length; check(it, `${d.id} (seed ${s})`); if (bad.length > before) break; }
+      if (variants.size < 4) warn.push(`${d.id}: only ${variants.size} different questions in ${drills} seeds`);
     }
 
     // ------------------------------------------------------------ coverage and balance

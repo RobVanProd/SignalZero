@@ -179,19 +179,19 @@ td.x-cov{padding:3px 8px 3px 0!important}
 .xf .v{stroke:var(--violet)}
 .xf .n{fill:var(--panel)}
 .xf .s{fill:var(--panel2)}
+.xf .z{stroke:var(--rule2);stroke-width:1.2;stroke-dasharray:5 4;fill:color-mix(in srgb,var(--data) 4%,transparent)}
 .xf .fa{fill:color-mix(in srgb,var(--sodium) 20%,var(--panel))}
 .xf .fd{fill:color-mix(in srgb,var(--data) 17%,var(--panel))}
 .xf .fg{fill:color-mix(in srgb,var(--phos) 17%,var(--panel))}
 .xf .fr{fill:color-mix(in srgb,var(--fault) 15%,var(--panel))}
 .xf .fv{fill:color-mix(in srgb,var(--violet) 15%,var(--panel))}
-.xf .z{stroke:var(--rule2);stroke-width:1.2;stroke-dasharray:5 4;fill:color-mix(in srgb,var(--data) 4%,transparent)}
 .xf .z.fa,.xf .z.fd,.xf .z.fg,.xf .z.fr,.xf .z.fv{fill-opacity:.55}
 .xf .dash{stroke-dasharray:5 4}
 .xf .h{stroke:none}
 .xf .h.k{fill:var(--paper)}.xf .h.l{fill:var(--rule2)}.xf .h.a{fill:var(--sodium)}.xf .h.d{fill:var(--data)}.xf .h.g{fill:var(--phos)}.xf .h.r{fill:var(--fault)}.xf .h.v{fill:var(--violet)}
 .xf text{fill:var(--paper);font-family:var(--sans)}
 .xf text.b{font-weight:600}
-.xf text.m{font-family:var(--mono);font-size:.94em}
+.xf text.m{font-family:var(--mono)}
 .xf text.q{fill:var(--muted)}
 .xf .dv>*{stroke:var(--paper)}
 .xf .dv>rect:first-child,.xf .dv>circle:first-child{fill:var(--panel)}

@@ -40,8 +40,19 @@ export function randomParams(rng) {
   return { site, vlans, octets: { clinic: oct(), staff: oct(), guest: oct(), cams: oct() }, wan: DEFAULT_PARAMS.wan };
 }
 
-/** A fully repaired district (all campaign missions solved) with every service flow enabled. */
+let kept = null;
+/**
+ * A fully repaired district (all campaign missions solved) with every service flow enabled. Playing through twelve
+ * repairs takes a quarter of a second, and the same district is often wanted again at once (another attempt, the
+ * solution), so the last one is kept as text and handed out as a copy.
+ */
 export function buildHealthy(params) {
+  const key = JSON.stringify(params);
+  if (kept?.key !== key) kept = { key, state: JSON.stringify(repaired(params).s) };
+  return new Engine(JSON.parse(kept.state));
+}
+
+function repaired(params) {
   const eng = new Engine(buildDistrict(params));
   eng.converge();
   eng.s.flows = [];

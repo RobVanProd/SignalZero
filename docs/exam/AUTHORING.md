@@ -120,7 +120,7 @@ Practicals are the course's performance-based questions: evidence on one side, s
 
 ```js
 {
-  id: 'wifi-survey', title: 'Coverage for two floors', on: ['overlap', 'cover'], minutes: 8, exam: true,
+  id: 'wifi-survey', title: 'Coverage for two floors', on: ['overlap'], minutes: 8, exam: true,
   make(rng) { return d; },          // plain data; everything random happens here
   brief: d => ['The situation and what to deliver.'],
   shows: d => ({ title: 'Survey, Tuesday', body: [blocks] }),   // the evidence: blocks, or { title, body }, or a list of these

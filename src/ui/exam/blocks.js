@@ -58,18 +58,18 @@ export function table(b, ctx) {
   let btn = null;
   if (t.cover !== undefined && !ctx.quiet) {
     let on = false;
-    const name = t.cols[t.cover] || 'column';
+    const name = t.cols[t.cover], label = name ? `Cover "${name}"` : t.cover ? 'Cover the answers' : 'Cover the first column';
     const show = c => { c.td.replaceChildren(...rich(c.v, ctx).map(n => (n instanceof Node ? n : document.createTextNode(n)))); c.td.classList.remove('x-cov'); };
     btn = h('button', { class: 'x-cover', type: 'button', 'aria-pressed': 'false', onclick: () => {
       on = !on;
       btn.setAttribute('aria-pressed', String(on));
-      btn.textContent = on ? 'Show all' : `Cover "${name}"`;
+      btn.textContent = on ? 'Show all' : label;
       for (const c of cells) {
         if (!on) { show(c); continue; }
         c.td.classList.add('x-cov');
-        c.td.replaceChildren(h('button', { type: 'button', 'aria-label': `Show ${name}`, onclick: e => { const next = cells[cells.indexOf(c) + 1]?.td.querySelector('button'); show(c); if (e.detail === 0) next?.focus(); } }));
+        c.td.replaceChildren(h('button', { type: 'button', 'aria-label': `Show ${name || 'the answer'}`, onclick: e => { const next = cells[cells.indexOf(c) + 1]?.td.querySelector('button'); show(c); if (e.detail === 0) next?.focus(); } }));
       }
-    } }, `Cover "${name}"`);
+    } }, label);
   }
   return h('div', { class: 'x-table' }, t.title || btn ? h('div', { class: 'x-th' }, h('b', {}, t.title || ''), btn) : null, sideways(h('div', { class: 'scroll' }, el)), t.note ? h('p', { class: 'x-note' }, rich(t.note, ctx)) : null);
 }

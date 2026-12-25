@@ -22,12 +22,15 @@ export function choice({ list, value, label, empty = 'choose', disabled = false,
   return [sel, full];
 }
 
+/** Roughly how wide a choice is drawn, in pixels: capitals and digits take more room than small letters. */
+const wide = s => [...String(s)].reduce((n, c) => n + (/[A-Z0-9%@]/.test(c) ? 8 : /[iljtfr.,:;()' ]/.test(c) ? 4.4 : 6.7), 0);
+
 /**
  * How wide the columns of a table with fields should be: enough for the longest choice, and if that is too much for
  * the page, each its share. `cols` is the number of columns, `rows` the rows with their fields. Per column a CSS width or null.
  */
 export function columnWidths(cols, rows) {
-  const need = cols.map((_, i) => Math.max(0, ...rows.map(r => (r[i]?.pick ? 40 + 6.4 * Math.max(...r[i].pick.map(o => String(o).length)) : r[i]?.key ? 112 : 0))));
+  const need = cols.map((_, i) => Math.max(0, ...rows.map(r => (r[i]?.pick ? 40 + Math.max(...r[i].pick.map(wide)) : r[i]?.key ? 112 : 0))));
   const sum = need.reduce((a, b) => a + b, 0);
   const words = need.filter(n => !n).length;
   const room = 100 - Math.min(52, 25 * words);
