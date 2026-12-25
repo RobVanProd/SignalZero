@@ -1,6 +1,6 @@
 // Browser test for Apprenticeship Lesson 1, driven through the real UI (clicks and typed commands), on a desktop
 // and a phone viewport. Usage: npm run build && npm run test:lesson. Screenshots go to tests/browser/out/lesson-*.png.
-import { chromium } from 'playwright';
+const { chromium } = await import(process.env.SZ_ENGINE ? './engines.mjs' : 'playwright'); // Firefox and WebKit: see engines.mjs
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';

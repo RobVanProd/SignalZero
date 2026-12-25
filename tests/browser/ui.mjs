@@ -1,7 +1,7 @@
 // Interface test: menus, cards, the pause, saving, the lesson's order of questions and the exam course, driven through
 // the real page. Nothing of the 3D picture is checked here (run.mjs does that), so it is not drawn, and the whole run
 // takes about three minutes. Usage: npm run build && npm run test:ui [group ...]
-import { chromium } from 'playwright';
+const { chromium } = await import(process.env.SZ_ENGINE ? './engines.mjs' : 'playwright'); // Firefox and WebKit: see engines.mjs
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -128,7 +128,7 @@ const GROUPS = {
     await check('nothing asks for sound before the first click, and the first click starts it', async () => {
       assert.deepEqual(u.refused, [], 'what is asked for earlier would all sound at once at the first click');
       await p.mouse.click(4, 4);
-      assert.equal(await p.evaluate(() => window.__SZ__.app.sound.ctx?.state), 'running');
+      await p.waitForFunction(() => window.__SZ__.app.sound.ctx?.state === 'running', null, { timeout: 5000 }); // Firefox needs half a second to open the sound device
     });
     for (const [name, open] of [['Incident replay', 'text=Incident replay'], ['Night Shift challenge', 'text=Night Shift challenge'], ['Skill evidence', 'text=Skill evidence'], ['Settings', '.tt-menu >> text=Settings'], ['About', '.title-foot button']]) {
       await check(`card "${name}": above the title, named, holds the focus, Escape brings the title back`, async () => {
@@ -257,6 +257,8 @@ const GROUPS = {
       assert.equal(new Set(ids).size, ids.length);
       assert.ok(ids.includes(await app(q, a => a.telemetry.session.id)), 'the log of the other tab is still there');
       await q.close();
+      await p.bringToFront(); // whoever returns to the old tab is asked what to do; Chromium does not report the return to a page under test
+      if (await p.locator('.ask-ov').count()) await p.click('.ask-ov >> text=Load the newer one');
     });
     await check('any key ends the restoration scene early, not the one that proved the fix; the report comes once', async () => {
       await app(p, a => a.startChallenge({ faults: 1, seed: 38 }));
@@ -564,8 +566,8 @@ const GROUPS = {
       await p.click('.overlay >> text=Back');
       await app(p, a => a.replayMission(4));
       await p.click('text=Start incident');
-      await app(p, () => window.__SZ__.open('EDGE-RTR'));
-      await p.focus('.wside .hintbtn');
+      // whoever is quicker than the prompt (it takes the keyboard 30 ms after the window opens) stays where they went
+      assert.equal(await app(p, async () => { window.__SZ__.open('EDGE-RTR'); document.querySelector('.wside .hintbtn').focus(); await new Promise(r => setTimeout(r, 90)); return document.activeElement.className; }), 'btn small hintbtn');
       await p.keyboard.press('Enter');
       const hint = await p.evaluate(() => { const e = document.activeElement; return [e.className, document.getElementById(e.getAttribute('aria-describedby'))?.textContent.slice(0, 3)]; });
       assert.deepEqual(hint, ['btn small hintbtn', '1. ']);
@@ -1390,17 +1392,22 @@ const GROUPS = {
       assert.deepEqual([await says(), await bars()], [[true, false], 0]);
     });
     await check('desk: turning a tablet moves the evidence between the task and the form, and back beside it', async () => {
-      const turn = async up => { await p.setViewportSize(up ? { width: 820, height: 1180 } : { width: 1180, height: 820 }); await p.waitForTimeout(40); };
+      const turn = up => p.setViewportSize(up ? { width: 820, height: 1180 } : { width: 1180, height: 820 });
       const order = () => p.evaluate(() => { const e = [...document.querySelectorAll('.ex .x-pane .x-exh')], b = document.querySelector('.ex .x-act'); return [e.length, e.filter(x => x.getBoundingClientRect().top > b.getBoundingClientRect().top).length, e.filter(x => x.closest('.x-ev')).length]; });
+      // The page follows as soon as it hears of the new size: within 30 ms on an idle machine, later on a busy one. Not
+      // when, but whether it follows is the question here: a page that has not after two seconds is reported as it stands.
+      const settled = async ok => { let o = await order(); for (let i = 0; i < 50 && !ok(o); i++) { await p.waitForTimeout(40); o = await order(); } return o; };
+      const upright = ([, below, side]) => !below && !side, flat = ([n, , side]) => side === n;
       const wrong = [];
       for (const d of course.practicals()) {
         await turn(false);
         await exam((e, id) => e.show('practical', { id, seed: 5 }), d.id);
-        const [n, , beside] = await order();
+        const [n, , beside] = await settled(flat);
         if (beside !== n) wrong.push(`${d.id}: ${beside} of ${n} beside the form at first`);
         await turn(true);
-        const [m, below, side] = await order();
+        const [m, below, side] = await settled(upright);
         if (m !== n || below || side) wrong.push(`${d.id}: ${below} of ${m} below the button`);
+        if (wrong.length > 2) break; // a page that never follows would keep each of the others waiting as well
       }
       assert.deepEqual(wrong, []);
       // turned while the manual is open, with a command half typed
@@ -1412,10 +1419,10 @@ const GROUPS = {
       await turn(true);
       await p.click('.ex-nav >> text=Practicals');
       await p.waitForSelector('.ex .cmdline input');
-      assert.deepEqual((await order()).slice(1), [0, 0]);
+      assert.deepEqual((await settled(upright)).slice(1), [0, 0]);
       assert.equal(await p.inputValue('.ex .cmdline input'), 'show ip int');
       await turn(false);
-      const [n, , beside] = await order();
+      const [n, , beside] = await settled(flat);
       assert.equal(beside, n);
       await exam(e => { e.view.lost = false; e.view.busy = () => false; });
     });

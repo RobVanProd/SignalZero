@@ -72,10 +72,12 @@ export function overlay(content, { onClose, dismissable = true, cls = '' } = {})
 
 /**
  * Put the cursor into a field of a window that has just been opened: a moment later, or the key that opened the window
- * would be typed into it. If a question has come up on top of it by then, the keyboard stays with the question.
+ * would be typed into it. If a question has come up on top of it by then, or whoever plays has already gone to another
+ * control of the window, the keyboard stays there.
  */
 export function focusSoon(ov, field, then) {
-  setTimeout(() => { if (ov.contains(document.activeElement)) { field.focus(); then?.(); } }, 30);
+  const win = document.activeElement; // the window itself: overlay() has just given it the keyboard
+  setTimeout(() => { if (ov.contains(win) && document.activeElement === win) { field.focus(); then?.(); } }, 30);
 }
 
 /**
