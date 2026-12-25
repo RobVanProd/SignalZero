@@ -10,7 +10,7 @@ import { objective } from '../../exam/syllabus.js';
 export function rich(text, ctx = {}) {
   return inline(text).map(x => {
     if (x.t === 'b') return h('b', {}, x.v);
-    if (x.t === 'code') return h('code', {}, x.v);
+    if (x.t === 'code') return h('code', {}, x.v.split(/((?<![^ ])-\S+)/).filter(Boolean).map(w => (/^-./.test(w) ? h('span', { class: 'nb' }, w) : w))); // "-ano" stays in one piece
     if (x.t !== 'ref') return x.v;
     const o = objective(x.to);
     const label = x.v !== x.to ? x.v : o ? `${o.id} ${o.title}` : ctx.incident?.(x.to)?.name || x.to;

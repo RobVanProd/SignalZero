@@ -65,8 +65,7 @@ function looks(bank, q) {
 }
 
 /**
- * A stored record as this version of the course can use it. Damaged parts are left out. Answers to questions that no
- * longer exist stay on record, they just count for nothing. A paper that was made with questions that have changed
+ * A stored record as this version of the course can use it. Damaged parts are left out. A paper that was made with questions that have changed
  * since can be neither continued nor shown: marking it against new answers would be wrong. `lost` tells the player.
  */
 export function openRecord(saved, bank, now = Date.now()) {
@@ -92,14 +91,19 @@ export const addMinutes = (st, now, min) => tally(st, now, 'min', min);
  * Record one answer. `first`: the first time it was asked in this session; only that counts as evidence, because a
  * second try minutes later shows what was just read. `sure: false` = right, but the player says it was a guess.
  * On record: `log`, the last answers that count, as times, a wrong one with a minus; `box` and `due`, the question's own
- * wait. The box only matters for questions that were missed (box 0) and for the abbreviations: see pointPlan.
+ * wait; `on`, the points it is about. The box only matters for questions that were missed (box 0) and for the
+ * abbreviations: see pointPlan.
  */
-export function record(st, id, { right, sure = true, first = true, now }) {
+export function record(st, id, answer) {
+  tally(st, answer.now, 'q');
+  if (answer.right) tally(st, answer.now, 'right');
+  return note(st, id, answer);
+}
+function note(st, id, { right, sure = true, first = true, now, on }) {
   const r = (st.items[id] ||= { n: 0, box: 0, due: 0, log: [] });
+  if (on?.length) r.on = on;
   r.n++;
   r.last = now;
-  tally(st, now, 'q');
-  if (right) tally(st, now, 'right');
   if (!right || !sure) {
     if (first) { r.box = 0; r.due = now; r.log = [...r.log, -now].slice(-8); }
     return r;
@@ -112,10 +116,13 @@ export function record(st, id, { right, sure = true, first = true, now }) {
   return r;
 }
 
-/** The answers that count to all questions about a point, put together in order of time; wrong ones with a minus. */
+/**
+ * The answers that count to all questions about a point, put together in order of time; wrong ones with a minus. A
+ * question that a later version of the course no longer has still counts for the points it was about when it was asked.
+ */
 function evidence(st, bank) {
   const out = new Map();
-  for (const [id, r] of Object.entries(st.items)) for (const p of bank.pointsOf(id)) out.set(p, [...(out.get(p) || []), ...r.log]);
+  for (const [id, r] of Object.entries(st.items)) for (const p of bank.has(id) ? bank.pointsOf(id) : r.on || []) out.set(p, [...(out.get(p) || []), ...r.log]);
   for (const log of out.values()) log.sort((a, b) => Math.abs(a) - Math.abs(b));
   return out;
 }
@@ -182,17 +189,12 @@ export function missedList(st, bank, now) {
 }
 
 /**
- * One question for every point whose day has come, the most overdue (in proportion to its wait) first. A question never
- * asked before is taken where there is one, simple ones first, then the one asked longest ago. Points that a missed
- * question asks about anyway are left to it.
+ * One question for each of these points, in their order, and only from pages that have been opened. A question never
+ * asked before is taken where there is one, simple ones first, then the one asked longest ago.
  */
-export function dueList(st, bank, now) {
-  const open = opened(st), plan = pointPlan(st, bank);
-  const late = p => { const e = plan.get(p); return (now - e.from) / (e.due - e.from || 1); };
-  const left = new Set([...plan.keys()].filter(p => POINTS.has(p) && plan.get(p).due <= now && open.has(objectiveOf(p))));
-  for (const id of missedList(st, bank, now)) for (const p of bank.pointsOf(id)) left.delete(p);
-  const out = [];
-  for (const p of [...left].sort((a, b) => late(b) - late(a))) {
+function oneEach(st, bank, points) {
+  const open = opened(st), left = new Set(points), out = [];
+  for (const p of points) {
     if (!left.has(p)) continue;
     let best = null, rank = null;
     for (const id of bank.about(p)) {
@@ -206,6 +208,29 @@ export function dueList(st, bank, now) {
     for (const q of bank.pointsOf(best)) left.delete(q);
   }
   return out;
+}
+
+/**
+ * One question for every point whose day has come, the most overdue (in proportion to its wait) first. Points that a
+ * missed question asks about anyway are left to it.
+ */
+export function dueList(st, bank, now) {
+  const open = opened(st), plan = pointPlan(st, bank);
+  const late = p => { const e = plan.get(p); return (now - e.from) / (e.due - e.from || 1); };
+  const due = new Set([...plan.keys()].filter(p => POINTS.has(p) && plan.get(p).due <= now && open.has(objectiveOf(p))));
+  for (const id of missedList(st, bank, now)) for (const p of bank.pointsOf(id)) due.delete(p);
+  return oneEach(st, bank, [...due].sort((a, b) => late(b) - late(a)));
+}
+
+/**
+ * Practice right after a paper: a question for every point that something went wrong with, first those of the questions,
+ * then those of the practicals. `unread`: how many of the wrong entries belong to pages nobody has opened, which come
+ * first and are left out here.
+ */
+export function afterPaper(st, bank, wrong, size = 20) {
+  const open = opened(st), known = wrong.filter(q => open.has(q.obj));
+  const points = [...known.filter(q => !q.job).flatMap(q => bank.pointsOf(q.id)), ...known.filter(q => q.job).flatMap(q => bank.practical(q.job).on)];
+  return { unread: wrong.length - known.length, ids: interleave(oneEach(st, bank, [...new Set(points)]).slice(0, size), bank) };
 }
 
 /** Neighbours in a session come from different objectives where that is possible: mixing is harder and lasts longer. */
@@ -280,12 +305,16 @@ export class Session {
   get done() { return !this.cur; }
   get left() { return this.queue.length - this.i; }
 
+  /** The answer is on record at once: whoever goes to the manual from here, or closes the page, has given it. */
   answer(value) {
     const c = this.cur;
     if (!c || c.result) return null;
-    const res = mark(c.item, value);
-    c.result = { ...res, value, first: !this.asked.has(c.id), secs: Math.round((this.clock() - c.t0) / 1000) };
+    const res = mark(c.item, value), now = this.clock(), first = !this.asked.has(c.id), obj = this.bank.objectiveOf(c.id);
+    c.result = { ...res, value, first, secs: Math.round((now - c.t0) / 1000) };
     this.asked.add(c.id);
+    if (obj) (this.st.tried ||= {})[obj] ||= now;
+    c.before = JSON.stringify(this.st.items[c.id] || null);
+    record(this.st, c.id, { right: res.right, first, now, on: this.bank.pointsOf(c.id) });
     return c.result;
   }
 
@@ -295,9 +324,10 @@ export class Session {
     if (!c?.result) return;
     const { right, first, secs } = c.result;
     const known = right && sure;
-    const obj = this.bank.objectiveOf(c.id);
-    if (obj) (this.st.tried ||= {})[obj] ||= this.clock();
-    record(this.st, c.id, { right, sure, first, now: this.clock() });
+    if (right && !sure) { // take back what was noted, and note the guess
+      this.st.items[c.id] = JSON.parse(c.before) || undefined;
+      note(this.st, c.id, { right, sure, first, now: this.clock(), on: this.bank.pointsOf(c.id) });
+    }
     this.log.push({ id: c.id, item: c.item, right, sure, first, secs });
     if (!known && c.turn < 3) {
       const at = Math.min(this.queue.length, this.i + 4);
@@ -398,15 +428,26 @@ export function markPaper(paper, results) {
 }
 
 /** Puts a marked paper on record. Its questions count as shown, right ones as evidence, wrong ones come back. */
+/** @returns {boolean} false if this very paper is on record already: it was open in two tabs. */
 export function recordPaper(st, bank, paper, results, res, { now, secs, finished }) {
+  if (st.papers.some(p => p.kind === paper.kind && p.seed === paper.seed)) return false;
   st.seen ||= {};
   paper.list.forEach((x, i) => {
     if (x.job) return;
     st.seen[x.id] = now;
-    record(st, x.id, { right: results[i] === 1, now });
+    record(st, x.id, { right: results[i] === 1, now, on: bank.pointsOf(x.id) });
   });
   st.papers.push({ t: now, kind: paper.kind, seed: paper.seed, secs, finished, score: res.score, unseen: res.unseen, unseenScore: res.unseenScore, domains: res.domains.map(d => d.score), objectives: Object.fromEntries(res.objectives.map(o => [o.id, [o.n, Math.round(o.score * o.n * 100) / 100]])), jobs: paper.list.filter(x => x.job).map(x => x.job) });
   if (st.papers.length > 40) st.papers.splice(0, st.papers.length - 40);
+  return true;
+}
+
+/** The running paper is thrown away. What was looked at has been seen, or a paper could be read in advance. */
+export function dropPaper(st, now) {
+  const { paper, times } = st.running;
+  st.seen ||= {};
+  paper.list.forEach((q, i) => { if (!q.job && times?.[i]) st.seen[q.id] = now; });
+  st.running = null;
 }
 
 export const paperPasses = p => p.kind === 'full' && p.finished && p.score >= RULES.paper.overall && p.domains.every(d => d === null || d >= RULES.paper.domain) && p.unseen >= RULES.paper.unseen;

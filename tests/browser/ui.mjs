@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { bank as course } from '../../src/exam/index.js';
+import { buildPaper, emptyExam } from '../../src/game/exam.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const html = fs.readFileSync(process.env.SZ_HTML || path.join(root, 'dist/signal-zero.html'));
@@ -571,6 +573,24 @@ const GROUPS = {
       assert.match(await p.textContent('#title .stub.course'), /0 of 416 points held/);
       assert.equal(Object.keys((await st()).items).length, before);
     });
+    await check('course: the page keys move the manual; a jump to the last section is not reading, the whole page is', async () => {
+      await p.click('text=Go on with the course');
+      const read = () => p.evaluate(() => Object.keys(window.__SZ__.exam().st.read));
+      const top = () => p.evaluate(() => document.querySelector('.ex .x-mid').scrollTop);
+      await p.click('.ex-nav >> text=Manual');
+      await p.fill('.x-side input', 'humidity');
+      await p.click('.x-hit >> nth=0');
+      await p.waitForFunction(() => document.querySelector('.ex .x-mid').scrollTop > 500);
+      await p.waitForTimeout(250);
+      assert.deepEqual(await read(), [], 'found by a search and jumped to');
+      await p.evaluate(() => window.__SZ__.exam().show('manual', { objective: '2.4' }));
+      const max = await p.evaluate(() => { const m = document.querySelector('.ex .x-mid'); return m.scrollHeight - m.clientHeight; });
+      for (let last = -1; await top() < max - 1; ) { assert.ok(await top() > last, 'PageDown moves the page'); last = await top(); await p.keyboard.press('PageDown'); await p.waitForFunction(t => document.querySelector('.ex .x-mid').scrollTop > t, last); await p.waitForTimeout(120); }
+      await p.waitForFunction(() => window.__SZ__.exam().st.read['2.4']);
+      assert.deepEqual(await read(), ['2.4']);
+      await p.evaluate(() => { const e = window.__SZ__.exam(); e.st.read = {}; e.keep(); e.show('record'); });
+      await p.keyboard.press('Escape');
+    });
     await check('course: an incident opened from a page leads back to that page', async () => {
       await p.click('text=Go on with the course');
       await p.evaluate(() => window.__SZ__.exam().show('manual', { objective: '1.4' }));
@@ -604,6 +624,79 @@ const GROUPS = {
       await p.click('.ex button:has-text("Check")');
       await p.waitForFunction(() => Object.keys(window.__SZ__.exam().st.jobs).length === 1);
       assert.equal(await p.evaluate(() => window.__SZ__.exam().st.jobs['new-desk'][0].score), 1);
+    });
+    await check('course: whoever looks something up in the middle of a practical or of a session finds everything as it was', async () => {
+      const exam = (f, a) => p.evaluate(`(${f})(window.__SZ__.exam(), ${JSON.stringify(a ?? null)})`);
+      await exam(e => e.show('practical', { id: 'new-desk', seed: 8 }));
+      for (const c of ['enable', 'configure terminal', 'vlan 77']) await typed(p, '.ex .cmdline input', c);
+      const lines = await p.locator('.ex .x-con .log > *, .ex .x-con [role=log] > *').count();
+      await p.click('.ex-nav >> text=Manual');
+      await p.waitForSelector('.ex .x-page');
+      assert.equal(await p.locator('.ask-ov').count(), 0, 'nothing is lost, so nothing is asked');
+      await p.click('.ex-nav >> text=Practicals');
+      await p.waitForSelector('.ex .cmdline input');
+      assert.deepEqual(await exam(e => [e.view.attempt.seed, !!e.view.attempt.eng.s.devices.SW1.vlans[77]]), [8, true]);
+      assert.equal(await p.locator('.ex .x-con .log > *, .ex .x-con [role=log] > *').count(), lines);
+      assert.match(await p.textContent('.ex .cmdline .pr'), /config-vlan/);
+      await p.click('.ex-nav >> text=Practicals'); // pressed again: the list, with a way back
+      await p.waitForSelector('.ex .x-list');
+      await p.click('.ex .x-hero >> text=Go on: A network for the new office');
+      await p.waitForSelector('.ex .cmdline input');
+      // leaving the course does lose it, so that is asked, also from another page
+      await p.click('.ex-nav >> text=Record');
+      await p.click('.ex-top >> text=Exit');
+      await p.click('.ask-ov >> text=Stay');
+      assert.equal(await p.locator('.ex .x-record').count(), 1);
+
+      await p.click('.ex-nav >> text=Manual');
+      await p.waitForSelector('.ex .x-page');
+      const read = Object.keys((await st()).read);
+      const id = await exam(e => e.at.args.objective || e.x.lastPage);
+      await p.click('.ex .x-margin >> text=/^Practice/');
+      await p.waitForSelector('.ex .x-card');
+      assert.deepEqual(Object.keys((await st()).read), read, 'practicing from beside the page is not reading it');
+      const before = await exam(e => e.view.session.cur.id);
+      await exam(e => { const c = e.view.session.cur; e.view.session.answer(c.item.kind === 'one' ? c.item.options.findIndex(o => !o.ok) : null); e.view.shown(); });
+      assert.ok((await st()).items[before] || await exam((e, k) => !!e.st.items[k], before), 'the answer is on record before "Next"');
+      await p.click('.ex .x-card >> text=/^Read it up/');
+      await p.waitForSelector('.ex .x-page');
+      await p.click('.ex .x-margin >> text=/^Back to/');
+      await p.waitForSelector('.ex .x-res');
+      assert.equal(await exam(e => e.view.session.cur.id), before, `the same question of ${id}`);
+      await exam(e => { e.desk.clear(); e.view.session.cur = null; });
+    });
+    await check('course: work on the consoles of a mock paper survives other questions, a break and a reload, and is marked', async () => {
+      let seed = 1, paper;
+      do paper = buildPaper(emptyExam(), course, { kind: 'short', seed: seed++, now: Date.now() }); while (!paper.list.some(q => q.job === 'new-desk'));
+      const at = paper.list.findIndex(q => q.job === 'new-desk');
+      await p.evaluate(([paper, i]) => { const e = window.__SZ__.exam(); e.st.running = { paper, answers: {}, flags: [], times: {}, used: 0, breaks: 0, i }; e.show('paper', { run: true }); }, [paper, at]);
+      await p.waitForSelector('.ex .cmdline input');
+      const open = () => p.evaluate(i => document.querySelectorAll('.x-grid90 button')[i].getAttribute('aria-label'), at);
+      assert.match(await open(), /open/);
+      const steps = course.practical('new-desk').solve(await p.evaluate(() => window.__SZ__.exam().view.job().d));
+      const lines = steps.flatMap(([dev, ...cmds]) => cmds.map(c => [dev, c])), half = Math.ceil(lines.length / 2);
+      const type = async list => { for (const [dev, c] of list) { await p.click(`.ex .bn-devtab:has-text("${dev}")`); await typed(p, '.ex .cmdline input', c); } };
+      await type(lines.slice(0, half));
+      const prompt = await p.textContent('.ex .cmdline .pr');
+      await p.click('.x-pfoot .btn.primary');
+      await p.click('.x-pfoot .btn:not(.primary)');
+      await p.waitForSelector('.ex .cmdline input');
+      assert.equal(await p.textContent('.ex .cmdline .pr'), prompt, 'the console is where it was left');
+      await type(lines.slice(half));
+      assert.match(await open(), /answered/);
+      await p.evaluate(() => { const e = window.__SZ__.exam(); e.drop(); e.keep(); });
+      await p.reload();
+      await u.ready(p);
+      await app(p, a => a.openExam('paper'));
+      await p.click('.ex >> text=Go on');
+      await p.waitForSelector('.ex .cmdline input');
+      await p.click('.x-ptop >> text=Hand in');
+      await p.click('.overlay.ask-ov button:has-text("Hand in")');
+      await p.waitForSelector('text=/Not there yet|A strong paper|At the bar/');
+      const s = await st();
+      assert.equal(s.last.results[at], 1);
+      assert.equal(s.papers.pop().score, 1 / paper.list.length);
+      await p.evaluate(() => { const e = window.__SZ__.exam(); e.st.papers.length = 0; e.st.last = null; e.keep(); });
     });
     await check('course: a short paper, handed in complete and right, is reported as such; the clock runs by itself', async () => {
       await p.evaluate(() => { const e = window.__SZ__.exam(); e.drop(); e.open('paper'); });
@@ -704,6 +797,20 @@ const GROUPS = {
       await p.waitForSelector('.ex .x-record');
       await p.close();
     });
+    await check('without WebGL 2 two tabs keep one record between them', async () => {
+      const tabs = [await open(''), await open('')];
+      for (const p of tabs) { await p.click('text=Open the exam course'); await p.waitForSelector('.ex .x-record'); }
+      const [a, b] = tabs, n = p => p.evaluate(() => Object.keys(window.__SZ__.exam().st.items).length);
+      await b.evaluate(() => { const e = window.__SZ__.exam(); e.show('practice', { ids: e.bank.practice().filter(id => e.bank.item(id, 1).kind === 'one').slice(0, 2) }); });
+      await b.keyboard.press('b');
+      await a.waitForFunction(() => Object.keys(window.__SZ__.exam().st.items).length === 1);
+      await a.click('.ex-nav >> text=Practice');
+      await a.close({ runBeforeUnload: true });
+      await b.waitForTimeout(200);
+      assert.equal(await b.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('signalzero.exam.v1')).items).length), 1, 'the older tab does not write over it when it closes');
+      assert.equal(await n(b), 1);
+      await b.close();
+    });
     await check('without WebGL 2 a playtest offers no course', async () => {
       for (const q of ['?playtest', '?lesson=1']) { const p = await open(q); assert.equal(await p.locator('text=Open the exam course').count(), 0, q); await p.close(); }
     });
@@ -724,6 +831,41 @@ const GROUPS = {
         assert.ok(await p.evaluate(() => { const v = document.querySelector('.ex .x-view'); return v.scrollWidth <= v.clientWidth + 1; }), `${v} scrolls sideways`);
       }
       assert.deepEqual(await covered(p, '.ex-top button'), []);
+    });
+    const top = sel => p.evaluate(s => Math.round(document.querySelector(s).getBoundingClientRect().top), sel);
+    const bar = () => p.evaluate(() => Math.round(document.querySelector('.ex .x-view').getBoundingClientRect().top));
+    const show = (view, args) => p.evaluate(([v, a]) => { const e = window.__SZ__.exam(); e.drop(); e.open(v, a); }, [view, args || {}]);
+    await check('phone: the next step stands on the first screen, a jump lands on its section, a new question begins at its top', async () => {
+      await show('record');
+      const next = await p.evaluate(() => { const r = document.querySelector('.x-next .btn').getBoundingClientRect(); return r.bottom; });
+      assert.ok(next < 844, `the button of the next step ends at ${next} of 844`);
+      for (const [obj, sec] of [['1.4', 'l4'], ['5.5', 'wire']]) {
+        await show('manual', { objective: obj, section: sec });
+        const at = await top(`#s-${sec}`) - await bar();
+        assert.ok(at >= 0 && at < 250, `${obj} ${sec} stands ${at} px below the bar`);
+      }
+      await p.evaluate(paper => { const e = window.__SZ__.exam(); e.st.running = { paper, answers: {}, flags: [], times: {}, used: 0, breaks: 0, i: paper.list.length - 4 }; e.show('paper', { run: true }); }, buildPaper(emptyExam(), course, { kind: 'short', seed: 3, now: Date.now() }));
+      for (let i = 0; i < 3; i++) {
+        await p.waitForSelector('.x-pfoot .btn.primary');
+        await p.locator('.x-pfoot .btn.primary').scrollIntoViewIfNeeded();
+        await p.tap('.x-pfoot .btn.primary');
+        await p.waitForTimeout(80);
+        const [q, under] = [await top('.x-main > *'), await p.evaluate(() => Math.round(document.querySelector('.x-ptop').getBoundingClientRect().bottom))];
+        assert.ok(q >= under - 1, `the question begins at ${q}, the bar ends at ${under}`);
+      }
+      await p.evaluate(() => { window.__SZ__.exam().st.running = null; });
+    });
+    await check('phone and tablet: what a practical shows stands above the button that checks the work', async () => {
+      for (const width of [390, 820]) {
+        await p.setViewportSize({ width, height: 1100 });
+        const wrong = [];
+        for (const d of course.practicals()) {
+          await show('practical', { id: d.id, seed: 5 });
+          const [last, button] = await p.evaluate(() => { const e = [...document.querySelectorAll('.ex .x-exh')], b = document.querySelector('.ex .x-act'); return [e.length ? Math.max(...e.map(x => x.getBoundingClientRect().top)) : -Infinity, b.getBoundingClientRect().top]; });
+          if (last > button) wrong.push(d.id);
+        }
+        assert.deepEqual(wrong, [], `${width} px`);
+      }
     });
     return u.errors;
   },

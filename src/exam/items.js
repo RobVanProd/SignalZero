@@ -60,6 +60,20 @@ export function present(item, rng) {
 /** Typed answers: case, repeated spaces and a trailing dot or semicolon never decide. */
 export const norm = s => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.;]$/, '');
 
+const UNITS = { watts: 'w|watts?', minutes: 'min|minutes?', ms: 'ms|milliseconds?', percent: '%|percent', lines: 'lines?' };
+/**
+ * Does a typed text mean this number? 1433 and 1,433 are the same, so are 57.2 and 57,2, and the unit that was asked for
+ * may stand behind it. What can be read in two ways counts if one of them is right.
+ */
+export function sameNumber(want, text, unit = '') {
+  if (!/^-?(0|[1-9]\d*)(\.\d+)?$/.test(want)) return false;
+  const s = norm(text).replace(/^\$ ?/, '').replace(new RegExp(` ?(${UNITS[unit] || '$^'})$`), '');
+  const as = [s];
+  if (/^-?\d{1,3}([, ]\d{3})+(\.\d+)?$/.test(s)) as.push(s.replace(/[, ]/g, ''));
+  if (/^-?\d+,\d+$/.test(s)) as.push(s.replace(',', '.'));
+  return as.some(x => /^-?\d+(\.\d+)?$/.test(x) && Number(x) === Number(want));
+}
+
 /** @returns {{ right:boolean, parts:boolean[] }} parts: per option chosen / step / pair, for the marking on screen */
 export function mark(item, answer) {
   if (answer === null || answer === undefined) return { right: false, parts: [] };
@@ -70,16 +84,17 @@ export function mark(item, answer) {
   }
   if (item.kind === 'order') { const parts = item.steps.map((s, i) => answer[i] === s); return { right: parts.every(Boolean), parts }; }
   if (item.kind === 'match') { const parts = item.pairs.map(([l, r]) => answer[l] === r); return { right: parts.every(Boolean), parts }; }
-  const right = item.accept.some(a => norm(a) === norm(answer));
+  const right = item.accept.some(a => norm(a) === norm(answer) || sameNumber(a, answer));
   return { right, parts: [right] };
 }
 
+/** Is there a whole answer: as many options as asked for, every step placed, every pair joined? */
 export function answered(item, answer) {
-  if (answer === null || answer === undefined) return false;
-  if (item.kind === 'many') return answer.length > 0;
-  if (item.kind === 'match') return Object.values(answer).some(Boolean);
-  if (item.kind === 'type') return norm(answer) !== '';
-  return true;
+  if (item.kind === 'one') return Number.isInteger(answer);
+  if (item.kind === 'many') return (answer || []).length === item.need;
+  if (item.kind === 'order') return (answer || []).length === item.steps.length;
+  if (item.kind === 'match') return item.pairs.every(([l]) => answer?.[l]);
+  return norm(answer) !== '';
 }
 
 /** The right answer in the form `mark` takes. */

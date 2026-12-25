@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import { SYLLABUS, DOMAINS, POINTS, EXAM } from '../../src/exam/syllabus.js';
 import { Bank } from '../../src/exam/bank.js';
 import { bank as course } from '../../src/exam/index.js';
-import { normalize, present, mark, solution, answered } from '../../src/exam/items.js';
+import { normalize, present, mark, solution, answered, sameNumber } from '../../src/exam/items.js';
 import { Attempt, fieldsOf, accepts } from '../../src/exam/practical.js';
 import { rngOf } from '../../src/exam/rng.js';
 import { inline, plain, marked, unmarked } from '../../src/exam/markup.js';
 import { WORDS } from '../../src/exam/words.js';
 import { IPV4_DRILLS } from '../../src/exam/ipv4-drills.js';
+import { search } from '../../src/exam/search.js';
 import { lab, reach } from '../../src/exam/lab.js';
 import { hostAddr } from '../../src/engine/routing.js';
 import { fmtIp } from '../../src/engine/ipv4.js';
@@ -190,6 +191,72 @@ test('what a paper asked about pages nobody has opened does not turn into review
   assert.deepEqual(X.dueList(st, bank, T0 + 2 * DAY).flatMap(id => bank.pointsOf(id)).sort(), [...new Set(missed)].sort(), 'once the page is open they do');
 });
 
+test('practice right after a paper goes for every point that was missed, not for the first pages of the course', () => {
+  const st = X.emptyExam(T0);
+  for (const o of SYLLABUS) st.read[o.id] = T0;
+  const paper = X.buildPaper(st, course, { kind: 'full', seed: 4, now: T0 });
+  const wrong = paper.list.filter((q, i) => i % 5 === 0), points = new Set(wrong.filter(q => !q.job).flatMap(q => course.pointsOf(q.id)));
+  const { ids, unread } = X.afterPaper(st, course, wrong);
+  assert.equal(unread, 0);
+  assert.ok(ids.length && ids.length <= 20 && new Set(ids).size === ids.length);
+  const asked = new Set(ids.flatMap(id => course.pointsOf(id)));
+  assert.deepEqual([...points].filter(p => !asked.has(p)), []);
+  // nobody is asked about a page that was never opened
+  assert.deepEqual(X.afterPaper(X.emptyExam(T0), course, wrong), { unread: wrong.length, ids: [] });
+  const some = { ...X.emptyExam(T0), read: { [wrong[0].obj]: T0 } }, few = X.afterPaper(some, course, wrong);
+  assert.equal(few.unread, wrong.filter(q => q.obj !== wrong[0].obj).length);
+  assert.deepEqual([...new Set(few.ids.map(id => course.objectiveOf(id)))], [wrong[0].obj]);
+});
+
+test('what was shown on a point still counts when a later version of the course no longer has the question', () => {
+  const bank = madeUp(), st = X.emptyExam(T0), id = '1.4/dns-0', [p] = bank.pointsOf(id);
+  st.read['1.4'] = T0;
+  let clock = T0;
+  for (const day of [0, 1]) {
+    clock = T0 + day * DAY;
+    const s = new X.Session(st, bank, [id], { clock: () => clock });
+    s.answer(solution(s.cur.item)); s.next();
+  }
+  assert.equal(X.pointStates(st, bank, clock).get(p).state, 'held');
+  bank.items.delete(id);
+  assert.equal(bank.has(id), false);
+  assert.equal(X.pointStates(X.openRecord(JSON.parse(JSON.stringify(st)), bank, clock), bank, clock).get(p).state, 'held');
+});
+
+test('a number counts however people write it, in questions and in practicals', () => {
+  for (const [want, text, unit] of [['1433', '1,433'], ['1433', '1 433'], ['1022', '1,022.'], ['57.2', '57,2'], ['57.2', '57.2 W', 'watts'], ['99.95', '99,95 %', 'percent'], ['1200', '$1,200'], ['12', '12 lines', 'lines'], ['64', '064']]) assert.ok(sameNumber(want, text, unit), `${text} for ${want}`);
+  for (const [want, text, unit] of [['1433', '14,33'], ['1433', '1.433'], ['57.2', '57.2 kW', 'watts'], ['15', '1.5'], ['00001010', '1010'], ['7', ''], ['255.255.252.0', '255']]) assert.ok(!sameNumber(want, text, unit), `${text} for ${want}`);
+  const item = normalize({ id: 'hosts', on: ['cidr'], q: 'How many hosts fit into a /22?', type: ['1022'], hint: 'a number', why: 'Two to the tenth, minus two.' }, '1.7');
+  assert.ok(mark(item, '1,022').right && !mark(item, '1,024').right);
+  const comma = n => n.replace(/^\d+/, w => w.replace(/\B(?=(\d{3})+$)/g, ','));
+  let tried = 0;
+  for (const def of course.practicals()) for (let seed = 1; seed <= 8; seed++) {
+    const at = new Attempt({ ...def, console: null }, seed);
+    for (const f of at.fields.filter(f => f.type === 'number')) {
+      const want = at.key[f.key], text = String(want.show ?? [want].flat()[0]);
+      if (!/^\d+(\.\d+)?$/.test(text)) continue;
+      for (const t of [comma(text), ...(text.includes('.') ? [text.replace('.', ',')] : [])]) { tried++; assert.ok(accepts(f, want, t, at.answers), `${def.id} ${f.key}, seed ${seed}: ${t} for ${text}`); }
+    }
+  }
+  assert.ok(tried > 200, `${tried} tried`);
+});
+
+test('the zone file exercise wants the dot after a full name, because leaving it out is one of the faults it teaches', () => {
+  let tried = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const at = new Attempt(course.practical('dns-zone'), seed);
+    for (const f of at.fields.filter(f => ['cname', 'ns', 'ptr'].includes(f.key))) {
+      const name = at.key[f.key].show;
+      assert.ok(name.endsWith('.') && accepts(f, at.key[f.key], name) && accepts(f, at.key[f.key], ` ${name.toUpperCase()} `));
+      assert.ok(!accepts(f, at.key[f.key], name.slice(0, -1)));
+      tried++;
+    }
+    const second = at.fields.find(f => f.key === 'mx2'), full = `20 mail2.${at.d.dom}`;
+    if (second) assert.deepEqual(['20 mail2', `${full}.`, full, '5 mail2', '10 mail2'].map(t => accepts(second, at.key.mx2, t)), [true, true, false, false, false]);
+  }
+  assert.ok(tried > 80);
+});
+
 test('a session asks new points first, mixes objectives, and brings a missed question back', () => {
   const bank = madeUp(), st = X.emptyExam(T0);
   const ids = X.choose(st, bank, { size: 12, objective: '1.4', now: T0, seed: 5 });
@@ -247,6 +314,28 @@ test('a question is new until it was shown, and again after two months; a drill 
   assert.equal(X.isNew(st, bank, bank.practice().find(id => id !== a && id !== b && !bank.isGenerated(id)), T0), true);
   if (drill) { X.record(st, drill, { right: true, now: T0 }); assert.equal(X.isNew(st, bank, drill, T0), true); }
   assert.throws(() => X.buildPaper(st, bank, { seed: 1 }), /needs the time/);
+});
+
+test('a paper that was open in two tabs counts once, and one that was leafed through and thrown away has been seen', () => {
+  const bank = madeUp(), st = X.emptyExam(T0), paper = X.buildPaper(st, bank, { seed: 5, now: T0 });
+  const all = paper.list.map(() => 1), hand = at => X.recordPaper(st, bank, paper, all, X.markPaper(paper, all), { now: at, secs: 60, finished: true });
+  assert.equal(hand(T0), true);
+  assert.equal(hand(T0 + HOUR), false, 'the other tab hands in the same paper');
+  assert.equal(st.papers.length, 1);
+  const next = X.buildPaper(st, bank, { seed: 6, now: T0 + DAY }), written = next.list.flatMap((q, i) => (q.job ? [] : [i]));
+  st.running = { paper: next, answers: {}, times: Object.fromEntries(written.slice(0, 40).map(i => [i, 12])) };
+  X.dropPaper(st, T0 + DAY);
+  assert.equal(st.running, null);
+  assert.equal(st.papers.length, 1, 'it is not marked');
+  assert.deepEqual([...new Set(written.map((i, k) => `${k < 40} ${X.isNew(st, bank, next.list[i].id, T0 + 2 * DAY)}`))], ['true false', 'false true'], 'what was looked at is not new any more, the rest is');
+});
+
+test('the manual is found by what people type, however they spell it', () => {
+  const first = q => search(course, q)[0]?.obj, among = q => search(course, q).map(h => `${h.obj}#${h.id}`);
+  for (const [q, obj] of [['nat', '2.1'], ['cat6', '1.5'], ['cat 6a', '1.5'], ['rj-45', '1.5'], ['5ghz', '2.3'], ['2.4 ghz', '2.3'], ['wifi', '5.4'], ['802.1x', '2.3'], ['syslog levels', '3.2'], ['spanning-tree', '2.2'], ['mttr', '3.3'], ['subnetting', '1.7'], ['apipa', '1.7'], ['osi', '1.1']]) assert.equal(first(q), obj, q);
+  assert.deepEqual(among('e-mail'), among('email'));
+  assert.deepEqual(among('rj45'), among('rj-45'));
+  for (const q of ['', ' ', 'a', '(', '*', '[x', 'c++', 'xyzzy']) assert.deepEqual(search(course, q), [], JSON.stringify(q));
 });
 
 test('a paper passes at 85% overall, 75% in every domain, mostly unseen, finished in time, and full length', () => {

@@ -88,14 +88,15 @@ export function record(x) {
     part.objectives.map(id => { const o = by[id]; return h('button', { class: `x-row ${o.read ? 'read' : ''}`, type: 'button', onclick: () => x.show('manual', { objective: id }) }, h('b', { class: 'mono' }, id), h('span', {}, o.title), stateBar(o), h('em', { class: 'mono' }, `${o.n.held}/${o.total}`)); }),
     part.play.length ? h('div', { class: 'x-play' }, h('small', {}, 'In the game'), part.play.map(id => { const m = x.host.incident(id); return m?.go ? h('button', { class: 'chip', type: 'button', onclick: () => x.play(id) }, m.name) : m ? h('span', { class: 'muted' }, m.name) : null; })) : null)));
 
+  // In the order of the page the next step comes right after the heading, so it is the first thing on a phone and for the
+  // keyboard. On a large screen the city stands between the two (exam.css, .x-top).
   return h('div', { class: 'x-record' },
-    h('header', { class: 'x-hero' }, h('div', { class: 'eyebrow' }, 'Record of qualification'),
-      h('h2', {}, held ? h('span', {}, String(held)) : null, held ? ` of ${POINTS.size} windows lit` : 'The whole exam is one city'),
-      h('p', {}, `${POINTS.size} windows, one for each thing the exam may ask about. A window lights when you have answered for it on two different days. Not when you have read about it.`)),
-    city, tip,
-    h('div', { class: 'x-cols' },
+    h('div', { class: 'x-top' },
+      h('header', { class: 'x-hero' }, h('div', { class: 'eyebrow' }, 'Record of qualification'),
+        h('h2', {}, held ? h('span', {}, String(held)) : null, held ? ` of ${POINTS.size} windows lit` : 'The whole exam is one city'),
+        h('p', {}, `${POINTS.size} windows, one for each thing the exam may ask about. A window lights when you have answered for it on two different days. Not when you have read about it.`)),
       h('section', { class: 'stub sheet holes x-next' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), `Next · ${kind}`), due ? h('span', {}, `${due} waiting`) : null), h('h2', {}, title), h('p', {}, text), h('button', { class: 'btn primary', type: 'button', onclick: go }, label, icon('go'))),
-      bar(x), papers(x)),
+      city, tip, bar(x), papers(x)),
     h('h3', { class: 'x-h' }, 'The course, in the order that makes sense'), course,
     h('p', { class: 'x-legal' }, `Unofficial. Not affiliated with or endorsed by CompTIA. The structure follows the published ${EXAM.code} objectives (${EXAM.source.toLowerCase()}, checked ${EXAM.checked}); every text, question and practical is our own, and none of them comes from the real exam.`),
     h('p', { class: 'x-legal' }, 'Found a mistake? A question shows its number once it is answered. Send us the number and what is wrong: ', h('a', { href: ISSUES, target: '_blank', rel: 'noopener' }, ISSUES.replace('https://', '')), '.'));

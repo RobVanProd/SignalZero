@@ -62,15 +62,6 @@ export function question(item, view, opts) {
 /** The number to quote when a question is wrong. Shown once it is answered. */
 export const number = no => h('small', { class: 'x-no' }, `No. ${no}`);
 
-/** Is there something to confirm? */
-export function complete(item, answer) {
-  if (item.kind === 'one') return Number.isInteger(answer);
-  if (item.kind === 'many') return (answer || []).length === item.need;
-  if (item.kind === 'order') return (answer || []).length === item.steps.length;
-  if (item.kind === 'match') return item.pairs.every(([l]) => answer?.[l]);
-  return !!String(answer || '').trim();
-}
-
 /** The option a key stands for, or null. */
 export function keyChoice(item, view, key) {
   if (!view.order && !view.steps) return null;

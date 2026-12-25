@@ -20,6 +20,12 @@ export function openCourseOnly(back) {
   const store = new Store();
   let told = false;
   const keep = () => screen.keep();
+  const other = e => { // another tab has recorded something, or deleted everything
+    if (e.key !== EXAM_KEY && e.key !== null) return;
+    if (e.newValue === null) { store.wiped = true; location.reload(); return; }
+    const now = store.load(EXAM_KEY);
+    if (now) screen.replace(now);
+  };
   const screen = new ExamScreen({
     load: () => store.load(EXAM_KEY),
     save: st => {
@@ -29,10 +35,12 @@ export function openCourseOnly(back) {
     },
     log() {}, play() {},
     incident: id => { const name = partName(id); return name && { name, go: false }; },
-    exit: () => { removeEventListener('pagehide', keep); back(); },
+    exit: () => { removeEventListener('pagehide', keep); removeEventListener('storage', other); back(); },
     tickets: (store.load(PROGRESS_KEY)?.challenges || []).filter(c => c.unguided).length,
     touch: matchMedia('(pointer: coarse)').matches, calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
   });
   addEventListener('pagehide', keep);
+  addEventListener('storage', other);
+  window.__SZ__ = { exam: () => screen }; // the tests' way in, as in app.js
   return screen;
 }

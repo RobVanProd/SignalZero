@@ -37,23 +37,26 @@ function reasons(cells, results, ctx) {
 
 const verdict = (res, ctx) => (res ? h('div', { class: `x-mark ${res.ok ? 'ok' : 'no'}` }, icon(res.ok ? 'check' : 'close', 13), h('span', {}, res.ok ? h('span', { class: 'vh' }, 'right. ') : res.want !== null ? [h('b', {}, res.want), ' '] : null, res.why ? rich(res.why, ctx) : null)) : null);
 
-/** mode: practice | paper. `onChange` runs after every answer. */
+/** mode: practice | paper | report (nothing to type any more). `onChange` runs after every answer, `onRun` after every command. */
 export class PracticalPane {
   constructor(x, at, { mode = 'practice', onChange = () => {}, onRun = () => {} } = {}) {
     Object.assign(this, { x, at, mode, onChange });
     this.ctx = { ...x.ctx, quiet: mode === 'paper' };
     this.result = null;
-    this.left = h('div', { class: 'x-job sheet holes scroll' });
+    this.left = h('div', { class: 'x-job sheet holes scroll', tabindex: -1 });
     this.right = h('div', { class: 'x-ev scroll' });
-    if (at.eng) {
+    if (at.def.console && mode !== 'report') {
       this.con = new ConsolePane(at.eng, at.def.console, { host: x.host, onRun: (d, l) => { onRun(d, l); this.tasks(); } });
-      this.clock = setInterval(() => { at.eng.advance(1); }, 1000);
+      this.run();
     }
     this.live = at.def.live ? h('div', { class: 'x-live' }) : null;
-    const shows = at.shows();
-    // On a phone everything is one column, and what one has to look at stands between the task and the form.
-    const small = matchMedia('(max-width: 760px)').matches;
-    const exhibits = [this.live, ...shows.map(s => (s.body ? h('section', { class: 'x-exh glass' }, h('h4', {}, s.title), blocks(s.body, this.ctx)) : h('section', { class: 'x-exh glass' }, block(s, this.ctx))))].filter(Boolean);
+    // A report has no console any more. It says instead how it could have been done.
+    const ways = at.def.console && mode === 'report' ? at.def.solve(at.d).filter(w => w.length > 1).map(([dev, ...cmds]) => ({ term: cmds.join('\n'), title: `One way that works, on ${dev}` })) : [];
+    const shows = [...at.shows(), ...ways];
+    // On phones and small tablets everything is one column (exam.css, 900px), and what one has to look at stands between
+    // the task and the form.
+    const small = matchMedia('(max-width: 900px)').matches;
+    const exhibits = [this.live, ...shows.map(s => (s.body ? h('section', { class: 'x-exh glass' }, h('h4', { 'aria-level': 3 }, s.title), blocks(s.body, this.ctx)) : h('section', { class: 'x-exh glass' }, block(s, this.ctx))))].filter(Boolean);
     this.inline = small && exhibits.length ? h('div', { class: 'x-inline' }, exhibits) : null;
     const right = [...(small ? [] : exhibits), this.con?.el].filter(Boolean);
     this.right.append(...right);
@@ -61,9 +64,14 @@ export class PracticalPane {
     this.draw();
   }
 
+  /** Time passes in the network only while one looks at it. */
+  run() { this.dispose(); if (this.at.eng) this.clock = setInterval(() => { this.at.eng.advance(1); }, 1000); }
   dispose() { clearInterval(this.clock); }
 
-  mark() { const m = this.at.mark(); this.result = Object.fromEntries(m.parts.map(p => [p.key, p])); return m; }
+  /** Has anything been filled in or typed? */
+  get touched() { return this.at.touched() || !!this.con?.used; }
+
+  mark(goals) { const m = this.at.mark(goals); this.result = Object.fromEntries(m.parts.map(p => [p.key, p])); return m; }
   reopen() { this.result = null; this.draw(); }
 
   drawLive() { if (this.live) this.live.replaceChildren(h('section', { class: 'x-exh glass' }, blocks(this.at.def.live(this.at.d, this.at.answers), this.ctx))); }
@@ -118,8 +126,10 @@ const mins = m => `about ${m} min`;
 const STATE = { new: 'not tried', seen: 'not passed yet', once: 'passed once', held: 'passed on two days' };
 
 function list(x) {
-  return h('div', { class: 'x-list' }, h('header', { class: 'x-hero' }, h('div', { class: 'eyebrow' }, 'Practicals'), h('h2', {}, 'Do it, not just know it'), h('p', {}, `Some questions of the exam are little jobs: fill in a plan, set up a port, find the fault in the evidence. These are ours. Every attempt has new numbers, and only the first check counts. Passed means ${Math.round(RULES.practical * 100)}% without help.`)),
-    SYLLABUS.map(o => { const js = x.bank.practicalsOf(o.id); return js.length ? h('section', {}, h('h4', {}, h('span', { class: 'mono' }, o.id), ' ', o.title), h('div', { class: 'mgrid' }, js.map(j => { const s = jobState(x.st, j.id); return h('button', { class: `mtile ${s.state === 'held' ? 'done' : ''}`, type: 'button', onclick: () => x.show('practical', { id: j.id }) }, h('span', { class: 'c' }, j.console ? `Consoles · ${mins(j.minutes)}` : mins(j.minutes)), h('span', { class: 't' }, j.title), h('span', { class: 's' }, s.state === 'held' ? icon('check', 13) : null, STATE[s.state], s.best !== null ? ` · best ${Math.round(s.best * 100)}%` : '')); }))) : null; }));
+  const begun = [...x.desk.values()].filter(d => d.name === 'practical').reverse();
+  return h('div', { class: 'x-list' }, h('header', { class: 'x-hero' }, h('div', { class: 'eyebrow' }, 'Practicals'), h('h2', {}, 'Do it, not just know it'), h('p', {}, `Some questions of the exam are little jobs: fill in a plan, set up a port, find the fault in the evidence. These are ours. Every attempt has new numbers, and only the first check counts. Passed means ${Math.round(RULES.practical * 100)}% without help.`),
+      begun.length ? h('div', { class: 'bn-actions' }, begun.map((d, i) => h('button', { class: `btn ${i ? '' : 'primary'}`, type: 'button', onclick: () => x.show('practical', d.args) }, `Go on: ${d.view.title}`, i ? null : icon('go')))) : null),
+    SYLLABUS.map(o => { const js = x.bank.practicalsOf(o.id); return js.length ? h('section', {}, h('h4', { 'aria-level': 3 }, h('span', { class: 'mono' }, o.id), ' ', o.title), h('div', { class: 'mgrid' }, js.map(j => { const s = jobState(x.st, j.id); return h('button', { class: `mtile ${s.state === 'held' ? 'done' : ''}`, type: 'button', onclick: () => x.show('practical', { id: j.id }) }, h('span', { class: 'c' }, j.console ? `Consoles · ${mins(j.minutes)}` : mins(j.minutes)), h('span', { class: 't' }, j.title), h('span', { class: 's' }, s.state === 'held' ? icon('check', 13) : null, x.desk.has(`practical ${j.id}`) ? 'not finished' : STATE[s.state], s.best !== null ? ` · best ${Math.round(s.best * 100)}%` : '')); }))) : null; }));
 }
 
 export function practical(x, { id = null, seed = null } = {}) {
@@ -128,8 +138,8 @@ export function practical(x, { id = null, seed = null } = {}) {
   const s0 = seed ?? (x.now() % 1e9);
   const at = new Attempt(def, s0);
   const pane = new PracticalPane(x, at, {});
-  const t0 = x.now();
-  let aided = false, checked = false;
+  let since = x.now(), spent = 0, aided = false, checked = false;
+  const time = () => spent + (x.now() - since) / 1000;
   const act = () => {
     const m = pane.result ? at.mark() : null;
     clear(pane.foot).append(...[
@@ -140,7 +150,7 @@ export function practical(x, { id = null, seed = null } = {}) {
   };
   const check = () => {
     const m = pane.mark();
-    if (!checked) { recordJob(x.st, id, { seed: s0, score: m.score, aided, now: x.now(), secs: Math.round((x.now() - t0) / 1000) }); x.log('exam-practical', { id, score: Math.round(m.score * 100), aided }); x.save(); }
+    if (!checked) { recordJob(x.st, id, { seed: s0, score: m.score, aided, now: x.now(), secs: Math.round(time()) }); x.log('exam-practical', { id, score: Math.round(m.score * 100), aided }); x.save(); }
     checked = true;
     x.sound?.(m.score >= RULES.practical ? 'ok' : 'miss');
     pane.draw();
@@ -155,5 +165,10 @@ export function practical(x, { id = null, seed = null } = {}) {
     check();
   };
   act();
-  return { el: pane.el, title: def.title, leave: () => { pane.dispose(); x.minutes((x.now() - t0) / 60000); x.save(); }, busy: () => !checked && at.touched(), pane, attempt: at };
+  return {
+    el: pane.el, title: def.title, pane, attempt: at, scroll: pane.left, desk: `practical ${id}`, back: { id, on: `practical ${id}` }, lost: true,
+    shown: () => { since = x.now(); pane.run(); },
+    leave: () => { pane.dispose(); x.minutes((x.now() - since) / 60000); spent = time(); x.save(); },
+    busy: () => !checked && pane.touched,
+  };
 }

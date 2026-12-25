@@ -14,6 +14,9 @@ export class ConsolePane {
     this.render();
   }
 
+  /** Has anything been typed on any of them? */
+  get used() { return Object.values(this.state).some(c => c.hist.length > 0); }
+
   /** Another device gets a new console; the same one only gets what is new. */
   render(focus) {
     const c = this.state[this.dev];
