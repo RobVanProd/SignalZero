@@ -65,7 +65,7 @@ export function sit(paper, plan, known, rng) {
 }
 
 export function odds({ papers = 60, students = 400, shares = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1] } = {}) {
-  const made = Array.from({ length: papers }, (_, i) => buildPaper(emptyExam(0), bank, { kind: 'full', seed: 1000 + i }));
+  const made = Array.from({ length: papers }, (_, i) => buildPaper(emptyExam(0), bank, { kind: 'full', seed: 1000 + i, now: Date.now() }));
   const all = [...POINTS.keys()];
   return ['blind', 'informed'].flatMap(mode => {
     const plans = made.map(p => outline(p, mode === 'informed'));

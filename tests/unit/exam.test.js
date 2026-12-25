@@ -160,7 +160,7 @@ test('a missed question that was put right waits until the next day; one that wa
 
 test('what a paper asked about pages nobody has opened does not turn into reviews', () => {
   const bank = madeUp(), st = X.emptyExam(T0);
-  const paper = X.buildPaper(st, bank, { kind: 'full', seed: 1 });
+  const paper = X.buildPaper(st, bank, { kind: 'full', seed: 1, now: T0 });
   X.recordPaper(st, bank, paper, paper.list.map(() => 0), X.markPaper(paper, paper.list.map(() => 0)), { now: T0, secs: 1, finished: true });
   assert.deepEqual([X.dueList(st, bank, T0 + 2 * DAY), X.missedList(st, bank, T0 + 2 * DAY), X.nextStep(st, bank, { now: T0 + 2 * DAY })], [[], [], { do: 'read', objective: X.ORDER[0] }]);
   st.read['1.4'] = T0;
@@ -197,7 +197,7 @@ test('a session asks new points first, mixes objectives, and brings a missed que
 test('a paper has the published weights, no repeats, practicals first, and unseen questions while there are any', () => {
   const bank = madeUp(), st = X.emptyExam(T0);
   for (const kind of ['full', 'half', 'short']) {
-    const P = X.PAPERS[kind], paper = X.buildPaper(st, bank, { kind, seed: 3 });
+    const P = X.PAPERS[kind], paper = X.buildPaper(st, bank, { kind, seed: 3, now: T0 });
     assert.equal(paper.list.length, P.questions);
     const jobs = paper.list.filter(x => x.job);
     assert.equal(jobs.length, P.practicals);
@@ -206,10 +206,10 @@ test('a paper has the published weights, no repeats, practicals first, and unsee
     const by = DOMAINS.map(d => paper.list.filter(x => x.domain === d.id).length);
     by.forEach((n, i) => assert.ok(Math.abs(n - (P.questions * DOMAINS[i].weight) / 100) < 1, `${kind}: domain ${i + 1} has ${n}`));
   }
-  assert.deepEqual(X.buildPaper(st, bank, { seed: 3 }), X.buildPaper(st, bank, { seed: 3 }), 'the same seed is the same paper');
+  assert.deepEqual(X.buildPaper(st, bank, { seed: 3, now: T0 }), X.buildPaper(st, bank, { seed: 3, now: T0 }), 'the same seed is the same paper');
   const used = new Set();
   for (let k = 0; k < 3; k++) {
-    const paper = X.buildPaper(st, bank, { kind: 'full', seed: 100 + k });
+    const paper = X.buildPaper(st, bank, { kind: 'full', seed: 100 + k, now: T0 });
     const fresh = paper.list.filter(x => !x.job && !used.has(x.id)).length;
     assert.equal(fresh, paper.list.filter(x => !x.job).length, `paper ${k + 1} repeats nothing`);
     for (const x of paper.list) if (!x.job) used.add(x.id);
@@ -217,11 +217,21 @@ test('a paper has the published weights, no repeats, practicals first, and unsee
   }
 });
 
+test('a question is new until it was shown, and again after two months; a drill always', () => {
+  const bank = madeUp(), st = X.emptyExam(T0), [a, b] = bank.practice().filter(id => !bank.isGenerated(id)), drill = bank.all().find(id => bank.isGenerated(id));
+  X.record(st, a, { right: true, now: T0 });
+  (st.seen ||= {})[b] = T0;
+  for (const [days, want] of [[1, false], [59, false], [61, true]]) for (const id of [a, b]) assert.equal(X.isNew(st, bank, id, T0 + days * DAY), want, `${id} after ${days} days`);
+  assert.equal(X.isNew(st, bank, bank.practice().find(id => id !== a && id !== b && !bank.isGenerated(id)), T0), true);
+  if (drill) { X.record(st, drill, { right: true, now: T0 }); assert.equal(X.isNew(st, bank, drill, T0), true); }
+  assert.throws(() => X.buildPaper(st, bank, { seed: 1 }), /needs the time/);
+});
+
 test('a paper passes at 85% overall, 75% in every domain, mostly unseen, finished in time, and full length', () => {
   const ok = { kind: 'full', finished: true, score: 0.85, domains: [0.75, 0.9, 0.9, 0.9, 0.9], unseen: 0.67 };
   assert.equal(X.paperPasses(ok), true);
   for (const change of [{ kind: 'half' }, { finished: false }, { score: 0.849 }, { domains: [0.74, 1, 1, 1, 1] }, { unseen: 0.6 }]) assert.equal(X.paperPasses({ ...ok, ...change }), false, JSON.stringify(change));
-  const bank = madeUp(), paper = X.buildPaper(X.emptyExam(T0), bank, { seed: 1 });
+  const bank = madeUp(), paper = X.buildPaper(X.emptyExam(T0), bank, { seed: 1, now: T0 });
   const res = X.markPaper(paper, paper.list.map((x, i) => (x.job ? 0.5 : i % 2)));
   const want = paper.list.reduce((a, x, i) => a + (x.job ? 0.5 : i % 2), 0) / paper.list.length;
   assert.ok(Math.abs(res.score - want) < 1e-9);
@@ -263,7 +273,7 @@ test('someone who only guesses never gets there, someone who knows two thirds fa
   const bank = madeUp({ reserve: 3 });
   const sit = (know, seed) => {
     const rng = rngOf('student', know, seed), st = X.emptyExam(T0);
-    const paper = X.buildPaper(st, bank, { kind: 'full', seed });
+    const paper = X.buildPaper(st, bank, { kind: 'full', seed, now: T0 });
     // knows a point or guesses one of four; a practical is worth what is known
     const got = paper.list.map(x => (x.job ? know : rng.chance(know) || rng.chance(0.25) ? 1 : 0));
     const res = X.markPaper(paper, got);
@@ -403,12 +413,12 @@ test('a stored record is usable whatever it looks like, and nothing valid is los
   assert.deepEqual([st.read, st.days, st.papers, st.running, st.last, st.lost], [{}, {}, [], null, null, true]);
   assert.deepEqual(Object.keys(st.items), [id, '9.9/gone'], 'an answer to a question that is gone stays on record');
   assert.deepEqual(Object.keys(st.jobs), ['job-14']);
-  assert.doesNotThrow(() => { X.standing(st, bank, T0); X.readiness(st, bank, { now: T0 }); X.nextStep(st, bank, { now: T0 }); X.dueList(st, bank, T0 + 9 * DAY); X.buildPaper(st, bank, { seed: 1 }); });
+  assert.doesNotThrow(() => { X.standing(st, bank, T0); X.readiness(st, bank, { now: T0 }); X.nextStep(st, bank, { now: T0 }); X.dueList(st, bank, T0 + 9 * DAY); X.buildPaper(st, bank, { seed: 1, now: T0 }); });
 });
 
 test('a begun paper goes on after a reload, but not after its questions have changed', () => {
   const bank = madeUp();
-  const run = kind => { const st = X.emptyExam(T0); st[kind] = { paper: X.buildPaper(st, bank, { kind: 'short', seed: 4 }), answers: {}, results: [] }; return JSON.parse(JSON.stringify(st)); };
+  const run = kind => { const st = X.emptyExam(T0); st[kind] = { paper: X.buildPaper(st, bank, { kind: 'short', seed: 4, now: T0 }), answers: {}, results: [] }; return JSON.parse(JSON.stringify(st)); };
   for (const kind of ['running', 'last']) {
     const same = X.openRecord(run(kind), bank, T0);
     assert.ok(same[kind], `${kind}: unchanged, so it goes on`);

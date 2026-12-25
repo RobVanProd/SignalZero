@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { paperMark, stamp, formName } from '../forms.js';
 import { PLACE } from '../../brand/halden.js';
 import { DOMAINS, EXAM } from '../../exam/syllabus.js';
-import { PAPERS, RULES, buildPaper, markPaper, recordPaper, recordJob, wasSeen, paperPasses } from '../../game/exam.js';
+import { PAPERS, RULES, buildPaper, markPaper, recordPaper, recordJob, isNew, paperPasses } from '../../game/exam.js';
 import { mark, answered, present } from '../../exam/items.js';
 import { rngOf } from '../../exam/rng.js';
 import { Attempt } from '../../exam/practical.js';
@@ -16,11 +16,11 @@ import { rich } from './blocks.js';
 const pct = v => `${Math.round(v * 100)}%`;
 const clock = s => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`;
 
-/** Written questions this player has never seen. A full paper takes about 75. */
-const unseenLeft = (st, bank) => [...bank.items.keys()].filter(id => !wasSeen(st, id)).length;
+/** Written questions that are new to this player. A full paper takes 50 to 60 of them, the rest are drills and practicals. */
+const newLeft = (st, bank, now) => [...bank.items.keys()].filter(id => isNew(st, bank, id, now)).length;
 
 function intro(x) {
-  const left = unseenLeft(x.st, x.bank);
+  const left = newLeft(x.st, x.bank, x.now());
   const run = x.st.running;
   let kind = 'full';
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Length' }, Object.entries(PAPERS).map(([k, p]) => h('button', { type: 'button', class: k === kind ? 'on' : '', 'aria-pressed': String(k === kind), onclick: e => { kind = k; for (const b of seg.children) { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); } say(); } }, p.name)));
@@ -29,13 +29,13 @@ function intro(x) {
   say();
   const lost = x.st.lost;
   delete x.st.lost;
-  const begin = () => { x.st.running = { paper: buildPaper(x.st, x.bank, { kind, seed: x.now() % 1e9 }), answers: {}, flags: [], times: {}, used: 0, breaks: 0, i: 0 }; x.log('exam-paper-start', { kind }); x.save(); x.show('paper', { run: true }); };
+  const begin = () => { x.st.running = { paper: buildPaper(x.st, x.bank, { kind, seed: x.now() % 1e9, now: x.now() }), answers: {}, flags: [], times: {}, used: 0, breaks: 0, i: 0 }; x.log('exam-paper-start', { kind }); x.save(); x.show('paper', { run: true }); };
   return h('div', { class: 'x-setup' }, h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), PLACE.org), h('span', {}, formName('paper'))), h('h2', {}, run ? 'A paper is waiting' : 'Mock exam')),
     h('div', { class: 'bd' }, lost ? h('p', {}, h('b', {}, 'The paper you had begun cannot go on.'), ' Some of its questions have changed since in an update of the game. It was not marked.') : null, run ? h('p', {}, `${PAPERS[run.paper.kind].name}, question ${run.i + 1} of ${run.paper.list.length}, ${clock(run.paper.minutes * 60 - run.used)} left on the clock.`) : [
       h('div', { class: 'form' }, h('div', { class: 'lab' }, 'Length'), seg), about,
       h('h4', {}, 'As on the day'), h('ul', { class: 'clean' }, h('li', {}, 'Practical questions come first. Stuck on one? Flag it, move on, come back: they take the most time.'), h('li', {}, 'You can go back and change answers until you hand in. An empty answer is always wrong, so guess rather than leave a gap.'), h('li', {}, 'No marks, no reasons and no manual until the end.')),
       h('p', {}, `The real exam has at most ${EXAM.questions} questions in ${EXAM.minutes} minutes and is passed with ${EXAM.pass} on a scale from ${EXAM.scale[0]} to ${EXAM.scale[1]}. How answers turn into that number is not published, so this paper reports plain percent, and our bar of ${pct(RULES.paper.overall)} is deliberately high.`),
-      h('p', { class: 'small' }, left > 150 ? `${left} questions of this course are still new to you. A full paper uses about 75 of them.` : `Only ${left} questions of this course are still new to you. A full paper counts for the bar if two thirds of it are new, and that will soon be over. From then on, a practice test by someone else tells you more than ours.`)]),
+      h('p', { class: 'small' }, `${left > 150 ? '' : 'Only '}${left} questions of this course are new to you: never asked, or not for two months. A full paper counts for the bar if two thirds of it are new. ${left > 150 ? '' : 'For the next weeks, a practice test by someone else tells you more than ours.'}`)]),
     h('div', { class: 'ft' }, x.st.last ? h('button', { class: 'btn ghost', type: 'button', onclick: () => x.show('paper', { report: true }) }, 'Last report') : null, run ? h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (await ask({ title: 'Throw the paper away?', text: 'It will not be marked or recorded.', ok: 'Throw away', cancel: 'Keep it', danger: true })) { x.st.running = null; x.save(); x.show('paper'); } } }, 'Throw away') : null,
       h('button', { class: 'btn primary', type: 'button', onclick: run ? () => { run.breaks++; x.show('paper', { run: true }); } : begin }, run ? 'Go on' : 'Start the clock', icon('go')))));
 }

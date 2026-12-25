@@ -28,7 +28,7 @@ const lower = t => (/^[A-Z]{2}|^IPv|^DHCP/.test(t) ? t : t[0].toLowerCase() + t.
 const BAR = {
   points: r => ['Every window lit', `${r.have} of ${POINTS.size} points held, ${r.need} needed, and no objective below ${pct(RULES.heldEach)}`],
   practicals: () => ['Every practical, twice', `passed without help on two different days`],
-  papers: () => ['Two full papers in a row', `at least ${pct(RULES.paper.overall)}, no domain below ${pct(RULES.paper.domain)}, mostly questions you had never seen`],
+  papers: () => ['Two full papers in a row', `at least ${pct(RULES.paper.overall)}, no domain below ${pct(RULES.paper.domain)}, most questions new to you`],
   tickets: () => [`${RULES.tickets} Night Shift tickets`, 'closed without a hint, on networks you do not know'],
 };
 

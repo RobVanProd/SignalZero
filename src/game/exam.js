@@ -24,7 +24,12 @@ export const RULES = {
   held: 0.95, // share of all points that must be held ...
   heldEach: 0.9, // ... and of every single objective
   practical: 0.9, // score that passes a practical, without help
-  paper: { overall: 0.85, domain: 0.75, unseen: 2 / 3, inRow: 2, confirm: 3 * DAY, again: 7 * DAY }, // the wait after a first good one, and after any other
+  paper: {
+    overall: 0.85, domain: 0.75, inRow: 2,
+    unseen: 2 / 3, // of its questions new to the player: never shown, or ...
+    rested: 60 * DAY, // ... not for so long
+    confirm: 3 * DAY, again: 7 * DAY, // the wait after a first good one, and after any other
+  },
   tickets: 5, // Night Shift tickets without a hint
 };
 
@@ -323,14 +328,18 @@ export const PAPERS = {
   short: { name: 'Short paper', questions: 20, practicals: 1, minutes: 20 },
 };
 
-/** Has this question been shown to the player before, in practice or on a paper? */
-export const wasSeen = (st, id) => !!st.items[id]?.n || !!st.seen?.[id];
+/** When this question was last in front of the player, in practice or on a paper. 0: never. */
+const lastShown = (st, id) => Math.max((st.items[id]?.n && st.items[id].last) || 0, st.seen?.[id] || 0);
+/** Does this question test knowledge, or could it just be recognised? New: never shown, or not for two months. Drills have other numbers every time. */
+export const isNew = (st, bank, id, now) => bank.isGenerated(id) || now - lastShown(st, id) >= RULES.paper.rested;
 
 /**
  * A paper with the exam's shape: the domains in their published weights, a few practicals first, then the questions
- * mixed. Questions kept for papers and never shown to this player come first; how many of those were left is reported.
+ * mixed. Questions kept for papers and never shown to this player come first, then others never shown, then those not
+ * shown for the longest time; how many of them count as new is reported.
  */
-export function buildPaper(st, bank, { kind = 'full', seed, only = null }) {
+export function buildPaper(st, bank, { kind = 'full', seed, now, only = null }) {
+  if (!Number.isFinite(now)) throw new TypeError('buildPaper needs the time: it decides which questions are new to the player');
   const P = PAPERS[kind];
   const rng = rngOf('paper', kind, seed);
   const domains = only ? DOMAINS.filter(d => only.includes(d.id)) : DOMAINS;
@@ -344,7 +353,7 @@ export function buildPaper(st, bank, { kind = 'full', seed, only = null }) {
     if (jobs.length >= P.practicals) break;
     const dom = objective(p.obj).domain;
     if (jobs.filter(j => j.domain === dom).length >= Math.ceil(P.practicals / domains.length)) continue;
-    jobs.push({ job: p.id, obj: p.obj, domain: dom, seed: seedOf(seed, p.id), unseen: !st.jobs[p.id] });
+    jobs.push({ job: p.id, obj: p.obj, domain: dom, seed: seedOf(seed, p.id), unseen: now - jobState(st, p.id).last >= RULES.paper.rested });
     perDomain[dom]--;
   }
   const picked = [];
@@ -354,7 +363,7 @@ export function buildPaper(st, bank, { kind = 'full', seed, only = null }) {
     objs.forEach((o, k) => {
       const used = new Set();
       // kept for papers and never shown, then never shown, then the rest, the longest not seen first
-      const rank = id => (bank.isGenerated(id) ? 0 : wasSeen(st, id) ? 2 + (st.items[id]?.last || st.seen?.[id] || 0) : bank.isReserve(id) ? 0 : 1);
+      const rank = id => (bank.isGenerated(id) ? 0 : lastShown(st, id) ? 2 + lastShown(st, id) : bank.isReserve(id) ? 0 : 1);
       const ids = rng.shuffle(bank.all().filter(id => bank.objectiveOf(id) === o.id)).sort((a, b) => rank(a) - rank(b));
       const take = [];
       // first pass: no point twice; second pass: whatever is needed to fill
@@ -366,7 +375,7 @@ export function buildPaper(st, bank, { kind = 'full', seed, only = null }) {
         take.push(id);
         for (const p of bank.pointsOf(id)) used.add(p);
       }
-      for (const id of take) picked.push({ id, obj: o.id, domain: d.id, seed: seedOf(seed, id), unseen: bank.isGenerated(id) || !wasSeen(st, id) });
+      for (const id of take) picked.push({ id, obj: o.id, domain: d.id, seed: seedOf(seed, id), unseen: isNew(st, bank, id, now) });
     });
   }
   return { v: 1, kind, seed, minutes: P.minutes, list: [...jobs, ...rng.shuffle(picked)].map(q => ({ ...q, looks: looks(bank, q) })) };

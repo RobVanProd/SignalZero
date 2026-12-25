@@ -134,7 +134,7 @@ export class Learner {
   }
 
   paper() {
-    const paper = X.buildPaper(this.st, this.bank, { kind: 'full', seed: this.rng.int(0, 1e9) });
+    const paper = X.buildPaper(this.st, this.bank, { kind: 'full', seed: this.rng.int(0, 1e9), now: this.now });
     const results = paper.list.map(q => {
       if (q.job) return this.job(this.bank.practical(q.job));
       const item = this.bank.item(q.id, q.seed);

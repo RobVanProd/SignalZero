@@ -59,6 +59,19 @@ test('a slow learner reads every page, sits papers, and is never sent round in c
   assert.ok(r.days, `ready within 250 days (${r.held} points held, papers ${r.papers})`);
 });
 
+test('a paper a week never runs out of new questions, even if every practice question was asked the day before', () => {
+  const st = X.emptyExam(0), start = Date.UTC(2027, 0, 4);
+  for (let week = 0; week < 52; week++) {
+    const now = start + week * X.RULES.paper.again;
+    st.seen = { ...st.seen, ...Object.fromEntries(bank.practice().map(id => [id, now - DAY])) };
+    const paper = X.buildPaper(st, bank, { seed: week, now });
+    const share = paper.list.filter(q => q.unseen).length / paper.list.length;
+    assert.ok(share >= X.RULES.paper.unseen, `week ${week + 1}: ${Math.round(share * 100)}% new, so nobody could meet the bar any more`);
+    const all = paper.list.map(() => 1);
+    X.recordPaper(st, bank, paper, all, X.markPaper(paper, all), { now, secs: 5400, finished: true });
+  }
+});
+
 test('someone who forgets everything overnight is not called ready, and the plan does not break', () => {
   const l = new Learner(bank, { kind: 'steady', seed: 1 });
   l.recalls = p => { const m = l.mind.get(p); return !!m && l.days(m) < 0.4; };
