@@ -19,7 +19,7 @@ npm install
 npm run build           # -> dist/signal-zero.html (single file, works offline)
 ```
 
-Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If your browser blocks local files, serve the folder (`npx serve dist`) and open the printed URL. The room needs WebGL 2; the exam course opens without it. Three.js and the fonts are bundled, so no network access is needed at runtime. Progress is stored in the browser and nowhere else.
+Open `dist/signal-zero.html` in a current Chrome, Edge or Firefox. Of Safari only the engine has been tested, not the browser itself (see [Honest status](#honest-status)). If your browser blocks local files, serve the folder (`npx serve dist`) and open the printed URL. The room needs WebGL 2; the exam course opens without it. Three.js and the fonts are bundled, so no network access is needed at runtime. Progress is stored in the browser and nowhere else.
 
 - **Desktop:** click to capture the mouse, `WASD` move, `E` use, arrow keys turn the view and `Page Up` / `Page Down` tilt it without a mouse, `M` map / IPAM / quick travel, `H` field guide, `T` fast-forward time ×8 (for STP timers and DHCP renewals), `Esc` close / menu.
 - **Touch:** left stick to move, drag the right side to look, `USE` to open what you are looking at. Map and menu are in the bar at the top.
@@ -70,7 +70,8 @@ src/brand/      the mark, the inks, the city's districts: one source for page, w
 src/ui/         HUD, consoles, nano editor, patch panel, packet capture, map/IPAM, menus, lesson bench
 src/ui/exam/    the course's pages, questions, exercises and mock exams
 tests/unit/     node:test suites (engine, parsers, CLI grammar, missions, generator, course, identity)
-tests/browser/  end-to-end tests in Chromium with real WebGL (SwiftShader); they write screenshots
+tests/browser/  end-to-end tests with real WebGL, drawn in software: in Chromium, on request in Firefox and WebKit;
+                they write screenshots
 docs/           simulation model, curriculum, course, identity, QA status and the next falsifiable step
 ```
 
@@ -79,6 +80,7 @@ npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through the real UI (desktop and phone); needs `npm run build` first
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
+SZ_ENGINE=firefox npm run test:ui    # any of the three in Firefox or WebKit; tests/browser/engines.mjs says what that needs
 npm run dev             # rebuild on every change
 node scripts/tools-compare.mjs     # server consoles vs recorded output of the real Ubuntu tools (also part of npm test)
 node scripts/lab-compare.mjs       # Lesson 1 vs the real-kernel lab in docs/apprenticeship/lab (also part of npm test)
@@ -92,6 +94,6 @@ node scripts/playtest-report.mjs roster.json    # score exported playtest logs a
 - **Exam: nobody has yet sat it after this course.** The course covers every point of the published objectives, and it has its own bar for "ready". Whether people who reach that bar pass the real exam is an open question with a test attached ([`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md)). Until then, treat the bar as a study aid and check yourself with an independent practice test.
 - **Simulation, missions, generator and course:** covered by automated tests ([`docs/QA_AND_NEXT_ITERATION.md`](docs/QA_AND_NEXT_ITERATION.md)).
 - **Realism:** the server consoles print the same as the real Ubuntu tools on all 210 recorded commands; in Lesson 1, 110 of 111 commands and all 10 frame captures match real Linux kernels ([`docs/apprenticeship/VALIDATION.md`](docs/apprenticeship/VALIDATION.md)). Cisco IOS and Windows output has not been compared with real devices ([`docs/SIMULATION_MODEL.md`](docs/SIMULATION_MODEL.md)).
-- **Rendering:** exercised in headless Chromium with a software WebGL 2 implementation, not on real GPUs or phones. Frame rate on real devices is unmeasured. Whether the art style helps or hinders reading the network over a full shift is untested.
+- **Browsers and rendering:** all 150 checks of the three browser suites pass in Chromium, in Firefox 162 and in WebKitGTK 2.52, which has Safari's engine: on Linux, with WebGL drawn in software. Never tried: Safari itself, iPhones and other real phones, any real graphics card. Frame rate on real devices is unmeasured. Whether the art style helps or hinders reading the network over a full shift is untested.
 
 Unofficial. Not affiliated with or endorsed by CompTIA or Cisco. Network+ is a trademark of CompTIA. The course's questions are written for this game; none comes from the real exam. Addresses use RFC 1918 and documentation ranges (198.51.100.0/24, 203.0.113.0/24); domains use `.example`. Third-party licenses (three.js MIT; fonts SIL OFL 1.1): [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).

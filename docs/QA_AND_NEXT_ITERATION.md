@@ -33,7 +33,7 @@ Date: 15 October 2026, with an [amendment of 25 December 2026](#amendment-25-dec
 
 ## Not verified (say so plainly)
 
-- **Real GPUs and phones.** Frame rate, thermal behaviour, Safari/iOS WebGL quirks and Android GPU paths are unmeasured. SwiftShader proves the shaders compile and the scene renders, not that it is fast. The Night Ink ink pass runs on every tier (9 depth taps + 1 colour tap per pixel).
+- **Real GPUs and phones.** Frame rate, thermal behaviour, Safari/iOS WebGL quirks and Android GPU paths are unmeasured. (Firefox and Safari's engine have been tried since, [on Linux and without a graphics card](#other-browsers).) SwiftShader proves the shaders compile and the scene renders, not that it is fast. The Night Ink ink pass runs on every tier (9 depth taps + 1 colour tap per pixel).
 - **The art style's effect on play.** Whether "only signal glows" helps players read faults, and whether the halftone screen causes fatigue over 45 minutes, is untested. Add to the playtest: ask each player what the glowing things meant, and log any complaint about the dots.
 - **Learning.** No learner has played v0.3. There is no evidence yet of enjoyment, retention or transfer.
 - **Output fidelity.** Device outputs imitate real formats from documentation and experience, not from captured traffic or recorded sessions. An independent review found 7 high and 11 medium accuracy defects; all 18 are now fixed with regression tests (`tests/unit/accuracy.test.js`, `tests/unit/realism.test.js`), plus 3 low ones. A seeded fuzz (`tests/unit/fuzz.test.js`) runs about 11,000 random, abbreviated, mutated and garbage commands on every console across all ten incident starts and four generated challenges; it found no crash, and read-only commands never changed a healthy network. Output wording was checked against primary sources where they exist; the table in `docs/SIMULATION_MODEL.md` lists what is confirmed and what is not. Still unconfirmed: Windows nslookup against a closed port, and a few IOS strings (`show ip route 0.0.0.0`, the `show ip interface` NAT line, `% Invalid source interface`). A recorded comparison against real IOS/Windows/Ubuntu sessions has not been done.
@@ -121,6 +121,14 @@ Made-up logs of players whose behaviour was known showed that the log of v0.3 co
 
 One thing was changed: the player's own explanation now comes before the multiple-choice question about the same thing. The playtest scores that explanation, and until now its answer had been on the screen a moment earlier. In addition, "show me" and the time spent on a step now survive a reload. What the lesson teaches, and in which order, is as it was.
 
+### Other browsers
+
+Until this day every test had run in Chromium, while the README promised Firefox and Safari as well. In the night of 25 December the three suites ran in Firefox 162.0.2 and in WebKitGTK 2.52.6, the engine of Safari in a small Linux browser. All 150 checks pass in both. `SZ_ENGINE=firefox` or `SZ_ENGINE=webkit` repeats that; `tests/browser/engines.mjs` says what it needs.
+
+One fault of the game came out. A console takes the keyboard for its prompt 30 ms after it opens, and it did so even if somebody had moved on to a button by then. The slower WebKit lost that race now and then, but it is the same in every browser. It is fixed, and a check that forces the case fails on the old build. Everything else that failed on the way was the test or the tool that drives the browser: Firefox needs half a second to open the sound device, and the first window it opens never counts as active.
+
+What this does not show: Safari itself, touch on an iPhone (WebKitGTK got the phone layout, but only a mouse), the sound as it is heard, and how fast anything runs.
+
 ### Which build
 
 The session was proposed "on v0.3 as built". The look, the consoles and the scene after a win have changed since. Run both playtests on one build and write its commit down with the results.
@@ -131,4 +139,3 @@ The session was proposed "on v0.3 as built". The look, the consoles and the scen
 - Typing-heavy play on touch devices is slow; quick-command chips mitigate but do not solve it.
 - Time-dependent mechanics (30 s STP convergence, 5-minute APIPA retries, camera T1 renewals) are realistic but can read as "nothing happened". The `T` fast-forward exists for this; watch whether players find it.
 - Visual quality was tuned against software-rendered screenshots; the ink thresholds, halftone cell size and bloom should be rechecked on a real GPU and an OLED phone.
-- The map's internet cluster (BACKUP/PORTAL/RESOLVER/SIP-GW) draws overlapping nodes.
