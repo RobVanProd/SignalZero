@@ -16,6 +16,7 @@ import { evidence, recommend, TRANSFER_LABS } from '../game/progress.js';
 import { shiftMinutes } from '../game/playtest.js';
 import { LESSONS } from '../content/lessons.js';
 import { FIELD_NOTES } from '../content/shift-coach.js';
+import { BRIEF_CHECKS, briefChoices } from '../content/brief-checks.js';
 import { COACH } from '../content/coach.js';
 import { wallClock } from '../engine/engine.js';
 import { objective as pageOf } from '../exam/syllabus.js';
@@ -89,22 +90,40 @@ export function titleScreen(app) {
   return el;
 }
 
+function radioCheck(app, id) {
+  const item = BRIEF_CHECKS[id];
+  const response = h('div', { class: 'radio-answer', role: 'status', 'aria-atomic': 'true' });
+  const choices = briefChoices(id, app.progress.missions?.[id]?.completions || 0);
+  const replies = choices.map(label => h('button', { type: 'button', 'aria-pressed': 'false', onclick: e => {
+    for (const b of replies) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+    clear(response).append(h('b', {}, label === item.right ? 'That fits. ' : 'Check that assumption. '), item.why,
+      h('p', {}, h('b', {}, 'Try it  /  '), item.tryIt));
+    response.scrollIntoView({ block: 'nearest' });
+  } }, label));
+  return h('div', { class: 'radio-check' },
+    h('div', { class: 'radio-replies', role: 'group', 'aria-label': 'Radio check · predict before you start' }, replies),
+    response);
+}
+
 export function briefing(app, m, onGo) {
   const primer = app.courseOn && primerFor(m.id);
   const untaught = LESSONS.filter(L => L.prepares.includes(m.id) && !app.progress.lessons?.[L.id]);
   const states = districtStates(app.eng.s);
   const dark = app.eng.s.flows.filter(f => !app.eng.s.flowState[f.id]?.ok).length;
+  const teach = app.coach.active && h('div', { class: 'hintbox coachbrief' },
+    h('b', {}, 'BEFORE YOU START  /  '), FIELD_NOTES[m.id],
+    app.courseOn && radioCheck(app, m.id),
+    h('p', { class: 'small' }, `Follow the orange marker and NEXT STEP for ${app.coach.steps.length} steps. You can turn coaching off in Settings.`));
   const card = sheet({
     form: 'workOrder', tone: 'canary', eyebrow: ACTS[m.act].title, title: m.title, side: skyline(states),
     info: [['Incident', `${num(m)} / ${MISSIONS.length}`], ['Area', m.code], ['Opened', clockText(app.eng.s.t)], ['Services down', String(dark)]],
   }, [
     h('p', { class: 'brief' }, m.brief),
     h('h4', {}, 'Your task'), h('p', {}, m.task),
+    app.courseOn && teach,
     h('h4', {}, 'How you win'), h('ul', { class: 'clean' }, m.goals.map(g => h('li', {}, g.label)), (m.constraints || []).map(c => h('li', { class: 'muted' }, `Without breaking: ${c.label}`))),
     untaught.length ? h('div', { class: 'hintbox' }, h('b', {}, 'New to this? '), `This incident assumes you know what ${untaught.map(L => `Apprenticeship ${L.code.split('· ')[1].toLowerCase()} ("${L.title}")`).join(', ')} teaches on a working network. You can play the incident anyway; the lesson is on the title screen.`) : null,
-    app.coach.active ? h('div', { class: 'hintbox coachbrief' },
-      h('b', {}, 'BEFORE YOU START  /  '), FIELD_NOTES[m.id],
-      h('p', { class: 'small' }, `Follow the orange marker and NEXT STEP for ${app.coach.steps.length} steps. You can turn coaching off in Settings.`)) : null,
+    !app.courseOn && teach,
     h('p', { class: 'muted small' }, 'The simulator checks real behavior (does traffic actually flow?), not a specific command. Any correct fix works. After the fix you must verify it from where users are.'),
     primer && h('p', { class: 'pages' }, 'Practice first · ', h('button', { class: 'linkish', type: 'button', onclick: () => app.openField(primer.id) }, primer.tool + '  /  ' + primer.title), '  ·  Your shift stays paused.'),
     objectiveTags(m.objectives),

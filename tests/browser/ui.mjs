@@ -627,6 +627,15 @@ const GROUPS = {
     await check('the shift waits while the work order is read', async () => {
       await p.click('text=Begin night shift');
       await p.waitForSelector('text=Start incident');
+      const before = () => app(p, a => [a.eng.s.changeSeq, a.campaign.st.results.length, a.campaign.st.hints, a.coach.current()?.id]);
+      const start = await before();
+      await p.getByRole('button', { name: 'Two affected workstations' }).click();
+      assert.match(await p.locator('.radio-answer').innerText(), /Check that assumption.*workstation lights/s);
+      const answer = p.getByRole('button', { name: 'Both ends of the shared link' });
+      await answer.press('Enter');
+      assert.match(await p.locator('.radio-answer').innerText(), /That fits.*Gi0\/1/s);
+      assert.equal(await answer.getAttribute('aria-pressed'), 'true');
+      assert.deepEqual(await before(), start, 'predictions are unscored and cannot solve the incident');
       assert.equal(await moves(p), 0);
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('text=Start incident').count(), 1, 'a work order is not waved away');
@@ -1212,6 +1221,16 @@ const GROUPS = {
           let looked = 0, cut = 0;
           for (let i = 0; i < z.missionCount; i++) {
             a.replayMission(i);
+            const brief = $('.coachbrief');
+            if (brief) {
+              const replies = brief.querySelectorAll('.radio-replies button');
+              if (replies.length !== 2) wrong.push([i, 'no prediction']);
+              for (const reply of replies) {
+                reply.click();
+                if (!$('.radio-answer').textContent.includes('Try it') || brief.scrollWidth > brief.clientWidth + 1)
+                  wrong.push([i, 'prediction does not fit']);
+              }
+            }
             document.querySelectorAll('.overlay').forEach(o => o.remove());
             const c = a.coach;
             for (const [k, step] of c.steps.entries()) {
@@ -1897,6 +1916,7 @@ const GROUPS = {
       assert.equal(await course(), false, 'about');
       await p.keyboard.press('Escape');
       await app(p, a => a.replayMission(0));
+      assert.equal(await p.locator('.radio-check').count(), 0, 'leave original playtest briefing alone');
       await p.click('text=Start incident');
       await p.keyboard.press('Escape');
       assert.equal(await course(), false, 'menu');

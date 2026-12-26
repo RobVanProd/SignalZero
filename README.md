@@ -34,6 +34,8 @@ Start with **Lesson 1** to see how a host chooses its next hop. Try **Field miss
 
 At **F91–F95**, choose a tool or type a command from the test kit. Compare the recorded evidence with the current simulated result. The console works offline and has no access to a real network.
 
+Each coached night briefing offers an optional **radio check**. Choose what you expect to see, then use the indicated measurement in the room. The coach explains each suggested console command before you send it. Trying both predictions costs no reputation and cannot sign off a service.
+
 In **Mutual Aid** (M21–M30), **M → Remote site** opens a second instrument on the service wall. Deploy and test there, then check the local endpoint.
 
 In **Airwaves** (M31–M35), open **M → Wireless**. Compare the kiosk’s saved profile with the access point. Look at airtime and width, walk to the service wall and dispatch desk for two-way signal readings, and retest the portal from the kiosk.

@@ -156,11 +156,11 @@ export class Coach {
     if (dev === s.cmd.dev && rejected && s.cmd.text === 'enable') {
       return [{ t: 'note', text: 'The prompt ends in ">": user EXEC mode. It shows a lot, but cable tests, the log, the configuration and every change need more rights. Type enable first; the prompt changes to "#".' }];
     }
-    if (dev === s.cmd.dev && rejected && s.lines && os === 'ios') {
-      return [{ t: 'note', text: 'Check the prompt and the order of the lines in NEXT STEP. On IOS, use enable at > and configure terminal at #. Use end to leave configuration mode.' }];
-    }
     if (dev === s.cmd.dev && rejected) {
       const why = /Incomplete/.test(out) ? 'IOS needs more words to know what you mean.' : /Ambiguous/.test(out) ? 'That abbreviation matches more than one command.' : /Invalid input/.test(out) ? 'The ^ marks the first word IOS did not accept.' : 'That command is not available here.';
+      if (s.lines && os === 'ios') {
+        return [{ t: 'note', text: `${why} Check the prompt and the order of the lines in NEXT STEP. On IOS, use enable at > and configure terminal at #. Use end to leave configuration mode.` }];
+      }
       return [{ t: 'note', text: `${why} For this step type exactly: ${s.cmd.text}  (or click the command in NEXT STEP on the right). Typing "?" after a word lists what can come next.` }];
     }
     return [];

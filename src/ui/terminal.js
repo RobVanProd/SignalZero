@@ -3,6 +3,7 @@
 import { h, clear, overlay, tabBar, outLine, cmdLine, Transcript, focusSoon } from './dom.js';
 import { icon } from './icons.js';
 import { tick } from './hud.js';
+import { commandNote } from '../content/command-notes.js';
 import { createSession, execute, complete, prompt as promptOf } from '../cli/index.js';
 import { renderCapture } from './capture.js';
 import { fmtIp } from '../engine/ipv4.js';
@@ -184,7 +185,7 @@ export class TerminalWindow {
       side.append(h('h5', {}, `NEXT STEP ${app.coach.steps.indexOf(step) + 1} OF ${app.coach.steps.length}`), h('div', { class: 'slip canary coachside' },
         h('div', { class: 't' }, step.title), h('div', { class: 'how' }, how),
         here ? (step.lines || [step.cmd.text]).map(line => [
-          step.lineNotes?.[line] ? h('div', { class: 'line-note' }, step.lineNotes[line]) : null,
+          h('div', { class: 'line-note' }, commandNote(step, line)),
           h('button', { class: 'chip go', title: 'Fill the prompt with this command, then press Enter', onclick: () => {
             this.input.value = line;
             this.side.classList.remove('show');

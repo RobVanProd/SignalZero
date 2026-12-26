@@ -148,11 +148,11 @@ export const FIELD_NOTES = {
   M13: 'A cable can be intact while the switch keeps a port disabled. What status would distinguish that from an unplugged cord?',
   M14: 'An access port places a device in one VLAN. A trunk can carry several tagged VLANs over the same cable. Does a working staff laptop prove that every tag can cross?',
   M15: 'A host can answer an echo request while one of its services is down. Compare a ping by address with a fresh DNS query. What would each result prove?',
-  M16: 'A browser needs a DNS answer, a TCP connection and a TLS handshake before it can request a secure page. Which of those stages would a refused connection rule out as the first failure?',
+  M16: 'A browser needs an address, a TCP connection and a TLS handshake before it can request a secure page. It resolves a name, then gets “Connection refused.” What can you conclude?',
   M17: 'Port address translation lets private clients share a public IPv4 address. The router remembers which socket belongs to each client. What if the router forwards a packet with its private source unchanged?',
   M18: 'A server replies directly to a neighbor on its subnet and uses a gateway for distant clients. Which test would still pass if the server lost its gateway?',
   M19: 'IPv6 uses Neighbor Discovery to find a next hop on the local link. Can an address be in the right subnet even when no device owns it?',
-  M20: 'Separate the symptoms by who can see them. Predict which desk each change should help, then repeat both tests after your last change.',
+  M20: 'The ward has no link. Dispatch reaches the server but gets a refusal. If you restore only the web service, which desk should recover?',
 };
 
 // The network and the remote service have separate evidence. Opening the

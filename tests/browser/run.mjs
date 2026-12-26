@@ -86,6 +86,7 @@ try {
     await p.waitForSelector('text=BEFORE YOU START');
     assert.match(await p.textContent('.coachbrief'), /link light/);
     await p.waitForSelector('text=THE BROKEN LINK');
+    await p.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
     await p.screenshot({ path: path.join(OUT, '02-briefing.png') });
     await p.click('text=Start incident');
   });
@@ -94,6 +95,8 @@ try {
     assert.match(await p.textContent('#hud .coach'), /OPEN THE SWITCH CONSOLE/i);
     await p.waitForSelector('#waypoint:not(.hidden)', { timeout: 15000 });
     await p.evaluate(() => window.__SZ__.open('ACCESS-SW'));
+    await p.waitForSelector('.coachside .line-note');
+    assert.match(await p.textContent('.coachside .line-note'), /privileged/);
     await p.fill('.cmdline input', 'show cable-diagnostics tdr'); await p.press('.cmdline input', 'Enter');
     await p.waitForSelector('.term .note.coach');
     assert.match(await p.textContent('.term .note.coach'), /Type enable first/);

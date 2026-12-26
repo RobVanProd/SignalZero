@@ -71,7 +71,7 @@ export const DISTANCE = [
     title: 'THE LAST EIGHTY BYTES', code: 'MTU · TCP MSS', primer: 'F42', objectives: ['1.1','2.2','5.4','5.5'],
     brief: 'The branch can sign in. Small charts arrive. A full-size image stalls on the protected backup and the clinic is holding the queue.',
     task: 'Fit TCP segments through the smaller path, retaining at least 1364 bytes of data. Measure the largest unfragmented echo payload from dispatch and show that the next byte fails.',
-    prompt: 'MTU limits the whole IP packet. TCP maximum segment size (MSS) counts data alone. An ICMP echo and a TCP segment have different header sizes. What is left after the carrier envelope?',
+    prompt: 'MTU limits the whole IP packet. TCP maximum segment size (MSS) counts data alone. Our carrier needs 80 bytes from a 1500-byte packet. What is left after its envelope?',
     problem: 'The branch offered 1460 bytes of TCP data. Its inner packet was already 1500 bytes and the managed link needed 80 more bytes.',
     observation: 'Small messages fit. The largest echo with fragmentation forbidden has 1392 bytes of data. The image test adds 40 bytes of TCP and IPv4 headers instead of 28.',
     why: 'The inner MTU is 1500 − 80 = 1420. Subtract 20 for IPv4 and 8 for ICMP to size an echo. Subtract 20 for IPv4 and 20 for TCP to size data in a segment. These headers have no options in this test.',

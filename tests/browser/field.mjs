@@ -530,7 +530,7 @@ async function dispatch() {
     }
     for (const [a, i] of bad.entries()) {
       await probe(i);
-      await p.locator('.dp-probe details summary').click();
+      await p.locator('.dp-probe').getByText('Site plan and limits', { exact: true }).click();
       await layout(p, c.id + ' measurements');
       assert.equal(await p.locator('.fd-settings,.fd-readings').count(), 0);
       const m = fieldMission(c.stations[i].field), job = m.make(s.slots[i].n);

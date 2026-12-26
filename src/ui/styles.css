@@ -289,6 +289,14 @@ textarea.note{min-height:80px;font-family:var(--sans)}
 .sheet .chip,.slip .chip{background:var(--night);border-color:var(--night);color:var(--lamp)}
 .sheet .chip:hover,.slip .chip:hover{color:var(--amber);border-color:var(--amber)}
 .hintbox{margin-top:8px;padding:9px 12px;font-size:13.5px;line-height:1.5;white-space:pre-line;box-shadow:none}
+.card .coachbrief{background:var(--tint);border-left:3px solid var(--sodium);color:var(--paper);font-size:15px;margin-top:14px}
+.radio-replies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+.radio-replies button{border:1.5px solid var(--rule2);background:var(--stock);color:var(--type);font:600 14px/1.3 var(--sans);padding:8px;text-align:left;overflow-wrap:anywhere}
+.radio-replies button:hover,.radio-replies button:focus-visible{border-color:var(--sodium);color:var(--sodium)}
+.radio-replies button[aria-pressed=true]{color:var(--stock);background:var(--type);border-color:var(--type)}
+.radio-answer:not(:empty){border-block:1px dashed var(--rule2);padding:9px 0;margin-bottom:9px}
+.card .radio-answer p{margin:5px 0 0}
+@media(max-width:540px){.radio-replies{grid-template-columns:1fr}.radio-replies button{min-height:40px}}
 .sideblock{padding:10px;border:1.5px solid var(--rule2);background:var(--panel2)}
 .sideblock .checklist{margin-top:0}
 

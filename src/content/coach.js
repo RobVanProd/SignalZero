@@ -256,7 +256,8 @@ export const COACH = {
     },
     {
       id: 'fix', must: true, title: 'Replace the default route', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'configure terminal' },
-      how: 'Type, one per line: configure terminal · no ip route 0.0.0.0 0.0.0.0 198.51.100.5 · ip route 0.0.0.0 0.0.0.0 198.51.100.1 · end',
+      how: 'From #, enter these lines in order. Use the next hop that belongs to the connected provider network.',
+      lines: ['configure terminal', 'no ip route 0.0.0.0 0.0.0.0 198.51.100.5', 'ip route 0.0.0.0 0.0.0.0 198.51.100.1', 'end'],
       done: c => c.goal(0) && c.goal(1),
       learned: c => {
         const r = c.eng.routes('EDGE-RTR').table.find(x => x.len === 0);
@@ -302,24 +303,28 @@ COACH.M11 = [
   {
     id: 'routing', must: true, title: 'Turn on IPv6 routing', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 unicast-routing' },
     how: 'Type configure terminal (after enable, if the prompt still ends in ">"), then ipv6 unicast-routing.',
+    lines: ['configure terminal', 'ipv6 unicast-routing'],
     done: c => !!r6(c).ipv6Routing,
     learned: 'EDGE-RTR now forwards IPv6 and will send RAs on every LAN interface that has IPv6. Without this command an IOS router is an IPv6 host: it can hold addresses and answer pings, but it advertises and forwards nothing.',
   },
   {
     id: 'wan', must: true, title: 'Address the WAN link', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 address 2001:db8:ffff:1::2/64' },
     how: 'Type interface g0/0, then ipv6 address 2001:db8:ffff:1::2/64 (the address on the ISP\'s sheet).',
+    lines: ['interface g0/0', 'ipv6 address 2001:db8:ffff:1::2/64'],
     done: c => has6(c, 'Gi0/0', '2001:db8:ffff:1::2'),
     learned: 'This is the address the ISP routes the clinic\'s whole 2001:db8:42::/48 to. There is no NAT for IPv6 here: every clinic address is globally unique and is routed end to end. That also means nothing hides the clinic\'s hosts from the internet anymore; that is a firewall\'s job.',
   },
   {
     id: 'lan', must: true, title: 'Give the clinic VLAN a /64', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 address 2001:db8:42:10::1/64' },
     how: 'Type interface g0/1.10 (the clinic VLAN subinterface), then ipv6 address 2001:db8:42:10::1/64.',
+    lines: ['interface g0/1.10', 'ipv6 address 2001:db8:42:10::1/64'],
     done: c => c.goal(1),
     learned: 'At once EDGE-RTR sent a Router Advertisement on VLAN 10 carrying 2001:db8:42:10::/64. Every host there built its own address from it (SLAAC): the prefix plus a 64-bit interface ID, which is why the prefix must be a /64. Their default router is EDGE-RTR\'s link-local address.',
   },
   {
     id: 'default', must: true, title: 'Add the IPv6 default route', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'ipv6 route ::/0 2001:db8:ffff:1::1' },
     how: 'Type exit, then ipv6 route ::/0 2001:db8:ffff:1::1, then end. (A link-local next hop needs the exit interface too: ipv6 route ::/0 g0/0 fe80::1.)',
+    lines: ['exit', 'ipv6 route ::/0 2001:db8:ffff:1::1', 'end'],
     done: c => c.goal(0) && c.goal(3),
     learned: '"show ipv6 route" now has an "S ::/0 [1/0]" line with the ISP\'s router as the next hop. ::/0 is the IPv6 default route, the same idea as 0.0.0.0/0.',
   },
@@ -381,6 +386,7 @@ COACH.M12 = [
   },
   {
     id: 'fix-timers', must: true, title: 'Make the timers match', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'configure terminal' },
+    lines: ['configure terminal', 'interface g0/0', 'no ip ospf hello-interval', 'end'],
     how: 'On BRANCH-RTR type, one per line: configure terminal · interface g0/0 · no ip ospf hello-interval · end. (Setting the same timers on EDGE-RTR Gi0/3 would also work: what matters is that both ends agree.)',
     done: c => timersMatch(c.eng),
     learned: c => `Both ends now send a hello every ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').hello} s and declare a neighbor dead after ${wanIf(c.eng, 'EDGE-RTR', 'Gi0/3').dead} s. The next hellos are accepted, and the neighbor moves through INIT, 2WAY, EXSTART, EXCHANGE and LOADING to FULL within a few seconds.`,
@@ -399,6 +405,7 @@ COACH.M12 = [
   },
   {
     id: 'fix-static', must: true, title: 'Remove the stale static route', where: 'EDGE-RTR', cmd: { dev: 'EDGE-RTR', text: 'configure terminal' },
+    lines: ['configure terminal', 'no ip route 10.43.10.0 255.255.255.0 10.42.10.254', 'end'],
     how: 'On EDGE-RTR type, one per line: configure terminal · no ip route 10.43.10.0 255.255.255.0 10.42.10.254 · end',
     done: c => c.goal(1),
     learned: 'With the static gone, the OSPF route is installed: the routing table takes the best remaining source for the prefix.',
