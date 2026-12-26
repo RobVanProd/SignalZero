@@ -21,7 +21,7 @@ export const FLOORS = {
 
 export function transitKit(eng, v, fault) {
   const { devices, links, bench } = eng.s;
-  const t = TRANSIT[bench], r1 = devices.R1;
+  const t = eng.s.handoff || TRANSIT[bench], r1 = devices.R1;
   const r2 = devices.R2 = device('R2', 'router', 'ios', { model: 'CISCO2911/K9', role: 'Branch router' });
   r1.ports['Gi0/1'].ip = { addr: ip(t.r1), len: 30 };
   addPort(r2, 'Gi0/0', { ip: { addr: ip(t.r2), len: 30 }, proxyArp: false });

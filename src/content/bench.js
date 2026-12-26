@@ -45,7 +45,7 @@ export const BENCH_MAC = { 'PC-A': '02000000' + '0a11', 'PC-B': '02000000' + '0a
  * (by default the PCs have none and SRV uses R1).
  */
 export function buildBench(variant = 'A', opts = {}) {
-  const v = BENCH[variant];
+  const v = opts.addresses || BENCH[variant];
   resetDeviceCounter();
   const D = {};
   const add = d => (D[d.id] = d);

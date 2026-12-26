@@ -10,6 +10,7 @@ import { radioKit } from './radio-bench.js';
 import { changeKit } from './change-bench.js';
 import { recoveryKit } from './recovery-bench.js';
 import { offersKit } from './offers-bench.js';
+import { translationKit, patPlan } from './translation-bench.js';
 import { ospfKit } from './ospf-bench.js';
 import { CLINIC_CASES, REHEARSALS } from './clinic-cases.js';
 import { DAYBREAK_CASES, ARRIVALS } from './daybreak-cases.js';
@@ -100,8 +101,10 @@ function clinic(eng, v, fault) {
 
 export function serviceBench(kind, step, transfer) {
   const { variant = 'A', fault: given, released } = step.fresh || {};
-  const v = BENCH[variant], fault = given === 'transfer' ? transfer : given;
-  const eng = buildBench(variant, { clinic: true, radio:kind==='radio' || kind==='daybreak', gw: { 'PC-A': v['R1-lan'], 'PC-B': v['R1-lan'] } });
+  const addresses = kind==='translation' ? patPlan(variant) : null;
+  const v = addresses || BENCH[variant], fault = given === 'transfer' ? transfer : given;
+  const eng = buildBench(variant, { clinic: true, addresses, radio:kind==='radio' || kind==='daybreak', gw: { 'PC-A': v['R1-lan'], 'PC-B': v['R1-lan'] } });
+  if (addresses) eng.s.benchPlan=addresses;
   eng.s.serviceLesson = kind;
   if (kind === 'clinic') clinic(eng, v, fault);
   else server(eng, v, fault);
@@ -115,6 +118,7 @@ export function serviceBench(kind, step, transfer) {
     const d = eng.s.devices;
     for (const id of ['PC-A', 'PC-B']) d[id].ipcfg.static.dns = [ip(v.SRV)];
     if (kind === 'routes') transitKit(eng, v, fault);
+    if (kind === 'translation') translationKit(eng,v,fault);
     if (kind === 'floors') floorKit(eng, v, fault);
     if (kind === 'copper') copperKit(eng, fault);
     if (kind === 'subnets') subnetKit(eng, v, fault);

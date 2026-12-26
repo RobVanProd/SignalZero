@@ -26,6 +26,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L13 · Who answered first? | A client can hear several issuers. It accepts one lease. | Compare the client side with a filtered port, match the selected issuer to its switch port, and verify both users after inspecting replies. | M10, M54 |
 | L14 · The last good copy | A proxy can work when its application is unavailable. | Sweep the eligible workers. Rehearse each zone outage and check the time to restore the service and the age of the records. | M29, M56, M59, M60 |
 | L15 · First admissions | A single URL can reach different servers over several network paths. | Keep PC-B as a wired control. Isolate three causes across the wireless floor, R1 and the provider. | M35, M58, M60 |
+| L16 · Two desks, one address | One public address can stand for several private clients if their return traffic can be distinguished. | Match two source sockets, check the coverage of the overload rule and catch a lost reply beyond the edge. | M17, M18, M26, M37, M57 |
 
 ## Repeating a final case
 
@@ -138,6 +139,12 @@ The last site has one of five radio problems, one of four IPv6 problems and one 
 
 The debrief looks for a survey on the original AP settings, a failed wired IPv6 connection alongside a wired IPv4 response and evidence of a provider problem. These observations can help you review the sequence of your investigation. Missing an observation has no penalty. Give the next operator your own account of how you ruled out another cause before selecting a diagnosis.
 
+## Two desks, one address
+
+Read the pair of TCP attempts beside the router’s translation table. Have the player identify the inside local and inside global socket for each desk. Then take away an interface role. Ask which address the supplier saw, where the reply stopped and what R2 would have needed to return a packet with that destination.
+
+A second failure leaves two correct mappings in place. Check the gateway from SRV. In the later /26, one successful order can conceal an incomplete selector. The acceptance list requires both named transactions, the current pair in the table and coverage of every usable address in the approved network. Two narrower permit entries can satisfy the same contract.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -158,6 +165,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Monitoring and DHCP inspection | `?lesson=L13&start=transfer&fault=trusted` | `?lesson=L13&start=transfer&fault=option` |
 | Availability and recovery | `?lesson=L14&start=transfer&fault=probe` | `?lesson=L14&start=transfer&fault=interval` |
 | First admissions | `?lesson=L15&start=transfer&fault=profile-length-catalog` | `?lesson=L15&start=transfer&fault=spill-unrouted-interval` |
+| Two desks, one address | `?lesson=L16&start=transfer&fault=inside` | `?lesson=L16&start=transfer&fault=gateway` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

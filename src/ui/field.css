@@ -751,3 +751,25 @@
   .day-main .tt-menu .btn{padding:9px 0}
   .day-lede{max-width:48ch}
 }
+
+/* The same two private source ports, as seen at the desks and by the supplier. */
+.pt-ov .pt-ledger{width:min(910px,100%);overflow-wrap:anywhere}
+.pt-ledger .bd p{max-width:76ch;line-height:1.4}
+.pt-ledger details{padding:16px 0 4px;margin-top:18px;border-top:1px solid var(--rule2)}
+.pt-ledger summary{cursor:pointer;color:var(--data);font-weight:600}
+.pt-ledger details p{margin-top:10px}
+.pt-pairs{margin:16px 0}
+.pt-chain{background:var(--night);border:1px solid var(--rule2);padding:16px;display:grid;align-items:center;gap:10px;grid-template-columns:1fr 20px 1fr 20px .8fr}
+.pt-chain+.pt-chain{margin-top:10px}
+.pt-chain samp,.pt-chain b{font:600 15px/1.5 var(--mono);color:var(--data);display:block;margin-top:4px}
+.pt-chain .eyebrow,.pt-chain>span{color:var(--muted)}
+.pt-chain>span{font-size:19px;text-align:center}
+.pt-chain b.pass{color:var(--phos)}
+.pt-chain b.miss{color:var(--fault)}
+.pt-ledger .pt-caption{color:var(--paper2);font-size:16px;margin-bottom:16px}
+@media(max-width:740px){
+  .pt-chain{grid-template-columns:minmax(0,1fr);padding:12px;gap:8px}
+  .pt-chain>span{display:none}
+  .pt-chain div{display:flex;flex-flow:row wrap;justify-content:space-between;gap:2px 10px;align-items:center}
+  .pt-chain samp,.pt-chain b{font-size:14px;margin-top:0}
+}

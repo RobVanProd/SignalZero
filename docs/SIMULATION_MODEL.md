@@ -84,6 +84,8 @@ Lesson 14 follows a Windows client's normal DNS, TCP and HTTPS path to SRV. A lo
 
 Lesson 15 uses the same Wi-Fi, IPv6 and provider models on one site. A drill copies the current network including any client outage. Losing a connection from a desk can spoil a rehearsal before the request reaches the provider. Both clients must separately reach the named primary intake over IPv4 and IPv6 with certificate checks enabled. The four provider drills also test the surviving configuration. The handover occurs without a real deadline.
 
+Lesson 16 uses the packet engine and the normal PAT allocator for the port ledger. Both client connections use the same source port. Their lifetimes overlap in the table although the tests run in sequence. R2 has no private routes. Public addresses are documentation space. Closed TCP entries age out after 60 simulated seconds. The service checks run separately and also exercise name resolution.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

@@ -84,7 +84,7 @@ export class LessonRun {
     return this.transfer && step?.id === 'transfer' ? this.transfer : step;
   }
   get variant() { return this.eng.s.bench; }
-  get v() { return BENCH[this.variant]; }
+  get v() { return this.eng.s.benchPlan || BENCH[this.variant]; }
   get finished() { return this.st.i >= this.lesson.steps.length; }
 
   // ------------------------------------------------------------------ bench

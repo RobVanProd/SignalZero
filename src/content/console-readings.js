@@ -281,6 +281,10 @@ export function interpret(command,output) {
       cmd.includes(' start')?'These are the saved remote terminal settings.':'These are the current remote terminal settings.',
       'Every device that can ping the router can manage it.',
       'Transport input controls the permitted protocols. An inbound access-class restricts sources. Compare the saved and running sections, then test both sources.','SSH ACL');
+  if(has(/^\s*ip nat (inside|outside)/i))
+    return read('Translation policy',/^\s*ip nat (inside|outside)/i,
+      'The router has translation settings.','One particular client has a working translation.',
+      'Read each interface role and the rule that selects traffic. A filtered view can hide the interface names. Send a connection from each client and check the table.','NAT PAT ACL');
   if (/^sh\w* (?:run|sta)/.test(cmd))
     return read('Configuration and operation',/^\s*(?:ip(?:v6)? route |ntp server |logging (?:host|trap) |ip helper-address |switchport (?:trunk|access)|ip access-group )/,
       'The listed statements are configuration instructions.','All of these services have passed an operational check.',

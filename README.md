@@ -19,7 +19,7 @@ npm install
 npm run build           # -> dist/signal-zero.html (single file, works offline)
 ```
 
-Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If your browser blocks local files, serve the folder (`npx serve dist`) and open the printed URL. The room needs WebGL 2. Without it, the game opens at a [day shift title screen](docs/screenshots/day-title.jpg). You can still play all 15 console lessons, the field missions, dispatch and change reviews, and take the Network+ course. Three.js and the fonts are bundled, so no network access is needed at runtime. Progress is stored in the browser and nowhere else.
+Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If your browser blocks local files, serve the folder (`npx serve dist`) and open the printed URL. The room needs WebGL 2. Without it, the game opens at a [day shift title screen](docs/screenshots/day-title.jpg). You can still play all 16 console lessons, the field missions, dispatch and change reviews, and take the Network+ course. Three.js and the fonts are bundled, so no network access is needed at runtime. Progress is stored in the browser and nowhere else.
 
 - **Desktop:** click to capture the mouse, `WASD` move, `E` use, arrow keys turn the view and `Page Up` / `Page Down` tilt it without a mouse, `M` map / IPAM / quick travel, `H` field guide, `T` fast-forward time ×8 (for STP timers and DHCP renewals), `Esc` close / menu.
 - **Touch:** left stick to move, drag the right side to look, `USE` to open what you are looking at. Map and menu are in the bar at the top.
@@ -44,7 +44,7 @@ Once you can use those tools, try **Lesson 7 · Opening rounds**. Trace one requ
 
 After the Wi-Fi, dual-stack and recovery workshops, take **Lesson 15 · First admissions**. Compare the same page on a wired desk and a wireless one. Find three problems at one site. Verify all four paths and rehearse outages before accepting the handover.
 
-Each of the 25 Network+ objectives links to at least one of the 15 console lessons. Every lesson ends with an independent case. Use **Training route → Final case only** for follow-ups. An unaided repair with a matching diagnosis counts as solo. Try a different plan and fault at least a day later for a recheck. The game keeps written explanations for reflection. It cannot judge your reasoning.
+Each of the 25 Network+ objectives links to at least one of the 16 console lessons. Every lesson ends with an independent case. Use **Training route → Final case only** for follow-ups. An unaided repair with a matching diagnosis counts as solo. Try a different plan and fault at least a day later for a recheck. The game keeps written explanations for reflection. It cannot judge your reasoning.
 
 For a short check across all five domains, open **Field missions → Change review**. Predict two outcomes on each of five proposals. Approve or edit the plan. Reports open after the fifth decision. Rehearse a missed case, study the linked instrument and use **Same skills, new sites** to repeat later. A missed forecast, failed release or returned plan directs you back to the relevant job in **Network+ practice plan**. Direct entry is `?field=review`.
 
@@ -97,6 +97,7 @@ See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.m
 | **Lesson 13 · Who answered first?** | Mirror a single discovery. Compare two lease offers, trace the selected reply to its port and protect the other desk’s access. |
 | **Lesson 14 · The last good copy** | Compare proxy and worker health. Test each zone outage, then recover the service and the records under two separate limits. |
 | **Lesson 15 · First admissions** | Diagnose a wireless, IPv6 and provider problem together. Compare observations from both clients before and after the repairs. |
+| **Lesson 16 · Two desks, one address** | Send two requests using the same TCP source port. Trace each translation and track the response back to the right client. |
 | **Day shift · Field missions** | 105 interactive work orders across 21 chapters. Predict the result of 210 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
 | **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
 | **Change review** | Review a proposal from each exam domain. Eight mixed rounds use 40 field instruments. The first forecasts and the submitted plans stay separate. |
@@ -179,7 +180,7 @@ docs/           simulation model, curriculum, course, identity, QA status and th
 npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through desktop and phone controls, after a build
-npm run test:field      # orientation, lessons 2–15, change review, field orders, calls and saves
+npm run test:field      # orientation, lessons 2–16, change review, field orders, calls and saves
 node scripts/night-check.mjs 14  # try every type alone and paired on 14 site plans
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 npm run dev             # rebuild on every change

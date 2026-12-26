@@ -75,6 +75,13 @@ export function serviceFrames(eng, probes, events) {
     if (f.kind === 'arp-failed') f.detail = 'No ARP reply for ' + fmtIp(f.nh) +
       ' reached ' + f.from + '. Check the address and which devices share that broadcast domain.';
     if (!req || req.proto === 'icmp') continue;
+    const translation=r?.fwd?.nat?.find(n=>n.router===f.from);
+    if (translation && f.kind==='ip') {
+      const n=translation,inside=fmtIp(n.inside)+':'+n.insidePort,external=fmtIp(n.outside)+':'+n.port;
+      f.detail=f.dir==='reply'?
+        'PAT at '+n.router+' restores the destination socket. The reply came to '+external+' and now goes to '+inside+'.':
+        'PAT at '+n.router+' changes the source socket from '+inside+' to '+external+'. The destination is still '+fmtIp(f.pkt.dst)+':'+f.pkt.dport+'.';
+    }
     const label = req.dport === 53 ? 'DNS' : req.dport === 443 ? 'HTTPS connection' : req.proto.toUpperCase();
     if (f.kind === 'ip' && !f.label) f.label = label + ' · ' + f.from + ' → ' + f.to[0];
     if (f.kind === 'delivered') f.detail = 'The packet reached ' + f.at + '. The service still has to accept it and send a useful reply.';
