@@ -51,7 +51,7 @@ async function solve(p, m, solo) {
     else await input.fill(String(field.ref));
   }
   assert.ok(await btn(p, /^Verify service$/i).isDisabled(), m.id + ' dirty draft');
-  if (solo) assert.equal(await p.locator('.fd-rehearse,.fd-next').count(), 0, m.id);
+  if (solo) assert.equal(await p.locator('.fd-rehearse,.fd-next,.fd-follow').count(), 0, m.id);
   else {
     await p.locator('.fd-rehearse summary').click();
     assert.match(await p.locator('.fd-preview').innerText(), /All checks would pass/);
@@ -290,6 +290,45 @@ async function flat() {
   console.log('PASS WebGL-free missions, course and playtest isolation');
 }
 
+async function signals() {
+  const p = await browser.newPage({ viewport: { width: 320, height: 680 } });
+  collect(p);
+  const pane = p.locator('.fd-follow');
+  for (const m of FIELD_MISSIONS.slice(0, 10)) {
+    await p.goto(url + '?field=' + m.id);
+    await pane.waitFor();
+    const job = m.make(0), paths = job.read(settings(job, 'ref')).follow;
+    for (const path of paths) {
+      if (paths.length > 1) await pane.getByRole('button', { name: path.name, exact: true }).click();
+      const last = path.steps.at(-1);
+      await pane.locator('.fd-stages button').last().click();
+      assert.equal(await pane.locator('samp').textContent(), last.detail);
+      await layout(p, m.id + ' · ' + path.name);
+    }
+    await btn(p, /introduce fault/i).click();
+    const failure = job.read(settings(job)).follow.find(t => !t.steps.at(-1).ok);
+    assert.ok(failure);
+    const jump = btn(p, /^first stop$/i, '.fd-follow');
+    if (await jump.isVisible()) await jump.click();
+    assert.equal(await pane.locator('samp').textContent(), failure.steps.at(-1).detail);
+    assert.match(await pane.locator('.fd-scope').innerText(), /STOP/);
+    if (m.id === 'F03') {
+      await btn(p, /previous/i, '.fd-follow').click();
+      await btn(p, /next step/i, '.fd-follow').click();
+      assert.match(await pane.locator('samp').textContent(), /No Discover/);
+      await p.locator('#fd-relay').fill('10.30.10.10');
+      assert.match(await pane.locator('samp').textContent(), /giaddr/);
+    }
+    assert.equal(await record(p,m), null);
+    await btn(p, /take guided job/i).click();
+    await pane.locator('summary').click();
+    assert.ok(await pane.locator('.fd-stage').isVisible());
+    await layout(p, 'guided ' + m.id);
+  }
+  await p.context().close();
+  console.log('PASS first ten guided traces, service stops and live edits');
+}
+
 async function instruments() {
   const p = await browser.newPage({ viewport: mobile });
   collect(p);
@@ -468,7 +507,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [plan, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [plan, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

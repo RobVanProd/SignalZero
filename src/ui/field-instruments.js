@@ -6,6 +6,7 @@ import { PLACE } from '../brand/halden.js';
 import { display, configure, healthy } from '../field/instruments.js';
 import { changesBetween } from '../field/walkthrough.js';
 import { packetWalk, linkPlan, rackElevation, recordsPanel } from './field-diagrams.js';
+import { followPanel } from './field-signals.js';
 
 export const button = (text, action, cls = '', attrs = {}) =>
   h('button', { type: 'button', class: 'btn ' + cls, onclick: action, ...attrs }, text);
@@ -96,9 +97,10 @@ export const buttons = (...items) => h('div', { class: 'fd-buttons' }, items);
 export const facts = items => h('dl', { class: 'fd-facts' }, items.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
 export const letterhead = form => h('div', { class: 'fd-letter' }, paperMark(16), PLACE.org, h('span', {}, formName(form)));
 
-export function monitor(report, before, tips, example = false) {
+export function monitor(report, before, tips, example = false, trace) {
   const passed = report.tests.filter(t => t.ok).length;
   return h('div', { class: 'fd-monitor' }, drawing(report.diagram),
+    report.follow && trace && followPanel(report.follow, trace),
     h('div', { class: 'fd-result ' + (healthy(report) ? 'pass' : 'miss'), role: 'status' },
       example ? 'Example · Service readings' : 'Deployed · Service readings', h('strong', {}, passed, ' / ', report.tests.length, ' pass')),
     readings(report, before, tips));
@@ -169,7 +171,7 @@ export function deploymentPanel({ run, live, save, act, message, coached, tips, 
   return h('section', { class: 'glass fd-instrument' },
     h('div', { class: 'fd-meterhead' }, h('h3', {}, run.spec.tool), flag), ctl.el, preview && preview.el, note,
     buttons(deploy, verify, discard, rollback),
-    monitor(live, before, tips),
+    monitor(live, before, tips, false, coached && !remote && {}),
     h('div', { class: 'fd-keys' }, 'Revisions ', s.changes, '  /  User checks ', s.attempts,
       s.changes > s.checked ? '  /  Awaiting verification' : s.attempts && !remote ? '  /  Failed' : ''));
 }

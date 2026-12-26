@@ -188,13 +188,15 @@ export class FieldDesk {
     this.run = null;
     const working = settings(job, 'ref'), original = job.read(working);
     const draft = { ...working };
+    const trace = { open: true };
     const trials = experimentCard(m, job, (config, report) => reset(config || working, report));
     const ticket = this.ticket('01  /  Working example', h('b', {}, m.action),
       h('p', {}, m.lesson),
       fieldNotes(m),
       trials.el,
       h('details', {}, h('summary', {}, 'Example site plan'), h('p', {}, job.ticket), facts(job.facts)),
-      h('p', { class: 'fd-sub' }, 'Run a prediction or edit any setting. Nothing here is scored. Your work order will use a different site.'),
+      h('p', { class: 'fd-sub' }, original.follow ? 'Use Follow the signal to see each step. Change a setting and look for the first stop. This example is unscored.' :
+        'Run a prediction or edit any setting. Nothing here is scored. Your work order will use a different site.'),
       buttons(button(active ? 'Resume work order →' : 'Take guided job →', () => this.start(false), 'primary'),
         !active && button('Go solo', () => this.start(true))),
       !active && this.file.firstSolo && h('small', {}, this.whenDue()));
@@ -207,7 +209,7 @@ export class FieldDesk {
         clear(out).append(h('p', { class: 'fd-error', role: 'status' }, 'Complete the highlighted settings to run the example.'));
         return;
       }
-      clear(out).append(monitor(report || job.read(config), original, true, true));
+      clear(out).append(monitor(report || job.read(config), original, true, true, trace));
     };
     let ctl;
     const reset = (config, report) => {

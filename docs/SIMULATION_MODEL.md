@@ -6,6 +6,8 @@ The deterministic district engine (`src/engine/`) drives the room, device consol
 
 The [field instruments](FIELD_MISSIONS.md) have deterministic site parameters and local measurements. Each instrument reads its deployed values to produce a diagram, service checks and diagnostic feedback. A draft is inert. A valid deployment saves the previous revision. A rollback deploys the earlier values as a new revision. Test results are separate from edits.
 
+In the first two chapters, **Follow the signal** shows the decisions behind each reading. The walk stops at the first failed step on the chosen path. A working visit can coexist with a separate failed safety check. For instance, a successful connection through a broad rule in F05 leaves management exposed. These are explanatory views of the field models. The district packet engine and its packet capture tool run separately.
+
 On guided field orders the coach checks small groups of changes against a copy of the deployed settings. It selects a group that restores a check and preserves the ones already passing. Paired changes show what fails when each one is tried alone. The player can rehearse any valid draft. The receipt still requires an actual deployment and a separate user test, and any configuration that passes the checks works. Solo and dispatch orders have no rehearsal.
 
 Each [dispatch call](FIELD_MISSIONS.md#dispatch-calls) combines three independent local test rigs. One or two start with a fault. The others start in their commissioned configuration. A station can measure its own segment even when a different station is down. The callback evaluates all three local contracts together. It does not emulate packets crossing from one rig to another.

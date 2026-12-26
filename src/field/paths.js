@@ -3,6 +3,7 @@ import { fmtIp6, parseCidr6, withIid } from '../engine/ipv6.js';
 import { lookup } from '../engine/routing.js';
 import { consistentCarriage, egressTag, ingressVlan } from '../engine/switching.js';
 import { lab, reach } from '../exam/lab.js';
+import { blockPaths, trunkPaths, routerPaths, treePath, addressPath } from './signals.js';
 import { address, check, number, path, pick, prefix, table, toggle, v6prefix } from './instruments.js';
 
 function space(n) {
@@ -23,6 +24,7 @@ function space(n) {
       const inside = nets.every(p => p.len >= 25 && inSubnet(p.ip, pool, 25));
       const conflicts = nets.flatMap((p, i) => nets.slice(i + 1).flatMap((q, j) => overlaps(p.ip, p.len, q.ip, q.len) ? [names[i] + ' + ' + names[i + j + 1]] : []));
       return {
+        follow: blockPaths(names, sizes, nets, ranges, len, pool),
         diagram: table(['Group', 'First host', 'Last host', 'Broadcast'], ranges.map((r, i) => [names[i], fmtIp(r.first), fmtIp(r.last), fmtIp(broadcastOf(nets[i].ip, nets[i].len))])),
         tests: [
           ...ranges.map((r, i) => check(names[i], nets[i].len === len[i], r.count + ' usable for ' + sizes[i],
@@ -58,6 +60,7 @@ function trunk(n) {
         return [name, v, !local.allowed.includes(v) ? 'Pruned' : tag ?? 'Untagged', !local.allowed.includes(v) ? '—' : dest.vlan ?? 'Dropped', ok];
       });
       return {
+        follow: trunkPaths(rows, data, voice, native),
         diagram: table(['Source', 'Local VLAN', 'Wire tag', 'Far VLAN'], rows.map(r => r.slice(0, 4))),
         tests: [
           ...rows.map(([name, v, tag, far, ok]) => check(name + ' round trip', ok,
@@ -91,6 +94,7 @@ function routes(n) {
       const tie = p.len === learned.len && p.ip === learned.net && c.distance === learned.ad;
       const rows = [site + 5, site + 230, other, '203.0.113.9'].map(ip => [ip, ...[before, fixed].map(t => lookup(t, parseIp(ip)).via)]);
       return {
+        follow: routerPaths(rows, before, fixed),
         diagram: table(['Destination', 'Normal', 'OSPF lost'], rows),
         tests: [
           check('Normal branch route', rows.slice(0, 2).every(r => r[1] === 'OSPF') && !tie, tie ? 'Distance tie on /24' : rows.slice(0, 2).map(r => r[1]).join(' / '),
@@ -140,6 +144,7 @@ function spanning(n) {
         while (!reach(e, 'A', '192.0.2.2') && delay <= 30) { e.advance(1); delay++; }
       }
       return {
+        follow: treePath(core, root, rows, tree, delay),
         diagram: table(['Riser', 'East port', 'West port'], rows),
         tests: [
           check('Root election', root === core && c.priority < base && c.priority >= floor, (root || 'No stable root') + (c.priority === base ? ' · tie by MAC' : c.priority < floor ? ' · reserved priority' : ''), 'The lowest bridge ID wins. Use a lower base priority on ' + core + ' within the site range so hardware replacement cannot flip a tie.'),
@@ -173,6 +178,7 @@ function dual(n) {
       const addr = slaac ? fmtIp6(withIid(p.addr, '0000000000000042')) : dhcp ? fmtIp6(withIid(provider.addr, '0000000000000020')) : 'Link-local only';
       const correct = p.addr === provider.addr && p.len === provider.len;
       return {
+        follow: addressPath(c, ra, addr, dhcp, slaac, correct),
         diagram: path(['ICMPv6', ra ? 'RA received' : 'No RA', ra], ['Address', slaac ? 'SLAAC' : dhcp ? 'DHCPv6' : 'fe80::', slaac || dhcp], ['Default', ra ? 'fe80::1' : 'None', ra]),
         tests: [
           check('Router discovery', ra, ra ? 'Default via fe80::1' : 'No default router', 'Allow ICMPv6 and send RAs. Even a stateful DHCPv6 client here relies on the RA for its router.'),

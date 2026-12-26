@@ -1,5 +1,6 @@
 import { address, check, number, path, pick, prefix, table, toggle } from './instruments.js';
 import { fmtIp, fmtMask, hostRange, inSubnet, networkOf, parseCidr, parseIp } from '../engine/ipv4.js';
+import { jackPaths, hostPaths, leasePath, namePaths, sessionPath } from './signals.js';
 
 const leadOptions = ['Empty', 'Switch Gi1', 'Switch Gi2', 'Switch Gi3', 'Console'];
 const roles = ['Records', 'Paging', 'Visitors'];
@@ -35,6 +36,7 @@ function patch(n) {
         return ['1 Gb/s', ports[p]];
       });
       return {
+        follow: jackPaths(jacks, outlets, wires, lines),
         diagram: table(['Jack', 'Patch', 'Link', 'Network'], lines.map(([link, lan], i) => [jacks[i], wires[i], link, lan])),
         tests: lines.map(([link, lan], i) => check(outlets[i] + ' outlet', lan === outlets[i],
           lan === outlets[i] ? 'Service reachable at 1 Gb/s' : lan === '—' ? link : 'Carrier up on ' + lan,
@@ -67,7 +69,8 @@ function gateway(n) {
       const reachable = local(gw) && gw === router;
       const server = outside && reachable;
       return {
-        diagram: table(['Destination', 'Route', 'ARP target'], [printer, remote].map(ip => [fmtIp(ip), local(ip) ? 'On link' : 'Default', fmtIp(nh(ip))])),
+        follow: hostPaths(pc, c.bits, printer, remote, gw, print, outside, reachable),
+        diagram: table(['Destination', 'Route', 'ARP target'], [printer, remote].map(ip => [fmtIp(ip), local(ip) ? 'On link' : 'Default', local(nh(ip)) ? fmtIp(nh(ip)) : 'No local next hop'])),
         tests: [
           check('Connected route', c.bits === len, fmtIp(networkOf(pc, c.bits)) + '/' + c.bits + ' · ' + fmtMask(c.bits), 'Match the prefix assigned to this Ethernet segment. More prefix bits make a smaller local network.'),
           check('Print locally', print, print ? 'Direct frame to printer' : 'Sent toward the gateway', 'The printer should be inside the connected route. A prefix that is too long can put it outside.'),
@@ -99,6 +102,7 @@ function leases(n) {
       const leased = safe && relay ? Math.min(capacity, count) : 0;
       const use = leased > 0 && c.option === gateway;
       return {
+        follow: leasePath(network, c.relay, server, gateway, c.first, c.option, relay, safe, leased, count),
         diagram: path(['Discover', 'Broadcast', true], ['Offer', leased ? network + c.first : 'None', !!leased], ['Request', leased ? 'Selected' : 'Waiting', !!leased], ['ACK', leased ? leased + ' leases' : 'Waiting', !!leased]),
         tests: [
           check('Relay log', relay, relay ? 'Discover via ' + gateway : 'No Discover at server', 'A local broadcast stops at a router. Forward it to the server on the other subnet.'),
@@ -128,6 +132,7 @@ function names(n) {
       const changed = c.serial > oldSerial, reply = changed ? c.a : retired;
       const cached = c.flush === 'Keep cached answer', target = cached ? retired : reply;
       return {
+        follow: namePaths(domain, live, retired, c.a, c.serial, oldSerial, changed, reply, seconds, cached, target),
         diagram: table(['Lookup', 'Address', 'Source'], [['Authoritative', c.a, 'Primary'], ['nslookup', reply, 'Secondary'], ['Browser', target, cached ? 'Cache' : 'Fresh query']]),
         tests: [
           check('Zone transfer', changed, changed ? 'Serial ' + c.serial + ' loaded' : 'Still serving ' + oldSerial, 'Secondaries compare the SOA serial before requesting newer zone data. Increment the published value.'),
@@ -157,6 +162,7 @@ function layers(n) {
       const allowed = c.protocol === 'TCP' && c.permit === port && inSubnet(parseIp(vip), rule.ip, rule.len);
       const handshake = allowed && c.listener === port, tls = handshake && c.cert === app;
       return {
+        follow: sessionPath(app, vip, port, allowed, handshake, tls),
         diagram: path(['L3', 'Echo reply', true], ['L4', !allowed ? 'Timeout' : handshake ? 'SYN-ACK' : 'Reset', handshake], ['TLS', !handshake ? 'Waiting' : tls ? 'Valid' : 'Wrong name', tls], ['L7', tls ? 'HTTP 200' : 'No request', tls]),
         tests: [
           check('Firewall log', allowed, (allowed ? 'ALLOW ' : 'DROP ') + 'TCP → ' + vip + ':' + port, 'A successful ICMP echo proves an IP path. The URL uses a separate TCP destination port.'),
