@@ -11,6 +11,8 @@ import { display, configure, settings } from '../field/instruments.js';
 import { experimentCard } from './bench-experiments.js';
 import { fieldNotes } from './field-notes.js';
 import { trainingPlan } from './field-plan.js';
+import { DispatchScreen, dispatchLabel } from './field-dispatch.js';
+import { callFor, callUsing } from '../field/calls.js';
 
 const load = (store, m) => openFile(store.load(FIELD_KEY + m.id));
 const statuses = (store, now = Date.now()) => Object.fromEntries(FIELD_MISSIONS.map(m => [m.id, statusOf(load(store, m), now)]));
@@ -33,9 +35,24 @@ export class FieldDesk {
     this.store = host.store;
     this.volatile = new Map();
     this.root = h('div', { class: 'fd', 'aria-label': 'Day shift · Field missions' });
-    this.ov = overlay(this.root, { cls: 'fd-ov', dismissable: false, onClose: () => this.m || this.inPlan ? this.board() : this.exit() });
-    if (id === 'plan' || id?.startsWith('plan-')) this.plan(id.slice(5));
+    this.ov = overlay(this.root, { cls: 'fd-ov', dismissable: false, onClose: () => this.back() });
+    if (id === 'dispatch' || callFor(id)) this.calls(callFor(id));
+    else if (id === 'plan' || id?.startsWith('plan-')) this.plan(id.slice(5));
     else this.open(fieldMission(id));
+  }
+
+  back() {
+    if (this.dispatch?.current) return this.dispatch.roster();
+    if (this.m || this.inPlan || this.dispatch) return this.board();
+    this.exit();
+  }
+
+  calls(call) {
+    this.m = this.run = null;
+    this.inPlan = false;
+    this.dispatch = new DispatchScreen(this);
+    if (call) this.dispatch.open(call);
+    else this.dispatch.roster();
   }
 
   exit(view, args) {
@@ -50,7 +67,7 @@ export class FieldDesk {
     if (current !== this.snapshot || this.store.wiped) {
       this.volatile.delete(this.key);
       this.board();
-      this.notice.textContent = 'This work order changed in another tab. Reopen it to see the latest copy.';
+      this.notice.textContent = 'This assignment changed in another tab. Reopen it to see the latest copy.';
       return false;
     }
     if (!this.store.save(this.key, this.file)) {
@@ -65,7 +82,7 @@ export class FieldDesk {
   }
 
   page(body, keep = false) {
-    const back = (this.m || this.inPlan) && button('← Board', () => this.board(), 'small ghost');
+    const back = (this.m || this.inPlan || this.dispatch) && button(this.dispatch?.current ? '← Calls' : '← Board', () => this.back(), 'small ghost');
     this.notice = h('div', { class: 'fd-notice', role: 'alert' }, this.warning || '');
     const top = h('header', { class: 'fd-head' },
       h('div', { class: 'fd-brand' }, lightMark(31), h('div', {}, h('b', {}, 'Day shift'), tag('Field missions'))),
@@ -80,7 +97,7 @@ export class FieldDesk {
 
   statuses() {
     const st = statuses(this.store);
-    for (const [k, file] of this.volatile) st[k.slice(FIELD_KEY.length)] = statusOf(file);
+    for (const [k, file] of this.volatile) if (k.startsWith(FIELD_KEY)) st[k.slice(FIELD_KEY.length)] = statusOf(file);
     return st;
   }
 
@@ -96,7 +113,7 @@ export class FieldDesk {
   }
 
   board() {
-    this.m = this.run = null;
+    this.m = this.run = this.dispatch = null;
     this.inPlan = false;
     const st = this.statuses();
     const next = recommend(st), district = id => FIELD_MISSIONS.filter(m => m.district === id);
@@ -105,15 +122,18 @@ export class FieldDesk {
       return [id, jobs.length && jobs.every(m => st[m.id].solo) ? 'ok' : jobs.some(m => st[m.id].done) ? 'degraded' : 'unknown'];
     }));
     const key = next.id, todo = st[key].active ? 'Resume' : st[key].due ? 'Recheck' : st[key].done ? 'Try solo' : 'Start';
+    const calls = dispatchLabel(this);
     const intro = h('section', { class: 'slip canary holes fd-intro' }, letterhead('field'),
       h('div', { class: 'fd-introline' }, h('h2', {}, 'Field missions'), skyline(states)),
       h('p', {}, 'Start on a working network. Break one thing and watch what changes. Then take a work order at another site and prove the repair from the user’s end.'),
       buttons(button(todo + '  /  ' + key + '  ·  ' + next.title + '  →', () => this.open(next, st[key].done), 'primary'),
-        button('Network+ practice plan', () => this.plan())));
+        button('Network+ practice plan', () => this.plan()),
+        button(calls, () => this.calls(), 'small dp-link')));
     const indicators = h('section', { class: 'glass fd-record', 'aria-label': 'Field progress' }, tag('Service record  /  This device'),
       h('div', { class: 'fd-numbers' }, [['done', 'Closed'], ['solo', 'Solo'], ['retained', 'Rechecked']].map(([k, label]) =>
         h('div', {}, h('b', {}, count(FIELD_MISSIONS, st, k)), h('span', {}, ' / ', FIELD_MISSIONS.length), h('div', {}, label)))),
-      h('p', {}, 'A solo job uses no coaching. Recheck on a different site at least 24 hours later. This record stays separate from the exam course.'));
+      h('p', {}, 'A solo job uses no coaching. Recheck on a different site at least 24 hours later.'),
+      button(calls, () => this.calls(), 'small dp-link'));
     const rail = h('nav', { class: 'fd-rail', 'aria-label': 'Field chapters' });
     const list = h('section', { class: 'fd-list glass', 'aria-label': 'Work orders', 'aria-live': 'polite' });
     const fill = (i, clicked = false) => {
@@ -139,6 +159,7 @@ export class FieldDesk {
   open(m, solo = false) {
     if (!m) return this.board();
     this.inPlan = false;
+    this.dispatch = null;
     this.m = m;
     this.chapter = m.chapter;
     this.key = FIELD_KEY + m.id;
@@ -263,6 +284,7 @@ export class FieldDesk {
     const next = FIELD_MISSIONS[FIELD_MISSIONS.indexOf(m) + 1];
     const marked = this.file.retained === r ? 'Rechecked' : r.solo ? 'Solo' : 'Guided';
     const edits = run.job.fields.filter(f => r.config[f.id] !== f.start);
+    const call = callUsing(m.id);
     const receipt = h('article', { class: 'slip holes fd-ticket' }, letterhead('fieldDone'),
       tag('03  /  Verified  ·  ' + m.id + '–' + r.n), h('h2', {}, m.title),
       h('div', { class: 'fd-seal' }, stamp(marked, 'Service restored')),
@@ -271,6 +293,7 @@ export class FieldDesk {
         'This repair was guided. Try a solo call at a site where the same settings will fail.'),
       buttons(button('New solo site →', () => this.start(true), 'primary'),
         next && button('Next · ' + next.id, () => this.open(next)), button('Board', () => this.board(), 'ghost')),
+      call && r.solo && buttons(button('Dispatch  /  ' + call.title + ' →', () => this.calls(call), 'small')),
       this.host.course && h('details', {}, h('summary', {}, 'Continue in the Network+ course'),
         h('p', {}, 'The course keeps its own record. Use these pages for the full objectives.'),
         buttons(...m.objectives.map(id => button(id + ' ' + objective(id).title, () => this.exit('manual', { objective: id }), 'small')),

@@ -6,6 +6,8 @@ The deterministic district engine (`src/engine/`) drives the room, device consol
 
 The [field instruments](FIELD_MISSIONS.md) have deterministic site parameters and local measurements. Each instrument reads its deployed values to produce a diagram, service checks and diagnostic feedback. A draft is inert. A valid deployment saves the previous revision. A rollback deploys the earlier values as a new revision. Test results are separate from edits.
 
+Each [dispatch call](FIELD_MISSIONS.md#dispatch-calls) combines three independent local test rigs. One or two start with a fault. The others start in their commissioned configuration. A station can measure its own segment even when a different station is down. The callback evaluates all three local contracts together. It does not emulate packets crossing from one rig to another.
+
 During Mutual Aid, the district engine combines one such site report with a named carrier service in `evaluateFlows`. The wall, city and verification all use that combined health. The district engine carries district packets. The radio, cloud and recovery drills calculate measurements locally. No packets leave the game and no provider API is involved. Reload rebuilds the site report from the deployed settings. A new deployment invalidates both proofs, even if the new plan also works. Campaign state stays in the shift save. Separate day jobs store one local file per mission.
 
 ## Layer 1 — `link.js`

@@ -6,10 +6,11 @@ What the shift trains, incident by incident. Builds on the v0.2 plan in [`protot
 
 Start with **Lesson 1**. Follow the frame to a local host and to the gateway. Work through a field example before each unfamiliar incident. At the bench, predict what should change, try it and compare the readings. Then repair a different installation on your own. On night shift, put those techniques together on the same network and verify the repair from the desk that reported it.
 
-The game keeps three records.
+The game keeps separate records.
 
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.
 - **Day shift** tracks individual field missions. A solo job uses no coach. A recheck requires another solo repair started at least 24 hours after the first one, on a site where the original solution fails.
+- **Dispatch** records the first measurement flagged on each call and the result of the final callback. You can close the call after an incorrect first lead.
 - **The Network+ course** covers the 25 published objectives in manual pages, questions, practical exercises and mock exams. See [the course guide](EXAM_COURSE.md). Its points include terminology, comparisons and processes that cannot all be tested by a simulated outage.
 
 These records measure different things. The same technique can appear on the bench, in a campaign incident and on a course practical. Adding the counts would overstate the number of distinct skills.
@@ -71,6 +72,10 @@ All 30 incidents have an optional step-by-step coach. Act III brings faults from
 ## Field missions
 
 See the [field guide to the installations](FIELD_MISSIONS.md). Each has one working example and seven site variants. A new order uses different constraints so copying the last repair will fail. The service wall uses some of the same instruments on the night shift. It never awards independent field credit.
+
+## Dispatch calls
+
+The [20 dispatch calls](FIELD_MISSIONS.md#dispatch-calls) reuse the same 60 instruments. For example, on D06 the player chooses between optical, site-to-site and packet size tests. A small payload can cross the tunnel while a large one fails. A healthy test can rule out a cause. If the player flags that healthy result, the debrief records the false lead. Passing the call requires fixing the affected installations, locally verifying each repair and repeating all three checks.
 
 ## Night Shift fault library (challenges)
 

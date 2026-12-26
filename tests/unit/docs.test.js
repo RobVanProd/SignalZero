@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MISSIONS } from '../../src/content/missions.js';
 import { CHAPTERS, FIELD_MISSIONS } from '../../src/field/index.js';
+import { CALLS } from '../../src/field/calls.js';
 import { trialsFor } from '../../src/field/experiments.js';
 import { FAULTS } from '../../src/content/challenges.js';
 import { COACH } from '../../src/content/coach.js';
@@ -51,6 +52,10 @@ test('the field guide lists every instrument, experiment, objective and linked r
     const night = MISSIONS.find(t => t.response?.field === m.id)?.id || '—';
     assert.deepEqual(entries[i].slice(2, -2).split(' | '), [m.id + ' · ' + m.title, m.tool, m.experiment, m.objectives.join(', '), night]);
   }
+  const cases = t.split('\n').filter(line => /^\| D\d\d ·/.test(line));
+  assert.equal(cases.length, CALLS.length);
+  for (const [i, c] of CALLS.entries()) assert.deepEqual(cases[i].slice(2, -2).split(' | '),
+    [c.id + ' · ' + c.title, ...c.stations.map(p => p.field + ' · ' + p.label)]);
 });
 
 test('the document about the course counts what there is and gives the bar as the code has it', () => {

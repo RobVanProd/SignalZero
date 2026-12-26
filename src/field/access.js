@@ -185,7 +185,9 @@ function management(n) {
         diagram: table(['SSH session', 'Normal', 'Duct cut'], [['Operator', out(true, true), out(cut, true)], ['General staff', out(true, false), out(cut, false)]]),
         tests: [
           check('Authorized session', session && edge, out(true, true), 'Allow the designated jump host and map the terminal server line to the router’s console port.'),
-          check('Role restriction', c.role === roles[0] && source, out(true, false), 'Grant console access to the operator role. Blocking all staff would also stop the repair.'),
+          check('Role restriction', c.role === roles[0] && source,
+            !source ? 'Jump source denied before role check' : c.role === roles[2] ? 'Operator and general staff both denied' : 'General staff · ' + out(true, false),
+            'Grant console access to the operator role. Blocking all staff would also stop the repair.'),
           check('Production cut', cut && session && edge, out(cut, true), 'Use the independently powered path that avoids the production duct. A separate IP network over the same cable fails the cut drill.'),
         ],
       };

@@ -4,8 +4,10 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import { FIELD_MISSIONS } from '../../src/field/index.js';
+import { FIELD_MISSIONS, fieldMission } from '../../src/field/index.js';
 import { FIELD_KEY, DAY, validPlan } from '../../src/field/run.js';
+import { CALLS } from '../../src/field/calls.js';
+import { DISPATCH_KEY } from '../../src/field/dispatch.js';
 import { settings } from '../../src/field/instruments.js';
 import { trialsFor, experiment } from '../../src/field/experiments.js';
 
@@ -268,8 +270,108 @@ async function plan() {
   console.log('PASS all 25 objectives, saved links to workbench, course and practice');
 }
 
+async function dispatch() {
+  const p = await (await browser.newContext({ viewport: laptop })).newPage();
+  collect(p);
+  await p.goto(url + '?field');
+  await btn(p, /dispatch calls/i).click();
+  const file = id => p.evaluate(key => JSON.parse(localStorage.getItem(key)), DISPATCH_KEY + id);
+  const probe = i => p.locator('[data-probe="' + i + '"]').click();
+  const flag = j => p.locator('[data-reading="' + j + '"]').click();
+  const callBack = () => btn(p, /call back.*verify all/i).click();
+  await p.locator('.dp-roster').waitFor();
+  await layout(p, 'Dispatch desk');
+  await btn(p, /two stations/i).click();
+  let stale;
+  for (const [k, c] of CALLS.entries()) {
+    await p.setViewportSize(k % 2 ? laptop : mobile);
+    await p.locator('[data-call=' + c.id + ']').click();
+    await p.locator('.dp-idle').waitFor();
+    assert.equal(await p.locator('.fd-settings,.fd-monitor,.fd-trial,.fd-notes').count(), 0);
+    const s = (await file(c.id)).active;
+    await layout(p, c.id + ' ticket');
+    const indices = [0, 1, 2];
+    const bad = indices.filter(i => s.mask & (1 << i));
+    assert.equal(bad.length, 2, c.id);
+    if (k === 0) {
+      await probe(indices.find(i => !bad.includes(i)));
+      await flag(0);
+      await p.locator('.dp-response').waitFor();
+      assert.equal(await p.locator('.fd-settings').count(), 0);
+      await callBack();
+      assert.match(await p.locator('.dp-hold').innerText(), /Hold/);
+    }
+    for (const [a, i] of bad.entries()) {
+      await probe(i);
+      await p.locator('.dp-probe details summary').click();
+      await layout(p, c.id + ' measurements');
+      assert.equal(await p.locator('.fd-settings,.fd-readings').count(), 0);
+      const m = fieldMission(c.stations[i].field), job = m.make(s.slots[i].n);
+      const report = job.read(settings(job));
+      assert.deepEqual(await p.locator('.dp-readings samp').allTextContents(), report.tests.map(t => t.reading));
+      await flag(report.tests.findIndex(t => !t.ok));
+      await p.locator('.dp-repair').waitFor();
+      await layout(p, c.id + ' repair');
+      for (const f of job.fields) {
+        const input = p.locator('#fd-' + f.id);
+        if (f.options) await input.selectOption(String(f.ref));
+        else await input.fill(String(f.ref));
+      }
+      if (!k && !a) {
+        // Reopen this exact work order from its URL without losing its draft.
+        await p.goto(url + '?field=' + c.id);
+        await p.locator('.dp-repair').waitFor();
+        for (const f of job.fields) assert.equal(await p.locator('#fd-' + f.id).inputValue(), String(f.ref));
+        stale = await p.context().newPage();
+        collect(stale);
+        await stale.goto(url + '?field=' + c.id);
+        await stale.locator('.dp-repair').waitFor();
+      }
+      assert.ok(await btn(p, /test site/i).isDisabled());
+      await btn(p, /^Deploy settings$/i).click();
+      assert.equal((await file(c.id)).completed, 0);
+      await btn(p, /^Test site$/i).click();
+      await p.locator('.dp-idle').waitFor();
+      if (!a) {
+        await callBack();
+        assert.match(await p.locator('.dp-hold').innerText(), /Hold/);
+      }
+    }
+    await callBack();
+    await p.locator('.dp-done').waitFor();
+    assert.equal((await file(c.id)).supported, k ? 1 : 0);
+    assert.equal(await p.locator('.dp-log').count(), 3);
+    await p.locator('.dp-log summary').first().click();
+    await layout(p, c.id + ' report');
+    if (!k) {
+      await btn(stale, /^deploy settings$/i).click();
+      await stale.locator('.fd-board').waitFor();
+      assert.match(await stale.locator('.fd-notice').textContent(), /another tab/i);
+      assert.equal((await file(c.id)).active, null);
+      await stale.close();
+    }
+    await btn(p, /^all calls$/i).click();
+    await btn(p, /two stations/i).click();
+    if ((k + 1) % 5 === 0) console.log('PASS dispatch through ' + c.id);
+  }
+  await btn(p, /one station$/i).click();
+  const last = (await file('D01')).last;
+  await p.locator('[data-call=D01]').click();
+  await btn(p, /new assignment/i).click();
+  const next = (await file('D01')).active;
+  assert.ok([1,2,4].includes(next.mask));
+  assert.ok(next.slots.every((s,i) => s.n !== last.slots[i].n));
+  assert.ok(await p.evaluate(key => Object.keys(localStorage).every(k => k.startsWith(key)), DISPATCH_KEY));
+  await p.keyboard.press('Escape');
+  await p.locator('.dp-roster').waitFor();
+  await p.keyboard.press('Escape');
+  await p.locator('.fd-board').waitFor();
+  await p.context().close();
+  console.log('PASS dispatch rollback protection, drafts, replay and credit isolation');
+}
+
 try {
-  for (const test of [plan, exercise, flat, connections]) {
+  for (const test of [plan, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

@@ -289,3 +289,36 @@
   .fp-row small{font-size:13px}
   .fp-domains button:last-child{grid-column:1/-1}
 }
+
+/* Incoming dispatch calls. Pink callback copy, amber repair order. */
+.dp-link{border-color:var(--rule2);color:var(--sodium);align-self:flex-start}
+.fd-intro .dp-link{display:none}
+.dp-roster .fd-ticket ol{margin:12px 0;padding-left:20px}
+.dp-roster .fd-ticket li+li{margin-top:7px}
+.dp-roster .btn[aria-pressed=true]{color:var(--bg);background:var(--sodium);border-color:var(--bg)}
+.dp-tests{display:grid;gap:8px;margin-top:16px}
+.dp-tests button{border:1.5px solid var(--rule2);background:transparent;text-align:left;display:flex;align-items:center;gap:15px;padding:10px 13px}
+.dp-tests button:hover,.dp-tests button[aria-pressed=true]{background:var(--panel2);box-shadow:inset 4px 0 var(--data);border-color:var(--data)}
+.dp-tests small{display:block;color:var(--muted);font:600 11.5px/1.4 var(--mono);text-transform:uppercase}
+.dp-tests b{font:600 15px var(--mono)}
+.dp-tests b:last-child{margin-left:auto}
+.dp-hold{margin-top:10px;padding:10px 12px;background:var(--panel2);border-left:4px solid var(--data);font-size:15px}
+.dp-idle h3,.dp-report h3{margin-top:7px}
+.dp-idle p,.dp-log p{color:var(--paper2)}
+.dp-readings{margin:15px 0}
+.dp-readings>div{display:flex;align-items:center;justify-content:space-between;gap:12px;border-block-start:1.5px solid var(--rule);padding:12px 0}
+.dp-readings samp{font:600 14px/1.4 var(--mono);color:var(--data);display:block;overflow-wrap:anywhere;margin:4px 0}
+.dp-readings small{display:block;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.dp-response{padding:12px 14px;background:var(--panel2);border-left:4px solid var(--phos);margin-top:14px}
+.dp-response .fd-tag{color:var(--phos)}
+.dp-log{margin-top:17px;padding-top:15px;border-top:1.5px solid var(--rule2)}
+.dp-log b{color:var(--phos)}
+.dp-probe:focus,.dp-probe:focus-visible{outline:none}
+@media (min-width:761px) and (min-height:770px){.dp-roster>.fd-ticket{position:sticky;top:10px}}
+@media(max-width:760px){
+  .fd-intro .dp-link{display:inline-flex}
+  .fd-record .dp-link{display:none}
+  .dp-tests button{font-size:15px;padding:9px;gap:10px}
+  .dp-readings samp{font-size:13px}
+  .dp-readings small{font-size:13px}
+}

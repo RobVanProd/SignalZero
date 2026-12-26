@@ -155,6 +155,35 @@ Test access at the network edge, on managed radios and at the equipment room doo
 | F59 · Three hours of access | Operator access policy | Remove the location check. Then restore it and extend access by just one hour. Compare the replayed sessions with the work order. | 4.1, 1.8 | — |
 | F60 · One badge short | Facilities event review | Use the badge timestamp directly on the camera. Then correct the time and try closing every door to entry. Check what happens to permitted work. | 2.4, 4.1, 4.2, 3.2, 5.1 | — |
 
+## Dispatch calls
+
+Open **Dispatch calls** on the board or use `?field=dispatch`. For an individual call, try `?field=D06`. These 20 calls combine existing instruments. The caller describes the required outcome. One or two stations have problems. Choose a local test and compare the current values with the site requirements and the last good reading. A change may still be within limits. Flag the measurement you suspect. Your first lead stays on the report, even when it is healthy.
+
+A healthy station is read-only. On a failing station, deploy the repair, then test it locally. **Call back** repeats all three checks. Closing a call records its result separately, without field, shift or exam credit. Replaying changes both the affected stations and the installations.
+
+| Call | A | B | C |
+|---|---|---|---|
+| D01 · First patient | F12 · Certify the new outlet | F04 · Look up the admissions site | F05 · Open a secure session |
+| D02 · Morning rounds | F17 · Send a test scan | F19 · Cross the hall as staff | F03 · Renew the whole fleet |
+| D03 · A borrowed desk | F57 · Plug in the replacement set | F28 · Present a staff identity | F07 · Follow voice and data upstairs |
+| D04 · Platform change | F14 · Cold-start the platform switch | F16 · Survey the ticket radios | F43 · Send a platform bulletin |
+| D05 · Stay on the line | F18 · Walk the concourse | F33 · Start the noon copy | F25 · Drop the primary carrier |
+| D06 · The last image | F13 · Measure the optical link | F27 · Send between the clinics | F42 · Compare small and bulk uploads |
+| D07 · Open the archive | F23 · Request a record from the ward | F48 · Unplug a replication member | F49 · Remove one storage fabric |
+| D08 · The eight o’clock rush | F51 · Replay the morning rush | F22 · Take each service zone offline | F38 · Promote the standby site |
+| D09 · Permission to cut | F09 · Cut the active riser | F39 · Remove the router uplink | F08 · Withdraw the branch route |
+| D10 · Work from home | F26 · Connect the nurse’s device | F24 · Open the internal portal | F30 · Reach the emergency console |
+| D11 · Second opinion | F58 · Reconcile the radio inventory | F29 · Compare the address offers | F35 · Review the saved exchange |
+| D12 · The flood drill | F36 · Time an isolated recovery | F37 · Open the recovered index | F40 · Replay circuit outages |
+| D13 · Temperature rounds | F20 · Run both radio cells at handover | F56 · Send a reading to the collector | F60 · Match badge and camera events |
+| D14 · A missing minute | F11 · Replay the video wall feed | F31 · Replay the uplink alerts | F32 · Align the event records |
+| D15 · Annex addressing | F06 · Check the building allocations | F02 · Print and retrieve a chart | F45 · Cycle the kiosk and carts |
+| D16 · The night electrician | F15 · Rehearse a power failure | F50 · Trace the floor fiber | F01 · Test the three wall outlets |
+| D17 · Two halls, three clinics | F47 · Remove each spine in turn | F53 · Move a full frame between halls | F46 · Remove the metropolitan hub |
+| D18 · Two generations | F10 · Start the new records terminal | F41 · Trace the older desk request | F54 · Look up the two booking targets |
+| D19 · An hour to change | F55 · Audit returned and installed units | F59 · Try the technician’s access window | F34 · Run a rollout and rollback |
+| D20 · Publish the timetable | F44 · Deliver the staff notice | F52 · Read through both edge sites | F21 · Update the private worker |
+
 ## What the measurements mean
 
 Each instrument models the equipment and thresholds printed on that order. A local channel plan, signal target, loss allowance, failover delay or traffic rate is specific to that scenario. The exercises leave out much of a production system. Use the course pages for the wider objective and a separate supervised lab to check transfer to actual equipment.
