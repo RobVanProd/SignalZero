@@ -18,8 +18,12 @@ export const port = (dev, name, meaning) => line(dev, 'interface ' + name, ['int
 // independent of how many times the learner resets a particular step.
 export function rotateCase(sites, faults) {
   return (seed, previous) => {
-    const pool = sites.filter(s => s !== previous?.transferSite);
-    const choices = Object.keys(faults).filter(f => f !== previous?.transferFault);
+    const avoid = (values,first,last) => {
+      const options=values.filter(v=>v!==first);
+      return options.length>1 ? options.filter(v=>v!==last) : options;
+    };
+    const pool = avoid(sites,previous?.transferSite,previous?.recentSite);
+    const choices = avoid(Object.keys(faults),previous?.transferFault,previous?.recentFault);
     return { transferSite: pool[Math.floor(seed / choices.length) % pool.length], transferFault: choices[seed % choices.length] };
   };
 }
@@ -30,4 +34,23 @@ export function reading(c, label, host, type, match, ok, fail) {
   const e = c.events.findLast(e => e.host === host && e.type === type && match(e));
   const state = !e ? 'pending' : e.changeSeq !== c.eng.s.changeSeq ? 'stale' : ok(e) ? 'pass' : 'fail';
   return { label, host, state, detail: state === 'fail' ? (typeof fail === 'function' ? fail(e) : fail) : null };
+}
+
+// The first foundation case keeps Bench B and the faults taught in the
+// walkthrough. Come back to another plan with a different cause. Saved
+// pre-rotation tickets still use the original plan.
+export function foundation(variation, faults, additional = []) {
+  const rechecks = [...faults, ...additional];
+  const later = rotateCase(['C','D'],Object.fromEntries(rechecks.map(f=>[f,true])));
+  return {
+    faults, rechecks,
+    makeTransfer(site='P',fault) {
+      const base=this.steps.at(-1);
+      return { ...base, fresh:{ ...base.fresh, variant:site }, ...variation(site,fault,base) };
+    },
+    draw(seed, previous) {
+      return previous?.transferSite ? later(seed, previous) :
+        {transferSite:'P',transferFault:faults[seed % faults.length]};
+    },
+  };
 }

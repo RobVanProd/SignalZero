@@ -1,7 +1,8 @@
 // The patch panel, IOS counters and Windows tests all read the same links.
 import { BENCH } from './bench.js';
 import { PANELS, uplinkReady } from './copper-bench.js';
-import { line, question, ladder, fresh, saw, echo, enable, change, port, end } from './lesson-prompts.js';
+import { copperCase } from './foundation-cases.js';
+import { foundation, line, question, ladder, fresh, saw, echo, enable, change, port, end } from './lesson-prompts.js';
 
 const { A } = BENCH;
 const sw = (text, ...words) => line('SW1',text,...words);
@@ -45,7 +46,7 @@ export const COPPER_LESSON = {
   objectives: ['1.5','2.4','5.1','5.2','5.5'],
   objectiveNotes: { '1.5': 'Twisted pairs and connector roles', '2.4': 'Permanent runs and patch leads',
     '5.1': 'Compare local and upstream tests', '5.2': 'No link, disabled and duplex mismatch', '5.5': 'TDR and interface readings' },
-  faults: ['missing-cord','disabled','forced','serial','spare'],
+  ...foundation(copperCase, ['missing-cord','disabled','forced','serial','spare']),
   cases: { 'missing-cord': 'there was no front cord at the patch panel',
     disabled: 'the switch uplink was administratively down', forced: 'the router was fixed at 100 Mb/s full while the switch detected half duplex',
     serial: 'the switch was patched into the router’s serial console', spare: 'the cord ran to a spare switch port on a different network' },

@@ -57,7 +57,7 @@ function leases(eng, v, fault, released, staffVlan) {
     'subnet ' + v.far.net + ' netmask ' + fmtMask(v.far.len) + ' { }',
     'subnet ' + v.lan.net + ' netmask ' + fmtMask(v.lan.len) + ' {',
     '  range ' + fmtIp(start) + ' ' + fmtIp(start + 11) + (fault === 'semicolon' ? '' : ';'),
-    '  option routers ' + v['R1-lan'] + ';',
+    '  option routers ' + (fault==='lease-router' ? v.unused : v['R1-lan']) + ';',
     '  option domain-name-servers ' + v.SRV + ';',
     '}',
     '',

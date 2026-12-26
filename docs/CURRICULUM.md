@@ -29,7 +29,7 @@ The game keeps separate records.
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.
 - **Day shift** tracks individual field missions. A solo job uses no coach. A recheck requires another solo repair started at least 24 hours after the first one, on a site where the original solution fails.
 - **Dispatch** records the first measurement flagged on each call and the result of the final callback. You can close the call after an incorrect first lead.
-- **Practice lessons** keep a working copy for the current task, including measurements, terminal sessions, predictions and use of help. **Reset bench** returns to the beginning of the step and clears its measurements. Lessons 7 and up keep the last 12 final cases, the first unaided repair with the right diagnosis, and a later result on another plan. The written explanation is for reflection. A human must judge the reasoning.
+- **Practice lessons** keep a working copy for the current task, including measurements, terminal sessions, predictions and use of help. **Reset bench** returns to the beginning of the step and clears its measurements. All 12 lessons keep the last 12 final cases, the first unaided repair with the right diagnosis, and a later result on another plan. The recheck must begin 24 hours or more after that first success and use a different fault. The written explanation is for reflection. A human must judge the reasoning.
 - **The Network+ course** covers the 25 published objectives in manual pages, questions, practical exercises and mock exams. See [the course guide](EXAM_COURSE.md). Its points include terminology, comparisons and processes that cannot all be tested by a simulated outage.
 
 These records measure different things. The same technique can appear on the bench, in a campaign incident and on a course practical. Adding the counts would overstate the number of distinct skills.
@@ -52,7 +52,7 @@ The mapping describes opportunities to practice. Some points occur in both roles
 
 Each objective links to available console lessons, field orders, three-instrument dispatch calls, course practicals, night incidents and targeted Night Shift assignments. From the plan, choose a course practical and check your work. Exit the course to return to that objective. A practical counts as held after two unaided scores of at least 90% separated by 20 hours. Field rechecks require another site and at least 24 hours since the first solo closure.
 
-Choose **Save a practice record → Download CSV** to compare snapshots between sessions. Each row gives the linked and completed activities, field rechecks due, delayed night evidence, self-reported outside practice and the suggested field job. An activity can appear under several objectives, so adding those counts would double count work. Exporting a snapshot changes no record. The file contains no commands, personal notes, exercise answers or saved network. It cannot restore a save.
+Choose **Save a practice record → Download CSV** to compare snapshots between sessions. Each row gives the linked and completed activities, solo console diagnoses, console and field rechecks due, delayed night evidence, self-reported outside practice and the suggested field job. An activity can appear under several objectives, so adding those counts would double count work. Exporting a snapshot changes no record. The file contains no commands, personal notes, exercise answers or saved network. It cannot restore a save.
 
 ## Night shift evidence by objective
 

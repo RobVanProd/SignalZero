@@ -73,7 +73,7 @@ export class BenchScreen {
     this.consoles = [...HOSTS, ...({ leases: ['R1'], change: ['R1'], subnets: ['R1'], dual: ['R1'], ospf: ['R1','R2'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
     this.routing = lesson.clock && new RoutingClock(this);
     this.showV6 = lesson.service === 'dual' && restored?.v6 !== false;
-    this.proofAvailable = lesson.steps.some(s => s.proof);
+    this.proofAvailable = !!this.run.transfer?.proof || lesson.steps.some(s => s.proof);
     this.canPatch = !!this.run.eng.s.patch;
     this.segmented = lesson.service === 'floors' || lesson.service === 'clinic';
     this.dev = this.run.step?.focus || this.run.step?.commands?.[0]?.dev || 'PC-A';

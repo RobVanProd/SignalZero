@@ -94,7 +94,7 @@ test('progress record keeps separate evidence, escapes titles and exports no fre
   const yesterday=now-24*3600000;
   const privateText='=a_private_note_with_a_command';
   progress.missions.M31={completions:3,latest:{receipt:[privateText]}};
-  progress.lessons={L01:{transferExplained:privateText}};
+  progress.lessons={L01:{transferExplained:privateText},L11:{firstSolo:{at:yesterday}}};
   progress.objectives={'2.3':{guided:[{t:yesterday,src:'M31'}],unguided:[{t:now,unguided:true}],transfer:{note:privateText}}};
   status.F16={time:now,solo:true,done:true,due:true};
   const task=page('2.3').practicals[0];
@@ -102,6 +102,8 @@ test('progress record keeps separate evidence, escapes titles and exports no fre
   const {pages}=view();
   const o=pages.find(o=>o.id==='2.3');
   assert.ok(o.night.delayed && o.night.unguided && o.night.transfer);
+  const wireless=o.lessons.find(l=>l.id==='L11');
+  assert.ok(wireless.solo && wireless.due && !wireless.rechecked);
   assert.equal(o.practicals[0].state,'held');
   assert.equal(o.n.held,0);
   assert.equal(o.solo,1);

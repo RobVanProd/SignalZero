@@ -5,7 +5,7 @@ import { MISSIONS } from '../content/missions.js';
 import { LESSONS } from '../content/lessons.js';
 import { PROGRESS_KEY } from '../game/progress.js';
 import { LESSON_KEY } from '../game/store.js';
-import { DAY } from '../field/run.js';
+import { lessonDue } from '../game/lesson.js';
 import { WORKSHOPS, workshopFor } from '../field/workshops.js';
 
 // A console walkthrough is optional, even for a first visit. A particular
@@ -55,19 +55,19 @@ function practice(desk, progress, stage) {
   });
   const repeat = LESSONS.flatMap(l => {
     const record = progress?.lessons?.[l.id];
-    if (!record?.rounds) return [];
-    const name = l.id === 'L07' ? 'Clinic' : l.short;
-    const due = record.firstSolo && Date.now() >= record.firstSolo.at + DAY;
-    return [
-      h('p', { class: 'fd-sub' }, name + (record.recheck ? ' rechecked on a second site.' :
-        due ? ' recheck due. Try a different plan without Show me.' : record.firstSolo ?
-          ' completed unaided. Try another site after 24 hours.' : ' complete. Try a different site without Show me.')),
-      !inProgress(l) && buttons(button((l.id === 'L07' ? 'New clinic' : l.short + '  /  New site') +
-        '  /  Final case only', () => start(l.id,'transfer'), 'small ghost', { 'data-repeat': l.id })),
-    ];
+    if (!record || inProgress(l)) return [];
+    const name = l.id === 'L07' ? 'New clinic' : l.short;
+    const due = lessonDue(record);
+    const state=record.recheck?'Rechecked':due?'Recheck due':record.firstSolo?'Solo':'Try solo';
+    return h('button',{type:'button',class:'btn small'+(due?' primary':' ghost'),
+      'data-repeat':l.id,onclick:()=>start(l.id,'transfer')},
+      h('span',{},l.id.slice(1),' · ',name),h('small',{},state));
   });
   return h('aside', {}, tag('Practice lessons  /  Live consoles'),
-    h('div', { class: 'rt-labs' }, ...labs), ...repeat);
+    h('div', { class: 'rt-labs' }, ...labs), repeat.length>0 && h('div',{class:'rt-repeat'},
+      tag('Final case only  /  New calls'),
+      h('p',{class:'fd-sub'},'Work without Show me and identify the cause. Recheck on a different plan at least 24 hours later.'),
+      h('div',{class:'rt-labs'},...repeat)));
 }
 
 export function nextTask(desk, step, cls = 'primary') {
@@ -97,14 +97,17 @@ export function trainingRoute(desk, route, requested) {
   const progress = desk.store.load(PROGRESS_KEY);
   let selected;
   const pick = h('nav', { class: 'fd-rail rt-nav', 'aria-label': 'Training stages' });
+  const stageLabel = h('div',{class:'rt-stage-label','aria-live':'polite'});
   const list = h('section', { class: 'glass rt-list', 'aria-label': 'Training route' });
   function select(index, scroll = false) {
     selected = index;
     const stage = stages[index];
+    stageLabel.textContent = 'Stage ' + (index+1) + '  /  ' + stage.name + '  ·  ' + (stage.solo+stage.calls)+'/'+stage.steps.length;
     [...pick.children].forEach((b,i) => b.setAttribute('aria-pressed', String(index === i)));
     const head = h('div', { class: 'fd-led' },
       tag('Stage ' + (index + 1) + '   /   ' + stage.solo + ' solo  ·  ' + stage.calls + (stage.calls === 1 ? ' call closed' : ' calls closed')),
-      h('h3', {}, stage.name), h('p', {}, stage.goal),
+      h('h3', {tabindex:-1}, stage.name), h('p', {}, stage.goal),
+      button('Choose stage ↑',()=>{pick.children[index].focus({preventScroll:true});desk.scroll.scrollTop=0;},'small ghost rt-up'),
       district(desk, stage, progress));
     const rows = stage.steps.map(t => {
       const state = t.active ? 'Resume' : t.due ? 'Recheck' : t.job ? t.state : t.done ? 'Report' : 'Take call';
@@ -116,11 +119,15 @@ export function trainingRoute(desk, route, requested) {
         h('em', { class: t.active || t.due ? 'due' : '' }, state));
     });
     clear(list).append(head, ...rows);
-    if (scroll && matchMedia('(max-width: 760px), (max-height: 669px)').matches) list.scrollIntoView({ block: 'start' });
+    if (scroll && matchMedia('(max-width: 760px), (max-height: 669px)').matches) {
+      head.querySelector('h3').focus({preventScroll:true});
+      list.scrollIntoView({ block: 'start' });
+    }
     else if (scroll) desk.scroll.scrollTop = 0;
   }
-  for (const s of stages) pick.append(h('button', { type: 'button', onclick: () => select(s.index, true) },
-    h('span', {}, '0' + (s.index + 1)), s.name, h('small', {}, s.solo + s.calls, '/', s.steps.length)));
+  for (const s of stages) pick.append(h('button', { type: 'button', onclick: () => select(s.index, true),
+    'aria-label':'Stage '+(s.index+1)+' · '+s.name+' · '+(s.solo+s.calls)+' of '+s.steps.length },
+    h('span', {}, '0' + (s.index + 1)), h('b',{},s.name), h('small', {}, s.solo + s.calls, '/', s.steps.length)));
   const complete = !fresh;
   const intro = h('section', { class: 'slip canary holes rt-intro' }, letterhead('field'),
     h('h2', {}, 'Training route'),
@@ -133,5 +140,6 @@ export function trainingRoute(desk, route, requested) {
       'Pick any step. Return after 24 hours for a different solo site. Night incidents and course records stay separate.'),
     practice(desk, progress, () => selected));
   select(stages[requested] ? Number(requested) : next.index);
-  return h('div', { class: 'fp-layout rt-layout' }, h('div', { class: 'fp-left' }, intro, pick), list);
+  return h('div', { class: 'rt-route' }, pick, stageLabel,
+    h('div', { class: 'fp-layout rt-layout' }, h('div', { class: 'fp-left' }, intro), list));
 }

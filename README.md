@@ -38,6 +38,8 @@ Open **Practice lessons** for a console walkthrough. **Exit lesson** saves the c
 
 Once you can use those tools, try **Lesson 7 · Opening rounds**. Trace one request across a clinic, then diagnose two faults on another site without suggested commands. Prove staff can work and visitors stay out of the records system. On the training route, choose **New clinic** for a different case without repeating the walkthrough.
 
+Every console lesson ends with an independent case. Use **Training route → Final case only** for follow-ups. An unaided repair with a matching diagnosis counts as solo. Try a different plan and fault at least a day later for a recheck. The game keeps written explanations for reflection. It cannot judge your reasoning.
+
 For an unseen incident choose **Night Shift challenge**. **Practice focus** draws from a topic you select or one that needs work. If you stall, choose **Ask the duty engineer** under Goals or on the pause menu. Accepting the walkthrough costs one hint and shows a comparison using your ticket’s original site. The repair and final checks are yours to carry out. After closing a ticket you can **Review the readings** for free.
 
 Use **Find field work** to jump to a term, objective or command. Try `DNS`, `2.3` or `show ip route`. Filter for drafts, new jobs, first solo attempts, due rechecks or dispatch calls.

@@ -4,7 +4,8 @@
 import { BENCH } from './bench.js';
 import { LEASE_FILE, ZONE_FILE, ZONE, leaseReady, published, webReady, healthUrl, serviceName } from './service-bench.js';
 import { parseIp } from '../engine/ipv4.js';
-import { line, pc, question, ladder, fresh, saw, echo } from './lesson-prompts.js';
+import { leaseCase, nameCase, LEASE_EXTRAS, NAME_EXTRAS } from './foundation-cases.js';
+import { foundation, line, pc, question, ladder, fresh, saw, echo } from './lesson-prompts.js';
 
 const { A, P } = BENCH;
 const router = (text, ...words) => line('R1', text, ...words);
@@ -58,8 +59,8 @@ export const LEASE_LESSON = {
   objectives: ['1.4','3.4','5.1','5.3','5.5'],
   objectiveNotes: { '1.4': 'DHCP over UDP 67 and 68', '3.4': 'Lease, scope, gateway, DNS options and relay',
     '5.1': 'Compare two causes for one symptom', '5.3': 'Address assignment and missing relay', '5.5': 'ipconfig, ping and show ip interface' },
-  faults: ['stopped','no-helper'],
-  cases: { stopped: 'the address service on SRV was stopped', 'no-helper': 'the client-facing port had no relay destination' },
+  ...foundation(leaseCase, ['stopped','no-helper'], Object.keys(LEASE_EXTRAS)),
+  cases: { ...LEASE_EXTRAS, stopped: 'the address service on SRV was stopped', 'no-helper': 'the client-facing port had no relay destination' },
   steps: [
     {
       id: 'intro', kind: 'explain', title: 'One more desk for admissions', fresh: fresh('A', null, 'PC-A'),
@@ -202,8 +203,8 @@ export const NAME_LESSON = {
   objectives: ['1.4','3.4','5.1','5.3','5.5'],
   objectiveNotes: { '1.4': 'DNS and HTTPS', '3.4': 'Authoritative DNS, A records, serials and caching',
     '5.1': 'Separate possible causes before changing a service', '5.3': 'DNS service and stale records', '5.5': 'nslookup, dig, ping and curl' },
-  faults: ['old-cache','old-zone'],
-  cases: { 'old-cache': 'PC-A still used a cached address', 'old-zone': 'the authoritative zone still published the retired address' },
+  ...foundation(nameCase, ['old-cache','old-zone'], Object.keys(NAME_EXTRAS)),
+  cases: { ...NAME_EXTRAS, 'old-cache': 'PC-A still used a cached address', 'old-zone': 'the authoritative zone still published the retired address' },
   steps: [
     {
       id: 'intro', kind: 'explain', title: 'The records desk has moved', fresh: fresh('A'),

@@ -18,6 +18,19 @@ import { MISCONCEPTIONS } from '../content/lessons.js';
 export const TRANSFER_FAULTS = ['gateway-is-host', 'no-return'];
 const STRUGGLE_COMMANDS = 6;
 
+// A new case normally avoids the last site and fault. A delayed recheck
+// must differ from the first independent result, even if the learner
+// attempted several more cases in between.
+export function lessonDue(record,now=Date.now()) {
+  return !!(record?.firstSolo && !record.recheck && now>=record.firstSolo.at+86400000);
+}
+export function priorCase(saved,record,now=Date.now()) {
+  const recent=saved?.transferSite?saved:record || saved;
+  if (!lessonDue(record,now)) return recent;
+  return {transferSite:record.firstSolo.site,transferFault:record.firstSolo.fault,
+    recentSite:recent?.transferSite,recentFault:recent?.transferFault};
+}
+
 const clone = o => JSON.parse(JSON.stringify(o));
 const textOf = r => (r.lines || []).map(l => (typeof l === 'string' ? l : l.text || '')).join('\n');
 
@@ -45,15 +58,19 @@ export class LessonRun {
     this.log = opts.log || (() => {});
     const seed = opts.seed ?? 1;
     const faults = lesson.faults || TRANSFER_FAULTS;
+    const study = lesson.rechecks && opts.working === false;
     this.st = opts.resume ? clone(opts.resume) : {
       i: 0, transferFault: faults[Math.abs(seed) % faults.length], predictions: {}, checks: {}, explains: {},
-      ...lesson.draw?.(Math.abs(seed), opts.previous),
+      ...lesson.draw?.(Math.abs(seed), study ? null : opts.previous),
       hints: {}, misconceptions: {}, taught: [], completed: [], skipped: [], gaveUp: {}, placement: null, startedAt: Date.now(),
       stepTimes: {}, spent: {}, commands: 0,
     };
     this.st.spent ||= {}; // saved by an earlier version
-    if (!opts.resume && opts.transferFault && faults.includes(opts.transferFault)) this.st.transferFault = opts.transferFault;
-    this.transfer = lesson.makeTransfer?.(this.st.transferSite, this.st.transferFault);
+    if (lesson.rechecks) this.st.transferSite ??= 'P';
+    const pool = !study && this.st.transferSite !== 'P' && lesson.rechecks || faults;
+    if (!opts.resume && opts.transferFault && pool.includes(opts.transferFault)) this.st.transferFault = opts.transferFault;
+    // The original facilitator links keep their first-case UI and record.
+    this.transfer = study && this.st.transferSite === 'P' ? null : lesson.makeTransfer?.(this.st.transferSite, this.st.transferFault);
     if (!opts.resume && opts.startAt) { const k = lesson.steps.findIndex(s => s.id === opts.startAt); if (k > 0) { this.st.i = k; this.st.skipped.push(...lesson.steps.slice(0, k).map(s => s.id)); this.st.facilitated = opts.startAt; } }
     this.consoles = {};
     const live = this.st.live;

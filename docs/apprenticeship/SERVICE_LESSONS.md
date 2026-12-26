@@ -22,6 +22,23 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L11 · Both sides of the air | A high physical rate can coexist with poor throughput. | Test both directions of the link and compare a wired client before changing the AP. | M31–M35 |
 | L12 · Keys for the morning | A working application and a working management session prove different things. | Move administration to another source. Rehearse a rollback and check for a saved file that still grants the old permissions. | M12, M50, M52 |
 
+## Repeating a final case
+
+Choose **Another site** on the receipt, **Final case only** on the training route or the separate final case under **Console lessons** in the practice plan. The new assignment saves when opened. Resume the same one after a break. **Show me** records help for this case, even after a reset.
+
+For Lessons 1–6, the first independent call uses Bench B. Later calls use East Clinic or Riverside. Across these two plans the six lessons offer 50 combinations. A new address, port or VLAN changes the evidence. The measured skills still overlap.
+
+| Lesson | What changes on the follow-up |
+|---|---|
+| Next hop | The router and desk addresses move. Check a missing route, a silent return path and next hops that do or do not answer ARP. |
+| The borrowed address | Compare service, relay and scope errors. In one case the PC has an address but receives the wrong gateway. |
+| A name on the move | Check whether the problem follows a cached answer, a published address, the name service or HTTPS itself. |
+| The road back | Transit addresses and LAN boundaries change. Test the high end of the desk range as well as the low end. |
+| Two desks, one cable | Read the new VLANs. A visitor timeout by itself cannot prove correct filtering. |
+| Follow the copper | Read different jack numbers, cable lengths and uplink labels. Verify both speed and reachability. |
+
+The first independent repair with a correct diagnosis sets the reference for the recheck. Start a different site and fault at least 24 hours after that result. An immediate repeat changes the plan and cause relative to the previous call. On delayed returns the new plan must differ from the first solo even if that means revisiting the most recent site. The recheck still changes the fault. The original facilitator links below retain their initial plans and do not introduce new foundation faults.
+
 ## What the bench models
 
 PC-A and PC-B are Windows clients. In Lessons 2 and 3, R1 faces them on Gi0/0. Gi0/1 faces SRV, the Ubuntu server on the other network. The two bench plans change the subnet, gateway and server addresses. Lesson 2 uses DHCP and a relay. Lesson 3 uses fixed client settings, a single authoritative BIND zone, application caching and an HTTPS health endpoint.
@@ -50,7 +67,7 @@ Begin with a healthy clinic. On the next one, restoring the web service leaves a
 
 Start with the lease. Take the remaining readings in any order. A change, including a new lease, expires earlier evidence. A failed reading and a test that has never run appear separately. The evaluator checks the live path and policy as well as the results observed by the learner.
 
-Ten fault pairs run on two site plans. **Another clinic** rotates the site, and neither fault from the previous pair repeats. Write an explanation before looking at the four possible diagnoses. Choosing **Show me** still requires the repair, and the record marks that attempt as assisted. A recheck needs another unaided repair and correct diagnosis on a different site and case, begun at least 24 hours after the first unaided success. The written response is saved locally for reflection. This is one capstone with variants.
+Ten fault pairs run on two site plans. **Another clinic** changes sites relative to the reference case and avoids both faults from the previous pair. Write an explanation before looking at the four possible diagnoses. Choosing **Show me** still requires the repair, and the record marks that attempt as assisted. A recheck needs another unaided repair and correct diagnosis on a different site and case, begun at least 24 hours after the first unaided success. The written response is saved locally for reflection. This is one capstone with variants.
 
 ## Room to grow
 

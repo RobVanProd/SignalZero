@@ -4,7 +4,8 @@ import { parseIp as ip } from '../engine/ipv4.js';
 import { BENCH } from './bench.js';
 import { TRANSIT, guestRules, guestPolicy, floorTests, roundTrip } from './network-bench.js';
 import { webReady, healthUrl, serviceName } from './service-bench.js';
-import { line, pc, question, ladder, fresh, saw, echo, enable, configure, end, change, port } from './lesson-prompts.js';
+import { routeCase, floorCase } from './foundation-cases.js';
+import { foundation, line, pc, question, ladder, fresh, saw, echo, enable, configure, end, change, port } from './lesson-prompts.js';
 
 const { A, P } = BENCH;
 const get = (dev, v) => line(dev, 'curl -i ' + healthUrl(v), ['curl -i', 'Request a web page and include its status and headers.'],
@@ -56,7 +57,7 @@ export const ROUTE_LESSON = {
   objectives: ['1.7','2.1','5.1','5.3','5.5'],
   objectiveNotes: { '1.7': 'Calculate the router pair on a /30', '2.1': 'Static, default and longest prefix match',
     '5.1': 'Compare paths and verify the application', '5.3': 'Missing and misdirected routes', '5.5': 'tracert and show ip route' },
-  faults: ['bad-default','return-route','small-return','specific'],
+  ...foundation(routeCase, ['bad-default','return-route','small-return','specific']),
   cases: { 'bad-default': 'R1’s configured default pointed outside the transit subnet',
     'return-route': 'R2 had no route back to the desks', 'small-return': 'R2’s return route covered only the lower half of the desk subnet',
     specific: 'a more specific route on R1 sent clinic traffic to a PC' },
@@ -223,7 +224,7 @@ export const FLOOR_LESSON = {
   objectiveNotes: { '1.4': 'DNS on UDP and TCP 53, HTTPS on TCP 443', '2.2': 'Access VLANs and allowed tags on a trunk',
     '4.1': 'Separate visitors and staff', '4.3': 'Extended access lists, order and direction',
     '5.3': 'Distinguish a VLAN outage from a blocked service', '5.5': 'Read the switch, router and client together' },
-  faults: ['wrong-floor','pruned','first-match','detached'],
+  ...foundation(floorCase, ['wrong-floor','pruned','first-match','detached']),
   cases: { 'wrong-floor': 'the visitor access port was in the staff VLAN',
     pruned: 'the trunk omitted the visitor VLAN', 'first-match': 'a broad permit matched before the intended rules',
     detached: 'the list existed but was missing from the inbound visitor interface' },

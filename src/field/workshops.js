@@ -3,7 +3,7 @@
 import { LESSONS } from '../content/lessons.js';
 import { MISSIONS } from '../content/missions.js';
 import { primerFor } from './index.js';
-import { DAY } from './run.js';
+import { lessonDue } from '../game/lesson.js';
 
 export const WORKSHOPS = {
   F01:['L06'], F02:['L01'], F03:['L02'], F04:['L03'], F05:['L03'], F06:['L08'],
@@ -49,7 +49,7 @@ export function workshopFor(route, progress, saved, room = false, now = Date.now
   const past = progress?.lessons || {};
   const tasks = stages.flatMap(s=>s.steps);
   const done = id => past[id] || saved?.[id]?.i === lessonById(id).steps.length;
-  const due = LESSONS.find(l => past[l.id]?.firstSolo && !past[l.id].recheck && now >= past[l.id].firstSolo.at + DAY);
+  const due = LESSONS.find(l => lessonDue(past[l.id],now));
   if (due) return lab(due.id, 'It has been at least a day. Diagnose a different fault at another site without Show me.', 'transfer');
   if (next.job && next.solo && !next.done) {
     const id = WORKSHOPS[next.id]?.find(l=> !done(l));

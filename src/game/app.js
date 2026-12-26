@@ -28,7 +28,7 @@ import { FieldDesk } from '../ui/field.js';
 import { ExamScreen } from '../ui/exam/screen.js';
 import { bank } from '../exam/index.js';
 import { LESSONS, lessonById } from '../content/lessons.js';
-import { lessonRecord } from './lesson.js';
+import { lessonRecord, priorCase } from './lesson.js';
 import * as S from '../ui/screens.js';
 import { h, ask } from '../ui/dom.js';
 import { payoff, Scene, Toll } from './payoff.js';
@@ -746,7 +746,9 @@ export class App {
     document.exitPointerLock?.();
     this.telemetry.log('lesson-open', { lesson: id, resume: !!resume });
     this.store.claim('lesson');
-    this.bench = new BenchScreen(this, L, { resume, startAt, transferFault, previous: saved });
+    this.bench = new BenchScreen(this, L, { resume, startAt, transferFault,
+      previous:priorCase(saved,this.progress.lessons?.[id]) });
+    if (this.courseOn && startAt==='transfer') this.bench.keep();
   }
 
   saveLesson(id, st) {

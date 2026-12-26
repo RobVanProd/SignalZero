@@ -38,7 +38,7 @@ The owner's finding of 27 October 2026 was that the game throws people into brok
 2. **Then test yourself.** Reading feels like knowing. A window lights only after two right answers on two different days, and "I guessed" counts as wrong. Of the ten common study techniques that Dunlosky and others compared in 2013 ([doi:10.1177/1529100612453266](https://doi.org/10.1177/1529100612453266)), testing oneself and spreading it over days are the two they rate as highly useful.
 3. **The point comes back, the question does not.** A point is asked about again after 1, 3, 7, 16 and 35 days, each time with another question where there is one. Someone who remembers the question instead of the subject gets no credit for it.
 4. **Every wrong answer has its reason.** Not just "wrong", but what you would have to believe to choose it, and why it is not so.
-5. **Hands on.** Practicals give you a plan to fill in, a port to configure, evidence to sort. The twelve incidents and the Night Shift are part of the course wherever they show what a page explains.
+5. **Hands on.** Practicals give you a plan to fill in, a port to configure, evidence to sort. The [training branch](CURRICULUM.md) links the practice consoles, field desk, 60 incidents and Night Shift challenges to the corresponding course pages. Course credit still depends on the course tests.
 6. **Then a mock exam, as on exam day.** 90 questions in 90 minutes, practical ones first, in the published weights of the five domains, without a score or explanations until the end.
 
 ## The bar

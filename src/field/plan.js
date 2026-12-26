@@ -7,6 +7,7 @@ import { DOMAINS } from '../content/objectives.js';
 import { EXAM_KEY, openRecord, standing } from '../game/exam.js';
 import { PROGRESS_KEY, evidence } from '../game/progress.js';
 import { LESSON_KEY } from '../game/store.js';
+import { lessonDue } from '../game/lesson.js';
 import { callUsing } from './calls.js';
 import { fieldFor } from './index.js';
 
@@ -21,6 +22,8 @@ export function practicePlan(store, status, now = Date.now()) {
   const pages = standing(st, bank, now).map(o => {
     const lessons = LESSONS.filter(l=>l.objectives.includes(o.id)).map(l=>({
       id:l.id, title:l.title, done:!!progress?.lessons?.[l.id], active:labs?.[l.id]?.i < l.steps.length,
+      solo:!!progress?.lessons?.[l.id]?.firstSolo, rechecked:!!progress?.lessons?.[l.id]?.recheck,
+      due:lessonDue(progress?.lessons?.[l.id],now),
     }));
     const missions = MISSIONS.filter(m => m.objectives.includes(o.id)).map(m =>
       ({ id: m.id, title: m.title, done: !!progress?.missions?.[m.id]?.completions }));

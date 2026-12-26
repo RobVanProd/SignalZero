@@ -19,6 +19,8 @@
 //                      not live gateways or ARP tables; those are evidence to gather with commands
 // }
 import { BENCH } from './bench.js';
+import { foundation } from './lesson-prompts.js';
+import { nextHopCase, NEXT_HOP_CASES } from './foundation-cases.js';
 import { CLINIC_LESSON } from './clinic-lesson.js';
 import { CHANGE_LESSON, CHANGE_REMEDIES } from './change-lesson.js';
 import { RADIO_LESSON, RADIO_REMEDIES } from './radio-lesson.js';
@@ -80,6 +82,8 @@ const word = (w, m) => [w, m];
 export const LESSONS = [
   {
     id: 'L01',
+    ...foundation(nextHopCase, ['gateway-is-host','no-return'], ['wrong-gateway','no-default']),
+    cases: NEXT_HOP_CASES,
     code: 'APPRENTICESHIP · LESSON 1',
     title: 'Next hop',
     short: 'Next hop', subtitle: 'Local delivery, ARP and the default gateway',

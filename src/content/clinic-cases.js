@@ -21,10 +21,10 @@ export const CLINIC_CASES = {
 
 export const CLINIC_SITES = ['C','D'];
 
-// A repeat uses the other address plan and shares neither fault with the
-// last ticket. Reading a previous solution cannot complete the next one.
+// An immediate repeat changes plans. A delayed recheck changes plans
+// relative to the first solo and avoids faults from both attempts.
 export function clinicDraw(seed, previous = {}) {
-  const old = Object.values(CLINIC_CASES[previous.transferFault] || {});
+  const old = [previous.transferFault,previous.recentFault].flatMap(id=>Object.values(CLINIC_CASES[id] || {}));
   const available = Object.keys(CLINIC_CASES).filter(id => !Object.values(CLINIC_CASES[id]).some(f => old.includes(f)));
   const site = CLINIC_SITES.find(k => k === previous.transferSite);
   return {

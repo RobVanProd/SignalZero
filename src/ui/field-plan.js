@@ -15,7 +15,7 @@ function saveRecord(pages) {
 
 function detailsFor(o, desk, expanded, records) {
   const open = (m,solo) => { desk.fromPlan = o.id; desk.open(m,solo); };
-  const district = id => desk.exit('district',{id,plan:o.id});
+  const district = (id,startAt) => desk.exit('district',{id,plan:o.id,startAt});
   const study = (view,args = {}) => desk.exit(view,{...args,objective:o.id,plan:o.id});
   const check = { new:'Try', seen:'Try again', once:'Passed once', held:'Held' };
   const { next, jobs, missions } = o;
@@ -50,7 +50,12 @@ function detailsFor(o, desk, expanded, records) {
       o.lessons.length && (desk.host.room || desk.host.lessons) ? h('details',{class:'fp-labs'},
         h('summary',{},'Console lessons  ·  '+o.lessons.filter(l=>l.done).length+' / '+o.lessons.length+' completed'),
         buttons(...o.lessons.map(l=>button(l.id+'  /  '+l.title+'  ·  '+(l.active?'Resume':l.done?'Replay':'Start'),
-          ()=>district(l.id),'small ghost',{'data-lab':l.id})))) : null,
+          ()=>district(l.id),'small ghost',{'data-lab':l.id}))),
+        o.lessons.some(l=>l.done && !l.active) && h('div',{},
+          h('p',{},'Try the final case alone. Repair a new site without help and identify the cause. Repeat after 24 hours for a recheck.'),
+          buttons(...o.lessons.filter(l=>l.done && !l.active).map(l=>button(
+            l.id+'  /  Final case  ·  '+(l.due?'Recheck due':l.rechecked?'Rechecked':l.solo?'Solved solo':'Try solo'),
+            ()=>district(l.id,'transfer'),'small'+(l.due?'':' ghost'),{'data-repeat':l.id}))))) : null,
       h('details',{class:'fp-calls'},h('summary',{},'Dispatch calls  ·  '+o.calls.filter(c=>records[c.id].completed).length+' / '+o.calls.length+' closed'),
         h('p',{},'Use three instruments in each call. An instrument linked to this objective could be healthy. Decide from the readings.'),
         buttons(...o.calls.map(c=>button(c.id+'  /  '+c.title+'  ·  '+(records[c.id].active?'Resume':records[c.id].completed?'Report':'Take call'),

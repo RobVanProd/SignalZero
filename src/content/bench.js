@@ -28,11 +28,11 @@ export const BENCH = {
   // The relief clinics have a DHCP staff desk and a fixed visitor desk.
   // PC-B below is a retired address on the staff LAN, used by a stale A record.
   C: {
-    name: 'East Clinic', record: 'east', lan: { net: '192.168.42.64', len: 26 }, far: { net: '10.84.5.0', len: 24 },
+    name: 'East Clinic', record: 'east', unused: '192.168.42.123', lan: { net: '192.168.42.64', len: 26 }, far: { net: '10.84.5.0', len: 24 },
     'PC-A': '192.168.42.85', 'PC-B': '192.168.42.120', 'R1-lan': '192.168.42.65', 'R1-far': '10.84.5.1', SRV: '10.84.5.19',
   },
   D: {
-    name: 'Riverside', record: 'river', lan: { net: '10.31.8.128', len: 25 }, far: { net: '10.31.14.0', len: 24 },
+    name: 'Riverside', record: 'river', unused: '10.31.8.249', lan: { net: '10.31.8.128', len: 25 }, far: { net: '10.31.14.0', len: 24 },
     'PC-A': '10.31.8.148', 'PC-B': '10.31.8.205', 'R1-lan': '10.31.8.254', 'R1-far': '10.31.14.1', SRV: '10.31.14.34',
   },
 };
@@ -95,6 +95,7 @@ export const BENCH_FAULTS = {
   'gateway-is-host': { host: 'PC-A', apply: (eng, v) => setGw(eng, 'PC-A', BENCH[v]['PC-B']) },
   // The server has no default route, so its replies have no way back.
   'no-return': { host: 'SRV', apply: eng => setGw(eng, 'SRV', null) },
+  'no-default': { host: 'PC-A', apply: eng => setGw(eng, 'PC-A', null) },
 };
 
 export function setGw(eng, id, addr) {

@@ -5,7 +5,7 @@ import { BenchScreen } from '../ui/bench.js';
 import { lessonById } from '../content/lessons.js';
 import { LESSON_KEY, SETTINGS_KEY } from './store.js';
 import { PROGRESS_KEY, emptyProgress } from './progress.js';
-import { lessonRecord } from './lesson.js';
+import { lessonRecord, priorCase } from './lesson.js';
 
 export function openLessonOnly(store, first, back) {
   let bench;
@@ -30,13 +30,15 @@ export function openLessonOnly(store, first, back) {
   const host = {
     settings: store.load(SETTINGS_KEY, {}), flat: true, back: { field: 'route' }, courseOn: true,
     telemetry: { log() {} }, touch: matchMedia('(pointer: coarse)').matches, calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    homeLabel: () => first.origin ? 'Back to ' + first.origin : 'Back to the training route',
+    homeLabel: () => first.plan ? 'Back to the practice plan' : first.origin ? 'Back to ' + first.origin : 'Back to the training route',
     openLesson(id, { restart = false, startAt } = {}) {
       const lesson = lessonById(id);
       const state = store.load(LESSON_KEY, {})[id];
       store.claim('lesson');
-      bench = new BenchScreen(host, lesson, { previous: state, startAt,
+      const previous=priorCase(state,store.load(PROGRESS_KEY)?.lessons?.[id]);
+      bench = new BenchScreen(host, lesson, { previous, startAt,
         resume: !restart && state?.i < lesson.steps.length ? state : null });
+      if (startAt==='transfer') bench.keep();
     },
     saveLesson(id, state) {
       if (!store.owns('lesson') || !store.save(LESSON_KEY, { ...store.load(LESSON_KEY, {}), [id]: state })) warn();
