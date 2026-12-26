@@ -2,6 +2,7 @@
 // drive it the same way. It owns the bench network, runs commands through the real CLI, derives the frame view
 // from what the engine recorded, judges steps by live network state, and records predictions, answers, hints and
 // remediation for the playtest.
+import { packNetwork, unpackNetwork } from './lesson-save.js';
 import { Engine } from '../engine/engine.js';
 import { parseIp, fmtIp, networkOf, broadcastOf } from '../engine/ipv4.js';
 import { parseIp6 } from '../engine/ipv6.js';
@@ -426,8 +427,8 @@ export class LessonRun {
       }
       const capture = JSON.stringify(this.lastFrames);
       state.live = clone({
-        version: 1, lesson: this.lesson.id, step: this.step.id, phase:this.phase,
-        engine:this.eng.s, consoles, view, flags:this.flags, history:this.history,
+        ...packNetwork(this.st.snapshot,this.eng.s), lesson: this.lesson.id, step: this.step.id, phase:this.phase,
+        consoles, view, flags:this.flags, history:this.history,
         commands:this.cmdsInStep, errors:this.errorsInStep,
         lastFrames: capture.length <= 32000 ? this.lastFrames : null,
       });
@@ -436,9 +437,10 @@ export class LessonRun {
   }
 
   restoreWork(work) {
-    const s = this.step, state = work.engine;
-    if (!s || s.kind !== 'task' || work.version !== 1 || work.lesson !== this.lesson.id ||
-        work.step !== s.id || state?.bench !== this.variant || !Array.isArray(state.events) ||
+    const s = this.step;
+    if (!s || s.kind !== 'task' || work.lesson !== this.lesson.id || work.step !== s.id) return;
+    const state = unpackNetwork(this.st.snapshot,work);
+    if (state?.bench !== this.variant || !Array.isArray(state.events) ||
         !state.links || !Object.keys(this.eng.s.devices).every(id => state.devices?.[id]) ||
         state.eventSeq < this.start.event || state.changeSeq < this.eng.s.changeSeq) return;
     this.eng = new Engine(state);
