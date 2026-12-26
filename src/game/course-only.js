@@ -11,7 +11,7 @@ import { PROGRESS_KEY } from './progress.js';
 import { Store } from './store.js';
 
 /** Opens the course; `back` is called when it is left. */
-export function openCourseOnly(back, at) {
+export function openCourseOnly(back, at, night) {
   const store = new Store();
   let told = false;
   let kept = false; // the record has been stored
@@ -32,7 +32,8 @@ export function openCourseOnly(back, at) {
     const at = screen.at;
     screen.dispose();
     detach();
-    openLessonOnly(store, { id, course:true }, () => openCourseOnly(back, at));
+    if (!lessonById(id)) return night?.(id,at);
+    openLessonOnly(store, { id, course:true }, () => openCourseOnly(back, at, night));
   };
   const screen = new ExamScreen({
     load: () => store.load(EXAM_KEY),
@@ -44,7 +45,7 @@ export function openCourseOnly(back, at) {
     },
     log() {}, play,
     field: id => new FieldDesk({ store, exitText: 'Back to course', exit() {} }, id),
-    incident: id => { const name = partName(id); return name && { name, go: lessonById(id) ? partAction(id) : false }; },
+    incident: id => { const name = partName(id); return name && { name, go: lessonById(id) || night ? partAction(id) : false }; },
     exit: () => { detach(); back(); },
     tickets: (store.load(PROGRESS_KEY)?.challenges || []).filter(c => c.unguided).length,
     touch: matchMedia('(pointer: coarse)').matches, calm: matchMedia('(prefers-reduced-motion: reduce)').matches,

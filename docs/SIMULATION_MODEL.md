@@ -2,6 +2,12 @@
 
 The deterministic district engine (`src/engine/`) drives the room, device consoles and HUD. State is plain JSON (saved to `localStorage`, cloned for challenge proofs). Randomness comes from a seeded PRNG stored in the state, so a run can be replayed.
 
+## Two ways to work in the district
+
+The 3D room and the two-dimensional network desk use the same engine instance for a shift, the same console handlers and the same evidence checks. The desk instantiates no renderer. It presents the stations in `src/world/layout.js` as buttons. Choosing one sets the operator at its normal standing position. A change of position does not produce a wireless sample. Reading the connection inventory sends no packets and changes no counters.
+
+The inventory uses the same powered endpoints as the topology. Its count is the number of links up divided by installed connections, excluding empty sockets. A shutdown is listed as **Admin down**. A duplex mismatch keeps carrier and lists local duplex first, then the peer. A loop warning uses the engine’s storm detection. Neither an up link nor a count of healthy connections guarantees forwarding or service availability. The city strip represents monitored service results in both views.
+
 ## Field desk and remote installations
 
 The [field instruments](FIELD_MISSIONS.md) have deterministic site parameters and local measurements. Each instrument reads its deployed values to produce a diagram, service checks and diagnostic feedback. A draft is inert. A valid deployment saves the previous revision. A rollback deploys the earlier values as a new revision. Test results are separate from edits.

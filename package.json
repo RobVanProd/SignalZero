@@ -11,6 +11,7 @@
     "dev": "node scripts/build.mjs --watch",
     "test:lesson": "node tests/browser/lesson.mjs",
     "test:field": "node tests/browser/field.mjs",
+    "test:desk": "node tests/browser/desk.mjs",
     "test:ui": "node tests/browser/ui.mjs"
   },
   "dependencies": {

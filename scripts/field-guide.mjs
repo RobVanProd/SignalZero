@@ -49,7 +49,7 @@ export function fieldGuide() {
   line('After sign-off, **Undo one change on a copy** invites you to predict which tests would fail. **Try three questions** draws from the regular Network+ practice bank. These checks have no effect on your repair record. Exit the course to return to the receipt.\n');
   line('## Training route\n');
   line('Open **Training route** from the board. A direct link such as `?field=route-3` selects a stage. Follow the recommended step to alternate between new skills, solo repairs and calls that require three instruments. The next step comes from your saved orders, so you can move between the route and the subject chapters. Every step is available immediately.\n');
-  line('For 3D practice, enter the route through **Field missions** on the title screen. **Night shift practice** lists related incidents on a separate copy of the district. Finishing or leaving the incident returns here. Your ongoing campaign keeps its own save.\n');
+  line('Open **Night shift practice** here to try an incident on a separate copy of the district. Finishing or leaving returns you to the route. Your ongoing campaign keeps its own save. A direct link or a browser without WebGL opens the network desk. Enter from the 3D title screen to practice in the room.\n');
   line('| Stage | What to practice | Suggested order |\n|---|---|---|');
   for (const s of ROUTE) line('| ' + (s.index + 1) + ' · ' + s.name + ' | ' + s.goal + ' | ' + s.steps.map(t => t.id).join(' → ') + ' |');
   line('\n## Starting points by objective\n');

@@ -109,7 +109,7 @@ export class Hud {
 
   setServices(eng) {
     const st = eng.s;
-    if (st.wlan?.walk) {
+    if (st.wlan?.walk && this.app.mapWin.servicePanel[0]==='wireless') {
       const pos = this.app.world.controls.pos, r = signalAt(st.wlan.config, pos);
       const station = surveyStop(pos);
       const text = (station ? station.name + ' · M → Wireless' : 'Portable receiver') +
@@ -194,7 +194,9 @@ export class Hud {
       h('div', { class: 'k' }, `NEXT STEP ${n + 1} OF ${coach.steps.length}`),
       h('div', { class: 't' }, s.title),
       h('div', { class: 'how' }, how),
-      s.cmd ? h('div', { class: 'cmd' }, h('small', {}, `on ${s.cmd.dev}`), h('code', {}, s.cmd.text)) : null].filter(Boolean));
+      s.cmd ? h('div', { class: 'cmd' }, h('small', {}, `on ${s.cmd.dev}`), h('code', {}, s.cmd.text)) : null,
+      this.app.desk && this.app.world.shortcut(s)].filter(Boolean));
+    if (this.app.desk) this.app.world.outline();
     el.scrollTop = 0;
     this.showOpen(); // the slip has another height now
   }

@@ -5,6 +5,8 @@ import { FieldDesk } from './ui/field.js';
 import { Store } from './game/store.js';
 import { openCourseOnly } from './game/course-only.js';
 import { openLessonOnly } from './game/lesson-only.js';
+import { lessonById } from './content/lessons.js';
+import { MISSIONS } from './content/missions.js';
 import { h, clear } from './ui/dom.js';
 
 function fail(title, msg, err) {
@@ -14,15 +16,32 @@ function fail(title, msg, err) {
   clear(el).append(h('div', { class: 'ld err', role: 'alert' }, h('div', { class: 'eyebrow' }, 'SIGNAL//ZERO could not start'), h('h1', { class: 'fail' }, title), h('p', {}, msg), err ? h('pre', {}, String(err.stack || err.message || err)) : null));
 }
 
+// A browser without a renderer starts lightly. Start the same district
+// engine as the room only if a learner actually enters the night shift.
+function launchDesk(id, back, topic) {
+  const app = window.SZ = new App({ desk:true });
+  document.getElementById('loading')?.remove();
+  app.back = back;
+  if (id === 'shift') return app.openChallengeSetup(topic);
+  if (id === 'campaign') return app.hasSave() ? app.continueCampaign() : app.newCampaign();
+  const index = MISSIONS.findIndex(m => m.id === id);
+  if (index >= 0) app.replayMission(index);
+}
+
 /** A field desk entered without the room can still reach its course pages. */
 function fieldOnly(id, back, exitText) {
   const store = new Store();
   const open = where => new FieldDesk({
-    store, course: true, lessons: true, exitText,
+    store, course: true, lessons: true, room: true, exitText,
     exit(view, args) {
       if (!view) return back();
-      if (view === 'district') return openLessonOnly(store, args, () => open(args.plan ? 'plan-' + args.plan : args.origin ? args : 'route-' + (args.stage + 1)));
-      openCourseOnly(() => open(args?.backTo || (args?.objective ? 'plan-' + args.objective : null)), { view, args });
+      if (view === 'ticket') return launchDesk('shift',{ field:'plan-'+args.topic },args.topic);
+      if (view === 'district') {
+        const field = args.plan ? 'plan-' + args.plan : args.origin ? args : 'route-' + (args.stage + 1);
+        return lessonById(args.id) ? openLessonOnly(store,args,()=>open(field)) : launchDesk(args.id,{field});
+      }
+      const field = args?.backTo || (args?.objective ? 'plan-' + args.objective : null);
+      openCourseOnly(() => open(field), {view,args}, (id,at)=>launchDesk(id,{...at,plan:args?.backTo || args?.objective}));
     },
   }, where);
   open(id);
@@ -41,7 +60,8 @@ function dayShift() {
   const open=(view,id)=>{
     el.hidden=true;
     const back=()=>show(view);
-    if(view==='course')return openCourseOnly(back);
+    if(view==='course')return openCourseOnly(back,undefined,launchDesk);
+    if(view==='campaign' || view==='shift')return launchDesk(view);
     if(view==='lesson' || view==='first')return openLessonOnly(store,{id:id || 'L01'},()=>fieldOnly('route',back,'Back to title'));
     fieldOnly(view==='board'?null:view,back,'Back to title');
   };
@@ -70,7 +90,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     fieldOnly(id, () => location.replace(url.href), 'Main game');
     return;
   }
-  if (!webgl2()) {
+  const desk = params.has('desk') && !params.has('lesson') && !params.has('playtest');
+  if (!desk && !webgl2()) {
     if (params.has('playtest') || params.has('lesson')) return fail('The room needs WebGL 2',
       'The browser did not provide a WebGL 2 context. Use a current browser with hardware acceleration for this playtest.');
     await fontsReady();
@@ -79,7 +100,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   await fontsReady();
   requestAnimationFrame(() => {
     try {
-      window.SZ = new App();
+      window.SZ = new App({desk});
       const el = document.getElementById('loading');
       el.style.opacity = '0';
       setTimeout(() => el.remove(), 700);

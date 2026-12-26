@@ -111,6 +111,12 @@ These columns are independent. An unguided ticket can come before a campaign inc
 
 ## Campaign incidents
 
+You can play the same shift in the 3D operations room or at the [network desk](screenshots/desk.jpg). The desk opens automatically for night work without WebGL. To choose it on another device, use **Settings → Use network desk** on the title screen. The browser keeps the campaign, reports and proof in the same profile. A replay leaves the saved shift alone.
+
+At the desk, read **Work order** first. Select the highlighted station or the button on the NEXT STEP slip. You still type or select commands, decide what to change and verify the result. Select a link count to follow the connections. On the first call, all six installed links at ACCESS-SW can have carrier while the uplink is missing. Check which neighbor is absent, then confirm the empty run with the cable test. A connected port marked **Admin down** has a different explanation. Check its intended role before enabling it.
+
+For radio surveys choose **Survey** at the wall or the dispatch desk. Check the receiver location. Select **Take sample here** after the repair and repeat at the other stop. Moving the receiver alone records no evidence.
+
 Open **Compare a working line** on a coached briefing. Each of the 60 calls offers three measurements. Compare an example repair with a snapshot of the caller’s network. Try a prediction or use **Show me**. Read the three results together, then take the suggested test into the room. On M01, for instance, the same server can reach its neighbor and lose contact with the router. Only one of those pings needs the uplink. On M52, reception and ward staff need different results for the same web request. The comparisons stay off the shift clock, service record and exam record.
 
 Use the brief radio exchange to predict an observation before opening a console. Choose either reply to see the reasoning and a check to perform in the room. Both replies are available without penalty. The coach explains what each proposed command measures or changes. No prediction, hint or filled prompt is evidence of a repair. The original `?playtest` flow omits the added radio exchange.
@@ -228,6 +234,8 @@ The generator randomizes the site octet, VLAN IDs and subnet octets independentl
 On a service wall assignment, open **M → Plant**, **Access** or **Cloud** to read the local work order. Follow its acceptance checks and the affected users in **Verify**. The installation and service contracts use the campaign’s equipment model. The initial faults, site addresses and companion outages can change.
 
 The generator also checks what would fail if only one of two faults were present. After the last repair, the Verify list names an affected service for each independent outage. One check suffices when both faults affect just the same service. A new change invalidates previous checks. The debrief explains why each fault produced its symptoms.
+
+On an IPv4 default route ticket, an IPv6 backup can fail because DNS also depends on the IPv4 route. Test the IPv4 path from the guest kiosk. For a clinic translation or duplex fault, make a call from the ward. The phone crosses the edge and a call measures quality as well as reachability. Follow the ticket’s **Verify** list when a second fault affects the same service.
 
 ### Comparing an unfamiliar reading
 

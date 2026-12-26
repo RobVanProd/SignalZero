@@ -190,6 +190,7 @@ export class TerminalWindow {
     if (step) {
       const how = typeof step.how === 'string' ? step.how : app.touch ? step.how.touch : step.how.desktop;
       const here = step.cmd && step.cmd.dev === this.devId;
+      const next = app.desk ? 'Close this window and select the highlighted station.' : 'Close this window (Esc) and follow the orange marker.';
       side.append(h('h5', {}, `NEXT STEP ${app.coach.steps.indexOf(step) + 1} OF ${app.coach.steps.length}`), h('div', { class: 'slip canary coachside' },
         h('div', { class: 't' }, step.title), h('div', { class: 'how' }, how),
         here ? (step.lines || [step.cmd.text]).map(line => [
@@ -200,8 +201,8 @@ export class TerminalWindow {
             if (!app.touch) this.input.focus();
           } }, line),
         ]) : null,
-        step.cmd && !here ? h('div', { class: 'elsewhere' }, `This step runs on ${step.cmd.dev}. Close this window (Esc) and follow the orange marker.`) : null,
-        step.where && step.where !== this.devId && !step.cmd ? h('div', { class: 'elsewhere' }, `Next: ${step.where === 'PATCH' ? 'the patch panel in RACK C' : step.where}. Close this window (Esc) and follow the orange marker.`) : null));
+        step.cmd && !here ? h('div', { class: 'elsewhere' }, `This step runs on ${step.cmd.dev}. ${next}`) : null,
+        step.where && step.where !== this.devId && !step.cmd ? h('div', { class: 'elsewhere' }, `Next: ${step.where === 'PATCH' ? 'the patch panel in RACK C' : step.where}. ${next}`) : null));
     }
     const last = app.coach.active ? app.coach.last : null;
     if (last?.learned) side.append(h('h5', {}, `LAST RESULT · ${last.title.toUpperCase()}`), h('div', { class: 'sideblock lastres' }, last.learned));

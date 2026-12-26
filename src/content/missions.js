@@ -164,7 +164,7 @@ export const MISSIONS = [
     hints: [
       'Everything that needs the router crosses ACCESS-SW Gi0/1. At the switch console: "enable", then "show interfaces status". Which port has no link?',
       'Gi0/1 is "notconnect". Test the cable from the switch: "test cable-diagnostics tdr interface g0/1", then "show cable-diagnostics tdr interface g0/1". All four pairs "Open" at about 2 m means the copper ends ~2 m away, at the patch panel: the run inside the rack is fine, nothing continues from the front of the panel.',
-      'The cable is not broken: "Open" on all four pairs at ~2 m is the end of the permanent cable at the patch panel, with nothing plugged into the front — the patch cord is missing. Close the console (Esc), look at the patch panel in RACK C (next to the switch) and press E — or press M → Quick travel → Patch panel. Click P01 "EDGE-RTR Gi0/1 · LAN", then P04 "ACCESS-SW Gi0/1 · uplink". P03 and P06 are console ports: same jack, no Ethernet. Then run "show interfaces status" again on ACCESS-SW.',
+      'The cable is not broken: "Open" on all four pairs at ~2 m is the end of the permanent cable at the patch panel, with nothing plugged into the front — the patch cord is missing. Close the console (Esc). Open the patch panel in Rack C. In the room, press M → Quick travel → Patch panel, then E. Click P01 "EDGE-RTR Gi0/1 · LAN", then P04 "ACCESS-SW Gi0/1 · uplink". P03 and P06 are console ports: same jack, no Ethernet. Then run "show interfaces status" again on ACCESS-SW.',
     ],
     debrief: {
       failure: 'The router-to-switch patch cord was missing at the patch panel, so every VLAN lost its gateway at once.',

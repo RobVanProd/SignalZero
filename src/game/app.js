@@ -20,6 +20,7 @@ import { partName, partAction } from '../content/study-links.js';
 import { Telemetry, TELEMETRY_KEY } from './telemetry.js';
 import { Sound } from './audio.js';
 import { Hud } from '../ui/hud.js';
+import { NetworkDesk } from '../ui/network-desk.js';
 import { TerminalWindow } from '../ui/terminal.js';
 import { PatchWindow } from '../ui/patch.js';
 import { MapWindow } from '../ui/mapview.js';
@@ -35,7 +36,8 @@ import { h, ask } from '../ui/dom.js';
 import { payoff, Scene, Toll } from './payoff.js';
 
 export class App {
-  constructor() {
+  constructor({ desk = false } = {}) {
+    this.desk = desk;
     this.touch = matchMedia('(pointer: coarse)').matches;
     this.store = new Store();
     this.settings = { quality: null, motion: null, sensitivity: 1, invertY: false, trainerNotes: true, coach: true, volume: 0.6, unlockAll: false, ...this.store.load(SETTINGS_KEY, {}) };
@@ -47,13 +49,14 @@ export class App {
     const chosen = [params.get('q'), this.settings.quality].find(q => q && QUALITY[q]);
     this.calm = this.settings.motion ? this.settings.motion === 'reduced' : matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.documentElement.classList.toggle('calm', this.calm);
-    this.world = new World(document.getElementById('view'), chosen || detectQuality(), { auto: !chosen, calm: this.calm });
+    this.world = desk ? new NetworkDesk(this) : new World(document.getElementById('view'), chosen || detectQuality(), { auto: !chosen, calm: this.calm });
     this.progress = this.store.load(PROGRESS_KEY) || emptyProgress();
     this.telemetry = new Telemetry(this.store.load(TELEMETRY_KEY));
     if (params.has('playtest')) this.telemetry.session.playtest = true;
     this.sound = new Sound();
     this.sound.setVolume(this.settings.volume);
     this.hud = new Hud(this);
+    if (desk) this.world.mount(this.hud);
     this.term = new TerminalWindow(this);
     this.patchWin = new PatchWindow(this);
     this.mapWin = new MapWindow(this);
@@ -72,7 +75,7 @@ export class App {
     this.world.sync(this.eng, {});
     this.world.onLights = () => this.sound.mains();
     this.bindInput();
-    this.touchControls();
+    if (!desk) this.touchControls();
     this.last = performance.now();
     this.acc = { sync: 0, eval: 0, save: 0 };
     requestAnimationFrame(t => this.loop(t));
@@ -106,6 +109,7 @@ export class App {
 
   /** What the picture settings do right now, in words (settings card). */
   pictureNote() {
+    if (this.desk) return 'Network desk · Station controls and live links. The 3D room is off.';
     const { q, scale = 1 } = this.world.ctx;
     const now = `${q.name} quality at ${Math.round(scale * 100)}% resolution`;
     if (this.world.governor) return `Auto adapts the picture to this device. Right now: ${now}.`;
@@ -225,6 +229,7 @@ export class App {
     this.coach.reset(null);
     this.telemetry.log('title');
     this.titleCity = this.saveInfo()?.states || null;
+    if (this.desk) this.world.showCity(this.titleCity || districtStates(this.eng.s));
     this.attractTick = null;
     this.hud.show(false);
     this.world.controls.enabled = false;
@@ -255,6 +260,7 @@ export class App {
   /** Every incident begins at normal speed, with nothing chosen on the map. */
   freshStart() {
     this.toll.reset();
+    if (this.desk) this.world.reset();
     this.mapWin.reset();
     this.warp = false;
     this.hud.setWarp(false);
@@ -269,15 +275,17 @@ export class App {
     this.captures = {};
     this.worked = false;
     this.applySettings();
-    this.world.packets.items = [];
+    if (!this.desk) this.world.packets.items = [];
     this.world.sync(eng, this.view());
-    this.world.settle();
-    this.world.setFov(72);
+    if (!this.desk) {
+      this.world.settle();
+      this.world.setFov(72);
+    }
     this.sound.setBed(1);
     this.sound.win();
     this.hud.show(true);
     this.world.controls.enabled = true;
-    this.world.controls.teleport(0, 6.6, 0, -0.04);
+    if (!this.desk) this.world.controls.teleport(0, 6.6, 0, -0.04);
   }
 
   async newCampaign() {
@@ -344,6 +352,7 @@ export class App {
     this.challengeHint = '';
     this.campaign = null;
     this.coach.reset(null);
+    this.hud.setCoach(this.coach);
     this.startEngine(ch.eng, 'challenge');
     this.telemetry.log('challenge-start', { seed, faults: ch.faults.map(f => f.id) });
     this.world.controls.enabled = false;
@@ -457,7 +466,7 @@ export class App {
     document.exitPointerLock?.();
     this.hud.quiet(true);
     scene.skippableAt = performance.now() + 700; // the key that proved the fix must not skip what it did
-    await this.wipe(scene, () => this.world.face(p.view));
+    await this.wipe(scene, () => this.desk ? this.world.showCity(this.audible()) : this.world.face(p.view));
     await scene.wait(450);
     for (const id of p.back) { hold.delete(id); this.sound.district(id); this.sound.setCity(this.audible()); await scene.wait(480); }
     if (scene.cancelled) return;
@@ -575,7 +584,7 @@ export class App {
       const cmd = line.trim();
       const previous = this.courseOn && this.trainerNotes && prior?.cmd===cmd ? walkFindings(prior) : null;
       this.captures[devId] = { cmd, probe: r.trace || null, frames: r.frames || null, previous };
-      if (r.trace) this.world.playProbe(eng, r.trace);
+      if (r.trace && !this.desk) this.world.playProbe(eng, r.trace);
     }
     this.sound.key();
     this.evaluate('command');
@@ -701,6 +710,7 @@ export class App {
 
   closeOverlay() {
     if (this.editorOpen) return;
+    const fromDesk = this.desk && this.overlayKind && this.world.returnToStep;
     document.querySelector('#ui > .packet-tutor')?.remove();
     this.term.close();
     this.patchWin.close();
@@ -708,6 +718,10 @@ export class App {
     for (const card of document.querySelectorAll('#ui > .overlay.station')) card.remove(); // phone, camera wall, unknown device
     this.overlayKind = null;
     if (this.mode !== 'title') this.world.controls.enabled = true;
+    if (fromDesk) {
+      this.world.returnToStep = false;
+      this.hud.coachEl.querySelector('.dk-jump')?.focus();
+    }
   }
 
   afterMenu() {
@@ -890,6 +904,7 @@ export class App {
   }
 
   travelTo(id) {
+    if (this.desk) return this.world.travel(id);
     const st = STATIONS.find(s => s.id === id);
     if (!st) return;
     const c = this.world.controls;
@@ -909,11 +924,12 @@ export class App {
 
   // ---------------------------------------------------------------- input
   bindInput() {
-    const dom = this.world.ctx.renderer.domElement;
+    const dom = this.desk ? this.world.backdrop : this.world.ctx.renderer.domElement;
     addEventListener('click', () => this.sound.ensure(), { once: true, capture: true }); // wherever the first click lands, the room begins to hum
     dom.addEventListener('click', () => {
       this.sound.ensure();
       if (this.overlayKind === 'scene') { this.skipScene(); return; }
+      if (this.desk) return;
       if (this.mode !== 'title' && this.mode !== 'lesson' && !this.overlayKind && !this.touch && document.pointerLockElement !== dom) dom.requestPointerLock?.();
       else if (document.pointerLockElement === dom) this.interact();
     });
@@ -928,12 +944,17 @@ export class App {
       if (e.code === 'Escape') {
         if (modal?.closeByUser) { e.preventDefault(); modal.closeByUser(); return; }
         if (this.overlayKind && this.overlayKind !== 'menu') { e.preventDefault(); this.closeOverlay(); return; }
-        if (!this.overlayKind && !modal && this.mode !== 'title') { e.preventDefault(); this.openMenu(); }
+        if (!this.overlayKind && !modal && this.mode !== 'title') {
+          e.preventDefault();
+          if (this.desk && this.world.selection) this.world.closeTrace();
+          else this.openMenu();
+        }
         return;
       }
       if (this.mode === 'title' || this.overlayKind || modal) return;
       if (e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space')) return; // the button with the focus does what it says
-      if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); this.interact(); }
+      if (this.desk && e.code === 'KeyE' && e.target.dataset?.station) { e.preventDefault(); this.world.enter(e.target.dataset.station); }
+      else if (e.code === 'KeyE' || e.code === 'Enter') { e.preventDefault(); this.interact(); }
       else if (e.code === 'KeyM') { e.preventDefault(); this.openMap(); }
       else if (e.code === 'KeyH') { e.preventDefault(); this.openGuide(); }
       else if (e.code === 'KeyT') { e.preventDefault(); this.toggleWarp(); }
@@ -1003,8 +1024,9 @@ export class App {
     const covered = (!!this.overlayKind && this.overlayKind !== 'scene') || card;
     // The shift stands still behind the menu, and while a work order or a report is being read. Behind a console it goes on.
     this.still = this.overlayKind === 'menu' || (card && (!this.overlayKind || !!document.querySelector('#ui > .duty-example, #ui > .packet-tutor')));
-    if (away) { /* nothing moves */ } else if (this.mode === 'title') this.attract(now / 1000);
+    if (away) { /* nothing moves */ } else if (this.mode === 'title') { if (!this.desk) this.attract(now / 1000); }
     else this.play(dt, covered, now);
+    if (this.desk) return;
     // The lesson and the course hide the whole view, so nothing is drawn. Behind a window the view is a backdrop:
     // 20 frames per second are plenty.
     const draw = !away && !(covered && now - (this.drawnAt || 0) < 48);
@@ -1015,7 +1037,7 @@ export class App {
   }
 
   play(dt, covered, now) {
-    if (!covered && !this.scene) this.world.easeFov(72, dt);
+    if (!this.desk && !covered && !this.scene) this.world.easeFov(72, dt);
     if (!this.still) this.eng.advance(dt * (this.warp && !this.scene ? 8 : 1));
     this.acc.sync += dt;
     this.acc.eval += dt;
@@ -1046,6 +1068,7 @@ export class App {
       this.telemetry.alive();
       if (this.dirty) { this.dirty = false; this.save(); this.saveProgress(); }
     }
+    if (this.desk) return;
     this.hud.setLookHint(!this.touch && !this.locked && !covered && this.world.controls.enabled);
     this.coach.track(this.world.controls);
     if (!this.overlayKind && this.world.controls.enabled) {
@@ -1091,8 +1114,8 @@ export class App {
       get eng() { return app.eng; },
       missionCount: MISSIONS.length,
       mode: () => app.mode,
-      cam: (x, z, yaw, pitch = -0.05) => app.world.controls.teleport(x, z, yaw, pitch),
-      travel: id => app.world.controls.teleport(...app.world.standAt(STATIONS.find(s => s.id === id))),
+      cam: (x, z, yaw, pitch = -0.05) => app.world.controls.teleport?.(x, z, yaw, pitch),
+      travel: id => app.desk ? app.world.travel(id) : app.world.controls.teleport(...app.world.standAt(STATIONS.find(s => s.id === id))),
       run: (dev, line) => { const c = (app.consoles[dev] ||= { lines: [], hist: [] }); c.sess ||= createSession(app.eng, dev); return app.runCommand(dev, c.sess, line).lines.map(l => (typeof l === 'string' ? l : `[note] ${l.text}`)); },
       open: id => app.openStation(STATIONS.find(s => s.id === id)),
       status: () => ({ mode: app.mode, mission: app.campaign?.mission?.id, phase: app.campaign?.st.phase, eval: app.lastEval?.status, results: app.campaign?.st.results.length }),

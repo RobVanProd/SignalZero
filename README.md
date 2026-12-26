@@ -19,10 +19,11 @@ npm install
 npm run build           # -> dist/signal-zero.html (single file, works offline)
 ```
 
-Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If your browser blocks local files, serve the folder (`npx serve dist`) and open the printed URL. The room needs WebGL 2. Without it, the game opens at a [day shift title screen](docs/screenshots/day-title.jpg). You can still play all 24 console lessons, the field missions, dispatch and change reviews, and take the Network+ course. Three.js and the fonts are bundled, so no network access is needed at runtime. Progress is stored in the browser and nowhere else.
+Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If your browser blocks local files, serve the folder (`npx serve dist`) and open the printed URL. The 3D room needs WebGL 2. Without it the [day shift title screen](docs/screenshots/day-title.jpg) offers the full training route. **Begin night shift** or **Night Shift challenge** opens a [network desk](docs/screenshots/desk.jpg) with the same district and saved shift. Three.js and the fonts are bundled, so no network access is needed at runtime. Progress is stored in the browser and nowhere else.
 
 - **Desktop:** click to capture the mouse, `WASD` move, `E` use, arrow keys turn the view and `Page Up` / `Page Down` tilt it without a mouse, `M` map / IPAM / quick travel, `H` field guide, `T` fast-forward time ×8 (for STP timers and DHCP renewals), `Esc` close / menu.
 - **Touch:** left stick to move, drag the right side to look, `USE` to open what you are looking at. Map and menu are in the bar at the top.
+- **Network desk** · To play without a first-person camera, open **Settings → Use network desk** from the title, or append `?desk` to the URL. Select a station by name to work there. Select a link count to follow a connection. On smaller screens switch between **Work order**, **Stations** and **Services**. You still have to make the change and run the checks yourself.
 - Graphics quality (Low / Medium / High) is auto-detected; change it in Settings or with `?q=low|medium|high`.
 - For a playtest, add `?playtest`: the course and field desk stay hidden for the original room study.
 
@@ -34,7 +35,7 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 
 3. **Check what stuck.** Choose **Try three questions** on the repair receipt. Come back at least a day after your first solo repair and choose **Recheck**. The old settings will fail on the new site.
 
-If you already know the basics, choose **Begin night shift** for the 3D campaign or **Network+ course** for the manual, questions and timed exams. The title also offers **Training route** at any time.
+If you already know the basics, choose **Begin night shift** for the campaign or **Network+ course** for the manual, questions and timed exams. The title also offers **Training route** at any time.
 
 ## How practice works
 
@@ -133,7 +134,7 @@ Completed shifts from the 12-, 20-, 30-, 35-, 40-, 45-, 50- and 55-incident buil
 | **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
 | **Change review** | Review a proposal from each exam domain. Eight mixed rounds use 40 field instruments. The first forecasts and the submitted plans stay separate. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
-| **Night shift** | 60 incidents across ten acts. Restore the city from a dark operations room and keep services working as new faults arrive. The [campaign list](docs/CURRICULUM.md#campaign-incidents) describes every assignment. |
+| **Night shift** (60 incidents, ten acts, optional step-by-step coaching throughout) | Restore the city from the operations room or network desk. Keep services working as new faults arrive. The [campaign list](docs/CURRICULUM.md#campaign-incidents) describes every assignment. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. Read the latest sign-off for each completed call. |
 | **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 40, a caller report and a change log. Choose any of the 25 headings under **Practice focus**, follow a recommendation or ask for a surprise. The generator proves each challenge is solvable before handing it out. Verify the affected services after your last change. Each closure explains the underlying fault and suggests a related exercise. |
 | **Skill evidence** | Separate campaign, unguided, delayed and self-reported lab evidence. Every objective has at least one randomized ticket. The record distinguishes recurring topics from headings where only selected skills are practiced. |
@@ -209,6 +210,7 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 <details>
 <summary>Night shift, the course and phone controls</summary>
 
+![Choosing a console from the two-dimensional network desk](docs/screenshots/desk.jpg)
 ![Comparing the caller’s uplink with a working line](docs/screenshots/working-line.jpg)
 ![Console](docs/screenshots/console.jpg)
 ![A packet crossing the edge router and changing its source address](docs/screenshots/packet.jpg)
@@ -220,6 +222,7 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 ![Incident report](docs/screenshots/debrief.jpg)
 ![Closing an independent night ticket](docs/screenshots/ticket-closed.jpg)
 ![The Network+ course](docs/screenshots/course.jpg)
+![A short reading, a recall question and a related field job](docs/screenshots/manual.jpg)
 ![Phone layout](docs/screenshots/mobile.jpg)
 
 </details>
@@ -240,7 +243,7 @@ src/brand/      the mark, the inks, the city's districts: one source for page, w
 src/ui/         HUD, consoles, nano editor, patch panel, packet capture, map/IPAM, menus, lesson bench
 src/ui/exam/    the course's pages, questions, exercises and mock exams
 tests/unit/     node:test suites (engine, parsers, CLI grammar, missions, generator, course, identity)
-tests/browser/  end-to-end tests in Chromium with real WebGL (SwiftShader); they write screenshots
+tests/browser/  end-to-end tests in Chromium with software WebGL (SwiftShader) and with WebGL disabled
 docs/           simulation model, curriculum, course, identity, QA status and the next falsifiable step
 ```
 
@@ -249,7 +252,8 @@ npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through desktop and phone controls, after a build
 npm run test:field      # orientation, lessons 2–24, change review, field orders, calls and saves
-node scripts/night-check.mjs 14  # try every type alone and paired on 14 site plans
+npm run test:desk       # a phone-sized campaign, all 60 briefings and five unaided tickets without WebGL
+node scripts/night-check.mjs 16  # try every type alone and paired on 16 site plans
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 npm run dev             # rebuild on every change
 node scripts/tools-compare.mjs     # server consoles vs recorded output of the real Ubuntu tools (also part of npm test)

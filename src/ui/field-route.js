@@ -68,7 +68,7 @@ function district(desk, stage, progress) {
   return h('details', { class: 'rt-night' },
     h('summary', {}, 'Night shift practice  ·  ' + incidents.filter(done).length + ' / ' + incidents.length + ' solved'),
     h('p', {}, desk.host.room ? 'Try an incident on a separate copy of the district. Your saved shift stays in place.' :
-      'For a separate copy of a night incident, open this route from Field missions on the main title screen in a browser with WebGL.'),
+      'To practice on a separate copy of the district, leave the current session and choose Training route on the title screen.'),
     ...incidents.map(m => {
       const title = m.id + '  /  ' + m.title + (done(m) ? '  ·  Solved' : '');
       return h('div', {}, tag('After ' + primerFor(m.id).id), desk.host.room ?

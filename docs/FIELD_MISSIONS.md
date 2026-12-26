@@ -17,7 +17,7 @@ After sign-off, **Undo one change on a copy** invites you to predict which tests
 
 Open **Training route** from the board. A direct link such as `?field=route-3` selects a stage. Follow the recommended step to alternate between new skills, solo repairs and calls that require three instruments. The next step comes from your saved orders, so you can move between the route and the subject chapters. Every step is available immediately.
 
-For 3D practice, enter the route through **Field missions** on the title screen. **Night shift practice** lists related incidents on a separate copy of the district. Finishing or leaving the incident returns here. Your ongoing campaign keeps its own save.
+Open **Night shift practice** here to try an incident on a separate copy of the district. Finishing or leaving returns you to the route. Your ongoing campaign keeps its own save. A direct link or a browser without WebGL opens the network desk. Enter from the 3D title screen to practice in the room.
 
 | Stage | What to practice | Suggested order |
 |---|---|---|

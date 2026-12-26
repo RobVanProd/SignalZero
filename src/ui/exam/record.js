@@ -44,6 +44,7 @@ function bar(x) {
       return h('div', { class: `x-crit ${r.ok ? 'ok' : ''}` }, h('div', { class: 'x-ck' }, r.ok ? icon('check', 13) : null), h('div', {}, h('b', {}, name), h('small', {}, how)), h('span', { class: 'mono' }, `${r.have}/${r.need}`),
         h('div', { class: 'x-meter', role: 'progressbar', 'aria-label': name, 'aria-valuemin': 0, 'aria-valuemax': r.need, 'aria-valuenow': Math.min(r.need,r.have) }, h('i', { style: { width: pct(share) } })));
     }),
+    x.host.incident('shift')?.go && h('button', {class:'btn small', type:'button', onclick:()=>x.play('shift')}, 'Take a Night Shift ticket'),
     h('p', { class: 'x-honest' }, 'These targets are unofficial. Nobody has compared them with real exam results yet. CompTIA may also test examples beyond the published list.'));
 }
 

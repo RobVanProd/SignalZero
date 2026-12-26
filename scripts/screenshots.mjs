@@ -1,6 +1,6 @@
 // Takes the pictures of the README and of docs/EXAM_COURSE.md from a build, so that they can be taken again whenever
 // the game changes.   npm run build && node scripts/screenshots.mjs [name …]
-// Names: title day-title route intro handover field review lease clinic reading subnet survey window offers recovery noc console wireless
+// Names: title day-title desk manual route intro handover field review lease clinic reading subnet survey window offers recovery noc console wireless
 //        working-line packet translation quality tunnel commission plant access station engineer debrief ticket-closed course mobile.
 // Another build: SZ_HTML=<file>, another folder: OUT=<dir>
 import { chromium } from 'playwright';
@@ -79,6 +79,24 @@ async function picture(p,name) {
 
 const shots = {
   async 'day-title'() { const p=await open({flat:true}); await still(p,'day-title'); return p; },
+  async desk() {
+    const p=await open({flat:true});
+    await p.click('[data-day=campaign]');
+    await p.getByRole('button',{name:/start incident/i}).click();
+    await p.click('[data-station=HOLO]');
+    await p.keyboard.press('Escape');
+    await p.mouse.move(1,1);
+    await p.evaluate(()=>document.activeElement.blur());
+    return picture(p,'desk');
+  },
+  async manual() {
+    const p=await open({query:'?desk'});
+    await p.evaluate(()=>window.SZ.openExam('manual',{objective:'2.3'}));
+    await p.locator('.x-split').click();
+    await p.locator('.x-recall').scrollIntoViewIfNeeded();
+    await p.mouse.move(1,1);
+    return picture(p,'manual');
+  },
   async title() { const p = await open(); await p.waitForTimeout(6000); await still(p, 'title'); return p; },
   async route() {
     const p = await open({ query: '?field=route' });

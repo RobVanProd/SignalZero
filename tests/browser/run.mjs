@@ -152,6 +152,30 @@ try {
     await p.waitForTimeout(1500);
     await p.screenshot({ path: path.join(OUT, '08-noc.png') });
   });
+  await step('a real campaign save survives moving to the network desk and back to the 3D room', async () => {
+    const read = () => p.evaluate(() => {
+      const a = window.SZ, s = a.campaign.st;
+      return [a.mission().id, s.results.map(r=>r.id), a.eng.s.changeSeq,
+        a.eng.s.patch.cords, s.coach?.M01, a.consoles['DISPATCH-01']?.hist];
+    });
+    const before = await read();
+    assert.equal(before[0], 'M02');
+    for (const desk of [true, false]) {
+      await p.keyboard.press('Escape');
+      await p.getByRole('button',{ name:/save .*quit to title/i }).click();
+      await p.locator('#title .tt-menu').getByText('Settings').click();
+      const name = desk ? 'Use network desk' : 'Try the 3D room';
+      await Promise.all([
+        p.waitForURL(u=>u.searchParams.has('desk')===desk),
+        p.getByRole('button',{name}).click(),
+      ]);
+      await p.waitForFunction(desk => window.SZ?.desk===desk && !document.getElementById('loading'), desk, {timeout:120000});
+      assert.equal(await p.locator('#view canvas').count(), desk ? 0 : 1);
+      await p.getByRole('button',{name:/continue night shift/i}).click();
+      await p.waitForFunction(()=>window.SZ.mode==='campaign');
+      assert.deepEqual(await read(), before);
+    }
+  });
   await step('no uncaught page errors (desktop)', async () => assert.deepEqual(errors, []));
   await desk.close();
 

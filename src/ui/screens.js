@@ -84,10 +84,11 @@ export function titleScreen(app) {
   const held = course?.all.reduce((a, o) => a + o.n.held, 0);
   const el = h('div', { id: 'title' },
     h('header', {},
-      h('div', { class: 'tt-top' }, lightMark(26), h('span', {}, PLACE.org), h('span', {}, 'Network operations simulator')),
+      h('div', { class: 'tt-top' }, lightMark(26), h('span', {}, PLACE.org), h('span', {}, app.desk ? 'Network desk · 2D' : 'Network operations simulator')),
       h('div', { style: { height: 'clamp(10px,3.4vh,44px)' } }), logo('h1'),
       h('p', { class: 'lede' }, DISTRICT_IDS.every(k => save?.states[k] === 'ok')
-        ? 'The whole city is lit, and you can say why it works. Every district you can see from this window depends on a service you repaired and proved.'
+        ? 'The whole city is lit, and you can say why it works. Every district depends on a service you repaired and proved.'
+        : app.desk ? 'Half the city is dark and you are the only engineer on shift. Pick a station to use its console. Find the fault, prove the repair and watch the districts light up.'
         : 'Half the city is dark and you are the only engineer on shift. Find the fault from evidence, fix it, and prove it works. Every district you can see from this window is lit by a service you keep alive.')),
     h('main', { class: `tt-act ${course ? 'two' : ''}` },
       stub('Next', form, title, strip, text, go),
@@ -145,7 +146,9 @@ export function briefing(app, m, onGo) {
     h('b', {}, 'BEFORE YOU START  /  '), FIELD_NOTES[m.id],
     app.courseOn && radioCheck(app, m.id),
     app.courseOn && compareButton(app,m),
-    h('p', { class: 'small' }, `Follow the orange marker and NEXT STEP for ${app.coach.steps.length} steps. You can turn coaching off in Settings.`));
+    h('p', { class: 'small' }, app.desk ?
+      `Follow NEXT STEP on your work order for ${app.coach.steps.length} steps. Select the highlighted station to open it. You can turn coaching off in Settings.` :
+      `Follow the orange marker and NEXT STEP for ${app.coach.steps.length} steps. You can turn coaching off in Settings.`));
   const card = sheet({
     form: 'workOrder', tone: 'canary', eyebrow: ACTS[m.act].title, title: m.title, side: skyline(states),
     info: [['Incident', `${num(m)} / ${MISSIONS.length}`], ['Area', m.code], ['Opened', clockText(app.eng.s.t)], ['Services down', String(dark)]],
@@ -372,19 +375,28 @@ export function guide(app) {
     h('h4', {}, 'The method'),
     h('ol', { class: 'clean' }, h('li', {}, h('b', {}, 'Reproduce'), ' the symptom from where the user is.'), h('li', {}, h('b', {}, 'Scope'), ': who is affected, who is not? What changed? (change log, logs)'), h('li', {}, h('b', {}, 'Isolate by layer'), ': link → address → path → name → service.'), h('li', {}, h('b', {}, 'Change one thing'), ' that your evidence points to.'), h('li', {}, h('b', {}, 'Verify'), ' the user-facing service, and check you broke nothing else.')),
     h('h4', {}, 'Controls'),
-    h('p', {}, kbd('WASD'), ' move · mouse look (without a mouse the arrow keys turn, and ', kbd('PgUp'), ' ', kbd('PgDn'), ' look up and down) · ', kbd('E'), ' use · ', kbd('M'), ' map & quick travel · ', kbd('T'), ' fast-forward time ×8 (waiting on timers) · ', kbd('Esc'), ' close / menu. Touch: left stick, drag right side to look, USE button.'),
+    app.desk ? h('p', {}, 'Choose a station, or use ', kbd('Tab'), ' and ', kbd('Enter'), '. On smaller screens, switch between Work order, Stations and Services. ',
+      kbd('M'), ' opens the map. ', kbd('T'), ' runs the clock at eight times normal speed. ', kbd('Esc'), ' closes a window or opens the menu.') :
+      h('p', {}, kbd('WASD'), ' move · mouse look (without a mouse the arrow keys turn, and ', kbd('PgUp'), ' ', kbd('PgDn'), ' look up and down) · ', kbd('E'), ' use · ', kbd('M'), ' map & quick travel · ', kbd('T'), ' fast-forward time ×8 (waiting on timers) · ', kbd('Esc'), ' close / menu. Touch: left stick, drag right side to look, USE button.'),
     h('h4', {}, 'Where things are and how to use them'),
     h('table', { class: 'table' }, h('tbody', {},
-      [['Racks A–F (left wall)', 'A: EDGE-RTR, the router to the internet · B: ACCESS-SW, the switch every clinic device plugs into · C: the patch panel · D: CORE-SRV (DHCP + DNS) and the app servers on a KVM screen · E: storage · F: battery power. Aim at a device and press E for its console.'],
+      [app.desk ? ['Racks A–D', 'A houses the edge router. B holds the access switch. C is the patch panel. D houses the DHCP, DNS, records and video servers. The service wall is in Operations.'] :
+        ['Racks A–F (left wall)', 'A: EDGE-RTR, the router to the internet · B: ACCESS-SW, the switch every clinic device plugs into · C: the patch panel · D: CORE-SRV (DHCP + DNS) and the app servers on a KVM screen · E: storage · F: battery power. Aim at a device and press E for its console.'],
         ['Consoles', 'Type a command and press Enter. Quick-command chips fill the prompt. On Cisco devices start with enable; "?" lists what can come next; Tab completes. Esc closes the window.'],
         ['Patch panel (RACK C)', 'Each front port is permanently wired, behind the panel, to the device on its label. A patch cord joins two front ports: click one port, then another. Click a port with a cord to unplug it. The LED shows whether the two devices made a link. CONSOLE ports have the same jack but carry serial management, not Ethernet.'],
-        ['Cables', 'Aim at any cable to see what it connects and whether it has a link. E on a patch-panel cable opens the panel.'],
-        ['Dispatch desk (in front of the window)', 'DISPATCH-01, the user\'s Windows PC. Start most incidents here: see what the user sees.'],
+        app.desk ? ['Links', 'Select the count beside a device. Follow a row to see the port at the far end. An empty jack has no row. Check the patch panel for missing cords.'] :
+          ['Cables', 'Aim at any cable to see what it connects and whether it has a link. E on a patch-panel cable opens the panel.'],
+        ['Dispatch desk', 'DISPATCH-01 is the user’s Windows PC. Start most incidents here to see what the user sees.'],
         ['Network table / map (M)', 'Live topology (lines are cables: solid = up, red dashed = down), IPAM & docs (who should have which address), services, change log, and QUICK TRAVEL to any device.'],
-        ['Lobby and Sector B', 'The guest kiosk and lobby wall jacks are in the lobby corner, to your right when the shift starts. Sector B (ward, staff laptop, cameras, phone) is through the corridor door, which unlocks once Sector B\'s switch has power.'],
+        app.desk ? ['Lobby and Sector B', 'Use the guest kiosk in the lobby for Wi-Fi tests. The ward, staff laptop, cameras and phone appear under Sector B. They need power at the distribution switch.'] :
+          ['Lobby and Sector B', 'The guest kiosk and lobby wall jacks are in the lobby corner, to your right when the shift starts. Sector B (ward, staff laptop, cameras, phone) is through the corridor door, which unlocks once Sector B\'s switch has power.'],
         ['Editor (nano)', 'Opens from a Linux console ("nano FILE"). Ctrl+O then Enter saves (Ctrl+S saves at once), Ctrl+X exits; the buttons at the bottom do the same.']].map(([q, a]) => h('tr', {}, h('td', {}, h('b', {}, q)), h('td', {}, a))))),
-    h('h4', {}, 'Reading the room'),
-    h('ul', { class: 'clean' },
+    h('h4', {}, app.desk ? 'Reading the desk' : 'Reading the room'),
+    app.desk ? h('ul', { class: 'clean' },
+      h('li', {}, 'A link can be up at both ends while the devices disagree on duplex. If you see amber, check the two values. The first belongs to the device you selected.'),
+      h('li', {}, 'Run a test such as ping or tracert. Choose Packet capture on the console to follow each hop and see where traffic stops.'),
+      h('li', {}, 'Check Services. A district lights up when the services it depends on work. Verify the original symptom from the user’s station.')) :
+      h('ul', { class: 'clean' },
       h('li', {}, 'Only live signal glows. Port LEDs: green = link up · flickering green = traffic · steady amber = spanning tree blocking · blinking amber = spanning tree still starting, or err-disabled · alternating green and amber = duplex mismatch or a loop · dark = no link.'),
       h('li', {}, `Packets you send (ping, tracert, nslookup, curl) ${app.calm ? 'light up' : 'fly along'} the real path. ${app.calm ? 'A red mark shows' : 'Red sparks mark'} where a packet was dropped. The PACKET CAPTURE tab of a console lists every hop of the last one and where it ended.`),
       h('li', {}, 'You can see seven city districts from the window. Each one lights up only when the services it depends on work, and wavers when they are degraded. The skyline strip at the top right shows the same seven.'),
@@ -394,7 +406,7 @@ export function guide(app) {
       h('li', {}, 'The simulator checks behavior (does the traffic actually flow?), never a specific command. Any correct fix works; breaking something else fails the "do not break" checks.'),
       h('li', {}, 'In Mutual Aid, open M → Remote site or use the service wall. Deploy changes and test the site over the repaired link. Test the user endpoint as well. A new deployment needs both tests again.'),
       h('li', {}, 'After the fix you must prove it from where users are, e.g. curl from the PC. The checklist shows VERIFY when that is the last thing missing.'),
-      h('li', {}, `Incidents ${COACHED} have a coach: the NEXT STEP slip and an orange marker. Extra hints cost reputation. T fast-forwards time when something needs to wait (spanning tree, DHCP retries).`)),
+      h('li', {}, `Incidents ${COACHED} have a NEXT STEP slip and ${app.desk ? 'a highlighted station' : 'an orange marker'}. Extra hints cost reputation. T fast-forwards time when something needs to wait (spanning tree, DHCP retries).`)),
     h('h4', {}, 'Which tool answers which question'),
     h('table', { class: 'table' }, h('tbody', {},
       [['Is there a link? At what speed/duplex?', 'show interfaces status · show interfaces g0/x · patch panel LEDs · TDR'],
@@ -416,6 +428,13 @@ export function settingsCard(app) {
   const s = app.settings;
   const close = () => { ov.remove(); app.applySettings(); app.afterMenu(); };
   const note = h('p', { class: 'muted small' }, app.pictureNote());
+  const switchView = () => {
+    const url = new URL(location.href);
+    url.searchParams.delete('field');
+    if (app.desk) url.searchParams.delete('desk');
+    else url.searchParams.set('desk', '1');
+    location.assign(url.href);
+  };
   const minutes = shiftMinutes(app.telemetry.data); // the clock of the playtest: whoever leads one reads it here
   let n = 0;
   const row = (label, control) => { const id = `set-${++n}`; control.setAttribute('aria-labelledby', id); return [h('span', { class: 'lab', id }, label), control]; };
@@ -425,10 +444,13 @@ export function settingsCard(app) {
     h('div', { class: 'hd' }, h('h2', {}, 'Settings')),
     h('div', { class: 'bd' },
       h('div', { class: 'form' },
-        row('Picture quality', seg('quality', [[null, 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], true)),
+        app.courseOn && app.mode==='title' && row('Night shift view', h('div', { role:'group' },
+          h('button', { class:'btn small', onclick:switchView }, app.desk ? 'Try the 3D room' : 'Use network desk'),
+          h('p', {class:'muted small'}, 'Reloads the title screen. Both views use the same saved shift.'))),
+        !app.desk && row('Picture quality', seg('quality', [[null, 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], true)),
         row('Motion', seg('motion', [[null, 'Same as system'], ['full', 'Full'], ['reduced', 'Reduced']], true)),
-        row('Mouse sensitivity', range('sensitivity', 0.3, 2.5, 0.05)),
-        row('Invert look Y', seg('invertY', [[false, 'Off'], [true, 'On']])),
+        !app.desk && row('Mouse sensitivity', range('sensitivity', 0.3, 2.5, 0.05)),
+        !app.desk && row('Invert look Y', seg('invertY', [[false, 'Off'], [true, 'On']])),
         row(`Step-by-step coach (incidents ${COACHED})`, seg('coach', [[true, 'On'], [false, 'Off']])),
         row('Trainer notes (campaign)', seg('trainerNotes', [[true, 'On'], [false, 'Off']])),
         row('Sound volume', range('volume', 0, 1, 0.05)),

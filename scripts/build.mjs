@@ -31,7 +31,7 @@ function fontFaces() {
 }
 
 /** All styles of the page: fonts, inks, the interface, the exam course. */
-export const pageStyles = () => `${fontFaces()}${cssInks()}\n${['src/ui/styles.css', 'src/ui/exam/exam.css', 'src/ui/field.css'].map(f => readFileSync(join(root, f), 'utf8')).join('\n')}`;
+export const pageStyles = () => `${fontFaces()}${cssInks()}\n${['src/ui/styles.css', 'src/ui/exam/exam.css', 'src/ui/field.css', 'src/ui/network-desk.css'].map(f => readFileSync(join(root, f), 'utf8')).join('\n')}`;
 
 async function build() {
   const t0 = Date.now();

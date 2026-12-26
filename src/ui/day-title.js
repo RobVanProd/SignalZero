@@ -13,7 +13,7 @@ import { PLACE } from '../brand/halden.js';
 import { cityLine } from '../exam/skyline.js';
 import { bank } from '../exam/index.js';
 import { EXAM_KEY,openRecord,standing } from '../game/exam.js';
-import { LESSON_KEY } from '../game/store.js';
+import { LESSON_KEY, SAVE_KEY } from '../game/store.js';
 import { PROGRESS_KEY } from '../game/progress.js';
 
 export function dayTitle(store,go) {
@@ -54,9 +54,11 @@ export function dayTitle(store,go) {
         action('Field missions','board',FIELD_MISSIONS.length+' jobs'),
         action('Dispatch calls','dispatch',CALLS.length+' cases'),
         action('Practice plan','plan',pages.length+' objectives'),
-        action('Change review','review','5 tickets'))),
+        action('Change review','review','5 tickets'),
+        action(store.load(SAVE_KEY)?'Resume night shift':'Begin night shift','campaign','Desk view'),
+        action('Night Shift challenge','shift','New ticket'))),
     h('footer',{class:'title-foot'},
       h('b',{class:'fail'},'The room needs WebGL 2. '),
-      'All day shift activities work here. For the 3D night shift, try enabling hardware acceleration and reload. ',
+      'Play the night shift here from a desk. For the 3D view, try enabling hardware acceleration and reload. ',
       'Progress stays in this browser. Unofficial training game. No affiliation with CompTIA or Cisco.'));
 }

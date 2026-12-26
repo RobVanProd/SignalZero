@@ -57,7 +57,8 @@ export class WirelessPanel {
     clear(this.walk).append(tag('Portable receiver  /  Live settings'),
       h('p', {}, h('b', {}, here ? here.name : 'Outside sample area'), '  ·  Down ', db(r.down), '  /  Up ', db(r.up)),
       buttons(button('Take sample here', take, 'primary', { disabled: !here || dirty || !!app.scene })),
-      h('p', { class: 'fd-sub' }, dirty ? 'Apply or discard the draft before taking a sample.' :
+      h('p', { class: 'fd-sub' }, dirty ? 'Apply or discard the draft before taking a sample.' : app.desk ?
+        'Choose Survey at each marked station. Take a new sample at both locations after the repair.' :
         'Walk or use quick travel. At each stop open M → Wireless and take a sample after the service is ready.'),
       ...SURVEY.map((p,i) => {
         const read = cell.samples[p.id], valid = app.campaign?.evidenceStatus()[i]?.ok;

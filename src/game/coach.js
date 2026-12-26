@@ -3,6 +3,7 @@
 // coaches when a command is rejected or typed on the wrong device. Never blocks progress.
 import { coachSteps, iosIs } from '../content/coach.js';
 import { checkFeedback } from './signoff.js';
+import { deskSteps } from './network-desk.js';
 
 export class Coach {
   constructor(app) {
@@ -14,6 +15,7 @@ export class Coach {
   reset(mission, saved = null) {
     this.mission = mission;
     this.steps = mission ? coachSteps(mission.id) : null;
+    if (this.app.desk && this.steps) this.steps = deskSteps(this.steps);
     this.done = new Set(saved || []);
     this.place = ''; // what is open, or was opened last
     this.lookTravel = 0;
@@ -108,7 +110,7 @@ export class Coach {
       newest = s;
       this.app.telemetry.log('coach-step', { mission: this.mission.id, step: s.id });
     }
-    if (this.steps.filter(s => s.basic).every(s => this.done.has(s.id)) && this.steps.some(s => s.basic) && !this.app.progress.coachBasics) {
+    if (!this.app.desk && this.steps.filter(s => s.basic).every(s => this.done.has(s.id)) && this.steps.some(s => s.basic) && !this.app.progress.coachBasics) {
       this.app.progress.coachBasics = true;
       this.app.saveProgress();
     }
@@ -150,9 +152,11 @@ export class Coach {
     const s = this.current();
     if (s && s.where && id !== s.where && !id.startsWith('map') && s.where !== 'HOLO') {
       const label = { PATCH: 'the patch panel in RACK C' }[s.where] || s.where;
-      this.app.hud.say(`This is ${id}. The current step ("${s.title}") is at ${label}: follow the orange marker.`, 'COACH', 7000);
+      const way = this.app.desk ? '. Select the highlighted station.' : ': follow the orange marker.';
+      this.app.hud.say(`This is ${id}. The current step ("${s.title}") is at ${label}${way}`, 'COACH', 7000);
     }
     this.update();
+    if (this.app.desk) this.app.hud.setCoach?.(this);
   }
 
   /**
@@ -170,7 +174,7 @@ export class Coach {
     const rejected = /% Incomplete command|% Invalid input|% Ambiguous command|% Unknown command|not recognized as an internal|command not found/.test(out);
     const os = this.app.eng.s.devices[dev]?.os;
     const same = os === 'ios' ? iosIs(line, s.cmd.text) : line.trim().toLowerCase().startsWith(s.cmd.text.toLowerCase().split(' ')[0]);
-    if (dev !== s.cmd.dev && same) return [{ t: 'note', text: `Right command, wrong device: this step runs on ${s.cmd.dev}. Close this console and follow the orange marker.` }];
+    if (dev !== s.cmd.dev && same) return [{ t: 'note', text: `Right command, wrong device. This step runs on ${s.cmd.dev}. Close this console and ${this.app.desk ? 'select the highlighted station' : 'follow the orange marker'}.` }];
     if (dev === s.cmd.dev && rejected && s.cmd.text === 'enable') {
       return [{ t: 'note', text: 'The prompt ends in ">": user EXEC mode. It shows a lot, but cable tests, the log, the configuration and every change need more rights. Type enable first; the prompt changes to "#".' }];
     }

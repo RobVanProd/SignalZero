@@ -216,7 +216,8 @@ export class MapWindow {
   travel() {
     const app = this.app;
     const zoneOpen = z => this.zoneOpen(z);
-    return h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'QUICK TRAVEL'), h('p', { class: 'muted small' }, 'Walk, or jump straight to a station.'),
+    return h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'QUICK TRAVEL'), h('p', { class: 'muted small' }, app.desk ?
+      'Jump to a station, then press Enter or select its name. For a radio sample choose Survey.' : 'Walk, or jump straight to a station.'),
       h('div', { class: 'mgrid' }, STATIONS.filter(st => st.type !== 'rogue' || app.world.rogue.visible).map(st => h('button', { class: `mtile ${zoneOpen(st.zone) ? '' : 'locked'}`, disabled: !zoneOpen(st.zone), onclick: () => { app.closeOverlay(); app.travelTo(st.id); } },
         h('div', { class: 'c' }, { noc: 'OPERATIONS', lobby: 'LOBBY', sectorb: 'SECTOR B' }[st.zone] || st.zone.toUpperCase()), h('div', { class: 't' }, st.label), h('div', { class: 's' }, st.sub)))));
   }
