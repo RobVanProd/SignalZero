@@ -2,7 +2,7 @@
 import { h } from '../dom.js';
 import { icon } from '../icons.js';
 import { paperMark } from '../forms.js';
-import { SYLLABUS, DOMAINS, EXAM, objective, POINTS } from '../../exam/syllabus.js';
+import { DOMAINS, EXAM, objective, POINTS } from '../../exam/syllabus.js';
 import { cityBlocks } from '../../exam/skyline.js';
 import { standing, readiness, nextStep, dueList, missedList, COURSE, RULES, HOUR, DAY, paperPasses, PAPERS } from '../../game/exam.js';
 
@@ -19,7 +19,10 @@ function next(x) {
     review: () => ['Practice', `${many(n.due + n.missed, 'question')} for today`, 'Try these from memory. After the round, use the field missions in the report to practice anything you missed.', `Answer ${Math.min(RULES.batch, n.due + n.missed)} now`, () => x.show('practice', { size: Math.min(RULES.batch, n.due + n.missed), start: true })],
     practice: () => ['Practice', `Finish ${o.id}`, `You have read the page on ${lower(o.title)}. ${many(n.left, 'point')} on it ${n.left === 1 ? 'has' : 'have'} not been asked yet.`, `Practice ${o.id}`, () => x.show('practice', { objective: o.id, size: 12, news: true, start: true })],
     practical: () => ['Practical', n.title, `Objective ${o.id}. ${{ new: 'Put the idea to work. Use the site plan to configure, calculate or diagnose.', seen: 'It did not work out last time. The numbers are new, the task is the same.', once: 'You have done this once. Try again with new numbers and no help.' }[n.state]}`, 'Start the practical', () => x.show('practical', { id: n.job })],
-    read: () => ['Manual', `${o.id} ${o.title}`, SYLLABUS.some(q => x.st.read[q.id]) ? 'The next page of the course.' : 'Start with one section. Try its quick check, then take the related job and test the service.', 'Open the page', () => x.show('manual', { objective: o.id })],
+    read: () => ['Manual', `${o.id} ${o.title}`, x.oneSection === false
+      ? 'Choose One section at a time on the page to try a quick check and a field job.'
+      : 'Read a short section. Try its quick check, then take a related field job and test the service.',
+      'Start reading', () => x.show('manual', { objective: o.id, oneSection: x.oneSection ?? true })],
     paper: () => ['Mock exam', x.st.papers.length ? 'Take another mock exam' : 'Take your first mock exam', 'You have worked through the course. Try a timed paper to find topics that need another look.', 'Go to the exam', () => x.show('paper')],
     rest: () => ['Nothing due', 'Come back later', `The next question returns ${when(n.at, x.now())}. Try the vocabulary cards while you wait or take a field mission below.`, 'Go through the words', () => x.show('words')],
   }[n.do]();

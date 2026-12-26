@@ -2092,6 +2092,22 @@ const GROUPS = {
     const quick=p.locator('.x-recall');
     const sections=course.manual('2.3');
     const last=String(sections.length-1);
+    await check('the first reading from the course record offers a single section, quick check and field job',async()=>{
+      await p.getByRole('button',{name:/^open the course/i}).click();
+      const begin=p.locator('.x-next').getByRole('button',{name:/start reading/i});
+      await begin.click();
+      assert.equal(await parts.count(),1);
+      assert.equal(await quick.count(),1);
+      assert.equal(await p.locator('.x-try-job').count(),1);
+      await p.locator('.x-split').click();
+      await p.locator('.ex-nav').getByRole('button',{name:/^record$/i}).click();
+      await begin.click();
+      assert.equal(await parts.count(),course.manual('1.1').length);
+      assert.equal(await quick.count(),0);
+      assert.deepEqual(await exam(e=>[e.st.items,e.st.read]),[{},{}]);
+      await p.locator('.ex-top').getByRole('button',{name:/^exit$/i}).click();
+      await p.locator('.ex').waitFor({state:'hidden'});
+    });
     await check('manual on a phone: ungraded check, a related field job and return with feedback intact',async()=>{
       await app(p,a=>a.openExam('manual',{objective:'2.3'}));
       assert.equal(await parts.count(),sections.length);

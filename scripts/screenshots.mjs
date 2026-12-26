@@ -306,7 +306,8 @@ const shots = {
     await p.evaluate(()=>window.__SZ__.app.openMenu());
     await p.locator('[data-engineer=open]').click();
     await p.click('text=Show walkthrough');
-    await p.locator('[data-engineer=compare]').click();
+    await p.locator('.de-read button[aria-pressed]').filter({hasText:'first address'}).click();
+    await p.locator('.de-feedback b').waitFor();
     return picture(p,'engineer');
   },
   async wireless() {
@@ -362,7 +363,7 @@ const shots = {
   },
   async course() {
     const { exam, at, report } = learner();
-    const p = await open({ exam, at, query: '?q=low' });
+    const p = await open({ exam, at, query: '?desk' });
     await p.evaluate(() => window.__SZ__.app.openExam('record'));
     await p.waitForTimeout(1500);
     await still(p, 'course');
