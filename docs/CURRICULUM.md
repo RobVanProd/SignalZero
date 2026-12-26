@@ -25,7 +25,7 @@ The game keeps separate records.
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.
 - **Day shift** tracks individual field missions. A solo job uses no coach. A recheck requires another solo repair started at least 24 hours after the first one, on a site where the original solution fails.
 - **Dispatch** records the first measurement flagged on each call and the result of the final callback. You can close the call after an incorrect first lead.
-- **Practice lessons** save the current step, predictions and use of help. Lessons 7 and up keep the last 12 final cases, the first unaided repair with the right diagnosis, and a later result on another plan. The written explanation is for reflection. A human must judge the reasoning.
+- **Practice lessons** keep a working copy for the current task, including measurements, terminal sessions, predictions and use of help. **Reset bench** returns to the beginning of the step and clears its measurements. Lessons 7 and up keep the last 12 final cases, the first unaided repair with the right diagnosis, and a later result on another plan. The written explanation is for reflection. A human must judge the reasoning.
 - **The Network+ course** covers the 25 published objectives in manual pages, questions, practical exercises and mock exams. See [the course guide](EXAM_COURSE.md). Its points include terminology, comparisons and processes that cannot all be tested by a simulated outage.
 
 These records measure different things. The same technique can appear on the bench, in a campaign incident and on a course practical. Adding the counts would overstate the number of distinct skills.

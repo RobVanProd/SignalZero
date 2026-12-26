@@ -51,6 +51,15 @@ async function solve(p, _, step, fault) {
   if (guided) return;
   assert.match(await p.locator('.bn-plan').innerText(),new RegExp(v.lan.first));
   assert.equal(await p.locator('.bn-proof .is-pass').count(),1);
+  if (step.id === 'transfer') {
+    await p.reload();
+    await p.locator('.rt-nav button').nth(2).click();
+    await p.locator('[data-lesson=L08]').click();
+    await p.locator('.bn-resume').waitFor();
+    assert.equal(await p.locator('.bn-sheet-button').count(),0);
+    assert.match(await p.locator('.bn-plan').innerText(),new RegExp(v.lan.first));
+    assert.equal(await p.locator('.bn-proof .is-pass').count(),1);
+  }
   await typed(p,'R1','show ip route');
   await typed(p,'PC-A','ping -n 1 ' + v.SRV);
   await typed(p,'PC-B','ping -n 1 ' + v.SRV);

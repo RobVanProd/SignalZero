@@ -66,15 +66,23 @@ export class BenchScreen {
   constructor(app, lesson, opts = {}) {
     this.app = app;
     this.lesson = lesson;
-    this.run = new LessonRun(lesson, { log: (t, d) => app.telemetry.log(t, d), ...opts, seed: opts.seed ?? Math.floor(Math.random() * 1000) });
+    this.run = new LessonRun(lesson, { log: (t, d) => app.telemetry.log(t, d), ...opts, working: !!app.courseOn, seed: opts.seed ?? Math.floor(Math.random() * 1000) });
+    const restored = this.run.restored;
     this.consoles = [...HOSTS, ...({ leases: ['R1'], subnets: ['R1'], dual: ['R1'], ospf: ['R1','R2'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
     this.routing = lesson.clock && new RoutingClock(this);
-    this.showV6 = lesson.service === 'dual';
+    this.showV6 = lesson.service === 'dual' && restored?.v6 !== false;
     this.proofAvailable = lesson.steps.some(s => s.proof);
     this.canPatch = !!this.run.eng.s.patch;
     this.segmented = lesson.service === 'floors' || lesson.service === 'clinic';
     this.dev = this.run.step?.focus || this.run.step?.commands?.[0]?.dev || 'PC-A';
+    if (this.consoles.includes(restored?.dev)) this.dev = restored.dev;
     this.frameIdx = 0;
+    if (this.run.lastFrames?.frames?.[restored?.frame]) this.frameIdx = restored.frame;
+    if (this.run.phase === 'check') {
+      const step = this.run.step;
+      const k = this.run.st.checks[step.id], option = step.check.options[k];
+      if (option) this.checkAnswer = { k, option, correct:step.id === 'transfer' ? option.fault === this.run.st.transferFault : !!option.correct };
+    }
     this.playing = false;
     this.speed = 0.5;
     this.tab = 'lesson';
@@ -102,7 +110,7 @@ export class BenchScreen {
       h('button', { class: 'bn-label tut', onclick: () => this.scope('tutorial') }, 'TUTORIAL VIEW'));
     this.tabs = h('div', { class: 'bn-tabs' }, ['lesson', 'network', 'console'].map(t => h('button', { class: 'bn-tab', 'data-tab': t, onclick: () => this.setTab(t) }, t.toUpperCase())));
     const stacks = L.service === 'dual' && h('div', { class: 'bn-stacks' }, h('b', {class:'eyebrow'}, 'Address view'),
-      [4,6].map(family => h('button',{type:'button', class:'btn small', 'aria-pressed':String(family === 6),
+      [4,6].map(family => h('button',{type:'button', class:'btn small', 'aria-pressed':String(family === (this.showV6 ? 6 : 4)),
         onclick: () => {
           this.showV6 = family === 6;
           for (const b of stacks.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.textContent === 'IPv' + family));
@@ -161,6 +169,9 @@ export class BenchScreen {
     const st = run.step;
     this.proof = null;
     if (this.tour && st.id === 'intro' && run.phase === 'read') return this.tour.render(c);
+    if (run.restored && run.phase === 'task') c.append(h('div', { class:'bn-resume',role:'status' },
+      h('b', {}, 'Bench restored  /  ' + this.dev), 'Your work is still here. Reset bench puts this step back to its starting state.',
+      h('button', { class:'linkish', onclick: () => { run.restored = null; this.renderCard(); } }, 'Dismiss')));
     const remedy = run.phase === 'next' ? run.pendingRemedy() : null;
     if (remedy) return this.renderRemedy(c, remedy);
     c.append(h('div', { class: 'eyebrow' }, `STEP ${run.st.i + 1} OF ${this.lesson.steps.length} · ${{ guided: 'GUIDED', supported: 'SUPPORTED PRACTICE', independent: 'ON YOUR OWN' }[st.support] || 'CONCEPT'}`), h('h2', {}, st.title));
@@ -182,7 +193,7 @@ export class BenchScreen {
     }
     if (run.phase === 'predict') {
       c.append(h('div', { class: 'bn-q' }, h('div', { class: 'eyebrow' }, 'PREDICT FIRST'), h('p', {}, st.predict.q),
-        h('div', { class: 'bn-opts' }, st.predict.options.map((o, k) => h('button', { class: 'bn-opt', onclick: () => { run.predict(k); this.renderCard(); } }, o.text))),
+        h('div', { class: 'bn-opts' }, st.predict.options.map((o, k) => h('button', { class: 'bn-opt', onclick: () => { run.predict(k); this.renderCard(); this.remember(); } }, o.text))),
         h('p', { class: 'muted small' }, 'There is no penalty for a wrong guess. You will test it on the network next.')));
       return;
     }
@@ -213,7 +224,15 @@ export class BenchScreen {
       const tools = h('div', { class: 'bn-actions' });
       if (st.support === 'supported') tools.append(h('button', { class: 'btn small', disabled: run.hintIdx >= (st.hints?.length || 0), onclick: () => { if (run.hint()) { this.keep(); this.renderCard(); } } }, run.hintIdx >= (st.hints?.length || 0) ? 'All hints shown' : `Hint ${run.hintIdx + 1} of ${st.hints?.length || 0}`));
       if (st.support === 'independent') tools.append(h('button', { class: 'btn small ghost', onclick: () => { run.showMe(); this.keep(); this.renderCard(); } }, 'I\'m stuck: show me'));
-      tools.append(h('button', { class: 'btn small ghost', title: 'Undo your changes in this step', onclick: () => { run.reset(); this.renderAll(); } }, 'Reset bench'));
+      tools.append(h('button', { class: 'btn small ghost', title: 'Undo your changes in this step', onclick: () => {
+        this.pause();
+        run.reset();
+        this.termDev = null;
+        this.frameIdx = 0;
+        this.animate(null);
+        this.renderAll();
+        this.keep();
+      } }, 'Reset bench'));
       c.append(tools);
       for (const hint of (st.hints || []).slice(0, run.hintIdx)) c.append(h('div', { class: `bn-hint ${hint.kind}` }, h('b', {}, { concept: 'IDEA', evidence: 'EVIDENCE', action: 'ACTION' }[hint.kind]), ' ', hint.text));
       if (run.revealed) c.append(h('div', { class: 'bn-hint action' }, h('b', {}, 'EXPLAINED '), run.revealed));
@@ -238,14 +257,16 @@ export class BenchScreen {
     if (run.phase === 'check') {
       const ans = this.checkAnswer;
       c.append(h('div', { class: 'bn-q' }, h('div', { class: 'eyebrow' }, 'EXPLAIN IT'), h('p', {}, st.check.q),
-        h('div', { class: 'bn-opts' }, st.check.options.map((o, k) => h('button', { class: `bn-opt ${ans && ans.k === k ? (ans.correct ? 'right' : 'wrong') : ''}`, disabled: !!ans, onclick: () => { const r = run.answerCheck(k); this.checkAnswer = { k, ...r }; run.phase = 'check'; this.renderCard(); } }, o.text))),
+        h('div', { class: 'bn-opts' }, st.check.options.map((o, k) => h('button', { class: `bn-opt ${ans && ans.k === k ? (ans.correct ? 'right' : 'wrong') : ''}`, disabled: !!ans, onclick: () => { const r = run.answerCheck(k); this.checkAnswer = { k, ...r }; run.phase = 'check'; this.renderCard(); this.remember(); } }, o.text))),
         ans ? h('p', { class: ans.correct ? 'ok' : 'bad' }, ans.correct ? 'Right. ' : 'Not quite. ', ans.option.why || (ans.correct ? '' : `The answer: ${(st.check.options.find(o => o.correct || o.fault === run.st.transferFault) || {}).text || ''}.`)) : null,
         ans ? h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { this.checkAnswer = null; run.afterResult(); this.advance(); } }, 'Continue', icon('go'))) : null));
       return;
     }
     if (run.phase === 'explain') {
-      const ta = h('textarea', { class: 'note', rows: 4, 'aria-label': 'Your explanation', placeholder: this.lesson.service ?
+      const ta = h('textarea', { class: 'note', rows: 4, maxlength: 600, 'aria-label': 'Your explanation', placeholder: this.lesson.service ?
         'I saw … on … . That ruled out … . After I changed … the test showed … .' : 'For example: "The ping printed …, and ip route showed …, so …"' });
+      ta.value = run.restored?.draft || '';
+      ta.addEventListener('input', () => this.remember());
       c.append(h('div', { class: 'bn-q' }, h('div', { class: 'eyebrow' }, 'IN YOUR OWN WORDS'), h('p', {}, st.explain.q), ta,
         h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { run.answerExplain(ta.value); this.advance(); } }, 'Submit', icon('go')))));
       return;
@@ -287,7 +308,7 @@ export class BenchScreen {
     };
     this.pause();
     this.panel = new PatchWindow({
-      eng: run.eng, patch: (a,b) => run.cord(a,b), unpatch: a => run.cord(a), closeOverlay,
+      eng: run.eng, patch: (a,b) => { this.remember(); return run.cord(a,b); }, unpatch: a => { this.remember(); return run.cord(a); }, closeOverlay,
     }, { panel: PANELS[run.variant].ports, title: run.v.name.toUpperCase() + ' · PRACTICE PANEL' });
     this.panel.open();
   }
@@ -375,7 +396,7 @@ export class BenchScreen {
         h('p', {}, this.routing ? 'Time pauses between commands. Use +1, +10 or +60 seconds at the top of the bench. Only the cold start exercise stops early when both neighbors first reach FULL.' :
           'Commands finish immediately. Cache and lease lifetimes advance in the background while the bench is open.'),
         h('h4', { class: which === 'tutorial' ? 'hl' : '' }, 'Tutorial view'),
-        h('p', {}, 'Network shows selected messages, address resolution and connection attempts. It omits retransmissions and full protocol handshakes. Reset bench restores the beginning of this step. Leaving and returning also restores the step from its beginning.'),
+        h('p', {}, 'Network shows selected messages, address resolution and connection attempts. It omits retransmissions and full protocol handshakes. Exit lesson saves your progress in this browser. Save file edits in the editor before leaving. Reset bench restores the beginning of this step.'),
       ], h('button', { class: 'btn primary', onclick: close }, 'Close'));
       ov = overlay(card, { onClose: close });
       return;
@@ -410,7 +431,19 @@ export class BenchScreen {
   }
 
   /** Save where the learner is: hints, "show me" and the time spent must survive a reload. */
-  keep() { this.app.saveLesson?.(this.lesson.id, { ...this.run.save(), touched: Date.now() }); }
+  keep() {
+    clearTimeout(this.writeTimer);
+    const view = this.app.courseOn && {
+      dev:this.dev, frame:this.frameIdx, v6:this.showV6, draft:this.card.querySelector('textarea')?.value.slice(0,600),
+    };
+    this.app.saveLesson?.(this.lesson.id, { ...this.run.save(view), touched:Date.now() });
+  }
+
+  remember() {
+    if (!this.app.courseOn || this.run.finished || this.tour) return;
+    clearTimeout(this.writeTimer);
+    this.writeTimer = setTimeout(() => this.keep(), 500);
+  }
 
   after() {
     this.notDone = null;
@@ -862,6 +895,8 @@ export class BenchScreen {
     if (line.trim()) c.hist.push(line);
     if (!line.trim()) { this.renderTerm(); this.input.focus(); return; }
     const r = run.run(this.dev, line);
+    this.card.querySelector('.bn-resume')?.remove();
+    this.remember();
     this.routing?.update();
     if (this.lesson.service && run.phase === 'task' && run.step.commands) {
       const tried = run.flags.tried ||= [];
@@ -902,7 +937,7 @@ export class BenchScreen {
     if (!this.app.touch) this.input.focus();
   }
 
-  saveFile(dev, path, text) { this.run.saveFile(dev, path, text); }
+  saveFile(dev, path, text) { this.run.saveFile(dev, path, text); this.remember(); }
   focusTerminal() { if (!this.app.touch) this.input.focus(); }
 
   exit() {
@@ -912,6 +947,7 @@ export class BenchScreen {
   }
 
   dispose() {
+    clearTimeout(this.writeTimer);
     this.editor?.remove();
     if (this.worksheet?.isConnected) this.worksheet.remove();
     this.panel?.close();

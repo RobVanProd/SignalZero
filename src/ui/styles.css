@@ -1084,3 +1084,7 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
   .bn-tour-strip{display:flex;align-items:center;justify-content:space-between;padding:6px 9px;gap:8px;font-size:13px}
   .bn-tour-strip .btn{padding:6px;flex-shrink:0}
 }
+
+.bn-resume{margin-bottom:13px;padding:6px 10px;border-left:3px solid var(--phos);font-size:14px;line-height:1.4;background:var(--panel2)}
+.bn-resume b{display:block;margin-bottom:2px;color:var(--phos)}
+.bn-resume .linkish{display:block;margin-top:3px}

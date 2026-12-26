@@ -56,7 +56,10 @@ export class LessonRun {
     this.transfer = lesson.makeTransfer?.(this.st.transferSite, this.st.transferFault);
     if (!opts.resume && opts.startAt) { const k = lesson.steps.findIndex(s => s.id === opts.startAt); if (k > 0) { this.st.i = k; this.st.skipped.push(...lesson.steps.slice(0, k).map(s => s.id)); this.st.facilitated = opts.startAt; } }
     this.consoles = {};
+    const live = this.st.live;
+    delete this.st.live;
     this.enter(this.st.i, { restore: true });
+    if (live && opts.working !== false) this.restoreWork(live);
   }
 
   get step() {
@@ -80,6 +83,7 @@ export class LessonRun {
 
   /** Enter step i. A step with `fresh` (or a different bench) gets a newly built network; others continue. */
   enter(i, { restore = false } = {}) {
+    this.restored = null;
     this.st.i = i;
     if (this.finished) { this.phase = 'finished'; return; }
     const step = this.step;
@@ -109,6 +113,7 @@ export class LessonRun {
 
   /** Put the bench back the way this step started (the learner's own changes are undone). */
   reset() {
+    this.restored = null;
     this.eng = new Engine(clone(this.st.snapshot));
     this.consoles = {};
     this.mark();
@@ -381,6 +386,52 @@ export class LessonRun {
   /** The explanation of the last case, if the learner has asked for it. */
   get revealed() { return this.step && this.st.gaveUp[this.step.id] ? this.step.reveal?.[this.st.transferFault] || null : null; }
 
-  /** Plain JSON for saving (the engine snapshot is the current step's start; the live bench is not kept). */
-  save() { this.keepTime(); return clone(this.st); }
+  /**
+   * The rollback point stays frozen. The regular course can also save work
+   * in progress. Keep the event boundary from the beginning of this step so
+   * that an earlier exercise can never supply evidence on the new ticket.
+   */
+  save(view) {
+    this.keepTime();
+    const state = clone(this.st);
+    if (this.finished) {
+      delete state.snapshot;
+      delete state.snapshotStep;
+    } else if (view && this.step.kind === 'task' && this.phase !== 'predict') {
+      const consoles = {};
+      for (const [dev,c] of Object.entries(this.consoles)) {
+        consoles[dev] = { sess:c.sess, lines:c.lines.slice(-75), hist:c.hist.slice(-24) };
+      }
+      const capture = JSON.stringify(this.lastFrames);
+      state.live = clone({
+        version: 1, lesson: this.lesson.id, step: this.step.id, phase:this.phase,
+        engine:this.eng.s, consoles, view, flags:this.flags, history:this.history,
+        commands:this.cmdsInStep, errors:this.errorsInStep,
+        lastFrames: capture.length <= 32000 ? this.lastFrames : null,
+      });
+    }
+    return state;
+  }
+
+  restoreWork(work) {
+    const s = this.step, state = work.engine;
+    if (!s || s.kind !== 'task' || work.version !== 1 || work.lesson !== this.lesson.id ||
+        work.step !== s.id || state?.bench !== this.variant || !Array.isArray(state.events) ||
+        !state.links || !Object.keys(this.eng.s.devices).every(id => state.devices?.[id]) ||
+        state.eventSeq < this.start.event || state.changeSeq < this.eng.s.changeSeq) return;
+    this.eng = new Engine(state);
+    this.flags = work.flags || {};
+    this.history = work.history || [];
+    this.consoles = work.consoles || {};
+    this.cmdsInStep = work.commands || 0;
+    this.errorsInStep = work.errors || 0;
+    this.lastFrames = work.lastFrames || null;
+    this.restored = work.view || {};
+    // A player can change settings while reading the explanation. Check the
+    // network afresh before restoring a result or inviting a diagnosis.
+    if (['result','explain','check','next'].includes(work.phase) && this.isDone()) {
+      this.phase = work.phase === 'result' ? 'result' : this.afterResult();
+      if (work.phase === 'check' && s.check) this.phase = 'check';
+    }
+  }
 }

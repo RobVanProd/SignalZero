@@ -27,6 +27,11 @@ async function inspect(p,_lesson,step,i) {
   if (step.id === 'compare' && i === 3) assert.match(await p.locator('.bn-flist').textContent(), /ARP/);
 }
 
+async function resumeClinic(p) {
+  await p.getByRole('button',{ name:/exit lesson/i }).click();
+  await p.locator('[data-lesson=L07]').click();
+}
+
 async function solve(p,lesson,step,ticket) {
   const site = step.fresh.variant, v = BENCH[site];
   const report = p.locator('.bn-proof');
@@ -59,6 +64,14 @@ async function solve(p,lesson,step,ticket) {
   await test(actions(b,site));
   await test(verify.slice(0,-1));
   assert.equal(await report.locator('.is-pass').count(),4);
+  if (step.id === 'transfer') {
+    await resumeClinic(p);
+    await p.locator('.bn-resume').waitFor();
+    assert.equal(await report.locator('.is-pass').count(),4);
+    assert.match(await p.locator('.bn-devtab.on').textContent(), /PC-B/);
+    assert.match(await p.locator('.bn-out').textContent(), /nslookup/);
+    assert.equal(await p.locator('.bn-stamp').count(),0);
+  }
   await test(verify.slice(-1));
 }
 
@@ -80,8 +93,13 @@ async function repeat(p,lesson,result) {
   await solve(p,lesson,step,draw.transferFault);
   await card.getByRole('button',{ name:/continue/i }).click();
   await card.locator('textarea').fill('I took the repair hint on this call.');
+  await resumeClinic(p);
+  assert.equal(await card.locator('textarea').inputValue(),'I took the repair hint on this call.');
   await card.getByRole('button',{ name:/submit/i }).click();
   await card.locator('.bn-opt').nth(step.check.options.findIndex(o => o.fault !== draw.transferFault)).click();
+  await resumeClinic(p);
+  assert.equal(await card.locator('.bn-opt.wrong').count(),1);
+  assert.equal(await card.locator('.bn-opt:enabled').count(),0);
   await card.getByRole('button',{ name:/continue/i }).click();
   const report = await card.locator('.bn-rounds').innerText();
   assert.match(report,/used Show me/);

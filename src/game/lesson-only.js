@@ -10,6 +10,7 @@ import { lessonRecord } from './lesson.js';
 export function openLessonOnly(store, first, back) {
   let bench;
   const save = () => bench.keep();
+  const hide = () => { if (document.hidden) save(); };
   const check = e => {
     if (e.key === null || (e.key === LESSON_KEY && !e.newValue)) {
       store.wiped = true;
@@ -49,11 +50,13 @@ export function openLessonOnly(store, first, back) {
     },
     leaveLesson() {
       removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', hide);
       removeEventListener('storage', check);
       back();
     },
   };
   host.openLesson(first.id, { startAt: first.startAt });
   addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', hide);
   addEventListener('storage', check);
 }

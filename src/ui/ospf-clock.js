@@ -34,6 +34,7 @@ export class RoutingClock {
     if (!run.elapse(n)) return;
     if (run.finishTask()) screen.after();
     else {
+      screen.remember();
       screen.renderDiagram();
       screen.renderTerm();
       this.update();
