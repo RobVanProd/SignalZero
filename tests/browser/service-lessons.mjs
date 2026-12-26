@@ -157,12 +157,24 @@ export async function runLessons(p, url, lessons, solve, inspect = async () => {
       await next();
       if (s.explain) {
         assert.equal(await card.locator('.bn-opt').count(),0);
+        assert.equal(await card.locator('.bn-comparison').count(),0);
         await card.locator('textarea').fill('I checked the service from the desk after the repair.');
         await card.getByRole('button',{ name:/Submit/i }).click();
       }
       if (s.check) {
-        await card.locator('.bn-opt').nth(s.check.options.findIndex(o => o.correct || o.fault === fault)).click();
+        const right=s.check.options.findIndex(o => o.correct || o.fault === fault);
+        assert.equal(await card.locator('.bn-comparison').count(),0);
+        await card.locator('.bn-opt').nth(right).click();
         assert.equal(await card.locator('.bn-opt.right').count(),1);
+        if(s.id==='transfer') {
+          const response=card.locator('.bn-response');
+          assert.equal(await response.locator('.bn-comparison strong').textContent(),s.check.options[right].text);
+          assert.equal(await response.locator('.bn-quote').innerText(),'I checked the service from the desk after the repair.');
+          assert.ok(await response.locator('.bn-pair').count(),lesson.id+' has evidence');
+          assert.ok(await response.evaluate(e=>document.activeElement===e));
+          assert.doesNotMatch(await response.innerText(),/undefined|NaN|\[object Object\]/);
+          await checkFit(p,id+' debrief');
+        }
         await next();
       }
     }
@@ -173,6 +185,10 @@ export async function runLessons(p, url, lessons, solve, inspect = async () => {
     assert.deepEqual(result.gaveUp,[]);
     assert.equal(result.hints,lesson.steps.filter(s => s.support === 'supported').length);
     assert.equal(result.predictionsRight,result.predictions);
+    const recall=card.locator('.bn-notes summary');
+    await recall.click();
+    assert.ok(await card.locator('.bn-comparison').isVisible());
+    await recall.click();
     await onSummary(p,lesson,result);
     if (lesson !== lessons.at(-1)) await card.getByRole('button', { name: /Next lesson/i }).click();
     else await card.getByRole('button', { name: /Back to the training route/i }).click();

@@ -102,6 +102,12 @@ Lesson 23 adds a public provider and video endpoint beside a logical managed pat
 
 Lesson 24 uses a supplied WAN, one static visitor and a DHCP client. Local inspection compares the port map, VLAN names and allowed tags, subinterface addresses, helper, spare and applied ACL with the signed order. Only the named DNS permits to SRV are approved. The review checks both transports from each usable visitor address using a representative client port. The installer connects the leads only after inspection. Application acceptance also checks both route tables and the actual visitor refusal. Saving compares configuration lines with the startup copy, excluding timestamps and byte counts. This is a storage check, without a full restart.
 
+### Reviewing the final repair
+
+In the regular console course, a final case asks for a written explanation followed by a choice of diagnoses. Only then does **Handover** compare selected measurements from the starting network with the learner's current state. For example, a specific return route on SRV may fix the clinic without changing its default gateway. An optical margin is derived with the same receiver model as the bench. Values come from the simulation, including settings the learner may never have inspected directly.
+
+The handover identifies the original cause independently of the chosen answer. It does not compare the repair with a reference script, grade the explanation or claim that every changed setting was necessary. Looking at this report produces no traffic or additional evidence. The older facilitator links keep their original interface.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.
@@ -155,6 +161,12 @@ Zone and region tests operate on copies. In the regional exercise the previous D
 The title screen can draw from 40 fault types. Only one assignment at a time uses the physical plant, access or cloud desk. A second fault can affect another part of the same path. The engine tests each fault on its own, checks that a reference repair restores the combination and then asks for fresh evidence after the player's last change. A successful ticket records the recovery and verification. It cannot establish why the player chose the fix. The bare-seed API still uses the original 24-type pool for historical replay. Use `topic: 'any'` to include the new assignments.
 
 The duty engineer keeps a private snapshot of the generated configuration before the first player action. Each diagnostic compares that configuration with the other issue repaired against a fully repaired copy. The readings are either selected lines from simulated commands or measurements from the corresponding equipment models. Command examples come from the reference repair on that copy. Opening the example cannot repair the player's district or supply any proof. A scope repair that would also start the stopped DHCP daemon is excluded from two-fault assignments with that daemon outage.
+
+## Briefings and packet playback
+
+**Compare a working line** uses copies of the incident. The working reference can come from the documented starting network when the operator's other changes would affect the demonstration. Only the tests in the actual shift count as proof.
+
+**Follow the packet** interprets the most recent captured command on the selected device. Each step uses a recorded transmission in the simulated path. The decoder can explain a switch tag, routing, translation, a return failure or a separate ICMP error. Real packet captures only show traffic visible at the observer's interface. The game can show both sides of several devices because it owns the whole model. The tool does not read network interfaces, replay traffic or produce a byte-for-byte packet capture. A displayed change between consecutive commands is a comparison of observations and may have several possible causes.
 
 ## Relief calls
 

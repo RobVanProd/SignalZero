@@ -1,6 +1,6 @@
 // Takes the pictures of the README and of docs/EXAM_COURSE.md from a build, so that they can be taken again whenever
 // the game changes.   npm run build && node scripts/screenshots.mjs [name …]
-// Names: title day-title route intro field review lease clinic reading subnet survey window offers recovery noc console wireless
+// Names: title day-title route intro handover field review lease clinic reading subnet survey window offers recovery noc console wireless
 //        working-line packet translation quality tunnel commission plant access station engineer debrief ticket-closed course mobile.
 // Another build: SZ_HTML=<file>, another folder: OUT=<dir>
 import { chromium } from 'playwright';
@@ -95,6 +95,30 @@ const shots = {
       await p.locator('.bn-term input').press('Enter');
     }
     return picture(p,'intro');
+  },
+  async handover() {
+    const p=await open({query:'?q=low'});
+    await p.evaluate(()=>window.__SZ__.app.openLesson('L01',{startAt:'transfer',transferFault:'no-return'}));
+    const desk=id=>p.locator('.bn-devtab').filter({hasText:id}).click();
+    const send=async line=>{
+      await p.fill('.bn-term input',line);
+      await p.press('.bn-term input','Enter');
+    };
+    await desk('PC-A');
+    await send('ip route');
+    await send('ping -c 2 10.20.31.25');
+    await desk('SRV');
+    await send('ip route');
+    await send('ip route add default via 10.20.31.1');
+    await desk('PC-A');
+    await send('ping -c 2 10.20.31.25');
+    const card=p.locator('.bn-card');
+    await card.getByRole('button',{name:/continue/i}).click();
+    await card.locator('textarea').fill('The request reached SRV. Its only route covered its own LAN, so it had no way back to PC-A. I added the route and got both replies.');
+    await card.getByRole('button',{name:/submit/i}).click();
+    await card.locator('.bn-opt').filter({hasText:'no route back'}).click();
+    await card.locator('.bn-response').waitFor();
+    return picture(p,'handover');
   },
   async field() {
     const p = await open({ query: '?field=F02' });

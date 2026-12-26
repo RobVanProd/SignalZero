@@ -100,6 +100,9 @@ async function repeat(p,lesson,result) {
   await resumeClinic(p);
   assert.equal(await card.locator('.bn-opt.wrong').count(),1);
   assert.equal(await card.locator('.bn-opt:enabled').count(),0);
+  assert.equal(await card.locator('.bn-comparison strong').textContent(),step.check.options.find(o=>o.fault===draw.transferFault).text);
+  assert.equal(await card.locator('.bn-quote').innerText(),'I took the repair hint on this call.');
+  assert.ok(await card.locator('.bn-pair').count()>=2);
   await card.getByRole('button',{ name:/continue/i }).click();
   const report = await card.locator('.bn-rounds').innerText();
   assert.match(report,/used Show me/);

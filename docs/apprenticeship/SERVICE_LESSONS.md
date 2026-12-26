@@ -10,6 +10,8 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 
 **Reset bench** discards changes in this step, including its measurements. It preserves the case, predictions and any help already used. The original `?playtest` and older step-only saves start the step over. The opening two-ping demonstration also starts fresh. The training route, campaign and exam keep their own records.
 
+After the final repair, explain the fault before seeing the answer choices. Once you commit to a diagnosis, **Handover** shows the original cause and compares a selection of readings before and after your changes. Reopen the comparison on the completion screen. Look for three things in your note. Name the device, explain why the reading ruled out another cause, and give a test that worked after the change. The game keeps the written explanation for reflection and grades the diagnosis separately.
+
 | Lesson | First observation | Change to investigate | Apply it in the district |
 |---|---|---|---|
 | L02 · The borrowed address | A fresh DHCP lease needs four messages. A normal renewal can use two. | A host with a current lease can keep working while a new client on the same LAN falls back to a link-local address. | M02, M07, M10 |

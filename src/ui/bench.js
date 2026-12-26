@@ -16,6 +16,8 @@ import { MISCONCEPTIONS, LESSONS } from '../content/lessons.js';
 import { FLOORS, TRANSIT } from '../content/network-bench.js';
 import { PANELS } from '../content/copper-bench.js';
 import { roundReport, sitePlan, showProof } from './clinic-bench.js';
+import { caseDebrief } from '../content/case-readings.js';
+import { caseDebriefCard } from './case-debrief.js';
 import { FirstWatch } from './first-watch.js';
 import { radioLab } from './radio-lab.js';
 import { changeWindow } from './change-window.js';
@@ -325,10 +327,35 @@ export class BenchScreen {
     }
     if (run.phase === 'check') {
       const ans = this.checkAnswer;
+      const debrief = ans && st.id==='transfer' && caseDebrief(run);
+      const choices = h('div', { class: 'bn-opts' }, st.check.options.map((o, k) => h('button', {
+        class: `bn-opt ${ans && ans.k === k ? (ans.correct ? 'right' : 'wrong') : ''}`, disabled: !!ans,
+        onclick: () => {
+          const r = run.answerCheck(k);
+          this.checkAnswer = { k, ...r };
+          run.phase = 'check';
+          this.renderCard();
+          this.remember();
+          const response = this.card.querySelector('.bn-response');
+          if (response) response.focus({ preventScroll:true });
+        },
+      }, o.text)));
+      const proceed = ans && h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => {
+        this.checkAnswer = null;
+        run.afterResult();
+        this.advance();
+      } }, 'Continue', icon('go')));
+      if (debrief) {
+        clear(c).append(h('div',{class:'eyebrow'},'FINAL CASE  /  '+run.v.name), h('h2',{},'Handover'),
+          caseDebriefCard(debrief), h('details',{class:'bn-notes'},h('summary',{},'Review the choices'),h('p',{},st.check.q),choices),
+          proceed);
+        c.scrollTop = 0;
+        return;
+      }
       c.append(h('div', { class: 'bn-q' }, h('div', { class: 'eyebrow' }, 'EXPLAIN IT'), h('p', {}, st.check.q),
-        h('div', { class: 'bn-opts' }, st.check.options.map((o, k) => h('button', { class: `bn-opt ${ans && ans.k === k ? (ans.correct ? 'right' : 'wrong') : ''}`, disabled: !!ans, onclick: () => { const r = run.answerCheck(k); this.checkAnswer = { k, ...r }; run.phase = 'check'; this.renderCard(); this.remember(); } }, o.text))),
+        choices,
         ans ? h('p', { class: ans.correct ? 'ok' : 'bad' }, ans.correct ? 'Right. ' : 'Not quite. ', ans.option.why || (ans.correct ? '' : `The answer: ${(st.check.options.find(o => o.correct || o.fault === run.st.transferFault) || {}).text || ''}.`)) : null,
-        ans ? h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { this.checkAnswer = null; run.afterResult(); this.advance(); } }, 'Continue', icon('go'))) : null));
+        proceed));
       return;
     }
     if (run.phase === 'explain') {
@@ -393,6 +420,7 @@ export class BenchScreen {
     const next = LESSONS[LESSONS.indexOf(L) + 1];
     const inBrief = !!this.app.lessonReturn;
     const sum = this.run.summary();
+    const debrief = caseDebrief(this.run);
     const record = this.app.recordLesson?.(L.id, sum);
     const retry = this.app.courseOn && !inBrief && (() => {
       this.keep();
@@ -403,6 +431,7 @@ export class BenchScreen {
       h('h4', {}, 'What you can now do'), h('ul', { class: 'clean' }, L.summary.map(t => h('li', {}, t))),
       h('h4', {}, 'Your run'), h('p', {}, `Predictions right: ${sum.predictionsRight} of ${sum.predictions} · hints used: ${sum.hints} · commands: ${sum.commands}${sum.gaveUp.length ? ' · used "show me" on the last case' : ''}`),
       h('p', { class: 'muted' }, `On the last ticket, ${L.cases?.[sum.transferFault] || { 'gateway-is-host': 'the default gateway pointed at another PC', 'no-return': 'the server had no route back' }[sum.transferFault]}.`),
+      debrief && caseDebriefCard(debrief,true),
       record?.rounds && roundReport(record, retry, L),
       h('h4', {}, 'Network+ N10-009 objectives practiced'), h('table', { class: 'table' }, h('tbody', {}, L.objectives.map(id => h('tr', {}, h('td', { class: 'mono' }, id), h('td', {}, OBJECTIVES.find(o => o.id === id)?.title || ''), h('td', { class: 'muted' }, L.objectiveNotes[id] || ''))))),
       h('p', { class: 'muted' }, `Try these skills in incidents ${L.prepares.join(', ')}.`),

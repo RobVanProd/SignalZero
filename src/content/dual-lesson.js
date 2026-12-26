@@ -66,11 +66,12 @@ export function dualProof(c) {
 }
 const signed = c => dualProof(c).every(row => row.state === 'pass');
 const good = (c,n) => dualProof(c)[n].state === 'pass';
+export { evidence as v6Effects };
 const evidence = {
   forwarding: 'Both port addresses existed. Without IPv6 forwarding, R1 sent no advertisements and could not carry traffic between networks.',
   length: 'A default router appeared, but no usable global address. A /68 leaves 60 bits. The Windows client needs 64 bits for its interface identifier.',
   silent: 'R1 had the right /64 and could forward packets. The LAN setting suppressed periodic advertisements and answers to solicitations.',
-  unrouted: 'The desks had working addresses and a router. R1 lacked the connected server prefix, so the packets stopped there.',
+  unrouted: 'The wired desk had an address and a router. R1 lacked the connected server prefix, so IPv6 packets stopped there.',
 };
 function makeTransfer(site,fault) {
   return {

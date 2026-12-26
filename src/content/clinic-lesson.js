@@ -87,6 +87,24 @@ const causes = {
     '. Change the ' + v.record + ' A record to ' + v.SRV + ' and raise the serial from 47 to 48. Save and exit. Run rndc reload. On PC-A and PC-B run ipconfig /flushdns.'],
 };
 const describe = pair => pair.map(f => causes[f][0]).join(' and ');
+const effect = {
+  'missing-cord':'The desks could reach the switch but had no physical path to the router.',
+  serial:'A console jack carries management keystrokes. It cannot carry the Ethernet trunk.',
+  disabled:'A good cable still needs the switch port enabled to bring up the link.',
+  forced:'The automatic peer could detect 100 Mb/s but had no agreement on duplex. Small requests could still pass.',
+  'return-route':'Requests could cross the transit link, but R2 lacked a route back to the staff subnet.',
+  'guest-return':'The visitor DNS reply needed its own way back through R2. A staff reply used a different route.',
+  'bad-default':'R1 could not reach the configured next hop. A line in the configuration alone provides no working route.',
+  'wrong-floor':'The access port classified the visitor’s untagged frames as staff traffic, away from the visitor gateway.',
+  pruned:'The visitor port could be correct while its frames were excluded at the shared link.',
+  detached:'The access list existed but did not inspect incoming visitor traffic.',
+  'first-match':'The first matching line permitted everything, so the later restrictions never applied.',
+  'no-helper':'R1 needed a server address to relay the staff DHCP broadcast across networks.',
+  stopped:'Even a correctly relayed request needs a running DHCP server to make an offer.',
+  'dns-off':'The server was not answering queries. A cached reply could hide this until the next lookup.',
+  'web-off':'A name can resolve even when the server has no working HTTPS listener.',
+  'old-zone':'Clearing a PC’s cache would fetch the retired address again from the server.',
+};
 const caseNames = Object.fromEntries(Object.entries(CLINIC_CASES).map(([id, pair]) => [id,describe(Object.values(pair))]));
 const opposite = {
   'missing-cord':'disabled', disabled:'missing-cord', serial:'disabled', forced:'missing-cord',
@@ -104,7 +122,7 @@ function makeTransfer(site, id) {
   for (let k = 0; k < 4; k++) {
     const mask = (k + offset) % 4;
     const text = describe(pair.map((f,i) => mask & (1 << i) ? opposite[f] : f));
-    options.push({ text: text.charAt(0).toUpperCase() + text.slice(1) + '.', fault: !mask ? id : null });
+    options.push({ text: text.charAt(0).toUpperCase() + text.slice(1) + '.', fault: !mask ? id : null, why:pair.map(f=>effect[f]).join(' ') });
   }
   return {
     id: 'transfer', kind: 'task', title: 'Sign off ' + plan.v.name, support: 'independent',

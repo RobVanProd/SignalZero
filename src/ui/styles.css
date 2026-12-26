@@ -1575,3 +1575,16 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
   .pw-card .pw-command{font-size:12px;margin:0 0 6px}
   .pw-card .btn{padding:6px 9px}
 }
+
+/* Signed console handover. The values stay legible on the narrow lesson card. */
+.bn-notes{margin:12px 0}
+.bn-notes>summary{cursor:pointer;color:var(--sodium);font-weight:600;line-height:1.35;padding:6px 0}
+.bn-response{scroll-margin:10px;line-height:1.4}
+.bn-comparison{margin:10px 0;overflow-wrap:anywhere}
+.bn-comparison .eyebrow{margin-bottom:4px}
+.bn-pair{border-top:1px solid var(--ruled);padding:8px 0;font-size:14px}
+.bn-pair dl{margin:4px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;font:12.5px/1.45 var(--mono)}
+.bn-pair dt{font-family:var(--sans);color:var(--muted)}
+.bn-pair dd{margin:0;white-space:pre-wrap}
+.bn-pair dd:last-child{font-weight:600}
+.bn-quote{padding:7px 10px;border-left:3px solid var(--sodium);white-space:pre-wrap}

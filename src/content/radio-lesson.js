@@ -58,9 +58,10 @@ const reasons = {
   name:'The name PC-A saved was missing from the air. Its profile could not join the setup network.',
   overlap:'An 80 MHz channel included the other transmitter. The link rate looked high, but too little airtime remained for useful work.',
   weak:'The AP reached the nearby desk. At dispatch the weaker downlink fell below −67 dBm.',
-  spill:'The indoor tests passed. The street heard more than the allowed level. The extra AP power did nothing to strengthen a client’s reply.',
+  spill:'Indoor signal levels passed. The street heard more than the allowed level. The extra AP power did nothing to strengthen a client’s reply.',
   'dns-off':'Both desks lost name resolution. The AP was healthy. Restoring the DNS service let both clients reach the page by name.',
 };
+export { reasons as radioEffects };
 function reveal(site,fault) {
   const change = {
     profile:'Keep the managed HMN-Clinic profile and set Personal security to WPA2/WPA3.',

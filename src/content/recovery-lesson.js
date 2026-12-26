@@ -46,6 +46,7 @@ export function drillProof(c) {
 }
 const proved=c=>recoveryProof(c).every(x=>x.state==='pass');
 const verify=site=>'Run all four tests in Recovery drill. On both PCs run curl -i '+intake(BENCH[site])+'. Use the current plan for every test.';
+export { why as recoveryEffects };
 const why={
   probe:'The /live probe admitted the starting worker before it could accept an intake. A single successful page could miss that worker.',
   catalog:'A user could reach the proxy. Behind it the workers had no private route to the shared catalog.',

@@ -6,9 +6,9 @@ import { BENCH } from './bench.js';
 import { serviceName } from './service-bench.js';
 import { DAYBREAK_CASES, drawDaybreak } from './daybreak-cases.js';
 import { V6_FLOORS, hasPrefix } from './dual-bench.js';
-import { repairIPv6 } from './dual-lesson.js';
-import { surveyProof } from './radio-lesson.js';
-import { drillProof, RECOVERY_LESSON } from './recovery-lesson.js';
+import { repairIPv6, v6Effects } from './dual-lesson.js';
+import { surveyProof, radioEffects } from './radio-lesson.js';
+import { drillProof, RECOVERY_LESSON, recoveryEffects } from './recovery-lesson.js';
 import { RECOVERY_FIELDS, examplePlan } from './recovery-bench.js';
 import { fresh, ladder, line, pc, question, reading, saw } from './lesson-prompts.js';
 
@@ -88,12 +88,12 @@ const faults=Object.keys(DAYBREAK_CASES);
 const cases=Object.fromEntries(faults.map(k=>[k,describe(Object.values(DAYBREAK_CASES[k]))]));
 function options(site,key) {
   const list=Object.values(DAYBREAK_CASES[key]);
+  const why=[radioEffects,v6Effects,recoveryEffects].map((group,i)=>group[list[i]]).join(' ');
   const offset=(faults.indexOf(key)+(site==='C'?3:5))%8;
   // Every pair of correct observations still leaves two plausible answers.
   return Array.from({length:8},(_,i)=>{
     const mask=(i+offset)%8;
-    return {text:describe(list.map((f,k)=>mask & (1<<k)?alternate[f]:f)),fault:mask?null:key,
-      why:'The three original conditions were '+cases[key]+'.'};
+    return {text:describe(list.map((f,k)=>mask & (1<<k)?alternate[f]:f)),fault:mask?null:key,why};
   });
 }
 
