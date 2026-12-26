@@ -148,6 +148,7 @@ export default {
         'The PC is online again. Does everything else still work? You **verify full system functionality**: what was broken and everything your repair has touched, ideally together with the user. Then you implement **preventive measures**. Fasten the cable to the wall, set an alert, correct the checklist.',
         'Last you **document** the case in its **ticket**, the record that was opened with the first call: what you found, what you did, what the outcome was and what you learned (the **lessons learned**). Do not leave it all to the end. You take notes from the first call on, and step 7 completes them. Many teams also collect solved cases in a **knowledge base**. The next person with this fault then needs minutes, not hours.',
         { game: 'M01', text: 'Incident 01 is small enough to walk through all seven steps slowly. Try it that way once.' },
+        { game: 'L07', text: 'Two faults can share a symptom. Separate them, then sign off five tests on the same working clinic.' },
       ],
     },
     {

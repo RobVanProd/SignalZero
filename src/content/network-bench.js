@@ -8,11 +8,15 @@ import { evalAcl, lookup } from '../engine/routing.js';
 export const TRANSIT = {
   A: { cidr: '172.18.4.0/30', r1: '172.18.4.1', r2: '172.18.4.2', wrong: '172.18.4.5' },
   P: { cidr: '172.18.7.40/30', r1: '172.18.7.42', r2: '172.18.7.41', wrong: '172.18.7.45' },
+  C: { cidr: '172.22.10.16/30', r1: '172.22.10.17', r2: '172.22.10.18', wrong: '172.22.10.21' },
+  D: { cidr: '172.24.60.60/30', r1: '172.24.60.62', r2: '172.24.60.61', wrong: '172.24.60.65' },
 };
 
 export const FLOORS = {
   A: { staff: 10, guest: 20, guestIP: '192.168.30.12', gateway: '192.168.30.1', len: 24, net: '192.168.30.0' },
   P: { staff: 17, guest: 31, guestIP: '10.20.30.150', gateway: '10.20.30.158', len: 27, net: '10.20.30.128' },
+  C: { staff: 24, guest: 61, guestIP: '192.168.42.171', gateway: '192.168.42.190', len: 27, net: '192.168.42.160' },
+  D: { staff: 52, guest: 81, guestIP: '10.31.11.23', gateway: '10.31.11.1', len: 26, net: '10.31.11.0' },
 };
 
 export function transitKit(eng, v, fault) {
@@ -49,15 +53,15 @@ export function guestPolicy({ eng, v }, name = 'VISITORS') {
     !permit('tcp', 443) && !permit('tcp', 80);
 }
 
-export function floorKit(eng, v, fault) {
+export function floorKit(eng, v, fault, trunk = 'Gi0/4') {
   const { devices, bench } = eng.s;
   const f = FLOORS[bench], sw = devices.SW1, r = devices.R1;
   const allowed = fault === 'pruned' ? [f.staff] : [f.staff, f.guest];
   Object.assign(sw, { os: 'ios', managed: true, role: 'Access switch', model: 'WS-C3560G-24PS',
-    vlans: { 1: 'default', [f.staff]: 'STAFF', [f.guest]: 'VISITORS' } });
+    vlans: { ...sw.vlans, 1: 'default', [f.staff]: 'STAFF', [f.guest]: 'VISITORS' } });
   Object.assign(sw.ports['Gi0/1'], { accessVlan: f.staff, portfast: true, description: 'STAFF PC-A' });
   Object.assign(sw.ports['Gi0/2'], { accessVlan: fault === 'wrong-floor' ? f.staff : f.guest, portfast: true, description: 'VISITORS PC-B' });
-  Object.assign(sw.ports['Gi0/4'], { mode: 'trunk', allowed, native: 1, description: 'TO R1' });
+  Object.assign(sw.ports[trunk], { mode: 'trunk', allowed, native: 1, description: 'TO R1' });
   Object.assign(devices['PC-B'].ipcfg.static, { addr: ip(f.guestIP), len: f.len, gw: ip(f.gateway) });
   r.ports['Gi0/0'].ip = null;
   for (const [vlan, gateway, len] of [[f.staff,v['R1-lan'],v.lan.len],[f.guest,f.gateway,f.len]]) {

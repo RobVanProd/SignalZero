@@ -13,6 +13,7 @@ import { settings } from '../../src/field/instruments.js';
 import { trialsFor, experiment } from '../../src/field/experiments.js';
 import { repairStep } from '../../src/field/walkthrough.js';
 import { copperLesson } from './copper-lesson.mjs';
+import { clinicLesson } from './clinic-lesson.mjs';
 import { networkLessons } from './network-lessons.mjs';
 import { serviceLessons } from './service-lessons.mjs';
 
@@ -260,6 +261,12 @@ async function connections() {
   await btn(p, /training route/i).click();
   await btn(p, /start lesson 1/i).click();
   await btn(p, /exit lesson/i, '.bench').click();
+  await btn(p, /resume lesson 1/i).waitFor();
+  await p.locator('[data-route=F03]').click();
+  await p.locator('[data-lab=L02]').click();
+  await btn(p, /exit lesson/i, '.bench').click();
+  await btn(p, /resume console lab/i).waitFor();
+  await p.keyboard.press('Escape');
   await p.locator('.rt-night summary').click();
   await p.locator('[data-room=M01]').click();
   await btn(p, /start incident/i, '.overlay').click();
@@ -320,6 +327,13 @@ async function copper() {
   const p = await browser.newPage({ viewport: laptop });
   collect(p);
   try { await copperLesson(p, url); }
+  finally { await p.context().close(); }
+}
+
+async function clinic() {
+  const p = await browser.newPage({ viewport: laptop });
+  collect(p);
+  try { await clinicLesson(p, url); }
   finally { await p.context().close(); }
 }
 
@@ -439,6 +453,12 @@ async function route() {
     await p.locator('[data-take=' + id + ']').click();
     const m = fieldMission(id);
     if (id === 'F01') {
+      await p.locator('[data-lab=L06]').click();
+      await btn(p, /exit lesson/i, '.bench').click();
+      assert.match(await p.locator('.fd-ticket h2').innerText(), /follow the cord/i);
+      await btn(p, /resume console lab/i).waitFor();
+      await p.keyboard.press('Escape');
+      await p.locator('[data-take=F01]').click();
       await btn(p, /take guided/i).click();
       await solve(p, m, false);
       await p.reload();
@@ -711,7 +731,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, lessons, networks, copper, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, lessons, networks, copper, clinic, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

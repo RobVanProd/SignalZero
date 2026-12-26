@@ -1,5 +1,7 @@
 # SIGNAL//ZERO v0.3 — QA status and next decision gate
 
+> **26 December 2026 · Training branch.** The original audit and proposed learner studies below describe earlier builds. The [current curriculum](CURRICULUM.md) adds the field desk, combined calls, a longer night shift and [working practice networks](apprenticeship/SERVICE_LESSONS.md). Development continued at the owner's request before a new learner trial. The earlier study remains separate under `?playtest`. Record the build and the exact entry route for each test. Do not infer retention or exam readiness from software checks.
+
 Date: 15 October 2026, with an [amendment of 25 December 2026](#amendment-25-december-2026-v04). The v0.2 QA document is preserved in [`prototype/v0.2/QA_AND_NEXT_ITERATION.md`](../prototype/v0.2/QA_AND_NEXT_ITERATION.md).
 
 ## What changed since v0.2 (and which v0.2 limitations it addresses)
@@ -131,4 +133,4 @@ The session was proposed "on v0.3 as built". The look, the consoles and the scen
 - Typing-heavy play on touch devices is slow; quick-command chips mitigate but do not solve it.
 - Time-dependent mechanics (30 s STP convergence, 5-minute APIPA retries, camera T1 renewals) are realistic but can read as "nothing happened". The `T` fast-forward exists for this; watch whether players find it.
 - Visual quality was tuned against software-rendered screenshots; the ink thresholds, halftone cell size and bloom should be rechecked on a real GPU and an OLED phone.
-- The map's internet cluster (BACKUP/PORTAL/RESOLVER/SIP-GW) draws overlapping nodes.
+- The training branch spaces out BACKUP, PORTAL, RESOLVER and SIP-GW. Check the extended map and the tunnel paths on physical phones.

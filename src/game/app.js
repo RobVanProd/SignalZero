@@ -27,6 +27,7 @@ import { FieldDesk } from '../ui/field.js';
 import { ExamScreen } from '../ui/exam/screen.js';
 import { bank } from '../exam/index.js';
 import { LESSONS, lessonById } from '../content/lessons.js';
+import { lessonRecord } from './lesson.js';
 import * as S from '../ui/screens.js';
 import { h, ask } from '../ui/dom.js';
 import { payoff, Scene, Toll } from './payoff.js';
@@ -243,7 +244,10 @@ export class App {
     else if (page) this.openExam(page.view, page.args);
   }
 
-  homeLabel() { return this.back?.field ? 'Back to the training route' : this.back ? 'Back to the course' : 'Title screen'; }
+  homeLabel() {
+    if (this.back?.field?.origin) return 'Back to ' + this.back.field.origin;
+    return this.back?.field ? 'Back to the training route' : this.back ? 'Back to the course' : 'Title screen';
+  }
 
   /** Every incident begins at normal speed, with nothing chosen on the map. */
   freshStart() {
@@ -734,7 +738,7 @@ export class App {
     document.exitPointerLock?.();
     this.telemetry.log('lesson-open', { lesson: id, resume: !!resume });
     this.store.claim('lesson');
-    this.bench = new BenchScreen(this, L, { resume, startAt, transferFault });
+    this.bench = new BenchScreen(this, L, { resume, startAt, transferFault, previous: saved });
   }
 
   saveLesson(id, st) {
@@ -749,8 +753,9 @@ export class App {
   recordLesson(id, summary) {
     this.progress.lessons ||= {};
     if (!this.progress.lessons[id]) this.telemetry.log('lesson-complete', { lesson: id, ...summary });
-    this.progress.lessons[id] = { completedAt: Date.now(), ...summary };
+    this.progress.lessons[id] = lessonRecord(this.progress.lessons[id], summary);
     this.saveProgress();
+    return this.progress.lessons[id];
   }
 
   leaveLesson() {
@@ -780,8 +785,8 @@ export class App {
       exit: (view, args) => {
         this.fieldDesk = null;
         if (room && view === 'district') {
-          this.back = { field: 'route-' + (args.stage + 1) };
-          if (lessonById(args.id)) return this.openLesson(args.id);
+          this.back = { field: args.origin ? args : 'route-' + (args.stage + 1) };
+          if (lessonById(args.id)) return this.openLesson(args.id, { startAt: args.startAt });
           return this.replayMission(MISSIONS.findIndex(m => m.id === args.id));
         }
         if (view) return this.openExam(view, args);

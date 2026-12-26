@@ -4,6 +4,48 @@ import { primerFor } from '../field/index.js';
 import { MISSIONS } from '../content/missions.js';
 import { LESSONS } from '../content/lessons.js';
 import { PROGRESS_KEY } from '../game/progress.js';
+import { LESSON_KEY } from '../game/store.js';
+import { DAY } from '../field/run.js';
+
+// A console walkthrough is optional, even for a first visit. A particular
+// instrument can borrow the bench and get the learner back to this order.
+const walkthrough = {
+  F01:'L06', F02:'L01', F03:'L02', F04:'L03', F05:'L03', F07:'L05', F08:'L04',
+  F91:'L01', F92:'L04', F93:'L03', F94:'L05',
+};
+const available = desk => desk.host.room || desk.host.lessons;
+export function labLink(desk) {
+  const lesson = LESSONS.find(l => l.id === walkthrough[desk.m.id]);
+  if (!available(desk) || !lesson) return null;
+  const index = desk.store.load(LESSON_KEY)?.[lesson.id]?.i;
+  const action = index == null ? 'Try' : index < lesson.steps.length ? 'Resume' : 'Replay';
+  return buttons(button(action + ' console lab  /  ' + lesson.title,
+    () => desk.exit('district', { id: lesson.id, origin: desk.m.id, stage: desk.fromRoute }),
+    'small ghost', { 'data-lab': lesson.id }));
+}
+
+function practice(desk, progress, stage) {
+  if (!available(desk)) return null;
+  const saved = desk.store.load(LESSON_KEY, {});
+  const record = progress?.lessons?.L07;
+  const due = record?.firstSolo && !record.recheck && Date.now() >= record.firstSolo.at + DAY;
+  const start = (id, startAt) => desk.exit('district', { id, stage: stage(), startAt });
+  const inProgress = l => saved[l.id]?.i < l.steps.length;
+  const labs = LESSONS.map((l, i) => {
+    const action = inProgress(l) ? 'Resume' : progress?.lessons?.[l.id] ? 'Replay' : 'Start';
+    const label = action + ' Lesson ' + (i + 1) + ' · ' + l.short;
+    return h('button', { type: 'button', class: 'btn small', 'aria-label': label, title: l.subtitle,
+      'data-lesson': l.id, onclick: () => start(l.id) },
+      h('span', {}, l.id.slice(1), ' · ', l.short), action !== 'Start' && h('small', {}, action));
+  });
+  const capstone = LESSONS.find(l => l.id === 'L07');
+  return h('aside', {}, tag('Practice lessons  /  Live consoles'),
+    h('div', { class: 'rt-labs' }, ...labs),
+    record?.rounds && h('p', { class: 'fd-sub' }, record.recheck ? 'Clinic rechecked on a second site.' :
+      due ? 'Clinic recheck due. Try a different plan without Show me.' : record.firstSolo ?
+        'Both causes identified unaided. Try a different clinic after 24 hours.' : 'Try a different clinic without Show me.'),
+    record?.rounds && !inProgress(capstone) && buttons(button('New clinic  /  Final case only', () => start('L07','transfer'), 'small ghost')));
+}
 
 export function nextTask(desk, step, cls = 'primary') {
   return button(step.label + '  /  ' + step.id + '  ·  ' + step.title + ' →',
@@ -64,10 +106,7 @@ export function trainingRoute(desk, { stages, next, fresh, overdue }, requested)
       fresh && fresh.id !== next.id && buttons(button('New work  /  ' + fresh.id + ' · ' + fresh.title, () => desk.take(fresh), 'small ghost'))),
     h('p', { class: 'fd-sub' }, overdue.length ? overdue.length + ' solo rechecks due. Each uses a changed site.' :
       'Pick any step. Return after 24 hours for a different solo site. Night incidents and course records stay separate.'),
-    (desk.host.room || desk.host.lessons) && h('aside', {}, tag('Practice lessons  /  Live consoles'),
-      buttons(...LESSONS.map((L, i) => button((progress?.lessons?.[L.id] ? 'Replay' : 'Start') +
-        ' Lesson ' + (i + 1) + ' · ' + L.short,
-        () => desk.exit('district', { id: L.id, stage: selected }), 'small', { 'data-lesson': L.id })))));
+    practice(desk, progress, () => selected));
   select(stages[requested] ? Number(requested) : next.index);
   return h('div', { class: 'fp-layout rt-layout' }, h('div', { class: 'fp-left' }, intro, pick), list);
 }

@@ -12,11 +12,14 @@ Continue with [Lessons 2 and 3](apprenticeship/SERVICE_LESSONS.md) for DHCP and 
 
 Before M01, try Lesson 6 for the physical link. Pull the cord, compare local and gateway pings, run a new cable test and negotiate the link at both ends. Distinguish a spare with a green light from a correct uplink.
 
+In [Lesson 7 · Opening rounds](apprenticeship/SERVICE_LESSONS.md#opening-rounds), apply the first six lessons on one clinic network. Diagnose two faults, including cases where the first masks the second. Show that access works for the right people. Repeat at a site with different addresses and different faults.
+
 The game keeps separate records.
 
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.
 - **Day shift** tracks individual field missions. A solo job uses no coach. A recheck requires another solo repair started at least 24 hours after the first one, on a site where the original solution fails.
 - **Dispatch** records the first measurement flagged on each call and the result of the final callback. You can close the call after an incorrect first lead.
+- **Practice lessons** save the current step, predictions and use of help. The clinic also keeps the last 12 final cases, the first unaided repair with both causes selected correctly, and a later result on another plan. The written explanation is for reflection. A human must judge the reasoning.
 - **The Network+ course** covers the 25 published objectives in manual pages, questions, practical exercises and mock exams. See [the course guide](EXAM_COURSE.md). Its points include terminology, comparisons and processes that cannot all be tested by a simulated outage.
 
 These records measure different things. The same technique can appear on the bench, in a campaign incident and on a course practical. Adding the counts would overstate the number of distinct skills.
@@ -26,6 +29,8 @@ These records measure different things. The same technique can appear on the ben
 Use **Find field work** for a topic or command across chapters. An order with a matching tool comes before a passing mention in a lesson. An objective number such as `2.3` matches the documented links. Select **Dispatch calls** to search the callers and their three instruments. **Ready for solo** finds a first independent attempt after guided work. **Rechecks due** opens a fresh solo attempt or resumes an existing draft.
 
 For a continuous sequence, choose **Field missions → Training route**. The seven stages put each dispatch call after its three instruments. [See the full order](FIELD_MISSIONS.md#training-route). A saved draft takes priority, then a due recheck, then new work. The route offers the next new step even with reviews pending. Replaying a suggested night incident uses an independent copy of the city. A win records the same guided evidence as other incident replays.
+
+Open a console lab directly from the example for F01–F05, F07, F08 or F91–F94. Exit the lab to return to the example. A visit from a night briefing stays attached to the paused shift instead.
 
 On **Field missions → Network+ practice plan**, choose one of the five domains. Each objective lists a suggested next job, related night calls, review points and two kinds of topic links. The plan reads existing records. Simply opening it grants no credit.
 

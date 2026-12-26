@@ -23,6 +23,16 @@ export const BENCH = {
     name: 'Bench B', lan: { net: '10.20.30.64', len: 26 }, far: { net: '10.20.31.0', len: 24 },
     'PC-A': '10.20.30.70', 'PC-B': '10.20.30.100', 'R1-lan': '10.20.30.126', 'R1-far': '10.20.31.1', SRV: '10.20.31.25', unused: '10.20.30.125',
   },
+  // The relief clinics have a DHCP staff desk and a fixed visitor desk.
+  // PC-B below is a retired address on the staff LAN, used by a stale A record.
+  C: {
+    name: 'East Clinic', record: 'east', lan: { net: '192.168.42.64', len: 26 }, far: { net: '10.84.5.0', len: 24 },
+    'PC-A': '192.168.42.85', 'PC-B': '192.168.42.120', 'R1-lan': '192.168.42.65', 'R1-far': '10.84.5.1', SRV: '10.84.5.19',
+  },
+  D: {
+    name: 'Riverside', record: 'river', lan: { net: '10.31.8.128', len: 25 }, far: { net: '10.31.14.0', len: 24 },
+    'PC-A': '10.31.8.148', 'PC-B': '10.31.8.205', 'R1-lan': '10.31.8.254', 'R1-far': '10.31.14.1', SRV: '10.31.14.34',
+  },
 };
 
 // Locally administered MACs that name their owner (the lab uses the same ones).

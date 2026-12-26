@@ -13,6 +13,7 @@ Leaving and returning starts the current step over. The saved record includes th
 | L04 · The road back | PC-A can reach R1, and a trace shows which routers can respond. | A request reaches SRV. With no route back on R2, its reply never gets home. | M04, M12, M38, M40 |
 | L05 · Two desks, one cable | A switch adds a VLAN tag on a shared uplink. A visitor can use DNS on the server. | A separate VLAN still reaches records if the router permits it. A dead trunk can look like a working filter. | M05, M06, M14 |
 | L06 · Follow the copper | Both the peer and the gateway answer. A cable test gives an approximate length. | Unplug the front cord. Only the peer replies. Reread the previous sample before taking a new one. | M01, M09, M13 |
+| L07 · Opening rounds | Staff and visitors resolve the same name but only staff open the page. | Two faults can produce a single symptom. Keep testing after the first repair. | M20, M30 |
 
 ## What the bench models
 
@@ -26,6 +27,24 @@ PC-A and PC-B are Windows clients. In Lessons 2 and 3, R1 faces them on Gi0/0. G
 
 The exchange view uses the simulator’s observations. DHCP shows the client side. The router relays to the server separately. TCP setup and application results are summarized. The trunk tag is listed separately from the untagged Ethernet text. Use the up and down arrows on a selected frame to step through the exchange. The DNS server has no secondary and a serial change alone cannot expire an existing client cache. Windows and IOS output have not been validated against physical machines. The Linux comparison in [Lesson 1](VALIDATION.md) has a narrower scope.
 
+## Opening rounds
+
+The clinic connects two Windows clients, two switches, two routers and an Ubuntu server. PC-A needs a lease from SRV via a relay. PC-B is a visitor with a fixed address. Both client VLANs share the patched trunk. R1 routes to R2, and R2 needs a route back to each VLAN.
+
+Begin with a healthy clinic. On the next one, restoring the web service leaves a visitor lookup broken. The two supported calls combine a physical outage with an access policy mistake, then a routing failure with a stopped service. Ask for a concept, evidence or repair hint at each stage. The final call has a site plan, six consoles and a patch panel. Choose the tests yourself. The example below gives the sign-off procedure. Hide it during an independent attempt.
+
+| Order | From | Acceptance test | What the test establishes |
+|---|---|---|---|
+| 1 | PC-A | `ipconfig /renew` | The staff client can get the right address settings and SRV can serve a new request. |
+| 2 | SW1 | `show interfaces status` | The planned uplink to R1 runs at 1 Gb/s full duplex. |
+| 3 | PC-A | `curl -i` with the planned health URL | Staff can resolve the records name and receive HTTP 200 from SRV. |
+| 4 | PC-B | `nslookup -type=A` with the records name | Visitors can use DNS and see the right published address. |
+| 5 | PC-B | `curl -i` with the same health URL | Visitors cannot connect to records. A failed name lookup or a stopped service alone proves no such protection. |
+
+Start with the lease. Take the remaining readings in any order. A change, including a new lease, expires earlier evidence. A failed reading and a test that has never run appear separately. The evaluator checks the live path and policy as well as the results observed by the learner.
+
+Ten fault pairs run on two site plans. **Another clinic** rotates the site, and neither fault from the previous pair repeats. Write an explanation before looking at the four possible diagnoses. Choosing **Show me** still requires the repair, and the record marks that attempt as assisted. A recheck needs another unaided repair and correct diagnosis on a different site and case, begun at least 24 hours after the first unaided success. The written response is saved locally for reflection. This is one capstone with variants.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -37,6 +56,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Routing | `?lesson=L04&start=transfer&fault=bad-default` | `?lesson=L04&start=transfer&fault=small-return` |
 | Switching | `?lesson=L05&start=transfer&fault=wrong-floor` | `?lesson=L05&start=transfer&fault=detached` |
 | Cabling | `?lesson=L06&start=transfer&fault=missing-cord` | `?lesson=L06&start=transfer&fault=forced` |
+| Integrated clinic | `?lesson=L07&start=transfer&fault=A3` | `?lesson=L07&start=transfer&fault=A6` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

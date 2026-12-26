@@ -529,7 +529,7 @@ export function iosExecute(eng, sess, raw) {
   const ctx = { eng, dev, sess, args: m.args, line: line.trim(), raw, prompt, cmd: m.cmd };
   const out = run(m.cmd.handler, ctx);
   const lines = pipe === null ? out.lines || [] : applyPipe(out.lines || [], pipe, badFilter);
-  if (eng.s.serviceLesson === 'copper' && ['sh-int','sh-int-status','sh-int-all'].includes(m.cmd.handler)) {
+  if (eng.s.patch?.rack === 'PRACTICE' && ['sh-int','sh-int-status','sh-int-all'].includes(m.cmd.handler)) {
     for (const p of Object.values(dev.ports)) {
       if (p.kind !== 'eth' || (ctx.args.if && ctx.args.if !== p.name)) continue;
       if (!lines.some(l => typeof l === 'string' && (l.startsWith(p.name + ' ') || l.startsWith(longIf(p.name) + ' is ')))) continue;

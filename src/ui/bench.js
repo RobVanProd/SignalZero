@@ -13,6 +13,7 @@ import { prompt as promptOf } from '../cli/index.js';
 import { MISCONCEPTIONS, LESSONS } from '../content/lessons.js';
 import { FLOORS, TRANSIT } from '../content/network-bench.js';
 import { PANELS } from '../content/copper-bench.js';
+import { roundReport, sitePlan, showProof } from './clinic-bench.js';
 import { PatchWindow } from './patch.js';
 import { openEditor } from './editor.js';
 import { OBJECTIVES } from '../content/objectives.js';
@@ -45,7 +46,7 @@ const BRANCH_TALL = {
   at: { ...TALL.at, R2: [196,300], SW2: [196,364], SRV: [196,432] },
   transit: [135,266,'end'],
 };
-const plan = service => service === 'routes' ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
+const plan = service => service === 'routes' || service === 'clinic' ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
 const HOSTS = ['PC-A', 'PC-B', 'SRV'];
 const SPEEDS = [0.25, 0.5, 1];
 
@@ -60,8 +61,10 @@ export class BenchScreen {
   constructor(app, lesson, opts = {}) {
     this.app = app;
     this.lesson = lesson;
-    this.run = new LessonRun(lesson, { log: (t, d) => app.telemetry.log(t, d), seed: opts.seed ?? Math.floor(Math.random() * 1000), resume: opts.resume, startAt: opts.startAt, transferFault: opts.transferFault });
-    this.consoles = [...HOSTS, ...({ leases: ['R1'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'] }[lesson.service] || [])];
+    this.run = new LessonRun(lesson, { log: (t, d) => app.telemetry.log(t, d), ...opts, seed: opts.seed ?? Math.floor(Math.random() * 1000) });
+    this.consoles = [...HOSTS, ...({ leases: ['R1'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
+    this.canPatch = !!this.run.eng.s.patch;
+    this.segmented = lesson.service === 'floors' || lesson.service === 'clinic';
     this.dev = this.run.step?.focus || this.run.step?.commands?.[0]?.dev || 'PC-A';
     this.frameIdx = 0;
     this.playing = false;
@@ -137,6 +140,7 @@ export class BenchScreen {
     if (held) c.focus({ preventScroll: true });
     if (run.finished) return this.renderSummary(c);
     const st = run.step;
+    this.proof = null;
     const remedy = run.phase === 'next' ? run.pendingRemedy() : null;
     if (remedy) return this.renderRemedy(c, remedy);
     c.append(h('div', { class: 'eyebrow' }, `STEP ${run.st.i + 1} OF ${this.lesson.steps.length} · ${{ guided: 'GUIDED', supported: 'SUPPORTED PRACTICE', independent: 'ON YOUR OWN' }[st.support] || 'CONCEPT'}`), h('h2', {}, st.title));
@@ -148,6 +152,9 @@ export class BenchScreen {
     }
     if (st.analogy) c.append(h('div', { class: 'bn-analogy' }, h('div', { class: 'eyebrow' }, 'ANALOGY'), h('p', {}, st.analogy.text), h('p', {}, h('b', {}, 'On the real network: '), st.analogy.tie)));
 
+    if (this.lesson.plan && ['read','predict','task'].includes(run.phase)) {
+      c.append(sitePlan(run, st.support === 'independent'));
+    }
     if (run.phase === 'read') {
       c.append(h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => this.advance() }, 'Start', icon('go')),
         st.id === 'intro' && this.lesson.placement ? h('button', { class: 'btn', onclick: () => this.placement() }, 'I know this: test me (4 questions)') : null));
@@ -162,7 +169,12 @@ export class BenchScreen {
     if (run.phase === 'task') {
       if (st.predict) c.append(this.predictionNote(st, false));
       c.append(h('div', { class: 'bn-goal' }, h('div', { class: 'eyebrow' }, 'DO'), h('p', {}, st.goal)));
-      if (this.lesson.service === 'copper') c.append(this.panelButton());
+      if (st.proof) {
+        this.proof = h('section', { class: 'bn-proof', tabindex: -1, 'aria-live': 'polite' });
+        c.append(this.proof);
+        showProof(run, this.proof, this.proofLink);
+      }
+      if (this.canPatch) c.append(this.panelButton());
       if (st.commands) c.append(this.commandList(st));
       const tools = h('div', { class: 'bn-actions' });
       if (st.support === 'supported') tools.append(h('button', { class: 'btn small', disabled: run.hintIdx >= (st.hints?.length || 0), onclick: () => { if (run.hint()) { this.keep(); this.renderCard(); } } }, run.hintIdx >= (st.hints?.length || 0) ? 'All hints shown' : `Hint ${run.hintIdx + 1} of ${st.hints?.length || 0}`));
@@ -181,7 +193,7 @@ export class BenchScreen {
       c.append(h('div', { class: 'bn-stamp' }, 'VERIFIED ON THE LIVE NETWORK'));
       if (st.predict) c.append(this.predictionNote(st, true));
       c.append(h('div', { class: 'bn-learned' }, (st.learned || []).map(t => h('p', {}, t))));
-      if (run.lastFrames?.frames.length) c.append(h('button', { class: 'btn small', onclick: () => { this.setTab('network'); this.play(0); } }, this.lesson.service === 'copper' ? 'Review the evidence' : 'Replay the frames'));
+      if (run.lastFrames?.frames.length) c.append(h('button', { class: 'btn small', onclick: () => { this.setTab('network'); this.play(0); } }, this.canPatch ? 'Review the evidence' : 'Replay the frames'));
       c.append(h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => {
         if (!run.isDone()) return this.renderAll();
         run.afterResult();
@@ -233,6 +245,7 @@ export class BenchScreen {
       this.panel = null;
       this.renderDiagram();
       this.renderFrames();
+      showProof(run, this.proof, this.proofLink);
       if (run.phase === 'result' && !run.isDone()) { this.renderCard(); this.renderTerm(); }
     };
     this.pause();
@@ -254,10 +267,17 @@ export class BenchScreen {
     const next = LESSONS[LESSONS.indexOf(L) + 1];
     const inBrief = !!this.app.lessonReturn;
     const sum = this.run.summary();
+    const record = this.app.recordLesson?.(L.id, sum);
+    const retry = this.app.courseOn && !inBrief && (() => {
+      this.keep();
+      this.dispose();
+      this.app.openLesson(L.id, { restart: true, startAt: 'transfer' });
+    });
     c.append(h('div', { class: 'eyebrow' }, 'LESSON COMPLETE'), h('h2', {}, L.title),
       h('h4', {}, 'What you can now do'), h('ul', { class: 'clean' }, L.summary.map(t => h('li', {}, t))),
       h('h4', {}, 'Your run'), h('p', {}, `Predictions right: ${sum.predictionsRight} of ${sum.predictions} · hints used: ${sum.hints} · commands: ${sum.commands}${sum.gaveUp.length ? ' · used "show me" on the last case' : ''}`),
       h('p', { class: 'muted' }, `On the last ticket, ${L.cases?.[sum.transferFault] || { 'gateway-is-host': 'the default gateway pointed at another PC', 'no-return': 'the server had no route back' }[sum.transferFault]}.`),
+      record?.rounds && roundReport(record, retry),
       h('h4', {}, 'Network+ N10-009 objectives practiced'), h('table', { class: 'table' }, h('tbody', {}, L.objectives.map(id => h('tr', {}, h('td', { class: 'mono' }, id), h('td', {}, OBJECTIVES.find(o => o.id === id)?.title || ''), h('td', { class: 'muted' }, L.objectiveNotes[id] || ''))))),
       h('p', { class: 'muted' }, `Try these skills in incidents ${L.prepares.join(', ')}.`),
       !this.app.flat && h('p', { class: 'muted small' }, 'Your predictions, answers and hints are in the local playtest log (Settings → Playtest log → Export JSON).'),
@@ -268,7 +288,6 @@ export class BenchScreen {
         h('button', { class: 'btn', onclick: () => { this.app.back = { field: 'route' }; this.exit(); } }, 'Continue on the training route')),
       h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => this.exit() },
         inBrief ? 'Back to the incident' : this.app.back ? this.app.homeLabel() : 'Back to the title screen')));
-    this.app.recordLesson?.(L.id, sum);
   }
 
   placement() {
@@ -298,7 +317,9 @@ export class BenchScreen {
       const card = sheet({ form: 'scope', eyebrow: 'APPRENTICESHIP', title: 'How the practice network works' }, [
         h('h4', {}, 'A local simulation'),
         h('p', {}, 'The two Windows desks and Ubuntu server use the same network and service models as the district. Each console supports a subset of commands. No command can contact a real system.'),
-        h('p', {}, this.lesson.service === 'copper' ?
+        h('p', {}, this.lesson.service === 'clinic' ?
+          'The clinic combines two routers with tagged VLANs, a patchable uplink and one server providing DHCP, DNS and HTTPS. All five checks must refer to the same configuration. Nothing here affects a shift, a field job or your course score.' :
+          this.lesson.service === 'copper' ?
           'The switch measures a simple copper run with four pairs. Its TDR stores the last reading. Real cable testers vary in accuracy, can interrupt service and may show different conditions on each pair.' :
           this.lesson.service === 'routes' ?
           'Two simulated IOS routers connect the clinic to its branch over a /30 Ethernet link. A trace illustrates each hop. Timeouts are shortened. A real router may filter a trace or rate-limit ICMP.' :
@@ -384,7 +405,7 @@ export class BenchScreen {
     const { view, near, far, at, transit } = plan(this.lesson.service);
     svg.setAttribute('viewBox', `0 0 ${view.join(' ')}`);
     svg.classList.toggle('tall', phone.matches);
-    const floors = this.lesson.service === 'floors' && FLOORS[eng.s.bench];
+    const floors = this.segmented && FLOORS[eng.s.bench];
     const left = floors ? 'Staff VLAN ' + floors.staff + '  /  Visitors ' + floors.guest : v.lan.net + '/' + v.lan.len;
     for (const [[x, y, width, height], label, cls] of [[near, left, ''], [far, v.far.net + '/' + v.far.len, 'far']])
       svg.append(s('rect', { x, y, width, height, class: `bn-netbox ${cls}` }), s('text', { x: x + 10, y: y + 20, class: 'bn-netlabel' }, label));
@@ -428,7 +449,7 @@ export class BenchScreen {
         this.hosts[id] = { ad, gw, nb };
       } else if (d.kind === 'router') {
         g.append(s('rect', { x: -42, y: -25, width: 84, height: 50 }), s('text', { x: 0, y: -2, class: 'nm' }, id), s('text', { x: 0, y: 14, class: 'ad' }, 'router'));
-        const floors = this.lesson.service === 'floors';
+        const floors = this.segmented && id === 'R1';
         const ifaces = floors ? [...Object.values(d.subifs), d.ports['Gi0/1']] : Object.values(d.ports).slice(0, 2);
         ifaces.forEach((p, k) => {
           const [label, px, py, anchor] = ports[p.vlan ? 0 : Math.min(k,1)];
@@ -463,8 +484,11 @@ export class BenchScreen {
       const none = a.gw === null || a.gw === undefined;
       write(ad, 'ad', docs && d.ipcfg.dhcp ? 'DHCP · check the host' : a.addr == null ? 'No address' : `${fmtIp(a.addr)}/${a.len}`);
       write(gw, `gw ${none ? 'none' : ''}`, docs ? 'gateway: check the host' : none ? 'no default gateway' : `gw ${fmtIp(a.gw)}`);
-      const known = docs ? [] : neighbors(eng, d).slice(-3);
-      const rows = known.length ? known.map(e => [e.state, `${fmtIp(e.ip)} → ${e.mac ? macLinux(e.mac).slice(-5) : '—'} ${e.state}`]) :
+      // Both clients share the same row on a phone. Keep their neighbor
+      // records inside their own half of the drawing and below the heading.
+      const narrow = phone.matches && id !== 'SRV';
+      const known = docs ? [] : neighbors(eng, d).slice(narrow ? -2 : -3);
+      const rows = known.length ? known.map(e => [e.state, fmtIp(e.ip) + (narrow ? '→' : ' → ') + (e.mac ? macLinux(e.mac).slice(-5) : '—') + ' ' + e.state]) :
         [['empty', docs ? 'ARP table: use ' + (d.os === 'windows' ? 'arp -a' : 'ip neigh') : 'ARP table empty']];
       nb.forEach((el, k) => write(el, `nb ${rows[k]?.[0] ?? ''}`, rows[k]?.[1] ?? ''));
     }
@@ -508,7 +532,7 @@ export class BenchScreen {
     this.framesOf = lf;
     this.frameRows = [];
     const box = clear(this.frameList);
-    if (!lf) { box.append(h('p', { class: 'muted small' }, this.lesson.service === 'copper' ?
+    if (!lf) { box.append(h('p', { class: 'muted small' }, this.canPatch ?
       'Inspect a switch port or show a cable test. The readings will appear here. A ping shows the path through the network.' : this.lesson.service ?
       'Use a console to send a ping, request a lease or contact a service. Select a message to follow the exchange.' :
       'Run a command that sends packets (ping) and every frame it caused appears here, step by step.')); return; }
@@ -567,7 +591,7 @@ export class BenchScreen {
       case 'arp-request':
         if (!f.bcast) return `${f.from} still has ${fmtIp(f.nh)} in its table but has not had it confirmed lately, so it checks with a request sent straight to the cached MAC (unicast). ${f.to[0]} answers. Not every ARP request is a broadcast.`;
         if (!f.seg) return `${f.from} broadcasts on the transit cable to learn the MAC for ${fmtIp(f.nh)}. Only its router neighbor is on that link.`;
-        if (this.lesson.service === 'floors') return `${f.from} asks for the MAC of ${fmtIp(f.nh)}. ${f.seg} floods this ARP request only within its broadcast domain.` +
+        if (this.segmented) return `${f.from} asks for the MAC of ${fmtIp(f.nh)}. ${f.seg} floods this ARP request only within its broadcast domain.` +
           (f.trunk ? ` On the trunk the frame carries VLAN tag ${f.trunk}. The desk cable is untagged.` : '');
         return `${f.from} needs the MAC address of ${fmtIp(f.nh)}, its next hop. It asks everyone on its network: the destination MAC ff:ff:ff:ff:ff:ff is broadcast, so ${f.seg || 'the switch'} floods the frame out of every other port. Every device reads it; only the owner of ${fmtIp(f.nh)} answers.${f.tries > 1 ? ` Try ${f.try} of ${f.tries}, one second apart on a real network.` : ''}`;
       case 'arp-reply': return `${f.from} answers "${fmtIp(f.nh)} is at ${macLinux(f.replyMac)}" in a unicast frame to ${f.to[0]} only.${f.learned ? ` ${f.from} also stored ${f.to[0]}'s IP and MAC, taken from the request.` : ''}${f.proxy ? ' (Proxy ARP: the router answered for an address behind it.)' : ''}`;
@@ -706,6 +730,7 @@ export class BenchScreen {
     this.input.value = '';
     this.histIdx = c.hist.length;
     this.resultLink.hidden = this.run.phase !== 'result';
+    showProof(this.run, this.proof, this.proofLink);
   }
 
   buildTerm(c) {
@@ -715,12 +740,17 @@ export class BenchScreen {
     this.promptEl = h('span', { class: 'pr' });
     this.input = h('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': `command on ${this.dev}`, placeholder: 'type a command' });
     this.input.addEventListener('keydown', e => this.key(e));
+    this.proofLink = this.lesson.plan ? h('button', { class: 'btn small bn-check-link', type: 'button', onclick: () => {
+      this.setTab('lesson');
+      this.proof?.focus();
+      this.proof?.scrollIntoView({ block: 'center' });
+    } }) : null;
     this.resultLink = h('button', { class: 'bn-result-link btn small', type: 'button',
       onclick: () => { this.setTab('lesson'); this.card.focus(); } }, 'Verified  /  See the result →');
     clear(this.term).append(
       h('div', { class: 'bn-devtabs' }, this.consoles.map(id => h('button', { class: `bn-devtab ${id === this.dev ? 'on' : ''}`, 'aria-pressed': String(id === this.dev), onclick: () => { this.dev = id; this.renderTerm(); if (!this.app.touch) this.input.focus(); } }, id,
         h('small', {}, { linux: ' Ubuntu', ios: ' IOS', windows: ' Windows' }[this.run.eng.s.devices[id].os])))),
-      this.lesson.service === 'copper' && this.panelButton(),
+      this.canPatch && h('div', { class: 'bn-tools' }, this.panelButton(), this.proofLink),
       this.resultLink,
       this.log.el,
       h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.promptEl, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵')));

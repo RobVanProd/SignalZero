@@ -19,6 +19,8 @@ function panel(uplink, spare, length, ids) {
 export const PANELS = {
   A: panel('Gi0/4','Gi0/3',14,['P01','P02','P04','P03']),
   P: panel('Gi0/3','Gi0/4',32,['P13','P12','P11','P14']),
+  C: panel('Gi0/4','Gi0/3',26,['P22','P24','P23','P21']),
+  D: panel('Gi0/3','Gi0/4',41,['P34','P33','P31','P32']),
 };
 
 export function copperKit(eng, fault) {

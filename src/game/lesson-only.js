@@ -5,6 +5,7 @@ import { BenchScreen } from '../ui/bench.js';
 import { lessonById } from '../content/lessons.js';
 import { LESSON_KEY, SETTINGS_KEY } from './store.js';
 import { PROGRESS_KEY, emptyProgress } from './progress.js';
+import { lessonRecord } from './lesson.js';
 
 export function openLessonOnly(store, first, back) {
   let bench;
@@ -28,12 +29,13 @@ export function openLessonOnly(store, first, back) {
   const host = {
     settings: store.load(SETTINGS_KEY, {}), flat: true, back: { field: 'route' }, courseOn: true,
     telemetry: { log() {} }, touch: matchMedia('(pointer: coarse)').matches, calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    homeLabel: () => 'Back to the training route',
-    openLesson(id) {
+    homeLabel: () => first.origin ? 'Back to ' + first.origin : 'Back to the training route',
+    openLesson(id, { restart = false, startAt } = {}) {
       const lesson = lessonById(id);
       const state = store.load(LESSON_KEY, {})[id];
       store.claim('lesson');
-      bench = new BenchScreen(host, lesson, { resume: state?.i < lesson.steps.length ? state : null });
+      bench = new BenchScreen(host, lesson, { previous: state, startAt,
+        resume: !restart && state?.i < lesson.steps.length ? state : null });
     },
     saveLesson(id, state) {
       if (!store.owns('lesson') || !store.save(LESSON_KEY, { ...store.load(LESSON_KEY, {}), [id]: state })) warn();
@@ -41,8 +43,9 @@ export function openLessonOnly(store, first, back) {
     recordLesson(id, summary) {
       const p = store.load(PROGRESS_KEY) || emptyProgress();
       p.lessons ||= {};
-      p.lessons[id] = { completedAt: Date.now(), ...summary };
+      p.lessons[id] = lessonRecord(p.lessons[id], summary);
       if (!store.owns('lesson') || !store.save(PROGRESS_KEY, p)) warn();
+      return p.lessons[id];
     },
     leaveLesson() {
       removeEventListener('pagehide', save);
@@ -50,7 +53,7 @@ export function openLessonOnly(store, first, back) {
       back();
     },
   };
-  host.openLesson(first);
+  host.openLesson(first.id, { startAt: first.startAt });
   addEventListener('pagehide', save);
   addEventListener('storage', check);
 }

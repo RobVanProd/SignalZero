@@ -4,12 +4,18 @@
 import { framesFor } from '../engine/frames.js';
 import { fmtIp } from '../engine/ipv4.js';
 
-function dhcpFrames(e) {
+function dhcpFrames(eng, e) {
   const link = e.host === 'PC-A' ? 'pca' : 'pcb';
   const other = e.host === 'PC-A' ? 'PC-B' : 'PC-A';
+  const d = eng.s.devices[e.host];
+  const endpoints = eng.flood(e.host,d.nic,null).endpoints;
+  const router = endpoints.find(ep => ep.dev === 'R1');
+  const path = router?.path.map(h => h.link) || [link];
+  const otherInVlan = endpoints.some(ep => ep.dev === other);
+  const tag = router?.tag;
   const rows = e.frames.map(f => {
     if (f.proto === 'ICMP') return {
-      kind: 'notice', label: 'ICMP · port unreachable', from: 'R1', to: [e.host], seg: 'SW1', links: ['r1-lan',link],
+      kind: 'notice', label: 'ICMP · port unreachable', from: 'R1', to: [e.host], seg: 'SW1', links: path,
       detail: 'The host answered, but the renewal found no listener on UDP 67. A reachable host can have a stopped service.',
     };
     const what = f.info.split(' ')[1], broad = f.dst === '255.255.255.255';
@@ -24,9 +30,10 @@ function dhcpFrames(e) {
       NAK: 'The server rejected the previous address. The client must stop using it and start discovery again.',
     };
     return {
-      kind: 'dhcp', label: 'DHCP ' + what + (broad ? ' · broadcast' : ' · unicast'), detail: details[what], bcast: broad,
-      from: reply ? 'R1' : e.host, to: [reply ? e.host : 'R1', ...(broad ? [other] : [])],
-      links: [link, 'r1-lan', ...(broad ? [link === 'pca' ? 'pcb' : 'pca'] : [])], seg: 'SW1',
+      kind: 'dhcp', label: 'DHCP ' + what + (broad ? ' · broadcast' : ' · unicast'), bcast: broad,
+      detail: details[what] + (tag ? ' The trunk carries VLAN ' + tag + '.' : ''),
+      from: reply ? 'R1' : e.host, to: [...(reply ? [e.host] : router ? ['R1'] : []), ...(broad && otherInVlan ? [other] : [])],
+      links: [...path, ...(broad && otherInVlan ? [link === 'pca' ? 'pcb' : 'pca'] : [])], seg: 'SW1',
       line: f.src + ' → ' + f.dst + '  /  ' + f.info,
     };
   });
@@ -37,7 +44,7 @@ function dhcpFrames(e) {
 
 export function serviceFrames(eng, probes, events) {
   const lease = events.find(e => e.type === 'dhcp' && e.frames);
-  if (lease) return dhcpFrames(lease);
+  if (lease) return dhcpFrames(eng, lease);
   const frames = framesFor(eng, probes);
   for (const f of frames) {
     const { req, r } = probes[f.seq - 1] || {};

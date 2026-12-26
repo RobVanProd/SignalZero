@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { COPPER_LESSON } from '../../src/content/copper-lesson.js';
 import { tab, typed, runLessons } from './service-lessons.mjs';
 
-async function panel(p, ...ids) {
+export async function panel(p, ...ids) {
   await tab(p,'lesson');
   await p.locator('.bn-card .bn-panel-btn').click();
   const box = p.locator('.practice-patch');

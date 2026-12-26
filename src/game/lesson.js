@@ -19,6 +19,23 @@ const STRUGGLE_COMMANDS = 6;
 const clone = o => JSON.parse(JSON.stringify(o));
 const textOf = r => (r.lines || []).map(l => (typeof l === 'string' ? l : l.text || '')).join('\n');
 
+// The closed clinic, choice of causes and use of help are separate pieces
+// of evidence. Drawing the same result screen again never creates a trial.
+export function lessonRecord(old, summary, now = Date.now()) {
+  const record = { completedAt: now, ...summary };
+  if (!summary.transferSite) return record;
+  const { transferSite: site, transferFault: fault, transferStartedAt: start, diagnosisRight: matched } = summary;
+  if (old?.transferStartedAt === start && old.transferSite === site && old.transferFault === fault) return old;
+  const helped = summary.gaveUp.includes('transfer');
+  const row = { start, site, fault, matched, helped, at: now, wrote: !!summary.transferExplained?.trim() };
+  record.rounds = [...(old?.rounds || []), row].slice(-12);
+  record.firstSolo = old?.firstSolo || (!helped && matched ? row : null);
+  const first = record.firstSolo;
+  record.recheck = old?.recheck || (first && !helped && matched && first.site !== site && first.fault !== fault &&
+    start >= first.at + 86400000 ? row : null);
+  return record;
+}
+
 export class LessonRun {
   /** opts: { log(type, data), seed, resume: saved state } */
   constructor(lesson, opts = {}) {
@@ -28,17 +45,22 @@ export class LessonRun {
     const faults = lesson.faults || TRANSFER_FAULTS;
     this.st = opts.resume ? clone(opts.resume) : {
       i: 0, transferFault: faults[Math.abs(seed) % faults.length], predictions: {}, checks: {}, explains: {},
+      ...lesson.draw?.(Math.abs(seed), opts.previous),
       hints: {}, misconceptions: {}, taught: [], completed: [], skipped: [], gaveUp: {}, placement: null, startedAt: Date.now(),
       stepTimes: {}, spent: {}, commands: 0,
     };
     this.st.spent ||= {}; // saved by an earlier version
     if (!opts.resume && opts.transferFault && faults.includes(opts.transferFault)) this.st.transferFault = opts.transferFault;
+    this.transfer = lesson.makeTransfer?.(this.st.transferSite, this.st.transferFault);
     if (!opts.resume && opts.startAt) { const k = lesson.steps.findIndex(s => s.id === opts.startAt); if (k > 0) { this.st.i = k; this.st.skipped.push(...lesson.steps.slice(0, k).map(s => s.id)); this.st.facilitated = opts.startAt; } }
     this.consoles = {};
     this.enter(this.st.i, { restore: true });
   }
 
-  get step() { return this.lesson.steps[this.st.i]; }
+  get step() {
+    const step = this.lesson.steps[this.st.i];
+    return this.transfer && step?.id === 'transfer' ? this.transfer : step;
+  }
   get variant() { return this.eng.s.bench; }
   get v() { return BENCH[this.variant]; }
   get finished() { return this.st.i >= this.lesson.steps.length; }
@@ -59,6 +81,7 @@ export class LessonRun {
     this.st.i = i;
     if (this.finished) { this.phase = 'finished'; return; }
     const step = this.step;
+    if (step.id === 'transfer') this.st.transferStartedAt ??= Date.now();
     const needNew = !this.eng || step.fresh || (step.bench && this.eng.s.bench !== step.bench);
     if (restore && this.st.snapshot && this.st.snapshotStep === i) this.eng = new Engine(clone(this.st.snapshot));
     else if (needNew) this.eng = this.build(step);
@@ -115,7 +138,7 @@ export class LessonRun {
   complete(dev, line) { return completeCmd(this.eng, this.console(dev).sess, line); }
 
   cord(a, b) {
-    if (this.lesson.service !== 'copper') return { ok: false, msg: 'No practice panel on this bench.' };
+    if (this.eng.s.patch?.rack !== 'PRACTICE') return { ok: false, msg: 'No practice panel on this bench.' };
     const r = b ? connectCord(this.eng, a, b) : removeCord(this.eng, a);
     if (r.ok) this.lastFrames = null;
     this.log('lesson-patch', { lesson: this.lesson.id, step: this.step?.id, a, b, ok: r.ok });
@@ -306,6 +329,8 @@ export class LessonRun {
       predictionsRight: preds.filter(Boolean).length, predictions: preds.length,
       hints: Object.values(st.hints).reduce((a, b) => a + b, 0), gaveUp: Object.keys(st.gaveUp),
       transferFault: st.transferFault, transferExplained: st.explains.transfer ?? null,
+      ...(this.transfer ? { transferSite: st.transferSite, transferStartedAt: st.transferStartedAt,
+        diagnosisRight: this.transfer.check.options[st.checks.transfer]?.fault === st.transferFault } : {}),
       misconceptions: st.misconceptions, stepTimes: st.stepTimes, placement: st.placement,
     };
   }

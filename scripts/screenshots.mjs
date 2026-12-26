@@ -1,6 +1,6 @@
 // Takes the pictures of the README and of docs/EXAM_COURSE.md from a build, so that they can be taken again whenever
 // the game changes.   npm run build && node scripts/screenshots.mjs [name …]
-// Names: title route field lease noc console wireless debrief ticket-closed course mobile. Another build: SZ_HTML=<file>, another folder: OUT=<dir>
+// Names: title route field lease clinic noc console wireless debrief ticket-closed course mobile. Another build: SZ_HTML=<file>, another folder: OUT=<dir>
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -82,6 +82,20 @@ const shots = {
     await p.locator('.bn-frow').last().click();
     await p.waitForTimeout(800);
     await still(p, 'lease');
+    return p;
+  },
+  async clinic() {
+    const p = await open({ query: '?field=route' });
+    await p.locator('[data-lesson=L07]').click();
+    const card = p.locator('.bn-card');
+    await card.getByRole('button', { name: /^Start/ }).click();
+    await card.getByRole('button', { name: /Only the staff desk/ }).click();
+    for (const i of [0,1,2,3]) {
+      await card.locator('.bn-cmd .chip').nth(i).click();
+      await p.press('.bn-term input', 'Enter');
+    }
+    await p.locator('.bn-check-link').click();
+    await still(p, 'clinic');
     return p;
   },
   async wireless() {

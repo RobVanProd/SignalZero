@@ -26,7 +26,7 @@ export const typed = async (p, device, ...lines) => {
     await input.press('Enter');
   }
 };
-async function edit(p, v) {
+export async function edit(p, v) {
   const area = p.locator('.editor textarea');
   const old = await area.inputValue();
   const change = old.includes('range ') ? old.replace('10.31\n','10.31;\n') :
@@ -37,7 +37,7 @@ async function edit(p, v) {
   await p.locator('.editor button').filter({ hasText: 'Exit' }).click();
   await area.waitFor({ state: 'detached' });
 }
-const record = (p, id) => p.evaluate(([key, id]) => JSON.parse(localStorage.getItem(key))?.[id], [LESSON_KEY,id]);
+export const record = (p, id) => p.evaluate(([key, id]) => JSON.parse(localStorage.getItem(key))?.[id], [LESSON_KEY,id]);
 
 async function closeTicket(p, lesson, step, fault) {
   const client = step.focus || 'PC-A';
@@ -64,7 +64,7 @@ async function closeTicket(p, lesson, step, fault) {
   }
 }
 
-export async function runLessons(p, url, lessons, solve, inspect = async () => {}, prepare = async () => {}) {
+export async function runLessons(p, url, lessons, solve, inspect = async () => {}, prepare = async () => {}, onSummary = async () => {}) {
   await p.goto(url + '?field=route');
   await p.locator('.rt-nav button').nth(2).click();
   await p.locator('[data-lesson=' + lessons[0].id + ']').click();
@@ -76,13 +76,15 @@ export async function runLessons(p, url, lessons, solve, inspect = async () => {
     await p.locator('.bn-label.real').click();
     assert.match(await p.locator('.overlay .card').last().innerText(), /local simulation/i);
     await p.keyboard.press('Escape');
-    for (const s of lesson.steps) {
+    for (const step of lesson.steps) {
+      const saved = await record(p,lesson.id);
+      const fault = saved?.transferFault;
+      const s = step.id === 'transfer' && lesson.makeTransfer ? lesson.makeTransfer(saved.transferSite,fault) : step;
       const id = lesson.id + ' ' + s.id;
       await tab(p, 'lesson');
       assert.equal(await card.locator('h2').textContent(), s.title, id);
       await checkFit(p, id);
       if (s.kind === 'explain') { await card.getByRole('button',{ name: /^Start/i }).click(); continue; }
-      const fault = (await record(p,lesson.id)).transferFault;
       if (s.predict) await card.locator('.bn-opt').nth(s.predict.options.findIndex(o => o.correct)).click();
       await prepare(p, s);
       await checkFit(p, id + ' task');
@@ -140,8 +142,9 @@ export async function runLessons(p, url, lessons, solve, inspect = async () => {
     const result = await p.evaluate(([key,id]) => JSON.parse(localStorage.getItem(key)).lessons[id],[PROGRESS_KEY,lesson.id]);
     assert.equal(result.completed,lesson.steps.length);
     assert.deepEqual(result.gaveUp,[]);
-    assert.equal(result.hints,1);
+    assert.equal(result.hints,lesson.steps.filter(s => s.support === 'supported').length);
     assert.equal(result.predictionsRight,result.predictions);
+    await onSummary(p,lesson,result);
     if (lesson !== lessons.at(-1)) await card.getByRole('button', { name: /Next lesson/i }).click();
     else await card.getByRole('button', { name: /Back to the training route/i }).click();
   }

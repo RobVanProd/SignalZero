@@ -1,5 +1,7 @@
 # Prerequisite-gap audit: incidents M01–M05
 
+> This is the October baseline. For the training branch, see the [current curriculum](../CURRICULUM.md) and the [practice networks and transfer cases](SERVICE_LESSONS.md). The links between the early incidents and these lessons need a learner trial.
+
 Date: 27 October 2026. Scope: the five incidents a new player meets first. Sources read: `src/content/missions.js` (briefs, goals, hints, debriefs), `src/content/coach.js` and `src/game/coach.js` (the step coach), `src/ui/screens.js` (briefing, field guide), the console and capture UI, the engine's host and packet logic (`src/engine/routing.js`, `src/engine/trace.js`), the Linux and Windows shells, `docs/QA_AND_NEXT_ITERATION.md` (including the owner's first play session) and the official CompTIA Network+ N10-009 objectives (Version 4.0 PDF).
 
 ## How each early incident teaches

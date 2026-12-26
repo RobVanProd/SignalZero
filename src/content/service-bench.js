@@ -2,19 +2,21 @@
 // resolver, client and router code as the district. Each step can be rebuilt
 // from a clean network so a practice edit never leaks into the final case.
 import { BENCH, buildBench } from './bench.js';
-import { transitKit, floorKit } from './network-bench.js';
-import { copperKit } from './copper-bench.js';
+import { transitKit, floorKit, FLOORS, TRANSIT } from './network-bench.js';
+import { copperKit, PANELS } from './copper-bench.js';
+import { CLINIC_CASES, REHEARSALS } from './clinic-cases.js';
 import { parseIp as ip, fmtIp, fmtMask } from '../engine/ipv4.js';
 import { dhcpClient, applyDhcpResult, dhcpdStart, dhcpdStop, dhcpDryRun, namedLoad, serverAnswer, httpRequest } from '../engine/services.js';
 
 export const LEASE_FILE = '/etc/dhcp/dhcpd.conf';
 export const ZONE_FILE = '/etc/bind/db.bench.example';
 export const ZONE = 'bench.example';
-export const serviceName = v => (v === BENCH.A ? 'records' : 'roster') + '.' + ZONE;
+export const serviceName = v => (v.record || (v === BENCH.A ? 'records' : 'roster')) + '.' + ZONE;
 export const healthUrl = v => 'https://' + serviceName(v) + '/health';
 
 function server(eng, v, fault) {
   const host = eng.s.devices.SRV;
+  eng.s.needsSerial = fault === 'old-zone';
   const name = serviceName(v);
   const serial = v === BENCH.A ? 21 : 47;
   const addr = fault === 'old-zone' ? v['PC-B'] : v.SRV;
@@ -39,7 +41,7 @@ function server(eng, v, fault) {
   if (fault === 'dns-off') host.services.named.active = false;
 }
 
-function leases(eng, v, fault, released) {
+function leases(eng, v, fault, released, staffVlan) {
   const devices = eng.s.devices, srv = devices.SRV;
   const start = ip(v.lan.net) + 20;
   const cfg = [
@@ -59,9 +61,10 @@ function leases(eng, v, fault, released) {
     listen: [{ proto: 'udp', port: 67 }], leases: {} };
   const started = dhcpdStart(eng, srv);
   if (!started.ok && fault !== 'semicolon') throw new Error(started.lines.join(' '));
-  if (fault !== 'no-helper') devices.R1.ports['Gi0/0'].helpers.push(ip(v.SRV));
+  const near = staffVlan ? devices.R1.subifs['Gi0/0.' + staffVlan] : devices.R1.ports['Gi0/0'];
+  if (fault !== 'no-helper') near.helpers.push(ip(v.SRV));
   if (fault === 'stopped') dhcpdStop(eng, srv);
-  for (const id of ['PC-B', 'PC-A']) {
+  for (const id of staffVlan ? ['PC-A'] : ['PC-B', 'PC-A']) {
     const d = devices[id];
     d.ipcfg = { dhcp: true, static: null, v6Disabled: true };
     d.released = id === released;
@@ -70,14 +73,31 @@ function leases(eng, v, fault, released) {
   if (fault === 'after-lease') dhcpdStop(eng, srv);
 }
 
+function clinic(eng, v, fault) {
+  const site = eng.s.bench;
+  const f = FLOORS[site], pair = CLINIC_CASES[fault] || REHEARSALS[fault] || {};
+  server(eng, v, pair.server);
+  copperKit(eng, pair.wire);
+  floorKit(eng, v, pair.floor, PANELS[site].uplink);
+  transitKit(eng, v, pair.route);
+  const d = eng.s.devices;
+  if (pair.route !== 'guest-return') d.R2.routes.push({ net: ip(f.net), len: f.len, nh: ip(TRANSIT[site].r1) });
+  d['PC-B'].ipcfg.static.dns = [ip(v.SRV)];
+  eng.changed();
+  // Start with a desk awaiting a lease. A real discover will have to
+  // cross the correct VLAN, reach the relay, and get an answer via R2.
+  leases(eng, v, pair.lease, 'PC-A', f.staff);
+}
+
 export function serviceBench(kind, step, transfer) {
   const { variant = 'A', fault: given, released } = step.fresh || {};
   const v = BENCH[variant], fault = given === 'transfer' ? transfer : given;
   const eng = buildBench(variant, { clinic: true, gw: { 'PC-A': v['R1-lan'], 'PC-B': v['R1-lan'] } });
   eng.s.serviceLesson = kind;
-  server(eng, v, fault);
+  if (kind === 'clinic') clinic(eng, v, fault);
+  else server(eng, v, fault);
   if (kind === 'leases') leases(eng, v, fault, released);
-  else {
+  else if (kind !== 'clinic') {
     const d = eng.s.devices;
     for (const id of ['PC-A', 'PC-B']) d[id].ipcfg.static.dns = [ip(v.SRV)];
     if (kind === 'routes') transitKit(eng, v, fault);

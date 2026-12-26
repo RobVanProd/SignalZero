@@ -15,7 +15,7 @@ import { trainingPlan } from './field-plan.js';
 import { DispatchScreen, dispatchLabel, callRecords } from './field-dispatch.js';
 import { callFor, callUsing } from '../field/calls.js';
 import { itinerary } from '../field/route.js';
-import { trainingRoute, nextTask } from './field-route.js';
+import { trainingRoute, nextTask, labLink } from './field-route.js';
 import { catalog } from './field-catalog.js';
 
 const load = (store, m) => openFile(store.load(FIELD_KEY + m.id));
@@ -34,7 +34,10 @@ export class FieldDesk {
     this.volatile = new Map();
     this.root = h('div', { class: 'fd', 'aria-label': 'Day shift · Field missions' });
     this.ov = overlay(this.root, { cls: 'fd-ov', dismissable: false, onClose: () => this.back() });
-    if (id === 'dispatch' || callFor(id)) this.calls(callFor(id));
+    if (id?.origin) {
+      this.fromRoute = id.stage;
+      this.open(fieldMission(id.origin));
+    } else if (id === 'dispatch' || callFor(id)) this.calls(callFor(id));
     else if (id === 'plan' || id?.startsWith('plan-')) this.plan(id.slice(5));
     else if (id === 'route' || id?.startsWith('route-')) this.route(id === 'route' ? null : +id.slice(6) - 1);
     else this.open(fieldMission(id));
@@ -227,6 +230,7 @@ export class FieldDesk {
         'Run a prediction or edit any setting. Nothing here is scored. Your work order will use a different site.'),
       buttons(button(active ? 'Resume work order →' : 'Take guided job →', () => this.start(false), 'primary'),
         !active && button('Go solo', () => this.start(true))),
+      !active && labLink(this),
       !active && this.file.firstSolo && h('small', {}, this.whenDue()));
     const out = h('div', { class: 'fd-out' });
     const form = h('div', {});

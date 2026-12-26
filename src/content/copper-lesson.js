@@ -166,7 +166,7 @@ export const COPPER_LESSON = {
       },
     },
   ],
-  summary: ['Trace a labelled run through a patch panel. Distinguish disabled, notconnect and connected.',
+  summary: ['Trace a labeled run through a patch panel. Distinguish disabled, notconnect and connected.',
     'Compare a fresh TDR result with the known length to a jack. Inspect the area it identifies.',
     'Check speed and duplex at both ends. Prove local and upstream service separately.'],
 };
