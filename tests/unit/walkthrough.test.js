@@ -4,6 +4,7 @@ import { ALL_FAULTS, generateChallenge, ChallengeRun } from '../../src/content/c
 import { walkthrough } from '../../src/game/challenge-help.js';
 import { observe, repair } from '../duty-repairs.mjs';
 import { net } from '../../src/content/district.js';
+import { readingQuestion } from '../../src/content/shift-questions.js';
 
 test('every duty engineer reading changes on isolated copies without leaving events or changing live service', () => {
   for (const {id} of ALL_FAULTS) {
@@ -15,6 +16,10 @@ test('every duty engineer reading changes on isolated copies without leaving eve
     assert.ok(v.before && v.after && v.before!==v.after,id);
     assert.doesNotMatch(JSON.stringify(v),/invalid input|undefined|\*{8}|\bNaN\b/i);
     assert.ok(v.prompt.length>35 && v.instrument.length>4,id);
+    const q=v.question;
+    assert.equal(q.choices.length,2,id);
+    assert.notEqual(q.choices[0],q.choices[1],id);
+    assert.ok(q.choices[q.answer] && q.why.length>50,id);
     assert.ok(v.adjustment?.length>20 || v.instructions.length,id);
     assert.deepEqual(v.verify,run.evidence().map(t=>t.label));
     assert.ok(start===JSON.stringify(ch.eng.s));
@@ -74,4 +79,48 @@ test('a scope change that restarts the DHCP server cannot double as a separate s
   const reading = walkthrough(run,ch.faults.findIndex(f=>f.id==='dhcp-stopped'));
   assert.match(reading.before,/inactive/);
   assert.match(reading.after,/active \(running\)/);
+});
+
+test('the engineer distinguishes an unpowered phone from a port disabled in software',()=>{
+  const {eng,faults:[f]}=generateChallenge(15,{primary:'handset'});
+  const port=eng.s.devices['DIST-SW-B'].ports['Gi0/6'];
+  for(const [adminUp,poeOff,match] of [
+    [true,true,/policy first/i],
+    [false,false,/auto allows/i],
+    [false,true,/both settings/i],
+  ]){
+    Object.assign(port,{adminUp,poeOff});
+    const first=readingQuestion(eng,f,12);
+    const next=readingQuestion(eng,f,13);
+    assert.match(first.why,match);
+    assert.notEqual(first.answer,next.answer,'the correct choice need not come first');
+    assert.equal(first.choices[first.answer],next.choices[next.answer]);
+  }
+});
+
+test('the same installed head count and a viable failover are different conclusions',()=>{
+  const {eng,faults:[f]}=generateChallenge(27,{primary:'zone-reserve'});
+  const cfg=eng.s.cloud.config;
+  for(const [east,west,match] of [
+    [1,6,/90 requests/],[4,4,/360 requests/],[2,2,/180 requests/],[5,0,/is 0 requests/],
+  ]){
+    Object.assign(cfg,{east,west});
+    const q=readingQuestion(eng,f,101);
+    assert.match(q.why,match);
+    assert.match(q.choices[q.answer],east===4?/too high/:/cannot carry/);
+  }
+});
+
+test('DNS feedback names the planned server for this site and costs no extra hint',()=>{
+  const ch=generateChallenge(535,{primary:'dns-stale',faults:2});
+  const run=new ChallengeRun(ch);
+  run.useWalkthrough();
+  const first=walkthrough(run,0);
+  const second=walkthrough(run,0);
+  assert.deepEqual(first.question,second.question);
+  assert.ok(first.question.why.includes(net(ch.params,'clinic',20)));
+  assert.ok(first.after.includes(net(ch.params,'clinic',20)));
+  assert.ok(first.before.includes(net(ch.params,'clinic',99)));
+  assert.equal(run.hints,1);
+  assert.equal(run.evidence().some(c=>c.ok),false);
 });

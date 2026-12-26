@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { chromium } from 'playwright';
 import { MISSIONS } from '../../src/content/missions.js';
+import { ALL_FAULTS } from '../../src/content/challenges.js';
 
 const html=readFileSync(process.env.SZ_HTML || new URL('../../dist/signal-zero.html',import.meta.url));
 const server=createServer((req,res)=>{
@@ -346,10 +347,45 @@ async function district() {
   await p.context().close();
 }
 
+async function readings() {
+  const p=await create({viewport:{width:320,height:640},hasTouch:true,isMobile:true});
+  await p.goto(url+'?desk');
+  await p.locator('#title').waitFor();
+  await check('duty engineer offers two interpretations and distinct feedback on a phone for every fault',async()=>{
+    for (const {id} of ALL_FAULTS) {
+      await p.evaluate(primary=>{
+        window.SZ.clearDesk();
+        window.SZ.startChallenge({primary,seed:177,faults:1});
+      },id);
+      await btn(p,/take the ticket/i);
+      await p.locator('.dk-bar [aria-label*="Menu"]').click();
+      await p.locator('.menu [data-engineer=open]').click();
+      await btn(p,/show walkthrough/i);
+      const choices=p.locator('.de-read button[aria-pressed]');
+      const note=p.locator('.de-feedback');
+      assert.equal(await choices.count(),2,id);
+      const replies=[];
+      for (const i of [0,1]) {
+        await choices.nth(i).click();
+        replies.push(await note.innerText());
+        assert.ok(await p.locator('.duty-example .bd').evaluate(el=>el.scrollWidth<=el.clientWidth+1),id);
+      }
+      assert.equal(replies.filter(text=>/^That fits/.test(text)).length,1,id);
+      assert.equal(replies.filter(text=>/^Check the reading/.test(text)).length,1,id);
+      await p.locator('[data-engineer=compare]').click();
+      assert.ok(await p.locator('.duty-example .bd').evaluate(el=>el.scrollWidth<=el.clientWidth+1),id);
+      assert.deepEqual(await p.evaluate(()=>[window.SZ.challenge.hints,window.SZ.challenge.done]),[1,false],id);
+      await btn(p,/back to ticket/i);
+      await escape(p);
+    }
+  });
+  await p.context().close();
+}
+
 const filter=process.argv.slice(2);
 try {
-  for(const group of [campaign,tickets,route,district]) if(!filter.length || filter.includes(group.name)) await group();
-  assert.ok(passed>0,'Choose campaign, tickets, route or district');
+  for(const group of [campaign,tickets,route,district,readings]) if(!filter.length || filter.includes(group.name)) await group();
+  assert.ok(passed>0,'Choose campaign, tickets, route, district or readings');
   console.log(passed+' desk checks passed');
 } finally {
   await browser.close();

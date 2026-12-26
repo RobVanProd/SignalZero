@@ -5,6 +5,7 @@ import { Engine } from '../engine/engine.js';
 import { ALL_FAULTS } from '../content/challenges.js';
 import { dutyAdvice } from '../content/duty-faults.js';
 import { ticketReading } from '../content/shift-readings.js';
+import { readingQuestion } from '../content/shift-questions.js';
 import { REVIEWS } from '../content/challenge-review.js';
 
 const edits = {
@@ -27,6 +28,7 @@ export function walkthrough(run, index) {
   faults.forEach((other,i)=>{ if (index!==i) repair(broken,other); });
   if (faults.length>1) broken.advance(3);
   const {prompt,instrument,text:before} = ticketReading(broken,f);
+  const question=readingQuestion(broken,f,run.ch.seed);
   // Use the same order as the ticket generator. A stopped service may
   // otherwise conceal a configuration change or be restarted incidentally.
   const fixed = fresh();
@@ -52,6 +54,6 @@ export function walkthrough(run, index) {
   fixed.advance(3);
   const {text:after,apply} = ticketReading(fixed,f);
   const [job,reason] = REVIEWS[f.id];
-  return {title:f.title,job,reason,prompt,instrument,before,after,instructions,
+  return {title:f.title,job,reason,prompt,instrument,before,after,question,instructions,
     adjustment:apply || dutyAdvice(f.id), verify:run.checks.map(t=>t.label)};
 }

@@ -239,7 +239,7 @@ On an IPv4 default route ticket, an IPv6 backup can fail because DNS also depend
 
 ### Comparing an unfamiliar reading
 
-**Ask the duty engineer** on the pause menu, on a console's Goals panel or under Incident hints. The example uses the addressing and configuration that arrived with the ticket. On a two-fault call it repairs the other fault in a copy to isolate the reading. Predict what should change and choose **Compare after repair**. Expand the repair or verification notes or practice the related field mission on a separate site. A walkthrough counts as one hint for the ticket, regardless of how many times it is opened. After closure, **Review the readings** leaves the original result alone.
+**Ask the duty engineer** on the pause menu, on a console's Goals panel or under Incident hints. The example uses the addressing and configuration that arrived with the ticket. On a two-fault call it repairs the other fault in a copy to isolate the reading. Choose one of two interpretations to get feedback about that reading or go straight to **Compare after repair**. For example, check both the power policy and the interface state on a silent desk phone. Either one or both can prevent the phone from working. The choices are unscored. Expand the repair or verification notes or practice the related field mission on a separate site. A walkthrough counts as one hint for the ticket, regardless of how many times it is opened. After closure, **Review the readings** leaves the original result alone.
 
 ## What the simulator covers
 

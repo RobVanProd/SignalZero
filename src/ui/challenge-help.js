@@ -32,16 +32,30 @@ function show(app,run) {
   const notes = h('div',{class:'de-notes'});
   const pick = h('nav',{'aria-label':'Isolated faults'});
   const views = Array(n);
+  const choices = Array(n);
   const turn = i => {
     const data = views[i] ??= walkthrough(run,i);
     [...pick.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
     clear(notes);
     const sample = (title,text) => h('div',{},h('b',{},title),h('samp',{},text));
     const start = sample('Before',data.before);
+    const {question:q}=data;
+    const reply=h('div',{class:'radio-answer de-feedback',role:'status','aria-atomic':'true'});
+    const answers=q.choices.map((text,j)=>h('button',{type:'button','aria-pressed':'false',onclick:()=>{
+      choose(j);
+      reply.scrollIntoView({block:'nearest'});
+    }},text));
+    function choose(j) {
+      choices[i]=j;
+      answers.forEach((b,k)=>b.setAttribute('aria-pressed',String(j===k)));
+      const right=j===q.answer;
+      clear(reply).append(h('b',{},right?'That fits. ':'Check the reading. '),q.why);
+    }
+    if(choices[i]!==undefined)choose(choices[i]);
     const reveal = h('button',{type:'button',class:'btn small primary','data-engineer':'compare',onclick:()=>{
       const solution = sample('After the example repair',data.after);
       const field = fieldMission(data.job);
-      reveal.replaceWith(solution);
+      exercise.replaceWith(solution);
       const title = h('h3',{tabindex:-1},data.title);
       const intro = data.instructions.length > 0 && h('p',{class:'muted'},
         'These lines start at a fresh console. Use only the parts that match your current settings.');
@@ -60,14 +74,17 @@ function show(app,run) {
       solution.focus({preventScroll:true});
       solution.scrollIntoView({block:'nearest'});
     }},'Compare after repair');
+    const exercise=h('section',{class:'de-read'},
+      h('h4',{},'What does the reading support?'),
+      h('div',{class:'radio-replies',role:'group','aria-label':'Interpret the reading'},answers),reveal);
     clear(readings).append(h('p',{class:'de-question'},data.prompt),
       h('div',{class:'de-test'},data.instrument),
-      h('div',{class:'de-pair'},start,reveal));
+      h('div',{class:'de-pair'},start,exercise),reply);
   };
   if(n>1) for(let i=0;i<n;i++)
     pick.append(h('button',{type:'button',class:'btn small',onclick:()=>turn(i)},'Fault '+(i+1)));
-  const info = n>1 ? 'Each copy shows just one fault. Compare the readings to see what that fault explains.' :
-    'Look for the clue in this reading from the original ticket. Predict what will change.';
+  const info = (n>1 ? 'Each copy isolates one fault.' : 'This reading comes from the original ticket.') +
+    ' Try an explanation or go straight to the comparison. No marks.';
   const card = sheet({form:'engineer',tone:'canary',eyebrow:'Night shift  /  INC-'+String(run.ch.seed).slice(-6),
     title:'Duty engineer',width:840},[
     h('div',{class:'de-top'},h('p',{},info),n>1 && pick),readings,notes,

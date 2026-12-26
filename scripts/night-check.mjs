@@ -11,6 +11,7 @@ const start = Number(process.argv[3] || 104729);
 assert.ok(Number.isSafeInteger(plans) && plans>0 && Number.isSafeInteger(start));
 let failures = 0, total = 0;
 const combinations = new Set();
+const interpretations = new Set();
 
 for (let plan=0;plan<plans;plan++) {
   const seed = (start + plan * 65537) >>> 0;
@@ -32,6 +33,10 @@ for (let plan=0;plan<plans;plan++) {
       for (const [i,f] of ch.faults.entries()) {
         const w = walkthrough(run,i);
         assert.ok(w.before && w.after && w.before!==w.after,'Indistinct readings for '+f.id);
+        const {choices,answer,why}=w.question;
+        assert.equal(new Set(choices).size,2,f.id);
+        assert.ok(choices[answer] && choices.every(c=>c.length>14) && why.length>50,f.id);
+        interpretations.add(f.id+' '+choices[answer]+' '+why);
         assert.ok(w.instructions.length || w.adjustment,'Missing example for '+f.id);
         assert.doesNotMatch(JSON.stringify(w),/invalid input|undefined|\*{8}|\bNaN\b/i);
       }
@@ -58,4 +63,5 @@ for (let plan=0;plan<plans;plan++) {
   }
   console.log('Plan',seed,'·',total,'tickets ·',combinations.size,'fault sets ·',failures,'failed');
 }
+console.log(interpretations.size,'distinct explanations including site-specific readings');
 if (failures) process.exitCode = 1;

@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { FIELD_MISSIONS, fieldMission } from '../../src/field/index.js';
+import { FIELD_MISSIONS, fieldMission, primerFor } from '../../src/field/index.js';
+import { MISSIONS } from '../../src/content/missions.js';
 import { FIELD_KEY, DAY, validPlan } from '../../src/field/run.js';
 import { CALLS } from '../../src/field/calls.js';
 import { DISPATCH_KEY } from '../../src/field/dispatch.js';
@@ -730,17 +731,22 @@ async function route() {
   assert.equal(await p.locator('.ll-unit').count(), 6);
   await p.locator('.rt-jump').click();
   assert.ok(await p.locator('.rt-list h3').evaluate(el=>document.activeElement===el));
-  const found = new Set();
+  const found = new Set(), incidents = [];
   for (let i = 6; i >= 0; i--) {
     await stages.nth(i).click();
     const items = await p.locator('[data-route]').evaluateAll(els => els.map(e => e.dataset.route));
     assert.equal(items.length, 20);
     items.forEach(id => found.add(id));
     await p.locator('.rt-night summary').click();
-    assert.equal(await p.locator('.rt-night button').count(), 0, 'no room in field-only mode');
+    const replays=await p.locator('.rt-night button').evaluateAll(els=>els.map(e=>e.dataset.room));
+    const expected=MISSIONS.filter(m=>items.includes(primerFor(m.id)?.id)).map(m=>m.id);
+    assert.deepEqual(replays,expected,'desk replays match the field jobs in this stage');
+    incidents.push(...replays);
     await layout(p, 'stage ' + i);
   }
   assert.equal(found.size, 140);
+  assert.deepEqual(incidents.sort(),MISSIONS.map(m=>m.id).sort());
+  assert.equal(await p.locator('#view canvas').count(),0,'browsing the route needs no renderer');
   assert.deepEqual(await p.evaluate(() => Object.keys(localStorage)), []);
   for (const id of ['F01','F02','F03','F04','F05','F12']) {
     await p.locator('[data-take=' + id + ']').click();

@@ -97,7 +97,7 @@ function wireless(cell) {
 function plant(e,f) {
   const {fiber,outlets} = e.s.plant;
   if (f.id==='handset') {
-    const power = consoleReading(e,sw,'show power inline',/^Gi0\/6\s/);
+    const power = consoleReading(e,sw,'show power inline',/^Interface\s+Admin|^Gi0\/6\s/);
     const data = consoleReading(e,sw,'show interfaces g0/6',/line protocol/);
     return {instrument:power.instrument+'  +  show interfaces g0/6',text:power.text+'\n'+data.text,
       prompt:'Look for both power delivery and a live data circuit. Which one is missing on the handset port?'};
@@ -106,7 +106,7 @@ function plant(e,f) {
     const r = batteryReport(e,outlets);
     return {instrument:'M → Plant  /  UPS',prompt:'Which critical load is on mains? Check peak watts and VA against 200 W and 300 VA, then check for 30 minutes of runtime.',
       text:['Off battery · '+(r.missing.map(m=>m.name).join(', ')||'no critical loads'),
-        'Peak · '+r.peakW+' W / '+r.peakVA+' VA','Runtime · '+r.minutes+' min'].join('\n')};
+        'Peak · '+r.peakW+' W / '+r.peakVA+' VA','Steady load estimate · '+r.minutes+' min'].join('\n')};
   }
   const {outward:a,inward:b} = fiberReport(fiber);
   const margin = d => d.margin===null ? 'no reading' : d.margin+' dB spare';
@@ -146,7 +146,7 @@ function cloud(site) {
   if (site.phase===3) return read('Can either hall serve 250 requests/s on its own with at most seven workers in total?',
     c.east+' east + '+c.west+' west', 'East alone · '+pool(site,'west').capacity+' requests/s',
     'West alone · '+pool(site,'east').capacity+' requests/s');
-  return read('Can every client recover in 120 seconds? How much work could be missing if transfer happens just before the next copy?',
+  return read('Can every client recover in 120 seconds with at most five minutes of lost work? Consider a transfer just before the next copy.',
     c.standby+' · '+c.records, 'Promotion · '+r.promotion+' s', 'Cache · '+c.ttl+' s', 'Moved families · '+r.seconds+' s maximum','Copy interval · '+c.interval+' min');
 }
 
