@@ -1,0 +1,53 @@
+# Checking the training build
+
+The [curriculum](CURRICULUM.md) describes what the game attempts to teach. These checks answer narrower questions. For example, can a player tell which side of a router supplied an address, try the wrong command, recover and prove service from the affected desk? A passing browser test establishes that the controls and feedback work for the tested path. Use the [learner trial](LEARNER_TRIAL.md) to investigate what players understand.
+
+## Reproduce the checks
+
+The deployment workflow uses Node.js 22. The development checks also run on Node.js 24. Use the locked package versions and the matching Playwright browser. The offline game itself needs none of these development tools.
+
+```sh
+npm ci
+npm run build
+npm test
+node scripts/exam-lint.mjs
+node scripts/night-check.mjs 16
+```
+
+Each of the 16 site plans draws every one of 40 fault types once on its own and once with a partner. The script opens each explanation, checks that its two readings differ and that the actual network stays unchanged, then runs a repair and the required service tests. The 1,280 trials include repeated fault combinations. The [study point spreadsheet](FIELD_CROSSWALK.csv) distinguishes individual decisions or readings from supporting material. Run `node scripts/field-guide.mjs` after changing the mapping. The documentation tests check that the committed guide and spreadsheet agree with the source.
+
+For the full browser checks, install the Chromium build for the locked Playwright version with `npx playwright install chromium` or set `CHROMIUM_PATH` to a current Chromium executable. Run the suites in sequence on machines where software rendering shares CPU time with tests. They read the last build at startup. Set `SZ_HTML` to test another file.
+
+| Command | What to look for |
+|---|---|
+| `npm run test:lesson` | Work through the original first lesson, including the unassisted diagnosis, and check the small-screen controls. |
+| `npm run test:field` | Work through the introduction, other console lessons, field jobs and calls. Check deployment, undo, independent sites, handovers, saved work, review rounds and returns from the course. |
+| `npm run test:browser` | Render the room, close a call once, resume the saved campaign in both views and repair a randomized ticket. Screenshots go to `tests/browser/out/`. |
+| `npm run test:desk` | With WebGL unavailable, inspect the patch panel, run commands, reopen a save and try every incident briefing and every fault’s reading. Five unaided repairs have to reach the course record. |
+| `npm run test:ui` | Check menus, service panels, guided tickets, which tab may save changes, keyboard and touch controls, the question bank, the practicals and a mock paper. |
+
+## Shorter runs
+
+A change to the first hour of play can be checked without replaying the full campaign.
+
+```sh
+npm run test:field -- offline welcome reading recall route questions
+npm run test:desk -- campaign
+npm run test:ui -- course duty
+```
+
+The field and desk suites also accept `SZ_BROWSER=firefox` and `SZ_BROWSER=webkit` with the matching Playwright installation. For example, after `npx playwright install firefox webkit` and installing any browser dependencies needed on the host, run the following in a POSIX shell.
+
+```sh
+for browser in firefox webkit
+do
+  SZ_BROWSER=$browser npm run test:field -- offline welcome questions flat connections
+  SZ_BROWSER=$browser npm run test:desk -- campaign
+done
+```
+
+The offline check in Chromium supplies the built HTML from disk while the browser is offline. Set `SZ_TEST_FILE=1` where direct file navigation is allowed. Firefox opens the file offline. The WebKit runner blocks HTTP requests while opening the file because its offline switch rejects local documents too. All three check for unexpected requests, reload an unfinished order, finish it and take another site solo. Other browser checks use loopback HTTP with a fresh profile. Keep the same browser profile and address between visits when playing for real. Moving a local file or changing the address can put old saves out of reach.
+
+## Limits
+
+The 3D tests use headless Chromium with software WebGL 2. The alternative engines exercise the day shift and the network desk. A narrow viewport or a simulated touch input cannot establish performance on a phone. The simulator has [documented limits](SIMULATION_MODEL.md). A fresh installation can reuse a concept, instrument or fault. The number of calls closed cannot tell you whether somebody can explain the result on an unfamiliar network or pass a certification exam.

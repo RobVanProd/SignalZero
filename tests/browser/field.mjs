@@ -1,6 +1,6 @@
 // Drive every field order through the shipped HTML. No helper reaches into the
 // running game to set a field, supply proof, or close an order.
-import { chromium } from 'playwright';
+import { engine, launchBrowser, noRenderer } from './portable.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -46,8 +46,7 @@ const server = http.createServer((_, res) => {
 });
 await new Promise(done => server.listen(0, done));
 const url = 'http://localhost:' + server.address().port + '/';
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH,
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await launchBrowser();
 const errors = [];
 const laptop = { width: 1280, height: 720 }, mobile = { width: 360, height: 800 };
 const collect = (p, allowed = url) => {
@@ -343,7 +342,7 @@ async function welcome() {
 async function connections() {
   const p = await browser.newPage({ viewport: laptop });
   collect(p);
-  await p.goto(url + '?q=low');
+  await p.goto(url + (engine === 'chromium' ? '?q=low' : '?desk'));
   await p.waitForFunction(() => window.SZ && !document.getElementById('loading'), null, { timeout: 90000 });
   await p.evaluate(() => { window.SZ.world.frame = () => {}; });
   await btn(p, /skill evidence/i, '#title').click();
@@ -410,9 +409,7 @@ async function connections() {
 async function flat() {
   const p = await browser.newPage({ viewport: mobile });
   collect(p);
-  await p.addInitScript(() => { const fn = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (type, ...args) { return type === 'webgl2' ? null : fn.call(this, type, ...args); };
-  });
+  await noRenderer(p);
   await p.goto(url);
   const home=p.locator('.day-home');
   await home.waitFor();
@@ -438,12 +435,28 @@ async function flat() {
   await p.locator('.fd-intro').waitFor();
   await p.keyboard.press('Escape');
   await btn(p, /open the exam course/i, '#loading').click();
-  await btn(p,/manual/i,'.ex-nav').click();
+  await btn(p,/start reading/i,'.x-next').click();
+  const parts=p.locator('.x-page > section:visible');
+  assert.equal(await parts.count(),1);
+  await p.locator('.x-recall .x-opt button').first().click();
+  const reply=await p.locator('.x-recall .x-res').textContent();
+  await p.locator('.x-try-job').click();
+  await btn(p, /back to course/i).click();
+  assert.equal(await p.locator('.x-recall .x-res').textContent(),reply);
+  assert.deepEqual(await p.evaluate(()=>window.__SZ__.exam().st.items),{});
+  await p.locator('.x-next-part').click();
+  await p.locator('.x-next-part').click();
+  assert.equal(await parts.getAttribute('id'),'s-hops');
   await btn(p,/open the lesson/i,'.ex .x-game').first().click();
   await p.locator('.bench').waitFor();
   await btn(p,/exit lesson/i,'.bench').click();
   await p.locator('.ex [data-view="manual"]').waitFor();
   assert.match(await p.locator('.ex .x-view').innerText(),/seven OSI layers/i);
+  assert.equal(await parts.count(),1);
+  assert.equal(await parts.getAttribute('id'),'s-hops');
+  await btn(p,/whole page/i,'.x-guide').click();
+  assert.ok(await parts.count()>1);
+  await btn(p,/manual/i,'.ex-nav').click();
   await btn(p,/record/i,'.ex-nav').click();
   await btn(p, /day shift.*field missions/i, '.ex').click();
   await btn(p, /back to course/i).click();
@@ -631,12 +644,15 @@ async function networks() {
 }
 
 async function offline() {
-  const p = await browser.newPage({ viewport: laptop, offline: true });
-  // Supply only the entry document from disk. This also works in profiles
-  // where file: navigation is disabled. Nothing else can use the network.
-  const entry = (process.env.SZ_TEST_FILE ? artifact.href : url) + '?field=route';
+  // WebKit's offline switch rejects even file: documents. Block every HTTP
+  // request explicitly there. Firefox can open a local file when offline
+  // but rejects a fulfilled HTTP route. Chromium can use either path.
+  const direct = process.env.SZ_TEST_FILE || engine !== 'chromium';
+  const p = await browser.newPage({ viewport: laptop, offline: engine !== 'webkit' });
+  const entry = (direct ? artifact.href : url) + '?field=route';
   collect(p, entry);
-  if (!process.env.SZ_TEST_FILE) await p.route(entry, route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+  if (direct) await p.route(/^https?:/, route => route.abort());
+  else await p.route(entry, route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
   const first = FIELD_MISSIONS[0];
   await p.goto(entry);
   await p.locator('[data-take=F01]').click();

@@ -84,13 +84,13 @@ Each of the 25 Network+ objectives links to at least one of the 24 console lesso
 <details>
 <summary>Check your progress or practice a weak topic</summary>
 
-In **Network+ course → Manual**, choose **One section at a time**. Read a short part, answer a quick question and try a field job that uses the idea. **Back to course** returns to the same question and explanation. These open-book checks carry no score. On a phone, use **Find in manual** for search and contents. **Whole page** restores the reference view.
+In **Network+ course**, choose **Start reading** on the record. It opens one section at a time. When browsing **Manual** directly, choose **One section at a time**. Read a short part, answer a quick question and try a field job that uses the idea. **Back to course** returns to the same question and explanation. These open-book checks carry no score. On a phone, use **Find in manual** for search and contents. **Whole page** restores the reference view.
 
 Use **Field missions → Network+ practice plan** to pick an objective. Revisit a missed point, open a course practical, take a dispatch call or draw a night ticket. **Save a practice record → Download CSV** gives you a row for each of the 25 objectives. It leaves out your answers, notes and commands. Direct links such as `?field=plan-2.3` open an objective without loading the room.
 
 For a short check across all five domains, open **Field missions → Change review**. Predict two outcomes on each of five proposals. Approve or edit the plan. Reports open after the fifth decision. Rehearse a missed case, study the linked instrument and use **Same skills, new sites** to repeat later. A missed forecast, failed release or returned plan directs you back to the relevant job in **Network+ practice plan**. Direct entry is `?field=review`.
 
-For an unseen incident choose **Night Shift challenge**. **Practice focus** draws from a topic you select or one that needs work. If you stall, choose **Ask the duty engineer** under Goals or on the pause menu. Accepting the walkthrough costs one hint and shows a comparison using your ticket’s original site. The repair and final checks are yours to carry out. After closing a ticket you can **Review the readings** for free.
+For an unseen incident choose **Night Shift challenge**. **Practice focus** draws from a topic you select or one that needs work. If you stall, choose **Ask the duty engineer** under Goals or on the pause menu. Accepting the walkthrough costs one hint. Choose which explanation fits a reading from your ticket, then compare the result after a repair on a copy. The repair and final checks on the live ticket are yours to carry out. After closing a ticket you can **Review the readings** for free.
 
 </details>
 
@@ -218,7 +218,7 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 ![Optical link at the Rack C handoff](docs/screenshots/plant.jpg)
 ![Reviewing clinic permissions with two managed identities](docs/screenshots/access.jpg)
 ![Recovery of the station board](docs/screenshots/station.jpg)
-![Comparing a reading on two copies of a randomized call](docs/screenshots/engineer.jpg)
+![Checking what a DNS reply means with the duty engineer](docs/screenshots/engineer.jpg)
 ![Incident report](docs/screenshots/debrief.jpg)
 ![Closing an independent night ticket](docs/screenshots/ticket-closed.jpg)
 ![The Network+ course](docs/screenshots/course.jpg)
@@ -243,7 +243,7 @@ src/brand/      the mark, the inks, the city's districts: one source for page, w
 src/ui/         HUD, consoles, nano editor, patch panel, packet capture, map/IPAM, menus, lesson bench
 src/ui/exam/    the course's pages, questions, exercises and mock exams
 tests/unit/     node:test suites (engine, parsers, CLI grammar, missions, generator, course, identity)
-tests/browser/  end-to-end tests in Chromium with software WebGL (SwiftShader) and with WebGL disabled
+tests/browser/  end-to-end checks in Chromium, plus day shift and desk checks in Firefox and WebKit
 docs/           simulation model, curriculum, course, identity, QA status and the next falsifiable step
 ```
 
@@ -252,7 +252,7 @@ npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through desktop and phone controls, after a build
 npm run test:field      # orientation, lessons 2–24, change review, field orders, calls and saves
-npm run test:desk       # a phone-sized campaign, all 60 briefings and five unaided tickets without WebGL
+npm run test:desk       # phone campaign, 60 briefings, 40 readings and five unaided repairs without WebGL
 node scripts/night-check.mjs 16  # try every type alone and paired on 16 site plans
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 npm run dev             # rebuild on every change
@@ -267,9 +267,9 @@ node scripts/playtest-report.mjs roster.json    # score exported playtest logs a
 ## Honest status
 
 - **Learning still needs learner trials.** The [training route pilot](docs/LEARNER_TRIAL.md) pairs first attempts with changed sites 48–72 hours after practice. The [original lesson](docs/apprenticeship/PLAYTEST.md), [service lessons](docs/apprenticeship/SERVICE_LESSONS.md) and [campaign protocol](docs/QA_AND_NEXT_ITERATION.md) give facilitators different things to check. Automated playthroughs show that the cases can be solved. The effects on understanding, enjoyment and transfer remain open questions.
-- **Exam: nobody has yet sat it after this course.** The course covers every point of the published objectives, and it has its own bar for "ready". Whether people who reach that bar pass the real exam is an open question with a test attached ([`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md)). Until then, treat the bar as a study aid and check yourself with an independent practice test.
-- **Simulation, missions, generator and course:** covered by automated tests ([`docs/QA_AND_NEXT_ITERATION.md`](docs/QA_AND_NEXT_ITERATION.md)).
+- **Exam outcomes are unknown.** The four course targets measure recall, practical work, timed papers and independent repairs. The [course guide](docs/EXAM_COURSE.md) explains how to test whether these predict an exam result. Check your understanding with an independent practice test.
+- **Simulation, missions, generator and course** have [repeatable training checks](docs/TRAINING_CHECKS.md). The [earlier QA report](docs/QA_AND_NEXT_ITERATION.md) records what prompted the coach and the original pilot.
 - **Realism:** the server consoles print the same as the real Ubuntu tools on all 210 recorded commands; in Lesson 1, 110 of 111 commands and all 10 frame captures match real Linux kernels ([`docs/apprenticeship/VALIDATION.md`](docs/apprenticeship/VALIDATION.md)). Cisco IOS and Windows output has not been compared with real devices ([`docs/SIMULATION_MODEL.md`](docs/SIMULATION_MODEL.md)).
-- **Rendering:** exercised in headless Chromium with a software WebGL 2 implementation, not on real GPUs or phones. Frame rate on real devices is unmeasured. Whether the art style helps or hinders reading the network over a full shift is untested.
+- **Browser checks** include the 3D room in headless Chromium with software WebGL 2. The offline first field job, introductory walkthrough, course links and a saved night shift have also run in headless Firefox and WebKit. Frame rate, legibility over a full shift and behavior on physical phones still need testing.
 
 Unofficial. Not affiliated with or endorsed by CompTIA or Cisco. Network+ is a trademark of CompTIA. The course's questions are written for this game; none comes from the real exam. Addresses use RFC 1918 and documentation ranges (198.51.100.0/24, 203.0.113.0/24); domains use `.example`. Third-party licenses (three.js MIT; fonts SIL OFL 1.1): [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).

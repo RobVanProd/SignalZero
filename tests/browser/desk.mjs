@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { chromium } from 'playwright';
+import { engine, launchBrowser, noRenderer } from './portable.mjs';
 import { MISSIONS } from '../../src/content/missions.js';
 import { ALL_FAULTS } from '../../src/content/challenges.js';
 
@@ -14,12 +14,13 @@ const server=createServer((req,res)=>{
 });
 await new Promise(done=>server.listen(0,'127.0.0.1',done));
 const url='http://127.0.0.1:'+server.address().port+'/';
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,args:['--disable-webgl']});
+const browser=await launchBrowser(true);
 const errors=[];
 let passed=0;
 const wide={width:1366,height:800}, phone={width:360,height:740};
 const create=async options=>{
   const p=await browser.newPage({ viewport:wide,...options });
+  if (engine==='webkit') await noRenderer(p);
   p.setDefaultTimeout(18000);
   p.on('pageerror',e=>errors.push(String(e.stack || e)));
   p.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
@@ -76,7 +77,7 @@ const setup=async(p,index)=>{
 };
 
 async function campaign() {
-  const p=await create({viewport:phone,hasTouch:true,isMobile:true});
+  const p=await create({viewport:phone,hasTouch:true,isMobile:engine!=='firefox'});
   await check('desk opens in a browser with no WebGL, work order first on a phone',async()=>{
     await p.goto(url);
     await p.locator('[data-day=campaign]').click();
@@ -348,7 +349,7 @@ async function district() {
 }
 
 async function readings() {
-  const p=await create({viewport:{width:320,height:640},hasTouch:true,isMobile:true});
+  const p=await create({viewport:{width:320,height:640},hasTouch:true,isMobile:engine!=='firefox'});
   await p.goto(url+'?desk');
   await p.locator('#title').waitFor();
   await check('duty engineer offers two interpretations and distinct feedback on a phone for every fault',async()=>{
