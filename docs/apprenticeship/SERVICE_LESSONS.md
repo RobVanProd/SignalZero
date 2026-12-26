@@ -16,6 +16,7 @@ Leaving and returning starts the current step over. The saved record includes th
 | L07 · Opening rounds | Staff and visitors resolve the same name but only staff open the page. | Two faults can produce a single symptom. Keep testing after the first repair. | M20, M30 |
 | L08 · Room to grow | The last mask octet fixes the block size and valid boundaries inside a /24. | One additional prefix bit on R1 takes the upper half of the desk range out of its return table. | M08 |
 | L09 · One name, two paths | A client can use a link-local router to reach a global destination. | A client can learn a default router and still lack a usable global address. | M11, M19, M60 |
+| L10 · After the hello | OSPF neighbors can have different local process IDs. | Even at FULL, a remote route can still be pending, absent or less preferred than a static route. | M12, M40 |
 
 ## What the bench models
 
@@ -63,6 +64,12 @@ Compare a healthy client with one that never heard a Router Advertisement and on
 
 The acceptance tests require PC-A to show automatic addressing and a default router, a direct AAAA lookup over IPv4, an echo from PC-B over IPv6 and the same page fetched by PC-A with both `curl -4` and `curl -6`. A request with automatic fallback cannot stand in for either forced test.
 
+## After the hello
+
+The two routers have one shared Ethernet segment. Use the manual clock in the header from any of the three tabs. The cold start stops when both neighbors reach FULL. The guided **Transition log** in Network shows the current path in each direction, any competing OSPF offer and the state changes during this step. Check the tables before allowing the shortest path calculation to run, and again afterwards.
+
+The subsequent cases use a mismatched Hello interval, a transit port configured as passive, a missing LAN advertisement and a static route to an endpoint. Use both neighbors, both route tables and two different client tests. Keep the user interfaces passive while advertising both LANs. The independent ticket retains the site plan and manual clock. It hides the transition log and command suggestions.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -77,6 +84,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Integrated clinic | `?lesson=L07&start=transfer&fault=A3` | `?lesson=L07&start=transfer&fault=A6` |
 | Subnetting | `?lesson=L08&start=transfer&fault=desk-mask` | `?lesson=L08&start=transfer&fault=server-gateway` |
 | Dual stack | `?lesson=L09&start=transfer&fault=length` | `?lesson=L09&start=transfer&fault=unrouted` |
+| OSPF | `?lesson=L10&start=transfer&fault=passive` | `?lesson=L10&start=transfer&fault=static` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

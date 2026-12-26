@@ -18,6 +18,8 @@ Before M08, try **Lesson 8 · Room to grow**. Use the address sheet for two floo
 
 Before M11, try **Lesson 9 · One name, two paths**. Use the same cables and page for both address families. Compare a missing default router, a prefix unsuitable for SLAAC and a missing route on the server side. The client must test both protocols explicitly.
 
+Before M12, use **Lesson 10 · After the hello**. Stop the OSPF clock when both neighbors first reach FULL. Compare routing tables then and ten seconds later. Check the difference between a link fault, a missing advertisement and a static route preferred over a learned path.
+
 The game keeps separate records.
 
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.

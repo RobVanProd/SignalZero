@@ -1042,3 +1042,28 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
 .bn-dual .bn-svg .bn-dev text.pt{font-size:11.5px}
 .bn-dual .bn-svg.tall .bn-dev text.ad{font-size:12.5px}
 .bn-dual .bn-svg.tall .bn-netlabel{font-size:11.5px}
+
+/* Manual OSPF lab clock stays accessible on all three mobile tabs. */
+.bn-time{display:flex;align-items:center;gap:7px;padding:5px 16px;background:var(--panel);border-bottom:1px solid var(--rule2)}
+.bn-time[hidden],.bn-log[hidden]{display:none}
+.bn-time .eyebrow{letter-spacing:.04em;margin-left:auto}
+.bn-time .btn{padding:5px 9px;border-color:var(--data);color:var(--data)}
+.bn-time .btn:last-child{margin-right:auto}
+.bn-clock-net{flex:none}
+.bn-log{font-size:13px;padding:8px 12px;border-block:1px solid var(--rule)}
+.bn-log summary{font:600 12px/1.5 var(--mono);color:var(--data);cursor:pointer;overflow-wrap:anywhere}
+.bn-log-body{margin:6px 0;line-height:1.4;max-height:29vh;overflow:auto;scrollbar-width:thin}
+.bn-log-body p{margin:4px 0 6px}
+.bn-log-body dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
+.bn-log-body dt{font:600 12px var(--mono);color:var(--sodium)}
+.bn-log-body dd{margin:0}
+.bn-log table{width:100%;font:12px/1.5 var(--mono);border-collapse:collapse;text-align:left;color:var(--paper2)}
+.bn-log td,.bn-log th{padding:2px;border-block:1px solid var(--rule)}
+.bn-log tbody tr:last-child{color:var(--phos);background:var(--wash)}
+@media(max-width:480px){
+  .bn-time{gap:5px;padding:4px 8px}
+  .bn-time .btn{font-size:11px;padding-inline:8px;white-space:nowrap}
+  .bn-time .eyebrow{max-width:114px;font-size:10.5px}
+  .bn-log-body{max-height:none}
+  .bn-log table,.bn-log summary{font-size:11px}
+}

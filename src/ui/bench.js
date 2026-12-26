@@ -16,6 +16,7 @@ import { MISCONCEPTIONS, LESSONS } from '../content/lessons.js';
 import { FLOORS, TRANSIT } from '../content/network-bench.js';
 import { PANELS } from '../content/copper-bench.js';
 import { roundReport, sitePlan, showProof } from './clinic-bench.js';
+import { RoutingClock } from './ospf-clock.js';
 import { addressPlan, addressSheet } from './subnet-sheet.js';
 import { PatchWindow } from './patch.js';
 import { openEditor } from './editor.js';
@@ -49,7 +50,7 @@ const BRANCH_TALL = {
   at: { ...TALL.at, R2: [196,300], SW2: [196,364], SRV: [196,432] },
   transit: [135,266,'end'],
 };
-const plan = service => service === 'routes' || service === 'clinic' ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
+const plan = service => ['routes','clinic','ospf'].includes(service) ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
 const HOSTS = ['PC-A', 'PC-B', 'SRV'];
 const SPEEDS = [0.25, 0.5, 1];
 
@@ -65,7 +66,8 @@ export class BenchScreen {
     this.app = app;
     this.lesson = lesson;
     this.run = new LessonRun(lesson, { log: (t, d) => app.telemetry.log(t, d), ...opts, seed: opts.seed ?? Math.floor(Math.random() * 1000) });
-    this.consoles = [...HOSTS, ...({ leases: ['R1'], subnets: ['R1'], dual: ['R1'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
+    this.consoles = [...HOSTS, ...({ leases: ['R1'], subnets: ['R1'], dual: ['R1'], ospf: ['R1','R2'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
+    this.routing = lesson.clock && new RoutingClock(this);
     this.showV6 = lesson.service === 'dual';
     this.proofAvailable = lesson.steps.some(s => s.proof);
     this.canPatch = !!this.run.eng.s.patch;
@@ -80,7 +82,7 @@ export class BenchScreen {
     this.onResize = () => this.renderDiagram();
     phone.addEventListener('change', this.onResize);
     // the bench runs in real time, so ARP entries age (REACHABLE -> STALE) while you watch
-    this.clock = setInterval(() => { this.run.eng.advance(1); this.renderDiagram(); }, 1000);
+    if (!lesson.clock) this.clock = setInterval(() => { this.run.eng.advance(1); this.renderDiagram(); }, 1000);
   }
 
   // ------------------------------------------------------------------ layout
@@ -94,7 +96,7 @@ export class BenchScreen {
     this.progress = h('div', { class: 'bn-progress' });
     const labels = h('div', { class: 'bn-labels' },
       h('button', { class: 'bn-label real', onclick: () => this.scope() }, L.service ? 'SIMULATED SERVICES' : 'REAL COMMANDS · LAB-CHECKED'),
-      h('button', { class: 'bn-label accel', onclick: () => this.scope('time') }, 'ACCELERATED TIME'),
+      h('button', { class: 'bn-label accel', onclick: () => this.scope('time') }, L.clock ? 'MANUAL CLOCK' : 'ACCELERATED TIME'),
       h('button', { class: 'bn-label tut', onclick: () => this.scope('tutorial') }, 'TUTORIAL VIEW'));
     this.tabs = h('div', { class: 'bn-tabs' }, ['lesson', 'network', 'console'].map(t => h('button', { class: 'bn-tab', 'data-tab': t, onclick: () => this.setTab(t) }, t.toUpperCase())));
     const stacks = L.service === 'dual' && h('div', { class: 'bn-stacks' }, h('b', {class:'eyebrow'}, 'Address view'),
@@ -111,10 +113,10 @@ export class BenchScreen {
         lightMark(30), h('div', {}, h('div', { class: 'eyebrow' }, L.code), h('div', { class: 'bn-title' }, L.title, h('span', {}, L.subtitle))),
         this.progress, labels,
         h('button', { class: 'btn small ghost', onclick: () => this.exit() }, 'Exit lesson')),
-      this.tabs,
+      this.tabs, this.routing?.actions,
       h('div', { class: 'bn-body' },
         h('section', { class: 'bn-col bn-lesson sheet holes', 'data-pane': 'lesson' }, this.card),
-        h('section', { class: 'bn-col bn-net', 'data-pane': 'network' }, stacks, h('div', { class: 'bn-svgwrap' }, this.svg), this.frameBox),
+        h('section', { class: 'bn-col bn-net', 'data-pane': 'network' }, stacks, h('div', { class: 'bn-svgwrap' }, this.svg), this.routing?.net, this.frameBox),
         h('section', { class: 'bn-col bn-con', 'data-pane': 'console' }, this.term)));
     this.ov = overlay(this.root, { dismissable: false, cls: 'bench-ov' });
     this.setTab('lesson');
@@ -144,6 +146,7 @@ export class BenchScreen {
 
   // ------------------------------------------------------------------ lesson card
   renderCard() {
+    this.routing?.update();
     const run = this.run;
     // a new step or phase starts at its top, and the keyboard focus stays on the worksheet
     const at = run.finished ? 'end' : `${run.st.i}|${run.phase}`;
@@ -347,6 +350,8 @@ export class BenchScreen {
         h('p', {}, 'The two Windows desks and Ubuntu server use the same network and service models as the district. Each console supports a subset of commands. No command can contact a real system.'),
         h('p', {}, this.lesson.service === 'dual' ?
           'Both address families share the links. DNS queries use IPv4. R1 sends its first Router Advertisement immediately. The simulator assumes addresses are unique and summarizes Neighbor Discovery for each hop. An address view changes diagram labels only. The console and exchange always show the protocol actually used.' :
+          this.lesson.service === 'ospf' ?
+          'Two routers share an Ethernet transit link. This branch uses area 0 and default Ethernet timers. The transition log samples both routers each simulated second. Network convergence and timer settings vary on real equipment.' :
           this.lesson.service === 'subnets' ?
           'The address sheet covers two conventional IPv4 LANs inside a /24. A /31 point-to-point link follows different rules. Only three example endpoints send traffic. Their addresses and masks come from the installation plan.' :
           this.lesson.service === 'clinic' ?
@@ -360,8 +365,9 @@ export class BenchScreen {
           this.lesson.service === 'leases' ?
           'The router console uses IOS syntax. The DHCP view follows the messages on the client LAN. It summarizes the relay’s separate exchange with the server. The server log records the address of that relay.' :
           'DNS uses a single authoritative server and a Windows cache. The TTL is in seconds. A higher SOA serial tells secondary servers about edits. This practice site has no secondaries. HTTPS checks the name and service without performing real encryption.'),
-        h('h4', { class: which === 'time' ? 'hl' : '' }, 'Accelerated time'),
-        h('p', {}, 'Commands finish immediately. Cache and lease lifetimes advance in the background while the bench is open.'),
+        h('h4', { class: which === 'time' ? 'hl' : '' }, this.routing ? 'Manual clock' : 'Accelerated time'),
+        h('p', {}, this.routing ? 'Time pauses between commands. Use +1, +10 or +60 seconds at the top of the bench. Only the cold start exercise stops early when both neighbors first reach FULL.' :
+          'Commands finish immediately. Cache and lease lifetimes advance in the background while the bench is open.'),
         h('h4', { class: which === 'tutorial' ? 'hl' : '' }, 'Tutorial view'),
         h('p', {}, 'Network shows selected messages, address resolution and connection attempts. It omits retransmissions and full protocol handshakes. Reset bench restores the beginning of this step. Leaving and returning also restores the step from its beginning.'),
       ], h('button', { class: 'btn primary', onclick: close }, 'Close'));
@@ -844,6 +850,7 @@ export class BenchScreen {
     if (line.trim()) c.hist.push(line);
     if (!line.trim()) { this.renderTerm(); this.input.focus(); return; }
     const r = run.run(this.dev, line);
+    this.routing?.update();
     if (this.lesson.service && run.phase === 'task' && run.step.commands) {
       const tried = run.flags.tried ||= [];
       const i = run.step.commands.findIndex((cmd,k) => !tried.includes(k) && cmd.dev === this.dev && cmd.text === line.trim());

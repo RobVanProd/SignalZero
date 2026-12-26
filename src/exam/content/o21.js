@@ -136,6 +136,7 @@ export default {
         'You can set the distance of a static route yourself. With 200 it loses to OSPF and stays out of the table. When the OSPF route disappears, it takes over. Such a backup is called a **floating static route**.',
         { term: 'EDGE-RTR(config)#ip route 10.43.10.0 255.255.255.0 10.42.10.254 {{200}}', title: 'EDGE-RTR', note: 'A backup path to the branch, for example over a cellular router at 10.42.10.254.' },
         'The **metric** is how one source compares its own paths. OSPF adds up a cost for every link, EIGRP calculates with bandwidth and delay, RIP counts the routers on the path (**hop count**). Numbers from two sources are never compared, like 3 miles and 20 minutes. If two paths have the same metric, the router usually load balances the traffic between them.',
+        { game: 'L10', text: 'Stop the clock at FULL, watch both routers install routes and compare an OSPF offer with a stale static entry.' },
         { game: 'M12', text: 'In incident 12 OSPF has a route to the branch, and still nothing arrives. A forgotten static route has distance 1.' },
       ],
     },

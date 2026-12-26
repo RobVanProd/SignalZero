@@ -6,6 +6,7 @@ import { transitKit, floorKit, FLOORS, TRANSIT } from './network-bench.js';
 import { copperKit, PANELS } from './copper-bench.js';
 import { subnetKit } from './subnet-plans.js';
 import { dualKit, V6_FLOORS } from './dual-bench.js';
+import { ospfKit } from './ospf-bench.js';
 import { CLINIC_CASES, REHEARSALS } from './clinic-cases.js';
 import { parseIp as ip, fmtIp, fmtMask } from '../engine/ipv4.js';
 import { dhcpClient, applyDhcpResult, dhcpdStart, dhcpdStop, dhcpDryRun, namedLoad, serverAnswer, httpRequest } from '../engine/services.js';
@@ -108,6 +109,7 @@ export function serviceBench(kind, step, transfer) {
     if (kind === 'copper') copperKit(eng, fault);
     if (kind === 'subnets') subnetKit(eng, v, fault);
     if (kind === 'dual') dualKit(eng, fault);
+    if (kind === 'ospf') ospfKit(eng,v,fault);
     if (fault === 'old-cache') d['PC-A'].dnsCache[serviceName(v)] = { addr: ip(v['PC-B']), expires: eng.s.t + 7100 };
   }
   eng.changed('bench');

@@ -10,18 +10,21 @@ import { DAY } from '../field/run.js';
 // A console walkthrough is optional, even for a first visit. A particular
 // instrument can borrow the bench and get the learner back to this order.
 const walkthrough = {
-  F01:'L06', F02:'L01', F03:'L02', F04:'L03', F05:'L03', F06:'L08', F07:'L05', F08:'L04',
-  F10:'L09', F54:'L09', F78:'L09', F91:'L01', F92:'L04', F93:'L03', F94:'L05',
+  F01:'L06', F02:'L01', F03:'L02', F04:'L03', F05:'L03', F06:'L08', F07:'L05', F08:['L04','L10'],
+  F10:'L09', F54:'L09', F78:'L09', F91:'L01', F92:['L04','L10'], F93:'L03', F94:'L05',
 };
 const available = desk => desk.host.room || desk.host.lessons;
 export function labLink(desk) {
-  const lesson = LESSONS.find(l => l.id === walkthrough[desk.m.id]);
-  if (!available(desk) || !lesson) return null;
-  const index = desk.store.load(LESSON_KEY)?.[lesson.id]?.i;
-  const action = index == null ? 'Try' : index < lesson.steps.length ? 'Resume' : 'Replay';
-  return buttons(button(action + ' console lab  /  ' + lesson.title,
-    () => desk.exit('district', { id: lesson.id, origin: desk.m.id, stage: desk.fromRoute }),
-    'small ghost', { 'data-lab': lesson.id }));
+  const ids = walkthrough[desk.m.id];
+  if (!available(desk) || !ids) return null;
+  const saved = desk.store.load(LESSON_KEY);
+  return buttons(...LESSONS.filter(l => [ids].flat().includes(l.id)).map(lesson => {
+    const index = saved?.[lesson.id]?.i;
+    const action = index == null ? 'Try' : index < lesson.steps.length ? 'Resume' : 'Replay';
+    return button(action + ' console lab  /  ' + lesson.title,
+      () => desk.exit('district', { id: lesson.id, origin: desk.m.id, stage: desk.fromRoute }),
+      'small ghost', { 'data-lab': lesson.id });
+  }));
 }
 
 function practice(desk, progress, stage) {

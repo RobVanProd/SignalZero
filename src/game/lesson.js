@@ -101,7 +101,11 @@ export class LessonRun {
     this.log('lesson-step', { lesson: this.lesson.id, step: step.id, variant: this.eng.s.bench });
   }
 
-  mark() { this.start = { event: this.eng.s.eventSeq, traffic: this.eng.trafficSeq }; }
+  mark() {
+    this.start = { event: this.eng.s.eventSeq, traffic: this.eng.trafficSeq };
+    this.history = [];
+    this.lesson.clock?.record(this.history,this.eng);
+  }
 
   /** Put the bench back the way this step started (the learner's own changes are undone). */
   reset() {
@@ -130,6 +134,10 @@ export class LessonRun {
     this.st.commands++;
     this.cmdsInStep++;
     const out = textOf(r);
+    if (this.lesson.clock) {
+      this.lesson.clock.record(this.history,this.eng);
+      this.lesson.clock.read(this.eng,dev,line,out);
+    }
     if (/Error:|RTNETLINK answers|Unreachable|not found|unknown, try/.test(out)) this.errorsInStep++;
     this.observe(dev, line, out);
     const tips = !this.step || this.step.support === 'independent' ? [] : this.remediation(dev, line, out); // the bench stays usable after the last step
@@ -138,6 +146,23 @@ export class LessonRun {
   }
 
   complete(dev, line) { return completeCmd(this.eng, this.console(dev).sess, line); }
+
+  // Labs with a clock pause between actions. Step through the engine rather
+  // than assigning a destination time so intermediate protocol states appear.
+  elapse(seconds) {
+    if (this.phase !== 'task' || !this.lesson.clock || ![1,10,60].includes(seconds)) return 0;
+    let ticks = 0;
+    while (ticks < seconds && !this.step.hold?.(this.eng)) {
+      this.eng.advance(1);
+      this.lesson.clock.record(this.history,this.eng);
+      ticks++;
+    }
+    if (ticks) {
+      this.eng.event({ type:'lab-clock',seconds:ticks });
+      this.log('lesson-clock',{lesson:this.lesson.id,step:this.step.id,seconds:ticks});
+    }
+    return ticks;
+  }
 
   submitAllocation(draft) {
     const count = this.step?.allocation;
