@@ -6,7 +6,10 @@ import { config,drawer,phone } from './workshop.mjs';
 
 const tool=(p,...actions)=>drawer(p,'power',async(c,act)=>{
   for(const cmd of actions)await act(cmd);
-  if(actions.includes('print') && !actions.includes('mains'))assert.match(await c.locator('.wp-note').innerText(),/Overload/);
+  // In the guided case the printer is plugged in to provoke a trip.
+  // In two possible final cases the same control takes it OFF the UPS.
+  if(actions.at(-1)==='print')assert.match(await c.locator('.wp-note').innerText(),/Outlet changed/);
+  if(actions.at(-2)==='print' && actions.at(-1)==='battery')assert.match(await c.locator('.wp-note').innerText(),/Overload/);
 });
 const read=p=>typed(p,'SW1','show power inline','show interfaces status');
 const prepare=async(p,s)=>{if(s.id==='compare')await phone(p);};
@@ -27,6 +30,10 @@ async function solve(p,l,s,fault){
   if(['recorder','pair'].includes(fault))await change('REC','switchport access vlan 1');
   const outlets={overload:'print',runtime:'screen',mains:'doors',camera:'camera',switch:'switch',two:'screen',pair:'print'};
   const key=s.id==='correct'?'doors':outlets[fault];
+  if(key==='print')await drawer(p,'power',async(c,act)=>{
+    await act('battery');
+    assert.match(await c.locator('.wp-note').innerText(),/Overload/);
+  });
   if(key)await tool(p,key);
   await read(p);
   await tool(p,'mains','battery');
