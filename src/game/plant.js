@@ -16,6 +16,10 @@ const valid = (p, f, o) => f && o && f.strands === fiberFor(p).strands &&
   ['crossed','soiled'].every(key => typeof f[key] === 'boolean') &&
   Object.keys(normal).every(key => typeof o[key] === 'boolean');
 
+export function outletsForLesson(devices, changes) {
+  return {phase:4,devices,outlets:{...normal,...changes},fiber:fiberFor(4),carrierUp:true,readings:{}};
+}
+
 export function spanForLesson(fiber, handoff, host) {
   return { host, handoff, phase:fiber.strands===1?2:1, fiber, carrierUp:fiberReport(fiber).up,
     outlets:{...normal}, readings:{} };
@@ -86,7 +90,7 @@ export function restorePlant(eng, phase, camp) {
   eng.evaluateFlows({record:false});
 }
 
-export function powerDrill(eng) {
+export function batteryCopy(eng) {
   const shadow = new Engine(eng.snapshot());
   const s = shadow.s, p = s.plant;
   const b = batteryReport(shadow,p.outlets);
@@ -94,6 +98,12 @@ export function powerDrill(eng) {
     s.devices[item.dev].powered = false;
   shadow.mutated('Mains interrupted on rehearsal copy','incident');
   shadow.evaluateFlows({record:false});
+  return {shadow,b};
+}
+
+export function powerDrill(eng) {
+  const {shadow,b}=batteryCopy(eng);
+  const s=shadow.s;
   const door = s.devices['DOOR-CTRL'];
   const echo = shadow.probe({ from:'DISPATCH-01', dst:door.ipcfg.static.addr, proto:'icmp', record:false });
   const voice = s.flowState.voice.ok, cams = s.flowState.cams.ok, access = echo.kind === 'reply';

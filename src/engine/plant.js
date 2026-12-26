@@ -55,14 +55,15 @@ export function inlineClass(eng, dev, p) {
 
 export const UPS = { usable:60, watts:200, va:300, minutes:30 };
 export function loads(eng) {
-  const sw = eng.s.devices['DIST-SW-B'];
+  const ids=eng.s.plant?.devices || { switch:'DIST-SW-B', camera:'CAMERAS', doors:'DOOR-CTRL' };
+  const sw = eng.s.devices[ids.switch];
   const power = Object.values(sw.ports).reduce((total,p) => total + (INLINE[inlineClass(eng,sw,p)] || 0),0);
   return [
     // Measured AC input, including the downstream PoE allowance. Camera
     // endpoints are on separate building power. Only the aggregator is here.
     { key:'switch', name:'Sector switch + PoE', w:57+power, va:75+power, peakW:68+power, peakVA:88+power, dev:sw.id },
-    { key:'camera', name:'Camera aggregator', w:38, va:49, peakW:52, peakVA:68, dev:'CAMERAS' },
-    { key:'doors', name:'Door controller', w:9, va:14, peakW:14, peakVA:19, dev:'DOOR-CTRL' },
+    { key:'camera', name:'Camera aggregator', w:38, va:49, peakW:52, peakVA:68, dev:ids.camera },
+    { key:'doors', name:'Door controller', w:9, va:14, peakW:14, peakVA:19, dev:ids.doors },
     { key:'clock', name:'Lobby clock', w:6, va:8, peakW:6, peakVA:8 },
     { key:'screen', name:'Info display', w:22, va:34, peakW:38, peakVA:54 },
     { key:'print', name:'Label printer', w:24, va:41, peakW:280, peakVA:405 },

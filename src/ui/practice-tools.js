@@ -1,6 +1,7 @@
 // Extra instruments share the bench clock, save boundary and acceptance list.
 import { h,clear,overlay } from './dom.js';
 import { lightLab } from './light-lab.js';
+import { powerLab } from './power-lab.js';
 import { compareSockets } from '../content/translation-bench.js';
 
 const tag=t=>h('div',{class:'eyebrow'},t);
@@ -47,6 +48,7 @@ function portLedger(bench){
 }
 
 const instruments={
+  power:['Transfer panel',powerLab],
   light:['Light meter',lightLab],
   translation:['Port ledger',portLedger],
 };

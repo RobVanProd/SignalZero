@@ -28,6 +28,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L15 · First admissions | A single URL can reach different servers over several network paths. | Keep PC-B as a wired control. Isolate three causes across the wireless floor, R1 and the provider. | M35, M58, M60 |
 | L16 · Two desks, one address | One public address can stand for several private clients if their return traffic can be distinguished. | Match two source sockets, check the coverage of the overload rule and catch a lost reply beyond the edge. | M17, M18, M26, M37, M57 |
 | L17 · A little light to spare | Signal, reserve and application delivery are three different checks. | Measure a bidirectional path, correct a duplex patch and trace a weak connector. | M41, M42, M43 |
+| L18 · Keep the line open | An energized phone may have no data path. A rack can start on battery without lasting long enough. | Read PoE and VLANs. Protect three devices and verify their services on mains and on a battery copy. | M23, M44, M45 |
 
 ## Repeating a final case
 
@@ -152,6 +153,12 @@ Use the given −6.5 dBm launch and 3.4 dB path loss to calculate −9.9 dBm at 
 
 The following practice uses a single strand carrying two wavelengths. Accept either orientation of a compatible pair. At transfer, differentiate physical problems from an administrative shutdown or missing return route. The optical test must pass in both directions and both routers must see the link.
 
+## Keep the line open
+
+Ask the player to trace each load to the outlet keeping it alive. The phone draws power from the switch. The recorder and door controller have their own plugs. A working display on the handset can hide the wrong VLAN. Compare automatic detection, actual supply and data forwarding.
+
+At 111 W a 60 Wh budget gives 32 full minutes. With a 22 W display that drops to 27 minutes. A separate printer exercise exceeds both startup limits. The transfer test isolates changes to a copy. Ask which failures remained on the live side and which appeared only during transfer. Repeat with a new switchport map and one or two causes.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -174,6 +181,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | First admissions | `?lesson=L15&start=transfer&fault=profile-length-catalog` | `?lesson=L15&start=transfer&fault=spill-unrouted-interval` |
 | Two desks, one address | `?lesson=L16&start=transfer&fault=inside` | `?lesson=L16&start=transfer&fault=gateway` |
 | A little light to spare | `?lesson=L17&start=transfer&fault=dust` | `?lesson=L17&start=transfer&fault=return-route` |
+| Keep the line open | `?lesson=L18&start=transfer&fault=two` | `?lesson=L18&start=transfer&fault=pair` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

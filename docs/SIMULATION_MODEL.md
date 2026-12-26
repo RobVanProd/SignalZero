@@ -88,6 +88,8 @@ Lesson 16 uses the packet engine and the normal PAT allocator for the port ledge
 
 Lesson 17 shares the district’s managed converters, optical loss model and idealized OTDR trace. The carrier on the R1–R2 handoff drops with an optical failure. A qualified crew handles isolation, testing and cleaning in the simulation. It omits launch reels, dead zones, reflectance detail and instrument uncertainty.
 
+Lesson 18 uses the shared class allowance, W and VA ratings, and emergency supply model. The rehearsal cuts power to unprotected equipment on a separate engine copy. It checks a SIP datagram reply, the RTSP control port and a door controller echo. These are reachability checks. No media stream, physical lock, battery discharge curve or mechanical transfer delay is simulated.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

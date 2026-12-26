@@ -802,3 +802,10 @@
  .wp-lab .hd{display:none}
  .wp-lab .ft .wp-note{flex-basis:0}
 }
+.pl-outlets button em{flex-shrink:0;white-space:nowrap}
+.wp-content .fd-buttons+.fd-grid{margin-top:12px}
+.wp-content .fd-buttons+p{margin-top:10px}
+.wp-content .fd-grid th,.wp-content .fd-grid td{font-size:13px}
+@media(max-width:480px){
+  .wp-content .fd-grid th,.wp-content .fd-grid td{padding:7px;font-size:12px}
+}

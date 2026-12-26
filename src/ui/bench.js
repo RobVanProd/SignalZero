@@ -57,7 +57,18 @@ const BRANCH_TALL = {
   at: { ...TALL.at, R2: [196,300], SW2: [196,364], SRV: [196,432] },
   transit: [135,266,'end'],
 };
-const plan = service => ['routes','clinic','ospf','translation','light'].includes(service) ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
+const POWER = {
+  ...WIDE, view:[736,406],near:[3,3,332,400],far:[414,3,319,400],
+  at:{'PC-A':[93,124],'PC-B':[93,242],SW1:[258,186],R1:[375,186],SW2:[496,186],SRV:[633,186],
+    PHONE:[258,77],REC:[205,355],DOOR:[293,355]},
+};
+const POWER_TALL = {
+  ...TALL,view:[392,509],near:[3,3,386,261],far:[3,327,386,179],
+  at:{'PC-A':[92,90],'PC-B':[300,90],SW1:[196,194],R1:[196,297],SW2:[196,361],SRV:[196,429],
+    PHONE:[64,208],REC:[328,186],DOOR:[328,238]},
+};
+const plan = service => service==='power' ? (phone.matches?POWER_TALL:POWER) :
+  ['routes','clinic','ospf','translation','light'].includes(service) ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
 const HOSTS = ['PC-A', 'PC-B', 'SRV'];
 const SPEEDS = [0.25, 0.5, 1];
 
@@ -585,7 +596,7 @@ export class BenchScreen {
         g.addEventListener('click', openConsole);
         g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openConsole(); } });
       }
-      if (d.kind === 'host') {
+      if (d.kind === 'host' && arp[id]) {
         const ad = s('text', { x: 0, y: 6, class: 'ad' });
         const gw = s('text', { x: 0, y: 23 });
         const [ax, ay, step, anchor] = arp[id];
