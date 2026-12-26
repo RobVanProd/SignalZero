@@ -28,9 +28,9 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 
 ## A first session
 
-After Lesson 1, choose **Continue training**. You can also open **Training route** directly from the title. The route suggests an unfinished workshop, a related console lesson or a night incident alongside your next field job. These are optional and keep their own records. Seven stages weave the 105 field missions together with their 35 dispatch calls. After a guided repair the route suggests a new site solo. A call follows practice on all three of its instruments. From the title screen you can also open **Night shift practice** on the route to work in a separate copy of the district. For the route without 3D, use `?field=route`.
-
 Start with **Lesson 1**. Follow the cables, choose the switch and send a ping to the other desk. Then call the server. Select each frame to see why the IP destination stays the same when the local delivery address changes. The walkthrough is optional. Skipping or finishing resets the demo network before your first task.
+
+After Lesson 1, choose **Continue training**. You can also open **Training route** directly from the title. Seven stages weave the 105 field missions together with their 35 dispatch calls. After a guided repair the route suggests a new site solo. A call follows practice on all three of its instruments. The route also suggests related console lessons and night incidents. These are optional and keep their own records. **Night shift practice** opens a separate copy of the district. For the route without 3D, use `?field=route`.
 
 Try **Field missions → F01** at a working patch panel. Change one lead and see which outlets still work. On the guided job, use the coach’s setting links to work one check at a time. Rehearse your draft on a copy before deployment. Repair a different site, then use **New solo site** to prove you can read unfamiliar labels. In the room, take the first night incident. **M** opens the map and **H** opens the field guide. Each briefing offers a separate practice bench.
 
@@ -65,6 +65,8 @@ Use **Find field work** to jump to a term, objective or command. Try `DNS`, `2.3
 At **F91–F95**, choose a tool or type a command from the test kit. Compare the recorded evidence with the current simulated result. The console works offline and has no access to a real network.
 
 Each coached night briefing offers an optional **radio check**. Choose what you expect to see, then use the indicated measurement in the room. The coach explains each suggested console command before you send it. Trying both predictions costs no reputation and cannot sign off a service.
+
+Choose **Compare a working line** on any of the 60 coached work orders. See a healthy reading, predict what the caller will see and try the test on a copy. After three checks, **Read the pattern** connects the results and suggests a measurement to take in the room. Use **Show me** to watch without guessing.
 
 A report starts with the measurements you used to close the call. The coach explains common near misses, such as measuring packet loss on a path that never crosses the repaired link. Use **Incident replay → Read reports** to review your most recent checks without changing your shift. Replaying an incident updates that report on your next successful repair.
 
@@ -161,6 +163,7 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 <details>
 <summary>Night shift, the course and phone controls</summary>
 
+![Comparing the caller’s uplink with a working line](docs/screenshots/working-line.jpg)
 ![Console](docs/screenshots/console.jpg)
 ![Surveying wireless service in the lobby](docs/screenshots/wireless.jpg)
 ![Optical link at the Rack C handoff](docs/screenshots/plant.jpg)

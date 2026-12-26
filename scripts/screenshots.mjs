@@ -1,7 +1,7 @@
 // Takes the pictures of the README and of docs/EXAM_COURSE.md from a build, so that they can be taken again whenever
 // the game changes.   npm run build && node scripts/screenshots.mjs [name …]
 // Names: title day-title route intro field review lease clinic reading subnet survey window offers recovery noc console wireless
-//        plant access station engineer debrief ticket-closed course mobile.
+//        working-line plant access station engineer debrief ticket-closed course mobile.
 // Another build: SZ_HTML=<file>, another folder: OUT=<dir>
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -201,6 +201,12 @@ const shots = {
     await p.locator('.bn-drill').click();
     for(const k of ['sweep','east','west','region']) await p.locator('[data-drill='+k+']').click();
     return picture(p,'recovery');
+  },
+  async 'working-line'() {
+    const p = await open({query:'?q=low'});
+    await p.evaluate(()=>window.__SZ__.app.replayMission(0));
+    for (const key of ['open','pass','next','fail']) await p.locator('[data-line='+key+']').click();
+    return picture(p,'working-line');
   },
   async plant() {
     const p=await wall(42);

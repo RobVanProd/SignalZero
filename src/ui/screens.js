@@ -22,6 +22,7 @@ import { LESSONS } from '../content/lessons.js';
 import { inlineClass } from '../engine/plant.js';
 import { FIELD_NOTES } from '../content/shift-coach.js';
 import { BRIEF_CHECKS, briefChoices } from '../content/brief-checks.js';
+import { compareButton } from './working-example.js';
 import { COACH } from '../content/coach.js';
 import { wallClock } from '../engine/engine.js';
 import { objective as pageOf } from '../exam/syllabus.js';
@@ -143,6 +144,7 @@ export function briefing(app, m, onGo) {
   const teach = app.coach.active && h('div', { class: 'hintbox coachbrief' },
     h('b', {}, 'BEFORE YOU START  /  '), FIELD_NOTES[m.id],
     app.courseOn && radioCheck(app, m.id),
+    app.courseOn && compareButton(app,m),
     h('p', { class: 'small' }, `Follow the orange marker and NEXT STEP for ${app.coach.steps.length} steps. You can turn coaching off in Settings.`));
   const card = sheet({
     form: 'workOrder', tone: 'canary', eyebrow: ACTS[m.act].title, title: m.title, side: skyline(states),

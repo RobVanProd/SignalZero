@@ -107,6 +107,8 @@ These columns are independent. An unguided ticket can come before a campaign inc
 
 ## Campaign incidents
 
+Open **Compare a working line** on a coached briefing. Each of the 60 calls offers three measurements. Compare an example repair with a snapshot of the caller’s network. Try a prediction or use **Show me**. Read the three results together, then take the suggested test into the room. On M01, for instance, the same server can reach its neighbor and lose contact with the router. Only one of those pings needs the uplink. On M52, reception and ward staff need different results for the same web request. The comparisons stay off the shift clock, service record and exam record.
+
 Use the brief radio exchange to predict an observation before opening a console. Choose either reply to see the reasoning and a check to perform in the room. Both replies are available without penalty. The coach explains what each proposed command measures or changes. No prediction, hint or filled prompt is evidence of a repair. The original `?playtest` flow omits the added radio exchange.
 
 On the incident report, **Your sign-off** lists the successful measurements from the last configuration in the order you took them. A denied connection can be a successful check. The two incidents with a follow-up fault retain the readings from before it struck. The case notes show one possible repair. **Incident replay → Read reports** keeps one recent report per incident. Reports become available as you close tickets on this build. Old saves cannot reconstruct tests that were never recorded.

@@ -951,6 +951,48 @@ const GROUPS = {
     return u.errors;
   },
 
+  async lines(check) {
+    const u=await player({width:320,height:568},{isMobile:true,hasTouch:true});
+    const p=await u.tab();
+    await check('the line tester walks all three readings on every order at phone width',async()=>{
+      const r=await p.evaluate(()=>{
+        const a=window.__SZ__.app;
+        a.settings.unlockAll=true;
+        a.tick=()=>{};
+        document.head.append(Object.assign(document.createElement('style'),{textContent:'*{animation:none!important;transition:none!important}'}));
+        const errors=[];
+        const go=key=>document.querySelector('[data-line="'+key+'"]').click();
+        function fit(id) {
+          const c=document.querySelector('.wl-card');
+          const body=c.querySelector('.bd'), foot=c.querySelector('.ft');
+          const b=c.getBoundingClientRect();
+          if (b.right>innerWidth+1 || b.left<0 || b.bottom>innerHeight+1 || body.clientHeight<90 ||
+            body.scrollWidth>body.clientWidth+1 || foot.scrollWidth>foot.clientWidth+1) errors.push(id+' overflow');
+        }
+        for (let i=0;i<window.__SZ__.missionCount;i++) {
+          a.replayMission(i);
+          const id=a.campaign.mission.id, before=JSON.stringify(a.eng.snapshot());
+          go('open');
+          for(const key of ['pass','fail','read']){
+            fit(id);
+            go(key);
+            fit(id);
+            go('next');
+          }
+          const panel=document.querySelector('.wl-print');
+          if(panel.querySelectorAll('samp').length!==3 || !panel.querySelector('.good') || !panel.querySelector('.bad')) errors.push(id+' report');
+          fit(id);
+          go('back');
+          if(document.querySelector('.wl-card') || JSON.stringify(a.eng.snapshot())!==before) errors.push(id+' changed shift');
+          document.querySelectorAll('.overlay').forEach(o=>o.remove());
+        }
+        return errors;
+      });
+      assert.deepEqual(r,[]);
+    });
+    return u.errors;
+  },
+
   async shift(check) {
     const u = await player();
     const p = await u.tab();
@@ -965,6 +1007,28 @@ const GROUPS = {
       const answer = p.getByRole('button', { name: 'Both ends of the shared link' });
       await answer.press('Enter');
       assert.match(await p.locator('.radio-answer').innerText(), /That fits.*Gi0\/1/s);
+      assert.equal(await answer.getAttribute('aria-pressed'), 'true');
+      const tester=k=>p.locator('[data-line="'+k+'"]');
+      await tester('open').press('Enter');
+      assert.equal(await p.locator('.wl-display samp').count(),1,'only the example at first');
+      await tester('fail').click();
+      assert.match(await p.locator('.wl-result').textContent(), /different result/);
+      await tester('next').click();
+      await tester('fail').click();
+      assert.match(await p.locator('.wl-result').textContent(), /As predicted/);
+      assert.equal(await p.locator('.wl-display samp').last().textContent(),'No carrier');
+      await tester('next').click();
+      await tester('read').click();
+      await tester('next').click();
+      assert.equal(await p.locator('.wl-print .bad').count(),2);
+      assert.match(await p.locator('.wl-take').textContent(), /Gi0\/1/);
+      await tester('prev').click();
+      assert.match(await p.locator('.wl-result').textContent(), /Reading taken/);
+      await tester('next').click();
+      await tester('again').click();
+      assert.equal(await p.locator('.wl-display samp').count(),1);
+      await p.keyboard.press('Escape');
+      assert.ok(await tester('open').evaluate(e=>e===document.activeElement));
       assert.equal(await answer.getAttribute('aria-pressed'), 'true');
       assert.deepEqual(await before(), start, 'predictions are unscored and cannot solve the incident');
       assert.equal(await moves(p), 0);
@@ -2328,6 +2392,7 @@ const GROUPS = {
       await p.keyboard.press('Escape');
       await app(p, a => a.replayMission(0));
       assert.equal(await p.locator('.radio-check').count(), 0, 'leave original playtest briefing alone');
+      assert.equal(await p.locator('.wl-start').count(), 0, 'working line is outside the original playtest');
       await p.click('text=Start incident');
       await p.keyboard.press('Escape');
       assert.equal(await course(), false, 'menu');
