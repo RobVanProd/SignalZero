@@ -173,8 +173,14 @@ test('a ticket with two faults needs two repairs', () => {
 test('both faults named in a ticket are there when it is handed over', () => {
   // here the wrong gateway used to be written after the service had been stopped, which started the service again
   let seen = 0;
-  for (const seed of [277, 299, 949, 858, 1344]) {
-    const ch = generateChallenge(seed, { faults: 2 });
+  for (const [seed,primary] of [[277],[299],[949],[858],[1344],[277,'dhcp-stopped'],[299,'named-stopped'],[949,'nginx-stopped']]) {
+    const ch = generateChallenge(seed, { faults: 2, primary });
+    const ids = ch.faults.map(f=>f.id);
+    assert.equal(ids.length,2);
+    if (primary) assert.ok(ids.includes(primary));
+    // A scope reload starts the daemon. Pairing those together can
+    // appear broken just because the next lease request has not run.
+    assert.ok(!ids.includes('dhcp-stopped') || !ids.includes('dhcp-bad-router'));
     for (const [id, dev, unit] of [['dhcp-stopped', 'CORE-SRV', 'isc-dhcp-server'], ['named-stopped', 'CORE-SRV', 'named'], ['nginx-stopped', 'CLINIC-APP', 'nginx']]) {
       if (!ch.faults.some(f => f.id === id)) continue;
       seen++;

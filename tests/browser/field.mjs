@@ -24,7 +24,7 @@ import { radioLesson } from './radio-lesson.mjs';
 import { ospfLesson } from './ospf-lesson.mjs';
 import { dualLesson } from './dual-lesson.mjs';
 import { networkLessons } from './network-lessons.mjs';
-import { serviceLessons } from './service-lessons.mjs';
+import { serviceLessons, inspectReadings } from './service-lessons.mjs';
 
 const artifact = process.env.SZ_HTML ? pathToFileURL(process.env.SZ_HTML) : new URL('../../dist/signal-zero.html', import.meta.url);
 const html = fs.readFileSync(artifact);
@@ -389,6 +389,13 @@ async function recovery() {
   const p = await browser.newPage({ viewport: laptop });
   collect(p);
   try { await recoveryLesson(p, url); }
+  finally { await p.context().close(); }
+}
+
+async function reading() {
+  const p = await browser.newPage({ viewport: laptop });
+  collect(p);
+  try { await inspectReadings(p,url); }
   finally { await p.context().close(); }
 }
 
@@ -851,7 +858,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, welcome, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, offers, recovery, rechecks, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, welcome, reading, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, offers, recovery, rechecks, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

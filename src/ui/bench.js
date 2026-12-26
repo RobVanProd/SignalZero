@@ -21,6 +21,7 @@ import { radioLab } from './radio-lab.js';
 import { changeWindow } from './change-window.js';
 import { portMirror } from './port-mirror.js';
 import { recoveryLab } from './recovery-lab.js';
+import { ReadOutput } from './read-output.js';
 import { RoutingClock } from './ospf-clock.js';
 import { addressPlan, addressSheet } from './subnet-sheet.js';
 import { PatchWindow } from './patch.js';
@@ -882,6 +883,8 @@ export class BenchScreen {
       linux: 'Ubuntu 24.04, logged in as root. Type help to see supported commands.',
     })[os] });
     if (this.termDev !== this.dev) this.buildTerm(c);
+    this.reader.refresh(c.lines,this.app.courseOn && this.app.settings.trainerNotes!==false &&
+      !this.tour && !this.run.finished && this.run.step?.support!=='independent');
     this.log.show(c.lines);
     this.promptEl.textContent = promptOf(this.run.eng, c.sess);
     this.input.value = '';
@@ -892,6 +895,7 @@ export class BenchScreen {
 
   buildTerm(c) {
     this.termDev = this.dev;
+    this.reader=new ReadOutput();
     this.log = new Transcript('os-' + this.run.eng.s.devices[this.dev].os + ' bn-out', l => (l.t === 'cmd' ? cmdLine(l) : l.t === 'note' ? h('span', { class: `note ${l.sim ? 'sim' : ''} ${l.lesson ? 'lesson' : ''}` }, l.text) : outLine(l.text)), 300);
     this.log.show(c.lines); // before it is on the page: what was printed earlier is not announced again
     this.promptEl = h('span', { class: 'pr' });
@@ -911,6 +915,7 @@ export class BenchScreen {
       this.tour?.consoleLink,
       this.resultLink,
       this.log.el,
+      this.reader.el,
       h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.promptEl, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵')));
   }
 
@@ -996,6 +1001,7 @@ export class BenchScreen {
 
   dispose() {
     clearTimeout(this.writeTimer);
+    this.reader?.close();
     this.editor?.remove();
     if (this.worksheet?.isConnected) this.worksheet.remove();
     this.panel?.close();

@@ -1003,7 +1003,16 @@ const GROUPS = {
       await app(p, () => window.__SZ__.open('DISPATCH-01'));
       await p.waitForFunction(() => document.activeElement?.matches('.cmdline input'));
       await typed(p, '.cmdline input', 'ipconfig /all');
+      const before=await p.locator('.window .term').innerText();
+      await p.locator('.window .ro-open').click();
+      await p.locator('.ro-choice').first().click();
+      assert.ok(await p.locator('.ro-answer strong').isVisible());
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('.ro-panel').count(),0);
+      assert.equal(await p.locator('.window .term').innerText(),before);
+      await p.focus('.cmdline input');
       await p.keyboard.press('Control+l');
+      assert.ok(await p.locator('.window .ro-open').isHidden());
       assert.ok(await p.evaluate(() => document.activeElement.matches('.cmdline input')));
       await p.keyboard.press('Shift+Tab');
       assert.ok(!await p.evaluate(() => document.activeElement.matches('.cmdline input')));
@@ -1223,6 +1232,8 @@ const GROUPS = {
       const hud = () => a.textContent('#hud .mission');
       assert.match(await hud(), /UNGUIDED/);
       await app(a, () => window.__SZ__.open('CORE-SRV'));
+      await typed(a,'.cmdline input','systemctl status named');
+      assert.ok(await a.locator('.ro-open').isHidden());
       await a.click('.overlay button:has-text("the ticket then no longer counts as unguided")');
       assert.equal(await a.locator('.overlay button:has-text("All hints shown")').count(), 1, 'one fault, one hint');
       await a.click('.overlay button:has-text("All hints shown")');

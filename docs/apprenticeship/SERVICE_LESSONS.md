@@ -4,6 +4,8 @@ Open **Practice lessons** on the title screen or **Field missions → Training r
 
 See a working setup before you troubleshoot one. Make a prediction, run the commands and compare the output with **Network**. The command buttons fill the prompt. Press Enter or Run to send the command. On a phone, use the Lesson, Network and Console tabs. The final case hides the command suggestions and trainer notes. Choosing **Show me** records the help and explains a repair. You still need to restore service.
 
+The **Read the output** button appears for recognized diagnostics in guided and supported work with trainer notes on. Choose from up to six recent readings on this console. Compare the same command at the same prompt, interpret one excerpt and look up the terms used. For example, the address range is calculated from the address and mask actually printed. Unseen cases omit this aid. The game never reruns a command to explain it.
+
 Use **Exit lesson** to put the current job down. Return in the same browser to continue with the same settings, ports, recent console output, address sheet, measurements, answers and help record. The clock runs only on the open bench. Write files in nano before leaving. Text still in an editor buffer or at a prompt is not saved. The working copy retains up to 75 output lines and 24 commands per device. Very long packet captures can be repeated.
 
 **Reset bench** discards changes in this step, including its measurements. It preserves the case, predictions and any help already used. The original `?playtest` and older step-only saves start the step over. The opening two-ping demonstration also starts fresh. The training route, campaign and exam keep their own records.

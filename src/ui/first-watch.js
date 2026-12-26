@@ -170,6 +170,6 @@ export class FirstWatch {
 
   reading(f, i) {
     return h('button', { class:'bn-tour-reading', onclick: () => this.replay(i) },
-      h('b', {}, '▶  ' + path(f)), h('span', {}, 'IP   ' + fmtIp(f.pkt.dst)), h('span', {}, 'MAC  ' + macLinux(f.dst)));
+      h('b', {}, path(f)), h('span', {}, 'IP   ' + fmtIp(f.pkt.dst)), h('span', {}, 'MAC  ' + macLinux(f.dst)));
   }
 }

@@ -126,6 +126,7 @@ export async function runLessons(p, url, lessons, solve, inspect = async () => {
         await tab(p, 'lesson');
       }
       assert.equal(await card.locator('.bn-stamp').count(),1,id);
+      if (s.id==='transfer') assert.ok(await p.locator('.ro-open').evaluate(el=>el.hidden),id+' hides help');
       await checkFit(p, id + ' result');
       await next();
       if (s.explain) {
@@ -158,4 +159,45 @@ export async function runLessons(p, url, lessons, solve, inspect = async () => {
 export async function serviceLessons(p, url) {
   await runLessons(p,url,[LEASE_LESSON,NAME_LESSON],closeTicket);
   console.log('PASS DHCP and DNS lessons, editor, practice, reload, final tickets and return to selected stage');
+}
+
+export async function inspectReadings(p,url) {
+  await p.goto(url+'?field=route');
+  await p.locator('[data-lesson=L02]').click();
+  const card=p.locator('.bn-card');
+  await card.getByRole('button',{name:/^Start/}).click();
+  await card.getByRole('button',{name:/default gateway/i}).click();
+  const read=p.locator('.ro-open');
+  assert.ok(await read.isHidden());
+  await typed(p,'PC-B','ipconfig /all','ping -n 1 192.168.10.1','ipconfig /all');
+  const output=p.locator('.bn-out');
+  const before=await output.innerText();
+  await p.locator('.bn-term input').fill('ipconfig /all');
+  await read.click();
+  const panel=p.locator('.ro-panel');
+  assert.equal(await panel.locator('option').count(),3);
+  const line=panel.locator('.ro-lines').first();
+  assert.match(await line.innerText(),/DHCP Server/);
+  assert.ok(!/trainer/i.test(await line.innerText()));
+  await panel.locator('.ro-before summary').click();
+  assert.equal(await panel.locator('.ro-before pre').innerText(),await line.innerText());
+  await panel.locator('.ro-choice').filter({hasText:'connectivity test'}).click();
+  assert.match(await panel.locator('.ro-answer').innerText(),/beyond this reading/i);
+  assert.match(await panel.locator('.ro-answer dl').innerText(),/192.168.10.0\/24/);
+  await panel.locator('.ro-terms summary').click();
+  assert.match(await panel.locator('.ro-terms').innerText(),/Dynamic Host Configuration Protocol/);
+  await panel.locator('select').selectOption('1');
+  await panel.locator('[data-read=show]').click();
+  assert.match(await panel.locator('.ro-answer').innerText(),/in this sample/);
+  for(const [width,height] of [[320,640],[675,355],[1024,760],[1280,720]]) {
+    await p.setViewportSize({width,height});
+    assert.deepEqual(await panel.locator('.bd,.ft,.ro-view,.ro-choices,.ro-lines,.ro-answer').evaluateAll(els=>
+      els.filter(x=>x.scrollWidth>x.clientWidth+2).map(x=>x.className)),[]);
+  }
+  await p.keyboard.press('Escape');
+  assert.ok(await panel.isHidden());
+  assert.equal(await p.locator('.bn-term input').inputValue(),'ipconfig /all');
+  assert.equal(await output.innerText(),before);
+  assert.equal(await card.locator('.bn-stamp').count(),1);
+  console.log('PASS console interpretation, previous output, live prefix, glossary, phone fit and intact command line');
 }
