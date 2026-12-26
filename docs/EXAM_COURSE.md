@@ -6,13 +6,11 @@
 
 A course for the CompTIA Network+ exam, N10-009, inside the game. This document says what the course claims, what stands behind the claim today, and how it is going to be tested. How a chapter is written is in [`exam/AUTHORING.md`](exam/AUTHORING.md).
 
-## The claim, and where it stands
+## What we still need to test
 
-> Someone who has reached the course's bar passes the real exam on the first attempt.
+Do learners who reach all four practice targets pass the real exam on their first attempt? **There are no learner results yet.** The simulations below check the behavior of the study plan. The [training route pilot](LEARNER_TRIAL.md) separately asks whether a learner can diagnose a changed site days later.
 
-**Nobody has tested this yet.** No one has taken the exam after this course, and as far as we know no certified engineer has read it. Everything below is either something a computer can check or our own judgement, and it says which. Until the test at the end of this document has been passed, neither the game nor this repository says that anybody will pass.
-
-The goal the course was built for goes further: someone who has mastered it should have *no problems* with the exam. That is a statement about those who get to the bar, not about how many do. A bar that nobody reaches would make the claim true and the course useless. So two numbers always belong together: how many of those who started reached the bar, and how many of those passed.
+A future exam study should report how many starters reach the targets and how many of those learners pass. Include the time taken and incomplete attempts. An independent review of the course by experienced engineers is still needed.
 
 ## What is in it
 
@@ -35,7 +33,7 @@ What a screen cannot teach is not in it: how a crimping tool feels, how a crowde
 The owner's finding of 27 October 2026 was that the game throws people into broken networks before teaching the ideas needed to fix them, and that an incident can be won by copying commands. The course answers to that.
 
 1. **The idea first.** A page explains one idea at a time in a case from the city, says why it is so, and only then names the term. Questions come afterwards.
-2. **Then test yourself.** Reading feels like knowing. A window lights only after two right answers on two different days, and "I guessed" counts as wrong. Of the ten common study techniques that Dunlosky and others compared in 2013 ([doi:10.1177/1529100612453266](https://doi.org/10.1177/1529100612453266)), testing oneself and spreading it over days are the two they rate as highly useful.
+2. **Then test yourself.** Reading feels like knowing. A window lights only after two right answers at least 20 hours apart, and "I guessed" counts as wrong. Of the ten common study techniques that Dunlosky and others compared in 2013 ([doi:10.1177/1529100612453266](https://doi.org/10.1177/1529100612453266)), testing oneself and spreading it over days are the two they rate as highly useful.
 3. **The point comes back, the question does not.** A point is asked about again after 1, 3, 7, 16 and 35 days, each time with another question where there is one. Someone who remembers the question instead of the subject gets no credit for it.
 4. **Every wrong answer has its reason.** Not just "wrong", but what you would have to believe to choose it, and why it is not so.
 5. **Hands on.** Practicals give you a plan to fill in, a port to configure, evidence to sort. The [training branch](CURRICULUM.md) links the practice consoles, field desk, 60 incidents and Night Shift challenges to the corresponding course pages. Course credit still depends on the course tests.
@@ -49,16 +47,24 @@ The course remembers when a written prompt comes into view, even in an ungraded 
 
 After marking, **Try it on the field desk** links review topics to the [field instruments](FIELD_MISSIONS.md) that use them. **Back to course** keeps the report open. After closing an order from the field board, **Try three questions** draws related questions from the regular practice bank. Course marks and the field record remain separate. The mock exam has no field links while the clock runs.
 
+## Which practical attempt counts?
+
+Choose **Check my work** to record the first result for those numbers. **Keep working** lets you correct a console setup and check it again. That follow-up shows the current state while the original score stays on the record. **Show me** demonstrates a solution. The best score shown on each practical counts unaided attempts only.
+
+Choose **New numbers** for a new attempt. The receipt shows when the next pass can count. Further practice cannot erase the first attempt, best unaided score or pair of spaced passes when the record reaches 12 attempts. Previous saves retain the evidence still present in them. A result discarded by an older version cannot be reconstructed.
+
 ## The bar
 
 The record card says "You meet the bar" when all four are true. The numbers are `RULES` in `src/game/exam.js`. They are a judgement: CompTIA does not publish how answers turn into the 720 of 900 points that pass, so nobody outside can calculate them.
 
 | Condition | Why |
 |---|---|
-| 95 % of the 416 points held, and at least 90 % of every objective. Held: right on two different days, and shown within the last 45 days | A gap must not hide behind a good average |
-| Every practical passed twice, on two days, without help, with at least 90 % | Once can be luck, or the memory of an hour ago |
+| 95 % of the 416 points held, and at least 90 % of every objective. Held means correct twice at least 20 hours apart, with the most recent check correct and within the last 45 days | A gap must not hide behind a good average |
+| Every practical passed twice, at least 20 hours apart, without help, with at least 90 % | Once can be luck, or the memory of an hour ago |
 | Two full mock exams in a row with at least 85 %, no domain below 75 %, and two thirds of the questions new. New: never shown, or not for 60 days | One good result happens. The exam must measure knowledge, not recognition |
 | Five Night Shift tickets closed without a hint | Networks and faults nobody has explained before |
+
+The course uses a 20-hour gap so a learner can start a little earlier the following day. The field desk, console lessons and Night Shift track independent follow-ups separately, with a 24-hour gap.
 
 The plan ("Next" on the record card) always names one thing to do. From 15 waiting questions on, they come before anything new. Mock exams come a week apart, the one after a good one after three days. Once the last one is a week old, or if there has been none, a full mock exam comes before the waiting questions, however many there are: someone who never gets to the end of them must still find out where they stand.
 

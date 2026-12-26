@@ -74,7 +74,7 @@ function network(s,put,id) {
     }
   }
   if(has(6,7)) {
-    put('Panel','Patch cords',s.patch.cords.map(p=>p.join(' ↔ ')).join(', '));
+    put('Panel','Patch cords',s.patch.cords.map(p=>p.join(' to ')).join(', '));
     put('SW1',panel.uplink+' enabled',on(w.ports[panel.uplink].adminUp));
     put('R1','Gi0/0 settings',lan.speed+' / '+lan.duplex);
   }

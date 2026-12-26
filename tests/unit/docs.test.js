@@ -14,7 +14,7 @@ import { COACH } from '../../src/content/coach.js';
 import { OBJECTIVES } from '../../src/content/objectives.js';
 import { SYLLABUS, POINTS } from '../../src/exam/syllabus.js';
 import { bank, CONTENTS } from '../../src/exam/index.js';
-import { RULES, PAPERS, DAY } from '../../src/game/exam.js';
+import { RULES, PAPERS, DAY, HOUR } from '../../src/game/exam.js';
 import { compareTools } from '../../scripts/tools-compare.mjs';
 import { fieldGuide, crosswalk } from '../../scripts/field-guide.mjs';
 
@@ -93,8 +93,8 @@ test('the document about the course counts what there is and gives the bar as th
   row('Words of the exam', `${bank.decks.short.length} abbreviations, and ${bank.decks.asks.length} words `);
   const R = RULES, pct = x => `${Math.round(x * 100)} %`, days = x => `${x / DAY} days`, WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
   says(`asked about again after ${R.steps.slice(1, -1).join(', ')} and ${R.steps.at(-1)} days`);
-  says(`| ${pct(R.held)} of the ${POINTS.size} points held, and at least ${pct(R.heldEach)} of every objective. Held: right on two different days, and shown within the last ${days(R.fresh)} |`);
-  says(`| Every practical passed twice, on two days, without help, with at least ${pct(R.practical)} |`);
+  says(`| ${pct(R.held)} of the ${POINTS.size} points held, and at least ${pct(R.heldEach)} of every objective. Held means correct twice at least ${R.gap/HOUR} hours apart, with the most recent check correct and within the last ${days(R.fresh)} |`);
+  says(`| Every practical passed twice, at least ${R.gap/HOUR} hours apart, without help, with at least ${pct(R.practical)} |`);
   assert.equal(R.paper.unseen, 2 / 3);
   says(`| Two full mock exams in a row with at least ${pct(R.paper.overall)}, no domain below ${pct(R.paper.domain)}, and two thirds of the questions new. New: never shown, or not for ${days(R.paper.rested)} |`);
   assert.equal(R.paper.inRow, 2);

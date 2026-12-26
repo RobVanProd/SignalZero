@@ -80,6 +80,10 @@ export function openRecord(saved, bank, now = Date.now()) {
   st.papers = st.papers.filter(p => plain(p) && Number.isFinite(p.score) && Array.isArray(p.domains));
   for (const [id, r] of Object.entries(st.items)) if (!plain(r) || !Array.isArray(r.log) || !Number.isFinite(r.due)) delete st.items[id];
   for (const k of ['jobs', 'parts']) for (const [id, a] of Object.entries(st[k])) if (!Array.isArray(a)) delete st[k][id];
+  for (const [id, attempts] of Object.entries(st.jobs)) {
+    st.jobs[id] = attempts.filter(a => plain(a) && Number.isFinite(a.t) && Number.isFinite(a.score) &&
+      a.score >= 0 && a.score <= 1 && typeof a.aided === 'boolean');
+  }
   const same = p => Array.isArray(p?.paper?.list) && p.paper.list.every(q => { try { return q.looks === looks(bank, q); } catch { return false; } });
   if (st.running && !same(st.running)) { st.running = null; st.lost = true; }
   if (st.last && !same(st.last)) st.last = null;
@@ -175,14 +179,29 @@ export function standing(st, bank, now) {
 }
 
 // ------------------------------------------------------------------ practicals
+function jobEvidence(log) {
+  const solo = log.filter(a => !a.aided);
+  const passed = solo.filter(a => a.score >= RULES.practical).sort((a, b) => a.t - b.t);
+  return { first: passed[0], latest: passed.at(-1), best: solo.sort((a,b) => b.score - a.score)[0] };
+}
+
 export function recordJob(st, id, { seed, score, aided, now, secs }) {
-  (st.jobs[id] ||= []).push({ t: now, seed, score: Math.round(score * 1000) / 1000, aided: !!aided, secs });
-  if (st.jobs[id].length > 12) st.jobs[id].splice(1, 1); // the first attempt stays: it is where the player started
+  const log = st.jobs[id] ||= [];
+  log.push({ t: now, seed, score: Math.round(score * 1000) / 1000, aided: !!aided, secs });
+  if (log.length > 12) {
+    // Preserve the initial attempt even if assisted, the best unaided score,
+    // and the passes that establish the gap. More practice cannot evict them.
+    const { first, latest, best } = jobEvidence(log);
+    const keep = new Set([log[0], first, latest, best]);
+    while (log.length > 12) log.splice(log.findIndex(a => !keep.has(a)), 1);
+  }
 }
 export function jobState(st, id) {
   const all = st.jobs[id] || [];
-  const good = all.filter(x => !x.aided && x.score >= RULES.practical).map(x => x.t).sort((a, b) => a - b);
-  return { tries: all.length, last: all.length ? all[all.length - 1].t : 0, best: all.length ? Math.max(...all.map(x => x.score)) : null, state: !all.length ? 'new' : !good.length ? 'seen' : good[good.length - 1] - good[0] >= RULES.gap ? 'held' : 'once' };
+  const { first, latest, best } = jobEvidence(all);
+  const state = !all.length ? 'new' : !first ? 'seen' : latest.t - first.t >= RULES.gap ? 'held' : 'once';
+  return { tries: all.length, last: all.at(-1)?.t ?? 0, best: best?.score ?? null, state,
+    recheckAt: state === 'once' ? first.t + RULES.gap : null };
 }
 
 // ------------------------------------------------------------------ choosing questions

@@ -2300,6 +2300,32 @@ const GROUPS = {
       await p.click('.ex button:has-text("Check")');
       await p.waitForFunction(() => Object.keys(window.__SZ__.exam().st.jobs).length === 1);
       assert.equal(await p.evaluate(() => window.__SZ__.exam().st.jobs['new-desk'][0].score), 1);
+      assert.match(await p.innerText('.ex .x-res'), /pass again without help on or after/i);
+      await p.getByRole('button',{name:/keep working/i}).click();
+      await p.getByRole('button',{name:/check my work/i}).click();
+      assert.match(await p.innerText('.ex .x-res'), /first check stays on record/i);
+      assert.equal(await p.evaluate(() => window.__SZ__.exam().st.jobs['new-desk'].length), 1);
+    });
+    await check('course: a demonstration gives no second pass, but an unaided repair on a later day does', async () => {
+      await p.getByRole('button',{name:/new numbers/i}).click();
+      await p.getByRole('button',{name:/^show me$/i}).click();
+      assert.match(await p.innerText('.ex .x-res'), /demonstration/i);
+      await p.evaluate(() => {
+        const j = window.__SZ__.exam().st.jobs['new-desk'];
+        j[0].t -= 86400000;
+      });
+      await p.getByRole('button',{name:/all practicals/i}).click();
+      const tile = p.locator('.x-list .mtile').filter({hasText:/a network for the new office/i});
+      assert.match(await tile.innerText(),/ready to recheck/i);
+      await tile.click();
+      const steps = await p.evaluate(() => { const {def,d}=window.__SZ__.exam().view.attempt; return def.solve(d); });
+      for (const [dev,...cmds] of steps) {
+        await p.locator('.ex .bn-devtab').filter({hasText:dev}).click();
+        for (const c of cmds) await typed(p, '.ex .cmdline input', c);
+      }
+      await p.getByRole('button',{name:/check my work/i}).click();
+      assert.match(await p.innerText('.ex .x-res'),/practical is held.*20 hours/i);
+      assert.deepEqual(await p.evaluate(() => window.__SZ__.exam().st.jobs['new-desk'].map(a=>a.aided)), [false,true,false]);
     });
     await check('course: whoever looks something up in the middle of a practical or of a session finds everything as it was', async () => {
       const exam = (f, a) => p.evaluate(`(${f})(window.__SZ__.exam(), ${JSON.stringify(a ?? null)})`);

@@ -418,6 +418,29 @@ test('a practical done with help, badly, or twice on one day does not count', ()
   assert.equal(run([1, false, T0], [0.9, false, T0 + DAY]), 'held');
 });
 
+test('a practical keeps its first attempt, unaided scores and spaced passes after many retries', () => {
+  const st = X.emptyExam(T0), id = 'new-desk';
+  const check = (n, score, now, aided = false) => {
+    X.recordJob(st, id, { seed: n, score, aided, now, secs: 90 });
+    return X.jobState(st, id);
+  };
+  assert.equal(check(0, 1, T0, true).best, null);
+  const pass = T0 + HOUR;
+  assert.equal(check(1, 0.92, pass).recheckAt, pass + X.RULES.gap);
+  for (let i = 2; i < 30; i++) check(i, 1, pass + i * 1000, true);
+  assert.equal(check(30, 0.95, pass + X.RULES.gap - 1).state,'once');
+  const done = check(31, 0.90, pass + X.RULES.gap);
+  assert.equal(done.state, 'held');
+  assert.equal(done.recheckAt, null);
+  for (let i = 32; i < 80; i++) check(i, 0.5, pass + i * HOUR);
+  assert.equal(st.jobs[id].length, 12);
+  assert.deepEqual(st.jobs[id].slice(0,4).map(x=>x.seed), [0, 1, 30, 31]);
+  const restored = X.openRecord(JSON.parse(JSON.stringify(st)), course, pass + 80 * HOUR);
+  assert.equal(X.jobState(restored, id).state, 'held');
+  assert.equal(X.jobState(restored, id).best, 0.95);
+  assert.equal(X.jobState(restored, id).last, pass + 79 * HOUR);
+});
+
 test('someone who only guesses never gets there, someone who knows two thirds fails the papers', () => {
   const bank = madeUp({ reserve: 3 });
   const sit = (know, seed) => {
@@ -577,11 +600,13 @@ test('a stored record is usable whatever it looks like, and nothing valid is los
   hurt.items.broken = { n: 1 };
   hurt.items['9.9/gone'] = { n: 1, box: 1, due: T0, log: [T0] };
   hurt.jobs.broken = 'yes';
+  hurt.jobs['job-14'].push(null, {}, {score:1,t:T0+DAY}, {aided:false, score:3, t:T0+DAY});
   hurt.parts = { 1.4: ['osi'], 1.7: 'all' };
   const st = X.openRecord(hurt, bank, T0);
   assert.deepEqual([st.read, st.days, st.papers, st.running, st.last, st.lost], [{}, {}, [], null, null, true]);
   assert.deepEqual(Object.keys(st.items), [id, '9.9/gone'], 'an answer to a question that is gone stays on record');
   assert.deepEqual(Object.keys(st.jobs), ['job-14']);
+  assert.deepEqual(st.jobs['job-14'], good.jobs['job-14']);
   assert.deepEqual(st.parts, { 1.4: ['osi'] });
   assert.doesNotThrow(() => { X.standing(st, bank, T0); X.readiness(st, bank, { now: T0 }); X.nextStep(st, bank, { now: T0 }); X.dueList(st, bank, T0 + 9 * DAY); X.buildPaper(st, bank, { seed: 1, now: T0 }); });
 });

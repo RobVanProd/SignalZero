@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { paperMark, FORMS } from '../forms.js';
 import { Attempt } from '../../exam/practical.js';
 import { objective, SYLLABUS } from '../../exam/syllabus.js';
-import { recordJob, jobState, RULES } from '../../game/exam.js';
+import { recordJob, jobState, RULES, HOUR } from '../../game/exam.js';
 import { blocks, block, rich, sideways } from './blocks.js';
 import { choice, columnWidths } from './choice.js';
 import { ConsolePane } from './console.js';
@@ -140,13 +140,26 @@ export class PracticalPane {
 }
 
 const mins = m => `about ${m} min`;
-const STATE = { new: 'not tried', seen: 'not passed yet', once: 'passed once', held: 'passed on two days' };
+const STATE = { new: 'not tried', seen: 'not passed yet', once: 'first pass', held: 'held' };
+
+// The live mark can change when a learner keeps working on a console.
+// A new attempt with fresh numbers is needed for a second recorded check.
+function resultNote(m, aided, retry, first, status) {
+  if (aided) return 'This was a demonstration. Choose New numbers for an unaided attempt.';
+  if (retry) return 'Practice only. Your first check stays on record (' + first + '). Choose New numbers for a fresh attempt.';
+  if (m.score < RULES.practical) return 'Read the reasons, then try again with new numbers.';
+  if (status.state === 'held') return 'Passed. This practical is held. You passed without help at least ' + (RULES.gap / HOUR) + ' hours apart.';
+  // Round up so the time on the receipt never sends someone back too early.
+  const at = new Date(Math.ceil(status.recheckAt / 60000) * 60000);
+  const when = at.toLocaleString(undefined, { dateStyle:'medium', timeStyle:'short' });
+  return 'Passed. To hold this practical, pass again without help on or after ' + when + '. Choose New numbers to practice sooner.';
+}
 
 function list(x) {
   const begun = [...x.desk.values()].filter(d => d.name === 'practical').reverse();
-  return h('div', { class: 'x-list' }, h('header', { class: 'x-hero' }, h('div', { class: 'eyebrow' }, 'Practicals'), h('h2', {}, 'Doing it, not just knowing it'), h('p', {}, `Some questions on the exam are small jobs: fill in a plan, set up a port, find the fault in the evidence. These are ours. Every attempt has new numbers, and only the first check counts. Passed means ${Math.round(RULES.practical * 100)}% without help.`),
+  return h('div', { class: 'x-list' }, h('header', { class: 'x-hero' }, h('div', { class: 'eyebrow' }, 'Practicals'), h('h2', {}, 'Work from the evidence'), h('p', {}, `Fill in a plan, set up a port or find a fault. Your first check on each attempt counts. Score at least ${Math.round(RULES.practical * 100)}% without help to pass. Two passes at least ${RULES.gap / HOUR} hours apart count as held.`),
       begun.length ? h('div', { class: 'bn-actions' }, begun.map((d, i) => h('button', { class: `btn ${i ? '' : 'primary'}`, type: 'button', onclick: () => x.show('practical', d.args) }, `Continue: ${d.view.title}`, i ? null : icon('go')))) : null),
-    SYLLABUS.map(o => { const js = x.bank.practicalsOf(o.id); return js.length ? h('section', {}, h('h4', { 'aria-level': 3 }, h('span', { class: 'mono' }, o.id), ' ', o.title), h('div', { class: 'mgrid' }, js.map(j => { const s = jobState(x.st, j.id); return h('button', { class: `mtile ${s.state === 'held' ? 'done' : ''}`, type: 'button', onclick: () => x.show('practical', { id: j.id }) }, h('span', { class: 'c' }, j.console ? `Consoles · ${mins(j.minutes)}` : mins(j.minutes)), h('span', { class: 't' }, j.title), h('span', { class: 's' }, s.state === 'held' ? icon('check', 13) : null, x.desk.has(`practical ${j.id}`) ? 'not finished' : STATE[s.state], s.best !== null ? ` · best ${Math.round(s.best * 100)}%` : '')); }))) : null; }));
+    SYLLABUS.map(o => { const js = x.bank.practicalsOf(o.id); return js.length ? h('section', {}, h('h4', { 'aria-level': 3 }, h('span', { class: 'mono' }, o.id), ' ', o.title), h('div', { class: 'mgrid' }, js.map(j => { const s = jobState(x.st, j.id); return h('button', { class: `mtile ${s.state === 'held' ? 'done' : ''}`, type: 'button', onclick: () => x.show('practical', { id: j.id }) }, h('span', { class: 'c' }, j.console ? `Consoles · ${mins(j.minutes)}` : mins(j.minutes)), h('span', { class: 't' }, j.title), h('span', { class: 's' }, s.state === 'held' ? icon('check', 13) : null, x.desk.has(`practical ${j.id}`) ? 'not finished' : s.recheckAt && s.recheckAt <= x.now() ? 'ready to recheck' : STATE[s.state], s.best !== null ? ` · best unaided ${Math.round(s.best * 100)}%` : '')); }))) : null; }));
 }
 
 export function practical(x, { id = null, seed = null } = {}) {
@@ -155,12 +168,12 @@ export function practical(x, { id = null, seed = null } = {}) {
   const s0 = seed ?? (x.now() % 1e9);
   const at = new Attempt(def, s0);
   const pane = new PracticalPane(x, at, {});
-  let since = x.now(), spent = 0, aided = false, checked = false;
+  let since = x.now(), spent = 0, aided = false, checked = false, first;
   const time = () => spent + (x.now() - since) / 1000;
-  const act = () => {
+  const act = (retry = false) => {
     const m = pane.result ? at.mark() : null;
     clear(pane.foot).append(...[
-      m ? h('div', { class: `x-res ${m.score >= RULES.practical ? 'ok' : 'no'}`, role: 'status', tabindex: -1 }, h('b', {}, `${m.right} of ${m.total} right.`), ' ', aided ? 'With help, so it does not count. Take new numbers and do it alone.' : m.score >= RULES.practical ? 'Passed. Do it again on another day with new numbers, and it counts as held.' : 'Not passed. Read the reasons, then try again with new numbers.', number(`${id} ${s0}`)) : null,
+      m ? h('div', { class: `x-res ${m.score >= RULES.practical ? 'ok' : 'no'}`, role: 'status', tabindex: -1 }, h('b', {}, `${m.right} of ${m.total} right.`), ' ', resultNote(m, aided, retry, first, jobState(x.st, id)), number(`${id} ${s0}`)) : null,
       h('div', { class: 'bn-actions' }, m ? [h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practical', { id, seed: s0 + 1 }) }, 'New numbers', icon('go')), at.eng ? h('button', { class: 'btn', type: 'button', onclick: () => { pane.reopen(); act(); } }, 'Keep working') : null, h('button', { class: 'btn ghost', type: 'button', onclick: () => x.show('practical') }, 'All practicals')]
         : [h('button', { class: 'btn primary', type: 'button', onclick: check }, 'Check my work'), checked ? null : h('button', { class: 'btn ghost', type: 'button', onclick: help }, 'Show me')]),
       m && (m.score<1 || aided) ? fieldPractice(x,[def],1) : null,
@@ -168,11 +181,17 @@ export function practical(x, { id = null, seed = null } = {}) {
   };
   const check = () => {
     const m = pane.mark();
-    if (!checked) { recordJob(x.st, id, { seed: s0, score: m.score, aided, now: x.now(), secs: Math.round(time()) }); x.log('exam-practical', { id, score: Math.round(m.score * 100), aided }); x.save(); }
-    checked = true;
+    const retry = checked;
+    if (!checked) {
+      checked = true;
+      first = m.right + ' of ' + m.total;
+      recordJob(x.st, id, { seed: s0, score: m.score, aided, now: x.now(), secs: Math.round(time()) });
+      x.log('exam-practical', { id, score: Math.round(m.score * 100), aided });
+      x.save();
+    }
     x.sound?.(m.score >= RULES.practical ? 'ok' : 'miss');
     pane.draw();
-    act();
+    act(retry);
     pane.foot.querySelector('.x-res').focus({ preventScroll: true });
     pane.foot.scrollIntoView({ block: 'nearest' });
   };
