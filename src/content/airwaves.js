@@ -111,7 +111,7 @@ export function wirelessMission(item) {
     evidence: [
       ...(item.walk ? SURVEY.map(p => ({ label: 'Wireless · take a sample at ' + p.name, match: e => e.type === 'wlan-sample' && e.at === p.id && e.ok })) : []),
       { label: kiosk + ' · ' + ADAPTER, match: e => e.type === 'wlan-status' && e.host === kiosk },
-      { label: kiosk + ' · ' + PORTAL, match: e => e.type === 'http' && e.host === kiosk && e.status === 200 && /^https:\/\/portal\.example\.net\/?$/i.test(e.url) },
+      { label: kiosk + ' · ' + PORTAL, match: e => e.type === 'http' && !e.insecure && e.host === kiosk && e.status === 200 && /^https:\/\/portal\.example\.net\/?$/i.test(e.url) },
     ],
     hints: ['On the kiosk, run ' + ADAPTER + '. Compare the result with M → Wireless. ' + prompt, experiment + ' ' + observation,
       fix + ' At GUEST-KIOSK run ' + ADAPTER + ' and ' + PORTAL + '.'],

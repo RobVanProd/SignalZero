@@ -23,6 +23,11 @@ export function recordMission(p, mission, result, now = Date.now()) {
   const m = (p.missions[mission.id] ||= { completions: 0, best: null });
   m.completions++;
   if (!m.best || result.simSeconds < m.best.simSeconds) m.best = { simSeconds: result.simSeconds, hints: result.hints };
+  // One compact report per incident. A new attempt cannot mix older
+  // observations or a faster time into the latest handover.
+  if (result.receipt?.length) m.latest = {
+    receipt:result.receipt,simSeconds:result.simSeconds,hints:result.hints,completedAt:result.completedAt,
+  };
   for (const o of mission.objectives) entry(p, o).guided.push({ t: now, src: mission.id, hints: result.hints });
 }
 

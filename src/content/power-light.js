@@ -14,7 +14,7 @@ const meter = measure('Measure both ends','meter','Read the spare margin at both
 const trace = measure('Take a new trace','trace','No connector should lose more than 0.5 dB on this run.');
 const upload = { title:'Upload from CORE-SRV', where:'CORE-SRV', cmd:backup,
   how:'Check the offsite health endpoint over IPv6. Look for uploads accepted.',
-  match:e => e.type === 'http' && e.host === 'CORE-SRV' && e.url === backup.slice(8) && e.status === 200 };
+  match:e => e.type === 'http' && e.host === 'CORE-SRV' && e.family === 6 && !e.insecure && e.url === backup.slice(8) && e.status === 200 };
 const call = { title:'Place a test call', where:'VOIP-PHONE', how:'At the Ward B dispatch phone, press Test call. Listen for a clear connection with a score of 4 or higher.',
   match:e => e.type === 'voip-test' && e.mos >= 4 };
 const poe = { title:'Check the 7 W allocation', where:sw, cmd:inline, how:'Look for auto, on and 7.0 W on Gi0/6.',

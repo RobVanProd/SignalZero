@@ -11,7 +11,8 @@ const kiosk = 'GUEST-KIOSK', staff = 'STAFF-LAPTOP', desk = 'DISPATCH-01', core 
 const portal = 'https://portal.example.net/', records = 'https://clinic.ops.example/health';
 const web = (dev, url, family = '') => ({
   dev, line: 'curl ' + family + url,
-  match: e => e.type === 'http' && e.host === dev && e.url === url && e.status === 200,
+  match: e => e.type === 'http' && e.host === dev && !e.insecure && (!family || e.family === 6) && e.status === 200 &&
+    (e.url === url || (url === portal && e.url === portal.slice(0,-1))),
 });
 const backup = web(core, 'https://backup6.example.net/health', '-6 ');
 const branch = { dev: desk, line: 'ping 10.43.10.50', match: e => e.type === 'ping' && e.host === desk && e.ok && e.ip === parseIp('10.43.10.50') };

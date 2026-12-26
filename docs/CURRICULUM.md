@@ -53,6 +53,8 @@ These columns are independent. An unguided ticket can come before a campaign inc
 
 Use the brief radio exchange to predict an observation before opening a console. Choose either reply to see the reasoning and a check to perform in the room. Both replies are available without penalty. The coach explains what each proposed command measures or changes. No prediction, hint or filled prompt is evidence of a repair. The original `?playtest` flow omits the added radio exchange.
 
+On the incident report, **Your sign-off** lists the successful measurements from the last configuration in the order you took them. A denied connection can be a successful check. The two incidents with a follow-up fault retain the readings from before it struck. The case notes show one possible repair. **Incident replay → Read reports** keeps one recent report per incident. Reports become available as you close tickets on this build. Old saves cannot reconstruct tests that were never recorded.
+
 All 60 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
 
 In Act V, **M → Wireless** controls the actual simulated access point. Compare the draft with the live status before applying a change. The receipt for M34 and M35 requires measurements from both physical stops, a fresh adapter reading and a successful guest portal request.

@@ -14,7 +14,7 @@ function testFor(eng, id) {
     const url = f.url || portal;
     const v6 = id === 'ipv6' || (id === 'backup' && eng.s.backup6);
     return label(host, 'curl ' + (v6 ? '-6 ' : '') + url, e =>
-      e.type === 'http' && e.host === host && e.ok && e.status === 200 &&
+      e.type === 'http' && !e.insecure && e.host === host && e.ok && e.status === 200 &&
       (!v6 || e.family === 6) && (e.url === url || (url === portal && e.url === portal.slice(0, -1))));
   }
   if (id === 'voice') return label(host, 'Test call', e =>

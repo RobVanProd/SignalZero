@@ -99,8 +99,35 @@ export function execute(eng, sess, line) {
   }
   sess.history.push(secret ? '' : line);
   if (sess.history.length > 60) sess.history.shift();
-  eng.event({ type: 'command', host: top.dev, os: top.os, line: secret ? '********' : line.trim(), unknown: !secret && isUnknown(r), ...(!secret && onlySimulator(r) ? { unsimulated: true } : {}), ...(chain.length > 1 || secret ? { via: chain[0].dev, secret } : {}) });
+  eng.event({ type: 'command', host: top.dev, os: top.os, line: secret ? '********' : line.trim(), unknown: !secret && isUnknown(r),
+    ...(!secret && onlySimulator(r) ? { unsimulated: true } : {}),
+    ...(!secret && readings(top.os,line.trim(),r.lines)),
+    ...(chain.length > 1 || secret ? { via: chain[0].dev, secret } : {}) });
   return { ...r, prompt: prompt(eng, sess), secret: !!activeSession(sess).ssh?.pending };
+}
+
+// Retain only the measurements visible in the final (possibly filtered)
+// output. A different interface, empty pipe or rejected command is no proof.
+function readings(os,line,lines=[]) {
+  if (os === 'ios' && /^(?:do\s+)?sh(?:o|ow)?\s/i.test(line)) {
+    const up = [];
+    for (const text of lines) {
+      if (typeof text !== 'string') continue;
+      const m = /^(?:Gi|GigabitEthernet)(\d+\/\d+)\s+(.+)$/.exec(text);
+      if (m && (/^is up, line protocol is up\b/.test(m[2]) || /\bup\s+up\s*$/.test(m[2]) ||
+          /^Gi\d+\/\d+/.test(text) && /\bconnected\s+(?:trunk|routed|\d+)\s+/.test(m[2]))) up.push('Gi'+m[1]);
+    }
+    if (up.length) return { linksUp:up };
+  }
+  if (os === 'linux' && /^(?:sudo\s+)?dhcp-lease-list(?:\s|\||$)/.test(line)) {
+    const fleets = {};
+    for (const text of lines) {
+      if (typeof text !== 'string') continue;
+      const m = /^[\da-f:]+\s+[\d.]+\s+([\w-]+)-\d+\s/i.exec(text);
+      if (m) fleets[m[1]] = (fleets[m[1]] || 0) + 1;
+    }
+    return { leasesShown:fleets };
+  }
 }
 
 function isUnknown(r) {

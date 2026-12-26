@@ -2,6 +2,7 @@
 // stations the player opens and how far they have looked/walked; ticks steps off, explains each result, and
 // coaches when a command is rejected or typed on the wrong device. Never blocks progress.
 import { coachSteps, iosIs } from '../content/coach.js';
+import { checkFeedback } from './signoff.js';
 
 export class Coach {
   constructor(app) {
@@ -50,7 +51,7 @@ export class Coach {
       eng,
       app: this,
       ev: pred => evs.some(pred),
-      ran: (dev, test) => evs.some(e => e.type === 'command' && e.host === dev && !e.unknown && test(e.line || '')),
+      ran: (dev, test) => evs.some(e => e.type === 'command' && e.host === dev && !e.unknown && !e.unsimulated && !e.secret && test(e.line || '')),
       proof: i => app.campaign?.evidenceStatus()[i]?.ok,
       goal: i => { const g = app.campaign?.mission.goals[i]; return !!(g && g.check(eng)); },
       file: (dev, path) => eng.s.devices[dev]?.files?.[path] ?? null,
@@ -71,10 +72,24 @@ export class Coach {
   update() {
     if (!this.active) return;
     const c = this.ctx();
+    const st = this.app.campaign.st;
+    // A cable can be pulled out again or a service stopped while its
+    // verification is still on screen. Keep the earlier diagnostics and
+    // send the learner back to the first repair that no longer holds.
+    // Once the ticket advances to an aftershock, its old checks no longer apply.
+    if (st.phase === 'main' && st.okSince === null) {
+      const failed = this.steps.findIndex(s => s.must && s.proof === undefined &&
+        this.done.has(s.id) && !this.holds(s, c));
+      if (failed >= 0) {
+        for (const s of this.steps.slice(failed)) this.done.delete(s.id);
+        this.last = null;
+        this.app.dirty = true;
+      }
+    }
     // A working alternative bypasses configuration instructions. Proof may go stale
     // after a regression, so resume at the first missing check, even on a loaded save.
     const firstProof = this.steps.findIndex(s => s.proof === 0);
-    if (firstProof >= 0 && this.app.campaign.st.okSince !== null) {
+    if (firstProof >= 0 && st.okSince !== null) {
       const missing = this.steps.findIndex(s => s.proof !== undefined && !c.proof(s.proof));
       if (missing >= 0) for (const s of this.steps.slice(missing)) this.done.delete(s.id);
       // Let the usual completion message play for a repair made in sequence.
@@ -146,6 +161,9 @@ export class Coach {
    */
   onCommand(dev, line, result) {
     if (!this.active) return [];
+    const feedback = checkFeedback(this.app.campaign);
+    if (feedback?.accepted) return [];
+    if (feedback?.text) return [{ t:'note',text:feedback.text }];
     const s = this.current();
     if (!s || !s.cmd) return [];
     const out = (result.lines || []).map(l => (typeof l === 'string' ? l : l.text || '')).join('\n');

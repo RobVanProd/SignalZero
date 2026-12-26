@@ -3,6 +3,7 @@
 // Forms (sheet) carry what people wrote; panels (glass) are the game's own controls and what devices say.
 import { h, clear, overlay, ask, fmtDuration, segments } from './dom.js';
 import { icon } from './icons.js';
+import { receipt,caseNotes } from './report.js';
 import { sheet, stamp, skyline, lightMark, paperMark, formName } from './forms.js';
 import { FIELD_MISSIONS, fieldMission, primerFor } from '../field/index.js';
 import { fieldRecord } from './field.js';
@@ -153,21 +154,17 @@ export function briefing(app, m, onGo) {
 
 export function debrief(app, m, res, { onNext, onReplay, last, next }) {
   const r = res.result;
-  const d = m.debrief;
   const o = r.outcome;
   const card = sheet({
-    form: 'report', width: 880, eyebrow: `INCIDENT ${num(m)} RESOLVED · ${m.code}`, title: m.title, side: skyline(districtStates(app.eng.s)),
+    form: 'report', tone:'case-report', width: 880, eyebrow: `INCIDENT ${num(m)} RESOLVED · ${m.code}`, title: m.title, side: skyline(districtStates(app.eng.s)),
     stamp: stamp('RESOLVED', `INC ${num(m)} · ${clockText(app.eng.s.t)}`),
     info: [['Time to restore', fmtDuration(r.simSeconds)], ['Commands', String(r.commands)], ['Changes', String(r.changes)], ['Hints', String(r.hints)]],
   }, [
     o ? h('div', { class: 'sideblock', style: { margin: '4px 0 8px' } },
       h('div', { class: 'eyebrow' }, 'Your intervention'), h('p', {}, h('b', {}, o.method), o.outage !== undefined && o.outage !== null ? ` · aftershock outage: ${o.outage === 0 ? 'none' : fmtDuration(o.outage)}` : ''),
       o.compare ? h('table', { class: 'table compare' }, h('thead', {}, h('tr', {}, h('th', {}, 'Option'), h('th', {}, 'Outage when a riser fails'), h('th', {}, 'Redundancy'))), h('tbody', {}, o.compare.map(c => h('tr', { class: c.you ? 'you' : '' }, h('td', {}, c.option, c.you ? h('span', { class: 'vh' }, ' (your choice)') : null), h('td', {}, c.outage), h('td', {}, c.redundancy))))) : null) : null,
-    h('div', { class: 'cols' },
-      h('div', {}, h('h4', {}, 'What failed'), h('p', {}, d.failure), h('h4', {}, 'The evidence'), h('p', {}, d.evidence)),
-      h('div', {}, h('h4', {}, 'The fix'), h('p', {}, d.fix), h('h4', {}, 'Why it works'), h('p', {}, d.why))),
-    h('h4', {}, 'Use it on real gear'), h('ul', { class: 'clean' }, d.real.map(x => h('li', {}, x))),
-    h('h4', {}, 'Common mistakes'), h('ul', { class: 'clean' }, d.pitfalls.map(x => h('li', {}, x))),
+    app.courseOn && receipt(m,r),
+    caseNotes(m),
     r.changeList?.length ? h('details', {}, h('summary', {}, `Your ${plural(r.changeList.length, 'change')}`), h('ul', { class: 'clean mono small' }, r.changeList.map(c => h('li', {}, c)))) : null,
     objectiveTags(m.objectives, 'guided evidence'), pagesFor(app, m.objectives),
   ], [h('button', { class: 'btn ghost', onclick: () => { ov.remove(); onReplay(); } }, 'Replay incident'),
@@ -192,20 +189,50 @@ export function shiftComplete(app, results) {
   const ov = overlay(card, { dismissable: false });
 }
 
+function reviewIncident(m,r) {
+  const close = () => ov.remove();
+  const card = sheet({
+    form:'report', tone:'case-report', width:880, eyebrow:'Latest report · ' + m.id + '  /  ' + m.code, title:m.title,
+    info:[['Time to restore',fmtDuration(r.simSeconds)],['Hints',String(r.hints)]],
+  }, [receipt(m,r),caseNotes(m),objectiveTags(m.objectives,'guided evidence')],
+  h('button',{class:'btn primary',onclick:close},'Back to reports'));
+  const ov = overlay(card,{onClose:close});
+}
+
 export function missionSelect(app) {
   const done = app.progress.missions;
   const back = () => { ov.remove(); app.showTitle(); };
   const solved = MISSIONS.filter(m => done[m.id]).length;
-  const card = sheet({ form: 'archive', width: 980, eyebrow: 'Incident replay', title: 'Work an incident again', info: [['On file', `${solved} / ${MISSIONS.length}`]] }, [
-    h('p', { class: 'muted' }, 'Each replay starts from a clean copy of the network at that point in the night. Incidents unlock as you solve them in the campaign.'),
-    ACTS.map(a => [h('h4', {}, a.title), h('div', { class: 'mgrid' }, MISSIONS.filter(m => m.act === a.id).map(m => {
-      const i = MISSIONS.indexOf(m);
-      const open = i === 0 || done[MISSIONS[i - 1].id] || done[m.id] || app.settings.unlockAll;
-      const best = done[m.id]?.best;
-      return h('button', { class: `mtile ${open ? '' : 'locked'} ${done[m.id] ? 'done' : ''}`, disabled: !open, onclick: () => { ov.remove(); app.replayMission(i); } },
-        h('span', { class: 'c' }, `${m.id} · ${m.code}`), h('span', { class: 't' }, m.title), h('span', { class: 's' }, open ? null : icon('lock', 13), best ? `Best ${fmtDuration(best.simSeconds)}, ${plural(best.hints, 'hint')}` : open ? 'Not solved yet' : `Solve ${MISSIONS[i - 1].id} first`));
-    }))]),
-  ], h('button', { class: 'btn', onclick: back }, 'Back'));
+  const reports = MISSIONS.filter(m => done[m.id]?.latest?.receipt?.length);
+  const list = h('section', {});
+  const tile = (m,reading) => {
+    const i = MISSIONS.indexOf(m);
+    const open = reading || i === 0 || done[MISSIONS[i - 1].id] || done[m.id] || app.settings.unlockAll;
+    const best = done[m.id]?.best, report = done[m.id]?.latest;
+    const status = reading ? plural(report.receipt.length, 'check') + ' · ' + fmtDuration(report.simSeconds) :
+      best ? 'Best ' + fmtDuration(best.simSeconds) + ', ' + plural(best.hints, 'hint') :
+        open ? 'Not solved yet' : 'Solve ' + MISSIONS[i-1].id + ' first';
+    return h('button', { class: 'mtile' + (open ? '' : ' locked') + (done[m.id] ? ' done' : ''),
+      'data-incident': m.id, disabled: !open,
+      onclick: () => { if (reading) reviewIncident(m,report); else { ov.remove(); app.replayMission(i); } } },
+      h('span', { class: 'c' }, m.id + ' · ' + m.code), h('span', { class: 't' }, m.title),
+      h('span', { class: 's' }, open ? null : icon('lock', 13), status));
+  };
+  function show(reading) {
+    const pool = reading ? reports : MISSIONS;
+    clear(list).append(h('p', { class: 'muted' }, reading ?
+      'Read the last checks you performed in each incident. This leaves your shift and skill record alone.' :
+      'Each replay starts from a clean copy of the network at that point in the night. Incidents unlock as you solve them in the campaign.'));
+    for (const a of ACTS) {
+      const rows = pool.filter(m => m.act === a.id);
+      if (rows.length) list.append(h('h4', {}, a.title),h('div', { class: 'mgrid' }, rows.map(m => tile(m,reading))));
+    }
+  }
+  show(false);
+  const card = sheet({ form:'archive',width:980,eyebrow:'Incident replay',title:'Incident archive',info:[['On file',solved+' / '+MISSIONS.length]] }, [
+    app.courseOn && reports.length > 0 && segments([[false,'Replay'],[true,'Read reports']],false,show,{'aria-label':'Incident archive'}),
+    list,
+  ], h('button',{class:'btn',onclick:back},'Back'));
   const ov = overlay(card, { onClose: back, dismissable: false });
 }
 

@@ -102,8 +102,13 @@ function powerOn(eng, ids) {
   eng.mutated(`power on ${ids.join(', ')}`, 'incident');
 }
 
-const isShow = ev => ev.type === 'command' && /^(sh|sho|show|do\s+sh)/i.test(ev.line || '');
-const clinicTarget = ev => /clinic\.ops\.example|\b10\.\d+\.\d+\.20\b/.test(`${ev.url || ''} ${ev.target || ''} ${ev.hostname || ''}`);
+const clinic = 'https://clinic.ops.example/health';
+const portal = 'https://portal.example.net/';
+const inside = e => ['DISPATCH-01','CORE-SRV','NURSE-STATION','STAFF-LAPTOP','CLINIC-APP'].includes(e.host);
+const fetched = (e,url) => e.type==='http' && !e.insecure && e.status===200 &&
+  (e.url===url || (url===portal && e.url===portal.slice(0,-1)));
+const blocked = e => e.ip===ip('10.42.10.20') && !e.ok &&
+  (e.type==='ping' || (e.type==='http' && e.stage==='connect' && e.code===28 && (e.url===clinic || /^https:\/\/10\.42\.10\.20(\/|$)/.test(e.url))));
 
 function handoverMission(ticket) {
   const { id, title, code, station, brief, radioWin, probes, checks, why, pitfall } = ticket;
@@ -132,7 +137,7 @@ function handoverMission(ticket) {
     } }],
     evidence: checks.map(([host, url]) => ({
       label: host + ' — curl ' + url + ' (200)',
-      match: ev => ev.type === 'http' && ev.host === host && ev.url === url && ev.status === 200,
+      match: ev => ev.host === host && fetched(ev,url) && (id !== 'M19' || ev.family === 6),
     })),
     hints: [probes[0][2] + ' on ' + probes[0][0] + ' with ' + probes[0][1], probes.at(-1)[3], fix],
     debrief: {
@@ -155,7 +160,7 @@ export const MISSIONS = [
     radioWin: 'Uplink is up. Dispatch still has no usable address, though. Check the DHCP service.',
     payoff: { view: 'room', title: 'The floor has its uplink back' },
     goals: [{ label: 'EDGE-RTR Gi0/1 has link to ACCESS-SW Gi0/1', check: eng => { const p = eng.peerOf('EDGE-RTR', 'Gi0/1'); return !!p && p.dev === 'ACCESS-SW' && p.port === 'Gi0/1' && eng.portUp('EDGE-RTR', 'Gi0/1'); } }],
-    evidence: [{ label: 'Confirm the link from a device console (a show command on ACCESS-SW or EDGE-RTR)', match: ev => isShow(ev) && ['ACCESS-SW', 'EDGE-RTR'].includes(ev.host) }],
+    evidence: [{ label: 'Confirm Gi0/1 is up on ACCESS-SW or EDGE-RTR (show interfaces g0/1)', match: ev => ev.type === 'command' && ev.linksUp?.includes('Gi0/1') && ['ACCESS-SW', 'EDGE-RTR'].includes(ev.host) }],
     hints: [
       'Everything that needs the router crosses ACCESS-SW Gi0/1. At the switch console: "enable", then "show interfaces status". Which port has no link?',
       'Gi0/1 is "notconnect". Test the cable from the switch: "test cable-diagnostics tdr interface g0/1", then "show cable-diagnostics tdr interface g0/1". All four pairs "Open" at about 2 m means the copper ends ~2 m away, at the patch panel: the run inside the rack is fine, nothing continues from the front of the panel.',
@@ -185,7 +190,7 @@ export const MISSIONS = [
       // a scope that lost its options on the way would pass here and stop the next incidents for no visible reason
       { label: 'The lease names the clinic gateway and our DNS server', check: eng => { const l = eng.s.devices['DISPATCH-01'].lease; return l?.gw === A(eng, 'clinic', 1) && l.dns?.[0] === A(eng, 'clinic', 10); } },
     ],
-    evidence: [{ label: 'Confirm the lease on DISPATCH-01 (ipconfig)', match: ev => (ev.type === 'dhcp' && ev.host === 'DISPATCH-01' && ev.ok) || (ev.type === 'command' && ev.host === 'DISPATCH-01' && /^ipconfig/i.test(ev.line)) }],
+    evidence: [{ label: 'Confirm the lease on DISPATCH-01 (ipconfig)', match: ev => (ev.type === 'dhcp' && ev.host === 'DISPATCH-01' && ev.ok) || (ev.type === 'command' && ev.host === 'DISPATCH-01' && /^ipconfig(?:\s+\/all)?$/i.test(ev.line)) }],
     hints: [
       'At DISPATCH-01 run "ipconfig /all". An "Autoconfiguration IPv4 Address" in 169.254.0.0/16 (APIPA) means the PC asked for DHCP and nobody answered.',
       'The DHCP server is CORE-SRV. Check it: "systemctl status isc-dhcp-server", and read why it stopped: "journalctl -u isc-dhcp-server". Logs usually name the exact file and line. With several errors, fix the first one and test again: the others are often its fallout.',
@@ -219,7 +224,7 @@ export const MISSIONS = [
       // as the PC sees it: with an old answer in its DNS cache it still opens the wrong server
       { label: 'HTTPS health check from DISPATCH-01 succeeds', check: eng => !!httpRequest(eng, eng.s.devices['DISPATCH-01'], 'https://clinic.ops.example/health', { record: false }).ok },
     ],
-    evidence: [{ label: 'Prove it from DISPATCH-01: curl https://clinic.ops.example/health returns 200', match: ev => ev.type === 'http' && ev.host === 'DISPATCH-01' && /clinic\.ops\.example/.test(ev.url) && ev.status === 200 }],
+    evidence: [{ label: 'Prove it from DISPATCH-01: curl https://clinic.ops.example/health returns 200', match: ev => ev.host === 'DISPATCH-01' && fetched(ev,clinic) }],
     hints: [
       'Compare two facts at DISPATCH-01: "nslookup clinic.ops.example" (what DNS says) and the IPAM sheet on the network map (where CLINIC-APP really lives). Ping succeeding only proves something answers.',
       'The A record points at CLINIC-OLD, which is still powered and serving a 503. The zone file is on CORE-SRV: "cat /etc/bind/db.ops.example".',
@@ -252,7 +257,7 @@ export const MISSIONS = [
       { label: 'EDGE-RTR has a usable default route', check: eng => eng.routes('EDGE-RTR').table.some(r => r.len === 0) },
       { label: 'DISPATCH-01 reaches https://backup.example.net', check: eng => httpOk(eng, 'DISPATCH-01', 'https://backup.example.net/health') },
     ],
-    evidence: [{ label: 'Prove the backup API answers: curl https://backup.example.net/health (200) from an inside host', match: ev => ev.type === 'http' && /backup\.example\.net/.test(ev.url) && ev.status === 200 }],
+    evidence: [{ label: 'Prove the backup API answers: curl https://backup.example.net/health (200) from an inside host', match: ev => inside(ev) && fetched(ev,'https://backup.example.net/health') }],
     hints: [
       'At DISPATCH-01: "tracert 203.0.113.20". Which device reports the failure, and what does it say?',
       'EDGE-RTR replies "Destination host unreachable": it has no route out. On EDGE-RTR, compare "show ip route" (Gateway of last resort?) with "show running-config | include ip route" and the WAN subnet in "show ip interface brief". Is the configured next hop on any connected network?',
@@ -296,8 +301,8 @@ export const MISSIONS = [
       { label: 'Backups still reach the offsite API', check: eng => httpOk(eng, 'CORE-SRV', 'https://backup.example.net/health') },
     ],
     evidence: [
-      { label: 'From GUEST-KIOSK, show the clinic is now blocked (curl or ping fails)', match: ev => ev.host === 'GUEST-KIOSK' && (ev.type === 'http' || ev.type === 'ping') && clinicTarget(ev) && !ev.ok },
-      { label: 'From GUEST-KIOSK, show the internet still works (curl https://portal.example.net)', match: ev => ev.host === 'GUEST-KIOSK' && ev.type === 'http' && /portal\.example\.net/.test(ev.url) && ev.status === 200 },
+      { label: 'From GUEST-KIOSK, show the clinic is now blocked (curl or ping fails)', match: ev => ev.host === 'GUEST-KIOSK' && blocked(ev) },
+      { label: 'From GUEST-KIOSK, show the internet still works (curl https://portal.example.net)', match: ev => ev.host === 'GUEST-KIOSK' && fetched(ev,portal) },
     ],
     hints: [
       'Prove the exposure first. At GUEST-KIOSK: "ipconfig /all" and "curl https://clinic.ops.example/health". Which subnet did the guest get?',
@@ -349,7 +354,7 @@ export const MISSIONS = [
       { label: 'NURSE-STATION reaches clinic records', check: eng => httpOk(eng, 'NURSE-STATION', 'https://clinic.ops.example/health') },
       { label: 'DISPATCH-01 reaches clinic records', check: eng => httpOk(eng, 'DISPATCH-01', 'https://clinic.ops.example/health') },
     ],
-    evidence: [{ label: 'Verify from a clinic host (curl the clinic health check from NURSE-STATION or DISPATCH-01)', match: ev => ev.type === 'http' && ['NURSE-STATION', 'DISPATCH-01'].includes(ev.host) && /clinic\.ops\.example/.test(ev.url) && ev.status === 200 }],
+    evidence: [{ label: 'Verify from a clinic host (curl the clinic health check from NURSE-STATION or DISPATCH-01)', match: ev => ['NURSE-STATION', 'DISPATCH-01'].includes(ev.host) && fetched(ev,clinic) }],
     aftershock: {
       delay: 15,
       radio: 'Riser A just went dark. The construction crew cut a cable in the shaft.',
@@ -422,7 +427,7 @@ export const MISSIONS = [
       { label: 'STAFF-LAPTOP reaches clinic records', check: eng => httpOk(eng, 'STAFF-LAPTOP', 'https://clinic.ops.example/health') },
     ],
     constraints: [{ label: 'Dispatch still reaches clinic records', check: eng => httpOk(eng, 'DISPATCH-01', 'https://clinic.ops.example/health') }],
-    evidence: [{ label: 'From STAFF-LAPTOP, curl the clinic health check (200)', match: ev => ev.type === 'http' && ev.host === 'STAFF-LAPTOP' && /clinic\.ops\.example/.test(ev.url) && ev.status === 200 }],
+    evidence: [{ label: 'From STAFF-LAPTOP, curl the clinic health check (200)', match: ev => ev.host === 'STAFF-LAPTOP' && fetched(ev,clinic) }],
     hints: [
       'At STAFF-LAPTOP, "ipconfig /all": APIPA. Yet CORE-SRV is running and dispatch renews fine. What is different about VLAN 20?',
       'A DHCP Discover is a broadcast; routers do not forward broadcasts. On CORE-SRV, "journalctl -u isc-dhcp-server" never shows a Discover via 10.42.20.1. On EDGE-RTR compare "show running-config interface g0/1.20" with "show running-config interface g0/1.30".',
@@ -463,7 +468,7 @@ export const MISSIONS = [
       { label: 'Door controllers still reach their gateway', check: eng => reaches(eng, 'DOOR-CTRL', A(eng, 'cams', 65), 'icmp') },
       { label: 'Dispatch still reaches clinic records', check: eng => httpOk(eng, 'DISPATCH-01', 'https://clinic.ops.example/health') },
     ],
-    evidence: [{ label: 'Confirm all 50 feeds (CCTV wall in Sector B, or dhcp-lease-list on CORE-SRV)', match: ev => (ev.type === 'view' && ev.what === 'cctv') || (ev.host === 'CORE-SRV' && ev.type === 'command' && /lease|journalctl/.test(ev.line)) }],
+    evidence: [{ label: 'Check all 50 feeds on the CCTV wall in Sector B or all 50 camera leases with dhcp-lease-list on CORE-SRV', match: ev => (ev.type === 'view' && ev.what === 'cctv' && ev.live === 50) || (ev.host === 'CORE-SRV' && ev.type === 'command' && ev.leasesShown?.CAMERAS === 50) }],
     hints: [
       'Only some cameras stream. On CORE-SRV: "journalctl -u isc-dhcp-server | grep -i free". What does "no free leases" say about the scope?',
       'The camera scope is a /27: 30 usable addresses, and the pool (.10–.30) is only 21. Fifty cameras need at least a /26 (62 usable). 10.42.40.64/27 (.64–.95) already belongs to the door controllers (EDGE-RTR Gi0/1.41). A /26 starts on a multiple of 64: 10.42.40.0/26 (.0–.63) and 10.42.40.128/26 (.128–.191) are both free, but 10.42.40.64/26 or 10.42.40.0/25 would contain the door block. Pick a free block.',
@@ -513,7 +518,7 @@ export const MISSIONS = [
       { label: 'Voice line MOS ≥ 4.0', check: eng => { eng.evaluateFlows({ record: false }); const m = eng.s.flowState.voice?.metric; return !!m && m.mos >= 4.0; } },
     ],
     constraints: [{ label: 'Dispatch still reaches clinic records', check: eng => httpOk(eng, 'DISPATCH-01', 'https://clinic.ops.example/health') }],
-    evidence: [{ label: 'Place a test call from the dispatch phone (MOS ≥ 4.0), or show 0% loss with pathping', match: ev => (ev.type === 'voip-test' && ev.mos >= 4.0) || (ev.type === 'pathping' && ev.loss === 0) }],
+    evidence: [{ label: 'Place a test call from the dispatch phone (MOS ≥ 4.0), or show 0% loss across the uplink (pathping backup.example.net)', match: ev => (ev.type === 'voip-test' && ev.mos >= 4.0) || (ev.type === 'pathping' && ev.ok && ev.loss === 0 && ev.links?.includes('patch:P01-P04')) }],
     outcome(eng) {
       const l = eng.linkAt('EDGE-RTR', 'Gi0/1'), ls = eng.linkStatus(l.id), far = eng.peerOf('EDGE-RTR', 'Gi0/1');
       const ends = [eng.s.devices['EDGE-RTR'].ports['Gi0/1'], eng.s.devices[far.dev].ports[far.port]];
@@ -657,7 +662,7 @@ export const MISSIONS = [
       { label: 'Guests still reach the portal', check: eng => httpOk(eng, 'GUEST-KIOSK', 'https://portal.example.net/') },
       { label: 'Guest isolation still holds', check: houseShut },
     ],
-    evidence: [{ label: 'From an inside host, curl https://backup6.example.net/health (200 over IPv6)', match: ev => ev.type === 'http' && /backup6\.example\.net/.test(ev.url) && ev.status === 200 && !['BACKUP', 'PORTAL', 'RESOLVER', 'SIP-GW'].includes(ev.host) }],
+    evidence: [{ label: 'From an inside host, curl https://backup6.example.net/health (200 over IPv6)', match: ev => inside(ev) && ev.family === 6 && fetched(ev,'https://backup6.example.net/health') }],
     hints: [
       'Start where the backup runs. On CORE-SRV: "dig AAAA backup6.example.net" (the name has an IPv6 address only), then "ip -6 addr" and "ip -6 route". A host with nothing but an fe80:: link-local address and no default route cannot reach any IPv6 destination beyond its own link. DISPATCH-01 is the same: "ipconfig" lists only a Link-local IPv6 Address.',
       'Hosts get their IPv6 prefix and default router from the router\'s Router Advertisements (SLAAC). On EDGE-RTR, "show ipv6 interface brief" shows IPv6 nowhere. IOS sends RAs only with "ipv6 unicast-routing" and an IPv6 prefix on the LAN interface, and hosts autoconfigure only from a /64. There is no NAT for IPv6 here: the ISP routes 2001:db8:42::/48 to 2001:db8:ffff:1::2, so EDGE-RTR needs exactly that WAN address, plus a default route to the ISP.',
@@ -740,7 +745,7 @@ export const MISSIONS = [
       { label: 'Every service that worked before the change still works', check: eng => { eng.evaluateFlows({ record: false }); return (eng.s.flowBaseline?.M12 || []).every(id => eng.s.flowState[id]?.ok); } },
     ],
     evidence: [
-      { label: 'Branch → clinic: from BRANCH-PC (ssh admin@10.43.10.50 from DISPATCH-01) curl the clinic health check (200), or ping 10.42.10.20 from BRANCH-RTR with "source g0/2"', match: ev => (ev.type === 'http' && ev.host === 'BRANCH-PC' && /clinic\.ops\.example/.test(ev.url) && ev.status === 200) || (ev.type === 'ping' && ev.host === 'BRANCH-RTR' && ev.ok && ev.src !== undefined && (ev.src >>> 8) === (ip('10.43.10.0') >>> 8)) },
+      { label: 'Branch → clinic: from BRANCH-PC (ssh admin@10.43.10.50 from DISPATCH-01) curl the clinic health check (200), or ping 10.42.10.20 from BRANCH-RTR with "source g0/2"', match: ev => (ev.host === 'BRANCH-PC' && fetched(ev,clinic)) || (ev.type === 'ping' && ev.host === 'BRANCH-RTR' && ev.ok && ev.ip === ip('10.42.10.20') && ev.src !== undefined && (ev.src >>> 8) === (ip('10.43.10.0') >>> 8)) },
       { label: 'Clinic → branch: ping the branch PC 10.43.10.50 from DISPATCH-01', match: ev => ev.type === 'ping' && ev.host === 'DISPATCH-01' && ev.ok && ev.ip === ip('10.43.10.50') },
     ],
     hints: [

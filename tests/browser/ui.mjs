@@ -998,7 +998,14 @@ const GROUPS = {
       await p.keyboard.press('Escape');
     });
     await check('leaving during the win: the result is kept and no report comes after', async () => {
-      await app(p, () => { window.__SZ__.run('ACCESS-SW', 'enable'); window.__SZ__.run('ACCESS-SW', 'show interfaces status'); });
+      const tip = await app(p, () => {
+        const g=window.__SZ__;
+        g.run('ACCESS-SW', 'enable');
+        return g.run('ACCESS-SW','show version').join(' ');
+      });
+      assert.match(tip,/repaired port/);
+      assert.equal(await app(p,a=>a.lastEval.status),'verify');
+      await app(p, () => window.__SZ__.run('ACCESS-SW', 'show interfaces status'));
       await p.waitForFunction(() => window.__SZ__.app.campaign?.st.results.length === 1);
       await p.waitForTimeout(1800);
       await app(p, a => a.quitToTitle());
@@ -1006,6 +1013,19 @@ const GROUPS = {
       assert.deepEqual(await p.evaluate(() => [document.querySelectorAll('#ui > .overlay').length, document.querySelectorAll('#title').length]), [0, 1]);
       assert.equal(await app(p, a => a.progress.missions.M01.completions), 1);
       assert.match(await p.textContent('#title .stub'), /Incident 02/);
+    });
+    await check('the incident archive recovers the operator’s actual sign-off and keeps the next incident intact', async () => {
+      const saved=()=>p.evaluate(()=>localStorage.getItem('signalzero.save.v3'));
+      const before=await saved();
+      await p.getByRole('button',{name:/Incident replay/}).click();
+      await p.getByRole('button',{name:'Read reports'}).press('Enter');
+      assert.equal(await p.locator('.mtile').count(),1);
+      await p.locator('[data-incident="M01"]').click();
+      assert.match(await p.locator('.proof-slip').innerText(),/ACCESS-SW.*Gi0\/1.*Link up/s);
+      await p.keyboard.press('Escape');
+      assert.ok(await p.locator('[data-incident="M01"]').evaluate(el=>el===document.activeElement));
+      await p.getByRole('button',{name:'Back',exact:true}).click();
+      assert.equal(await saved(),before);
     });
     await check('a shift saved by an older version goes on from a clean copy of the incident; results stay', async () => {
       await app(p, () => { const k = 'signalzero.save.v3', s = JSON.parse(localStorage.getItem(k)); delete s.s.devices['BRANCH-RTR']; localStorage.setItem(k, JSON.stringify(s)); });

@@ -319,7 +319,9 @@ function pathping(eng, d, args) {
   // the result counts for the target only if the target itself answered
   const end = hops[hops.length - 1];
   const reached = !!end && end.kind === 'reply';
-  eng.event({ type: 'pathping', host: d.id, target, ip, ok: reached, loss: reached ? Math.round((1 - (end.pass ?? 1)) * 100) : 100 });
+  eng.event({ type: 'pathping', host: d.id, target, ip, ok: reached,
+    links: reached ? end.fwd.hops.filter(h=>h.kind==='l2').map(h=>h.link) : [],
+    loss: reached ? Math.round((1 - (end.pass ?? 1)) * 100) : 100 });
   return { lines: L, trace: r, code: 0 };
 }
 

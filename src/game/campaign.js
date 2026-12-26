@@ -12,6 +12,7 @@ import { restoreOps } from './operations.js';
 import { restoreBadges } from './badges.js';
 import { restoreCloud } from './station-cloud.js';
 import { VPN } from '../engine/vpn.js';
+import { observed,signoff } from './signoff.js';
 
 /**
  * A stored shift, ready to go on. One from an older version may lack devices that today's incidents need. Then the network
@@ -73,6 +74,7 @@ export class Campaign {
     this.st.cutAt = null;
     this.st.outage = null;
     this.st.trigger = null;
+    delete this.st.clearedProof;
     MISSIONS[i].setup?.(eng);
     this.st.startEvent = eng.s.eventSeq; // Exclude CLI changes made by the incident itself.
     eng.evaluateFlows();
@@ -93,7 +95,7 @@ export class Campaign {
     const since = this.st.okSince;
     return (m.evidence || []).map(req => ({
       label: req.label,
-      ok: since !== null && this.eng.s.events.some(ev => ev.seq > since && req.match(ev)),
+      ok: !!observed(this.eng,req,since),
     }));
   }
 
@@ -128,6 +130,9 @@ export class Campaign {
     const evidence = this.evidenceStatus();
     if (!evidence.every(e => e.ok)) return { status: 'verify', goals, constraints, evidence };
     if (m.aftershock) {
+      // These checks belong to the first restoration. The follow-up
+      // fault can outlive the event buffer and change the configuration.
+      this.st.clearedProof = signoff(eng,m,this.st);
       this.st.phase = 'armed';
       this.st.armAt = eng.s.t + m.aftershock.delay;
       return { status: 'cleared', goals, constraints, evidence, radio: m.radioWin.split('.')[0] + '.' };
@@ -174,6 +179,7 @@ export class Campaign {
     const result = {
       id: m.id, title: m.title, simSeconds: Math.round(eng.s.t - this.st.startT), hints, changes: changes.length,
       changeList: changes.map(c => c.desc), commands: cmds.length, unknownCommands: cmds.filter(c => c.unknown).length,
+      receipt: this.st.clearedProof ?? signoff(eng,m,this.st),
       outcome, reputation: Math.max(100, rep), completedAt: Date.now(),
     };
     this.st.results.push(result);

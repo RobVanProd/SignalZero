@@ -1,3 +1,4 @@
+import { iosIs } from '../cli/match.js';
 import { FIRST_TRAIN } from './first-train.js';
 import { RESPONSES } from './response.js';
 import { POWER_LIGHT, RESTORE_POE } from './power-light.js';
@@ -27,7 +28,7 @@ const step = (id, dev, text, title, how, learned, done) => ({
 function inspect(id, dev, text, title, learned) {
   const prefix = ios(dev) ? 'Use enable from > or end from config mode. ' : '';
   return step(id, dev, text, title, prefix + 'Run ' + text + '.', learned,
-    c => c.ran(dev, line => line.trim().toLowerCase() === text.toLowerCase()));
+    c => c.ran(dev, line => (ios(dev) ? iosIs(line,text) : line.trim().toLowerCase().replace(/\s+/g,' ') === text.toLowerCase())));
 }
 
 // Explain consequential commands beside the prompt, while the player can still

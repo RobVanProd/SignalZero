@@ -14,7 +14,7 @@ import { repairPlant } from '../../src/content/power-light.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../../src/engine/engine.js';
-import { buildDistrict, patchConnect, dhcpdConf, zoneFile, net } from '../../src/content/district.js';
+import { buildDistrict, patchConnect, patchDisconnect, dhcpdConf, zoneFile, net } from '../../src/content/district.js';
 import { MISSIONS, cli, buildMissionStart } from '../../src/content/missions.js';
 import { Campaign } from '../../src/game/campaign.js';
 import { Coach } from '../../src/game/coach.js';
@@ -32,6 +32,9 @@ test('iosIs accepts IOS abbreviations and interface short names, rejects incompl
   assert.ok(!iosIs('show cable-diagnostics tdr g0/1', 'show cable-diagnostics tdr interface g0/1'));
   assert.ok(!iosIs('show cable-diagnostics tdr interface g0/2', 'show cable-diagnostics tdr interface g0/1'));
   assert.ok(iosIs('do sh run | i ip route', 'show running-config'));
+  assert.ok(!iosIs('sh ip route 10.42.10.20','show ip route 10.43.10.50'));
+  assert.ok(!iosIs('sh vlan id 20','show vlan id 10'));
+  assert.ok(iosIs('sh run | i logging','show running-config | include ntp|logging'));
 });
 
 /** A minimal stand-in for the App: what the coach reads and the feedback it gives. */
@@ -301,6 +304,12 @@ test('M20 requires both repairs and discards stale proof even if the desks are t
   assert.equal(coach.current().where, 'DISPATCH-01');
   run('CLINIC-APP', 'systemctl stop nginx');
   assert.equal(camp.evaluate().status, 'open');
+  coach.update();
+  assert.equal(coach.current().id,'fix-0');
+  assert.equal(coach.current().where,'CLINIC-APP');
+  assert.ok(!coach.done.has('verify'));
+  coach.reset(camp.mission,camp.st.coach.M20);
+  assert.equal(coach.current().id,'fix-0');
   run('CLINIC-APP', 'systemctl start nginx');
   assert.equal(camp.evaluate().status, 'verify');
   run('DISPATCH-01', chart);
@@ -309,4 +318,27 @@ test('M20 requires both repairs and discards stale proof even if the desks are t
   assert.equal(coach.current().where, 'NURSE-STATION');
   run('NURSE-STATION', chart);
   assert.equal(camp.evaluate().status, 'won');
+});
+
+test('opening the link during sign-off returns the coach to the patch and keeps earlier diagnostics', () => {
+  const {eng,camp,coach}=harness(0);
+  patchConnect(eng,'P01','P04');
+  assert.equal(camp.evaluate().status,'verify');
+  coach.update();
+  assert.equal(coach.current().id,'verify');
+  patchDisconnect(eng,'P01');
+  assert.equal(camp.evaluate().status,'open');
+  coach.update();
+  assert.equal(coach.current().id,'patch');
+  assert.ok(coach.done.has('tdr-show'));
+  assert.equal(coach.last,null);
+});
+
+test('a new IOS diagnostic accepts abbreviations and still checks the interface', () => {
+  const {run,coach}=harness(6);
+  run('STAFF-LAPTOP','ipconfig /all');
+  run('EDGE-RTR','enable','sh run int gi0/1.10');
+  assert.equal(coach.current().id,'compare');
+  run('EDGE-RTR','sh run int gi0/1.30');
+  assert.equal(coach.current().id,'staff');
 });

@@ -114,6 +114,13 @@ test('full campaign: each mission starts broken, needs verification, and is won 
       }
     }
     assert.equal(r.status, 'won', `${m.id} should be won (got ${r.status}: ${JSON.stringify(r.goals)} ${JSON.stringify(r.evidence)})`);
+    assert.equal(r.result.receipt.length,m.evidence.length,m.id+' has a receipt for every proof');
+    let seq=0;
+    for (const row of r.result.receipt) {
+      assert.ok(row.at && row.test && row.result && !/undefined|NaN|nightshift/i.test(JSON.stringify(row)),m.id+' '+JSON.stringify(row));
+      assert.ok(row.seq>seq && row.seconds<=r.result.simSeconds,m.id+' readings follow the actual test order');
+      seq=row.seq;
+    }
     // Regression: the game loop keeps evaluating after a win; that must not record (or debrief) it again.
     const recorded = camp.st.results.length;
     eng.advance(2);
