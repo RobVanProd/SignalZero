@@ -70,7 +70,8 @@ export class DispatchScreen {
     desk.file = d.file;
     if (!d.file.active && d.file.last && !fresh) return this.receipt();
     if (!d.file.active) {
-      d.start(this.mode, Math.random, id => openFile(load(desk, FIELD_KEY + id)).history);
+      d.start(this.mode, Math.random, id => openFile(load(desk, FIELD_KEY + id)).history,
+        id => desk.otherSites(id,'dispatch'));
       if (!desk.save()) return;
     }
     this.ticket();

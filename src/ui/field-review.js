@@ -74,7 +74,7 @@ export class ReviewScreen {
     this.desk.page(h('div',{class:'fd-desk rv'},left,right));
   }
   start(repeat) {
-    const ledger=id=>openFile(load(this.desk,FIELD_KEY+id));
+    const ledger=id=>({...openFile(load(this.desk,FIELD_KEY+id)),other:this.desk.otherSites(id,'review')});
     if(this.run.start(repeat,Math.random,ledger) && this.desk.save())this.ticket();
   }
 

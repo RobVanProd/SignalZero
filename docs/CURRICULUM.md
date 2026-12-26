@@ -71,6 +71,8 @@ Choose **Prepare release**. Approve the whole proposal, change it or send it bac
 
 Each mixed round uses one instrument per domain. Eight mixed rounds rotate through 40 instruments drawn from the existing field orders. They sample all 25 headings, with two forecasts per order. Each heading can encompass many more skills. The five-ticket format gives equal space to the domains. The exam uses different weights.
 
+When choosing a site, the game now also checks recent visits to that instrument in the other two modes. It favors installations outside open assignments where the previous settings fail. The seven sites per instrument can recur. A saved draft and the conditions of a due field recheck take priority.
+
 The log retains the ten latest rounds. Choose any ticket and **Try again on a copy** to practice with the exact data without rewriting your first result. **Same skills, new sites** repeats the most recent round on changed installations. A repeat started at least 24 hours after filing that round is marked delayed. A new mix continues the instrument rotation. **Download round CSV** exports only five rows of summary information. It omits answers, configuration, and free text.
 
 ## Night shift evidence by objective

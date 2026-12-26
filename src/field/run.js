@@ -25,9 +25,31 @@ export function validPlan(job, config) {
   return !Object.keys(v.errors).length && healthy(job.read(v.config));
 }
 
+// Preserve the requirements of the current mode first. Within that pool,
+// prefer sites outside open assignments and where the most recent working
+// solution from another mode fails. Use the least recently seen sites.
+export function sitePool(spec, candidates, history, other = []) {
+  let pool = candidates;
+  if (other.length) {
+    const free = pool.filter(n => !other.some(t => t.active && t.n === n));
+    if (free.length) pool = free;
+    const last = other.filter(t => t.config).sort((a,b) => b.at - a.at)[0];
+    if (last) {
+      const different = pool.filter(n => n !== last.n);
+      if (different.length) pool = different;
+      const changed = pool.filter(n => !validPlan(spec.make(n),last.config));
+      if (changed.length) pool = changed;
+    }
+  }
+  const visited = [...history,...other].sort((a,b) => (a.at ?? Infinity) - (b.at ?? Infinity)).map(t => t.n);
+  const age = n => visited.lastIndexOf(n);
+  const oldest = Math.min(...pool.map(age));
+  return pool.filter(n => age(n) === oldest);
+}
+
 // Avoid the copy-last-ticket shortcut. A changed address printed on the form is
 // insufficient if deploying the previous solution still makes every service work.
-export function nextSite(spec, file, salt, now = Date.now()) {
+export function nextSite(spec, file, salt, now = Date.now(), other = []) {
   const last = file.history.at(-1);
   const prior = last?.config || settings(spec.make(0), 'ref');
   const viable = [];
@@ -40,10 +62,7 @@ export function nextSite(spec, file, salt, now = Date.now()) {
     const fresh = viable.filter(n => n !== file.firstSolo.n && !validPlan(spec.make(n), file.firstSolo.config));
     if (fresh.length) viable.splice(0, viable.length, ...fresh);
   }
-  const recent = file.history.map(h => h.n).reverse();
-  const age = n => recent.includes(n) ? recent.indexOf(n) : Infinity;
-  const oldest = Math.max(...viable.map(age));
-  const pool = viable.filter(n => age(n) === oldest);
+  const pool = sitePool(spec, viable, file.history, other);
   return pool[(salt >>> 0) % pool.length];
 }
 
@@ -67,7 +86,7 @@ export function workOrder(spec, n, started, assisted) {
 }
 
 export class FieldRun {
-  constructor(spec, file, { solo = false, salt = 0, clock = Date.now, site = null } = {}) {
+  constructor(spec, file, { solo = false, salt = 0, clock = Date.now, site = null, other = [] } = {}) {
     this.spec = spec;
     this.file = file;
     this.clock = clock;
@@ -94,7 +113,7 @@ export class FieldRun {
     }
     if (!active) {
       const started = clock();
-      const n = site ?? nextSite(spec, file, salt, started);
+      const n = site ?? nextSite(spec, file, salt, started, other);
       active = workOrder(spec, n, started, !solo);
     }
     this.state = file.active = active;

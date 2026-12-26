@@ -7,6 +7,7 @@ import { DISTRICTS, DISTRICT_IDS } from '../brand/halden.js';
 import { objective } from '../exam/syllabus.js';
 import { CHAPTERS, FIELD_MISSIONS, fieldMission } from '../field/index.js';
 import { FieldRun, openFile, FIELD_KEY, statusOf, DAY } from '../field/run.js';
+import { otherSites } from '../field/site-history.js';
 import { display, configure, settings } from '../field/instruments.js';
 import { reverseExercise } from './reverse-change.js';
 import { repairStep } from '../field/walkthrough.js';
@@ -222,8 +223,13 @@ export class FieldDesk {
     this.bench();
   }
 
+  otherSites(id,mode) {
+    return otherSites(key => this.volatile.get(key) || this.store.load(key),id,mode);
+  }
+
   start(solo) {
-    this.run = new FieldRun(this.m, this.file, { solo, salt: Math.floor(Math.random() * 0x100000000) });
+    this.run = new FieldRun(this.m, this.file, { solo, salt: Math.floor(Math.random() * 0x100000000),
+      other:this.otherSites(this.m.id,'field') });
     if (!this.save()) return;
     this.site();
   }

@@ -4,7 +4,7 @@
 import { configure, healthy, settings } from './instruments.js';
 import { fieldMission } from './index.js';
 import { TRAYS,reviewTicket } from './review-tickets.js';
-import { DAY, SITE_COUNT, validPlan } from './run.js';
+import { DAY, SITE_COUNT, sitePool, validPlan } from './run.js';
 
 export const REVIEW_KEY='signalzero.review.v1';
 export const ANSWERS=['pass','fail','unsure'];
@@ -70,19 +70,19 @@ function draw(pool,file,prev,repeat,rand) {
 }
 
 function newSite(m,history,ledger,rand) {
-  const past=history.flatMap(r=>r.items.filter(t=>t.field===m.id));
+  const past=history.flatMap(r=>r.items.filter(t=>t.field===m.id).map(t=>({...t,at:r.at})));
   const prev=past.at(-1);
-  const visited=[...(ledger?.history || []).map(r=>r.n), ...past.map(t=>t.n)];
   const prior=prev?prev.release && validPlan(m.make(prev.n),prev.release)?prev.release:settings(m.make(prev.n),'ref'):
     ledger?.history?.at(-1)?.config || settings(m.make(0),'ref');
   // A different label is insufficient if the old settings still work.
   const sites=Array.from({length:SITE_COUNT-1},(_,k)=>k+1).filter(n=>n!==prev?.n);
   const changed=sites.filter(n=>!validPlan(m.make(n),prior));
   const viable=changed.length?changed:sites;
-  const unused=viable.filter(n=>n!==ledger?.active?.n && !visited.includes(n));
-  const age=n=>visited.lastIndexOf(n);
-  const oldest=Math.min(...viable.map(age));
-  return choose(unused.length?unused:viable.filter(n=>age(n)===oldest),rand);
+  const related=[...(ledger?.other || [])];
+  if (ledger?.active) related.push({n:ledger.active.n,active:true});
+  const labs=ledger?.history || [];
+  if (prev && labs.length) related.push(labs.at(-1));
+  return choose(sitePool(m,viable,[...labs,...past],related),rand);
 }
 
 // A plausible proposal can fix some things while missing another requirement.

@@ -73,7 +73,7 @@ export class Dispatch {
     if (this.file.active) this.mount();
   }
 
-  start(mode = 'mixed', random = Math.random, history = () => []) {
+  start(mode = 'mixed', random = Math.random, history = () => [], other = () => []) {
     const f = this.file;
     if (f.active) return;
     const choices = (mode === 'one' ? one : mode === 'two' ? two : masks).filter(m => m !== f.last?.mask);
@@ -83,8 +83,12 @@ export class Dispatch {
       const spec = fieldMission(p.field);
       const recent = history(spec.id).slice(-7);
       const last = f.last?.slots[i];
-      if (last) recent.push({ n: last.n, config: last.config });
-      const n = nextSite(spec, { history: recent }, Math.floor(random() * 0x100000000), started);
+      const seen = [...other(spec.id)];
+      if (last) {
+        if(recent.length) seen.push(recent.at(-1));
+        recent.push({ n: last.n, config: last.config, at:f.last.at });
+      }
+      const n = nextSite(spec, { history: recent }, Math.floor(random() * 0x100000000), started, seen);
       return { n, seen: false, cite: null };
     });
     f.active = { mask, slots, started, selected: null, leads: [], checks: 0 };
