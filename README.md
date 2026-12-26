@@ -28,11 +28,22 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 
 ## A first session
 
-Start with **Lesson 1**. Follow the cables, choose the switch and send a ping to the other desk. Then call the server. Select each frame to see why the IP destination stays the same when the local delivery address changes. The walkthrough is optional. Skipping or finishing resets the demo network before your first task.
+1. **Start the lesson.** In **Next hop**, ping another desk, then a server across a router. Follow each frame. Look for the address that changes at the router and the one that stays the same. Repair a new case and read your handover.
 
-After Lesson 1, choose **Continue training**. You can also open **Training route** directly from the title. Seven stages weave the 105 field missions together with their 35 dispatch calls. After a guided repair the route suggests a new site solo. A call follows practice on all three of its instruments. The route also suggests related console lessons and night incidents. These are optional and keep their own records. **Night shift practice** opens a separate copy of the district. For the route without 3D, use `?field=route`.
+2. **Continue on the training route.** Try F01 at the clinic patch panel. Change one lead on the working example, predict which outlets will fail and test it. Take a guided job. Then try a different site solo.
 
-Try **Field missions → F01** at a working patch panel. Change one lead and see which outlets still work. On the guided job, use the coach’s setting links to work one check at a time. Rehearse your draft on a copy before deployment. Repair a different site, then use **New solo site** to prove you can read unfamiliar labels. In the room, take the first night incident. **M** opens the map and **H** opens the field guide. Each briefing offers a separate practice bench.
+3. **Check what stuck.** Choose **Try three questions** on the repair receipt. Come back at least a day after your first solo repair and choose **Recheck**. The old settings will fail on the new site.
+
+If you already know the basics, choose **Begin night shift** for the 3D campaign or **Network+ course** for the manual, questions and timed exams. The title also offers **Training route** at any time.
+
+## How practice works
+
+Seven stages lead through 105 field missions. Each dispatch call combines three of those instruments into a single investigation. Along the way, you can try a console lesson or work an incident on a separate copy of the city. The route suggests the next step. You can open any job.
+
+The [curriculum](docs/CURRICULUM.md) maps the work to all 25 N10-009 objectives. The [field guide](docs/FIELD_MISSIONS.md) lists each job. The [study point spreadsheet](docs/FIELD_CROSSWALK.csv) shows which decisions or measurements use 414 of the 416 course points. Two points provide background. Mission totals alone cannot establish exam readiness.
+
+<details>
+<summary>Use a working example, follow a signal or look up a field job</summary>
 
 Every working example and guided job includes a walkthrough. In F01–F10 open **Follow the signal** to trace traffic. In the other orders use **Walk the checks** to examine readings and calculations. Choose **First stop** to see where to investigate. Compare a working request with the separate site requirements. For instance, F05 can return HTTP 200 while the firewall still permits other destinations.
 
@@ -40,9 +51,18 @@ After a repair, open **Undo one change on a copy** on the receipt. Choose one se
 
 Choose **Try three questions** on a field receipt to recall the ideas behind the repair. The questions use the ordinary course practice bank. **Exit** brings you back to the receipt. Practice results and submitted exam reports can also suggest field exercises under **Try it on the field desk**. Choose one to apply a topic you missed. **Back to course** returns to your review.
 
+Use **Find field work** to jump to a term, objective or command. Try `DNS`, `2.3` or `show ip route`. Filter for drafts, new jobs, first solo attempts, due rechecks or dispatch calls.
+
+At **F91–F95**, choose a tool or type a command from the test kit. Compare the recorded evidence with the current simulated result. The console works offline and has no access to a real network.
+
+</details>
+
+<details>
+<summary>Read a console and work up to a full clinic installation</summary>
+
 Open **Practice lessons** for six units of console work. Search by topic, command, incident or objective. Try `show ip nat translations`, `M01` or `2.3`. Filter the list for unfinished lessons, first solo attempts or due rechecks. Completed lessons remain available from related incident briefings.
 
-Start a console walkthrough. **Exit lesson** saves the current task in this browser, including the most recent tests. **Reset bench** starts that step over. Save changes in the file editor before leaving. In Lesson 2, compare the messages behind a new lease and a renewal. In Lesson 3, find out why two tools on the same PC can disagree about an address. In Lesson 4, trace a reply across two routers. In Lesson 5, follow an 802.1Q tag and prove a visitor can resolve a name while only staff can open the records page. For the first night call, use Lesson 6 to practice with the same patch controls and cable test as the room. You can also open these lessons from a related incident briefing and return to the paused shift.
+**Exit lesson** saves the current task in this browser, including the most recent tests. **Reset bench** starts that step over. Save changes in the file editor before leaving. In Lesson 2, compare the messages behind a new lease and a renewal. In Lesson 3, find out why two tools on the same PC can disagree about an address. In Lesson 4, trace a reply across two routers. In Lesson 5, follow an 802.1Q tag and prove a visitor can resolve a name while only staff can open the records page. For the first night call, use Lesson 6 to practice with the same patch controls and cable test as the room. You can also open these lessons from a related incident briefing and return to the paused shift.
 
 During a guided task, change **Command guide** from **All lines** to **One at a time** for a shorter list. **From memory** shows the purpose and supplied values. Try typing the command or choose **Show line**. The guide follows accepted examples, including common IOS abbreviations. Try another valid command whenever you like. The task checks the live result.
 
@@ -56,15 +76,23 @@ After the Wi-Fi, dual-stack and recovery workshops, take **Lesson 15 · First ad
 
 To build a network from a plan, try **Lesson 24 · Before the doors open**. Configure the switch, router gateways, relay and policy from an empty clinic LAN. Bring both desks online and sign for positive and negative tests.
 
-Each of the 25 Network+ objectives links to at least one of the 24 console lessons. Every lesson ends with an independent case. Use **Training route → Final case only** for follow-ups. An unaided repair with a matching diagnosis counts as solo. Try a different plan and fault at least a day later for a recheck. The game keeps written explanations for reflection. It cannot judge your reasoning.
+Each of the 25 Network+ objectives links to at least one of the 24 console lessons. Every lesson ends with an independent case. Use **Training route → Final case only** for follow-ups. An unaided repair with a matching diagnosis counts as solo. Try a different plan and fault at least a day later for a recheck. After submitting the final diagnosis, compare readings from your actual setup before and after the repair. The handover shows the original fault alongside your own explanation. The game cannot judge your written reasoning.
+
+</details>
+
+<details>
+<summary>Check your progress or practice a weak topic</summary>
+
+Use **Field missions → Network+ practice plan** to pick an objective. Revisit a missed point, open a course practical, take a dispatch call or draw a night ticket. **Save a practice record → Download CSV** gives you a row for each of the 25 objectives. It leaves out your answers, notes and commands. Direct links such as `?field=plan-2.3` open an objective without loading the room.
 
 For a short check across all five domains, open **Field missions → Change review**. Predict two outcomes on each of five proposals. Approve or edit the plan. Reports open after the fifth decision. Rehearse a missed case, study the linked instrument and use **Same skills, new sites** to repeat later. A missed forecast, failed release or returned plan directs you back to the relevant job in **Network+ practice plan**. Direct entry is `?field=review`.
 
 For an unseen incident choose **Night Shift challenge**. **Practice focus** draws from a topic you select or one that needs work. If you stall, choose **Ask the duty engineer** under Goals or on the pause menu. Accepting the walkthrough costs one hint and shows a comparison using your ticket’s original site. The repair and final checks are yours to carry out. After closing a ticket you can **Review the readings** for free.
 
-Use **Find field work** to jump to a term, objective or command. Try `DNS`, `2.3` or `show ip route`. Filter for drafts, new jobs, first solo attempts, due rechecks or dispatch calls.
+</details>
 
-At **F91–F95**, choose a tool or type a command from the test kit. Compare the recorded evidence with the current simulated result. The console works offline and has no access to a real network.
+<details>
+<summary>Work a night shift, inspect packets or continue a previous campaign</summary>
 
 Each coached night briefing offers an optional **radio check**. Choose what you expect to see, then use the indicated measurement in the room. The coach explains each suggested console command before you send it. Trying both predictions costs no reputation and cannot sign off a service.
 
@@ -92,15 +120,28 @@ In **First Train** (M56–M60), open **M → Cloud**. Bring the departures board
 
 Completed shifts from the 12-, 20-, 30-, 35-, 40-, 45-, 50- and 55-incident builds continue at the next call. Open the game in the same browser profile and origin to use the existing save.
 
-Use **Field missions → Network+ practice plan** to pick an objective. Revisit a missed point, open a course practical, take a dispatch call or draw a night ticket. **Save a practice record → Download CSV** gives you a row for each of the 25 objectives. It leaves out your answers, notes and commands. Direct links such as `?field=plan-2.3` open an objective without loading the room.
-
-See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.md) and [study point spreadsheet](docs/FIELD_CROSSWALK.csv) for the practice routes and limits. Field decisions and readings use 414 study points. Two points provide background. Mission totals alone cannot establish exam readiness.
+</details>
 
 ## What the game is
 
 | Mode | What it trains |
 |---|---|
-| **Lesson 1: Next hop** (start here; a 2D bench, not the 3D world) | How a host decides where to send a packet: address and prefix length, ARP for the next hop, the default gateway, the return path. It shows a working network first, then guided use, a changed example, one fault, and an unguided case. See [`docs/apprenticeship/`](docs/apprenticeship/). |
+| **Practice lessons** | 24 console labs with working examples, guided tasks and independent cases. Start with one packet crossing a room. Finish by bringing a new clinic online. |
+| **Day shift · Field missions** | 105 interactive work orders across 21 chapters. Predict the result of 210 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
+| **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
+| **Change review** | Review a proposal from each exam domain. Eight mixed rounds use 40 field instruments. The first forecasts and the submitted plans stay separate. |
+| **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
+| **Night shift** | 60 incidents across ten acts. Restore the city from a dark operations room and keep services working as new faults arrive. The [campaign list](docs/CURRICULUM.md#campaign-incidents) describes every assignment. |
+| **Incident replay** | Any solved incident from a clean copy of the network at that point. Read the latest sign-off for each completed call. |
+| **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 40, a caller report and a change log. Choose any of the 25 headings under **Practice focus**, follow a recommendation or ask for a surprise. The generator proves each challenge is solvable before handing it out. Verify the affected services after your last change. Each closure explains the underlying fault and suggests a related exercise. |
+| **Skill evidence** | Separate campaign, unguided, delayed and self-reported lab evidence. Every objective has at least one randomized ticket. The record distinguishes recurring topics from headings where only selected skills are practiced. |
+
+<details>
+<summary>See all 24 console lessons</summary>
+
+| Lesson | Practical work |
+|---|---|
+| **Lesson 1 · Next hop** | How a host decides where to send a packet: address and prefix length, ARP for the next hop, the default gateway, the return path. It shows a working network first, then guided use, a changed example, one fault, and an unguided case. See [`docs/apprenticeship/`](docs/apprenticeship/). |
 | **Lessons 2 and 3** | Work with Windows clients, an IOS router and Ubuntu services. Repair DHCP and DNS on a separate practice network, then explain the cause of an unfamiliar fault. [Guide and transfer cases](docs/apprenticeship/SERVICE_LESSONS.md). |
 | **Lessons 4 and 5** | Read routing tables in both directions. Predict what happens on a trunk, configure access ports and test visitor isolation against working services. [Guide and transfer cases](docs/apprenticeship/SERVICE_LESSONS.md). |
 | **Lesson 6** | Measure a good cable. Unplug the uplink, inspect a stored TDR reading, patch the right port and compare speed and duplex at both ends. |
@@ -122,19 +163,13 @@ See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.m
 | **Lesson 22 · Let the reply through** | Compare IPv4 and IPv6. Preserve Neighbor Discovery and allow the approved reply interval without opening new sessions. |
 | **Lesson 23 · The last few bytes** | Observe local and office exits. Route to both the private name server and application. Find the exact echo and TCP limits. |
 | **Lesson 24 · Before the doors open** | Use a floor plan to build a clinic LAN. Stage the two VLANs and visitor policy before connecting the desks. Correct the handoff and save the accepted configuration. |
-| **Day shift · Field missions** | 105 interactive work orders across 21 chapters. Predict the result of 210 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
-| **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
-| **Change review** | Review a proposal from each exam domain. Eight mixed rounds use 40 field instruments. The first forecasts and the submitted plans stay separate. |
-| **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
-| **Night shift** (60 incidents, one persistent network, optional step-by-step coaching throughout) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. Act III pairs similar symptoms across eight handover calls covering port state, trunk tags, DNS, HTTPS, PAT, return routes, IPv6 neighbors and a two-fault finale. In Act IV, ten linked calls combine the district network with remote wireless, power, policy, monitoring and recovery work. Act V has five lobby Wi-Fi incidents. The radio settings change the actual simulated link. Act VI adds five incidents covering split and full tunnels, return routes, MTU and standby testing. Act VII adds five calls about fiber, powered endpoints and emergency supplies. Act VIII adds time, logging, polling, flow control and configuration recovery. Act IX checks identity, authorization, audit records, radio inventory and service trust. Act X adds cloud routing, readiness, capacity planning and dual-stack recovery. |
-| **Incident replay** | Any solved incident from a clean copy of the network at that point. Read the latest sign-off for each completed call. |
-| **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 40, a caller report and a change log. Choose any of the 25 headings under **Practice focus**, follow a recommendation or ask for a surprise. The generator proves each challenge is solvable before handing it out. Verify the affected services after your last change. Each closure explains the underlying fault and suggests a related exercise. |
-| **Skill evidence** | Separate campaign, unguided, delayed and self-reported lab evidence. Every objective has at least one randomized ticket. The record distinguishes recurring topics from headings where only selected skills are practiced. |
 
-Design rules:
+</details>
+
+### Design rules
 
 - **Coach, then fade.** The coached incidents are broken into small steps. Each step says what to do and where, an orange marker points at the place, and the coach explains each result as it appears. Steps are detected from what you actually did and never block a correct fix. Disable coaching in Settings to try the same incidents independently. In randomized challenges you can request a hint or ask the duty engineer for a walkthrough. Either records the ticket as assisted.
-- **The shift has no quiz gates.** Win conditions are behavioral checks against the simulator ("does Ward B's HTTPS request to the records app actually succeed?"), never "did you type this exact line". Any correct fix passes; a "fix" that breaks another service fails the constraints. Questions live in the course, because the exam asks them.
+- **The shift has no quiz gates.** The simulator checks behavior. Can Ward B open the records app over HTTPS? Do visitors stay out? A different repair can pass if it satisfies the same checks. The optional predictions in the room leave the result unchanged.
 - **Fix, then verify.** An incident completes only after the player produces evidence from a user-facing test *after* the fix (e.g. `curl` from the affected PC).
 - **Several valid interventions with measurable trade-offs.** In the broadcast storm, Rapid PVST+, PVST+ and "shut a riser" all stop the storm; a scripted riser cut later measures the outage each choice causes (1 to 2 s with Rapid PVST+ on both switches, about 30 s with PVST+ or a mixed pair, or until a human reacts). In the rogue DHCP incident, shutting the port contains it; DHCP snooping prevents the repeat.
 
@@ -149,6 +184,7 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 <summary>Day shift, the apprenticeship and change review</summary>
 
 ![Training route through the clinic](docs/screenshots/route.jpg)
+![A server route before and after the repair](docs/screenshots/handover.jpg)
 ![Drawing conclusions from actual client settings](docs/screenshots/reading.jpg)
 ![Practice bench showing the four messages in a DHCP exchange](docs/screenshots/lease.jpg)
 ![Clinic acceptance readings and the visitor DNS path through two routers](docs/screenshots/clinic.jpg)

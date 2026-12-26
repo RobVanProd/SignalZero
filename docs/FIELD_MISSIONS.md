@@ -11,6 +11,8 @@ The **Network+ practice plan** (`?field=plan`) connects each of the 25 objective
 
 Try the read-only **test kit** in F91–F95. Select a tool or type a line from its command list. The output comes from the current simulated site. Compare the original observations with the live results. Reading a record changes no device and gives no credit.
 
+After sign-off, **Undo one change on a copy** invites you to predict which tests would fail. **Try three questions** draws from the regular Network+ practice bank. These checks have no effect on your repair record. Exit the course to return to the receipt.
+
 ## Training route
 
 Open **Training route** from the board. A direct link such as `?field=route-3` selects a stage. Follow the recommended step to alternate between new skills, solo repairs and calls that require three instruments. The next step comes from your saved orders, so you can move between the route and the subject chapters. Every step is available immediately.
