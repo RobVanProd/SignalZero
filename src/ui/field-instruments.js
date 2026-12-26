@@ -4,6 +4,7 @@ import { h, clear } from './dom.js';
 import { paperMark, formName } from './forms.js';
 import { PLACE } from '../brand/halden.js';
 import { display, configure, healthy } from '../field/instruments.js';
+import { changesBetween } from '../field/walkthrough.js';
 import { packetWalk, linkPlan } from './field-diagrams.js';
 
 export const button = (text, action, cls = '', attrs = {}) =>
@@ -101,6 +102,32 @@ export function monitor(report, before, tips, example = false) {
     readings(report, before, tips));
 }
 
+// Rehearsals intentionally use a separate panel and no FieldRun actions.
+// The evidence below always comes from the deployed system.
+function rehearsal(job, live) {
+  const output = h('div', { class: 'fd-preview' });
+  const el = h('details', { class: 'fd-rehearse' },
+    h('summary', {}, 'Rehearse this draft on a copy'), output);
+  const update = config => {
+    el.hidden = !config;
+    if (!config) { el.open = false; clear(output); return; }
+    const sample = job.read(config);
+    const delta = changesBetween(live, sample);
+    const loss = delta.some(d => d.before.ok && !d.test.ok);
+    const gain = delta.some(d => !d.before.ok && d.test.ok);
+    const text = loss ? 'A working service would fail. Check the affected settings before deploying.' :
+      healthy(sample) ? 'All checks would pass. Deploy and verify the live service.' :
+      gain ? 'Some checks would recover. You can deploy this step and continue.' :
+      'No failed check would recover yet. Compare the site plan with the draft.';
+    clear(output).append(tag('Rehearsal  /  Live service unchanged'),
+      h('p', { class: loss ? 'fd-error' : '' }, text),
+      ...delta.map(({ before, test }) => h('div', {},
+        h('b', { class: test.ok ? 'pass' : 'miss' }, test.label, ' · ', test.ok ? 'Pass' : 'Fail'),
+        h('samp', {}, before.reading, ' → ', test.reading))));
+  };
+  return { el, update };
+}
+
 // Field work and the service wall operate the same instruments. The caller
 // owns the installation and decides what counts as evidence there.
 export function deploymentPanel({ run, live, save, act, message, coached, tips, remote = false }) {
@@ -112,8 +139,9 @@ export function deploymentPanel({ run, live, save, act, message, coached, tips, 
   const verify = button(remote ? 'Test site' : 'Verify service', () => act('test'));
   const rollback = button('Roll back', () => act('undo'), 'small ghost');
   const discard = button('Discard draft', () => act('discard'), 'small ghost');
+  const preview = coached && !remote && rehearsal(job, live);
   const refresh = () => {
-    const { errors } = configure(job, s.draft);
+    const { config, errors } = configure(job, s.draft);
     ctl.show(errors, s.config);
     const invalid = Object.keys(errors).length > 0;
     const dirty = run.dirty;
@@ -124,6 +152,7 @@ export function deploymentPanel({ run, live, save, act, message, coached, tips, 
     deploy.classList.toggle('primary', !deploy.disabled);
     rollback.disabled = !s.previous || dirty;
     discard.disabled = !dirty;
+    if (preview) preview.update(dirty && !invalid ? config : null);
     note.textContent = invalid ? 'Correct the marked fields. The deployed network is unchanged.' :
       dirty ? 'Draft only. Deploy to change the network, then verify.' :
       message || (healthy(live) ? 'Service looks healthy. Verify the deployed settings.' :
@@ -136,7 +165,7 @@ export function deploymentPanel({ run, live, save, act, message, coached, tips, 
   }, coached);
   refresh();
   return h('section', { class: 'glass fd-instrument' },
-    h('div', { class: 'fd-meterhead' }, h('h3', {}, run.spec.tool), flag), ctl.el, note,
+    h('div', { class: 'fd-meterhead' }, h('h3', {}, run.spec.tool), flag), ctl.el, preview && preview.el, note,
     buttons(deploy, verify, discard, rollback),
     monitor(live, before, tips),
     h('div', { class: 'fd-keys' }, 'Revisions ', s.changes, '  /  User checks ', s.attempts,

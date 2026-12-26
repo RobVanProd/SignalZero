@@ -58,6 +58,7 @@ export const AIRWAVES = [
     experiment: 'Preview the highest power. Compare the desk uplink and downlink, then check the street. Look for the lowest setting that passes all three.',
     fix: 'Use 14 dBm and retain a clear 40 MHz block. Take a reading at the wall and the dispatch desk. Use Quick travel if needed.',
     repair: { channel: 36, width: 40, power: 14 },
+    payoff: { view: 'desk', title: 'The signal reaches dispatch both ways' },
     win: 'Dispatch can hear the queue. The street monitor remains within the agreed limit.',
   },
   {
@@ -88,7 +89,7 @@ const service = eng => {
 export function wirelessMission(item) {
   const { id, title, code, brief, task, prompt, why, failure, observation, experiment, fix, win } = item;
   return {
-    id, title, code, brief, act: 5, station: 'map', radioStart: brief, radioWin: win, wireless: item,
+    id, title, code, brief, act: 5, station: 'map', radioStart: brief, radioWin: win, wireless: item, payoff: item.payoff,
     objectives: [...item.objectives, '5.1'],
     task: task + ' Use M → Wireless or the service wall. Check the adapter and the portal from GUEST-KIOSK after the repair.',
     setup(eng) {

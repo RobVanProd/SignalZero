@@ -10,6 +10,7 @@ import { CALLS } from '../../src/field/calls.js';
 import { DISPATCH_KEY } from '../../src/field/dispatch.js';
 import { settings } from '../../src/field/instruments.js';
 import { trialsFor, experiment } from '../../src/field/experiments.js';
+import { repairStep } from '../../src/field/walkthrough.js';
 
 const html = fs.readFileSync(process.env.SZ_HTML || new URL('../../dist/signal-zero.html', import.meta.url));
 const server = http.createServer((_, res) => {
@@ -50,6 +51,13 @@ async function solve(p, m, solo) {
     else await input.fill(String(field.ref));
   }
   assert.ok(await btn(p, /^Verify service$/i).isDisabled(), m.id + ' dirty draft');
+  if (solo) assert.equal(await p.locator('.fd-rehearse,.fd-next').count(), 0, m.id);
+  else {
+    await p.locator('.fd-rehearse summary').click();
+    assert.match(await p.locator('.fd-preview').innerText(), /All checks would pass/);
+    await layout(p, 'draft rehearsal ' + m.id);
+    assert.ok(await p.locator('.fd-readings .miss').count(), 'live fault still present');
+  }
   await btn(p, /^Deploy settings$/i).click();
   assert.equal((await record(p, m)).completed, file.completed);
   assert.equal(await p.locator('.fd-readings .miss').count(), 0, m.id);
@@ -60,6 +68,61 @@ async function solve(p, m, solo) {
   assert.equal(closed.active, null);
   assert.equal(closed.completed, file.completed + 1);
   assert.equal(closed.history.at(-1).solo, solo);
+}
+
+async function walkthrough() {
+  const p = await (await browser.newContext({ viewport: mobile })).newPage();
+  collect(p);
+  for (const id of ['F01', 'F06', 'F10', 'F19', 'F24', 'F39', 'F51', 'F59']) {
+    const m = fieldMission(id);
+    await p.goto(url + '?field=' + id);
+    await btn(p, /Take guided job/i).click();
+    let file = await record(p, m);
+    const job = m.make(file.active.n);
+    if (id === 'F01') {
+      const good = job.fields.find(f => f.id.startsWith('p') && f.ref === f.start);
+      const input = p.locator('#fd-' + good.id);
+      await input.selectOption('Empty');
+      await p.locator('.fd-rehearse summary').click();
+      assert.match(await p.locator('.fd-preview').innerText(), /working service would fail/);
+      assert.ok(await btn(p, /^Verify service$/i).isDisabled());
+      await btn(p, /^Discard draft$/i).click();
+      assert.equal((await record(p, m)).active.changes, 0);
+    }
+    let step;
+    while ((step = repairStep(job, file.active.config))) {
+      assert.equal(await p.locator('.fd-next samp').first().textContent(), 'In service · ' + step.before.reading);
+      if (step.separate) {
+        await p.getByText('Why change them together?').click();
+        assert.ok((await p.locator('.fd-next').textContent()).includes(step.separate[0].test.reading));
+      }
+      await p.getByText('Show this step', { exact: true }).click();
+      assert.ok((await p.locator('.fd-step').textContent()).includes(step.after.reading));
+      await layout(p, id + ' guidance');
+      for (const f of step.fields) {
+        const input = p.locator('#fd-' + f.id);
+        await p.locator('.fd-next [aria-controls="fd-' + f.id + '"]').click();
+        assert.ok(await input.evaluate(el => document.activeElement === el));
+        if (f.options) await input.selectOption(String(f.ref));
+        else await input.fill(String(f.ref));
+      }
+      const before = file.active;
+      await p.locator('.fd-rehearse summary').click();
+      assert.ok((await p.locator('.fd-preview').innerText()).includes(step.after.reading));
+      assert.deepEqual((await record(p, m)).active.config, before.config);
+      await btn(p, /^Deploy settings$/i).click();
+      file = await record(p, m);
+      assert.equal(file.active.changes, before.changes + 1);
+      assert.equal(file.active.attempts, 0);
+      assert.ok((await p.locator('.fd-readings').textContent()).includes(step.after.reading));
+    }
+    await btn(p, /^Verify service$/i).click();
+    await p.locator('.fd-seal').waitFor();
+    assert.equal((await record(p, m)).history[0].solo, false);
+    console.log('PASS step-by-step guided repair ' + id);
+  }
+  assert.deepEqual(errors, []);
+  await p.context().close();
 }
 
 async function exercise() {
@@ -371,7 +434,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [plan, exercise, dispatch, flat, connections]) {
+  for (const test of [plan, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

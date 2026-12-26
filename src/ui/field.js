@@ -8,6 +8,7 @@ import { objective } from '../exam/syllabus.js';
 import { CHAPTERS, FIELD_MISSIONS, fieldMission } from '../field/index.js';
 import { FieldRun, openFile, FIELD_KEY, statusOf, DAY } from '../field/run.js';
 import { display, configure, settings } from '../field/instruments.js';
+import { repairStep } from '../field/walkthrough.js';
 import { experimentCard } from './bench-experiments.js';
 import { fieldNotes } from './field-notes.js';
 import { trainingPlan } from './field-plan.js';
@@ -238,6 +239,32 @@ export class FieldDesk {
     if (this.save()) this.site(true);
   }
 
+  // These links only point at controls. A deployment and a separate
+  // measurement by the player are still required to close the order.
+  nextRepair(move, s) {
+    if (!move) return h('p', {}, h('b', {}, 'All checks pass. '), 'Verify the live service to sign off.');
+    const { fields, before, after } = move;
+    const find = id => {
+      const input = this.root.querySelector('#fd-' + id);
+      input.focus({ preventScroll: true });
+      input.closest('.fd-setting').scrollIntoView({ block: 'center' });
+    };
+    return h('div', { class: 'fd-next' },
+      tag('Next check  /  ' + before.label),
+      h('samp', {}, 'In service · ' + before.reading),
+      h('p', {}, before.tip),
+      h('b', {}, fields.length > 1 ? 'Check these settings together' : 'Find the setting'),
+      buttons(...fields.map(f => button(f.label + ' →', () => find(f.id), 'small ghost', { 'aria-controls': 'fd-' + f.id }))),
+      move.separate && h('details', {}, h('summary', {}, 'Why change them together?'),
+        h('p', {}, 'The coach tried each proposed change alone on a copy. These checks would fail.'),
+        facts(move.separate.map(({ field, test }) => [field, test.label + ' · ' + test.reading]))),
+      s.hint < 2 && h('details', { class: 'fd-step' }, h('summary', {}, 'Show this step'),
+        h('p', {}, 'One way to restore this check while keeping the working services up.'),
+        facts(fields.map(f => [f.label, display(f, s.config[f.id]) + ' → ' + display(f, f.ref)])),
+        h('p', {}, h('b', {}, 'Expected reading · '), after.reading),
+        h('p', {}, 'Edit the settings. Rehearse the draft, then deploy and compare the live reading.')));
+  }
+
   site(keep = false, message = '') {
     const run = this.run, job = run.job, s = run.state, m = this.m;
     const initial = job.read(settings(job)), live = run.live;
@@ -246,12 +273,12 @@ export class FieldDesk {
       s.hint = Math.min(2, s.hint + 1);
       if (this.save()) this.site(true);
     };
-    const wrong = live.tests.find(t => !t.ok);
+    const move = s.assisted && repairStep(job, s.config);
+    const wrong = move && live.tests[move.index];
     const coach = s.assisted ? h('aside', {}, tag('Coach  /  ' + m.tool),
       h('p', {}, job.lesson || m.lesson),
       fieldNotes(m),
-      h('b', {}, wrong ? 'Check ' + wrong.label.toLowerCase() + '. ' : 'All services respond. '),
-      wrong ? wrong.tip : 'Verify from the user side to sign off.',
+      this.nextRepair(move, s),
       s.hint >= 1 && wrong && h('div', { class: 'fd-hints' }, live.tests.filter(t => !t.ok && t !== wrong).map(t =>
         h('p', {}, h('b', {}, t.label, ' · '), t.tip))),
       s.hint === 2 && wrong && h('div', {}, h('p', {}, 'One working setup. Apply the changes yourself and watch the readings.'), facts(job.fields.map(f => [f.label, display(f, f.ref)]))),

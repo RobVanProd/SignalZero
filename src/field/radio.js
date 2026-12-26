@@ -74,7 +74,7 @@ function spectrum(n) {
           check('Radio support', fit, c.band + ' GHz · ' + (fit ? 'supported' : 'cart cannot associate'), 'A 5 GHz-only client cannot tune to 6 GHz. Wi-Fi 6E adds support for that band.'),
           check('Bonding and DFS', legal, !aligned ? 'Invalid block boundary' : used.includes('DFS hold') ? 'Radar hold' : '◆ ' + range.join(' + '),
             'Start a 40 MHz pair on slot 1, 3, 5 or 7. An 80 MHz block starts on 1 or 5. Avoid all channels on radar hold.'),
-          check('Clear spectrum', legal && !used.includes('Busy'), used.filter(x => x === 'Free').length + ' of ' + k + ' free',
+          check('Clear spectrum', legal && !used.includes('Busy'), !legal ? 'Block unavailable' : used.filter(x => x === 'Free').length + ' of ' + k + ' free',
             'Check every slot marked ◆. A wider channel can extend into an occupied block.'),
           check('Cart transfer', throughput >= target, rate(throughput), 'Divide the target by the measured rate per slot. Use enough adjacent free slots on a supported band.'),
         ],
@@ -155,8 +155,8 @@ function serviceSet(n) {
           check('Visitor sign-in', guestWeb, !joined ? 'SSID absent' : guestWeb ? 'Portal → internet' : 'No portal on VLAN ' + c.guest,
             'Map visitors to the restricted gateway VLAN. A portal records acceptance before granting access.'),
           check('Guest isolation', isolated && c.staff === staff, !guestWeb ? 'Guest policy unavailable' : !c.isolate ? 'Guest peers reachable' :
-            c.staff === guest ? 'Staff mapped to guest cell' : 'Guest peers and staff blocked',
-            'Separate VLANs contain routed traffic. Enable client isolation to prevent two visitors on the same AP from communicating directly.'),
+            c.staff === guest ? 'Staff mapped to guest cell' : c.staff !== staff ? 'Staff VLAN mapping differs' : 'Guest peers and staff blocked',
+            'Map staff and guests to the two intended VLANs so the gateway policy can separate them. Enable client isolation to prevent direct traffic between visitors on this AP.'),
         ],
       };
     },

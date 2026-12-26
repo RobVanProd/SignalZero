@@ -353,3 +353,20 @@
  .wl .fd-status{font-size:10px}
  .wl .wl-stop button{font-size:11px;padding:5px}
 }
+
+/* On the order, guide a single repair. On the instrument, compare a
+   draft to service without changing the readings below. */
+.fd-next{margin:14px 0 4px;border-top:1.5px dashed var(--rule2);padding-top:11px}
+.fd-next samp,.fd-preview samp{display:block;font:600 13px/1.48 var(--mono);overflow-wrap:anywhere;margin:4px 0 8px}
+.fd-next>.fd-buttons{margin:6px 0 10px}
+.fd-next .btn{max-width:100%;white-space:normal;height:auto;overflow-wrap:anywhere;text-align:left;padding:7px 10px}
+.fd-next .fd-facts{margin-top:6px}
+.fd-next .fd-facts>div{grid-template-columns:minmax(65px,40%) 1fr}
+.fd-next .fd-step p,.fd-preview p{margin:7px 0}
+.fd-rehearse{padding:8px 11px;background:var(--night);border-left:3px solid var(--data)}
+.fd-preview{margin-top:12px}
+.fd-preview>div:not(.fd-tag){padding-top:6px;border-top:1px solid var(--rule)}
+.fd-preview .pass{color:var(--phos)}
+.fd-preview .miss{color:var(--fault)}
+.fd-next .fd-tag,.fd-next .btn,.fd-preview{overflow-wrap:anywhere}
+.fd-setting:focus-within label{color:var(--sodium)}

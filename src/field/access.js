@@ -40,7 +40,7 @@ function remote(n) {
           check('User authentication', c.factor, c.factor ? 'VPN up · MFA' : 'Gateway rejected session', 'A remote device must meet the gateway’s identity policy before it receives a route.'),
           check('Private name and chart', app, !names ? 'Private lookup failed' : app ? 'HTTPS 200' : 'Application off tunnel',
             'The resolver and the server occupy different /24 halves of the same /23. Reach the private resolver through the tunnel too.'),
-          check('Device routing policy', c.factor && exit === full && exact(c.route, required), (exit ? 'Clinic' : 'Local') + ' public exit · ' + c.route,
+          check('Device routing policy', c.factor && exit === full && exact(c.route, required), !c.factor ? 'No VPN route installed' : (exit ? 'Clinic' : 'Local') + ' public exit · ' + c.route,
             full ? 'A full tunnel needs the IPv4 default route through the VPN.' : 'A split tunnel should carry only the published private block. Keep public video on the local provider.'),
         ],
       };

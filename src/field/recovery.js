@@ -140,7 +140,7 @@ function redundancy(n) {
           check('Virtual gateway', c.gw === vip, 'Next hop ' + c.gw, 'Point clients at the group’s virtual IP. A physical address pins the desk to one router.'),
           check('Uplink failure', via(cut) === 'West' && cut === 'West', down === backup ? 'Priority tie' : via(cut) + ' selected',
             'Track the failing uplink. Subtract more than the normal priority difference so the healthy peer has strictly higher priority.'),
-          check('Return to East', back === 'East' && via(back) === 'East' && cut === 'West', cut !== 'West' ? 'Failover never occurred' : via(back) + ' after repair',
+          check('Return to East', back === 'East' && via(back) === 'East' && cut === 'West', cut !== 'West' ? 'Failover never occurred' : back + ' active · desk via ' + via(back),
             'After recovery East regains its priority. Enable preemption there if the plan requires it to reclaim the active role.'),
         ],
       };

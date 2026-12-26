@@ -58,7 +58,8 @@ function jack(n) {
       const cleared = c.action === 'Update bindings and reopen', fits = c.limit >= count;
       const call = c.voice === (phone ? voice : 0);
       const protectedPort = c.extra === 'Restrict and log' && c.limit === count;
-      const extra = c.extra === 'Allow' || c.limit > count ? 'Policy too broad' : c.extra === 'Shut entire port' ? 'Error-disabled' : 'Restricted';
+      const extra = c.extra === 'Allow' || c.limit > count ? 'Policy too broad' : c.limit < count ? 'Blocks an approved device' :
+        c.extra === 'Shut entire port' ? 'Error-disabled' : 'Restricted';
       return {
         diagram: table(['Test point', 'State'], [['Gi1 restart', cleared ? 'Approved inventory' : 'Error-disabled'],
           ['Addresses', count + ' needed / ' + c.limit + ' slots'], ['Extra device test', extra], ['Spare jack', c.spare ? 'Up' : 'Down']]),
@@ -140,8 +141,10 @@ function access(n) {
         tests: [
           check('Authorized window', expected, expected ? 'First and last hour accepted' : 'Maintenance blocked',
             'Check the role and both ends of the approved window. The closing time is the first hour without permission.'),
-          check('Read-only audit', !audit && c.role === authorize[1], result(audit), 'An identity proves who someone is. A role limits what they can do. Keep observers out of the change group.'),
-          check('Place and identity', c.zone && c.mfa && !outsider && !one, 'Other site · ' + result(outsider) + ' / one factor · ' + result(one),
+          check('Read-only audit', !audit && c.role === authorize[1], 'Write role · ' + c.role + ' / observer · ' + result(audit),
+            'An identity proves who someone is. A role limits what they can do. Keep observers out of the change group.'),
+          check('Place and identity', c.zone && c.mfa && !outsider && !one,
+            (!c.zone ? 'Site check off · ' : '') + (!c.mfa ? 'MFA off · ' : '') + 'Other site · ' + result(outsider) + ' / one factor · ' + result(one),
             'Use both the approved site and a second factor. The tests change one condition at a time.'),
           check('Outside hours', time && c.start === open && c.end === close, c.start + ':00 to ' + c.end + ':00',
             'Test the hour before opening and exactly at closing. Keep no extra change time.'),

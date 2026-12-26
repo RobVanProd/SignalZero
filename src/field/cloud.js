@@ -152,7 +152,8 @@ function lists(n) {
           check('Return traffic', replies, !svc ? 'No complete request set' : replies ? 'Both replies delivered' : 'SYN-ACK dropped',
             'The reply destination is the client’s temporary source port. Include the entire published range in the outbound list.'),
           check('Least privilege', p.ip === parseIp(client + '0') && p.len === 24 && c.low === low && c.high === high && c.port === port,
-            rows[2][1] === 'Allowed' ? 'Unauthorized source admitted' : c.low > c.high ? 'Reversed interval' : 'Group /' + p.len + ' · list ' + c.low + '–' + c.high,
+            rows[2][1] === 'Allowed' ? 'Unauthorized source admitted' : c.low > c.high ? 'Reversed interval' :
+              'Group ' + c.source + ' TCP ' + c.port + ' · list ' + c.low + '–' + c.high,
             'A broad group can admit unauthorized SYNs even if replies fail. Keep both rules within the published contract.'),
         ],
       };

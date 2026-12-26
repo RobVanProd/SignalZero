@@ -33,7 +33,8 @@ function scale(n) {
           check('Rush capacity', valid && max === c.max && served[1] === load[1], valid ? served[1] + ' / ' + load[1] + ' · ceiling ' + c.max : 'Floor exceeds ceiling',
             'Set the ceiling to the smallest whole number of workers serving the peak. Test the connection too.'),
           check('Scale back', valid && c.elastic && workers[3] === floor && sum(workers) <= budget,
-            sum(workers) + ' / ' + budget + ' worker-periods', 'Elasticity includes releasing resources. Compare period four with period one and add every period’s workers.'),
+            !valid ? 'Floor exceeds ceiling' : (c.elastic ? 'Auto' : 'Fixed') + ' · last period ' + workers[3] + ' · ' +
+              sum(workers) + ' / ' + budget + ' worker-periods', 'Elasticity includes releasing resources. Compare period four with period one and add every period’s workers.'),
         ],
       };
     },
@@ -106,7 +107,7 @@ function overlay(n) {
           check('Tenant boundary', secure, secure ? 'Neighbor VNI unused' : 'Conflicting mapping', 'Leave the neighboring tenant on its assigned VNI. A local VLAN number is not a global overlay identity.'),
           check('Overlay delivery', correct, !same ? 'Wrong overlay' : correct ? 'Small packet arrived' : 'Wrong access VLAN',
             'Both mappings must name the same assigned segment. The VLAN IDs at the two ends may be different.'),
-          check('Full packet', correct && total <= c.mtu, total + ' B needed · ' + c.mtu + ' B available',
+          check('Full packet', correct && total <= c.mtu, total + ' B needed · ' + c.mtu + ' B available' + (correct ? '' : ' · wrong mapping'),
             'After the VNI works, add the outer headers and inner Ethernet framing to the original IP packet.'),
           check('Minimum MTU', c.mtu === total, 'Underlay limit ' + c.mtu + ' B', 'Use exactly the capacity needed for this encapsulation.'),
         ],
