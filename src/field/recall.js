@@ -2,6 +2,7 @@
 // miss tells us a question was hard, not which of its parts was misunderstood.
 import { FIELD_MISSIONS } from './index.js';
 import { rngOf } from '../exam/rng.js';
+import { recentPreview } from '../game/exam.js';
 
 const intersection=(points,m)=>points.filter(p=>m.applied.includes(p));
 
@@ -33,7 +34,7 @@ export function recallRound(m,bank,st,now) {
     const all=bank.pointsOf(id), points=intersection(all,m);
     if(!points.length)continue;
     const seen=st.items[id];
-    const priority=!seen?1:seen.due<=now?(seen.box===0?0:2):3;
+    const priority=recentPreview(st,id,now)?4:!seen?1:seen.due<=now?(seen.box===0?0:2):3;
     pool.push({id,points,priority,last:seen?.last||0,other:all.length-points.length});
   }
   const choices=rngOf('field',m.id,now).shuffle(pool);

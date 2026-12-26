@@ -2098,6 +2098,11 @@ const GROUPS = {
       await p.locator('.x-split').click();
       assert.equal(await parts.count(),1);
       assert.equal(await pick.inputValue(),'0');
+      const preview=await quick.locator('.x-stem').getAttribute('data-question');
+      assert.match(preview,/^2\.3\//);
+      assert.ok(!await exam((e,id)=>e.st.seen?.[id],preview),'a check below the fold is still unseen');
+      await quick.scrollIntoViewIfNeeded();
+      await p.waitForFunction(id=>window.__SZ__.exam().st.seen?.[id],preview);
       await quick.locator('.x-opt button').first().click();
       const feedback=await quick.locator('.x-res').textContent();
       assert.match(feedback,/No\. 2\.3\//);
@@ -2151,6 +2156,10 @@ const GROUPS = {
       await p.locator('.x-split').click();
       assert.equal(await parts.count(),sections.length);
       assert.equal(await quick.count(),0);
+      const peek='2.4/whypanel';
+      await exam((e,id)=>e.show('practice',{ids:[id]}),peek);
+      await p.locator('.x-session .x-opt').first().waitFor();
+      assert.ok(await exam((e,id)=>e.st.seen?.[id],peek));
       assert.equal(await exam(e=>Object.keys(e.st.items).length),0);
     });
     return u.errors;

@@ -27,9 +27,9 @@ function next(x) {
 const lower = t => (/^[A-Z]{2}|^IPv|^DHCP/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
 
 const BAR = {
-  points: r => ['Every window lit', `${r.have} of ${POINTS.size} points held, ${r.need} needed, and no objective below ${pct(RULES.heldEach)}`],
+  points: r => ['Recall across all objectives', `${r.have} of ${POINTS.size} points held. Aim for ${pct(RULES.held)} overall and at least ${pct(RULES.heldEach)} on each objective.`],
   practicals: () => ['Every practical, twice', `passed without help on two different days`],
-  papers: () => ['Two full exams in a row', `at least ${pct(RULES.paper.overall)}, no domain below ${pct(RULES.paper.domain)}, most questions new to you`],
+  papers: () => ['Two full exams in a row', `at least ${pct(RULES.paper.overall)}, no domain below ${pct(RULES.paper.domain)}, at least two thirds of questions new to you`],
   tickets: () => [`${RULES.tickets} Night Shift tickets`, 'closed without a hint, on networks you do not know'],
 };
 
@@ -37,14 +37,14 @@ function bar(x) {
   const list = readiness(x.st, x.bank, { now: x.now(), tickets: x.host.tickets });
   const ready = list.every(r => r.ok);
   return h('section', { class: 'x-bar glass' }, h('h3', {}, ready ? 'You meet the bar' : 'The bar'),
-    h('p', { class: 'small muted' }, ready ? 'You have shown everything we can check. Book the exam for one of the next few days, and keep answering what comes back until then: two weeks without it costs a lot.' : 'Meet all four and we would send you to the exam.'),
+    h('p', { class: 'small muted' }, ready ? 'You’ve met all four practice targets. Try a fresh case without help, explain the evidence and keep up with reviews.' : 'These four targets track recall, practical work, timed exams and independent repairs.'),
     list.map(r => {
       const [name, how] = BAR[r.id](r);
       const share = r.need ? Math.min(1, r.have / r.need) : 0;
       return h('div', { class: `x-crit ${r.ok ? 'ok' : ''}` }, h('div', { class: 'x-ck' }, r.ok ? icon('check', 13) : null), h('div', {}, h('b', {}, name), h('small', {}, how)), h('span', { class: 'mono' }, `${r.have}/${r.need}`),
-        h('div', { class: 'x-meter', role: 'progressbar', 'aria-label': name, 'aria-valuemin': 0, 'aria-valuemax': r.need, 'aria-valuenow': r.have }, h('i', { style: { width: pct(share) } })));
+        h('div', { class: 'x-meter', role: 'progressbar', 'aria-label': name, 'aria-valuemin': 0, 'aria-valuemax': r.need, 'aria-valuenow': Math.min(r.need,r.have) }, h('i', { style: { width: pct(share) } })));
     }),
-    h('p', { class: 'x-honest' }, 'We set this bar ourselves. Nobody has yet compared it with real exam results, so it is a judgment, not a promise. And the published list is not complete, says CompTIA: the exam may ask for something that is not on it.'));
+    h('p', { class: 'x-honest' }, 'These targets are unofficial. Nobody has compared them with real exam results yet. CompTIA may also test examples beyond the published list.'));
 }
 
 /** Scores of past papers as dots over time, against the bar. One series, so no legend; the table below says it in words. */

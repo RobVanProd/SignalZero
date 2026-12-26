@@ -75,6 +75,7 @@ export function openRecord(saved, bank, now = Date.now()) {
   const st = { ...emptyExam(now), ...(saved?.v === 1 ? saved : null) };
   const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
   for (const k of ['items', 'read', 'tried', 'parts', 'jobs', 'days']) if (!plain(st[k])) st[k] = {};
+  if (st.seen && !plain(st.seen)) delete st.seen;
   if (!Array.isArray(st.papers)) st.papers = [];
   st.papers = st.papers.filter(p => plain(p) && Number.isFinite(p.score) && Array.isArray(p.domains));
   for (const [id, r] of Object.entries(st.items)) if (!plain(r) || !Array.isArray(r.log) || !Number.isFinite(r.due)) delete st.items[id];
@@ -185,6 +186,19 @@ export function jobState(st, id) {
 }
 
 // ------------------------------------------------------------------ choosing questions
+// Recognizing a prompt is easier than recalling its answer. Remember seeing
+// a written question in the book or in unfinished practice without recording
+// an attempt, a correct answer, a due date or an opened course objective.
+export function previewQuestion(st, bank, id, now) {
+  if (!bank.items.has(id)) return; // vocabulary and generated exercises vary
+  (st.seen ||= {})[id] = now;
+}
+
+export function recentPreview(st, id, now) {
+  const shown = st.seen?.[id];
+  return !!shown && shown > (st.items[id]?.last || 0) && now - shown < RULES.gap;
+}
+
 /** Missed questions waiting to be asked again. A drill missed on a paper waits until somebody has opened its page. */
 export function missedList(st, bank, now) {
   const open = opened(st);
@@ -203,7 +217,8 @@ function oneEach(st, bank, points) {
     for (const id of bank.about(p)) {
       if (!open.has(bank.objectiveOf(id)) || out.includes(id)) continue;
       const r = st.items[id], also = bank.pointsOf(id).filter(q => left.has(q)).length;
-      const k = r ? [1, r.last, 0] : [0, -also, bank.level(id)];
+      const shown = st.seen?.[id];
+      const k = r || shown ? [1, Math.max(r?.last || 0, shown || 0), 0] : [0, -also, bank.level(id)];
       if (!rank || k[0] < rank[0] || (k[0] === rank[0] && (k[1] < rank[1] || (k[1] === rank[1] && k[2] < rank[2])))) { best = id; rank = k; }
     }
     if (!best) continue;
@@ -269,7 +284,9 @@ export function choose(st, bank, { size = 12, objective: obj = null, news = fals
     let best = -1, bestScore = -Infinity;
     rest.forEach((id, i) => {
       const opens = bank.pointsOf(id).filter(p => !covered.has(p) && open.has(objectiveOf(p))).length;
-      const s = Math.min(opens, 2) * 10 - bank.level(id);
+      // Keep a recently previewed question available if it is the only
+      // way to open a point. Prefer another prompt when there is a choice.
+      const s = recentPreview(st, id, now) ? (opens ? 1 : -10) : Math.min(opens, 2) * 10 - bank.level(id);
       if (s > bestScore) { bestScore = s; best = i; }
     });
     if (opening && bestScore <= 0) break;
@@ -368,6 +385,15 @@ export const PAPERS = {
 const lastShown = (st, id) => Math.max((st.items[id]?.n && st.items[id].last) || 0, st.seen?.[id] || 0);
 /** Does this question test knowledge, or could it just be recognised? New: never shown, or not for two months. Drills have other numbers every time. */
 export const isNew = (st, bank, id, now) => bank.isGenerated(id) || now - lastShown(st, id) >= RULES.paper.rested;
+
+/** A paused paper may contain a question since seen in the book or in
+ * practice. Only remove newness, never restore it by waiting out a break. */
+export function checkExposure(st, bank, paper, now) {
+  for (const q of paper.list) {
+    if (!q.unseen) continue;
+    q.unseen = q.job ? now - jobState(st, q.job).last >= RULES.paper.rested : isNew(st, bank, q.id, now);
+  }
+}
 
 /**
  * A paper with the exam's shape: the domains in their published weights, a few practicals first, then the questions

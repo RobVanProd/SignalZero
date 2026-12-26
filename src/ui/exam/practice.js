@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { paperMark, formName } from '../forms.js';
 import { PLACE } from '../../brand/halden.js';
 import { objective, SYLLABUS } from '../../exam/syllabus.js';
-import { choose, Session, dueList, missedList, standing, RULES } from '../../game/exam.js';
+import { choose, Session, dueList, missedList, standing, RULES, previewQuestion } from '../../game/exam.js';
 import { seedOf, rngOf } from '../../exam/rng.js';
 import { answered } from '../../exam/items.js';
 import { question, keyChoice, number } from './question.js';
@@ -71,6 +71,7 @@ export function practice(x, { objective: obj = null, size = 20, news = false, st
     if (s.done) { x.st.read ||= {}; finish(); return; }
     const c = s.cur;
     const { item, view, result } = c;
+    if (!keep && !result) previewQuestion(x.st, x.bank, c.id, x.now());
     const miss = result && !result.right;
     const sec = x.bank.sectionFor(item);
     el.replaceChildren(

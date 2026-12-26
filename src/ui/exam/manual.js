@@ -6,7 +6,7 @@ import { paperMark, FORMS } from '../forms.js';
 import { PLACE } from '../../brand/halden.js';
 import { objective } from '../../exam/syllabus.js';
 import { search } from '../../exam/search.js';
-import { standing, COURSE, ORDER } from '../../game/exam.js';
+import { standing, COURSE, ORDER, previewQuestion } from '../../game/exam.js';
 import { fieldFor } from '../../field/index.js';
 import { blocks } from './blocks.js';
 import { manualGuide } from './section.js';
@@ -51,25 +51,34 @@ export function manual(x, { objective: id = null, section = null, oneSection = x
     h('h4', { 'aria-level': 3 }, `${st.n.held} of ${st.total} held`), marks);
   const mid = h('div', { class: 'x-mid scroll', tabindex: -1 }, page);
   const el = h('div', { class: 'x-manual' }, contents(x, id), mid, margin);
-  const jump = manualGuide(x,id,pages,section,{el,page,margin,foot});
   // A page counts as read when all of it has been on the screen, in one visit or in several, on one day or on two. Then
   // its questions join the daily mix. Neither a jump to the last section counts nor the button beside the page: the plan
   // still leads here later. The record is compared with the sections of today: an update may have renamed one.
   const parts = new Map([...pages.map(s => [page.querySelector(`#s-${s.id}`), s.id]), [foot.querySelector('.bn-actions'), '(end)']]);
   const seen = new Set(x.st.parts[id]);
+  let previewed = false;
+  function showQuestion(target) {
+    io.unobserve(target);
+    previewQuestion(x.st,x.bank,target.dataset.question,x.now());
+    previewed = true;
+  }
   function note(entries) {
+    for (const e of entries) if (e.isIntersecting) {
+      if (parts.has(e.target)) seen.add(parts.get(e.target));
+      else showQuestion(e.target);
+    }
     if (x.st.read[id]) return;
-    for (const e of entries) if (e.isIntersecting) seen.add(parts.get(e.target));
     if (seen.size) x.st.parts[id] = [...seen];
     if ([...parts.values()].every(k => seen.has(k))) { delete x.st.parts[id]; done(); }
   }
   const io = new IntersectionObserver(note);
   for (const part of parts.keys()) io.observe(part);
+  const jump = manualGuide(x,id,pages,section,{el,page,margin,foot,io,showQuestion});
   // Scroll and page changes can precede the first observer callback,
   // especially when rendering a room. Count only the visible intersection.
   function visible() {
-    if (x.st.read[id]) return;
     const entries = io.takeRecords();
+    if (x.st.read[id]) return note(entries);
     const r = mid.getBoundingClientRect();
     if (r.height > 0 && r.width > 0) for (const target of parts.keys()) {
       const box = target.getBoundingClientRect();
@@ -84,7 +93,7 @@ export function manual(x, { objective: id = null, section = null, oneSection = x
     visible();
     mid.removeEventListener('scroll', visible);
     io.disconnect();
-    if (x.st.parts[id]) x.save();
+    if (previewed || x.st.parts[id]) x.save();
   }
   return { el, title: `Manual ${id}`, scroll: mid, shown: () => { if (section) jump(section); visible(); }, leave };
 }

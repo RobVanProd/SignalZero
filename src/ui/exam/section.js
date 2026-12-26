@@ -7,7 +7,7 @@ import { rich } from './blocks.js';
 
 const action=(text,on,cls='')=>h('button',{type:'button',class:'btn small '+cls,onclick:on},text);
 
-function exercise(x,id,section) {
+function exercise(x,id,section,io,showQuestion) {
   const body=h('div',{class:'x-recall'});
   const points=sectionPoints(id,section);
   const work=h('div',{class:'x-apply'});
@@ -18,6 +18,7 @@ function exercise(x,id,section) {
     const {item,view,more}=check;
     const stem=h('div',{class:'x-recall-body',tabindex:-1});
     const answer=value=>{
+      if(!item.made) showQuestion(prompt);
       const result=mark(item,value);
       const message=h('div',{class:'x-res '+(result.right?'ok':'no'),role:'status',tabindex:-1},
         h('b',{},result.right?'Right. ':'Look again. '),rich(item.why,ctx),number(item.id));
@@ -27,6 +28,13 @@ function exercise(x,id,section) {
       message.scrollIntoView({block:'nearest'});
     };
     stem.append(question(item,view,{ctx,change:answer}));
+    // Drawing a long section puts the question below the fold. Count only
+    // an actual view or a submitted answer, including on a previously read page.
+    const prompt=stem.querySelector('.x-stem');
+    if(!item.made) {
+      prompt.dataset.question=item.id;
+      io.observe(prompt);
+    }
     clear(body).append(h('div',{class:'eyebrow'},'Quick check  /  Unscored'),stem);
     if(x.host.field && points.length) {
       const shared=item.points.filter(p=>points.includes(p));
@@ -42,7 +50,7 @@ function exercise(x,id,section) {
 
 // Split the existing page, keeping its links, scroll observer and section
 // IDs. A quick check in an open book never enters the spaced recall record.
-export function manualGuide(x,id,pages,section,{el,page,margin,foot}) {
+export function manualGuide(x,id,pages,section,{el,page,margin,foot,io,showQuestion}) {
   const entries=pages.map(s=>page.querySelector('#s-'+s.id));
   const menu=el.querySelector('.x-side');
   const checks=new Map();
@@ -94,7 +102,7 @@ export function manualGuide(x,id,pages,section,{el,page,margin,foot}) {
     foot.hidden=single && i<pages.length-1;
     clear(end);
     if(single) {
-      if(!checks.has(i)) checks.set(i,exercise(x,id,pages[i]));
+      if(!checks.has(i)) checks.set(i,exercise(x,id,pages[i],io,showQuestion));
       end.append(checks.get(i),h('nav',{class:'bn-actions','aria-label':'Read another section'},
         i>0 && action('← Previous section',()=>move(i-1),'x-prev-part'),
         i<pages.length-1 && action('Next  /  '+pages[i+1].title+' →',()=>move(i+1),'primary x-next-part')));
