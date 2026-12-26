@@ -21,7 +21,7 @@ import { objective as pageOf } from '../exam/syllabus.js';
 const objTitle = id => OBJECTIVES.find(o => o.id === id)?.title || '';
 const objShort = id => objTitle(id).split(' (')[0];
 const num = m => m.id.slice(1);
-/** The coached incidents in words: "1–20". */
+/** The coached incidents in words, including consecutive ranges. */
 const COACHED = Object.keys(COACH).map(k => Number(k.slice(1))).sort((a, b) => a - b)
   .reduce((runs, n) => { const r = runs[runs.length - 1]; if (r && n === r[1] + 1) r[1] = n; else runs.push([n, n]); return runs; }, [])
   .flatMap(([a, b]) => (b - a > 1 ? [`${a}–${b}`] : a === b ? [a] : [a, b])).join(', ').replace(/, ([^,]*)$/, ' and $1');
@@ -216,14 +216,14 @@ export function skills(app) {
     for (const o of OBJECTIVES.filter(x => x.domain === dom)) {
       const lv = level(p.objectives[o.id]);
       const page = app.courseOn && h('button', { class: 'linkish', type: 'button', onclick: () => app.openExam('manual', { objective: o.id }) }, 'course page');
-      rows.push(h('div', { class: 'mono' }, o.id), h('div', { title: o.note || '' }, h('span', {}, o.title, h('span', { class: 'vh' }, `. Evidence: ${NAMES[lv]}.`)), h('span', {}, h('span', { class: `cov ${o.coverage}` }, o.coverage === 'none' ? 'no incident' : o.coverage), page ? ' ' : null, page)));
+      rows.push(h('div', { class: 'mono' }, o.id), h('div', { title: o.note || '' }, h('span', {}, o.title, h('span', { class: 'vh' }, `. Evidence: ${NAMES[lv]}.`)), h('span', {}, h('span', { class: `cov ${o.coverage}` }, o.coverage), page ? ' ' : null, page)));
       for (let k = 1; k <= 4; k++) rows.push(h('div', { 'aria-hidden': 'true' }, h('div', { class: `lv ${lv >= k ? 'on' : ''}` })));
     }
   }
   const close = () => { ov.remove(); app.afterMenu(); };
   const shown = OBJECTIVES.filter(o => level(p.objectives[o.id]) > 0).length;
-  const card = sheet({ form: 'practice', width: 1000, eyebrow: 'On shift · mapped to Network+ N10-009 (unofficial)', title: 'What you have shown, not what you have read', info: [['With evidence', `${shown} / ${OBJECTIVES.length}`], ['Unguided', String(OBJECTIVES.filter(o => level(p.objectives[o.id]) > 1).length)]] }, [
-    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomized challenge with no hints. DELAYED: an unguided success at least a day after the first success of any kind. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', app.courseOn ? ' "No incident" means that the shift does not cover it; the exam course does.' : ''),
+  const card = sheet({ form: 'practice', width: 1000, eyebrow: 'On shift · mapped to Network+ N10-009 (unofficial)', title: 'Your practice record', info: [['With evidence', `${shown} / ${OBJECTIVES.length}`], ['Unguided', String(OBJECTIVES.filter(o => level(p.objectives[o.id]) > 1).length)]] }, [
+    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomized challenge with no hints. DELAYED: an unguided success at least a day after the first success of any kind. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', ' Core topics have repeated practice in the network. Partial topics cover selected skills.'),
     field && h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => app.openField() }, 'Day shift · Field missions'), '  /  Separate record  ·  ', field.done, ' closed  ·  ', field.solo, ' solo  ·  ', field.retained, ' rechecked'),
     h('div', { class: 'ladder' }, ['ID', 'Objective', 'Guided', 'Unguided', 'Delayed', 'Transfer'].map(x => h('div', { class: 'lh' }, x)), rows),
     h('h4', {}, 'Transfer labs (outside the game)'),
@@ -263,6 +263,7 @@ export function guide(app) {
     h('h4', {}, 'How an incident is won'),
     h('ul', { class: 'clean' },
       h('li', {}, 'The simulator checks behavior (does the traffic actually flow?), never a specific command. Any correct fix works; breaking something else fails the "do not break" checks.'),
+      h('li', {}, 'In Mutual Aid, open M → Remote site or use the service wall. Deploy changes and test the site over the repaired link. Test the user endpoint as well. A new deployment needs both tests again.'),
       h('li', {}, 'After the fix you must prove it from where users are, e.g. curl from the PC. The checklist shows VERIFY when that is the last thing missing.'),
       h('li', {}, `Incidents ${COACHED} have a coach: the NEXT STEP slip and an orange marker. Extra hints cost reputation. T fast-forwards time when something needs to wait (spanning tree, DHCP retries).`)),
     h('h4', {}, 'Which tool answers which question'),

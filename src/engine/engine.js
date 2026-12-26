@@ -495,6 +495,17 @@ export class Engine {
   evaluateFlows({ record = 'app' } = {}) {
     const s = this.s;
     for (const [n, f] of s.flows.entries()) {
+      // A remote site's exercise is measured at deployment. Its access
+      // circuit is an ordinary service that we probe again on every pass.
+      // A good remote report can never mask a failed local circuit.
+      if (f.kind === 'remote') {
+        const path = s.flowState[f.via];
+        const ready = path?.ok && !path.degraded;
+        const ok = !!(ready && f.service?.ok);
+        const detail = !ready ? 'Waiting on ' + f.via : f.service?.detail || 'No site report';
+        s.flowState[f.id] = { ok, t: s.t, degraded: false, detail, links: path?.links || [] };
+        continue;
+      }
       const from = s.devices[f.from];
       if (!from || from.powered === false) { s.flowState[f.id] = { ok: false, detail: 'device offline', t: s.t, links: [] }; continue; }
       let ok = false;

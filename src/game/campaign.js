@@ -4,6 +4,7 @@ import { saveAllConfigs } from '../cli/ios-show.js';
 import { buildDistrict } from '../content/district.js';
 import { MISSIONS, buildMissionStart, refreshFlows } from '../content/missions.js';
 import { Engine } from '../engine/engine.js';
+import { restoreSite } from '../field/remote.js';
 
 /**
  * A stored shift, ready to go on. One from an older version may lack devices that today's incidents need. Then the network
@@ -17,6 +18,7 @@ export function restoreShift({ s, camp, consoles = {} }) {
   const eng = whole ? new Engine(s) : buildMissionStart(buildDistrict, Engine, Math.min(camp.index + (won ? 1 : 0), MISSIONS.length - 1));
   eng.ensure();
   refreshFlows(eng);
+  if (whole && (eng.s.remote || MISSIONS[camp.index].response)) restoreSite(eng, MISSIONS[camp.index].response, camp);
   // in a shift from before the address sheet was kept, the incidents that change it are closed already
   if (!eng.s.ipam) for (const r of camp.results ?? []) MISSIONS.find(m => m.id === r.id)?.file?.(eng);
   if (whole) return { eng, camp, consoles };
@@ -39,6 +41,7 @@ export class Campaign {
     this.st.index = i;
     this.st.done = false;
     this.st.phase = 'main';
+    this.st.revision = 0;
     this.st.okSince = null;
     this.st.startT = eng.s.t;
     this.st.startChange = eng.s.changeSeq;
@@ -79,6 +82,12 @@ export class Campaign {
     // A won mission stays won until next(); re-evaluating must not record a second result.
     if (phase === 'complete') return { status: 'complete', goals: [], constraints: [], evidence: [] };
     if (phase === 'armed') return { status: 'armed', goals: [], constraints: [], evidence: [] };
+    // Even a healthy change to the remote plant makes the previous
+    // sign-off stale. Both observations belong to the deployed revision.
+    if (eng.s.remote && eng.s.remote.active.changes !== this.st.revision) {
+      this.st.okSince = null;
+      this.st.revision = eng.s.remote.active.changes;
+    }
     const goals = this.goalsFor().map(g => ({ label: g.label, ok: !!g.check(eng) }));
     const constraints = phase === 'main' ? (m.constraints || []).map(c => ({ label: c.label, ok: !!c.check(eng) })) : [];
     const allOk = goals.every(g => g.ok) && constraints.every(c => c.ok);

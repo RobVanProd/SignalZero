@@ -1,6 +1,6 @@
 # Expansion plan: IPv6, dynamic routing, wireless, VPN (Act II)
 
-> Status, 25 December 2026: M11 and M12 are built. M13 through M20 now teach troubleshooting in Act III. The proposed wireless and VPN incidents remain unnumbered and stay closed until the repeat gate and the transfer gate of [`QA_AND_NEXT_ITERATION.md`](QA_AND_NEXT_ITERATION.md) have passed. Wireless, VPN and the rest of the exam's topics are taught meanwhile in the exam course ([`EXAM_COURSE.md`](EXAM_COURSE.md)), which is not part of the shift.
+> This is the original Act II design. M11 and M12 ship in the district. Act III covers M13–M20 and Act IV covers M21–M30. The [field instruments](FIELD_MISSIONS.md) now model selected wireless and VPN decisions, with a radio survey at the service wall in M21. The full packet-level systems proposed below remain future work. The original [playtest](QA_AND_NEXT_ITERATION.md) has no new learner results. See the [current curriculum](CURRICULUM.md).
 
 Shared contract for the four topic builds, so they merge cleanly. Each topic is built in its own worktree and merged here.
 

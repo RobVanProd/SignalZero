@@ -249,5 +249,11 @@ test('practicals: the devices have a saved configuration to compare with', () =>
 test('nothing in the district speaks of power over Ethernet that the switches do not give', () => {
   const eng = buildMissionStart(buildDistrict, Engine, 7);
   const said = [cli(eng)('DIST-SW-B', 'enable', 'show running-config'), cli(eng)('DIST-SW-B', 'show interfaces description')].flatMap(r => r.lines.map(l => l.text ?? l)).join('\n');
-  assert.doesNotMatch(said + eng.s.devices.CAMERAS.role + JSON.stringify(MISSIONS.map(m => [m.hints, m.brief, m.task])), /PoE/);
+  // The new station bank in M23 does deliver PoE. The fifty original
+  // cameras and the district switches still have separate power supplies.
+  const local = m => m.hints.map(h => m.id === 'M23' ? h.split('Remote site · Central · powered sensor bank · ')[0] : h);
+  assert.doesNotMatch(said + eng.s.devices.CAMERAS.role + JSON.stringify(MISSIONS.map(m => [local(m), m.brief, m.task])), /PoE/);
+  const bank = MISSIONS.find(m => m.id === 'M23');
+  assert.match(bank.brief, /different supplies/);
+  assert.match(bank.hints.at(-1), /Remote site · Central · powered sensor bank · .*PoE/);
 });

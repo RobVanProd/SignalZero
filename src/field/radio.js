@@ -9,6 +9,7 @@ function channels(n) {
   const width = [[20, '20 MHz'], [40, '40 MHz']];
   return {
     ticket: 'The station has two new 2.4 GHz access points. Keep them off each other and the fixed ticket radio. Only the ' + (heard ? 'platform' : 'lobby') + ' can hear the bus depot.',
+    lesson: extra ? 'Use the local channel rules on this order. Here channel 13 is available and the planner requires six steps of separation. The 1, 6 and 11 example would fall one step short. Start where the most radios can be heard.' : null,
     facts: [['Fixed radios', 'Tickets on ' + near + ' · depot on ' + far + ' · both 20 MHz'],
       ['Local plan', 'Channels 1–' + channels.length + ' allowed. Use 20 MHz. Keep audible centers at least ' + (extra ? 'six' : 'five') + ' channel numbers apart. Reuse the depot channel only out of range.'],
       ['Survey display', 'Each bar shows the local guard band around its center, clipped to the local plan.']],

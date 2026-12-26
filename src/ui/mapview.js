@@ -1,3 +1,4 @@
+import { RemotePanel } from './remote.js';
 // Network map window: live topology, IPAM documentation, service status, change log and quick travel.
 import { h, clear, overlay, tabBar } from './dom.js';
 import { icon } from './icons.js';
@@ -68,7 +69,8 @@ export class MapWindow {
     this.tabName = tab;
     this.body = h('div', { class: 'mapwrap' });
     this.scrolled = null;
-    this.tabs = tabBar([['topology', 'Topology'], ['ipam', 'IPAM & docs'], ['services', 'Services'], ['changes', 'Change log'], ['travel', 'Quick travel']], k => this.show(k), 'Network views');
+    const remote = app.eng.s.remote ? [['remote', 'Remote site']] : [];
+    this.tabs = tabBar([...remote, ['topology', 'Topology'], ['ipam', 'IPAM & docs'], ['services', 'Services'], ['changes', 'Change log'], ['travel', 'Quick travel']], k => this.show(k), 'Network views');
     this.side = h('div', { class: 'wside scroll' });
     const win = h('div', { class: 'window glass', role: 'dialog', 'aria-label': 'network map' },
       h('div', { class: 'wbar' }, h('div', { class: 'ic' }, icon('map', 22)), h('div', { class: 'ti' }, h('b', {}, 'DISTRICT 04 · NETWORK'), h('small', {}, 'Live topology from the simulator · documentation · quick travel')), h('button', { class: 'wclose', 'aria-label': 'Close', onclick: () => app.closeOverlay() }, icon('close'))),
@@ -81,13 +83,17 @@ export class MapWindow {
     this.tabName = k;
     this.app.coach?.noteOpen(`map:${k}`);
     this.tabs.select(k);
+    this.side.parentNode.classList.toggle('with-site', k === 'remote');
+    this.panel = k === 'remote' ? new RemotePanel(this.app) : null;
     clear(this.body);
+    if (this.panel) this.body.append(this.panel.el);
     this.refresh();
   }
 
   /** The open view follows the network: called on every choice, and twice a second by the game. */
   refresh() {
     if (!this.ov) return;
+    if (this.panel) return this.panel.refresh();
     const next = h('div', {}, this[this.tabName]());
     if (redraw(this.body, next) && this.tabName === 'topology') this.pan();
     const side = this.renderSide();
@@ -156,7 +162,9 @@ export class MapWindow {
 
   services() {
     const eng = this.app.eng;
-    return h('div', { class: 'capture scroll' }, h('div', { class: 'eyebrow' }, 'USER-FACING SERVICES (tested every 5 s by the simulator)'),
+    return h('div', { class: 'capture scroll' },
+      eng.s.remote && h('button', { class: 'btn small primary', onclick: () => this.show('remote') }, 'Open remote site'),
+      h('div', { class: 'eyebrow' }, 'USER-FACING SERVICES (tested every 5 s by the simulator)'),
       h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Service', 'From', 'Status', 'Detail'].map(x => h('th', {}, x)))),
         h('tbody', {}, eng.s.flows.map(f => { const fs = eng.s.flowState[f.id] || {}; return h('tr', {}, h('td', {}, f.label), h('td', { class: 'mono' }, f.from), h('td', {}, h('span', { class: `pill ${!fs.ok ? 'bad' : fs.degraded ? 'warn' : 'ok'}` }, h('span', { class: 'dot' }), !fs.ok ? 'DOWN' : fs.degraded ? 'DEGRADED' : 'OK')), h('td', { class: 'mono' }, fs.detail || '')); }))));
   }
@@ -202,5 +210,5 @@ export class MapWindow {
     return side;
   }
 
-  close() { if (this.ov) { this.ov.remove(); this.ov = null; } }
+  close() { if (this.ov) { this.ov.remove(); this.ov = null; this.panel = null; } }
 }

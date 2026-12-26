@@ -58,12 +58,22 @@ export function statusOf(file, now = Date.now()) {
   };
 }
 
+export function workOrder(spec, n, started, assisted) {
+  const start = settings(spec.make(n));
+  return {
+    n, config: start, draft: { ...start }, previous: null, started, at: started, assisted,
+    changes: 0, attempts: 0, checked: 0, hint: 0,
+  };
+}
+
 export class FieldRun {
-  constructor(spec, file, { solo = false, salt = 0, clock = Date.now } = {}) {
+  constructor(spec, file, { solo = false, salt = 0, clock = Date.now, site = null } = {}) {
     this.spec = spec;
     this.file = file;
     this.clock = clock;
-    let active = file.active;
+    // The service wall is wired to a single site. A damaged shift save
+    // reopens that installation, never a random field assignment.
+    let active = site == null || file.active?.n === site ? file.active : null;
     if (active) {
       const n = active.n;
       const job = Number.isInteger(n) && n > 0 && n < SITE_COUNT && spec.make(n);
@@ -84,12 +94,8 @@ export class FieldRun {
     }
     if (!active) {
       const started = clock();
-      const n = nextSite(spec, file, salt, started);
-      const start = settings(spec.make(n));
-      active = {
-        n, config: start, draft: { ...start }, previous: null, started, at: started, assisted: !solo,
-        changes: 0, attempts: 0, checked: 0, hint: 0,
-      };
+      const n = site ?? nextSite(spec, file, salt, started);
+      active = workOrder(spec, n, started, !solo);
     }
     this.state = file.active = active;
     this.job = spec.make(active.n);

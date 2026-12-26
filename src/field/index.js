@@ -48,5 +48,6 @@ export const fieldFor = objective => FIELD_MISSIONS.filter(m => m.objectives.inc
 const warmups = [
   'F01', 'F03', 'F04', 'F08', 'F07', 'F09', 'F03', 'F06', 'F11', 'F29',
   'F10', 'F08', 'F01', 'F07', 'F04', 'F05', 'F21', 'F08', 'F10', 'F02',
+  'F16', 'F28', 'F14', 'F33', 'F25', 'F21', 'F31', 'F24', 'F38', 'F36',
 ];
 export const primerFor = id => fieldMission(warmups[Number(id.slice(1)) - 1]);

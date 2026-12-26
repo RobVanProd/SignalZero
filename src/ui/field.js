@@ -1,18 +1,14 @@
 // Day shift. The bench is a working copy of the installation, on different
 // equipment. In the field the forms are drafts until deployment.
 import { h, clear, overlay, ask } from './dom.js';
-import { paperMark, lightMark, stamp, skyline, formName } from './forms.js';
-import { button, drawing, grid, readings, controls } from './field-instruments.js';
-import { DISTRICTS, DISTRICT_IDS, PLACE } from '../brand/halden.js';
+import { lightMark, stamp, skyline } from './forms.js';
+import { button, grid, controls, deploymentPanel, monitor, tag, buttons, facts, letterhead } from './field-instruments.js';
+import { DISTRICTS, DISTRICT_IDS } from '../brand/halden.js';
 import { objective } from '../exam/syllabus.js';
 import { CHAPTERS, FIELD_MISSIONS, fieldMission } from '../field/index.js';
 import { FieldRun, openFile, FIELD_KEY, statusOf, DAY } from '../field/run.js';
-import { display, configure, settings, healthy } from '../field/instruments.js';
+import { display, configure, settings } from '../field/instruments.js';
 
-const tag = text => h('div', { class: 'fd-tag' }, text);
-const buttons = (...items) => h('div', { class: 'fd-buttons' }, items);
-const facts = items => h('dl', { class: 'fd-facts' }, items.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
-const letterhead = form => h('div', { class: 'fd-letter' }, paperMark(16), PLACE.org, h('span', {}, formName(form)));
 const load = (store, m) => openFile(store.load(FIELD_KEY + m.id));
 const statuses = (store, now = Date.now()) => Object.fromEntries(FIELD_MISSIONS.map(m => [m.id, statusOf(load(store, m), now)]));
 const count = (list, st, key) => list.filter(m => st[m.id][key]).length;
@@ -136,7 +132,7 @@ export class FieldDesk {
     this.site();
   }
 
-  ticket(job, kind, heading, ...rest) {
+  ticket(kind, heading, ...rest) {
     return h('article', { class: 'fd-ticket slip holes ' + (this.run ? 'canary' : '') }, letterhead('field'),
       tag(kind), h('h2', {}, this.m.title), h('p', {}, heading), ...rest,
       h('div', { class: 'fd-keys' }, 'Network+ N10-009  /  ', this.m.objectives.join(' · ')));
@@ -147,7 +143,7 @@ export class FieldDesk {
     this.run = null;
     const working = settings(job, 'ref'), original = job.read(working);
     const draft = { ...working };
-    const ticket = this.ticket(job, '01  /  Working example', m.lesson,
+    const ticket = this.ticket('01  /  Working example', m.lesson,
       h('aside', {}, tag('Try it'), m.experiment),
       h('details', {}, h('summary', {}, 'Example site plan'), h('p', {}, job.ticket), facts(job.facts)),
       h('p', { class: 'fd-sub' }, 'Changes here are instant and safe. The work order uses different equipment or targets.'),
@@ -164,7 +160,7 @@ export class FieldDesk {
         return;
       }
       const report = job.read(config);
-      clear(out).append(this.monitor(report, original, true));
+      clear(out).append(monitor(report, original, true, true));
     };
     let ctl;
     const reset = ref => {
@@ -184,14 +180,6 @@ export class FieldDesk {
     return h('div', { class: 'fd-meterhead' }, h('h3', {}, this.m.tool), tag(state));
   }
 
-  monitor(report, before, tips) {
-    const passed = report.tests.filter(t => t.ok).length;
-    return h('div', { class: 'fd-monitor' }, drawing(report.diagram),
-      h('div', { class: 'fd-result ' + (healthy(report) ? 'pass' : 'miss'), role: 'status' },
-        this.run ? 'Deployed · Service readings' : 'Example · Service readings', h('strong', {}, passed, ' / ', report.tests.length, ' pass')),
-      readings(report, before, tips));
-  }
-
   whenDue() {
     const s = statusOf(this.file);
     return s.retained ? 'A later solo repair is already on file.' : s.due ? 'A different site is ready for your solo recheck.' :
@@ -207,7 +195,6 @@ export class FieldDesk {
   site(keep = false, message = '') {
     const run = this.run, job = run.job, s = run.state, m = this.m;
     const initial = job.read(settings(job)), live = run.live;
-    const before = s.previous ? job.read(s.previous) : null;
     const mode = s.assisted ? 'Guided' : 'Solo';
     const step = () => {
       s.hint = Math.min(2, s.hint + 1);
@@ -215,7 +202,7 @@ export class FieldDesk {
     };
     const wrong = live.tests.find(t => !t.ok);
     const coach = s.assisted ? h('aside', {}, tag('Coach  /  ' + m.tool),
-      h('p', {}, m.lesson),
+      h('p', {}, job.lesson || m.lesson),
       h('b', {}, wrong ? 'Check ' + wrong.label.toLowerCase() + '. ' : 'All services respond. '),
       wrong ? wrong.tip : 'Verify from the user side to sign off.',
       s.hint >= 1 && wrong && h('div', { class: 'fd-hints' }, live.tests.filter(t => !t.ok && t !== wrong).map(t =>
@@ -225,58 +212,21 @@ export class FieldDesk {
         button('Back to example', () => this.bench(), 'small ghost'))) :
       h('aside', {}, tag('Solo repair'), 'Use the instruments and site plan. Asking the coach changes this attempt to guided.',
         buttons(button('Request coaching', () => this.coaching(), 'small')));
-    const ticket = this.ticket(job, '02  /  Work order  ·  ' + m.id + '–' + s.n + '  ·  ' + mode,
+    const ticket = this.ticket('02  /  Work order  ·  ' + m.id + '–' + s.n + '  ·  ' + mode,
       job.ticket, facts(job.facts), coach);
-    const note = h('div', { class: 'fd-note', role: 'status' });
-    const flag = h('div', { class: 'fd-tag' });
-    const deploy = button('Deploy settings', () => {
-      const r = run.deploy();
-      if (this.save()) this.site(true, r.changed ? 'Deployed revision ' + s.changes + '. Compare the readings below and verify service.' : 'These settings are already live.');
-    }, 'primary');
-    const verify = button('Verify service', () => {
-      const report = run.test();
-      if (!report || !this.save()) return;
-      if (run.closed) return this.closure(initial, report);
-      const failed = report.tests.filter(t => !t.ok).map(t => t.label);
-      this.site(true, 'Verification ' + s.attempts + ' failed. Check ' + failed.join(', ') + '.');
-    }, '');
-    const rollback = button('Roll back', () => {
-      run.undo();
-      if (this.save()) this.site(true, 'Restored the previous revision. Verify the result.');
-    }, 'small ghost');
-    const discard = button('Discard draft', () => {
-      run.discard();
-      if (this.save()) this.site(true);
-    }, 'small ghost');
-    const refresh = () => {
-      const { errors } = configure(job, s.draft);
-      ctl.show(errors, s.config);
-      const invalid = Object.keys(errors).length > 0;
-      const dirty = run.dirty;
-      flag.textContent = (dirty ? 'Draft' : 'Live') + '  /  Rev ' + s.changes;
-      verify.disabled = dirty;
-      verify.classList.toggle('primary', !dirty && healthy(live));
-      deploy.disabled = invalid || !dirty;
-      deploy.classList.toggle('primary', !deploy.disabled);
-      rollback.disabled = !s.previous || dirty;
-      discard.disabled = !dirty;
-      note.textContent = invalid ? 'Correct the marked fields. The deployed network is unchanged.' :
-        dirty ? 'Draft only. Deploy to change the network, then verify.' :
-        message || (healthy(live) ? 'Service looks healthy. Verify the deployed settings to close the order.' :
-          'Inspect the readings. Edit settings, deploy, then verify from the user side.');
+    const act = kind => {
+      if (kind === 'test') {
+        const report = run.test();
+        if (!report || !this.save()) return;
+        if (run.closed) return this.closure(initial, report);
+        const failed = report.tests.filter(t => !t.ok).map(t => t.label);
+        return this.site(true, 'Verification ' + s.attempts + ' failed. Check ' + failed.join(', ') + '.');
+      }
+      const r = run[kind]();
+      if (this.save()) this.site(true, kind === 'discard' ? '' : kind === 'undo' ? 'Restored the previous revision. Verify the result.' :
+        r.changed ? 'Deployed revision ' + s.changes + '. Compare the readings below and verify service.' : 'These settings are already live.');
     };
-    const ctl = controls(job, s.draft, (id, val) => {
-      message = '';
-      run.edit(id, val);
-      if (this.save()) refresh();
-    }, s.assisted);
-    refresh();
-    const instrument = h('section', { class: 'glass fd-instrument' },
-      h('div', { class: 'fd-meterhead' }, h('h3', {}, m.tool), flag), ctl.el, note,
-      buttons(deploy, verify, discard, rollback),
-      this.monitor(live, before, s.assisted && s.hint > 0),
-      h('div', { class: 'fd-keys' }, 'Revisions ', s.changes, '  /  User checks ', s.attempts,
-        s.changes > s.checked ? '  /  Awaiting verification' : s.attempts ? '  /  Failed' : ''));
+    const instrument = deploymentPanel({ run, live, message, save: () => this.save(), act, coached: s.assisted, tips: s.assisted && s.hint > 0 });
     this.page(h('div', { class: 'fd-desk' }, ticket, instrument), keep);
   }
 
@@ -300,7 +250,7 @@ export class FieldDesk {
     const record = h('section', { class: 'glass fd-instrument' }, this.meterHead('Closed  /  Site ' + r.n),
       grid(['Setting', 'Before', 'After'], edits.map(f => [f.label, display(f, f.start), display(f, r.config[f.id])])),
       h('div', { class: 'fd-note' }, r.changes, ' deployed revision', r.changes === 1 ? '' : 's', '  /  ', r.attempts, ' user check', r.attempts === 1 ? '' : 's'),
-      this.monitor(report, initial, false));
+      monitor(report, initial, false));
     this.page(h('div', { class: 'fd-desk' }, receipt, record));
   }
 }

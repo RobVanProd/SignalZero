@@ -663,7 +663,7 @@ export class App {
       if (['CORE-SRV', 'CLINIC-APP', 'CCTV-NVR'].includes(st.dev)) this.kvm = st.dev;
       this.term.open(st);
     } else if (st.type === 'patch') { this.overlayKind = 'patch'; this.patchWin.open(); }
-    else if (st.type === 'map') { this.overlayKind = 'map'; this.mapWin.open(st.id === 'WALL' ? 'services' : 'topology'); }
+    else if (st.type === 'map') { this.overlayKind = 'map'; this.mapWin.open(st.id === 'WALL' ? this.eng.s.remote ? 'remote' : 'services' : 'topology'); }
     else if (st.type === 'phone') { this.overlayKind = 'dialog'; S.phoneDialog(this); }
     else if (st.type === 'cctv') { this.overlayKind = 'dialog'; S.cctvDialog(this); }
     else if (st.type === 'rogue') { this.overlayKind = 'dialog'; S.rogueDialog(this); }
@@ -1038,6 +1038,7 @@ export class App {
     return {
       app,
       get eng() { return app.eng; },
+      missionCount: MISSIONS.length,
       mode: () => app.mode,
       cam: (x, z, yaw, pitch = -0.05) => app.world.controls.teleport(x, z, yaw, pitch),
       travel: id => app.world.controls.teleport(...app.world.standAt(STATIONS.find(s => s.id === id))),

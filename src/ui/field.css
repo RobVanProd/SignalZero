@@ -176,3 +176,18 @@
   .fd .btn.small{font-size:11px}
   .fd-head{gap:7px}
 }
+
+/* Remote commissioning in the 3D room is part of the real incident. */
+.wbody.with-site{grid-template-columns:minmax(0,1fr)}
+.wbody.with-site .wside{display:none}
+.fd.fd-live{min-height:0}
+.fd-live .fd-inner{margin:14px auto 26px;width:calc(100% - 32px);gap:16px}
+.fd-live h2{font-size:34px}
+.fd-status{padding:7px 15px;background:var(--bg);font:600 12px/1.45 var(--mono);color:var(--fault);border-block:1px solid var(--rule)}
+.fd-status.up{color:var(--phos)}
+.fd-live .fd-instrument{align-self:start}
+@media(max-width:760px){
+ .fd-status{font-size:11px}
+ .fd-live .fd-inner{width:calc(100% - 22px)}
+ .fd-live .fd-instrument{align-self:stretch}
+}

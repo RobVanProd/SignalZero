@@ -7,6 +7,7 @@ import { hostAddr, l3Ifaces, lookup } from '../engine/routing.js';
 import { httpRequest, resolveName, dhcpDryRun, dhcpClient, applyDhcpResult } from '../engine/services.js';
 import { device, addPort, link } from '../engine/model.js';
 import { net, patchConnect, dhcpdConf, zoneFile, bnet, routerIds, BRANCH } from './district.js';
+import { RESPONSES, responseMission } from './response.js';
 import { HANDOVER } from './handover.js';
 import { cli, FAULTS } from './faults.js';
 export { cli };
@@ -762,6 +763,7 @@ export const MISSIONS = [
     },
   },
   ...HANDOVER.map(handoverMission),
+  ...RESPONSES.map(responseMission),
 ];
 
 export const ACTS = [
@@ -769,6 +771,7 @@ export const ACTS = [
   { id: 1, title: 'ACT I · GROWING PAINS', blurb: 'Sector B comes online: loops, relays, subnets, physics and an intruder.' },
   { id: 2, title: 'ACT II · NEW GROUND', blurb: 'The district grows: a second IP stack, and a branch clinic across the river that joins by dynamic routing.' },
   { id: 3, title: 'ACT III · HANDOVER', blurb: 'Eight calls before dawn. Compare symptoms, isolate the fault and verify the repair from each desk.' },
+  { id: 4, title: 'ACT IV · MUTUAL AID', blurb: 'Ten linked calls. Work the network and the remote site, then prove both services.' },
 ];
 
 /** Build the canonical start state for mission index i (earlier missions solved by reference). */

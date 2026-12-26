@@ -2,10 +2,17 @@
 
 What the shift trains, incident by incident. Builds on the v0.2 plan in [`prototype/v0.2/NETWORK_PLUS_CURRICULUM_PLAN.md`](../prototype/v0.2/NETWORK_PLUS_CURRICULUM_PLAN.md). Objective titles are paraphrased from CompTIA's published N10-009 objectives. Unofficial.
 
-The game has two halves, and they are kept apart on purpose.
+## How to play the course
 
-- **The shift** (Lesson 1, incidents, Night Shift challenges): practice on a simulated network. It covers part of the exam, in depth. This document describes it.
-- **The Network+ course:** all 25 objectives of the exam, as manual pages, questions, practical exercises and mock exams. [`EXAM_COURSE.md`](EXAM_COURSE.md) describes it, with its own record and its own test.
+Start with **Lesson 1**. Follow the frame to a local host and to the gateway. Work through a field example before each unfamiliar incident. At the bench, predict what should change, try it and compare the readings. Then repair a different installation on your own. On night shift, put those techniques together on the same network and verify the repair from the desk that reported it.
+
+The game keeps three records.
+
+- **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.
+- **Day shift** tracks individual field missions. A solo job uses no coach. A recheck requires another solo repair started at least 24 hours after the first one, on a site where the original solution fails.
+- **The Network+ course** covers the 25 published objectives in manual pages, questions, practical exercises and mock exams. See [the course guide](EXAM_COURSE.md). Its points include terminology, comparisons and processes that cannot all be tested by a simulated outage.
+
+These records measure different things. The same technique can appear on the bench, in a campaign incident and on a course practical. Adding the counts would overstate the number of distinct skills.
 
 ## Evidence ladder (per objective)
 
@@ -20,7 +27,7 @@ A level is evidence of practice inside this simulator. It is not an exam-readine
 
 ## Campaign incidents
 
-All 20 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network.
+All 30 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
 
 | # | Incident | Fault | What a correct fix requires | N10-009 |
 |---|---|---|---|---|
@@ -44,6 +51,20 @@ All 20 incidents have an optional step-by-step coach. Act III brings faults from
 | M18 | Return to Sender | Incorrect server gateway | Compare local and routed access, repair the return path in Netplan | 1.7, 5.3, 2.1, 5.1 |
 | M19 | The Phantom Hop | Unused IPv6 next hop | Compare the installed route with the provider address and verify IPv6 uploads can reach the endpoint | 2.1, 1.8, 5.3, 5.1 |
 | M20 | Two Calls at Dawn | Web outage plus shutdown jack | Repair both, then collect fresh HTTPS evidence at both desks | 5.3, 1.4, 5.5, 2.2, 5.2, 5.1 |
+| M21 | First Train | Guest DNS denied and conflicting channels | Keep clinic access blocked, permit DNS, separate audible radios and verify the guest portal | 1.1, 2.3, 4.3, 5.4, 5.5, 5.1 |
+| M22 | Borrowed Desk | Guest VLAN and incorrect admission policy | Restore the nurse VLAN and lease, test identities and prove access to records | 2.2, 4.1, 4.3, 5.3, 5.1 |
+| M23 | Black Frames | Isolated recorder and overloaded power supply | Restore the recorder VLAN, check switch and port limits, confirm 50 feeds | 1.2, 2.2, 2.4, 5.2, 5.1 |
+| M24 | Please Repeat | Duplex mismatch and congested queue | Negotiate the phone link, allocate capacity under load, make a good call | 1.2, 2.2, 3.2, 5.2, 5.4, 5.1 |
+| M25 | The Silent Neighbor | Passive OSPF transit and broken WAN failover | Restore the adjacency and choose paths that meet targets during a cut | 1.8, 2.1, 3.1, 5.4, 5.1 |
+| M26 | The Nightly Export | Suppressed advertisements and missing cloud egress | Restore IPv6 router discovery and private IPv4 outbound translation | 1.3, 1.8, 2.1, 3.4, 5.1 |
+| M27 | All Quiet on the Board | OSPF omits the clinic and monitoring misses the link | Advertise the return route and poll the right counter, then test the branch | 1.4, 2.1, 3.2, 5.5, 5.1 |
+| M28 | A Narrow Exception | Neighbor discovery blocked and cloud list drops replies | Allow necessary control traffic and scoped replies while protecting inbound sessions | 1.3, 1.4, 1.8, 4.3, 5.3, 5.1 |
+| M29 | The Last Visitor | Stale host route and slow standby | Restore longest-prefix forwarding and meet the deadline for the last cached client | 2.1, 3.3, 3.4, 5.3, 5.1 |
+| M30 | The Relief Crew | Branch area mismatch, staff port shut and poor restore plan | Restore two independent paths, meet data loss and time targets and prove all three results | 1.6, 2.1, 2.2, 3.3, 5.1 |
+
+## Field missions
+
+See the [field guide to the installations](FIELD_MISSIONS.md). Each has one working example and seven site variants. A new order uses different constraints so copying the last repair will fail. The service wall uses some of the same instruments on the night shift. It never awards independent field credit.
 
 ## Night Shift fault library (challenges)
 
@@ -62,17 +83,13 @@ Each challenge: random site octet, VLAN IDs and subnet octets that deliberately 
 | Coverage | Objectives |
 |---|---|
 | Core (incident + challenge practice) | 1.4, 1.7, 2.1, 2.2, 3.4, 4.3, 5.1, 5.2, 5.3, 5.5 |
-| Partial | 1.1, 1.2, 1.5, 1.6, 1.8, 2.4, 3.1, 3.2, 3.5, 4.1, 4.2, 5.4 |
-| Not simulated | 1.3 cloud, 2.3 wireless, 3.3 disaster recovery |
+| Partial | 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.3, 2.4, 3.1, 3.2, 3.3, 3.5, 4.1, 4.2, 5.4 |
+| Not simulated | None at the top level. Many individual exam points have no simulated equivalent. |
 
-"Core" does not mean the whole objective either: 2.1 has static routes, PAT and OSPF, but no first-hop redundancy, EIGRP or BGP. Someone who masters the shift alone would meet many exam questions they have never seen. That is what the course is for. `src/content/objectives.js` says for each objective what is missing.
+Core topics have repeated exposure on the district network. Partial topics have focused exercises. For example, routing includes static routes, PAT, OSPF and a gateway redundancy drill. The router shell cannot run EIGRP or BGP. See `src/content/objectives.js` for details and the course for wider coverage. Some objectives have field rechecks but no corresponding randomized night ticket.
 
-Domain weights: concepts 23 %, implementation 20 %, operations 19 %, security 14 %, troubleshooting 24 %.
+The published domain weights are concepts 23%, implementation 20%, operations 19%, security 14% and troubleshooting 24%. The game does not convert service repairs into an exam score.
 
-## Next simulated content, in priority order (only after the playtest gate)
+## Validation still needed
 
-1. Wireless (2.3) as a deep system: AP placement, channel overlap, band steering, WPA2/3-Enterprise vs PSK, roaming.
-2. First-hop redundancy (2.1) with a WAN failover incident. (OSPF: done, M12.)
-3. DHCPv6 and RA guard (1.8, 3.4). (Dual stack with SLAAC: done, M11.)
-4. Monitoring (3.2): SNMP/syslog/NetFlow baselines before diagnosis.
-5. Remote access (3.5): out-of-band console when in-band management is down; split vs full tunnel VPN.
+Use the original playtest protocol for the first shift. Run a separate trial with learners on previously unseen field sites and new combined faults. Ask them to explain the cause, predict which readings should stay healthy, verify their own changes and repeat later without prompts. Record where their reasoning or use of the instruments breaks down. Software tests check that the repairs work. They cannot demonstrate learning or an exam pass rate.

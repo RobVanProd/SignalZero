@@ -1,3 +1,5 @@
+import { RESPONSES } from './response.js';
+import { fieldMission } from '../field/index.js';
 import { HANDOVER } from './handover.js';
 import { parseDhcpd } from '../engine/parsers/dhcpd.js';
 import { parseIp } from '../engine/ipv4.js';
@@ -147,3 +149,26 @@ export const FIELD_NOTES = {
   M19: 'IPv6 uses Neighbor Discovery to find a next hop on the local link. Can an address be in the right subnet even when no device owns it?',
   M20: 'Separate the symptoms by who can see them. Predict which desk each change should help, then repeat both tests after your last change.',
 };
+
+// The network and the remote service have separate evidence. Opening the
+// controller proves neither. Skipping a diagnostic never prevents a solution.
+for (const t of RESPONSES) {
+  const spec = fieldMission(t.field);
+  FIELD_NOTES[t.id] = t.prompt;
+  const fixes = t.fixes.map(([dev, lines, title], i) => {
+    const first = i === 0 && t.fixes.length > 1;
+    const done = !first ? goal(0) : t.id === 'M22'
+      ? c => device(c, dist).ports['Gi0/2'].accessVlan === 10
+      : c => c.eng.s.flowState['branch-share']?.ok && c.eng.s.flowState.branch?.ok;
+    const s = repair('repair-' + i, dev, lines, title, first ? t.probes[i].at(-1) : t.why, done);
+    if (t.wait && !i) s.how += ' ' + t.wait;
+    return s;
+  });
+  SHIFT_COACH[t.id] = [
+    ...t.probes.map((p, i) => inspect('probe-' + i, ...p)), ...fixes,
+    { id: 'remote', title: 'Work the remote site', where: 'WALL', how: 'Use M → Remote site or E at the service wall. Read the order and deploy the settings for ' + spec.tool + '.', done: goal(1), must: true, learned: spec.takeaway },
+    { id: 'site-proof', title: 'Test the site', where: 'WALL', how: 'In M → Remote site, press Test site. A green instrument still needs a user test over the restored link.', proof: 0, must: true, done: c => c.proof(0), learned: 'The site and its carrier passed together. Confirm service from the local end too.' },
+    ...t.tests.map((u, i) => u.line ? verify(u.dev, u.line, 'Repeat the user test from ' + u.dev + ' after all changes.', i + 1) :
+      { id: 'proof-' + i, title: 'Check the live service', where: u.dev, how: u.action, proof: i + 1, must: true, done: c => c.proof(i + 1), learned: '' }),
+  ];
+}

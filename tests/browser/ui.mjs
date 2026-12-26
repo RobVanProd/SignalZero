@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { bank as course } from '../../src/exam/index.js';
 import { buildPaper, emptyExam } from '../../src/game/exam.js';
+import { RESPONSES } from '../../src/content/response.js';
+import { fieldMission } from '../../src/field/index.js';
 import { WORDS } from '../../src/exam/words.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -163,6 +165,115 @@ const GROUPS = {
       await u.ready(p);
       assert.deepEqual(await p.evaluate(() => Object.keys(localStorage).sort()), ['other.page']);
     });
+    return u.errors;
+  },
+
+  async mutual(check) {
+    const u = await player();
+    const p = await u.tab();
+    const wall = () => app(p, () => window.__SZ__.open('WALL'));
+    const close = () => p.keyboard.press('Escape');
+    const site = p.locator('.fd-live');
+    const deploy = site.getByRole('button', { name: 'Deploy settings' });
+    const verify = site.getByRole('button', { name: 'Test site' });
+    const phase = () => app(p, a => a.campaign.st.phase);
+    await check('Mutual Aid follows an old completed twenty-incident shift without erasing it', async () => {
+      await app(p, a => {
+        a.replayMission(19);
+        a.clearDesk();
+        a.campaign.mission.reference(a.eng);
+        a.eng.advance(5);
+        const camp = { ...a.campaign.st, coach: {}, index: 19, done: true, phase: 'complete',
+          results: [{ id: 'M20', title: 'TWO CALLS', hints: 0, simSeconds: 1, changes: 2, reputation: 500 }] };
+        localStorage.setItem('signalzero.save.v3', JSON.stringify({ v: 3, s: a.eng.s, camp, consoles: {} }));
+        a.showTitle();
+      });
+      assert.match(await p.textContent('#title .stub'), /Incident 21 of 30/);
+      await p.click('text=Continue night shift');
+      await p.waitForSelector('.coachbrief');
+      assert.deepEqual(await app(p, a => [a.mission().id, a.campaign.st.results[0].id, a.lastEval.status]), ['M21', 'M20', 'open']);
+    });
+    for (const t of RESPONSES) await check(t.id + ' repairs, both proofs and debrief through the real service wall', async () => {
+      const first = t === RESPONSES[0];
+      await p.click('text=Start incident');
+      assert.deepEqual(await app(p, a => a.lastEval.goals.map(g => g.ok)), [false, false]);
+      if (first) {
+        await p.keyboard.press('m');
+        await p.getByRole('tab', { name: 'Remote site' }).click();
+        await still(p);
+        await p.screenshot({ path: path.join(root, 'tests/browser/out/remote.png') });
+        await site.locator('summary').click();
+        assert.deepEqual(await nameless(p, '.fd-live'), []);
+        assert.deepEqual((await faint(p, '.fd-live')).faint, []);
+        for (const [width, height] of [[380, 760], [1280, 720]]) {
+          await p.setViewportSize({ width, height });
+          await still(p);
+          if (width < 500) await p.screenshot({ path: path.join(root, 'tests/browser/out/remote-narrow.png') });
+          assert.deepEqual(await covered(p, '.fd-live button, .fd-live input, .fd-live select'), [], 'unreachable controls at ' + width);
+          assert.equal(await wide(p), 0);
+        }
+      } else await wall();
+      await site.waitFor();
+      assert.match(await site.textContent(), new RegExp(t.id));
+      const job = fieldMission(t.field).make(t.n);
+      for (const f of job.fields) {
+        const el = site.locator('#fd-' + f.id);
+        if (f.options) await el.selectOption(String(f.ref));
+        else await el.fill(String(f.ref));
+      }
+      assert.ok(await verify.isDisabled(), 'a draft cannot prove anything');
+      if (first) {
+        await app(p, a => a.save());
+        await p.reload();
+        await u.ready(p);
+        await p.click('text=Continue night shift');
+        await wall();
+        assert.ok(await verify.isDisabled());
+        for (const f of job.fields) assert.equal(await site.locator('#fd-' + f.id).inputValue(), String(f.ref));
+      }
+      await deploy.click();
+      await verify.click();
+      assert.match(await site.locator('.fd-note').innerText(), /Site test failed/);
+      assert.equal(await phase(), 'main');
+      assert.deepEqual(await app(p, a => a.lastEval.goals.map(g => g.ok)), [false, true]);
+      await close();
+      for (const [dev, steps] of t.fixes) {
+        const ios = await app(p, (a, id) => a.eng.s.devices[id].os === 'ios', dev);
+        await app(p, (_, id) => window.__SZ__.open(id), dev);
+        const lines = [...(ios ? ['enable', 'configure terminal'] : []), ...steps.split(' · ')];
+        for (const line of lines) await typed(p, '.cmdline input', line);
+        await close();
+      }
+      await app(p, (a, delay) => { a.eng.advance(delay); a.evaluate('action'); }, t.wait ? 55 : 5);
+      assert.equal(await app(p, a => a.lastEval.status), 'verify');
+      await wall();
+      await verify.click();
+      assert.match(await site.locator('.fd-status').innerText(), /Site verified/);
+      await close();
+      for (const proof of t.tests) {
+        await app(p, (_, dev) => window.__SZ__.open(dev), proof.dev);
+        if (proof.line) await typed(p, '.cmdline input', proof.line);
+        else if (proof.dev === 'VOIP-PHONE') await p.getByRole('button', { name: 'Test call' }).click();
+        if (proof !== t.tests.at(-1)) {
+          assert.equal(await phase(), 'main');
+          await close();
+        }
+      }
+      assert.equal(await phase(), 'complete');
+      await p.waitForFunction(() => {
+        const a = window.__SZ__.app;
+        return a.overlayKind === 'scene' && performance.now() > a.scene.skippableAt;
+      });
+      await p.keyboard.press('Space');
+      await p.getByRole('button', { name: t === RESPONSES.at(-1) ? 'Finish the shift' : 'Next incident' }).click();
+    });
+    await check('closing the act writes a complete shift and grants no independent field credit', async () => {
+      assert.deepEqual(await app(p, () => {
+        const { camp } = JSON.parse(localStorage.getItem('signalzero.save.v3'));
+        return [camp.done, camp.index, camp.results.map(r => r.id), Object.keys(localStorage).filter(k => k.startsWith('signalzero.field.'))];
+      }), [true, 29, ['M20', ...RESPONSES.map(t => t.id)], []]);
+    });
+    await u.ctx.close();
     return u.errors;
   },
 
@@ -464,10 +575,10 @@ const GROUPS = {
       assert.equal(await a.locator('#title').count(), 1);
     });
     await check('a finished shift offers its report, not to go on; Settings show the minutes at the screen', async () => {
-      await app(a, x => { x.continueCampaign(); x.campaign.st.index = 19; x.campaign.st.phase = 'complete'; x.advanceCampaign(); });
+      await app(a, x => { x.continueCampaign(); x.campaign.st.index = window.__SZ__.missionCount - 1; x.campaign.st.phase = 'complete'; x.advanceCampaign(); });
       await a.click('.overlay >> text=Title screen');
       assert.equal(await a.locator('text=Continue night shift').count(), 0);
-      assert.match(await a.textContent('#title .stub'), /All 20 incidents of this shift are closed/);
+      assert.match(await a.textContent('#title .stub'), new RegExp('All ' + await a.evaluate(() => window.__SZ__.missionCount) + ' incidents of this shift are closed'));
       await a.click('text=Read the shift report');
       await a.waitForSelector('text=SHIFT END');
       await a.click('.overlay >> text=Title screen');
@@ -634,7 +745,7 @@ const GROUPS = {
       const r = await p.evaluate(() => {
         const wrong = [];
         let n = 0;
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < window.__SZ__.missionCount; i++) {
           window.begin(i);
           const a = window.__SZ__.app;
           a.openMap();
@@ -799,7 +910,7 @@ const GROUPS = {
           const box = e => { const r = e?.getBoundingClientRect(); return r?.width && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
           const wrong = [];
           let looked = 0, cut = 0;
-          for (let i = 0; i < 20; i++) {
+          for (let i = 0; i < z.missionCount; i++) {
             a.replayMission(i);
             document.querySelectorAll('.overlay').forEach(o => o.remove());
             const c = a.coach;
@@ -1163,7 +1274,7 @@ const GROUPS = {
       assert.equal(await p.locator('#title').count(), 1);
     });
     await check('course: the end of the shift leads to it, and from there back to the title', async () => {
-      await app(p, a => { a.newCampaign(); a.campaign.st.index = 19; document.querySelectorAll('.overlay').forEach(o => o.remove()); a.advanceCampaign(); });
+      await app(p, a => { a.newCampaign(); a.campaign.st.index = window.__SZ__.missionCount - 1; document.querySelectorAll('.overlay').forEach(o => o.remove()); a.advanceCampaign(); });
       await p.click('.overlay >> text=Open the exam course');
       await p.waitForSelector('.ex .x-record');
       await p.keyboard.press('Escape');
@@ -1485,7 +1596,7 @@ const GROUPS = {
       await p.keyboard.press('Escape');
       assert.equal(await course(), false, 'menu');
       assert.equal(await app(p, a => { a.openExam(); return !!a.exam; }), false);
-      await app(p, a => { document.querySelectorAll('.overlay').forEach(o => o.remove()); a.campaign.st.index = 19; a.advanceCampaign(); });
+      await app(p, a => { document.querySelectorAll('.overlay').forEach(o => o.remove()); a.campaign.st.index = window.__SZ__.missionCount - 1; a.advanceCampaign(); });
       await p.waitForSelector('text=SHIFT END');
       assert.equal(await course(), false, 'end of the shift');
       assert.equal(await app(p, a => a.telemetry.session.playtest), true);

@@ -2,12 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../../src/engine/engine.js';
 import { buildDistrict, patchConnect, patchDisconnect, dhcpdConf, zoneFile } from '../../src/content/district.js';
-import { MISSIONS, cli, buildMissionStart, httpOk } from '../../src/content/missions.js';
+import { MISSIONS, cli, buildMissionStart, httpOk, enableFlows } from '../../src/content/missions.js';
+import { verifySite } from '../../src/field/remote.js';
 import { Campaign } from '../../src/game/campaign.js';
 import { saveFile } from '../../src/cli/index.js';
 
 // Verification steps a careful player would run after fixing each mission.
 const VERIFY = {
+  M21: run => run('GUEST-KIOSK', 'curl https://portal.example.net/'),
+  M22: run => run('NURSE-STATION', 'curl https://clinic.ops.example/health'),
+  M23: (run, eng) => eng.event({ type: 'view', what: 'cctv', live: eng.s.flowState.cams.metric.reach }),
+  M24: (run, eng) => eng.event({ type: 'voip-test', host: 'VOIP-PHONE', mos: eng.s.flowState.voice.metric.mos }),
+  M25: run => run('DISPATCH-01', 'ping 10.43.10.50'),
+  M26: run => run('CORE-SRV', 'curl -6 https://backup6.example.net/health'),
+  M27: run => run('DISPATCH-01', 'ping 10.43.10.50'),
+  M28: run => run('CORE-SRV', 'curl -6 https://backup6.example.net/health'),
+  M29: run => run('GUEST-KIOSK', 'curl https://portal.example.net/'),
+  M30: run => { run('DISPATCH-01', 'ping 10.43.10.50'); run('STAFF-LAPTOP', 'curl https://clinic.ops.example/health'); },
   M13: run => run('NURSE-STATION', 'curl https://clinic.ops.example/health'),
   M14: run => run('NURSE-STATION', 'curl https://clinic.ops.example/health'),
   M15: run => run('DISPATCH-01', 'curl https://clinic.ops.example/health'),
@@ -40,6 +51,7 @@ function fresh() {
 test('full campaign: each mission starts broken, needs verification, and is won by the reference fix', () => {
   const eng = fresh();
   eng.s.flows = [];
+  enableFlows(eng, ['clinic', 'backup']);
   const camp = new Campaign(eng);
   const run = cli(eng);
   camp.begin(0);
@@ -53,7 +65,11 @@ test('full campaign: each mission starts broken, needs verification, and is won 
     const mid = camp.evaluate('action');
     assert.equal(mid.status, 'verify', `${m.id} must not complete before the player verifies (got ${mid.status}: ${JSON.stringify(mid.goals)} ${JSON.stringify(mid.constraints)})`);
     camp.markBefore();
-    VERIFY[m.id](run);
+    if (m.response) {
+      assert.ok(verifySite(eng), m.id);
+      assert.equal(camp.evaluate('action').status, 'verify', 'remote test alone cannot finish the incident');
+    }
+    VERIFY[m.id](run, eng);
     let r = camp.evaluate('command');
     if (m.aftershock) {
       assert.equal(r.status, 'cleared', `${m.id} should arm its aftershock (got ${r.status} ${JSON.stringify(r.evidence)})`);

@@ -79,7 +79,7 @@ test('the curriculum lists every incident with its objectives, and every fault',
   const table = { core: 'Core', partial: 'Partial', none: 'Not simulated' };
   for (const [k, label] of Object.entries(table)) {
     const row = t.split('\n').find(l => l.startsWith(`| ${label}`));
-    assert.deepEqual(row.match(/\b\d\.\d\b/g), OBJECTIVES.filter(o => o.coverage === k).map(o => o.id), label);
+    assert.deepEqual(row.match(/\b\d\.\d\b/g) ?? [], OBJECTIVES.filter(o => o.coverage === k).map(o => o.id), label);
   }
 });
 

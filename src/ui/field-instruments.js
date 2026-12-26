@@ -1,7 +1,9 @@
 // Visuals share their data with the text report. No part of a job depends on
 // interpreting colour or dragging a wire with a pointer.
 import { h, clear } from './dom.js';
-import { display } from '../field/instruments.js';
+import { paperMark, formName } from './forms.js';
+import { PLACE } from '../brand/halden.js';
+import { display, configure, healthy } from '../field/instruments.js';
 
 export const button = (text, action, cls = '', attrs = {}) =>
   h('button', { type: 'button', class: 'btn ' + cls, onclick: action, ...attrs }, text);
@@ -81,4 +83,59 @@ export function controls(job, draft, change, assisted) {
       }
     },
   };
+}
+
+export const tag = text => h('div', { class: 'fd-tag' }, text);
+export const buttons = (...items) => h('div', { class: 'fd-buttons' }, items);
+export const facts = items => h('dl', { class: 'fd-facts' }, items.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
+export const letterhead = form => h('div', { class: 'fd-letter' }, paperMark(16), PLACE.org, h('span', {}, formName(form)));
+
+export function monitor(report, before, tips, example = false) {
+  const passed = report.tests.filter(t => t.ok).length;
+  return h('div', { class: 'fd-monitor' }, drawing(report.diagram),
+    h('div', { class: 'fd-result ' + (healthy(report) ? 'pass' : 'miss'), role: 'status' },
+      example ? 'Example · Service readings' : 'Deployed · Service readings', h('strong', {}, passed, ' / ', report.tests.length, ' pass')),
+    readings(report, before, tips));
+}
+
+// Field work and the service wall operate the same instruments. The caller
+// owns the installation and decides what counts as evidence there.
+export function deploymentPanel({ run, live, save, act, message, coached, tips, remote = false }) {
+  const job = run.job, s = run.state;
+  const before = s.previous ? job.read(s.previous) : null;
+  const note = h('div', { class: 'fd-note', role: 'status' });
+  const flag = h('div', { class: 'fd-tag' });
+  const deploy = button('Deploy settings', () => act('deploy'), 'primary');
+  const verify = button(remote ? 'Test site' : 'Verify service', () => act('test'));
+  const rollback = button('Roll back', () => act('undo'), 'small ghost');
+  const discard = button('Discard draft', () => act('discard'), 'small ghost');
+  const refresh = () => {
+    const { errors } = configure(job, s.draft);
+    ctl.show(errors, s.config);
+    const invalid = Object.keys(errors).length > 0;
+    const dirty = run.dirty;
+    flag.textContent = (dirty ? 'Draft' : 'Live') + '  /  Rev ' + s.changes;
+    verify.disabled = dirty;
+    verify.classList.toggle('primary', !dirty && healthy(live));
+    deploy.disabled = invalid || !dirty;
+    deploy.classList.toggle('primary', !deploy.disabled);
+    rollback.disabled = !s.previous || dirty;
+    discard.disabled = !dirty;
+    note.textContent = invalid ? 'Correct the marked fields. The deployed network is unchanged.' :
+      dirty ? 'Draft only. Deploy to change the network, then verify.' :
+      message || (healthy(live) ? 'Service looks healthy. Verify the deployed settings.' :
+        'Inspect the readings. Edit settings, deploy, then verify from the user side.');
+  };
+  const ctl = controls(job, s.draft, (id, val) => {
+    message = '';
+    run.edit(id, val);
+    if (save()) refresh();
+  }, coached);
+  refresh();
+  return h('section', { class: 'glass fd-instrument' },
+    h('div', { class: 'fd-meterhead' }, h('h3', {}, run.spec.tool), flag), ctl.el, note,
+    buttons(deploy, verify, discard, rollback),
+    monitor(live, before, tips),
+    h('div', { class: 'fd-keys' }, 'Revisions ', s.changes, '  /  User checks ', s.attempts,
+      s.changes > s.checked ? '  /  Awaiting verification' : s.attempts && !remote ? '  /  Failed' : ''));
 }

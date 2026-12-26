@@ -56,7 +56,7 @@ function repaired(params) {
   eng.s.flows = [];
   enableFlows(eng, ['clinic', 'backup']);
   for (const m of MISSIONS) {
-    if (m.act === 3) continue; // Handover only breaks and restores existing services.
+    if (m.act >= 3) continue; // Handover and site calls are outside the randomized district.
     m.setup?.(eng);
     m.reference(eng);
     eng.advance(3);

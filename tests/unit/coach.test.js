@@ -1,3 +1,4 @@
+import { commissionSite, verifySite } from '../../src/field/remote.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../../src/engine/engine.js';
@@ -169,7 +170,7 @@ test('coach is off in challenges and when the setting is off', () => {
   assert.equal(h.coach.active, false);
 });
 
-for (const m of MISSIONS.filter(m => ['M05','M06','M07','M08','M09','M10'].includes(m.id) || m.act === 3)) {
+for (const m of MISSIONS.filter(m => ['M05','M06','M07','M08','M09','M10'].includes(m.id) || m.act >= 3)) {
   test(m.id + ': follow the coach through the consoles to fresh user evidence', () => {
     const { eng, camp, coach, run, open } = harness(MISSIONS.indexOf(m));
     const send = (dev, line) => {
@@ -188,6 +189,16 @@ for (const m of MISSIONS.filter(m => ['M05','M06','M07','M08','M09','M10'].inclu
       if (s.proof !== undefined && camp.evidenceStatus()[s.proof].ok) continue;
       assert.equal(coach.current()?.id, s.id, m.id + ' expected ' + s.id);
       if (s.open) { open(s.open); continue; }
+      if (m.response && !s.cmd) {
+        if (s.id === 'remote') commissionSite(eng);
+        else if (s.id === 'site-proof') assert.equal(verifySite(eng), true);
+        else if (s.where === 'CCTV') eng.event({ type: 'view', what: 'cctv', live: eng.s.flowState.cams.metric.reach });
+        else if (s.where === 'VOIP-PHONE') eng.event({ type: 'voip-test', mos: eng.s.flowState.voice.metric.mos });
+        else assert.fail('No interaction for ' + s.where);
+        camp.evaluate('action');
+        coach.update();
+        continue;
+      }
       const { dev, text } = s.cmd;
       if (eng.s.devices[dev].os === 'ios' && !enabled.has(dev)) {
         send(dev, 'enable');
@@ -206,7 +217,7 @@ for (const m of MISSIONS.filter(m => ['M05','M06','M07','M08','M09','M10'].inclu
         }
       }
       if (camp.st.phase === 'main') {
-        eng.advance(4);
+        eng.advance(m.response?.wait && s.lines ? 55 : 4);
         camp.evaluate();
         coach.update();
       }
