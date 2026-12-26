@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ChangeReview,REVIEW_KEY,reviewNotes,reviewResult } from '../../src/field/review.js';
 import { practicePlan } from '../../src/field/plan.js';
 import { practiceCSV } from '../../src/field/record.js';
 import { recordJob } from '../../src/game/exam.js';
@@ -116,4 +117,43 @@ test('progress record keeps separate evidence, escapes titles and exports no fre
   assert.ok(row.includes('"Yes","Yes","Yes","F16"'));
   assert.ok(!row.includes('undefined'));
   assert.match(practiceCSV([{...o,title:'A "test", title'}]),/"A ""test"", title"/);
+});
+
+test('a missed prediction, failed release or returned plan directs practice without granting credit',()=>{
+  const {data,status,view,page}=setUp();
+  const r=new ChangeReview(null,()=>now);
+  r.start(false,()=>0.76);
+  for(let i=0;i<5;i++){
+    const {checks}=reviewResult(r.item);
+    for (const [k,{reading}] of checks.entries()) r.predict(k,i===0?'unsure':reading.ok?'pass':'fail');
+    r.prepare();
+    for(const f of r.job.fields)r.edit(f.id,i===1?f.start:f.ref);
+    r.filePlan(i===2);
+  }
+  data[REVIEW_KEY]=r.file;
+  const original=JSON.stringify(data);
+  const notes=reviewNotes(r.file,status);
+  const [a,b,c,d]=r.last.items.map(t=>notes.get(t.field));
+  assert.match(a.concern,/plan worked/);
+  assert.match(b.concern,/Both predictions were correct/);
+  assert.match(c.concern,/sent the ticket back/);
+  assert.equal(d.needsPractice,false);
+  assert.deepEqual(view().pages.filter(o=>o.next.finding).map(o=>o.next.finding),[a,b,c]);
+  for(const note of [a,b,c]){
+    const o=page(note.topic);
+    assert.equal(o.next.m.id,note.field);
+    assert.equal(o.closed+o.solo+o.n.held,0);
+    assert.match(o.reason,/Change review/);
+  }
+  const another=page(a.topic).jobs.find(j=>j.m.id!==a.field).m.id;
+  status[another]={active:true,time:now};
+  assert.equal(page(a.topic).next.m.id,another);
+  status[another]={due:true,time:now};
+  assert.equal(page(a.topic).next.m.id,another);
+  status[another]={time:0};
+  status[a.field]={solo:true,done:true,time:now+10,lastSolo:{n:a.site,at:now+10}};
+  assert.ok(page(a.topic).next.finding);
+  status[a.field].lastSolo.n=a.site%7+1;
+  assert.equal(page(a.topic).next.finding,null);
+  assert.equal(JSON.stringify(data),original);
 });

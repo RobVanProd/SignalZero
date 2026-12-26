@@ -9,7 +9,7 @@ import { objective } from '../exam/syllabus.js';
 import { fieldMission } from '../field/index.js';
 import { configure,display,healthy,settings } from '../field/instruments.js';
 import { DAY,FIELD_KEY,openFile } from '../field/run.js';
-import { ANSWERS,ChangeReview,questionsFor,REVIEW_KEY,reviewCSV,reviewRecords,reviewTotals } from '../field/review.js';
+import { ANSWERS,ChangeReview,questionsFor,REVIEW_KEY,reviewCSV,reviewRecords,reviewTotals,practiceAdvice } from '../field/review.js';
 
 const label={pass:'Pass',fail:'Fail',unsure:'Unsure'};
 const b=(text,key,fn,style='small')=>button(text,fn,style,{'data-review':key});
@@ -192,6 +192,15 @@ export class ReviewScreen {
       };
       clear(detail).append(header(row.m.title,row.topic+'  /  Site '+item.n),
         h('p',{},row.m.takeaway),
+        last && old.items[i]?.field===item.field && h('details',{class:'rv-pair'},
+          h('summary',{},'Compare the two sites'),
+          grid(['Reading',title(old),title(round)],[
+            ['Site',old.items[i].n,item.n],
+            ['Correct of 2',last.rows[i].right,row.right],
+            ['Unsure',last.rows[i].unsure,row.unsure],
+            ['Release',result(last.rows[i]),result(row)]]),
+          h('p',{},'Both sites use this instrument. The site plan and crew settings can differ.')),
+
         h('details',{},h('summary',{},'Original order and settings'),
           h('p',{},row.job.ticket),facts(row.job.facts),observations(row.m.id,row.job)),
         tag('Your forecasts  /  Crew proposal'),
@@ -208,6 +217,7 @@ export class ReviewScreen {
         row.ok && reverseExercise(row.job,item.release,row.changed ? item.proposal : null),
         this.tryAgain(row,item),
         h('aside',{},tag('Review  /  '+row.topic+'  /  '+objective(row.topic).title),
+          h('p',{},practiceAdvice(row)),
           buttons(b('Study '+row.m.id+'  /  '+row.m.title,'study',study,'small primary'),
             b('Practice plan','plan',()=>desk.plan(row.topic),'small ghost'))));
       if(jump && matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start'});

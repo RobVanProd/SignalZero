@@ -1,6 +1,7 @@
 // Plan by objective without combining unlike evidence into one percentage.
 import { h, clear } from './dom.js';
 import { tag, button, letterhead, buttons } from './field-instruments.js';
+import { REVIEW_KEY } from '../field/review.js';
 import { practiceCSV } from '../field/record.js';
 import { practicePlan } from '../field/plan.js';
 import { reviewLink } from './field-review.js';
@@ -33,11 +34,15 @@ function detailsFor(o, desk, expanded, records) {
     h('summary', {},
       h('span', { class: 'fp-num' }, o.id), h('span', { class: 'fp-name' }, h('b', {}, o.title),
         h('small', {}, o.solo + '/' + jobs.length + ' solo  ·  ' + o.rechecked + ' rechecked  ·  ' + held + '/' + o.total + ' course points held')),
-      o.due || o.review.length ? h('span', { class: 'fp-due' }, o.due ? 'Recheck' : 'Review') : null),
+      o.due || o.review.length || o.next.finding ? h('span', { class: 'fp-due' }, o.due ? 'Recheck' : 'Review') : null),
     h('div', { class: 'fp-inside' },
-      tag(o.reason), next.review[0] && h('p', {}, next.review[0].text),
+      tag(o.reason),
+      next.finding && !next.status.active && !next.status.due ?
+        h('p',{class:'fp-finding'},next.finding.concern) :
+        next.review[0] && h('p', {}, next.review[0].text),
       h('p', { class: 'fp-action' }, next.m.action),
-      buttons(labels(next, true)),
+      buttons(labels(next, true),next.finding && button('Read review  /  Round '+next.finding.id,
+        ()=>desk.review(next.finding.id,next.finding.index),'small ghost',{'data-finding':next.m.id})),
       tips.length ? h('details', {}, h('summary', {}, 'Course review  ·  ' + tips.length + ' points'), h('ul', {}, tips)) : null,
       jobs.length > 1 && h('details', {}, h('summary', {}, 'All linked field missions  ·  ' + jobs.length), buttons(...jobs.map(j => labels(j)))),
       o.lessons.length && (desk.host.room || desk.host.lessons) ? h('details',{class:'fp-labs'},
@@ -77,9 +82,9 @@ function detailsFor(o, desk, expanded, records) {
 }
 
 export function trainingPlan(desk, status, requested, records) {
-  const { domains, pages } = practicePlan(desk.store, status);
+  const { domains, pages } = practicePlan(desk.store, status, Date.now(), desk.volatile.get(REVIEW_KEY));
   const target = pages.find(o => o.id === requested) || pages.find(o => o.next.status.active) ||
-    pages.find(o => o.due) || pages.find(o => o.review.length) || pages.find(o => !o.solo) || pages[0];
+    pages.find(o => o.due) || pages.find(o => o.next.finding) || pages.find(o => o.review.length) || pages.find(o => !o.solo) || pages[0];
   const rail = h('nav', { class: 'fd-rail fp-domains', 'aria-label': 'Exam domains' });
   const box = h('div', { class: 'fd-list fp-list glass' });
   const choose = (d, first, scroll) => {

@@ -46,7 +46,7 @@ After the Wi-Fi, dual-stack and recovery workshops, take **Lesson 15 · First ad
 
 Each of the 25 Network+ objectives links to at least one of the 15 console lessons. Every lesson ends with an independent case. Use **Training route → Final case only** for follow-ups. An unaided repair with a matching diagnosis counts as solo. Try a different plan and fault at least a day later for a recheck. The game keeps written explanations for reflection. It cannot judge your reasoning.
 
-For a short check across all five domains, open **Field missions → Change review**. Predict two outcomes on each of five proposals. Approve or edit the plan. Reports open after the fifth decision. Rehearse a missed case, study the linked instrument and use **Same skills, new sites** to repeat later. Direct entry is `?field=review`.
+For a short check across all five domains, open **Field missions → Change review**. Predict two outcomes on each of five proposals. Approve or edit the plan. Reports open after the fifth decision. Rehearse a missed case, study the linked instrument and use **Same skills, new sites** to repeat later. A missed forecast, failed release or returned plan directs you back to the relevant job in **Network+ practice plan**. Direct entry is `?field=review`.
 
 For an unseen incident choose **Night Shift challenge**. **Practice focus** draws from a topic you select or one that needs work. If you stall, choose **Ask the duty engineer** under Goals or on the pause menu. Accepting the walkthrough costs one hint and shows a comparison using your ticket’s original site. The repair and final checks are yours to carry out. After closing a ticket you can **Review the readings** for free.
 

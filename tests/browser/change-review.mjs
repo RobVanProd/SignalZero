@@ -128,8 +128,16 @@ export async function changeReview(p,url,layout,collect) {
   assert.deepEqual(await p.locator('.rv-scores b').allTextContents(),['0 / 10','0 / 5']);
   assert.match(await p.locator('.rv-paper').textContent(),/Delayed repeat/);
   assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage)),[REVIEW_KEY]);
+  await p.locator('.rv-pair summary').click();
+  assert.match(await p.locator('.rv-pair').innerText(),/Returned/i);
   await go(p,'plan');
   await p.locator('.fp-domains').waitFor();
+  const finding=p.locator('.fp-row[open] [data-finding]');
+  assert.equal(await finding.getAttribute('data-finding'),again.active.items[0].field);
+  assert.match(await p.locator('.fp-row[open] .fp-finding').innerText(),/sent the ticket back/);
+  await finding.click();
+  assert.match(await p.locator('.rv-paper').textContent(),/Delayed repeat/);
+  await go(p,'plan');
   await go(p,'open');
   assert.equal(await p.locator('[data-round]').count(),9);
   console.log('PASS change review · 40 plans across all domains, 80 forecasts, repeats, isolated retry, CSV and stale tab');

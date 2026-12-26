@@ -8,6 +8,7 @@ import { EXAM_KEY, openRecord, standing } from '../game/exam.js';
 import { PROGRESS_KEY, evidence } from '../game/progress.js';
 import { LESSON_KEY } from '../game/store.js';
 import { lessonDue } from '../game/lesson.js';
+import { REVIEW_KEY,reviewNotes } from './review.js';
 import { callUsing } from './calls.js';
 import { fieldFor } from './index.js';
 
@@ -15,7 +16,8 @@ const need = p => p.state === 'seen' ? 2 : p.state === 'fading' ? 1 : 0;
 const priority = s => s.active ? 0 : s.due ? 1 : s.done && !s.solo ? 2 : !s.solo ? 3 : !s.retained ? 4 : 5;
 const count = (items, key) => items.filter(it => it.status[key]).length;
 
-export function practicePlan(store, status, now = Date.now()) {
+export function practicePlan(store, status, now = Date.now(), rounds = store.load(REVIEW_KEY)) {
+  const notes = reviewNotes(rounds,status);
   const st = openRecord(store.load(EXAM_KEY), bank, now);
   const progress = store.load(PROGRESS_KEY);
   const labs = store.load(LESSON_KEY);
@@ -31,7 +33,9 @@ export function practicePlan(store, status, now = Date.now()) {
       const points = o.points.filter(p => m.on.includes(p.id));
       const applied = points.filter(p => m.applied.includes(p.id));
       const review = points.filter(need).sort((a,b) => need(b) - need(a) || applied.includes(b) - applied.includes(a));
-      return { m, points, applied, status: status[m.id], review };
+      const note = notes.get(m.id);
+      const finding = note?.topic===o.id && note.needsPractice ? note : null;
+      return { m, points, applied, status: status[m.id], review, finding };
     });
     const applied = o.points.filter(p => jobs.some(j => j.applied.includes(p)));
     const context = o.points.filter(p => !applied.includes(p));
@@ -41,12 +45,15 @@ export function practicePlan(store, status, now = Date.now()) {
     const sorted = [...jobs].sort((a,b) => {
       const x = priority(a.status), y = priority(b.status);
       if (Math.min(x,y) <= 1) return x - y || (x ? a.status.time - b.status.time : b.status.time - a.status.time);
-      return need(b.review[0] || {}) - need(a.review[0] || {}) ||
+      return Boolean(b.finding) - Boolean(a.finding) || (b.finding?.at || 0) - (a.finding?.at || 0) ||
+        need(b.review[0] || {}) - need(a.review[0] || {}) ||
         b.applied.includes(b.review[0]) - a.applied.includes(a.review[0]) ||
         x - y || Boolean(b.applied.length) - Boolean(a.applied.length) || a.status.time - b.status.time;
     });
     const next = sorted[0];
     const reason = next.status.active ? 'Resume an open order' : next.status.due ? 'Recheck on a changed site' :
+      next.finding ? 'Change review · Round ' + next.finding.id + ' · ' +
+        (next.finding.returned ? 'Try the returned ticket' : next.finding.ready ? 'Revisit a prediction' : 'Practice a missed requirement') :
       next.review.length ? next.applied.includes(next.review[0]) ? 'Practice a course point due for review' :
         'Background topic · Review in the course' : !next.status.done ? 'Start with a working example' :
         !next.status.solo ? 'Try a new site without coaching' : 'Practice on another site';

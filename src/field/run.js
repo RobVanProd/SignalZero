@@ -71,6 +71,7 @@ export function statusOf(file, now = Date.now()) {
   const solo = file.firstSolo;
   return {
     active: !!file.active, done: !!last, solo: !!solo, retained: !!file.retained,
+    lastSolo: file.history.findLast(h=>h.solo) || solo,
     due: !!solo && !file.retained && now >= solo.at + DAY,
     label: file.retained ? 'Rechecked' : solo ? 'Solo' : last ? 'Guided' : 'Open',
     time: Math.max(last?.at || 0, file.active?.at || 0),

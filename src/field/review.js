@@ -229,3 +229,36 @@ export function reviewCSV(round,previous) {
   }
   return rows.map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n';
 }
+
+// The first filed result on each site stays intact. Use only the newest
+// encounter per instrument to suggest follow-up work in the practice plan.
+export function reviewNotes(raw, status) {
+  const {history}=openReview(raw);
+  const notes=new Map();
+  for(const round of [...history].reverse()) round.items.forEach((item,index)=>{
+    if(notes.has(item.field))return;
+    const row=reviewResult(item);
+    const record=status[item.field]?.lastSolo;
+    const practiced=record && record.at>round.at && record.n!==item.n;
+    const needsPractice=(!row.ok || row.right<2) && !practiced;
+    const concern=practiceAdvice(row);
+    notes.set(item.field,{field:item.field,id:round.id,index,site:item.n,at:round.at,topic:row.topic,
+      ready:row.ok,right:row.right,returned:!!item.returned,needsPractice,concern});
+  });
+  return notes;
+}
+
+export function practiceAdvice(row) {
+  if(!row.after)return 'You sent the ticket back. Use the working example to build a plan, then try a new installation.';
+  if(!row.ok){
+    const failed=row.after.tests.find(t=>!t.ok);
+    return (row.right===2?'Both predictions were correct. Your plan still missed a requirement. ':
+      healthy(row.before)?'The proposed settings worked. A change caused a new failure. ':'The release missed a requirement. ')+
+      'Check “'+failed.label+'” against the site plan.';
+  }
+  if(row.right!==2) {
+    const missed=row.checks.find(check=>!check.correct);
+    return 'Your plan worked. Predict “'+missed.reading.label+'” again before changing the crew’s settings.';
+  }
+  return 'Both predictions matched and every requirement passed. Try a new site with different constraints.';
+}

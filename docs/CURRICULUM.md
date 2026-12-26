@@ -69,6 +69,8 @@ Open **Field missions → Change review** or use `?field=review`. Predict whethe
 
 Choose **Prepare release**. Approve the whole proposal, change it or send it back. Check the other constraints even when both predictions are positive. Filing closes that ticket. The five results open together. The report compares your two forecasts with the original proposal. It tests your own plan against every requirement. A returned plan supplies no evidence of a working release.
 
+The practice plan reads the last filed result for each reviewed instrument still in the log. It highlights missed forecasts, unsuccessful releases and returned plans under the sampled objective. Open drafts and due field rechecks still come first. A later solo pass at a different site clears that suggestion. The original report stays on file. On a repeat, **Compare the two sites** shows both sets of forecasts and the release decision for this instrument.
+
 Each mixed round uses one instrument per domain. Eight mixed rounds rotate through 40 instruments drawn from the existing field orders. They sample all 25 headings, with two forecasts per order. Each heading can encompass many more skills. The five-ticket format gives equal space to the domains. The exam uses different weights.
 
 When choosing a site, the game now also checks recent visits to that instrument in the other two modes. It favors installations outside open assignments where the previous settings fail. The seven sites per instrument can recur. A saved draft and the conditions of a due field recheck take priority.
