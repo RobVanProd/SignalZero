@@ -51,6 +51,7 @@ test('a pass and failure on one site have distinct evidence, even for incomplete
     const job = m.make(n), seen = new Map();
     const check = config => {
       const report = job.read(config);
+      assert.equal(report.follow.every(p => p.steps.at(-1).ok), healthy(report), m.id + '/' + n + ' ' + JSON.stringify(config));
       for (const t of report.tests) {
         const key = t.label + ' · ' + t.reading;
         if (seen.has(key)) assert.equal(t.ok, seen.get(key), m.id + '/' + n + ' ' + key);

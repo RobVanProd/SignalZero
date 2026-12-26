@@ -1,5 +1,6 @@
 // The instrument switches between local records. Terminal excerpts belong
 // to this fictional site. The forms only change the simulated installation.
+import { walk, note } from './signals.js';
 import { check, number, pick, toggle, address, records, table } from './instruments.js';
 
 function findPort(n) {
@@ -36,6 +37,19 @@ function findPort(n) {
       const cVoice = (dev,p) => dev === c.closet && 'Gi0/' + p === c.port ? c.voice : dev === rack && p === jack ? 1 : 120;
       const phone = cVoice(rack, jack);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Locate',
+              note('ARP',base+workstation,mac,'IP to hardware address',
+                'Read the hardware address for the desk on VLAN 12. The switch forwarding table is indexed by that address and VLAN.'),
+              note('Forwarding table',c.closet,'VLAN 12',mac+' · Gi0/'+(c.closet===rack?jack:24),
+                'A learned address points toward the sender. An entry on the uplink directs you to another switch. Check the link neighbor before touching a port.'),
+              [0,c.port,'PHONE-'+serial,'Match the local port in the forwarding table with the phone’s LLDP record. Both pieces of evidence must point to this edge.']],
+            ['Shared socket',
+              [1,'PHONE-'+serial,'Voice VLAN '+tag,'The phone uses a separate tagged VLAN. Assigning a tag on an unrelated port leaves this handset on its old network.'],
+              [2,'Desk PC','Data VLAN 12','Test ordinary untagged traffic through the phone. Restoring registration must preserve the desk’s network.']]
+          );
+        },
         diagram: records('Switch trace · snapshot before change and current port plan',
           ['Gateway', 'show arp', 'Internet  ' + base + workstation + '  1  ' + mac + '  Vlan12',
             'Internet  ' + base + '91  2  0211.22aa.9900  Vlan12'], path('Cabinet A', cVoice), path('Cabinet B', cVoice)),
@@ -75,6 +89,19 @@ function reproduce(n) {
       const split = c.group === shared;
       const state = (name, action) => action === shared ? 'App error' : name === desk && action === symptom ? 'Dock offline' : 'Pass';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['First report',
+              [0,c.ask,'Caller','Ask the person who saw the failure to describe the exact action and what changed. “The whole floor” is a hypothesis.'],
+              [1,desk,good,'Repeat one action at the moved desk and at a control on the same switch. Keeping the action fixed separates a desk-specific symptom from a wider one.',
+                state(desk,c.job)+' · '+state(good,c.job)],
+              [2,'Moved dock',c.local,'A dock can lose physical carrier when moved. Verify its lead and link before changing shared equipment.']],
+            ['Second report',
+              note('Independent control',doc,good,'Reported action · '+shared,
+                'A second fault can occur at the same time as a desk move. Test the other reported action independently.'),
+              [3,c.group,'Application','A reproducible HTTP 503 from multiple desks is evidence that the service responded but could not serve the request. Keep it separate from a disconnected dock.']]
+          );
+        },
         diagram: records('Call recorder · controlled reproduction',
           ['Interview', c.ask, heard ? '“We do everything on wireless except this one job at the wired dock.”' : '“I did not see the dock move.”',
             heard ? 'Reported action — ' + symptom : 'Ask the operator who did the work.'],
@@ -109,6 +136,17 @@ function capture(n) {
       const dns = names ? 'A ' + worker : 'timeout';
       const response = !names ? 'No TCP attempt' : service ? 'HTTPS 200' : 'TCP reset';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Transaction',
+              [0,c.dns,name,'The browser first needs an address for the host. Reaching an IP directly bypasses this dependency.'],
+              [1,worker,'TCP '+c.port,'Follow the destination port in the published URL. A TCP reset after a successful lookup belongs to a later stage of the request.']],
+            ['Evidence',
+              note('Vantage point','Visit terminal',c.tap,copied?'At the affected desk':'Different conversation',
+                'Select the isolated test point that actually sees this client. A good result from another system cannot confirm this request.'),
+              [2,'Client exchange','Service record','Record the DNS result and the next protocol event. A missing TCP attempt after a DNS timeout differs from a refused connection.']]
+          );
+        },
         diagram: records('Tool output · abbreviated',
           ['Client', 'ipconfig /all', '  IPv4 address   ' + base + '9', '  DNS server     ' + c.dns,
             'ping ' + worker, '  Reply · ICMP · 2 ms', 'dig ' + name, '  ' + dns],
@@ -144,6 +182,21 @@ function errors(n) {
       const crc = c.wire === patch ? 0 : 14, runts = c.speed === 'Auto on both' ? 0 : 9;
       const large = c.mtu < required ? 91 : 0;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Under load',
+              note('Counter sample',port,'60 seconds',old+' → '+(old+crc)+' CRC',
+                'Old errors remain in a cumulative counter after a repair. Subtract readings taken over the same load window.'),
+              [0,c.wire,'CRC change','Damaged frames have several possible causes. Here the independent cable test points to a specific intermittent termination.',
+                (old+crc)+' − '+old+' = '+crc],
+              [1,c.speed,'Runts','A runt is shorter than a valid Ethernet frame. Check duplex negotiation at both ends alongside the collision evidence.',
+                (32+runts)+' − 32 = '+runts]],
+            ['Large export',
+              [2,'MTU '+c.mtu,required+' bytes','An undersized path drops large traffic even after physical errors stop. This service requires the exact agreed MTU.',
+                (11+large)+' − 11 = '+large+' new oversize drops'],
+              [3,'First sample','Audit record','Keep the original readings with the after-test. A final counter value by itself cannot establish an improvement.']]
+          );
+        },
         diagram: table(['Counter', 'Start', 'After 60 s', 'Increase'], [['CRC',old,crc],['Runts',32,runts],['Oversize drops',11,large]]
           .map(([name,v,delta]) => [name,v,v+delta,'+'+delta])),
         tests: [
@@ -173,6 +226,16 @@ function hostClass(n) {
     read(c) {
       const group = privateIPs.indexOf(c.host), local = c.loop.startsWith('127.');
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Address book',
+              [0,'Drawer '+historical[slot],c.host,'Check the approved private ranges. In the 172 block, only 172.16 through 172.31 are private. Shared carrier space has a different purpose.'],
+              [1,c.host,'/'+c.bits,'The old class identifies a paper drawer. The live prefix controls the subnet. A /27 leaves five host bits, or 32 addresses per block.']],
+            ['Special use',
+              [2,c.loop,'Local stack','127.0.0.0/8 stays on the host. A reply tests local IP processing and says nothing about the cable.'],
+              [3,c.spare,'Reserved','Separate the 240.0.0.0/4 reserved block from ordinary private assignments and carrier-grade shared addressing.']]
+          );
+        },
         diagram: table(['Destination', 'Configured value'], [['LAN', c.host + '/' + c.bits], ['Local test',c.loop], ['Reserved',c.spare]]),
         tests: [
           check('Approved private address', group === slot, group < 0 ? 'Outside RFC 1918' : 'Private · drawer ' + historical[group], 'Find a host in the assigned /27, within 10/8, 172.16/12 or 192.168/16. The private 172 range ends at 172.31.255.255.'),

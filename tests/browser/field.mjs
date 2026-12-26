@@ -754,7 +754,7 @@ async function signals() {
   const p = await browser.newPage({ viewport: { width: 320, height: 680 } });
   collect(p);
   const pane = p.locator('.fd-follow');
-  for (const m of FIELD_MISSIONS.slice(0, 10)) {
+  for (const m of FIELD_MISSIONS) {
     await p.goto(url + '?field=' + m.id);
     await pane.waitFor();
     const job = m.make(0), paths = job.read(settings(job, 'ref')).follow;
@@ -763,6 +763,9 @@ async function signals() {
       const last = path.steps.at(-1);
       await pane.locator('.fd-stages button').last().click();
       assert.equal(await pane.locator('samp').textContent(), last.detail);
+      assert.equal(await pane.locator('.fd-stage p').textContent(),last.why);
+      assert.doesNotMatch(await pane.locator('.fd-stage').innerText(),/undefined|\[object Object\]|\bNaN\b/);
+      if(last.working)assert.equal(await pane.locator('.fd-working').textContent(),last.working);
       await layout(p, m.id + ' · ' + path.name);
     }
     await btn(p, /introduce fault/i).click();
@@ -772,6 +775,7 @@ async function signals() {
     if (await jump.isVisible()) await jump.click();
     assert.equal(await pane.locator('samp').textContent(), failure.steps.at(-1).detail);
     assert.match(await pane.locator('.fd-scope').innerText(), /STOP/);
+    if(+m.id.slice(1)>10)assert.ok(await pane.locator('.fd-earlier').isVisible(),m.id+' · prior reading');
     if (m.id === 'F03') {
       await btn(p, /previous/i, '.fd-follow').click();
       await btn(p, /next step/i, '.fd-follow').click();
@@ -786,7 +790,7 @@ async function signals() {
     await layout(p, 'guided ' + m.id);
   }
   await p.context().close();
-  console.log('PASS first ten guided traces, service stops and live edits');
+  console.log('PASS guided field traces, service stops and live edits');
 }
 
 async function instruments() {

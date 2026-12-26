@@ -1,5 +1,6 @@
 // Application behavior on private training networks. All accounts,
 // trust choices and file transfers are simulated inside the instrument.
+import { walk, note } from './signals.js';
 import { check, number, pick, toggle, records, table } from './instruments.js';
 
 function archive(n) {
@@ -23,6 +24,16 @@ function archive(n) {
       const file = c.transfer === 'SFTP' && c.port === 22;
       const control = c.admin === 'SSH';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Transfers',
+              [0,'Archive',archive,'SFTP transfers files through an SSH subsystem. This archive uses the SSH listener on TCP 22. Legacy FTP has a separate control connection.'],
+              [1,local,'VLAN '+c.vlan,'The isolated loader requires an initial TFTP request to UDP 69. Restrict this exception to the staging segment. It has no place on the records path.']],
+            ['Administration',
+              [2,'Operator',c.admin,'Use an encrypted shell for interactive management. A reachable plaintext login prompt fails the confidentiality requirement.'],
+              [3,'Factory identity','Site handover','Transport protection and credential ownership are separate checks. Enroll the managed identity before releasing the appliance.']]
+          );
+        },
         diagram: table(['Path','Request','Result'],[[archive,c.transfer + ' · ' + c.port,file ? 'File received':'No secure upload'],
           [local,c.boot,'VLAN ' + c.vlan],['Admin',c.admin + ' · TCP ' + services.find(s => s[0] === c.admin)[1],control ? 'Encrypted':'Clear']]),
         tests: [
@@ -60,6 +71,20 @@ function extension(n) {
       });
       const audible = rows.filter(r => r[2] === 'Audio').length;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Calls',
+              [0,'Phone','Registrar','SIP sets up a session using the registrar’s approved transport. The audio is a separate flow.'],
+              note('Media pairs','Audio','Control',rows.map(r=>r[1]).join(' · '),
+                'This deployment reserves consecutive UDP ports for media and its control reports. In each pair both ports must fit inside the opening.'),
+              [1,c.low+'–'+c.high,count+' calls','Compare each pair with the configured interval. A partial range can let the first caller speak and leave later callers silent.'],
+              [2,first+' first',last+' last','Count both endpoints. An opening wider than the assignment can pass every audio test but allow unrelated traffic.',
+                first+' + 2 × '+count+' − 1 = '+last]],
+            ['Other sessions',
+              [3,'Application','TCP '+c.db,'The application’s records search needs the database listener. Its source restriction is already attached.'],
+              [4,'Support','TCP '+c.rdp,'Remote Desktop is a separate, authorized support path. Test it without changing call signaling or database access.']]
+          );
+        },
         diagram: table(['Trial','Media ports','Result'],rows),
         tests: [
           check('Registration',reg,c.sip, 'Use the registrar’s signaling transport and port. A SIP response sets up the call. It does not carry the conversation.'),
@@ -94,6 +119,19 @@ function signIn(n) {
       const federation = c.web === 'SAML' && c.audience === audience;
       const identity = transport && trusted;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Staff access',
+              [0,'Identity provider',c.dir,'Check transport and peer identity together. The directory certificate needs the correct host name and the approved trust chain.'],
+              [1,c.web,c.audience,'A SAML assertion names the application intended to receive it. A valid identity for a different audience cannot create this session.',
+                'Audience for '+unit+' · '+audience],
+              [2,'Verified group',unit,'The application needs both a successful group lookup and an assertion meant for this service.']],
+            ['Device access',
+              note('Separate service','Switch','Command policy','TCP 49 required',
+                'Device administration has a different client and purpose from the browser login. The operator must be accountable for each command.'),
+              [3,c.aaa,'Audit log','TACACS+ supplies the per-command authorization and accounting used by these switches. The web federation setting cannot supply that log.']]
+          );
+        },
         diagram: records('Enrollment test', ['Directory','Test contact · ' + c.dir, c.cert, identity ? 'Group returned · ' + unit : 'Lookup refused'],
           ['Browser','Expected audience · ' + audience,'Received · ' + c.audience, !identity ? 'Identity provider has no staff group' : federation ? 'Session granted' : 'No accepted assertion'],
           ['Switch','Command authorization · ' + c.aaa,c.aaa === 'TACACS+' ? 'TCP 49 · event filed' : 'No central event']),
@@ -127,6 +165,18 @@ function consult(n) {
       const rate = raw / (2 ** codes.indexOf(c.mode));
       const keep = c.idle > idle;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Session',
+              [0,wait+' s pause',c.idle+' min timeout','Measure only the quiet period. Expiration occurs at equality, so the shortest whole-minute limit must exceed the pause.',
+                c.idle+' × 60 = '+c.idle*60+' s'],
+              [3,'Sign out','Release','Surviving an idle period is useful during the consultation. Release the session explicitly once the user signs out.']],
+            ['Presentation',
+              [1,c.mode,cap+' kb/s','Each encoding represents the same conversation at a different payload rate. Select the least compression that fits the measured capacity.',
+                raw+' ÷ '+2**codes.indexOf(c.mode)+' = '+rate+' kb/s'],
+              [2,'Media','Other endpoint','Encoding changes the representation and size. Confidentiality requires its own protected transport.']]
+          );
+        },
         diagram: table(['Event','Session','Payload'],[['Start','Open',rate + ' kb/s'],['After pause',keep ? 'Resumed':'Expired',rate <= cap ? 'Fits':'Congested'],
           ['Sign-out',!keep ? 'Expired' : c.close ? 'Closed':'Still open',c.secure ? 'Encrypted':'Clear']]),
         tests: [
@@ -163,6 +213,19 @@ function delegation(n) {
       const reply = !delegated ? 'No authority' : follows || c.www === 'A · ' + addr ? addr : 'No address';
       const browser = c.clean ? reply : '192.0.2.7';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Resolver',
+              [0,'Parent',zone,'The parent NS record points to the authoritative name server for the child zone. A web address alone cannot delegate a zone.'],
+              [1,'www',alias,'A CNAME follows the provider’s target name through address changes. Copying its current IP into a static A record can work today and fail after a move.'],
+              [2,'_check','TXT','The verification service reads a literal value at a separate name. This record proves the requested DNS change and carries no routing information.']],
+            ['Browser',
+              note('Local lookup','Hosts file',c.clean?'Resolver':'Staging entry',c.clean?'Continue to DNS':'192.0.2.7',
+                'This client consults its hosts file first. An old local entry can override a correct public answer.'),
+              [3,'Direct query','Browser','Compare the resolver answer with the application destination. A public DNS change leaves local overrides in place.',
+                'DNS · '+reply]]
+          );
+        },
         diagram: records('Fresh name lookups',['DNS','Parent reply · ' + c.server, 'www · ' + (delegated ? c.www : 'No response'), 'Address · ' + reply],
           ['Verifier','Question · _check.' + zone, delegated ? c.txt : 'Delegation failed'],
           ['Desk','Hosts match · ' + (c.clean ? 'None':'192.0.2.7'),'Browser · ' + browser]),

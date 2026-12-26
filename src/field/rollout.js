@@ -1,5 +1,6 @@
 // Change rehearsal, responsibility boundaries and service protection.
 // Each order describes its own organization's release policy.
+import { walk, note } from './signals.js';
 import { check, number, pick, toggle, records, table } from './instruments.js';
 
 function merge(n) {
@@ -21,6 +22,16 @@ function merge(n) {
       const roles = c.data === staff && c.voice === trunk;
       const controlled = c.source === 'Shared repository' && c.build === 'Common playbook';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Merge',
+              note('Common base','Revision '+version,'Central '+revision,'Compare data, voice and monitoring separately',
+                'A branch records an earlier state plus a change. Replacing the whole central template with either branch could discard later work.'),
+              [0,'Data '+c.data,'Voice '+c.voice,'Read the approved intent for each field. The computer sends untagged traffic and the phone signals with its own tag.'],
+              [1,'Production','Candidate '+c.alert+'%','The alert change landed after both branches began. Preserve the current monitoring setting even if neither branch contains it.'],
+              [2,c.source,c.build,'A shared source records what was reviewed. A common playbook applies the same rendering process to every target.']]
+          );
+        },
         diagram: records('Template history · approved change',
           ['Main','Central revision ' + revision, 'data: ' + office,'phone: ' + trunk,'alert: ' + limits + '%'],
           ['Staff branch','Based on ' + version, 'data: ' + staff, 'phone: ' + trunk,'alert: 90%'],
@@ -58,6 +69,19 @@ function provision(n) {
       const waves = Math.ceil(needed / c.wave);
       const pause = c.stop === 'Halt and roll back';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Order',
+              [0,c.group,needed+' switches','Use the current shipment as the selection boundary. Retired and production devices have different change approvals.'],
+              [1,held+' held',c.seats+' new','Apply transferable licenses first and buy the shortfall only.',
+                needed+' − '+held+' = '+newSeats+' new licenses'],
+              [2,'Zero touch',c.image,'An enrolled first boot fetches the sanctioned release. A matching image selected without enrollment does not automate provisioning.']],
+            ['Deployment',
+              [3,c.wave+' at a time',(needed-concurrent)+' must stay up','Subtract the minimum online count from the fleet size. This contract asks for the largest safe batch.',
+                needed+' ÷ '+c.wave+' rounds up to '+waves+' waves'],
+              [4,'Wave two',c.stop,'Each wave creates a point to test before expanding the change. A failed health check must prevent all remaining waves and restore the previous configuration.']]
+          );
+        },
         diagram: table(['Dry run','Result'],[['First boot',ready ? 'Provisioned':'Pending'],['Update waves',waves],
           ['Minimum available',Math.max(0,needed-c.wave)],['Wave 2 fault',waves < 2 ? 'No second wave' : pause ? 'Stopped':'Continued']]),
         tests: [
@@ -96,6 +120,17 @@ function tenancy(n) {
       const model = c.platform === platforms[mode];
       const capacity = (c.units - 1) * 30;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Contract',
+              [0,'Clinic',c.platform,'Compare what the clinic brings with what the provider runs. IaaS allows your own operating system. PaaS hosts your application. SaaS delivers the application.'],
+              [1,'Clinic team',c.owner,'Assign responsibility at the deepest layer still controlled by the clinic. Provider-managed infrastructure still leaves tenant settings to the customer.']],
+            ['Hosting',
+              [2,'Server capacity',c.appliance,'Virtualizing the firewall lets it use the existing compute hosts. Check the physical rack limit separately.'],
+              [3,c.units+' instances',traffic+' Mb/s','Remove one instance before measuring available throughput. Compare the remaining whole instances with demand, then check for excess spending.',
+                '('+c.units+' − 1) × 30 = '+capacity+' Mb/s']]
+          );
+        },
         diagram: table(['Responsibility','Candidate'],[['Provider contract',c.platform],['Clinic change queue',c.owner],
           ['Normal edge',c.units*30 + ' Mb/s'],['One instance down',capacity + ' Mb/s']]),
         tests: [
@@ -130,6 +165,19 @@ function broker(n) {
       const basic = ready && c.content !== 'Deny all';
       const privateFile = ready && c.content === 'Allow all';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Tablet',
+              [0,'Browser',c.access,'A clientless portal can mediate access to a supported web application without installing a client on a visiting tablet.'],
+              [1,'Portal',c.path,'The same host serves several departments. Compare the entire requested path with the work order.',
+                '/'+branch+' only'],
+              [2,'Visit page',c.content,'A page can contain both ordinary instructions and a confidential attachment. Check content labels after confirming the allowed path.']],
+            ['Contract',
+              note('Connectivity','Branch','WAN',wan?'New WAN included':'Existing WAN retained',
+                'Determine which team supplies wide area connectivity before selecting the security service contract.'),
+              [3,c.suite,'Branch agreement','Security service edge (SSE) provides the security functions. Secure access service edge (SASE) combines them with WAN connectivity.']]
+          );
+        },
         diagram: table(['Request','Policy result'],[['Visit instructions',basic ? 'Displayed':'Unavailable'],
           ['Other branch',!ready ? 'No session': narrow?'Denied':'Allowed'],
           ['Confidential file',!ready ? 'No session':privateFile?'Allowed':'Denied']]),
@@ -164,6 +212,18 @@ function loadGuard(n) {
       const wanted = Math.min(clients,c.limit), load = wanted + (inline ? 0 : excess);
       const delivered = load <= capacity && wanted===clients;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Availability',
+              [0,'Provider notice',c.kind,'Use the confirmed source distribution in the notice. A large load alone cannot establish how many sources were involved.'],
+              [1,c.mode,'Origin','Monitoring raises an alert. The approved upstream prevention service removes the classified excess in this drill. Check that the wanted traffic still fits.',
+                wanted+' approved + '+(inline?0:excess)+' unwanted / '+capacity+' capacity'],
+              [2,c.limit+' reserved',clients+' required','Reserve the authorized peak. Reducing service to legitimate users can lower the load while leaving the incident unresolved.']],
+            ['Handover',
+              [3,'Isolated exercise',c.range,'A single monitored decoy is a honeypot. A connected group is a honeynet. This teaching range is separate from production.'],
+              [4,'Operations','Incident file','Keep the provider finding and the measured service result together so the next shift can review both classification and recovery.']]
+          );
+        },
         diagram: table(['Traffic','Inbound/s','After controls/s'],[['Approved',clients,wanted],['Unwanted',excess,inline ? 0:excess],['Origin capacity',capacity,load]]),
         tests: [
           check('Classification',c.kind === (many?'Distributed DoS':'Single-source DoS'), c.kind,'Use the confirmed source pattern in the provider report. A slow response alone is insufficient to identify the cause.'),

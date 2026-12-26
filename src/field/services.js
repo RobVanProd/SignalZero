@@ -1,3 +1,4 @@
+import { walk, note } from './signals.js';
 import { check, number, pick, table, toggle, v6prefix, sum } from './instruments.js';
 import { parseIp } from '../engine/ipv4.js';
 import { fmtIp6, parseCidr6 } from '../engine/ipv6.js';
@@ -25,6 +26,20 @@ function scale(n) {
       const workers = load.map(q => !valid ? 0 : !c.elastic ? c.max : Math.max(c.min, Math.min(c.max, Math.ceil(q / 100))));
       const served = load.map((q,i) => Math.min(q, workers[i] * 100, dedicated ? c.line : 0));
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Requests',
+              [0,load[1]+' Mb/s',dedicated?c.line+' Mb/s':'Internet','Each request per minute requires 1 Mb/s of database capacity in this replay. Pick the smallest private circuit that can sustain the peak.'],
+              [1,load[0]+' / min',c.min+' workers','Round quiet demand up to whole workers at 100 requests per minute. A high minimum keeps spare workers running after the rush.'],
+              [2,load[1]+' / min',c.max+' maximum','The worker ceiling and database connection both limit service. Check the minimum does not exceed the maximum.',
+                workers[1]+' ready · '+served[1]+' served per minute']],
+            ['Billing',
+              note('Four periods','Quiet','Rush and return',workers.join(' → ')+' workers',
+                'With scaling on, the worker count follows demand within both limits. With scaling off, the maximum runs for all four periods.'),
+              [3,'Worker-periods',budget+' allowed','Add the four worker counts. After the rush, release spare capacity while keeping the quiet period covered.',
+                workers.join(' + ')+' = '+sum(workers)]]
+          );
+        },
         diagram: table(['Period', 'Requests', 'Workers', 'Served'], load.map((q,i) => [i + 1,q,workers[i],served[i]])),
         tests: [
           check('Private connection', dedicated && c.line === needed, !dedicated ? 'Database refused public path' : c.line + ' Mb/s leased',
@@ -64,6 +79,17 @@ function distribution(n) {
       const cached = c.policy !== 'Bypass', fetches = cached ? 120 / c.ttl : 120;
       const time = i => cached ? ms(order[i]) : 95;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Delivery',
+              [0,'Client',cached?order[0]:'Origin','Anycast uses the lowest advertised routing cost. The costs and times on this map happen to agree. Bypassing the caches sends reads to the origin.'],
+              [1,'First edge lost',cached&&order[1]?order[1]:'Origin','Withdraw the winning route and compare the remaining response time. Two announcements from the same location leave no independent alternate.']],
+            ['Cache policy',
+              [2,c.policy,'Shared cache','A timetable belongs to everyone. An account response belongs to one passenger. A fast shared response can still breach the privacy requirement.'],
+              [3,c.ttl+' s lifetime',age+' s maximum','Short lifetimes increase origin requests. A long lifetime keeps stale data available. Meet the age and fetch limits together.',
+                cached?'120 ÷ '+c.ttl+' = '+fetches+' fetches':'One request to origin per read']]
+          );
+        },
         diagram: table(['State', 'Serving path', 'Round trip'], ['Steady', 'Preferred site lost'].map((s,i) =>
           [s, cached && order[i] ? order[i] : origin, time(i) + ' ms'])),
         tests: [
@@ -100,6 +126,18 @@ function overlay(n) {
       const correct = c.vlan === far && same;
       const total = size + 50;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Overlay',
+              [0,'West '+c.west,'East '+c.east,'A virtual network identifier (VNI) separates tenants across the overlay. Check both ends for the neighboring tenant’s ID.'],
+              note('Encapsulation','VLAN '+vlan,'VNI '+c.west,'West maps local frames into a tunnel',
+                'The local VLAN need not have the same number in both halls. The VNI carries the segment identity across the routed underlay.'),
+              [1,'VNI '+c.east,'VLAN '+c.vlan,'East must recognize the same approved segment and map it to the local destination VLAN. A shared number alone cannot select the right local port.'],
+              [2,'Inner packet','Underlay','Small packets can pass through an undersized path. Add this installation’s complete encapsulation overhead when checking the full packet.',
+                size+' + 50 = '+total+' B'],
+              [3,c.mtu+' B',total+' B required','Use the smallest sufficient underlay MTU specified by this order. The overhead belongs on the transport path.']]
+          );
+        },
         diagram: table(['Point', 'Identifier', 'IP packet'], [['West LAN', 'VLAN ' + vlan, size],
           ['Encapsulation', 'VNI ' + c.west, total], ['Decapsulation', 'VNI ' + c.east, c.mtu < total ? 'Too large' : total],
           ['East LAN', 'VLAN ' + c.vlan, correct && total <= c.mtu ? size : 'No full packet']]),
@@ -137,6 +175,19 @@ function nat64(n) {
       const valid = ip && ip.startsWith(base), direct = c.policy !== 'Suppress native AAAA';
       const text = ip ? fmtIp6(ip) : 'No synthetic address';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['IPv4 booking',
+              note('Legacy answer','A record',legacy,'IPv4 bytes · '+legacy.split('.').map(x=>Number(x).toString(16).padStart(2,'0')).join(' '),
+                'There is no native AAAA answer for this host. DNS64 can place the four IPv4 octets into the final 32 bits of a synthetic IPv6 address.'),
+              [0,c.synth,'DNS64','Use the translator’s /96 prefix. The supplied prefix leaves exactly 32 bits for the older destination.'],
+              [1,'IPv6 router','NAT64','Resolving a name does not create a route. The matching synthetic prefix must reach the translator.'],
+              [2,text,legacy,'The translator extracts the IPv4 destination and handles the return mapping. Verify the booking application.']],
+            ['IPv6 records',
+              note('Native answer','AAAA',native,c.policy,'This server already has an IPv6 address. Replacing or dropping that record breaks a separate path.'),
+              [3,'Client','Records','Use native IPv6 for the records service. DNS64 should synthesize an answer only where a native one is missing.']]
+          );
+        },
         diagram: table(['Step', 'Bookings', 'Records'], [['DNS result', text, direct ? native : 'Suppressed'],
           ['Gateway', valid && routes ? 'NAT64' : 'Unreachable', direct ? 'Native IPv6' : 'Unreachable'],
           ['Final IP', valid && routes ? legacy : '—', direct ? native : '—']]),
@@ -185,6 +236,19 @@ function lifecycle(n) {
       const active = results.filter(t => t.online);
       const returned = results.find(t => t.key === 'retired');
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Live equipment',
+              ...results.filter(t=>t.key!=='retired').map(t=>note('Support review',t.name,t.action,t.outcome,
+                t.record[0]+' · '+t.record[1]+'. Compare the operation with the vendor’s support status.')),
+              [0,'Live sites','Online','Removing an unsupported unit can hide the warning while taking a site offline. Keep all live locations operating.'],
+              [1,'Live sites','Baseline','An update can bring supported hardware current. Once support has ended a new firmware selection alone cannot restore coverage.']],
+            ['Return',
+              [2,returned.name,returned.action,'Close the assignment and sanitize stored configuration before returning equipment. The returned unit serves no live site.'],
+              [3,'Work order','12 credits','Total the selected actions. Preserve supported, current equipment so the budget can cover the unit that needs replacement.',
+                results.map(t=>cost[t.action]).join(' + ')+' = '+bill]]
+          );
+        },
         diagram: table(['Site', 'Action', 'Post-change audit'], results.map(t => [t.name, choices.find(o => o[0] === t.action)[1], t.outcome])),
         tests: [
           check('Service continuity', active.length === 3, active.length + ' / 3 locations online', 'Retirement removes equipment from service. A live switch needs a working replacement.'),

@@ -100,7 +100,7 @@ export const letterhead = form => h('div', { class: 'fd-letter' }, paperMark(16)
 export function monitor(report, before, tips, example = false, trace) {
   const passed = report.tests.filter(t => t.ok).length;
   return h('div', { class: 'fd-monitor' }, drawing(report.diagram),
-    report.follow && trace && followPanel(report.follow, trace),
+    trace && followPanel(report.follow, trace, before?.follow, example),
     h('div', { class: 'fd-result ' + (healthy(report) ? 'pass' : 'miss'), role: 'status' },
       example ? 'Example · Service readings' : 'Deployed · Service readings', h('strong', {}, passed, ' / ', report.tests.length, ' pass')),
     readings(report, before, tips));

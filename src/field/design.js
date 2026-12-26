@@ -1,5 +1,6 @@
 // Each diagram is drawn from the same links that carry the tests. Site cuts
 // remove nodes or circuits before reachability and capacity are calculated.
+import { walk, note } from './signals.js';
 import { check, number, pick, table, toggle, sum } from './instruments.js';
 
 function cut(name, nodes, edges, lost) {
@@ -33,6 +34,17 @@ function mesh(n) {
       const cost = sum(offers.map(o => c[o.id] ? o.cost : 0));
       const count = offers.filter(o => c[o.id]).length;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Survivors',
+              [0,'Clinics','Hub','The three existing spokes can deliver normally with no backup leases at all. Remove the center of the star to test resilience.'],
+              note('Remaining edges','Hub removed','Inter-clinic paths',offers.filter(o=>c[o.id]).map(o=>o.label).join(' · ') || 'No backup links',
+                'Cross out every line ending at the failed hub. Surviving clinics can route for one another, so follow indirect paths too.'),
+              [1,'Ward','Data and Branch','If one clinic is isolated, add a path to the others. Two connected edges can join three surviving sites.'],
+              [2,count+' lines',budget+' credits','Add the quotes only for hired backup circuits. A full mesh has a direct path for every pair but costs more than a connected partial mesh.',
+                offers.filter(o=>c[o.id]).map(o=>o.cost).join(' + ')+' = '+cost]]
+          );
+        },
         diagram: { type: 'links', nodes, views: [normal, drill] },
         tests: [
           check('Normal routing', normal.connected, count === 0 ? 'Star' : count === 3 ? 'Full mesh' : 'Partial mesh',
@@ -69,6 +81,19 @@ function fabric(n) {
       const connected = s => fixed.every((_, i) => has(i, s));
       const summary = s => fixed.map((_, i) => has(i, s) ? '' : nodes[2 + i][0]).filter(Boolean).join(', ') || 'All leaves reachable';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Spines',
+              note('Uplinks','Compute','Spines',nodes[fixed[1]][0]+' and '+nodes[c.link1][0],
+                'Two links can lead into one failure domain. Compare the far end of each link on all three leaves.'),
+              [0,'West lost','East remains','Every leaf must have a direct link to East. Another rack cannot carry transit traffic in this design.'],
+              [1,'East lost','West remains','Reverse the outage. A missing leaf name identifies which rack needs diversity.']],
+            ['Surviving load',
+              [2,'Compute','One uplink','Traffic to Archive stays inside the hall. Edge carries traffic out. Both streams share Compute’s remaining uplink during a cut.',
+                load+' + '+north+' = '+demand+' Gb/s'],
+              [3,demand+' Gb/s',c.speed+' Gb/s','Round up to an available link rate. A faster part could work electrically and still exceed the purchase order.']]
+          );
+        },
         diagram: { type: 'links', nodes, views },
         tests: [
           check('West offline', connected(1), summary(1), 'With West out, follow each leaf up to East. Two cables to one spine share its failure.'),
@@ -103,6 +128,19 @@ function bundle(n) {
       const survivors = exchange ? c.count - 1 : 0;
       const delivered = frames ? Math.min((count - 1), survivors) * 8 : 0;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Bundle',
+              [0,c.protocol,peer,'The peer uses LACP. At least one end must request negotiation. Two passive ends both wait and a static bundle sends no LACP messages.'],
+              [1,'VLAN '+c.vlan,'Peer '+vlan,'Aggregation combines physical links into one logical port. Check that this logical trunk carries the storage tag.'],
+              [2,c.mtu+' B',mtu+' B','Match the agreed IP MTU on all members. Passing a small packet cannot prove that a full storage frame fits.']],
+            ['Cable loss',
+              note('Remaining members',c.count+' hired',survivors+' bundled after cut',(count-1)+' independent 8 Gb/s flows',
+                'This switch distributes the flows evenly across working members. Each flow stays together on one member.'),
+              [3,'Survivors','Replica','Remove one member and test all flows together. Suspended members, missing tags and dropped large frames reduce the delivered total.'],
+              [4,c.count+' members','Minimum cost','Reserve just enough whole members for every flow and one extra for the failed link.']]
+          );
+        },
         diagram: table(['Member', 'Bundle', 'After cut'], Array.from({ length: c.count }, (_, i) =>
           ['10G ' + (i + 1), exchange ? 'Collecting' : 'Suspended', !i ? 'Removed' : !exchange ? 'Suspended' : !frames ? 'No copy' : i < count ? '8 Gb/s' : 'Spare'])),
         tests: [
@@ -141,6 +179,18 @@ function storage(n) {
       const work = media && allowed;
       const spare = work && c.second === 'Fabric B';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['File service',
+              note('Service type','Desk','Windows share','User VLAN '+fileVlan,
+                'The file server manages names and directories. Clients open a file session rather than mounting a raw disk.'),
+              [0,'SMB','TCP '+c.port,'Modern direct SMB uses TCP 445. This test is independent of the database storage fabric.']],
+            ['Database',
+              [1,c.driver,frame,'The database sees storage blocks. Match the adapter and transport to the array. iSCSI runs over IP, while native Fibre Channel uses its own fabric here.'],
+              [2,'Group '+c.zone,c.second,'Keep both paths in the approved storage group. An available user network would violate isolation.'],
+              [3,'Fabric A lost','Fabric B','Two adapters on the same fabric lose connectivity together. Multipath software needs a surviving independent path.']]
+          );
+        },
         diagram: table(['Client', 'Access', 'Test'], [['Desk', 'Files · TCP ' + c.port, c.port === 445 ? 'Share open' : 'No share'],
           ['Database', 'Blocks · ' + c.driver, work ? 'Volume mounted' : 'No volume'],
           ['A offline', c.second, spare ? 'Volume mounted' : 'No volume']]),
@@ -183,6 +233,19 @@ function riser(n) {
       const [,slot,fiber,max,plug] = optics.find(o => o[0] === c.optic);
       const matches = c.optic === optic, seated = c.lead === plug && c.lead === end;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Optics',
+              [0,slot,shelf,'The module must physically fit the line card and support its signaling rate. This says nothing yet about the far optic.'],
+              [1,c.optic,optic,'Match the remote optical standard and installed fiber type. Check the documented reach for that combination.',
+                distance+' m '+cable+' · '+fiber+' rated to '+max+' m'],
+              [2,plug,end,'A parallel MPO trunk and a duplex LC pair present different physical interfaces. The lead must match both sides.']],
+            ['Closet',
+              note('Trace','MDF','Panel '+c.port,'Work order · IDF '+floors,
+                'The main distribution frame serves multiple closets. Trace the exact panel position before installing a jumper.'),
+              [3,'Panel '+c.port,'Floor '+floors,'A cable can accept the right connector and still terminate in another closet. Check the remote identity.']]
+          );
+        },
         diagram: table(['Point', 'Selected', 'Installed'], [['MDF cage', slot, shelf], ['Plant', fiber, cable],
           ['Reach', max + ' m', distance + ' m'], ['Panel', c.lead, end], ['Far end', c.optic, optic]]),
         tests: [

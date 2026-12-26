@@ -1,5 +1,6 @@
 // Independent time and data-loss budgets, restored data checks, caching, and
 // fault drills. Durations belong to the quoted service contracts in each order.
+import { walk, note } from './signals.js';
 import { address, bars, check, number, path, pick, round, table, time, toggle } from './instruments.js';
 
 function continuity(n) {
@@ -24,6 +25,18 @@ function continuity(n) {
       const total = cost + sync.find(s => s[0] === c.interval)[1], ready = boot + 10;
       const drill = c.exercise === 'Isolated restore';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Service targets',
+              [0,'Last good copy','RPO '+time(rpo),'If the site fails just before the next copy, almost the entire interval can be lost. The recovery point objective limits that gap.'],
+              [1,c.site,'RTO '+time(rto),'Boot time ends when the standby starts. The recovery time objective ends when staff can actually use the service.',
+                boot+' + 10 = '+ready+' min']],
+            ['Acceptance',
+              [2,c.site,'Copy schedule','Budget for two separate resources. Faster startup and more frequent copies address different risks.',
+                cost+' + '+(total-cost)+' = '+total+' credits'],
+              [3,c.exercise,'Test transaction','Talking through a plan can find gaps in ownership. Replaying a transaction after an isolated restore tests whether the application and records work together.']]
+          );
+        },
         diagram: bars('min', [['Data age', c.interval, rpo], ['Service return', ready, rto]]),
         tests: [
           check('Recovery point', c.interval <= rpo, time(c.interval) + ' at risk', 'The recovery point objective (RPO) limits the age of recoverable data. Consider a failure just before a copy completes.'),
@@ -65,6 +78,19 @@ function chain(n) {
       const gb = (c.full ? full : 0) + (useDiff ? diff : files * changed);
       const duration = gb / speed + (c.test ? 5 : 0);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Restore',
+              note('Base image','00:00','Restore volume',c.full?full+' GB selected':'No full backup',
+                'Each change file assumes a base. A differential contains all changes since the full backup, while each incremental depends on the preceding state.'),
+              [0,c.type,'Patient index','Apply the chosen changes to the full image in order. One unreadable incremental breaks the remainder of that chain.',
+                useDiff?'One differential':files+' incremental files'],
+              [1,'Last record','RPO 15 min','Each missing two-hour interval adds 120 minutes of lost work. Include the 15 minutes between the last backup and the failure.',
+                (count-last)+' × 120 + 15 = '+age+' min'],
+              [2,speed+' GB/min',limit+' min limit','Divide the restored volume by the transfer rate, then allow five minutes for the staff test. A copy on disk is not yet a validated service.',
+                gb+' ÷ '+speed+' + '+(c.test?5:0)+' = '+round(duration)+' min']]
+          );
+        },
         diagram: path(['Base', c.full ? '00:00' : 'Missing', c.full], ['Changes', corrupted ? 'Unreadable' : useDiff ? 'Since full' : files + ' files', loaded && last === count],
           ['Restored', loaded ? date(last) : 'Failed', loaded && age <= 15], ['User test', c.test && loaded ? 'Chart OK' : 'Pending', c.test && loaded]),
         tests: [
@@ -101,6 +127,20 @@ function failover(n) {
       const wait = c.when === 'On failure' ? old : c.ttl;
       const worst = online + wait, right = c.dest === standby;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Promotion',
+              [0,'Health probe',c.misses+' misses','A single missed sample can be noise. Count consecutive failures to avoid an unnecessary switch.',
+                probe+' s × '+c.misses+' = '+detect+' s detection'],
+              [1,'Primary','Standby','Add 15 seconds for promotion. The new authoritative answer must direct users to the ready replica.',
+                detect+' + 15 = '+online+' s']],
+            ['Cached client',
+              note('TTL in force',c.when,'Old answer',wait+' seconds',
+                'Changing the TTL cannot recall an answer already in a cache. Lower it far enough ahead for earlier answers to expire.'),
+              [2,'Promotion','Last client','The last client could have refreshed the old address just before the record moved. Include that full wait in the worst case.',
+                online+' + '+wait+' = '+worst+' s']]
+          );
+        },
         diagram: table(['Event', 'Since outage'], [['Primary lost', '0 s'], ['Failure detected', detect + ' s'], ['Replica promoted', online + ' s'],
           ['Last cache refresh', worst + ' s'], ['Booking', right ? 'HTTP 200' : 'Timeout']]),
         tests: [
@@ -134,6 +174,16 @@ function redundancy(n) {
       const cut = down < backup ? 'West' : 'East', back = c.preempt ? 'East' : cut;
       const via = name => c.gw === base + '2' ? 'East' : c.gw === base + '3' ? 'West' : c.gw === vip ? name : 'None';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Default route',
+              [0,'Desk',c.gw,'Clients use one virtual address. The router currently answering for that address can change without a client edit.'],
+              [1,'East '+down,'West '+backup,'When the WAN fails the LAN may remain up. Track the WAN and lower East enough for West to have strictly higher priority.',
+                active+' − '+(c.track?c.subtract:0)+' = '+down],
+              [2,'East repaired',back+' active','East regains its normal priority. Preemption lets it take the active role back from a working peer.',
+                c.preempt?'Preemption enabled':'Preemption off']]
+          );
+        },
         diagram: table(['Stage', 'East / West', 'Active', 'Desk uses'],
           [['Normal', active, 'East'], ['East WAN lost', down, cut], ['Restored', active, back]].map(([stage, pri, name]) => [stage, pri + ' / ' + backup, name, via(name)])),
         tests: [
@@ -169,6 +219,19 @@ function reliability(n) {
       const [, gain, price] = changes.find(r => r[0] === c.change);
       const times = durations.map(d => Math.max(5, d - gain)), total = times.reduce((a, b) => a + b, 0);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Past incidents',
+              [0,uptime+' hours',failures+' failures','Divide operating hours by the number of failures to find the observed mean time between failures. Keep repair time separate.',
+                uptime+' ÷ '+failures+' = '+mean+' h'],
+              [1,'Repair log',failures+' repairs','Add only the repair minutes, then divide by the number of repairs. This average describes downtime per repair.',
+                '('+durations.join(' + ')+') ÷ '+failures+' = '+repair+' min']],
+            ['Next period',
+              [2,c.change,limit+' min','Apply the saving to each incident separately. The mandatory five-minute check prevents any one repair from becoming arbitrarily short.',
+                times.join(' + ')+' = '+total+' min'],
+              [3,price+' credits','Minimum spend','Compare prices only among plans that meet the downtime budget. The largest time saving may cost more than this service requires.']]
+          );
+        },
         diagram: table(['Incident', 'Before', 'Proposed outage'], times.map((t, i) => ['T' + (i + 1), time(durations[i]), time(t)])),
         tests: [
           check('Time between failures', c.mean === mean, 'Report implies ' + c.mean * failures + ' operating hours',

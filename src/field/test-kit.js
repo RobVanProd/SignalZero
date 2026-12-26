@@ -1,5 +1,6 @@
 // A site-specific test kit. Commands select modeled, read-only observations.
 // The same job data drives the transcript, changes and acceptance readings.
+import { walk, note } from './signals.js';
 import { check, number, pick, records, toggle } from './instruments.js';
 
 function kit(...views) {
@@ -33,6 +34,19 @@ function desks(n) {
       const snapshot = units.map((u,i) => [u + '   DHCP ' + (u === offline ? 'Yes' : 'No'),
         '  IPv4 ' + (u === offline ? '169.254.41.9/16' : u === copied ? '10.77.90.22/24' : subnet + (60 + i) + '/24')]);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Client records',
+              note('Read ipconfig',offline,copied,'169.254.41.9 / 10.77.90.22',
+                'Compare DHCP status on both carts. A link-local fallback with DHCP enabled points to a missing lease. A static address from the old site calls for a different change.'),
+              [0,'Reservation '+c.lease,'Automatic '+c.auto,'Enable the missing reservation for the first client. Return the other client to automatic configuration so it can use the local service.'],
+              [1,good,'Control station','A correct static address in the ward does not need either change. Verify that the unaffected profile stayed intact.']],
+            ['Next hop',
+              note('Read arp -a',mac(active),routers[active],'Match the assigned router label',
+                'Several appliances can answer on this LAN. Map the known gateway hardware address to the correct local IP before advertising it.'),
+              [2,c.router,'10.42.10.20','Use the new lease settings for both probes. Receiving a lease says nothing about whether the offered neighbor can route to records.']]
+          );
+        },
         diagram: kit(
           ['Address log', 'ipconfig /all', 'A self-assigned 169.254 address can appear when a DHCP client has no usable lease. A static address from a different subnet is a different problem.',
             'Original carts', ...snapshot.flat()],
@@ -82,6 +96,19 @@ function hop(n) {
             reply ? '  3   8 ms   ' + dest[i] : '  3   *  *  *   No destination reply'] };
       });
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Compare traces',
+              note('Hop two','IPv4','IPv6','Both intermediate hops are silent',
+                'A router can forward a probe without sending a trace response. Compare the last hop in the two original traces before locating the failed family.'),
+              [0,c.family,'Original reports','IPv4 and IPv6 use independent routing tables. Change only the table whose final destination stopped replying.'],
+              [1,'Static '+c.ad,'OSPF 110','For equal prefixes in the selected family a lower administrative distance wins. Keep the backup farther away than the learned route.']],
+            ['Cut',
+              note('Withdraw','Gi0/0',c.port,'Reserve circuit · '+reserve,
+                'Remove the learned candidate in a separate drill. A floating route that is invisible during normal operation must now be usable.'),
+              [2,'Distance '+c.ad,'Backup circuit','A distance of 255 prevents installation. The alternate must use the designated working interface as well as an eligible distance.']]
+          );
+        },
         diagram: kit(...views.map(v => [v.family + ' trace', v.cmd, 'Check the destination row. A router may forward packets without answering an expired hop-limit probe.', ...v.trace]),
           ...views.map((v,i) => [v.family + ' table', 'show ' + (i ? 'ipv6' : 'ip') + ' route', 'A leading O marks OSPF. S means static. Inside the brackets, the first number is distance and the second is metric.', 'Before change', v.first, 'Live', v.route])),
         tests: [
@@ -122,6 +149,19 @@ function forward(n) {
       const label = c.response === probe;
       const lookup = (server, r) => ['Server   ' + server, 'Name     ' + name, 'Address  ' + r];
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Compare answers',
+              note('Original records','Primary','Resolver',stored+' / '+wrong,
+                'Query each server directly. If both serve the retired value, check the publication. If they disagree, use the supplied integrity report to distinguish stale data from an invalid reply.'),
+              [0,'Report',c.response,'Use the independent report when recording the cause. A disagreement between two addresses alone cannot establish forgery.'],
+              [1,c.zone,'A record','Change only the forward zone that owns this name. A reverse record maps an address back to a name.']],
+            ['Verify',
+              [2,'Signed test','Resolver','The supplied invalid record must be rejected. A valid signature alone cannot make an outdated address current.'],
+              [3,resolver,'Client','Refresh the cached result after verifying publication. Check that a new lookup agrees with the owner register.',
+                'Primary now · '+primary]]
+          );
+        },
         diagram: kit(
           ['Primary log', 'nslookup ' + name + ' ' + master, 'Read the server and the answer separately. A direct query here shows the owner’s published data before the change.', 'Original', lookup(master, stored)],
           ['Resolver log','nslookup ' + name + ' ' + resolver,'The recursive resolver can hold an older or invalid answer. Compare the original record with the independent incident report.', 'Original', lookup(resolver,wrong)],
@@ -160,6 +200,18 @@ function moved(n) {
       const port = p => p === c.port ? vlan : p === other ? 10 : 1;
       const listed = tag => ports.filter(p => port(p) === tag).join(' ') || '—';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Access',
+              note('Cable register','J'+(n+8),access,'Terminal on '+jack,
+                'Match the outlet to its actual local port first. A port with the same number on another switch is a different interface.'),
+              [0,c.at,'VLAN '+c.tag,'The trunk already permits this tag. Look for the VLAN in the replacement switch’s own database.'],
+              [1,'Terminal',c.port,'The access switch classifies incoming untagged frames by their port. Confirm that the mapped terminal port belongs to the active VLAN.']],
+            ['Preserve service',
+              [2,other,'Nurse call','Check the neighboring live jack against its earlier VLAN. Moving that jack can interrupt calls while leaving the terminal untouched.'],
+              [3,c.gateway,gateway,'Follow the VLAN over the existing trunk to the switch virtual interface. Inter-network forwarding happens at the distribution switch.']]
+          );
+        },
         diagram: kit(
           ['VLAN list','show vlan brief','Each VLAN must exist on the switch that uses it. Assigning a port to an absent VLAN leaves that port inactive on this teaching switch.',
             access, 'VLAN  Name        Status  Ports',
@@ -202,6 +254,17 @@ function ceiling(n) {
       const on = c.port === port, infra = c.mode !== units[0], ready = on && c.mode === model;
       const speed = ready ? Math.floor(50 * (1 - busy(c.ch)/100)) : 0;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Radio',
+              [0,c.port,power+' W request','Match the denied power request in the switch report with the installed radio. A neighboring port receiving extra power cannot start this AP.'],
+              [1,c.mode,managed?'Controller':'Local settings','A lightweight AP depends on an available controller here. An autonomous AP can hold its own configuration. A peer pair supplies neither infrastructure service.'],
+              note('Survey','Channel '+c.ch,'Available airtime','100% − '+busy(c.ch)+'% = '+(100-busy(c.ch))+'%',
+                'The independent analyzer still works before the replacement AP comes online. Neighbors on this channel consume part of the available time.'),
+              [2,'Handheld','40 Mb/s target','Apply the available time fraction to the local payload ceiling. This tests the radio service independently of the external circuit.',
+                '50 × '+(100-busy(c.ch))+'% · whole Mb/s']]
+          );
+        },
         diagram: kit(
           ['Power','show power inline','Match the denied requested watts to the radio label. A powered camera is a live user on a different port.',
             'Initial denial  ' + port + '  ' + power + ' W', 'Live', 'Port    State  Requested  Limit', ports.map(p => (p + '  ').padEnd(8) +

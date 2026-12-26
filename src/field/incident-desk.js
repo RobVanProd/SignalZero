@@ -1,5 +1,6 @@
 // Incident review uses fixed, already-collected evidence. The only
 // operations are defensive decisions on local case records.
+import { walk, note } from './signals.js';
 import { check, number, pick, toggle, records, table } from './instruments.js';
 
 function edge(n) {
@@ -23,6 +24,18 @@ function edge(n) {
       const noTrunk = c.role === 'Fixed access';
       const user = noTrunk && c.vlan === vlan && c.max >= count;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Alerts',
+              note('Order of events','First report','Later report',n%2?boundary:pressure,
+                'Use alert times to set the order. The count of learned addresses and the negotiated VLAN role describe different properties of one port.'),
+              [0,'First timestamp',c.first,'Unexpected address growth puts pressure on the forwarding table. An unapproved trunk changes the network boundary. Investigate each finding separately.']],
+            ['Edge',
+              [1,c.role,'VLAN '+c.vlan,'A fixed user-facing role prevents this socket from becoming a general trunk. The phone already has a separate voice profile.'],
+              [2,c.max+' permitted',count+' enrolled','Set the identity limit from the enrolled inventory and record excess arrivals. A cap alone may leave the next shift without evidence.'],
+              [3,'Desk','Assigned network','Prove that all approved devices can reconnect. It is possible to eliminate the alarm by interrupting legitimate service.']]
+          );
+        },
         diagram: records('Incident file · read-only evidence',
           ['Timeline','07:14  ' + (n%2 ? boundary : pressure), '07:19  ' + (n%2 ? pressure : boundary)],
           ['Proposed edge','Mode · ' + c.role, 'Users · ' + count, 'Limit · ' + c.max, 'VLAN · ' + c.vlan]),
@@ -59,6 +72,19 @@ function trust(n) {
       const path = c.resolver === server && c.channel === transport;
       const finding = c.review === (local ? macAlert : dnsAlert);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Triage',
+              note('Neighbor','Recorded gateway','Observed address',gateway+' / '+(local?other:gateway),
+                'Compare the hardware binding with the asset sheet. A local gateway discrepancy and an incorrect DNS answer have different owners.'),
+              [0,'Local finding','Resolver finding','Use both reports when selecting a team. The local table describes the first hop. The validator describes the signed DNS answer.',
+                local?'A '+dns+' · secure':'A 192.0.2.220 · bogus'],
+              [3,'Supplied records','Response team','Preserve the original observations for investigation. Follow the approved isolation process without erasing evidence.']],
+            ['Name service',
+              [1,c.resolver,c.channel,'Use the approved resolver through its enrolled transport. A protected channel controls who can observe the exchange in transit.'],
+              [2,'Signed response','Validator','DNSSEC validation checks the authenticity and integrity of signed data. This remains a separate requirement even over a protected channel.']]
+          );
+        },
         diagram: records('Supplied incident record',
           ['Neighbor','Gateway address · 10.5.' + (4+n) + '.1','Observed MAC · ' + (local ? other:gateway),'Inventory MAC · ' + gateway],
           ['Name service','Expected A · ' + dns, 'Observed A · ' + (local ? dns:'192.0.2.220'), 'Validation · ' + (local ? 'Secure':'Bogus')],
@@ -95,6 +121,20 @@ function intake(n) {
       pick('notes','Records',['Replace originals','Keep originals and timestamps','Delete after review'],'Delete after review','Keep originals and timestamps')],
     read(c) {
       return {
+        get follow() {
+          return walk(this.tests,
+            ...order.map((j,i)=>['Caller '+(i+1),
+              note('Original statement',incident+' / '+(i+1),'07:'+(22+i*4),reports[j][0],
+                'Read the first-hand statement before deciding what needs protection. Each report has its own evidence and owner.'),
+              [i,reports[j][2],'First response',[
+                'Keep the message unopened and route it through the security reporting process so the original is available.',
+                'Secure the exposed paper records and involve the privacy lead. Electronic protections do not cover discarded printouts.',
+                'Protect the observed account and review screen privacy. An observation is enough to escalate even before misuse is confirmed.',
+                'Follow the approved device isolation procedure and escalate to response staff. Preserve the finding for further review.',
+              ][j]],
+              [3,'Original time','Case history','Retain the original statement and timestamp alongside the selected action. A summary alone loses evidence needed for correlation.']])
+          );
+        },
         diagram: records('Incident desk · supplied statements',...order.map((j,i)=>['Caller ' + (i+1),incident + '/' + (i+1),'07:' + (22+i*4),reports[j][0], 'Response · ' + c['r'+i]])),
         tests: [
           ...order.map((j,i)=>check('Report ' + (i+1),c['r'+i]===reports[j][1],c['r'+i],
@@ -124,6 +164,19 @@ function privacy(n) {
     read(c) {
       const saved = items.filter(t=>t<c.retention);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Data copies',
+              [0,'Payment desk','Export','The reporting contract needs a provider token to reconcile the payment. Exclude unnecessary payment details before creating a new copy.'],
+              [3,'Volume','Snapshots','Transport protection ends at the endpoints. Check stored data and each retained copy independently.']],
+            ['Expiry',
+              note('Recorded ages',source,'Retention rule',items.join(' · ')+' days',
+                'Use the privacy office’s schedule for this processing purpose. The number of days here is a local requirement.'),
+              [1,c.retention+' days','Saved rows','At the threshold a batch expires. Retain rows strictly younger than the approved period and review the deleted count.'],
+              [2,age+' days old',duration+' day limit','Subtract the age already accumulated. Starting a new full interval today would retain the existing batch for too long.',
+                duration+' − '+age+' = '+(duration-age)+' days']]
+          );
+        },
         diagram: table(['Batch','Age in days','Proposed action'],items.map((days,i)=>[source + '-' + (i+1),days,days<c.retention?'Keep':'Delete'])),
         tests: [
           check('Payment minimization',c.export===method,c.export,'Follow the merchant’s approved token workflow. Keep raw payment data and verification codes out of this report.'),
@@ -165,6 +218,20 @@ function exposure(n) {
       const score = handled.reduce((s,r)=>s+r.p*r.i,0);
       const best = plans.slice(0,count).reduce((s,r)=>s+r.p*r.i,0);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Priority',
+              ...list.map(r=>note('Estimate',r.asset,r.issue,r.p+' × '+r.i+' = '+r.p*r.i+' points',
+                'Multiply the assigned likelihood by the impact. This is the review team’s ranking scale. A score is not a predicted dollar loss.')),
+              [0,c.first,'First change','Compare the resulting scores before choosing the first asset. The work list is printed in alphabetical order.']],
+            ['Release',
+              [1,'Selected fixes','Approved actions','Match each safeguard to the actual problem. Record anything deferred so the next team can pick it up.'],
+              [2,cost+' min',window+' min limit','Add the time and score of the approved actions. Compare combinations that fit the window to find how much exposure can be addressed.',
+                'Completed controls · '+handled.length+' of '+list.length],
+              [3,'Changes','Validation','The checkout reserve is separate from the repair window. Include both when booking the full operation.',
+                window+' + '+(8+n)+' = '+(window+8+n)+' min']]
+          );
+        },
         diagram: table(['Asset','Finding','Likelihood','Impact','Minutes'],list.map(r=>[r.asset,r.issue,r.p,r.i,r.d])),
         tests: [
           check('Top priority',c.first === plans[0].asset,c.first,'Multiply likelihood by impact for each row. Apply the largest product first.'),

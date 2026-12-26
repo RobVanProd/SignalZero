@@ -1,3 +1,4 @@
+import { walk, note } from './signals.js';
 import { check, pick, number, toggle, records, table, path } from './instruments.js';
 
 function closets(n) {
@@ -28,6 +29,18 @@ function closets(n) {
       const placed = c.room === destination, fits = c.room !== 'MDF' && c.slot === gap(c.room);
       const shape = c.shape === (n%2 ? 'Star' : 'Hybrid');
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Tray',
+              [0,label(destination),c.room,'Find the reader bank’s service tag in the termination register before comparing free rack space. A vacant unit in another room serves a different cable.'],
+              [1,'U'+c.slot,'U'+(c.slot+1),'The tray occupies its mounting unit and the unit above it. Check both against the existing rack elevation.'],
+              [2,'Shared room','Cabinet','Room access includes maintenance staff. The cabinet latch adds a physical boundary around the network equipment.']],
+            ['Drawing',
+              note('Read the links','Readers','Distribution',n%2?'One central switch':'Stars joined by a ring',
+                'Trace the reader links and the connections between switches separately before classifying the whole drawing.'),
+              [3,c.shape,'Drawing index','Direct spokes around one center form a star. Combining that arrangement with a ring creates a hybrid topology.']]
+          );
+        },
         diagram: records('As built  /  Equipment locations',
           ['Main room','MDF   carrier handoff   backbone panels','     → ' + rooms.map(label).join('  /  '),
             'Readers ' + (n+1) + '  →  ' + label(destination) + '  →  MDF'],
@@ -66,6 +79,19 @@ function proxy(n) {
       const correct = c.role === frontend, backend = c.upstream === port;
       const result = !first ? 'No TCP session' : !correct ? 'Wrong request role' : !backend ? 'HTTP 502 from proxy' : 'HTTP 200 · feed delivered';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Published feed',
+              [0,'Signs','TCP '+c.port,'The first connection ends at the proxy. Its listener and the firewall must both accept the HTTP request.'],
+              [1,outside?'Outside signs':'Employee signs',c.role,'A reverse proxy represents a published service. A forward proxy acts for internal clients making outbound requests. Follow who chose the intermediary.'],
+              [2,'Proxy',target,'The proxy makes a second connection. A 502 can come from the proxy even though the signs reached its listener.',
+                'Upstream '+c.upstream+' · adapter '+port]],
+            ['Boundary',
+              note('Separate route','Sign','Adapter',c.firewall,
+                'The feed may load through the proxy while another rule exposes the adapter. Test the direct path independently.'),
+              [3,'Bypass test','Adapter','The approved listener is the only entry point. A direct application connection must be refused even when the proxy works.']]
+          );
+        },
         diagram: path(outside ? 'Supplier signs' : 'Employee signs', 'Firewall', c.role + ' · ' + c.port, 'Adapter · ' + c.upstream),
         tests: [
           check('Proxy HTTP', first, 'TCP 80 · ' + (first ? 'connected' : 'no listener through filter'), 'The standard HTTP listener uses TCP 80. Distinguish the port the signs contact from the upstream port.'),
@@ -101,6 +127,19 @@ function exchange(n) {
       const count = ready && pair ? Math.min(streams,c.slots-1) : 0;
       const amount = c.slots === streams + 1;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Recorded FTP',
+              [0,'Archive client','TCP '+c.control,'In this isolated legacy recording the control channel carries login and transfer instructions. It does not carry the file blocks.'],
+              note('Recorded mode',active?'Active':'Passive','Data channel','Negotiated destination '+requested,
+                active?'Here the server initiated data from port 20 to the recorded client mapping. Distinguish that source from the destination.':'Here the client opened data to a separate server port named in the passive reply. The original control connection stayed open.'),
+              [1,c.direction,'TCP '+c.dest,'Use the recorded direction and negotiated destination together. A control-channel success cannot establish which side initiated data.']],
+            ['Translations',
+              [2,translated,c.slots+' slots','Each simultaneous connection consumes a separate translation. Keep the control session in the total.',
+                '1 control + '+streams+' data = '+(streams+1)],
+              [3,'Archive','File blocks','Check every block in the replay. An undersized translation pool can allow login and some data while losing the last transfers.']]
+          );
+        },
         diagram: records('Retired installation  /  Synthetic trace',
           ['Protocol analyzer', 'Session 01   TCP control   ' + states[0].from + ' → ' + states[0].to,
             active ? 'Mode: ACTIVE   endpoint requested by client' : 'Mode: PASSIVE   listener announced by server',
@@ -142,6 +181,18 @@ function locations(n) {
       const usable = c.capacity - margin;
       const seconds = usable ? Math.ceil(data*8/usable) : null;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Placement',
+              [0,c.source,c.target,'Check every confidential copy against the approved location. Moving the replica is still a data placement decision.'],
+              [1,c.cloud,'Dedicated tenancy','Check who shares the infrastructure separately from the geographic region. This contract requires shared public hosting for the status feed.']],
+            ['Replication',
+              note('Units',data+' GB',duration+' seconds',data+' × 8 = '+data*8+' gigabits',
+                'The file is measured in decimal bytes and the circuit in bits per second. Convert before dividing by the time window.'),
+              [2,c.capacity+' Gb/s',usable+' Gb/s usable','Reserve the live traffic first. The remaining capacity must move the whole file within the deadline. Choose the smallest whole circuit that works.',
+                usable?data*8+' ÷ '+usable+' · '+seconds+' s rounded up':'No room for replication']]
+          );
+        },
         diagram: table(['Workload','Region','Cloud'],[['Archive',c.source, archive?'Private':'Public'],['Replica',c.target,archive?'Private':'Public'],['Status','Global',feed?'Public':'Private']]),
         tests: [
           check('Permitted copies', local, c.source + ' → ' + c.target + ' · ' + (+ (c.source === zone) + +(c.target === zone)) + '/2 in ' + zone,
@@ -178,6 +229,17 @@ function badges(n) {
       const session = c.policy === 'User and device health';
       const service = c.app === role;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Device and directory',
+              [0,device,c.mac,'Match the replacement adapter and retire the old one. The allowlist identifies an interface at the switch, leaving user identity for later checks.'],
+              [1,'Directory','TCP 389','This site upgrades its LDAP connection with StartTLS before sending a directory bind. A different protected port may have no listener here.'],
+              [2,issuer,c.verify,'Match the trust decision to the enrolled certificate. Use the approved device pin for that specific device or validate the internal authority when it issued the service certificate.']],
+            ['Session',
+              [3,c.policy,'Health withdrawn','Start with a healthy kiosk, then withdraw its health status. A static port assignment alone cannot reevaluate an existing user session.'],
+              [4,c.app,role,'Grant only the named service. A valid identity still needs the appropriate role.']]
+          );
+        },
         diagram: path(device, 'Switch filter', 'Identity service', c.app),
         tests: [
           check('Adapter pair', admit, admit ? 'New admitted · retired blocked' : c.mac === 'Any device' ? 'Both admitted' : 'New blocked · retired admitted', 'Use the unique registered address. MAC admission is only the first check.'),

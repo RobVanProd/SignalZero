@@ -1,3 +1,4 @@
+import { walk, note } from './signals.js';
 import { address, bars, check, number, pick, rate, round, table, time, toggle } from './instruments.js';
 
 function polls(n) {
@@ -23,6 +24,21 @@ function polls(n) {
       const load = (after - start) * 8 / (target * 1e7);
       const normal = ok && uplink && c.threshold <= baseline, page = ok && load >= c.threshold;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Polling',
+              [0,'Manager','ifIndex '+c.index,'A poll asks an agent on UDP 161 for one counter. An authenticated reply for the spare would still measure the wrong link.',
+                c.security+' · uplink index '+index],
+              note('Convert units','Octets','Utilization',(after-start)+' × 8 ÷ '+target+' s = '+load*10+' Mb/s',
+                'Subtract the first counter from the second, convert bytes to bits and divide by the sampling time. On a 1 Gb/s link each 10 Mb/s is one percentage point.'),
+              [1,load+'% busy',c.threshold+'% alert','A threshold at the normal peak or below it will page during ordinary use. A threshold above the busy replay misses the event.',
+                'Normal peak '+baseline+'%']],
+            ['Notification',
+              note('Direction','Agent','Manager','linkDown · unsolicited',
+                'A notification travels toward the manager. It can arrive between successive polls.'),
+              [2,'Switch','UDP '+c.trap,'Standard trap delivery uses the manager’s notification port. Polling can work even when that inbound path is unavailable.']]
+          );
+        },
         diagram: table(['Poll', 'ifHCInOctets', 'Utilization'], [
           ['Start', ok ? start.toLocaleString('en-US') : '—', '—'],
           ['+' + target + ' s', ok ? after.toLocaleString('en-US') : '—', ok ? load + '%' : 'No data']]),
@@ -62,6 +78,19 @@ function logs(n) {
       const rows = sent.map(([t, msg, level]) => [t + drift, 'Switch', level, msg]).concat([[4, 'Phone', 3, 'Call failed']]);
       rows.sort((a, b) => a[0] - b[0]);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Clock',
+              [0,'Switch',c.time,'Use one time base before ordering events. A clock running ahead can make an earlier port change look like an effect of the outage.'],
+              [2,'Switch log','Phone log','The phone reports failure at +4 seconds. Use the replay to put the delivered switch events on the same timeline. Event order alone does not establish cause.',
+                rows.map(r=>r[0]+' s · '+r[3]).join(' / ')]],
+            ['Delivery',
+              note('Severity','Port change','Level '+severity,'Threshold '+c.limit,
+                'Lower severity numbers are more urgent. A threshold forwards messages at that number and smaller numbers.'),
+              [1,'Switch',c.syslog,'Check that the collector receives both the change and the link event. Extra routine messages also violate this collection order.',
+                sent.length+' of '+events.length+' switch events forwarded']]
+          );
+        },
         diagram: table(['UTC', 'Source', 'Level', 'Event'], rows.map(([t, ...r]) => [clock(t), ...r])),
         tests: [
           check('Clock offset', !drift, '+' + drift + ' seconds', 'Point the switch at the trusted time source. Comparing timestamps is useful only when both clocks agree.'),
@@ -97,6 +126,19 @@ function queue(n) {
       const calls = match ? priority : voice * ratio;
       const sent = c.cap * data;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Speech',
+              note('Classify','DSCP '+mark,'Match '+c.match,match?'Voice selected':'Voice outside priority',
+                'The trusted flow report gives the code point for this site. Classification selects a queue. It does not increase link capacity.'),
+              [0,c.reserve+' Mb/s reserved',voice+' Mb/s required','A priority policer discards excess traffic. Reserve the contracted call rate so speech stays out of the competing queue.']],
+            ['Background',
+              [1,'Charts','Best effort','Once priority traffic is served, the other flows share the remaining link. The chart service must keep its whole rate.',
+                'Chart demand '+rate(charts)],
+              [2,rate(link),'Copy cap '+rate(c.cap),'Shape the copy to the remaining capacity. Check both sustained delivery and the sum of the requested rates.',
+                link+' − '+voice+' − '+charts+' = '+copy+' Mb/s free for copy']]
+          );
+        },
         diagram: bars('Mb/s', [['Voice delivered', round(calls), voice], ['Charts delivered', round(charts * data), charts],
           ['Copy delivered', round(sent), copy], ['Offered total', c.cap + voice + charts, link]]),
         tests: [
@@ -132,6 +174,18 @@ function rollout(n) {
       const duration = 8 + 5 * rounds;
       const valid = c.build === rev, safe = c.batch <= spare && duration <= window;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Pilot',
+              [0,'Revision '+c.build,'Approval '+rev,'Compare the staged image with the approved revision before applying anything. A newer image can still be outside the change window.'],
+              [1,c.save?'Local snapshot':'No snapshot',c.gate,'The pilot probe will fail. A shared template cannot recreate the previous site-specific port assignments. Test the restore path.']],
+            ['Schedule',
+              note('Batches',switches+' switches',c.batch+' per batch',rounds+' rounds · '+(switches-c.batch)+' online at minimum',
+                'Round up any partial batch. A larger batch reduces the number of rounds but removes more switches from service at once.'),
+              [2,time(duration),time(window),'Include the three-minute preflight and five-minute rollback reserve. Meet the minimum live capacity throughout.',
+                '3 + 5 × '+rounds+' + 5 = '+duration+' min']]
+          );
+        },
         diagram: table(['Rehearsal', 'Outcome'], [['Injected failure', back ? 'Port map restored' : c.gate === 'Continue' ? 'Fault spreads' : 'Switch still changed'],
           ['Normal run', rounds + ' batches · ' + (switches - c.batch) + ' minimum online'], ['Reserved window', time(duration)], ['Drift after', valid ? 'Template matches' : 'Unexpected revision']]),
         tests: [
@@ -174,6 +228,17 @@ function evidence(n) {
       const known = query && reply && decoded;
       const correct = c.follow === (altered ? 'Delivered reply' : 'Application cache');
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Capture',
+              [0,'Gi0/'+c.source,'Analyzer Gi0/'+tool,'Mirror only the designated diagnostic port. Observing the shared uplink would collect unrelated traffic.'],
+              note('Capacity',rate(speed),delay+' seconds',speed+' × '+delay+' ÷ 8 = '+disk+' MB',
+                'Multiply the bit rate by time and divide by eight for bytes. Round up to a whole megabyte so the last reply fits.'),
+              [1,c.direction,c.buffer+' MB','The desk’s request enters the switch and the answer leaves it. Both directions must fit into the controlled replay.'],
+              [2,c.record,c.follow,'A flow summary can locate a conversation. Only the decoded reply shows which address was actually delivered. Compare that record with the expected address and the one the browser used.',
+                known?'Wire '+(altered?old:real)+' · expected '+real:'No complete packet evidence']]
+          );
+        },
         diagram: table(['At desk port', 'Visibility', 'DNS data'], [['Inbound from desk', query ? 'UDP → 53' : 'Missing', query && decoded ? 'status.hmn.test' : '—'],
           ['Outbound to desk', reply ? 'UDP from 53' : 'Missing', reply && decoded ? altered ? old : real : '—']]),
         tests: [

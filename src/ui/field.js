@@ -252,8 +252,7 @@ export class FieldDesk {
       fieldNotes(m),
       trials.el,
       h('details', {}, h('summary', {}, 'Example site plan'), h('p', {}, job.ticket), facts(job.facts)),
-      h('p', { class: 'fd-sub' }, original.follow ? 'Use Follow the signal to see each step. Change a setting and look for the first stop. This example is unscored.' :
-        'Run a prediction or edit any setting. Nothing here is scored. Your work order will use a different site.'),
+      h('p', { class: 'fd-sub' }, 'Step through the readings. Change a setting and look for the first stop. This example is unscored.'),
       buttons(button(active ? 'Resume work order →' : 'Take guided job →', () => this.start(false), 'primary'),
         !active && button('Go solo', () => this.start(true))),
       !active && labLink(this),

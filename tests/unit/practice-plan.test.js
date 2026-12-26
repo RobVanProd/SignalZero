@@ -4,6 +4,7 @@ import { ChangeReview,REVIEW_KEY,reviewNotes,reviewResult } from '../../src/fiel
 import { practicePlan } from '../../src/field/plan.js';
 import { practiceCSV } from '../../src/field/record.js';
 import { recordJob } from '../../src/game/exam.js';
+import { LESSONS } from '../../src/content/lessons.js';
 import { FIELD_MISSIONS } from '../../src/field/index.js';
 import { EXAM_KEY, emptyExam, record } from '../../src/game/exam.js';
 import { PROGRESS_KEY } from '../../src/game/progress.js';
@@ -76,7 +77,7 @@ test('practice snapshots link every lesson, call and course practical without ad
   const {data,view}=setUp();
   const initial = JSON.stringify(data);
   const {pages} = view();
-  assert.equal(new Set(pages.flatMap(o=>o.lessons.map(l=>l.id))).size,15);
+  assert.deepEqual(new Set(pages.flatMap(o=>o.lessons.map(l=>l.id))),new Set(LESSONS.map(l=>l.id)));
   assert.equal(new Set(pages.flatMap(o=>o.calls.map(c=>c.id))).size,35);
   assert.equal(new Set(pages.flatMap(o=>o.practicals.map(p=>p.id))).size,47);
   for(const o of pages) {

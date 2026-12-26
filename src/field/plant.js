@@ -1,5 +1,6 @@
 // Plant measurements. Rates and error counts here describe the site's repeatable
 // load test. Link negotiation itself uses the same model as the 3D shift.
+import { walk, note } from './signals.js';
 import { negotiate } from '../engine/link.js';
 import { bars, check, number, path, pick, rate, round, table, time, toggle } from './instruments.js';
 
@@ -30,7 +31,20 @@ function duplex(n) {
           l.mismatch ? 'The half-duplex end counts late collisions. Its full-duplex peer sees damaged frames. Match a fixed 10/100 peer exactly. Use Auto at both ends where possible.' :
           'Both ends can agree on a mode too slow for the stream. Check what each advertises and what the user needs.'));
       });
-      return { diagram: table(['End', 'Mb/s · mode', 'Late col.', 'CRC'], rows), tests };
+      return {
+        get follow() {
+          return walk(this.tests, ...links.map((l,i) => [names[i],
+            note('Link partners', 'Gi' + (i + 1), names[i], c['port'+i] + ' / peer ' + peers[i],
+              'Two automatic ends advertise their capabilities. A fixed 10 or 100 Mb/s peer sends no duplex advertisement. The automatic end falls back to half duplex.'),
+            [i, l.up ? l.duplexA + ' duplex' : 'No carrier', l.up ? l.duplexB + ' duplex' : 'No carrier',
+              !l.up ? 'Two forced speeds must agree before a load test is possible.' : l.mismatch ?
+                'One end waits its turn while the other transmits freely. Compare late collisions on the half-duplex side with damaged frames at its peer.' :
+                'Both ends must agree. Compare simultaneous throughput in each direction with the wall’s minimum.',
+              'Target ' + rate(target(peers[i])) + ' each way'],
+          ]));
+        },
+        diagram: table(['End', 'Mb/s · mode', 'Late col.', 'CRC'], rows), tests,
+      };
     },
   };
 }
@@ -63,6 +77,21 @@ function copper(n) {
       const jacket = !plenum || c.jacket === 'CMP', bill = cost(c.cat, c.shield !== 'UTP', c.jacket, metres);
       const speed = reach && wire && clean ? c.cat === 'Cat 6A' ? 10000 : 1000 : 0;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Cable',
+              [0,c.tray+' tray','Patch leads','The fixed cable and the end-to-end channel have separate limits of 90 and 100 meters. Count the leads once.',
+                metres+' + 8 = '+(metres+8)+' m'],
+              [1,c.end,'T568B','Check the wire map and the pair test. A split pair can pass a continuity test while the neighboring signals interfere.'],
+              [2,c.cat,fast?'10 Gb/s':'1 Gb/s','The category sets a speed target. The motor test also needs a clean signal. On a high-interference run this site requires a bonded screen.',
+                c.shield+' · '+(clean?'clean':'interference')]],
+            ['Order',
+              note('Jacket',plenum?'Return air':'Riser',c.jacket,jacket?'Approved grade':'Insufficient fire rating',
+                'This site requires CMP in a return-air space. The jacket rating is a building requirement, independent of line speed.'),
+              [3,'Material bill',budget+' credits','Calculate the price per meter including shielding and jacket, then multiply by the length of the fixed run.',
+                metres+' × '+(bill/metres)+' = '+bill]]
+          );
+        },
         diagram: table(['Certifier', 'Reading'], [['Wire map', wire ? '1–8 straight' : c.end === 'T568A' ? 'Crossover' : 'Continuity OK · split pair'],
           ['NEXT', c.end === 'Split pair' ? 'Excessive crosstalk' : 'Pass'], ['Motor running', clean ? 'Clean' : 'Noise bursts'], ['Channel', metres + 8 + ' m']]),
         tests: [
@@ -103,6 +132,19 @@ function light(n) {
       const loss = round(span + (c.clean ? 1 : 7) + c.pad), level = round(tx - loss);
       const good = crossed && level >= min && level <= max;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Light',
+              [1,'Remote Tx','Local '+c.rx,'The two strands run in opposite directions. The socket illuminated by the remote transmitter must feed the local receiver.'],
+              note('Loss budget',tx+' dBm','Receiver',span+' + '+(c.clean?1:7)+' + '+c.pad+' = '+loss+' dB',
+                'Add the loss of the fiber, both connector pairs and any pad. Clean the end faces before choosing attenuation.'),
+              [2,level+' dBm',min+' to '+max+' dBm','Subtract total loss in dB from power in dBm. Too little light prevents detection. Excess light can overload the receiver.',
+                tx+' − '+loss+' = '+level+' dBm']],
+            ['Data',
+              [0,module,c.module,'A meter measures light. Both ends still need compatible signaling, wavelength and fiber.'],
+              [3,'Imaging','Archive','Test a real transfer through both strands. Correct optics alone cannot prove polarity or receive power.']]
+          );
+        },
         diagram: path(['Remote Tx', tx + ' dBm', true], ['Span + LC', round(loss - c.pad) + ' dB', c.clean], ['Pad', c.pad + ' dB', true], ['Power meter', crossed ? level + ' dBm' : 'Dark', good]),
         tests: [
           check('Transceiver pair', matched, matched ? 'Matching optical standard' : 'Incompatible optics', 'Use SR with multimode fiber here. LR uses single-mode. Match both ends, wavelength and distance.'),
@@ -138,6 +180,21 @@ function power(n) {
       const total = round(fixed + cam + 2 * ap + aux), spare = round(shelf - total);
       const access = c.standard >= ap;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Ports',
+              [0,c.cams+' selected',cameras+' installed','Each camera reserves the full class allocation at startup. A missing device can make the budget look healthier.',
+                c.cams+' × 15.4 W = '+cam+' W'],
+              [1,c.standard+' W port',ap+' W radio','Check what a single switch port can offer before adding up the whole shelf. Both radios need that class.']],
+            ['Supply',
+              note('Fixed loads','Phones','Cameras',count+' × 15.4 + '+cam+' = '+round(fixed+cam)+' W',
+                'Reserve power for the entire phone bank and the selected camera ports.'),
+              note('Other loads','Two radios','Displays','2 × '+ap+' + '+aux+' = '+(2*ap+aux)+' W',
+                'Wall-powered displays draw nothing from this switch. Both radio requests still count, even if a port cannot supply them.'),
+              [2,shelf+' W available',total+' W requested','Keep at least 15 W free after every required device receives its allocation.',
+                shelf+' − '+total+' = '+spare+' W']]
+          );
+        },
         diagram: bars('W', [['One radio', ap, c.standard], ['Phones + cameras', round(fixed + cam), shelf], ['All requested', total, shelf]]),
         tests: [
           check('Cameras', c.cams === cameras, c.cams + ' ports requested · ' + cam + ' W', 'Reserve one powered port per installed camera. Empty ports cannot replace a missing camera.'),
@@ -173,6 +230,19 @@ function rack(n) {
       const a = c.a * watts, b = (switches - c.a) * watts;
       const runtime = c.packs * 100 * 0.8 / critical * 60;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Rack',
+              [0,'PDU A','PDU B','A switch draws its full 90 W from one strip. An overloaded strip cannot use the reserve of another.',
+                c.a+' × 90 = '+a+' W · '+(switches-c.a)+' × 90 = '+b+' W'],
+              [2,air+' cold aisle',c.intake+' intake','A fan facing the hot aisle draws exhaust back into the equipment. Check the inlet temperature.']],
+            ['Outage',
+              note('Usable energy',c.packs+' packs','80% efficiency',c.packs+' × 100 × 0.8 = '+c.packs*80+' Wh',
+                'Watt-hours measure stored energy. Conversion losses leave only part of the battery rating available.'),
+              [1,critical+' W load',minutes+' min target','Divide usable energy by the protected load and multiply by 60 for minutes. Buy the minimum whole pack count.',
+                c.packs*80+' ÷ '+critical+' × 60 = '+round(runtime)+' min']]
+          );
+        },
         diagram: bars('W', [['PDU A', a, left], ['PDU B', b, right], ['UPS', critical, 600]]),
         tests: [
           check('PDU loading', a <= left && b <= right, 'A ' + (left - a) + ' W free · B ' + (right - b) + ' W free',

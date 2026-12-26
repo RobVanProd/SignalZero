@@ -1,5 +1,6 @@
 // Packet walks, size limits and service dependencies. Addresses and equipment
 // belong to the simulation. No packet, DNS lookup or mail leaves the page.
+import { walk, note } from './signals.js';
 import { address, bars, check, number, pick, table, toggle } from './instruments.js';
 
 function envelope(n) {
@@ -29,6 +30,20 @@ function envelope(n) {
         return { name: i === 0 ? 'Desk' : 'Router ' + i, src, dst, ttl: c.ttl - i, present: i <= crossed };
       });
       return {
+        get follow() {
+          return walk(this.tests,
+            ['On the wire',
+              [0,nic,c.mac,'The application is on another network. The first Ethernet frame can reach only a neighbor on the desk’s own LAN.'],
+              [1,pc,c.ip,'The local router receives the frame, reads the packet and forwards toward its IP destination. Address translation is off here.'],
+              ...rows.filter(r=>r.present && r.ttl<c.ttl).map(r=>note(r.name,r.src,r.dst,c.ip+' · TTL '+r.ttl,
+                'This router has replaced the Ethernet header and reduced TTL by one. The two IP endpoints remain the same.')),
+              [2,'Last router',app,'A router discards a packet when forwarding would reduce its TTL to zero. A switch does not consume a hop.']],
+            ['Hop budget',
+              note('Count routers','Desk','Records',hops+' routers · 2 switches',
+                'TTL is a forwarding budget. In this exercise the route stays fixed.'),
+              [3,c.ttl+' available',hops+' decrements','Leave a value of one at the server for the smallest working initial TTL. A larger value can deliver too, but exceeds this exercise’s minimum.']]
+          );
+        },
         diagram: { ...headers, type: 'headers', to: c.ip, rows },
         tests: [
           check('First hop', first, first ? 'Router receives frame' : c.mac === final ? 'Server MAC is on another LAN' : 'Wrong destination type',
@@ -60,6 +75,21 @@ function size(n) {
     read(c) {
       const frame = ip + tcp + c.mss, total = frame + tunnel, delivered = frame <= c.mtu && total <= outer;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Packet size',
+              [0,'Small probe',outer+' B path','A small packet can fit through a path that will discard a full upload. Both packets carry the tunnel envelope.',
+                '80 + '+tunnel+' = '+(80+tunnel)+' B'],
+              [1,'Tunnel MTU','Underlay','The smallest outer link sets the ceiling. Subtract the tunnel overhead once to find the maximum inner IP packet.',
+                outer+' − '+tunnel+' = '+path+' B']],
+            ['TCP data',
+              note('Inner packet',v6?'IPv6':'IPv4','TCP data',ip+' + '+tcp+' + '+c.mss+' = '+frame+' B',
+                'The IP and TCP headers travel with every segment. MSS counts only the application data carried by TCP.'),
+              [2,frame+' B inner',total+' B outer','Check the inner packet against the configured MTU and the wrapped packet against the link ceiling. Both must fit.'],
+              [3,c.mtu+' B MTU',c.mss+' B MSS','A conservative MSS can pass while wasting room in each packet. Use the largest payload allowed by both headers and the path.',
+                path+' − '+ip+' − '+tcp+' = '+payload+' B']]
+          );
+        },
         diagram: bars('B', [['Small packet', 80 + tunnel, outer], ['Inside tunnel', frame, c.mtu], ['On outer link', total, outer]]),
         tests: [
           check('Small transfer', 80 <= c.mtu && 80 + tunnel <= outer, '80 bytes before tunnel', 'Compare a small control packet with a full data packet.'),
@@ -93,6 +123,19 @@ function multicast(n) {
       const intended = !multi || c.group === group;
       const watching = intended ? Math.min(members, one ? Math.floor(limit / rate) : members) : 0;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Distribution',
+              note('Source copies',c.mode,members+' screens',(one?members:1)+' × '+rate+' = '+load+' Mb/s',
+                'A unicast stream is repeated for each viewer. A group stream uses one upstream copy and can branch closer to the receivers.'),
+              [0,'Sender','Shared link','Compare aggregate demand on the shared part of the network with the link limit before counting successful viewers.'],
+              [1,'Video feed','Subscribers','Check group membership as well as capacity. A stream sent to another group can consume bandwidth without reaching the intended audience.']],
+            ['Boundaries',
+              [3,c.mode,group,'Send one program to its assigned multicast address. Broadcasting reaches clients that did not join it.'],
+              [2,'Switch',idle+' other desks','IGMP snooping lets a switch learn interested ports from group reports. Without it, this switch floods group traffic to unrelated access ports.',
+                c.snoop?'Snooping on':'Snooping off']]
+          );
+        },
         diagram: table(['Counter', 'Value'], [['Source copies', one ? members : 1], ['Trunk load', load + ' Mb/s'],
           ['Screen ports receiving correct program', watching], ['Unrelated desk ports receiving traffic', flood ? idle : 0]]),
         tests: [
@@ -129,6 +172,19 @@ function mail(n) {
       const relay = valid && c.inbound === 25;
       const ptr = c.ptr === server && c.a === target;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Incoming',
+              note('Mail exchanger',zone,c.mx,'MX answer · '+c.mx,
+                'An MX record names the host responsible for inbound mail. The sender must resolve that name before opening a connection.'),
+              [0,c.mx,ip,'Compare the resolved address to the replacement host. An old service might still answer for the retired name.'],
+              [1,'Peer server','TCP '+c.inbound,'Inter-server delivery uses SMTP on TCP 25 here. Staff submission is a separate service.']],
+            ['Outgoing',
+              [3,'Staff client','TCP '+c.submit,'Staff address the submission server directly. Check its A record and the authenticated submission listener independently of the MX.'],
+              [2,target,c.ptr,'The provider asks which name belongs to the sending address. Its forward lookup of that name must lead back to the same address.',
+                'Forward · '+c.a]]
+          );
+        },
         diagram: table(['Query', 'Answer'], [['MX ' + zone, c.mx], ['A ' + c.mx, ip], ['PTR ' + target, c.ptr]]),
         tests: [
           check('Mail routing', valid, c.mx + ' → ' + ip, 'Resolve MX to a hostname first. That name needs an address record for the replacement system.'),
@@ -163,6 +219,19 @@ function reservations(n) {
       const correct = c.card === kiosk && c.fixed === ip && c.exclude !== 30 + n;
       const load = carts * c.lease;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Fixed addresses',
+              [0,c.card,c.fixed,'A reservation binds an identity to an address. Replacing the network card changes that identity, even if the kiosk label stays the same.'],
+              [1,'Exclude .'+c.exclude,net+'45','The printer sets its address locally. Exclude that address from dynamic assignment and keep the kiosk reservation separate.']],
+            ['Cart pool',
+              note('Lease lifetime',carts+' arrivals/h',c.lease+' h leases',carts+' × '+c.lease+' = '+load+' slots',
+                'These carts shut down without releasing addresses. Count overlapping valid leases even after the users leave.'),
+              [2,load+' leases',pool+' slots','A full pool leaves the next cart without a lease. Its link-local address cannot reach the routed service.'],
+              [3,'Pool','Lease time','The longest sustainable lease reduces renewal traffic. Divide the available slots by the number of new clients per hour.',
+                pool+' ÷ '+carts+' = '+(pool/carts)+' h']]
+          );
+        },
         diagram: table(['Lease audit', 'Evidence'], [['Kiosk binding', c.card + ' → ' + c.fixed],
           ['Printer ARP', conflict ? 'Conflicting allocation possible' : 'Unique · ' + printer],
           ['Cart demand', load + ' leases for ' + pool + ' slots'], ['Last cart', load > pool ? '169.254.9.7/16' : 'DHCP ACK']]),

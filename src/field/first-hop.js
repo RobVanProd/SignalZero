@@ -1,5 +1,5 @@
 import { address, check, number, path, pick, prefix, table, toggle } from './instruments.js';
-import { fmtIp, fmtMask, hostRange, inSubnet, networkOf, parseCidr, parseIp } from '../engine/ipv4.js';
+import { fmtIp, fmtMask, inSubnet, networkOf, parseCidr, parseIp } from '../engine/ipv4.js';
 import { jackPaths, hostPaths, leasePath, namePaths, sessionPath } from './signals.js';
 
 const leadOptions = ['Empty', 'Switch Gi1', 'Switch Gi2', 'Switch Gi3', 'Console'];
@@ -161,12 +161,14 @@ function layers(n) {
       const rule = parseCidr(c.dst);
       const allowed = c.protocol === 'TCP' && c.permit === port && inSubnet(parseIp(vip), rule.ip, rule.len);
       const handshake = allowed && c.listener === port, tls = handshake && c.cert === app;
+      const scoped = rule.len === 32 && rule.ip === parseIp(vip);
+      const span = c.dst + ' matches ' + (rule.len === 32 ? '1 address' : (2 ** (32 - rule.len)) + ' addresses');
       return {
-        follow: sessionPath(app, vip, port, allowed, handshake, tls),
+        follow: sessionPath(app, vip, port, allowed, handshake, tls, span, scoped),
         diagram: path(['L3', 'Echo reply', true], ['L4', !allowed ? 'Timeout' : handshake ? 'SYN-ACK' : 'Reset', handshake], ['TLS', !handshake ? 'Waiting' : tls ? 'Valid' : 'Wrong name', tls], ['L7', tls ? 'HTTP 200' : 'No request', tls]),
         tests: [
           check('Firewall log', allowed, (allowed ? 'ALLOW ' : 'DROP ') + 'TCP → ' + vip + ':' + port, 'A successful ICMP echo proves an IP path. The URL uses a separate TCP destination port.'),
-          check('Private addresses stay private', rule.len === 32 && rule.ip === parseIp(vip), c.dst + ' spans ' + hostRange(rule.ip, rule.len).count + ' usable hosts', 'Match only the advertised host with a /32. A subnet rule could expose the other application.'),
+          check('Private addresses stay private', scoped, span, 'Match only the advertised host with a /32. A subnet rule could expose the other application.'),
           check('TCP handshake', handshake, !allowed ? 'No response' : handshake ? 'Connection established' : 'Host sent RST', 'An allowed SYN still needs a listener on that port. A reset can be evidence of a closed port.'),
           check('HTTPS request', tls, !handshake ? 'Never reached TLS' : tls ? 'HTTP 200 · admission accepted' : 'Certificate name mismatch', 'After TCP connects, the client validates a certificate for the requested hostname. Check the certificate selection before blaming the application.'),
         ],

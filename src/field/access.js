@@ -1,5 +1,6 @@
 // Decide who and what should cross a boundary. Positive probes measure the
 // required service and negative controls check traffic that should stay out.
+import { walk, note } from './signals.js';
 import { fmtIp, inSubnet, parseCidr, parseIp } from '../engine/ipv4.js';
 import { address, check, number, pick, prefix, table, toggle } from './instruments.js';
 
@@ -34,6 +35,19 @@ function remote(n) {
       const exit = through('198.51.100.24');
       const way = ip => through(ip) ? 'VPN' : 'Local';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Private chart',
+              [0,'Nurse','VPN gateway','The gateway requires another factor before installing VPN routes. A password alone cannot establish this session.'],
+              note('Lookup',c.dns,way(c.dns),names?'Private answer':'Lookup failed',
+                'Locate the resolver itself inside the protected prefix. A route to the application alone cannot supply its name.'),
+              [1,records,way(records),'Once the name resolves the client sends a separate HTTPS request. Both destinations need a private path.']],
+            ['Public video',
+              note('Destination test','198.51.100.24',way('198.51.100.24'),'VPN selection '+c.route,
+                'A full default selects public destinations too. A split profile keeps other traffic on the local connection.'),
+              [2,'Selected prefix',full?'Office exit':'Local exit','Check the entire installed prefix against the order. One public sample can take the expected path despite an overbroad route.']]
+          );
+        },
         diagram: table(['Destination', 'Path', 'Result'], [[c.dns, way(c.dns), names ? records : 'No internal answer'],
           [records, way(records), app ? 'Chart loaded' : 'Unavailable by name'], ['198.51.100.24', way('198.51.100.24'), 'Call connected']]),
         tests: [
@@ -71,6 +85,20 @@ function tunnel(n) {
       });
       const reply = match && sample.every(row => row[2] === 'Tunnel');
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Clinic pair',
+              [0,c.local,c.remote,'The peer sees the reverse of these networks. Both pairs must match the full approved address blocks.'],
+              note('Source translation',sources[0],sample[0][0],c.nat+' · '+sample[0][2],
+                'This gateway translates before selecting the tunnel. A rewritten public source no longer belongs to the local private block.'),
+              [1,sample[1][0],sample[1][1],'Check high and low addresses in both directions. An authenticated gateway can have no matching traffic.',
+                'Second test · '+sample[1][2]]],
+            ['Internet',
+              note('Destination',sources[0],'Public service','NAT · '+c.nat,
+                'A public request falls outside the private pair. It still needs ordinary outbound translation.'),
+              [2,'Office','Internet','An exemption for the other clinic should leave the internet mapping intact. Turning off all translation breaks ordinary public access.']]
+          );
+        },
         diagram: table(['After NAT', 'Destination', 'Data path'], sample),
         tests: [
           check('Peer selectors', match, match ? 'Mirrored networks' : 'Profile mismatch',
@@ -105,6 +133,18 @@ function admission(n) {
       const staff = assign(true, true), unknown = assign(false, true), outage = assign(true, false);
       const role = v => v === vlan ? 'Application' : v === repair ? 'Enrollment' : 'No service';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Staff',
+              note('802.1X','Laptop','Access switch',c.dot1x?'Identity requested':'Uncontrolled port',
+                'The endpoint presents its identity to the switch. The switch acts as the authenticator and consults the server.'),
+              [0,c.server,'UDP '+c.udp,'The server handles authentication on UDP 1812. The accounting port cannot authorize a session.'],
+              [1,'Accepted user','VLAN '+staff,'The authorization result determines the network. A valid login on the wrong VLAN can still lose the application.']],
+            ['Other arrivals',
+              [2,'Unregistered','VLAN '+unknown,'An unknown device needs enrollment without access to the staff application.'],
+              [3,'Server offline','VLAN '+outage,'Repeat with no answer from the identity server. Silence gives the switch no evidence of a valid identity.']]
+          );
+        },
         diagram: table(['New session', 'VLAN', 'Reachable'], [['Staff', staff, role(staff)], ['Unregistered', unknown, role(unknown)], ['RADIUS down', outage, role(outage)]]),
         tests: [
           check('Identity exchange', reached, !c.dot1x ? 'Open jack' : reached ? 'Access-Accept' : 'Server timeout',
@@ -146,6 +186,19 @@ function offers(n) {
       const lease = !c.renew || wrong ? bad : authorized ? server : 'No offer';
       const peers = ports.every((_, i) => i === rogue || up(i));
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Offers',
+              note('Two replies','Approved server','Other source',(authorized?'Approved heard':'Approved absent')+' · '+(wrong?'other heard':'other absent'),
+                'Look at the recorded ingress ports. Filtering an offer can protect the client while leaving the unwanted source connected.'),
+              [0,'Cable',c.cut,'Trace the unwanted reply to the physical lead. Disconnecting the authorized service would also affect other users.'],
+              [1,c.trust,'Server replies','Snooping admits server messages only through the selected trusted path. Client requests need no trusted port.'],
+              [2,'Affected desk',c.renew?'New request':'Old lease','Filtering changes future replies. The desk keeps its previous gateway until it gets a new lease.']],
+            ['Neighbors',
+              note('Isolation','Selected port',c.cut,'Check the cable register','One switch supports several services. Isolating the wrong port can stop a symptom by removing a legitimate user.'),
+              [3,'Other jacks','Users','Keep the printer, uplink and admissions lead in service as independent controls.']]
+          );
+        },
         diagram: table(['Before · port', 'Server ID', 'Router option'], logs),
         tests: [
           check('Containment', !up(rogue), up(rogue) ? 'Unapproved device connected' : 'Source isolated',
@@ -182,6 +235,19 @@ function management(n) {
       const cut = c.path === alternate;
       const out = (ok, elevated) => !ok ? 'No path' : !source || !elevated && c.role === roles[0] || c.role === roles[2] ? 'Denied' : edge ? 'Edge console' : 'Wrong console';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Console',
+              note('Entry point',c.jump,c.line,'Terminal server line',
+                'The jump host controls where a management session starts. The terminal server line decides which physical console it reaches.'),
+              [0,'Operator','Edge console','A session can connect to the terminal server without reaching the intended router. Check the device at the far end.'],
+              [1,c.role,'Authorization','An operator needs control, while an ordinary staff member must be refused. Prove both outcomes.']],
+            ['Failure drill',
+              note('Dependency','Production outage',c.path,cut?'Independent route':'Shares the outage',
+                'Trace power and transport to the console. A second logical path through the failed device can disappear at the same time.'),
+              [2,'Jump host','Edge console','Repeat the authorized session with production offline. Only a usable independent path counts as recovery access.']]
+          );
+        },
         diagram: table(['SSH session', 'Normal', 'Duct cut'], [['Operator', out(true, true), out(cut, true)], ['General staff', out(true, false), out(cut, false)]]),
         tests: [
           check('Authorized session', session && edge, out(true, true), 'Allow the designated jump host and map the terminal server line to the router’s console port.'),

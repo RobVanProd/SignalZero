@@ -1,5 +1,6 @@
 // Planning views of route selection and management contracts. These local
 // calculators do not install a second routing protocol in the district.
+import { walk, note } from './signals.js';
 import { check, number, pick, toggle, table, records, address } from './instruments.js';
 
 function campus(n) {
@@ -26,6 +27,17 @@ function campus(n) {
       const built = Math.floor(c.pairs / 2);
       const right = c.gateway === name && c.tag === vid && c.ip === addr;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Campus',
+              [0,floors+' building'+(floors>1?'s':''),c.design,'Access connects desks. Distribution connects access switches. A larger campus here has a separate core between buildings. A combined pair can perform both roles in the small site.'],
+              [1,floors+' sites',c.pairs+' devices','Count distribution pairs per building. Adding more access switches to a building does not create a separate distribution pair on this plan.',
+                floors+' × 2 = '+distribution+' units']],
+            ['Gateway',
+              [2,gateway?'External router':'Routing switch',c.gateway,'A switch virtual interface gives a VLAN an IP endpoint on a routing switch. An external router instead uses a tagged subinterface for each VLAN.'],
+              [3,'VLAN '+c.tag,c.ip,'Match the assigned VLAN and its local gateway address together. The VLAN number alone does not determine an IP prefix.']]
+          );
+        },
         diagram: table(['Stage','Proposed installation'],[['Access',access * floors + ' switches'],['Distribution',built + ' complete pairs'],
           ['Core',c.design === 'Three tiers' ? 'Dedicated pair' : c.design === 'Collapsed core' ? 'Combined pair' : 'None'],
           ['Routing',c.gateway + ' · VLAN ' + c.tag + ' · ' + c.ip]]),
@@ -64,6 +76,18 @@ function preferences(n) {
       const local = c.metric === other ? 'Equal cost' : c.metric < other ? line : otherLine;
       const lost = c.retain && best === first && local === line;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Preference',
+              [0,'Station '+a,'Canal '+b,'For these two equal prefixes the higher BGP local preference wins. Keep the other path available and follow the contracted value.'],
+              [1,line+' '+c.metric,otherLine+' '+other,'The internal EIGRP comparison is independent. The lower metric wins. Check the size and direction of the difference against the order.',
+                other+' − '+c.metric+' = '+(other-c.metric)]],
+            ['Withdrawal',
+              note('Fallback','External','Internal',c.retain?second+' and '+otherLine:'Alternates removed',
+                'Choosing a preferred path does not require deleting its competitors. An available alternate can become best when the preferred path is withdrawn.'),
+              [2,'Preferred lost','Steady routes','Check each failure separately. This drill measures the resulting route. Convergence time is outside the exercise.']]
+          );
+        },
         diagram: table(['Lookup','Candidate A','Candidate B','Normal'],[
           ['BGP','Station ' + a,'Canal ' + b,best],['EIGRP',line + ' ' + c.metric,otherLine + ' ' + other,local],
           ['After both preferred paths fail',c.retain ? second : 'Withdrawn',c.retain ? otherLine : 'Withdrawn',lost ? 'Rerouted':'Plan incomplete']]),
@@ -100,6 +124,16 @@ function carriage(n) {
       const safe = handshake && c.security === 'Encrypted ESP';
       const up = encapsulated && safe;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Carrier',
+              [0,c.peer,'Managed peer','Both endpoints are enrolled. IKE negotiates the provider profile with the named public peer. A working negotiation alone cannot carry a client packet.'],
+              [1,'Inner IPv6',c.carrier,'GRE can encapsulate the client packet in IPv4 so this carrier can forward it. Encapsulation solves the address-family problem.'],
+              [2,c.security,'Service policy','The carrier also requires confidentiality. GRE alone does not provide it. Check the enrolled encrypted ESP profile.'],
+              [3,size+' B inner',c.mtu+' B booked','Add the IPv4 and GRE overhead and then this packet’s measured protection overhead. The quoted value already includes padding.',
+                size+' + 24 + '+(cost-24)+' = '+limit+' B']]
+          );
+        },
         diagram: table(['Stage','Result'],[['Inner','IPv6 · ' + size + ' B'],['Carrier',encapsulated ? 'GRE + IPv4 · ' + (size+24) + ' B':'No native IPv6'],
           ['Profile',handshake ? c.security : 'Not negotiated'],['Trial',!up ? 'Policy hold' : c.mtu < limit ? 'Too large' : 'Delivered']]),
         tests: [
@@ -134,6 +168,21 @@ function timeSource(n) {
       const ready = c.proto === 'PTP' && c.master === preferred;
       const left = offset + (c.direction === 'Advance' ? 1 : -1) * c.correction;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Sensor',
+              [0,c.master,c.proto,'Use the documented source and precision time protocol. A precise clock synchronized to the wrong reference still disagrees with the system.'],
+              note('Two directions','Reference','Sensor',
+                'T2 − T1 = '+(stamps[1]-stamps[0])+' µs · T4 − T3 = '+(stamps[3]-stamps[2])+' µs',
+                'Each difference compares two clocks. With symmetric delay, the clock offset adds in one direction and subtracts in the other. A difference can be negative.'),
+              [1,c.direction+' '+c.correction+' µs','±2 µs','Subtract the return difference from the forward one and halve the result. A positive value means the sensor is ahead.',
+                '('+(stamps[1]-stamps[0])+' − ('+(stamps[3]-stamps[2])+')) ÷ 2 = '+offset+' µs']],
+            ['Logs',
+              note('Requirement','Log host','Trusted time','Authenticated network time',
+                'The log host uses ordinary network time. Its requirement is a trusted source for timestamps, separate from the sensor’s microsecond tolerance.'),
+              [2,c.logs,'Operations log','Network Time Security authenticates NTP time exchanges. The local hardware timestamping setup serves a different system.']]
+          );
+        },
         diagram: table(['Timestamp','Clock','µs'],stamps.map((stamp,i)=>['T' + (i+1),i===0||i===3?'Reference':'Sensor',stamp])),
         tests: [
           check('Traceable source',ready,c.proto + ' · ' + c.master,'Use the approved PTP grandmaster on the hardware timestamping path.'),
@@ -167,6 +216,16 @@ function inventory(n) {
       const local = c.scope === group, access = c.auth === 'SNMPv3 read only', automated = c.feed === 'Read-only API';
       const got = !access || !local ? 0 : automated ? Math.min(c.slot * batch,machines) : 1;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Inventory',
+              [0,'Work order',c.scope,'Start with the authorized list of cabinet devices. A previous report is only a snapshot of the equipment at that time.'],
+              [1,'Replacement',c.mode,'An immediate update catches the replacement. A scheduled reconciliation catches later differences. Keep both duties covered.'],
+              [2,'Manager',c.auth,'The manager needs private, authenticated access to read the inventory. No configuration privileges are required.'],
+              [3,c.feed,machines+' entries','The graphical view inspects one record. For the dashboard import, divide the equipment count by the API batch rate and round up to include the final partial batch.',
+                machines+' ÷ '+batch+' per minute · '+c.slot+' min booked']]
+          );
+        },
         diagram: records('Local replay · inventory manager',['Sources','Approved · ' + group + ' · ' + machines + ' entries','Plan · ' + c.scope,'Refresh · ' + c.mode],
           ['Manager','Profile · ' + c.auth,access ? 'Read authorized' : 'Policy refused'],
           ['Dashboard','Channel · ' + c.feed,'Window · ' + c.slot + ' min','Imported · ' + got + ' of ' + machines]),

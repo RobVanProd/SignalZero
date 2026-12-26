@@ -1,5 +1,6 @@
 // Operations and incident rehearsals. Each station works with supplied
 // records and tests the response on a fictional service.
+import { walk, note } from './signals.js';
 import { check, number, pick, toggle, records, table } from './instruments.js';
 
 function release(n) {
@@ -27,6 +28,17 @@ function release(n) {
       const live = online ? c.rev : plans[2];
       const os = online ? c.os : target;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Authority',
+              [0,rack,c.owner,'Identify who owns the change for this closet. A local technician can apply standalone policy and must pass controller-owned work to the central team.'],
+              [1,c.gui,'After sync','The authoritative configuration is the one that survives synchronization. A device view can show a local change that the controller will later replace.']],
+            ['Release',
+              [2,c.os,target,'Compare the installed operating system with the approved inventory separately from the queue policy. A policy rollback need not downgrade the software.'],
+              [3,c.rev,live+' live','Find the last policy before the first observed queue drop. Publish through the approved owner and check after synchronization.',
+                c.publish?'Release requested':'Draft only']]
+          );
+        },
         diagram: records('Change room  /  Before and after',
           ['Inventory', rack + '   software ' + target, managed ? 'SDN managed · controller owns policy' : 'Independent switch · no controller',
             'Peer shelf ' + prior + ' · maintenance pending'],
@@ -72,6 +84,21 @@ function trend(n) {
       const right = c.consumer === major;
       const row = (obj,inc) => obj + '     820 → ' + (820+inc) + ' MB';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Collector',
+              [0,c.access,'Polls','Check both authentication and privacy before using management counters. This inventory requires a protected read.'],
+              [1,c.counter,direction==='in'?'Into edge':'Out of edge','Read direction from the device’s point of view. An error counter measures events. An octet counter measures traffic volume.'],
+              note('Rate','Counter delta','Mean speed',total+' MB × 8 ÷ '+minutes*60+' s = '+rate+' Mb/s',
+                'Subtract the first sample from the second and convert bytes to bits. This interval has no counter wrap or reset.'),
+              [2,'Mean',c.alarm+' Mb/s alert','The order specifies a fixed distance below the observed rate. A percentage of link capacity would answer a different question.',
+                rate+' − '+margin+' = '+alarm+' Mb/s']],
+            ['Contributor',
+              note('Flow summary','Group rates',rate+' Mb/s total',(rate-140)+' + 70 + 70 Mb/s',
+                'Match direction and time window before comparing totals. Interface counters show volume while a flow summary separates contributors.'),
+              [3,c.consumer,'Notification','Notify the group with the largest measured share. High utilization alone says nothing about whether their work is legitimate.']]
+          );
+        },
         diagram: records('Collector  /  Recorded interval',
           ['MIB counters', 'Reading interval ' + minutes*60 + ' seconds',row(octets,total),row(other,minutes*600),'ifInErrors         1 → 2 errors'],
           ['Flow summary', 'Mean over the same interval and direction',
@@ -122,6 +149,16 @@ function switchingAlerts(n) {
       const route = key => c[key === 'A'?'first':'second'] === classes[file(key)];
       const brief = key => release(key) ? 'released' : 'held for security';
       return {
+        get follow() {
+          return walk(this.tests,
+            ...['A','B'].map((key,i)=>['File '+key,
+              note('Read the record','Closet '+room,cases[file(key)][0],cases[file(key)][1],
+                'Separate loss of address learning, an unauthorized network crossing and an expected topology change. A service alarm can accompany any of them.'),
+              ...(!i?[[0,'Observed effect',c.type,'Classify the confirmed effect in the original report. A scheduled move to a spare port is a useful comparison.']]:[]),
+              [1+2*i,c[i?'second':'first'],'Assigned control','Check learned-address limits for table pressure and VLAN boundaries for a segment escape. Avoid changing policy for an approved transition.'],
+              [2+2*i,key,'Response team','Hold a confirmed incident for the designated responders. Preserve the record and return verified routine work to service.']])
+          );
+        },
         diagram: records('Confirmed events  /  Closet ' + room,...[idx,second,order[2]].map((i,j)=>['File ' + 'ABC'[j], ...cases[i]])),
         tests: [
           check('Record A', c.type===kinds[idx], c.type + (c.type===kinds[idx] ? ' · confirmed':' · report mismatch'), 'Classify the effect described in the confirmed report. A move alone can be normal.'),
@@ -157,6 +194,18 @@ function intercept(n) {
       const right = c.issue === diagnoses[letter];
       const assertion = (c.path === 'Yes') === (letter === 2);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Gateway',
+              note('Read the change log',addr,claim,letter===0?'Replacement approved · '+mac(1):'No authorized replacement',
+                'Check the cache against the independent change record. A legitimate replacement can change the link-layer address.'),
+              [0,c.issue,'Evidence','Read the independent report as well as the local binding. An intact gateway entry cannot show what happened farther along the path.'],
+              [1,c.mac,'Approved binding','Accept a replacement only when the change record authorizes it. Otherwise keep the verified pre-change binding.']],
+            ['Handover',
+              [2,'Interception',c.path,'A false claim proves a bad announcement. Confirming that traffic passed through an unauthorized intermediary requires independent evidence.'],
+              [3,'Finding',c.group,'Refer unauthorized activity even when interception is unconfirmed. Record a verified scheduled move in the normal change log.']]
+          );
+        },
         diagram: records('Preserved evidence',
           ['Endpoint', 'Gateway cache at event', 'Address        Hardware', addr + '   ' + claim],
           ['Change log', letter === 0 ? 'Replacement approved · ' + mac(1) : 'No approved gateway replacements.'],
@@ -204,6 +253,20 @@ function exercise(n) {
       const event = c.threat === risk, gap = c.weak === weakness;
       const response = c.mitigate === protect, aim = c.cia === goal;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Tabletop',
+              [0,c.run,'Working service','Read the exercise boundaries before taking action. A tabletop rehearses decisions while the live systems remain available.'],
+              [1,c.threat,c.weak,'The event is something that can happen. The weakness is the existing condition that lets it affect the service. State both parts.'],
+              [2,risk,c.cia,'Disclosure affects confidentiality, an unauthorized alteration affects integrity and a service interruption affects availability. Identify the immediate consequence.'],
+              [3,weakness,c.mitigate,'Choose a control that changes the identified condition. Test the same story against the proposed control.']],
+            ['Meeting clock',
+              note('Current time','Opening','Decision requested',clock+' minutes already elapsed',
+                'The deadline is a time on the exercise clock. The remaining interval is shorter than the full meeting.'),
+              [4,'Minute '+clock,'Minute '+limit,'Subtract the time already used. Reserve the whole remaining interval through the decision deadline.',
+                limit+' − '+clock+' = '+(limit-clock)+' min']]
+          );
+        },
         diagram: table(['Exercise log','Proposed response'],[['Format',c.run],['Primary impact',c.cia],['Decision at minute',clock+c.time],['Safeguard',c.mitigate]]),
         tests: [
           check('No interruption', c.run === board[1], c.run === board[1]?'Discussion only':'Requests a live change', 'A tabletop is discussion-based. A live cut tests infrastructure and needs separate authorization.'),

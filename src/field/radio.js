@@ -1,5 +1,6 @@
 // The site survey is a small set of measured cells. The numbers model these
 // rooms and devices, not universal propagation laws or a regulatory database.
+import { walk, note } from './signals.js';
 import { bars, check, number, pick, rate, table, toggle } from './instruments.js';
 
 function channels(n) {
@@ -26,6 +27,19 @@ function channels(n) {
         return check(name + ' survey', !hits.length, hits.join(', ') || 'Clear', 'At 20 MHz use the ' + plan.join(', ') + ' plan. Start where the most neighbors are audible. Reuse a channel only in a separated cell.');
       };
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Channel plan',
+              note('Band','Channel 1','Channel '+channels.length,'5 MHz per center step',
+                'A 20 MHz transmission occupies space on both sides of its center. This local plan leaves '+(extra?'six':'five')+' channel numbers between audible 20 MHz cells.'),
+              [0,'Lobby','Platform','Wider channels take up space on both sides. Compare the bands on the survey against the 20 MHz order.'],
+              [1,'Lobby '+c.lobby,'Platform '+c.platform,
+                'The lobby hears Tickets'+(heard?'':' and Depot')+'. Check every audible neighbor as well as the other new radio.',
+                'New centers '+Math.abs(c.lobby-c.platform)*5+' MHz apart'],
+              [2,'Platform '+c.platform,'Tickets '+near,
+                heard?'The platform also hears Depot on '+far+'. It needs separation from all three neighbors.':'Depot is out of range here. A frequency can be reused where its other cell is inaudible.']]
+          );
+        },
         diagram: { type: 'spectrum', first: 1, total: channels.length, step: 1, rows: [row('Tickets', near), row('Depot', far), row('Lobby', c.lobby, span), row('Platform', c.platform, span)], legend: '2.4 GHz · numbers mark center channels' },
         tests: [
           check('Channel width', c.width === 20, c.width + ' MHz', 'Wide channels consume more of this small band and leave less room for reuse. Follow the local 20 MHz plan.'),
@@ -69,6 +83,18 @@ function spectrum(n) {
       const rows = [0, 4].map(i => [i === 0 ? '1–4' : '5–8', ...slots.slice(i, i + 4).map((ch, j) =>
         (range.includes(ch) ? '◆ ' : '') + ch + ' ' + blocked(c.band, i + j))]);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Spectrum',
+              [0,six?'5 / 6 GHz client':'5 GHz client',c.band+' GHz','A free channel helps only if the cart supports that band. Check radio capability first.'],
+              note('Bond width',c.width+' MHz','20 MHz slots',c.width+' ÷ 20 = '+k+' consecutive slots',
+                'Count from the start of the band plan. The first slot of a bonded channel must be on a block boundary.'),
+              [1,'Slot '+(c.slot+1),range.join(' + '),'Reject a partial or misaligned block. If any part is on radar hold, the entire bonded channel is unavailable.'],
+              [2,'Spectrum survey','Selected block','One busy slot can affect a wider transmission. This order requires every occupied slot to be clear.',used.join(' · ')],
+              [3,'Cart',target+' Mb/s','Only free slots contribute to this site’s measured rate. Recheck whether the resulting rate carries the scan.',
+                used.filter(x=>x==='Free').length+' free × 80 Mb/s if usable']]
+          );
+        },
         diagram: table(['Slots', 'A', 'B', 'C', 'D'], rows),
         tests: [
           check('Radio support', fit, c.band + ' GHz · ' + (fit ? 'supported' : 'cart cannot associate'), 'A 5 GHz-only client cannot tune to 6 GHz. Wi-Fi 6E adds support for that band.'),
@@ -109,6 +135,22 @@ function roaming(n) {
       const poor = measurements.flatMap((v, i) => v.best < -67 ? [labels[i]] : []);
       const overlap = measurements[seam], outside = c.power - 90 - 6 * distance(goal, c.mount);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Inside',
+              note('Downlink','AP 2 · '+labels[c.mount],'Bay '+labels[seam],c.power+' − '+loss(c.mount,seam)+' = '+overlap.b+' dBm',
+                'Subtract distance and wall losses from the selected AP power to estimate what the handset hears.'),
+              note('Uplink','Handset','AP 2', '14 − '+loss(c.mount,seam)+' = '+overlap.back+' dBm',
+                'The handset still transmits at 14 dBm. Raising the AP power helps only one direction. The weaker value limits this link.'),
+              [0,'Six bays','Best two-way link','Take the weaker direction for each radio, then the stronger usable radio at each bay. Every bay needs at least −67 dBm.',
+                measurements.map(x=>x.cell[0]+' '+x.best).join(' · ')+' dBm'],
+              [1,'AP 1','AP 2','At the handover bay both cells must be usable. One strong cell is enough for coverage elsewhere.']],
+            ['Outside',
+              note('Street loss',labels[c.mount],labels[goal]+' wall','90 + 6 × '+distance(goal,c.mount)+' = '+(c.power-outside)+' dB',
+                'Count the steps from the chosen mount to the outside wall. Moving inward adds loss.'),
+              [2,c.power+' dBm','Street','A more negative reading is weaker. Keep this measurement at or below −76 dBm while preserving both directions indoors.']]
+          );
+        },
         diagram: { type: 'floor', cells: measurements.map(v => v.cell) },
         tests: [
           check('Two-way coverage', !poor.length, poor.length ? 'Weak bays ' + poor.join(', ') : 'All bays meet −67 dBm',
@@ -146,6 +188,19 @@ function serviceSet(n) {
       const guestWeb = joined && c.guest === guest;
       const isolated = guestWeb && c.isolate;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Staff',
+              note('Advertisement','WLC','New AP',joined?c.ssid+' · '+c.auth:'Local setup only',
+                'The controller distributes the wireless network name and authentication profile. The hardware radio ID stays unique.'),
+              [0,'…:a1','…:b2','A saved profile expects the same network name and compatible security when the handset changes radios.'],
+              [1,'Staff SSID','VLAN '+c.staff,'Association gets a client onto the air. Mapping the profile to the right wired network gets it to the staff service.']],
+            ['Visitors',
+              [2,'Guest SSID','VLAN '+c.guest,'The captive portal is reachable only through the guest gateway. It signs the visitor in for internet service.'],
+              [3,'One visitor','Other devices','Within one cell a frame can pass straight between clients. Enable isolation on the AP and keep staff traffic in its assigned VLAN.',
+                c.isolate?'Peer isolation on':'Peers can talk']]
+          );
+        },
         diagram: table(['Radio', 'Network', 'Security'], [['…:a1', name, standard], ['…:b2', joined ? c.ssid : 'Setup', joined ? c.auth : 'Local setup']]),
         tests: [
           check('Staff handover', same, !joined ? 'No WLC profile' : same ? 'Same ESS · different BSSID' : 'Saved profile rejected',
@@ -185,6 +240,18 @@ function airtime(n) {
       const a = use24 + (low ? 4 * old : 0) + 6 * (carts - moved);
       const b = use5 + (c.enabled ? 3 * fast : 0) + 4 * moved;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Airtime',
+              [0,c.sensors+' sensors',c.enabled?'5 GHz on':'5 GHz off','Count all fixed-band clients before balancing the dual-band ones. A radio that is off can look impressively idle.'],
+              note('Steering',carts+' carts',moved+' moved', (carts-moved)+' remain on 2.4 GHz',
+                'Move a cart once. Remove six percentage points of demand from 2.4 GHz and add four to 5 GHz for the same traffic.'),
+              [1,'2.4 GHz','80% ceiling','Background, sensors and carts all contend for the same channel. The remaining idle time absorbs bursts.',
+                use24+' + '+(low?old*4:0)+' + 6 × '+(carts-moved)+' = '+a+'%'],
+              [2,'5 GHz','80% ceiling','The other band has its own limit. Steering too many carts can move the problem across the hall.',
+                use5+' + '+(c.enabled?fast*3:0)+' + 4 × '+moved+' = '+b+'%']]
+          );
+        },
         diagram: bars('%', [['2.4 GHz demand', a, 80], ['5 GHz demand', b, 80]]),
         tests: [
           check('Client inventory', low && c.enabled, (low ? old : 0) + ' sensors · ' + (c.enabled ? fast : 0) + ' tablets · ' + carts + ' carts',

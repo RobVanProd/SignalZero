@@ -93,13 +93,14 @@ function routes(n) {
       const before = [learned, ...fixed];
       const tie = p.len === learned.len && p.ip === learned.net && c.distance === learned.ad;
       const rows = [site + 5, site + 230, other, '203.0.113.9'].map(ip => [ip, ...[before, fixed].map(t => lookup(t, parseIp(ip)).via)]);
+      const exact = p.len === learned.len && p.ip === learned.net;
       return {
-        follow: routerPaths(rows, before, fixed),
+        follow: routerPaths(rows, before, fixed, exact),
         diagram: table(['Destination', 'Normal', 'OSPF lost'], rows),
         tests: [
           check('Normal branch route', rows.slice(0, 2).every(r => r[1] === 'OSPF') && !tie, tie ? 'Distance tie on /24' : rows.slice(0, 2).map(r => r[1]).join(' / '),
             'A longer matching prefix wins even with a worse distance. For an equal prefix use a higher distance than 110 so the backup never ties or wins normally.'),
-          check('Failover across the /24', rows.slice(0, 2).every(r => r[2] === 'Backup') && p.len === 24, rows.slice(0, 2).map(r => r[2]).join(' / '),
+          check('Failover across the /24', rows.slice(0, 2).every(r => r[2] === 'Backup') && exact, rows.slice(0, 2).map(r => r[2]).join(' / ') + ' · ' + c.match,
             'Cover the whole branch with one route, using the provider’s actual peer address. A /25 covers only half.'),
           check('Other traffic', rows[2].slice(1).every(v => v === 'Hub') && rows[3].slice(1).every(v => v === 'ISP'), rows[2][2] + ' · ' + rows[3][2],
             'Preserve the regional and default paths. Do not send other sites to a circuit that only reaches the branch.'),
@@ -137,6 +138,7 @@ function spanning(n) {
       const rows = [1, 2].map(i => ['Gi0/' + i, role('East', i), role('West', i)]);
       const tree = !e.storms().size && rows.some(row => row.includes('alternate')) && reach(e, 'A', '192.0.2.2');
       const root = ['East', 'West'].find(name => [1, 2].every(i => role(name, i) === 'designated'));
+      const elected = root === core && c.priority < base && c.priority >= floor;
       let delay = 0;
       if (tree) {
         e.s.links[role(leaf, 1) === 'alternate' || role(core, 1) === 'alternate' ? 'c2' : 'c1'].cut = true;
@@ -144,10 +146,10 @@ function spanning(n) {
         while (!reach(e, 'A', '192.0.2.2') && delay <= 30) { e.advance(1); delay++; }
       }
       return {
-        follow: treePath(core, root, rows, tree, delay),
+        follow: treePath(core, root, rows, tree, delay, c.priority, floor, base, elected),
         diagram: table(['Riser', 'East port', 'West port'], rows),
         tests: [
-          check('Root election', root === core && c.priority < base && c.priority >= floor, (root || 'No stable root') + (c.priority === base ? ' · tie by MAC' : c.priority < floor ? ' · reserved priority' : ''), 'The lowest bridge ID wins. Use a lower base priority on ' + core + ' within the site range so hardware replacement cannot flip a tie.'),
+          check('Root election', elected, (root || 'No stable root') + (c.priority === base ? ' · tie by MAC' : c.priority < floor ? ' · reserved priority' : ''), 'The lowest bridge ID wins. Use a lower base priority on ' + core + ' within the site range so hardware replacement cannot flip a tie.'),
           check('Steady path', tree, tree ? 'One spare discards' : 'Loop or no protected path', 'Run spanning tree on both switches. The alternate port discards data to break the loop.'),
           check('Cut active riser', tree && delay <= 3, tree ? delay + ' s until the next reply' : 'Drill halted', 'Classic spanning tree can spend about 30 seconds in listening and learning. Both ends here support rapid convergence.'),
         ],
@@ -177,13 +179,14 @@ function dual(n) {
       const dhcp = ra && c.managed && managed;
       const addr = slaac ? fmtIp6(withIid(p.addr, '0000000000000042')) : dhcp ? fmtIp6(withIid(provider.addr, '0000000000000020')) : 'Link-local only';
       const correct = p.addr === provider.addr && p.len === provider.len;
+      const policy = managed ? dhcp && !c.auto : slaac && !c.managed;
       return {
-        follow: addressPath(c, ra, addr, dhcp, slaac, correct),
-        diagram: path(['ICMPv6', ra ? 'RA received' : 'No RA', ra], ['Address', slaac ? 'SLAAC' : dhcp ? 'DHCPv6' : 'fe80::', slaac || dhcp], ['Default', ra ? 'fe80::1' : 'None', ra]),
+        follow: addressPath(c, ra, addr, dhcp, slaac, correct, managed, policy),
+        diagram: path(['ICMPv6', ra ? 'RA received' : 'No RA', ra], ['Address', slaac && dhcp ? 'SLAAC + DHCPv6' : slaac ? 'SLAAC' : dhcp ? 'DHCPv6' : 'fe80::', slaac || dhcp], ['Default', ra ? 'fe80::1' : 'None', ra]),
         tests: [
           check('Router discovery', ra, ra ? 'Default via fe80::1' : 'No default router', 'Allow ICMPv6 and send RAs. Even a stateful DHCPv6 client here relies on the RA for its router.'),
           check('On-link network', ra && correct, ra ? c.subnet : 'No prefix received', 'Advertise the routed site /64. Automatic Ethernet address formation here needs 64 interface bits.'),
-          check('Address policy', managed ? dhcp && !c.auto : slaac && !c.managed, addr + (dhcp && slaac ? ' + DHCPv6' : '') +
+          check('Address policy', policy, addr + (dhcp && slaac ? ' + DHCPv6' : '') +
             (ra ? ' · A=' + Number(c.auto) + ' M=' + Number(c.managed) : ''), 'The A flag allows address formation from this prefix. M points clients at managed addressing. Follow the local provisioning policy.'),
           check('Retrieve records over IPv6', correct && (slaac || dhcp), (slaac || dhcp) && correct ? 'AAAA → HTTPS 200' : 'No working IPv6 path', 'A link-local address alone cannot reach an off-link service. Check both the advertised network and the default router.'),
         ],

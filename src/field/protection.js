@@ -1,5 +1,6 @@
 // Closed defensive drills. The evidence is authored for the game. Every
 // change is tested against allowed activity and a set of denied requests.
+import { walk, note } from './signals.js';
 import { check, number, pick, table, toggle } from './instruments.js';
 
 function zones(n) {
@@ -21,6 +22,17 @@ function zones(n) {
       const collect = c.sensor === iot && c.port === port;
       const protect = c.sensor !== ot && c.guest !== ot && !c.bridge;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Readings',
+              [0,'VLAN '+c.sensor,'TCP '+c.port,'A sensor initiates one connection to a listener in the screened subnet. Check the source group as well as the destination port.'],
+              [3,'Collector','Sensor','The firewall remembers the established session. Its reply can return without allowing the collector to start a session inside Control.',
+                c.bridge?'New sessions into Control allowed':'New sessions into Control denied']],
+            ['Boundaries',
+              [1,'Waiting room','VLAN '+c.guest,'The visitor network has its own internet gateway. Sharing a sensor or control group would change who a guest could contact.'],
+              [2,'People and sensors','Control '+ot,'Check membership and routed permissions independently. A working sensor report cannot justify a new path to the controller.']]
+          );
+        },
         diagram: table(['Request', 'Decision'], [['Sensor → collector', collect ? 'Accepted' : 'No data'],
           ['Visitor → internet', c.guest === visitors ? 'Accepted' : 'Blocked'],
           ['Visitor → sensor LAN', c.guest === iot ? 'Same network' : 'Blocked'],
@@ -61,6 +73,18 @@ function jack(n) {
       const extra = c.extra === 'Allow' || c.limit > count ? 'Policy too broad' : c.limit < count ? 'Blocks an approved device' :
         c.extra === 'Shut entire port' ? 'Error-disabled' : 'Restricted';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Approved devices',
+              [0,'Old binding','Gi1','A replacement changes the approved hardware address. Reopening the port while retaining the retired binding can immediately repeat the violation.',
+                c.action],
+              [1,users,c.limit+' addresses','A phone and workstation sharing one physical port each have a hardware address. Check the authorized count and whether this port carries a tagged voice VLAN.',
+                c.voice?'Voice VLAN '+c.voice:'Voice unassigned']],
+            ['Other devices',
+              [2,'One extra address',c.extra,'Reject the unapproved address and log the event while keeping approved devices connected. Too high a limit admits the extra address.'],
+              [3,'Unused jack','Link state','An unused cable should end on a disabled switch port. A restriction on the occupied jack cannot protect a different one.']]
+          );
+        },
         diagram: table(['Test point', 'State'], [['Gi1 restart', cleared ? 'Approved inventory' : 'Error-disabled'],
           ['Addresses', count + ' needed / ' + c.limit + ' slots'], ['Extra device test', extra], ['Spare jack', c.spare ? 'Up' : 'Down']]),
         tests: [
@@ -100,6 +124,18 @@ function radios(n) {
       const valid = online.filter(r => r.trusted).length;
       const safe = online.every(r => r.trusted);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Investigate',
+              [3,'Survey','Incident record','Preserve the original radio identifiers and controller log before taking action. The advertised network name can be shared by several radios.'],
+              note('Inventory','Controller','Observed IDs',suspect.bssid.slice(-5)+' absent from register',
+                'Compare each observed hardware ID with the supplied inventory and cable record. The discrepancy identifies a jack for this controlled response.'),
+              [0,'Cable record',c.port,'Limit isolation to the unregistered device. The name alone cannot distinguish it from authorized coverage.']],
+            ['Reconnect',
+              [1,'Hall','Approved radios','Count the approved radios still serving the hall. Disabling the entire service would interrupt unaffected users.'],
+              [2,'Managed client','Network identity','Require validation of the approved server identity before reconnecting. The advertised name is just a label.']]
+          );
+        },
         diagram: table(['Radio ID', 'Network', 'Jack', 'State'], inventory.map(r => [r.bssid.slice(-5), r.ssid, r.jack, c.port === r.jack ? 'Isolated' : 'Connected'])),
         tests: [
           check('Unapproved radio', safe, safe ? 'Disconnected' : 'Still connected', 'Several approved access points can share one SSID. Compare each unique radio ID with the inventory and trace the missing ID to its jack.'),
@@ -136,6 +172,19 @@ function access(n) {
       const outsider = test(open, false), one = test(open, true, false), audit = test(open, true, true, 'Observers');
       const result = pass => pass ? 'Write permitted' : 'No change';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Permission',
+              [0,c.role,office,'Try the first and last hours of the approved interval. Staff on duty must be able to complete the authorized work.'],
+              [1,'Observer','Write request','Check the read-only account separately. A successful maintenance session alone cannot show whether the role is too broad.',
+                result(audit)]],
+            ['Limits',
+              note('Compare requests','Elsewhere','One factor only',result(outsider)+' · '+result(one),
+                'Keep the role and time fixed. Change only the location, then only the identity evidence, to isolate which condition is enforced.'),
+              [2,'Place and factors','Both required','A valid role must still satisfy the site restriction and second-factor requirement.'],
+              [3,c.start+':00',c.end+':00','Test the hour before work begins and the exact closing hour. The starting hour is included and the closing hour is excluded.']]
+          );
+        },
         diagram: table(['Session', 'Result'], [['Operator at ' + open + ':00', result(test(open))], ['Observer at opening', result(audit)],
           ['Outside site', result(outsider)], ['One factor', result(one)], ['At ' + close + ':00', result(test(close))]]),
         tests: [
@@ -175,6 +224,20 @@ function doors(n) {
     read(c) {
       const door = c.door === target, time = c.minute === 15 + 3 * ((n + 1) % 4) + gap;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Event',
+              note('Two sources',c.door,'Badge and camera',
+                alarms.find(x=>x[0]===c.door)[1]+' badge events · 2 entries',
+                'Compare independent counts to find a discrepancy. That finding merits review and says nothing about a particular person’s intent.'),
+              [0,'Badge time','Camera time','The camera is ahead of the reader, so add the offset to the selected door’s badge time. Preserve only that camera and minute.',
+                alarms.find(x=>x[0]===c.door)[3]+' + '+gap+' min']],
+            ['Controls',
+              [1,'Work order','Rack '+c.rack,'Use the cabinet number on the order. A door control covers the room and cannot secure equipment inside an unlocked rack.'],
+              [2,c.entry,'Second arrival','A second entrant needs an independent check. Keep emergency egress free.'],
+              [3,'Approved worker','Entrance','Also test an authorized arrival. Closing access to everyone would mask a failed entry procedure.']]
+          );
+        },
         diagram: table(['Door', 'Granted', 'Counted', 'Camera at'], alarms.map(([name,b,m,at]) =>
           [name,b,m,t(+at.slice(-2) + gap)])),
         tests: [

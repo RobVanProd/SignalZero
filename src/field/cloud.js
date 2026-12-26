@@ -1,3 +1,4 @@
+import { walk, note } from './signals.js';
 import { broadcastOf, inSubnet, overlaps, parseCidr, parseIp } from '../engine/ipv4.js';
 import { lookup } from '../engine/routing.js';
 import { check, number, path, pick, prefix, rate, table, toggle } from './instruments.js';
@@ -25,6 +26,20 @@ function egress(n) {
       const direct = c.igw && c.inside === 'IGW' && c.expose;
       const source = translated ? c.external : direct ? pub : null;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Public page',
+              note('Attachment','VPC','Internet gateway',c.igw?'Attached':'Detached',
+                'The internet gateway connects this virtual network to the outside. A route must still select it.'),
+              [0,'Public default',c.edge,'The public status page already has a public address. Check the subnet’s own way out. Pointing NAT back to itself cannot get it online.']],
+            ['Worker',
+              note('Private lookup',node,c.inside,c.inside==='NAT'?'Next hop '+nat:c.inside==='IGW'?'Direct internet route':'No route',
+                'A private worker uses the translator’s inside address. The translator itself needs the public subnet’s working internet route.'),
+              [1,source || 'No source','Vendor','NAT rewrites the private source. The vendor checks the resulting address against its approved list. A direct connection would present a different source.',
+                'Expected '+az],
+              [2,node,'Private subnet','The worker needs outbound updates only. Check for a public mapping even when the vendor accepts the translated request.']]
+          );
+        },
         diagram: path(['Worker', node, true], ['Private route', c.inside === 'NAT' ? nat : c.inside, c.inside === 'NAT'],
           ['Internet', source || 'No path', !!source], ['Updates', !source ? 'Timeout' : source === az ? 'HTTP 200' : 'Denied', source === az]),
         tests: [
@@ -60,6 +75,21 @@ function balance(n) {
       const a = ok ? c.a * unit : 0, b = ok ? c.b * unit : 0;
       const scenarios = [['Normal', a + b], ['Zone A offline', b], ['Zone B offline', a]];
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Listener',
+              note('Probe','Balancer',c.port+' '+c.probe,health,
+                'The check must reach the correct port and application path. A refused connection and an HTTP error describe different failures.'),
+              [0,'Ready workers','Pool','Only machines that pass the readiness check can take bookings. An empty pool cannot serve a request.',
+                'Normal capacity '+(a+b)+' requests/s']],
+            ...[[1,'Zone B',c.b,b],[2,'Zone A',c.a,a]].map(([i,name,count,cap])=>['Lose '+(i===1?'A':'B'),
+              note('Survivors',name,'Ready capacity',count+' reserved · '+cap+' requests/s ready',
+                'Remove every worker in the failed zone. Compare only the surviving ready pool with peak demand.'),
+              [i,name,peak+' requests/s','Healthy capacity in the failed zone contributes nothing during this outage. Both single-zone drills must succeed.'],
+              [3,'A + B','Cost limit','Reserve enough whole workers for either survivor to serve the peak on its own. Check the combined bill after rounding up.',
+                peak+' ÷ '+unit+' per worker in one zone']])
+          );
+        },
         diagram: table(['Drill', 'Ready capacity', 'Rejected/s'], scenarios.map(([k, cap]) => [k, cap + ' req/s', Math.max(0, peak - cap)])),
         tests: [
           check('Health probe', ok && a + b > 0, a + b === 0 && ok ? 'Empty pool' : health,
@@ -103,6 +133,20 @@ function peering(n) {
       };
       const ward = trace(1, c.forward, c.fwd, 'Ward'), arc = trace(0, c.back, c.rev, 'Archive');
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Peer link',
+              [0,'Ward','Archive','The existing links to Shared do not provide transit between the two tenants. A direct peering connection must also be active.'],
+              [1,c.forward,c.fwd,'Check a low and a high address. A narrower route can direct one request correctly while sending the other one to the default.',
+                'Low / high · '+ward.row.slice(1,3).join(' / ')],
+              [2,c.back,c.rev,'Reverse the lookup at the archive. Its route must cover the whole ward range over the same direct link.',
+                'Low / high · '+arc.row.slice(1,3).join(' / ')]],
+            ['Boundaries',
+              note('Shared service','Ward','Archive',ward.row[3]+' · '+arc.row[3],
+                'A sample tests a particular address. Compare the full route prefixes too, because a broader route could capture additional tenants.'),
+              [3,c.forward,c.back,'Keep the two destinations to their assigned /20 networks. Existing shared traffic must keep using Shared.']]
+          );
+        },
         diagram: table(['From', 'Peer low', 'Peer high', 'Shared'], [ward.row, arc.row]),
         tests: [
           check('Peer state', c.link, c.link ? 'Direct · active' : 'Direct · pending', 'Two working connections to Shared cannot carry transit traffic. Accept a direct connection between the tenants.'),
@@ -145,6 +189,20 @@ function lists(n) {
       const svc = rows.slice(0, 2).every(row => row[1] === 'Allowed');
       const replies = rows.slice(0, 2).every(row => row[2] === 'Reply');
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Session',
+              note('Open','Client :'+low,'Server :'+port,rows[0][1]+' by the instance group',
+                'The client chooses a temporary source port and sends to the server listener. The stateful group matches source network and destination port.'),
+              [0,c.source,'TCP '+c.port,'Check both client addresses. The first SYN starts a session only when the service and client are both in scope.'],
+              [1,'Server :'+port,'Client :'+low,'Source and destination reverse on a reply. The instance remembers the connection. The independent subnet list checks the return ports again.',
+                'Return destinations '+c.low+'–'+c.high]],
+            ['Scope',
+              note('Control','10.200.1.6','Portal',rows[2][1]+' by the instance group',
+                'A permitted client tests reachability. A client outside the authorized range tests an important boundary.'),
+              [2,c.source,c.low+'–'+c.high,'A few successful tests cannot prove least privilege. Compare both ends of the allowed interval, the complete source prefix and the service port.']]
+          );
+        },
         diagram: table(['Client / source TCP', 'Stateful in', 'Stateless out'], rows),
         tests: [
           check('New connections', svc, svc ? 'Both SYNs delivered' : 'SYN blocked',
@@ -197,6 +255,20 @@ function wan(n) {
         check(failed ? 'Copy after cut' : 'Normal copy', speed >= sync, rate(speed), 'Reserve enough capacity for the copy even during the cut. The fastest circuit may be a poor choice for calls.')];
       };
       return {
+        get follow() {
+          return walk(this.tests,
+            ...[false,true].map(failed=>{
+              const voice=failed?c.spare:c.primary;
+              const circuit=links[providers.indexOf(voice)];
+              return [failed?'Primary cut':'Normal',
+                note('Path selection','Voice',voice,failed&&voice===c.primary?'Unavailable':rate(circuit.cap)+' capacity',
+                  failed?'Remove the failed link from both applications. The spare must carry the call even if replication shares it.':'A policy can send interactive voice and bulk replication along different paths. Check contention if they share a circuit.'),
+                [failed?2:0,voice,'Call target','Check capacity, delay, jitter and loss. Voice can fail on a fast circuit if samples arrive too late or too unevenly.',
+                  'Delay ≤'+(failed?80:40)+' ms · jitter ≤20 ms · loss ≤1%'],
+                [failed?3:1,c.data,rate(sync)+' copy','Reserve the voice load on a shared circuit before calculating how much capacity remains for the file. A failed primary cannot carry the copy either.']];
+            })
+          );
+        },
         diagram: table(['Circuit', 'Delay', 'Jitter', 'Loss', 'Capacity'], links.map((l, i) =>
           [providers[i], l.delay + ' ms', l.jitter + ' ms', l.loss + '%', rate(l.cap)])),
         tests: [...test(false), ...test(true)],

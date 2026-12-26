@@ -1,5 +1,6 @@
 // Installation and survey bench. All cable traces are on isolated,
 // labelled training runs. Radio capacities and carrier plans are site data.
+import { walk, note } from './signals.js';
 import { check, number, pick, toggle, table } from './instruments.js';
 
 function connectors(n) {
@@ -25,6 +26,23 @@ function connectors(n) {
       const ok = orders.map(([,,want],i) => c['j' + i] === want);
       const rack = c.dac === 0 ? 'No SFP+ end' : c.dac < reach ? 'Short of rack' : '10 Gb/s · ' + c.dac + ' m';
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Desks',
+              ...orders.map(([,port,want],i)=>[i,'Jack '+(i+1),c['j'+i],{
+                RJ11:'An analog telephone pair uses a small modular telephone plug. The wider Ethernet plug is meant for four-pair data cable.',
+                'F-type':'The threaded connector screws onto the coax socket. An equally rated bayonet plug cannot lock into that thread.',
+                BNC:'Look at both the medium and the locking mechanism. This coax connector fastens with a bayonet twist.',
+                'ST pair':'The round bayonet fitting here carries light. Use a matched pair for transmit and receive.',
+                RJ45:'Twisted-pair Ethernet at the desk uses an eight-position modular end. A telephone plug cannot terminate all four pairs.',
+              }[want],port])],
+            ['Rack',
+              note('Cable assembly','SFP+','SFP+',c.dac?c.dac+' m DAC':'Loose copper lead',
+                'Direct attach copper includes compatible module ends and a fixed length of twinax cable in one assembly.'),
+              [3,'Measured route','Stocked length','Include the slack and round up to the shortest stocked assembly that reaches. This order caps passive twinax at four meters.',
+                'Need '+(reach-0.2).toFixed(1)+' m']]
+          );
+        },
         diagram: table(['Outlet', 'Tray item', 'Line check'], orders.map(([label],i) => [label, c['j' + i], ok[i] ? 'Compatible' : 'No service'])),
         tests: [
           ...orders.map(([name],i) => check(name, ok[i], ok[i] ? 'Signal present' : 'Jack ' + (i + 1) + ' · no signal',
@@ -57,6 +75,18 @@ function trace(n) {
       const rows = ports.map((p,i) => [p, !tone ? '—' : p === copper ? '93' : String(3 + i * 4), !light ? '—' : p === fiber ? 'Red' : 'Dark']);
       const distinct = c.desk !== c.image && ![c.desk,c.image].includes('Unassigned');
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Locate',
+              note('Isolation','Far ends','Test receivers','Copper unpowered · fiber verified dark',
+                'The plant team has disconnected these runs. Use the appropriate test receiver for each medium. Never look into a connector.'),
+              [0,'Desk',c.tone,'Twisted pair carries an electrical tone. Compare the probe level across the cabinet and follow the strongest indication.',
+                tone?rows.map(r=>r[0]+' '+r[1]).join(' · '):'No electrical tone'],
+              [1,'Imaging',c.light,'An optical tracer sends visible light through the strand. Read the enclosed receiver indicator. Light does not establish a data rate.',
+                light?fiber+' · red indicator':'No optical indication'],
+              [2,c.desk,c.image,'Both runs have the same length. Record two distinct positions in the order desk, then imaging. A length test alone cannot identify the far end.']]
+          );
+        },
         diagram: table(['Port', 'Probe level', 'Enclosed detector'], rows),
         tests: [
           check('Copper trace', tone, tone ? 'Tone detected' : 'No tone', 'An electrical toner and an inductive probe identify a disconnected copper run. A length reading cannot uniquely identify two equally long cables.'),
@@ -89,6 +119,17 @@ function rack(n) {
       const clashes = rows.filter(u => u >= c.base && u <= top && !available(u));
       const fit = top <= 14 && !clashes.length;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Space and power',
+              [0,'U'+c.base,'U'+top,'The mounting point counts as the first occupied unit. Check every unit through the top for overlap and stay inside the enclosure.',
+                'Top = '+c.base+' + '+height+' − 1 = '+top],
+              [1,c.supply+' V',volts+' V','Compare equipment input ratings with the installed supply before energizing it. A matching plug shape cannot establish voltage compatibility.']],
+            ['Room',
+              [2,c.humidity+'% RH',low+'–'+high+'% RH','Follow the specified humidity band. Dry conditions increase static risk and excessive humidity can create condensation risk.'],
+              [3,'Facilities','Rack release','The fire protection system requires qualified inspection. Good temperature and humidity readings do not provide that approval.']]
+          );
+        },
         diagram: { type: 'rack', rows: rows.map(u => [u, available(u), u >= c.base && u <= top]) },
         tests: [
           check('Rack clearance', fit, top > 14 ? 'Beyond U14' : fit ? 'Fits U' + c.base + '–' + top : 'Occupied U' + clashes.join(', '),
@@ -128,6 +169,19 @@ function roof(n) {
       const join = tune && auth && c.mode === name;
       const stable = levels.every(r => r >= -70);
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Join',
+              [0,c.mode,cols.length+' peer'+(mesh?'s':''),'A point-to-point bridge joins two ends. Mesh participants can relay for several neighbors. Match the intended topology.'],
+              [1,c.phy,'Channel '+c.channel,'Both radio protocol and channel must agree with the commissioning sheet before authentication can begin.'],
+              [2,'Device',c.auth,'Individual enrollment and a managed shared key represent different trust models. Use the one supported at this site.']],
+            ['Coverage',
+              note('Antenna pattern',c.antenna,'Peers',cols.map((v,i)=>v+' '+levels[i]).join(' · ')+' dBm',
+                'A directional pattern concentrates energy toward one peer. A cluster of peers around a mast may need coverage in several directions.'),
+              [3,'Weakest peer','−70 dBm minimum','All assigned peers must stay joined. Evaluate the weakest reading as well as the configuration.',
+                'Lowest '+Math.min(...levels)+' dBm']]
+          );
+        },
         diagram: table(['Peer', 'Worst dBm', 'Walk test'], cols.map((label,i) => [label, levels[i], !join ? 'No session' : levels[i] < -70 ? 'Disassociated' : 'Held'])),
         tests: [
           check('Topology', c.mode === name, c.mode, 'A dedicated bridge has two ends. Mesh peers forward through other peers. A local ad hoc group alone cannot supply either service here.'),
@@ -165,6 +219,18 @@ function carrier(n) {
       const [name,up,ms,rate,cost] = plans[c.link];
       const works = up && ms <= delay && rate >= 15;
       return {
+        get follow() {
+          return walk(this.tests,
+            ['Service',
+              [0,name,delay+' ms limit','Check coverage before comparing delay and throughput. A service with high capacity can still miss the application’s latency limit.',
+                up?'Minimum rate 15 Mb/s':'No coverage here'],
+              [1,name,cost+' credits','Compare prices only among links that meet every application constraint. A cheaper unavailable carrier cannot cover an outage.']],
+            ['Failover',
+              [2,usage+' GB',c.units+' units','Usage is sold in blocks of 5 GB. Divide the total by five and round up to the next whole block when necessary.',
+                c.units+' × 5 = '+c.units*5+' GB'],
+              [3,'Primary lost',c.trigger,'The backup is metered for the outage. Switch on primary loss so the allowance remains available while the main link is healthy.']]
+          );
+        },
         diagram: table(['Carrier','RTT','Rate','Base cost'], plans.map(([link,seen,t,r,price]) => [link, seen ? t + ' ms' : 'No signal', r + ' Mb/s', price])),
         tests: [
           check('Application trial', works, !up ? 'No signal' : name + ' · ' + ms + ' ms · ' + rate + ' Mb/s',

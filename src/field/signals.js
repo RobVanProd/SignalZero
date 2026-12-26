@@ -10,6 +10,24 @@ function path(name, ...all) {
   return { name, steps: stop === -1 ? all : all.slice(0, stop + 1) };
 }
 
+// Later work orders include measurements, records and release decisions.
+// Keep each explanation next to the calculation in its instrument. A row
+// indexes the existing test, names the two sides of the comparison and
+// gives the reason to check it. Optional working shows the calculation.
+// A note illustrates a prerequisite without adding a new graded test.
+export const note = (label, from, to, detail, why) => step(label, from, to, detail, why);
+export function walk(tests, ...groups) {
+  return groups.map(([name, ...rows]) => path(name, ...rows.map(row => {
+    if (!Array.isArray(row)) return row;
+    const [i, from, to, why, working] = row;
+    const t = tests[i];
+    const item = step(t.label, String(from), String(to), t.reading, why, t.ok);
+    item.check = i;
+    if (working != null) item.working = working;
+    return item;
+  })));
+}
+
 export function jackPaths(jacks, outlets, wires, lines) {
   return lines.map(([link, lan], i) => {
     const role = outlets[i], jack = jacks[i], wire = wires[i];
@@ -102,7 +120,7 @@ export function namePaths(domain, live, old, primary, serial, previous, changed,
   ];
 }
 
-export function sessionPath(app, vip, port, allowed, listening, tls) {
+export function sessionPath(app, vip, port, allowed, listening, tls, span, scoped) {
   return [path('Secure visit',
     step('DNS', 'Browser', 'Resolver', app + ' → ' + vip,
       'The name resolves. ICMP echo also works here. Neither result says the service accepts a connection.'),
@@ -116,7 +134,11 @@ export function sessionPath(app, vip, port, allowed, listening, tls) {
       tls ? 'The certificate covers the name the visitor typed. Other trust checks are supplied in this lab.' :
         'The browser stops before sending an HTTP request. The service has to present a certificate for the requested name.', tls),
     step('HTTPS', 'Browser', '/admit', 'HTTP 200',
-      'The application responded. Check the separate management isolation test too. A working visit can coexist with a rule that is too broad.'))];
+      'The application responded. Check the address scope separately. A working visit can coexist with a rule that is too broad.')),
+    path('Address scope',
+      step('Destination match', 'Firewall rule', vip, span,
+        scoped ? 'The destination matches exactly the approved address. No other host is included in this rule.' :
+          'Only the advertised host is approved. Count every address that matches the prefix, even if no device currently uses it. A /32 leaves no variable bits.', scoped))];
 }
 
 export function blockPaths(names, sizes, nets, ranges, len, pool) {
@@ -160,7 +182,7 @@ export function trunkPaths(rows, data, voice, native) {
   });
 }
 
-export function routerPaths(rows, before, fixed) {
+export function routerPaths(rows, before, fixed, exact) {
   // Follow a low and high address in the same /24. The other two rows
   // remain in the table so a misrouted warehouse is visible as collateral.
   return rows.slice(0, 2).flatMap(([destination], i) => [before, fixed].map((routes, cut) => {
@@ -183,11 +205,14 @@ export function routerPaths(rows, before, fixed) {
       step('Forward', 'Router', chosen.via, destination + ' via ' + chosen.via,
         chosen.via === 'Dead peer' ? 'The static route points at an address with no responding provider peer.' :
           right ? 'This is the intended circuit in this state. Test the other end of the /24 as well.' :
-            'The order needs the ' + goal + ' path in this state. Check the selected prefix and its distance.', right));
+            'The order needs the ' + goal + ' path in this state. Check the selected prefix and its distance.', right),
+      ...(cut ? [step('Provider scope', 'Branch /24', 'Backup', fmtIp(chosen.net) + '/' + chosen.len,
+        exact ? 'The route covers the whole branch and only the branch. Check both ends of the range under normal service too.' :
+          'This address reaches the backup. The provider serves exactly one /24. A shorter prefix also claims other networks, while a longer one leaves part of the branch out.', exact)] : []));
   }));
 }
 
-export function treePath(core, root, rows, tree, delay) {
+export function treePath(core, root, rows, tree, delay, priority, floor, base, elected) {
   const primary = rows.find(r => r.includes('root'))?.[0], spare = rows.find(r => r.includes('alternate'))?.[0];
   return [path('Riser cut',
     step('Root election', 'East + West', root || 'No stable root', 'Design target · ' + core,
@@ -200,10 +225,17 @@ export function treePath(core, root, rows, tree, delay) {
       'A simulated cable cut removes the root port. The switches need to bring the spare into forwarding.'),
     step('Retest', 'East host', 'West host', delay + ' s to next reply',
       delay <= 3 ? 'The alternate took over within the three second limit. The root priority is a separate requirement.' :
-        'The spare recovered too slowly. Classic spanning tree can spend two forward delays in transition.', delay <= 3))];
+        'The spare recovered too slowly. Classic spanning tree can spend two forward delays in transition.', delay <= 3)),
+    path('Priority plan',
+      step('Base priority', core, root || 'No stable root', priority + ' vs ' + base + ' · minimum ' + floor,
+        !root ? 'No stable election. Check the spanning tree mode on both switches.' :
+          priority < floor ? 'A low number can win the election and still use a priority reserved for the backbone.' :
+          priority === base ? 'The base priorities match. The lower MAC address breaks the tie. Replacing a switch could change the winner.' :
+          elected ? 'The nominated bridge wins on priority alone, within the site’s permitted range.' :
+            'The other bridge wins. Give the nominated switch a lower base priority than its peer, at or above the minimum.', elected))];
 }
 
-export function addressPath(c, ra, addr, dhcp, slaac, correct) {
+export function addressPath(c, ra, addr, dhcp, slaac, correct, managed, policy) {
   return [path('Terminal',
     step('Discovery', 'fe80::1', 'Terminal', ra ? 'ICMPv6 · Router Advertisement' : 'No advertisement received',
       !c.nd ? 'Neighbor Discovery uses ICMPv6. The terminal cannot hear these advertisements with that traffic blocked.' :
@@ -216,5 +248,9 @@ export function addressPath(c, ra, addr, dhcp, slaac, correct) {
         'No address source succeeded. Check the advertised /64 for SLAAC or whether the site supplies a managed address.', dhcp || slaac),
     step('Remote service', 'Terminal', 'Records', correct ? 'AAAA → HTTPS 200' : 'Site prefix mismatch',
       correct ? 'The site accepts this prefix and the host can send the packet to its default router.' :
-        'The advertised network does not match the routed site prefix. The service check requires both to agree.', correct))];
+        'The advertised network does not match the routed site prefix. The service check requires both to agree.', correct),
+    step('Address policy', 'Site order', managed ? 'DHCPv6 only' : 'SLAAC only', 'A=' + Number(c.auto) + ' · M=' + Number(c.managed),
+      policy ? 'The flags match the one address source the site requested.' :
+        managed ? 'Both services can assign an address here. The tracking policy requires the managed address alone. Clear the autonomous flag.' :
+          'SLAAC works, but clients are also directed to a managed service this site does not supply. Clear the managed flag.', policy))];
 }
