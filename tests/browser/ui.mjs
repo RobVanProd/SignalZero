@@ -15,6 +15,7 @@ import { MISSIONS } from '../../src/content/missions.js';
 import { AIRWAVES, ADAPTER, PORTAL } from '../../src/content/airwaves.js';
 import { DISTANCE, TUNNEL_COMMANDS } from '../../src/content/long-distance.js';
 import { POWER_LIGHT } from '../../src/content/power-light.js';
+import { LOGBOOK } from '../../src/content/logbook.js';
 import { SURVEY } from '../../src/engine/wireless.js';
 import { lobbyCell, controlsFor, shiftRadio } from '../../src/game/wlan.js';
 import { fieldMission } from '../../src/field/index.js';
@@ -291,6 +292,139 @@ const GROUPS = {
       }), [false, 'M31', ['M20', ...RESPONSES.map(t => t.id)], []]);
     });
     await u.ctx.close();
+    return u.errors;
+  },
+
+  async operations(check) {
+    const u = await player();
+    const p = await u.tab();
+    const open = id => app(p, (_, dev) => window.__SZ__.open(dev), id);
+    const close = () => p.keyboard.press('Escape');
+    const panel = p.locator('.fd-live.operations');
+    const press = id => panel.locator('[data-pl="' + id + '"]').click();
+    const command = s => typed(p,'.cmdline input',s);
+    const visit = async () => {
+      await p.keyboard.press('m');
+      await p.getByRole('tab',{ name:'Operations' }).click();
+      await panel.waitFor();
+    };
+    await check('the Logbook continues a shift completed at M45', async () => {
+      await app(p,a => {
+        a.replayMission(44);
+        a.clearDesk();
+        a.campaign.mission.reference(a.eng);
+        a.eng.advance(5);
+        const camp = { ...a.campaign.st, coach:{}, index:44, done:true, phase:'complete',
+          results:[{ id:'M45', title:a.campaign.mission.title, hints:0, simSeconds:1, changes:2, reputation:500 }] };
+        localStorage.setItem('signalzero.save.v3',JSON.stringify({ v:3,s:a.eng.s,camp,consoles:{} }));
+        a.showTitle();
+      });
+      await p.click('text=Continue night shift');
+      await p.waitForSelector('.coachbrief');
+      assert.deepEqual(await app(p,a=>[a.mission().id,a.campaign.st.results[0].id,a.lastEval.status]),['M46','M45','open']);
+    });
+    for (const t of LOGBOOK) await check(t.id + ' checks both ends and preserves other services', async () => {
+      await p.click('text=Start incident');
+      await open('WALL');
+      await panel.waitFor();
+      assert.match(await panel.textContent(),new RegExp(t.id));
+      if (t.phase === 0) {
+        assert.match(await panel.innerText(),/\+300 s/);
+        await press('marker');
+        assert.match(await panel.locator('.vpn-checks').innerText(),/Failed/);
+      }
+      if (t.phase === 1) {
+        await press('series');
+        assert.match(await panel.innerText(),/No records/);
+      }
+      if (t.phase === 4) {
+        await press('rehearse');
+        assert.match(await panel.innerText(),/Clock fault/);
+      }
+      if (t.lines) {
+        await close();
+        await open('EDGE-RTR');
+        if (t.phase === 0) await command('enable');
+        await command(t.inspect[1]);
+        await command('conf t');
+        for (const line of t.lines) {
+          if (line.startsWith('copy')) {
+            assert.equal(await app(p,a=>a.lastEval.status),'open');
+            await close();
+            await visit();
+            await press('rehearse');
+            assert.match(await panel.innerText(),/Unsaved changes/);
+            await close();
+            await open('EDGE-RTR');
+          }
+          await command(line);
+        }
+        await close();
+        await visit();
+      }
+      if (t.phase === 2) {
+        await press('poll');
+        assert.match(await panel.innerText(),/No reply/);
+        await panel.locator('#op-port').selectOption('161');
+        await press('poll');
+        assert.match(await panel.innerText(),/Apply your changes/);
+        await press('apply');
+        await press('poll');
+        assert.match(await panel.innerText(),/ifOutOctets/);
+        await panel.locator('#op-counter').selectOption('ifHCOutOctets');
+        await panel.locator('#op-threshold').fill('765');
+        await press('apply');
+        await press('file');
+        assert.match(await panel.innerText(),/Poll the high-capacity/);
+        await press('poll');
+        assert.match(await panel.innerText(),/After 60 s/i);
+        await panel.locator('#op-rate').fill('100');
+        await press('file');
+        assert.match(await panel.innerText(),/Recheck the units/);
+      }
+      if (t.phase === 3) {
+        assert.match(await panel.innerText(),/1[,.]?080/);
+        await panel.locator('#op-ceiling').fill('400');
+        await press('apply');
+        await press('copy');
+        assert.match(await panel.innerText(),/600 s/);
+        assert.equal(await app(p,a=>a.lastEval.status),'open');
+        await panel.locator('#op-ceiling').fill('600');
+        await press('apply');
+      }
+      if (t.phase >= 1) {
+        await panel.locator('.fd-incident-hints summary').click();
+        for (const width of [320,390,950,1280]) {
+          await p.setViewportSize({width,height:740});
+          await still(p);
+          assert.deepEqual(await covered(p,'.operations button,.operations select,.operations input'),[],'controls at '+width);
+          assert.equal(await wide(p),0);
+          assert.equal(await panel.locator('.fd-scroll').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+        }
+      }
+      assert.equal(await app(p,a=>a.lastEval.status),'verify');
+      for (const item of t.tests) {
+        if (item.test) {
+          if (!await panel.isVisible()) { await close(); await open('WALL'); }
+          if (item.test === 'file') await panel.locator('#op-rate').fill('800');
+          await press(item.test);
+          continue;
+        }
+        await close();
+        await open(item.where);
+        if (item.cmd) await command(item.cmd);
+        else await p.getByRole('button',{ name:'Test call' }).click();
+      }
+      await p.waitForFunction(() => {
+        const a = window.__SZ__.app;
+        return a.overlayKind === 'scene' && performance.now() > a.scene.skippableAt;
+      });
+      await p.keyboard.press('Space');
+      await p.getByRole('button',{ name:t.id === MISSIONS.at(-1).id ? 'Finish the shift' : 'Next incident' }).click();
+    });
+    await check('the saved shift includes five management incidents', async () => {
+      assert.deepEqual(await app(p,()=>JSON.parse(localStorage.getItem('signalzero.save.v3')).camp.results.map(r=>r.id)),['M45', ...LOGBOOK.map(t=>t.id)]);
+    });
     return u.errors;
   },
 

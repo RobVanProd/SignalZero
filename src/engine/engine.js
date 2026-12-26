@@ -1,6 +1,7 @@
 // The network engine: one source of truth for every CLI, the 3D world, the HUD and mission checks.
 import { linkStatus } from './link.js';
 import { batteryReport } from './plant.js';
+import { EDGE, opsFlow, logEvent, traffic, advanceWanCounters } from './operations.js';
 import { syncTunnels, tunnelFlow } from './vpn.js';
 import { applyStp, tickStp, detectStorms, flood, carries } from './switching.js';
 import { routeTable, l3Ifaces } from './routing.js';
@@ -151,6 +152,13 @@ export class Engine {
     let jitter = 0.02;
     if (ls.mismatch) { loss += 0.06; latency += 4; jitter += 18; }
     if (ls.cell) { loss += ls.cell.loss; latency += ls.cell.delay; jitter += ls.cell.jitter; }
+    if (linkId === 'wan' && this.s.ops?.phase === 3) {
+      const { excess } = traffic(this.s.ops);
+      // A shared FIFO builds a queue when offered load exceeds the circuit.
+      latency += Math.min(100,excess);
+      jitter += Math.min(60,excess / 2);
+      loss += Math.min(0.05,excess / 3000);
+    }
     if (ls.overLength) { loss += 0.02; }
     for (const [sv, links] of this.storms()) {
       if (!links.has(linkId)) continue;
@@ -194,7 +202,8 @@ export class Engine {
 
   syslog(dev, code, msg) {
     if (!dev || !dev.logging) return;
-    dev.logging.push({ t: this.s.t, text: `*${this.stamp()}: ${code}: ${msg}` });
+    const text = dev.ops ? logEvent(this,dev,code,msg) : `*${this.stamp()}: ${code}: ${msg}`;
+    dev.logging.push({ t: this.s.t, text });
     if (dev.logging.length > 250) dev.logging.splice(0, dev.logging.length - 250);
   }
 
@@ -357,6 +366,10 @@ export class Engine {
       for (const [side, dup] of [['a', ls.duplexA], ['b', ls.duplexB]]) {
         const end = l[side];
         const p = s.devices[end.dev].ports[end.port];
+        if (l.id === 'wan' && end.dev === EDGE && s.ops?.phase >= 2 && ls.up) {
+          advanceWanCounters(p,s.ops,dt);
+          continue;
+        }
         const avg = (p.load ||= { ...(ls.up ? BASE_LOAD : { pps: 0, bps: 0 }) });
         avg.pps += (rate - avg.pps) * fade;
         avg.bps += (bits - avg.bps) * fade;
@@ -499,6 +512,10 @@ export class Engine {
     const s = this.s;
     if (s.vpn) syncTunnels(this);
     for (const [n, f] of s.flows.entries()) {
+      if (f.kind === 'operations') {
+        s.flowState[f.id] = { t:s.t, degraded:false, links:[], ...opsFlow(this) };
+        continue;
+      }
       if (f.kind === 'reserve') {
         const b = batteryReport(this, s.plant.outlets);
         const detail = !b.supported ? 'Overload on transfer' : b.missing.length ? 'Critical device on mains only' :

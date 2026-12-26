@@ -8,6 +8,7 @@ import { restoreSite } from '../field/remote.js';
 import { restoreRadio } from './wlan.js';
 import { restoreVpn } from './tunnels.js';
 import { restorePlant } from './plant.js';
+import { restoreOps } from './operations.js';
 import { VPN } from '../engine/vpn.js';
 
 /**
@@ -22,8 +23,10 @@ export function restoreShift({ s, camp, consoles = {} }) {
   const air = MISSIONS[camp.index]?.wireless;
   const vpn = MISSIONS[camp.index]?.vpn;
   const plant = MISSIONS[camp.index]?.plant;
+  const ops = MISSIONS[camp.index]?.operations;
   const whole = Object.keys(buildDistrict().devices).every(id => s.devices[id]) &&
-    (!plant || (s.plant && s.vpn && s.devices[VPN.tunnel] && s.links[VPN.site])) &&
+    (!ops || (s.ops && s.devices['EDGE-RTR'].ops)) &&
+    (!(plant || ops) || (s.plant && s.vpn && s.devices[VPN.tunnel] && s.links[VPN.site])) &&
     (!vpn || (s.vpn && s.devices[VPN.home] && s.devices[VPN.tunnel] && s.devices['HOME-RTR'] && s.links[VPN.client] &&
       (vpn.phase < 2 || s.links[VPN.site]))) &&
     (won || !ticket || s.flows.some(f => f.id === ticket.via));
@@ -36,6 +39,7 @@ export function restoreShift({ s, camp, consoles = {} }) {
   if (whole && !won && air) restoreRadio(eng, air, camp);
   if (whole && !won && vpn) restoreVpn(eng, vpn.phase, camp);
   if (whole && !won && plant) restorePlant(eng, plant.phase, camp);
+  if (whole && !won && ops) restoreOps(eng, ops.phase, camp);
   // in a shift from before the address sheet was kept, the incidents that change it are closed already
   if (!eng.s.ipam) for (const r of camp.results ?? []) MISSIONS.find(m => m.id === r.id)?.file?.(eng);
   if (whole) return { eng, camp, consoles };
@@ -101,7 +105,7 @@ export class Campaign {
     if (phase === 'armed') return { status: 'armed', goals: [], constraints: [], evidence: [] };
     // Even a healthy change to the remote plant makes the previous
     // sign-off stale. Both observations belong to the deployed revision.
-    const revision = m.vpn || m.plant ? eng.s.changeSeq : eng.s.remote?.active.changes ?? eng.s.wlan?.revision;
+    const revision = m.vpn || m.plant || m.operations ? eng.s.changeSeq : eng.s.remote?.active.changes ?? eng.s.wlan?.revision;
     if (revision !== undefined && revision !== this.st.revision) {
       this.st.okSince = null;
       this.st.revision = revision;

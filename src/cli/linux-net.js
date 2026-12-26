@@ -489,7 +489,7 @@ export function curlLinux(eng, d, args) {
 
 // ------------------------------------------------------------------ ss (iproute2)
 
-const PROC = { 'isc-dhcp-server': 'dhcpd', named: 'named', nginx: 'nginx', sshd: 'sshd', rtsp: 'nvr' };
+const PROC = { 'isc-dhcp-server': 'dhcpd', named: 'named', nginx: 'nginx', sshd: 'sshd', rtsp: 'nvr', chrony:'chronyd', rsyslog:'rsyslogd' };
 const PORT_NAME = { 22: 'ssh', 53: 'domain', 67: 'bootps', 80: 'http', 443: 'https', 554: 'rtsp', 8080: 'http-alt' };
 
 /** Sockets the engine knows: the simulated services, and the connections of the player's own commands in TIME-WAIT. */

@@ -43,7 +43,7 @@ export const NOT_SIMULATED = {
   },
   both: {
     show: [
-      'snmp', 'snmp <LINE:rest>', 'ntp associations', 'lldp neighbors detail', 'lldp interface <IF>', 'controllers', 'environment', 'flash:', 'file systems', 'boot', 'aaa servers', 'ssh', 'sessions',
+      'snmp', 'snmp <LINE:rest>', 'lldp neighbors detail', 'lldp interface <IF>', 'controllers', 'environment', 'flash:', 'file systems', 'boot', 'aaa servers', 'ssh', 'sessions',
       'hosts', 'tech-support', 'license', 'policy-map', 'policy-map interface <IF>', 'vrrp', 'vrrp brief', 'ip traffic', 'crypto key mypubkey rsa', 'calendar', 'archive', 'radius statistics', 'tacacs',
       'flow monitor', 'ip sla statistics', 'interfaces counters', 'interfaces summary', 'running-config all', 'clock detail', 'cdp', 'cdp interface', 'cdp interface <IF>', 'cdp traffic',
       'lldp traffic', 'processes', 'processes memory', 'platform', 'ip sockets', 'redundancy', 'interfaces <IF> stats', 'interfaces <IF> description', 'interfaces vlan <VLAN>',
@@ -51,7 +51,7 @@ export const NOT_SIMULATED = {
     ],
     config: [
       'no line con 0', 'no line vty <NUM:a>', 'no line vty <NUM:a> <NUM:b>',
-      'ntp master', 'ntp master <NUM:n>', 'logging host <LINE:rest>', 'logging trap <LINE:rest>', 'logging <IP>', 'logging on', 'aaa new-model', 'aaa authentication <LINE:rest>',
+      'ntp master', 'ntp master <NUM:n>', 'logging on', 'aaa new-model', 'aaa authentication <LINE:rest>',
       'aaa authorization <LINE:rest>', 'aaa accounting <LINE:rest>', 'radius server <WORD:name>', 'radius-server <LINE:rest>', 'tacacs server <WORD:name>', 'tacacs-server <LINE:rest>',
       'crypto key generate rsa', 'crypto key generate rsa <LINE:rest>', 'cdp run', 'ip http server', 'ip http secure-server', 'clock timezone <LINE:rest>', 'archive', 'policy-map <WORD:name>',
       'class-map <LINE:rest>', 'ip sla <NUM:n>', 'flow exporter <WORD:name>', 'flow monitor <WORD:name>', 'key chain <WORD:name>', 'boot system <LINE:rest>', 'enable password <LINE:rest>',

@@ -1,5 +1,6 @@
 import { RESPONSES } from './response.js';
 import { POWER_LIGHT, RESTORE_POE } from './power-light.js';
+import { LOGBOOK } from './logbook.js';
 import { AIRWAVES, ADAPTER } from './airwaves.js';
 import { DISTANCE, VPN_TESTS, TUNNEL_COMMANDS } from './long-distance.js';
 import { VPN, branchReadings, payloadCheck } from '../engine/vpn.js';
@@ -252,5 +253,19 @@ for (const t of POWER_LIGHT) {
     ...t.tests.map((test,i) => test.cmd ? verify(test.where,test.cmd,test.how,i) :
       { id:'plant-' + i, title:test.title, proof:i, where:test.test ? 'WALL' : test.where, must:true, done:c => c.proof(i),
         how:(test.test ? 'Open M → Plant. Press ' + test.title + '. ' : '') + test.how, learned:'' }),
+  ];
+}
+
+for (const t of LOGBOOK) {
+  FIELD_NOTES[t.id] = t.prompt;
+  SHIFT_COACH[t.id] = [
+    ...(t.inspect ? [inspect('inspect', ...t.inspect, t.observation)] : []),
+    t.lines ? repair('settings',edge,t.lines.join(' · '),t.fixTitle,t.why,goal(0)) :
+      { id:'manager',title:t.fixTitle,where:'WALL',must:true,
+        how:'Open M → Operations. ' + t.walkthrough + ' Apply the settings.',learned:t.why,
+        done:c => c.goal(0) && c.goal(1) },
+    ...t.tests.map((test,i) => test.cmd ? verify(test.where,test.cmd,test.how,i) :
+      { id:'desk-' + i,title:test.title,proof:i,where:test.where,must:true,done:c => c.proof(i),
+        how:(test.test ? 'Open M → Operations. Press ' + test.title + '. ' : '') + test.how,learned:'' }),
   ];
 }

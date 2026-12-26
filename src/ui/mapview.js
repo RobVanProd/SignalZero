@@ -2,6 +2,7 @@ import { RemotePanel } from './remote.js';
 import { WirelessPanel } from './wireless.js';
 import { TunnelPanel } from './tunnels.js';
 import { PlantPanel } from './plant.js';
+import { OperationsPanel } from './operations.js';
 // Network map window: live topology, IPAM documentation, service status, change log and quick travel.
 import { h, clear, overlay, tabBar } from './dom.js';
 import { icon } from './icons.js';
@@ -72,12 +73,29 @@ export class MapWindow {
   /** Another network: nothing in it is chosen yet. */
   reset() { this.sel = null; this.tabName = 'topology'; }
 
+  // Earlier equipment can still be active. Prioritize this incident's controls.
+  get servicePanel() {
+    const m = this.app.mission(), s = this.app.eng.s;
+    if (m?.operations) return ['operations','Operations',OperationsPanel];
+    if (m?.plant) return ['plant','Plant',PlantPanel];
+    if (s.vpn) return ['tunnels','Tunnels',TunnelPanel];
+    if (s.remote) return ['remote','Remote site',RemotePanel];
+    if (s.wlan) return ['wireless','Wireless',WirelessPanel];
+    return [];
+  }
+
+  wall() {
+    const [name] = this.servicePanel;
+    this.open(name && !(name === 'wireless' && this.app.challenge) ? name : 'services');
+  }
+
   open(tab = 'topology') {
     const app = this.app;
     this.tabName = tab;
     this.body = h('div', { class: 'mapwrap' });
     this.scrolled = null;
-    const remote = app.mission()?.plant ? [['plant','Plant']] : app.eng.s.vpn ? [['tunnels', 'Tunnels']] : app.eng.s.remote ? [['remote', 'Remote site']] : app.eng.s.wlan ? [['wireless', 'Wireless']] : [];
+    const [key,label] = this.servicePanel;
+    const remote = key ? [[key,label]] : [];
     this.tabs = tabBar([...remote, ['topology', 'Topology'], ['ipam', 'IPAM & docs'], ['services', 'Services'], ['changes', 'Change log'], ['travel', 'Quick travel']], k => this.show(k), 'Network views');
     this.side = h('div', { class: 'wside scroll' });
     const win = h('div', { class: 'window glass', role: 'dialog', 'aria-label': 'network map' },
@@ -91,7 +109,8 @@ export class MapWindow {
     this.tabName = k;
     this.app.coach?.noteOpen(`map:${k}`);
     this.tabs.select(k);
-    const Panel = { remote: RemotePanel, wireless: WirelessPanel, tunnels: TunnelPanel, plant: PlantPanel }[k];
+    const [name,,Current] = this.servicePanel;
+    const Panel = name === k ? Current : null;
     this.side.parentNode.classList.toggle('with-site', !!Panel);
     this.panel = Panel ? new Panel(this.app) : null;
     clear(this.body);
@@ -172,11 +191,10 @@ export class MapWindow {
 
   services() {
     const eng = this.app.eng;
+    const [key,label] = this.servicePanel;
     return h('div', { class: 'capture scroll' },
-      eng.s.remote && h('button', { class: 'btn small primary', onclick: () => this.show('remote') }, 'Open remote site'),
-      this.app.mission()?.plant ? h('button', { class:'btn small primary', onclick:() => this.show('plant') }, 'Open plant') :
-        eng.s.vpn && h('button', { class: 'btn small primary', onclick: () => this.show('tunnels') }, 'Open tunnels'),
-      !eng.s.vpn && eng.s.wlan && h('button', { class: 'btn small primary', onclick: () => this.show('wireless') }, 'Wireless controller'),
+      key && h('button', { class: 'btn small primary', onclick: () => this.show(key) },
+        key === 'wireless' ? 'Wireless controller' : 'Open ' + label.toLowerCase()),
       h('div', { class: 'eyebrow' }, 'USER-FACING SERVICES (tested every 5 s by the simulator)'),
       h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Service', 'From', 'Status', 'Detail'].map(x => h('th', {}, x)))),
         h('tbody', {}, eng.s.flows.map(f => { const fs = eng.s.flowState[f.id] || {}; return h('tr', {}, h('td', {}, f.label), h('td', { class: 'mono' }, f.from), h('td', {}, h('span', { class: `pill ${!fs.ok ? 'bad' : fs.degraded ? 'warn' : 'ok'}` }, h('span', { class: 'dot' }), !fs.ok ? 'DOWN' : fs.degraded ? 'DEGRADED' : 'OK')), h('td', { class: 'mono' }, fs.detail || '')); }))));

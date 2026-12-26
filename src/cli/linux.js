@@ -19,6 +19,9 @@ const KERNEL = '6.8.0-45-generic';
 /** rndc commands that exist but do nothing in this network. */
 const RNDC_REAL = new Set(['addzone', 'delzone', 'dnssec', 'dnstap', 'dumpdb', 'flushname', 'flushtree', 'freeze', 'halt', 'loadkeys', 'managed-keys', 'modzone', 'notify', 'notrace', 'nta', 'querylog', 'recursing', 'refresh', 'retransfer', 'scan', 'secroots', 'serve-stale', 'showzone', 'sign', 'signing', 'stats', 'stop', 'sync', 'tcp-timeouts', 'thaw', 'trace', 'tsig-delete', 'tsig-list', 'validation', 'zonestatus']);
 const UNITS = {
+  chrony: { svc:'chrony', desc:'Network Time Protocol client/server', docs:'man:chronyd(8)', proc:'chronyd' },
+  rsyslog: { svc:'rsyslog', desc:'System Logging Service', docs:'man:rsyslogd(8)', proc:'rsyslogd' },
+  snmptrapd: { svc:'snmptrapd', desc:'Simple Network Management Protocol Trap Daemon', docs:'man:snmptrapd(8)', proc:'snmptrapd' },
   'isc-dhcp-server': { svc: 'isc-dhcp-server', desc: 'ISC DHCP IPv4 server', docs: 'man:dhcpd(8)', proc: 'dhcpd' },
   named: { svc: 'named', desc: 'BIND Domain Name Server', docs: 'man:named(8)', proc: 'named' },
   bind9: { svc: 'named', desc: 'BIND Domain Name Server', docs: 'man:named(8)', proc: 'named', alias: 'named' },
@@ -72,6 +75,7 @@ function journalLines(eng, d, opts = {}) {
 
 /** Syslog priority of a journal entry: the messages here carry it only in their wording. */
 function priorityOf(e) {
+  if (e.unit === 'rsyslog') return Number(/%\w+-(\d)-/.exec(e.msg)?.[1] ?? 6);
   if (e.unit === 'systemd') return /Failed with result/.test(e.msg) ? 4 : /exited, code=exited/.test(e.msg) ? 5 : 6;
   return /error|not loaded|failed|syntax|exiting|No subnet declaration/i.test(e.msg) ? 3 : 6;
 }
@@ -387,11 +391,14 @@ function journalctl(eng, d, args0) {
   const worst = opt.p === undefined ? undefined : PRIORITY[opt.p.toLowerCase()] ?? (/^[0-7]$/.test(opt.p) ? Number(opt.p) : null);
   if (worst === null) return { lines: [`Unknown log level ${opt.p}`], code: 1 };
   const unit = opt.u !== undefined ? canon(opt.u) : opt.t !== undefined ? canon(opt.t) : null;
-  eng.event({ type: 'journal', host: d.id, unit });
   let lines = journalLines(eng, d, { unit, since, worst });
   if (opt.g !== undefined) { try { const re = new RegExp(opt.g, /[A-Z]/.test(opt.g) ? '' : 'i'); lines = lines.filter(l => re.test(l)); } catch { return { lines: ['Bad pattern.'], code: 1 }; } }
   if (opt.n !== undefined || opt.f) lines = lines.slice(-(opt.n === undefined ? 10 : Number(opt.n)) || lines.length);
   if (opt.r) lines.reverse();
+  const series = unit === 'rsyslog' && eng.s.ops?.readings.series;
+  const sawBoth = series?.ok && series.changeSeq === eng.s.changeSeq &&
+    [4,5].every(k => lines.some(l => l.endsWith(': ' + series.id + '-' + k)));
+  eng.event({ type: 'journal', host: d.id, unit, ...(sawBoth ? { sawBoth:true } : {}) });
   const L = lines.length ? lines : ['-- No entries --'];
   if (opt.f) L.push('^C', simNote('journalctl -f keeps printing new lines until you press Ctrl+C. The simulator stopped it here, as if you had.'));
   if (rest.length) L.push(simNote('matches such as _PID=702 are not simulated.'));

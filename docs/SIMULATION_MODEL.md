@@ -94,6 +94,14 @@ M41–M43 add optical media converters in the middle of the WAN. Both Ethernet h
 
 The switch can allow or withhold inline power independently of access VLAN assignment. The model covers the class allowance on the district phone, without modeling every PoE standard or negotiation detail. M45 uses a measured AC load plan and usable watt-hours supplied by this site. It checks the sum of startup peaks against watts and volt-amperes and estimates steady runtime. A copied network loses devices that cannot remain powered. Phone, camera and door tests on that copy check the immediate transfer. The game does not simulate the full 30 minutes of battery chemistry, continued workload or generator operation.
 
+## The operations desk
+
+M46–M50 use the simulated network for UDP delivery. Clock queries and read-only agent polls need replies. Syslog and notification tests check for arrival at the receiver. The district preconfigures the SNMPv3 identity. It models the allowed manager and agent endpoints, omitting credentials and wire encoding. The NTP peer selection speeds up both synchronization and loss of the reference. Reach, offset and stratum illustrate the selected state. There is no oscillator, peer voting or gradual correction loop.
+
+The interface monitor advances a copy of the same Gi0/0 counters by one minute under constant demand. The 32-bit version wraps. The 64-bit version shows the change in full. Clearing the displayed IOS counters preserves the management totals. The transfer desk groups modeled outbound traffic before shaping. The contract and the physical port have different rates. The time estimate assumes a fair share of the carrier under overload, decimal units and a budget including overhead. A deterministic queue penalty affects actual simulated traffic on the WAN. It does not model packet scheduling in detail.
+
+The management restart reads the saved time and logging lines on an isolated network. It also checks all running and startup settings for equality apart from generated headings, and tests the monitoring path and existing service checks on the copy. It does not boot a complete device image or measure downtime.
+
 ## Known simplifications (do not teach these as fact)
 
 - DHCP: the server ignores option 82 contents; lease times come from dhcpd.conf (the camera scope uses 10 minutes so T1/T2 behaviour shows within a shift); T1/T2 retries follow a simplified back-off (half the remaining time, at least 60 s); there is no DHCPDECLINE / ARP conflict check.
@@ -109,7 +117,7 @@ The switch can allow or withhold inline power independently of access VLAN assig
 - IOS CLI: more than 400 valid commands around the exam's topics that the image does not simulate (for example `show ip nat statistics`, `show etherchannel summary`) answer with a labelled "training image" note instead of output or an error. Their list and help texts are from memory and documentation, not from a device.
 - Loss, latency, jitter and MOS are illustrative, not derived from real queueing.
 - Hardware: the ports are those of the named models as far as they are copper: EDGE-RTR is a Cisco 3925E, BRANCH-RTR a 2911, the switches are WS-C3560G-24PS. The SFP slots are not simulated, so `show version` on a switch counts 24 Gigabit interfaces where the real one counts 28. Changing speed or duplex does not make the link flap. `interface Vlan` and `interface Loopback` are accepted and noted, but have no effect.
-- The packet engine omits NTP, SNMP/NetFlow, cloud infrastructure, link aggregation, first-hop redundancy, routing protocols other than OSPF and QoS queues. The field desk models selected decisions and effects separately. The managed virtual handoffs in Act VI add logical interfaces beyond the physical ports of the named routers. The [exam course](EXAM_COURSE.md) covers additional details.
+- The packet engine omits full management protocol exchanges, cloud infrastructure, link aggregation, first-hop redundancy, routing protocols other than OSPF and QoS queues. The field desk models selected decisions and effects separately. The managed virtual handoffs in Act VI add logical interfaces beyond the physical ports of the named routers. The [exam course](EXAM_COURSE.md) covers additional details.
 
 ## Output wording sources
 

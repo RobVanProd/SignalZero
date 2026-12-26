@@ -670,8 +670,8 @@ export class App {
     } else if (st.type === 'patch') { this.overlayKind = 'patch'; this.patchWin.open(); }
     else if (st.type === 'map') {
       this.overlayKind = 'map';
-      const wall = this.mission()?.plant ? 'plant' : this.eng.s.vpn ? 'tunnels' : this.eng.s.remote ? 'remote' : this.eng.s.wlan && !this.challenge ? 'wireless' : 'services';
-      this.mapWin.open(st.id === 'WALL' ? wall : 'topology');
+      if (st.id === 'WALL') this.mapWin.wall();
+      else this.mapWin.open();
     }
     else if (st.type === 'phone') { this.overlayKind = 'dialog'; S.phoneDialog(this); }
     else if (st.type === 'cctv') { this.overlayKind = 'dialog'; S.cctvDialog(this); }

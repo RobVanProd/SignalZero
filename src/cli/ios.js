@@ -2,6 +2,7 @@
 // "?" help, caret errors, running-config, and behaviour driven by the engine.
 import { Grammar, caretLines, tokenize, sameAce } from './parser.js';
 import * as S from './ios-show.js';
+import { LEVELS } from '../engine/operations.js';
 import { fmtIp, parseIp, maskToPrefix, networkOf, overlaps, fmtMask, inSubnet } from '../engine/ipv4.js';
 import { longIf, canonIf, parentIf, portDefaults } from '../engine/model.js';
 import { initialTtl } from '../engine/trace.js';
@@ -162,6 +163,16 @@ function buildGrammar(kind) {
   g.add('exec', 'show configuration', 'sh-start', { old: true });
   g.add(ex, 'show version', 'sh-ver');
   g.add(ex, 'show clock', 'sh-clock');
+  g.add(ex, 'show ntp status', 'sh-ntp');
+  g.add(ex, 'show ntp associations', 'sh-assoc');
+  for (const [prefix,key] of [['ntp server','servers'],['logging host','hosts'],['logging','hosts']]) {
+    g.add('config',prefix + ' <IP>','ops-host',{key});
+    g.add('config','no ' + prefix + ' <IP>','ops-host',{key,remove:true});
+  }
+  LEVELS.forEach((name,level) => {
+    g.add('config','logging trap ' + name,'ops-level',{level});
+    g.add('config','logging trap ' + level,'ops-level',{level});
+  });
   g.add(ex, 'show ip interface brief', 'sh-ipib');
   g.add(ex, 'show interfaces', 'sh-int-all');
   g.add(ex, 'show interfaces <IF>', 'sh-int');
@@ -189,9 +200,9 @@ function buildGrammar(kind) {
   const unimpl = (modes, template, alt) => g.add(modes, template, 'unimpl', { alt });
   // The same, and its "no" form: every line of a configuration can be taken back.
   const known = (modes, template, alt) => { unimpl(modes, template, alt); if (!template.startsWith('no ')) unimpl(modes, `no ${template}`, alt); };
-  for (const t of ['show interfaces description', 'show protocols', 'show users', 'show privilege', 'show history', 'show inventory', 'show line', 'show ntp status', 'show ip ssh', 'terminal monitor']) unimpl(ex, t);
+  for (const t of ['show interfaces description', 'show protocols', 'show users', 'show privilege', 'show history', 'show inventory', 'show line', 'show ip ssh', 'terminal monitor']) unimpl(ex, t);
   for (const t of ['show memory', 'reload', 'debug ip <LINE:rest>', 'telnet <LINE:rest>', 'clear arp-cache']) unimpl('exec', t);
-  for (const t of ['username <LINE:rest>', 'enable secret <LINE:rest>', 'banner motd <LINE:rest>', 'service password-encryption', 'logging buffered <LINE:rest>', 'ntp server <LINE:rest>', 'snmp-server <LINE:rest>', 'ip name-server <LINE:rest>']) known('config', t);
+  for (const t of ['username <LINE:rest>', 'enable secret <LINE:rest>', 'banner motd <LINE:rest>', 'service password-encryption', 'logging buffered <LINE:rest>', 'snmp-server <LINE:rest>', 'ip name-server <LINE:rest>']) known('config', t);
   for (const t of ['interface loopback <NUM:n>', 'interface vlan <VLAN>']) g.add(['config', 'if', 'if-ghost'], t, 'if-ghost');
   if (kind === 'switch') {
     g.add(ex, 'show interfaces status', 'sh-int-status');
@@ -592,12 +603,32 @@ function run(handler, ctx) {
     case 'sh-route-entry': L.push(...S.showIpRouteEntry(eng, dev, args.ip)); eng.event({ type: 'show', host: dev.id, what: 'route' }); return done();
     case 'unimpl': note(`training image: "${ctx.line}" is valid IOS but is not simulated here.${ctx.cmd.alt ? ` Try: ${ctx.cmd.alt}` : ''}`); return done();
     case 'sh-start': {
+      eng.event({type:'show',host:dev.id,what:'startup'});
       L.push(...S.startupConfig(eng, dev));
       if (ctx.cmd.old) note('trainer: this is the saved configuration, the same as "show startup-config". The settings in force now: show running-config');
       return done();
     }
     case 'sh-ver': L.push(...S.showVersion(eng, dev)); return done();
-    case 'sh-clock': L.push(S.showClock(eng)); return done();
+    case 'sh-clock': L.push(S.showClock(eng,dev)); return done();
+    case 'sh-ntp': case 'sh-assoc':
+      L.push(...S.showNtp(eng,dev,handler === 'sh-assoc'));
+      eng.event({type:'show',host:dev.id,what:handler === 'sh-assoc' ? 'peers' : 'ntp'});
+      return done();
+    case 'ops-host': case 'ops-level': {
+      if (!dev.ops) { note('training image: the managed time and logging profile is on EDGE-RTR in Act VIII.'); return done(); }
+      if (handler === 'ops-level') {
+        if (dev.ops.level === ctx.cmd.level) return done();
+        dev.ops.level = ctx.cmd.level;
+      } else {
+        const list = dev.ops[ctx.cmd.key];
+        const present = list.indexOf(args.ip);
+        if (ctx.cmd.remove && present >= 0) list.splice(present,1);
+        else if (!ctx.cmd.remove && present < 0) list.push(args.ip);
+        else return done();
+      }
+      mut(ctx);
+      return done();
+    }
     case 'sh-ipib': L.push(...S.showIpIntBrief(eng, dev)); return done();
     case 'sh-int': L.push(...S.showInterface(eng, dev, args.if)); return done();
     case 'sh-int-all': for (const p of Object.values(dev.ports)) if (p.kind === 'eth') L.push(...S.showInterface(eng, dev, p.name)); return done();
@@ -633,7 +664,11 @@ function run(handler, ctx) {
     case 'clear-log': dev.logging = []; L.push('Clear logging buffer [confirm]', ''); return done();
     case 'clear-counters': {
       L.push(`Clear "show interface" counters on ${args.if ? 'this interface' : 'all interfaces'} [confirm]`);
-      for (const p of Object.values(dev.ports)) if (!args.if || p.name === args.if) p.counters = { inPkts: 0, outPkts: 0, bcast: 0, crc: 0, runts: 0, lateCol: 0, collisions: 0, inErr: 0, outErr: 0, cleared: eng.s.t };
+      for (const p of Object.values(dev.ports)) if (!args.if || p.name === args.if) {
+        const {inOctets,outOctets} = p.counters || {};
+        p.counters = { inPkts: 0, outPkts: 0, bcast: 0, crc: 0, runts: 0, lateCol: 0, collisions: 0, inErr: 0, outErr: 0, cleared: eng.s.t };
+        if (inOctets !== undefined) Object.assign(p.counters,{inOctets,outOctets,clearedBytes:{ inOctets:Math.floor(inOctets),outOctets:Math.floor(outOctets) }});
+      }
       eng.syslog(dev, '%CLEAR-5-COUNTERS', `Clear counter on ${args.if ? 'interface ' + longIf(args.if) : 'all interfaces'} by console`);
       return done();
     }

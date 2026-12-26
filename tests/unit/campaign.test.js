@@ -8,11 +8,17 @@ import { SURVEY } from '../../src/engine/wireless.js';
 import { sampleRadio } from '../../src/game/wlan.js';
 import { testVpn } from '../../src/game/tunnels.js';
 import { plantTest } from '../../src/game/plant.js';
+import { opsTest } from '../../src/game/operations.js';
 import { Campaign } from '../../src/game/campaign.js';
 import { saveFile } from '../../src/cli/index.js';
 
 // Verification steps a careful player would run after fixing each mission.
 const VERIFY = {
+  M46: (run, eng) => { run('EDGE-RTR','show ntp status'); opsTest(eng,'marker'); },
+  M47: (run, eng) => { opsTest(eng,'series'); run('CORE-SRV','journalctl -u rsyslog -n 6'); },
+  M48: (_, eng) => { for (const t of ['poll','file','trap']) opsTest(eng,t,800); },
+  M49: (_, eng) => { opsTest(eng,'copy'); eng.event({type:'voip-test',mos:eng.s.flowState.voice.metric.mos}); },
+  M50: (run, eng) => { run('EDGE-RTR','enable','show startup-config | include ntp|logging'); opsTest(eng,'rehearse'); },
   M41: (run, eng) => { plantTest(eng,'meter'); run('CORE-SRV','curl -6 https://backup6.example.net/health'); },
   M42: (run, eng) => { plantTest(eng,'trace'); plantTest(eng,'meter'); run('CORE-SRV','curl -6 https://backup6.example.net/health'); },
   M43: (_, eng) => { plantTest(eng,'meter'); eng.event({ type:'voip-test',mos:eng.s.flowState.voice.metric.mos }); },

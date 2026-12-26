@@ -139,6 +139,21 @@ export const BRIEF_CHECKS = {
   M45: check('Peak load can exceed either rating', 'Runtime alone guarantees startup',
     'The battery can have enough energy while the inverter cannot supply a brief peak. The printer draws most at startup.',
     'Compare peak watts and VA with the ratings. Move one load and recompute runtime.'),
+  M46: check('Check each clock against a shared reference', 'Assume the earlier stamp must be correct',
+    'A consistent offset can reorder events. A reachable, trusted clock lets you compare both devices with the same timeline.',
+    'Read the NTP associations. Compare a fresh marker with the old entry after correcting the source.'),
+  M47: check('Levels 0 through 3', 'Levels 3 through 7',
+    'Smaller syslog numbers are more severe. Errors is level 3. A threshold of 3 excludes notifications at 5.',
+    'Send markers on either side of the required threshold. Compare the buffer with the central journal.'),
+  M48: check('A full turn can disappear between reads', 'The second number always includes every turn',
+    'A counter rolls over to zero. Two 32-bit readings alone may hide one or more complete turns.',
+    'Try the same minute with ifOutOctets and then ifHCOutOctets. Compare the differences.'),
+  M49: check('Flow endpoints and bytes over time', 'Total bytes at the interface alone',
+    'An interface total combines conversations. Flow records identify which endpoints contributed the load.',
+    'Compare each destination with the archive record, then predict what happens if that job takes longer.'),
+  M50: check('The saved startup configuration', 'The last terminal command history',
+    'A live change can disappear after a restart. The device loads its startup configuration at boot.',
+    'Compare the live policy and the saved one with the approved change before rehearsing a restart.'),
 };
 
 // Keep the two positions balanced and stable within an incident. Nothing

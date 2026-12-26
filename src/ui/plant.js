@@ -1,7 +1,8 @@
 // Rack C meter, Ward B inline supply and protected outlets. All edits
 // represent live work. The mains transfer runs on a disposable district.
-import { h, clear } from './dom.js';
-import { button, buttons, tag, letterhead, facts, grid } from './field-instruments.js';
+import { IncidentPanel } from './incident-panel.js';
+import { h } from './dom.js';
+import { button, buttons, tag, grid } from './field-instruments.js';
 import { OPTICS, SPAN, fiberReport, UPS, batteryReport, inlineClass, INLINE } from '../engine/plant.js';
 import { changePlant, plantTest } from '../game/plant.js';
 
@@ -139,20 +140,10 @@ function outlets(eng, p, change) {
         b.ok ? 'Startup and runtime meet the plan. Check the services under load.' : 'Reduce the steady load to reach 30 minutes.'));
 }
 
-export class PlantPanel {
+export class PlantPanel extends IncidentPanel {
   constructor(app) {
-    this.app = app;
-    this.p = app.eng.s.plant;
-    this.order = app.mission().plant;
-    this.status = h('div',{class:'fd-status',role:'status'});
-    this.pane = h('div',{class:'fd-scroll scroll',tabindex:-1});
-    this.el = h('div',{class:'fd fd-live pl'},this.status,this.pane);
+    super(app,'plant',app.eng.s.plant);
     this.paint();
-  }
-
-  go(id) {
-    this.app.closeOverlay();
-    this.app.travelTo(id);
   }
 
   act(key, value) {
@@ -172,72 +163,30 @@ export class PlantPanel {
     if (key === 'trace') this.pane.querySelector('.pl-trace')?.scrollIntoView({block:'center'});
   }
 
-  ticket() {
-    const { app, order:t } = this;
-    const hint = app.currentHint();
-    this.guide = h('div');
-    return h('article',{class:'fd-ticket slip canary holes'},letterhead('field'),tag(t.id + '  /  ' + t.code),
-      h('h2',{},t.title), h('p',{},t.task), facts(plantFacts(t.phase)), this.guide,
-      app.coach.active && h('details',{},h('summary',{},'How to read this'),h('p',{},t.why),h('p',{},t.tryIt)),
-      h('details',{class:'fd-incident-hints'},h('summary',{},'Incident hints'),hint.text && h('p',{},hint.text),
-        hint.next && button(hint.label,() => { app.useHint(); this.paint(); },'small',{'data-pl':'hint'})));
-  }
+  facts() { return plantFacts(this.order.phase); }
 
-  paint(message = '') {
-    const { app,pane,p,order:t } = this;
-    const top = pane.scrollTop;
-    const details = [...pane.querySelectorAll('details')].map(d => d.open);
-    const active = document.activeElement;
-    const focus = pane.contains(active) && (active.id || active.dataset.pl);
-    const change = (k,v) => this.act(k,v);
+  instrument() {
+    const { app,p,order:t } = this;
     const shot = p.readings.trace?.changeSeq === app.eng.s.changeSeq;
     const title = t.phase < 3 ? 'Optical handoff' : t.phase === 3 ? 'Endpoint supply' : 'Battery outlets';
-    this.note = h('div',{class:'fd-note',role:'status'},message);
-    this.results = t.tests.map((test,i) => {
-      const act = test.test ? button(test.title,() => this.act(test.test),'small',{'data-pl':test.test}) :
-        button('Go to ' + test.where, () => this.go(test.where),'small',{'data-pl':'go'+i});
-      const info = h('div',{class:'vpn-info','aria-live':'polite'});
-      return { test, info, row:h('div',{class:'vpn-reading'},act,info) };
-    });
-    const box = h('section',{class:'glass fd-instrument'},
+    const change = (k,v) => this.act(k,v);
+    return [
       h('div',{class:'fd-meterhead'},h('h3',{},title),tag('Live  /  ' + (t.phase < 3 ? 'Rack C' : 'Ward B'))),
       t.phase < 3 ? optical(p,change,shot) : t.phase === 3 ? power(app.eng) : outlets(app.eng,p,change),
       p.previous && buttons(button('Undo last change',() => this.act('undo'),'small ghost',{'data-pl':'undo'})),
-      this.note,
-      h('section',{class:'vpn-checks'},tag('Sign-off  /  After the last change'),this.results.map(r => r.row),
-        t.phase === 4 && note('Cuts mains on a copy, then checks the live call, camera feeds and controller on that copy.')));
-    clear(pane).append(h('div',{class:'fd-inner fd-desk'},this.ticket(),box));
-    pane.querySelectorAll('details').forEach((d,i) => { d.open = !!details[i]; });
-    this.last = null;
-    this.refresh();
-    pane.scrollTop = top;
-    if (focus) pane.querySelector('[id="' + focus + '"],[data-pl="' + focus + '"]')?.focus({preventScroll:true});
+    ];
   }
 
-  refresh() {
-    const { app,order:t,p } = this, eng = app.eng;
+  footer() {
+    const t = this.order;
+    return t.phase === 4 && note('Cuts mains on a copy, then checks the live call, camera feeds and controller on that copy.');
+  }
+
+  live() {
+    const eng = this.app.eng,t = this.order;
     const flow = eng.s.flowState[t.phase < 2 ? 'backup' : t.phase < 4 ? 'voice' : 'reserve'];
     const up = t.phase < 3 ? eng.linkStatus('wan').up : t.phase === 3 ? eng.linkStatus('swb-phone').up : flow.ok;
     const live = t.phase < 3 ? 'Ethernet handoff' : t.phase === 3 ? 'Phone link' : 'Reserve';
-    const step = app.coach.active && app.coach.current();
-    const tests = app.campaign.evidenceStatus();
-    const key = JSON.stringify([tests,step?.id,up,flow.detail,eng.s.changeSeq]);
-    if (key === this.last) return;
-    this.last = key;
-    this.status.textContent = live + (up ? ' up' : ' down') + '   /   ' + flow.detail;
-    this.status.classList.toggle('up',up && flow.ok);
-    for (const [i,entry] of this.results.entries()) {
-      const { test, row, info } = entry;
-      const reading = p.readings[test.test];
-      const fresh = reading?.changeSeq === eng.s.changeSeq;
-      const passed = tests[i].ok;
-      row.className = 'vpn-reading' + (passed ? ' pass' : fresh && !reading.ok ? ' miss' : '');
-      const label = passed ? 'Verified' : !reading ? 'Pending' : !fresh ? 'Retest' :
-        reading.ok ? 'Repeat after repair' : 'Failed';
-      clear(info).append(h('b',{},label), h('samp',{}, test.cmd || (fresh ? reading.value : test.title)));
-    }
-    clear(this.guide);
-    if (step) this.guide.append(h('aside',{},tag('Next step  /  '+step.title), h('p',{},step.how),
-      step.where !== 'WALL' && buttons(button('Go to '+step.where,() => this.go(step.where),'small'))));
+    return {text:live + (up ? ' up' : ' down') + '   /   ' + flow.detail,up:up && flow.ok};
   }
 }

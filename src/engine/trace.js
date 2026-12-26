@@ -67,6 +67,9 @@ export function pathImpairment(eng, path) {
 /** What a router does with a packet addressed to one of its own interfaces. */
 function routerService(pkt, ingress, dev) {
   if (pkt.proto === 'icmp') return 'echo';
+  // Read-only SNMPv3 profile provisioned for the district manager.
+  if (pkt.proto === 'udp' && pkt.dport === 161 && dev?.ops?.manager === pkt.src &&
+      pkt.dst === dev.ops.agent) return 'udp-open';
   // ---- ospf (Act II): IOS routers with SSH on their vty lines accept TCP 22 (access-class is checked by the session)
   if (pkt.proto === 'tcp' && pkt.dport === 22 && dev?.os === 'ios' && (dev.vty?.transport ?? ['ssh']).includes('ssh')) return 'tcp-open';
   if (pkt.proto === 'tcp') return 'tcp-refused';

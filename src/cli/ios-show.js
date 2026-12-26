@@ -6,6 +6,7 @@ import { l3Ifaces, describeAddr, hostAddr, lookup } from '../engine/routing.js';
 import { wallClock, BASE_LOAD } from '../engine/engine.js';
 import { natRows } from '../engine/nat.js';
 import { INLINE as POE, inlineClass } from '../engine/plant.js';
+import { LEVELS, SERVER, managementLines, clockReport } from '../engine/operations.js';
 import { interfaceConfig6, routesConfig6, aclsConfig6 } from './ios-show6.js'; // ---- ipv6
 import { ospfInterfaceLines, routerOspfConfig, lineConfig, ospfRouteText, ospfRouteEntry, ifBwMtu } from './ios-ospf.js'; // ---- ospf (Act II)
 
@@ -160,6 +161,7 @@ export function runningConfig(eng, d) {
   body.push(`username admin privilege 15 secret ${d.kind === 'router' ? '9 $9$nhEmQVczB7dqsO$X.HsgL6x1il0RxkOSSvyQYwucySCt7qFm4v7pqCxkKM' : '5 $1$bac996e2$qOIAhVE8NdotO4CZIWy151'}`, '!', 'ip ssh version 2', '!');
   if (d.relayTrustAll) body.push('ip dhcp relay information trust-all', '!');
   if (d.lldp) body.push('lldp run', '!');
+  if (d.ops) body.push(...managementLines(d.ops), '!');
   if (d.kind === 'switch') {
     if (d.snoop.vlans.length) body.push(`ip dhcp snooping vlan ${fmtRangeList(d.snoop.vlans)}`);
     if (d.snoop.opt82 === false) body.push('no ip dhcp snooping information option');
@@ -288,14 +290,21 @@ export function showInterface(eng, d, name) {
     const dup = st.duplex === 'full' ? 'Full-duplex' : 'Half-duplex';
     L.push(`  ${dup}, ${st.speed}Mb/s, media type is 10/100/1000BaseTX`);
   } else L.push('  Auto-duplex, Auto-speed, media type is 10/100/1000BaseTX');
-  const bytes = k => Math.max(0, n(k) - n('bcast')) * 512 + Math.min(n(k), n('bcast')) * 64;
+  const bytes = k => {
+    const key = k === 'inPkts' ? 'inOctets' : 'outOctets';
+    if (c[key] !== undefined) return n(key) - (c.clearedBytes?.[key] || 0);
+    return Math.max(0, n(k) - n('bcast')) * 512 + Math.min(n(k), n('bcast')) * 64;
+  };
   L.push(
     '  input flow-control is off, output flow-control is unsupported',
     '  ARP type: ARPA, ARP Timeout 04:00:00',
     `  Last clearing of "show interface" counters ${c.cleared !== undefined ? fmtAgo(eng.s.t - c.cleared) : 'never'}`,
     '  Input queue: 0/75/0/0 (size/max/drops/flushes); Total output drops: 0',
     '  Queueing strategy: fifo',
-    ...['input', 'output'].map(x => `  5 minute ${x} rate ${Math.round(load.bps / 1000) * 1000} bits/sec, ${Math.round(load.pps)} packets/sec`),
+    ...['input', 'output'].map(x => {
+      const avg = x === 'output' && p.outLoad ? p.outLoad : load;
+      return `  5 minute ${x} rate ${Math.round(avg.bps / 1000) * 1000} bits/sec, ${Math.round(avg.pps)} packets/sec`;
+    }),
     `     ${n('inPkts')} packets input, ${bytes('inPkts')} bytes, 0 no buffer`,
     `     Received ${n('bcast')} broadcasts (${Math.floor(n('bcast') * 0.3)} multicasts)`,
     `     ${n('runts')} runts, 0 giants, 0 throttles`,
@@ -497,10 +506,25 @@ export function showVersion(eng, d) {
   ];
 }
 
-export function showClock(eng) {
-  const w = wallClock(eng.s.t);
+export function showClock(eng,d) {
+  const { synced,offset } = d?.ops ? clockReport(eng,d) : { offset:0 };
+  const w = wallClock(eng.s.t + offset);
   const p2 = n => String(n).padStart(2, '0');
-  return `*${p2(w.hh)}:${p2(w.mm)}:${p2(w.ss)}.${String(Math.floor((eng.s.t % 1) * 1000)).padStart(3, '0')} UTC ${w.dow.slice(0, 3)} ${w.mon} ${w.day} ${w.year}`;
+  return `${synced ? '' : '*'}${p2(w.hh)}:${p2(w.mm)}:${p2(w.ss)}.${String(Math.floor((eng.s.t % 1) * 1000)).padStart(3, '0')} UTC ${w.dow.slice(0, 3)} ${w.mon} ${w.day} ${w.year}`;
+}
+
+export function showNtp(eng,d,assoc) {
+  if (!d.ops?.servers.length) return ['%NTP is not enabled.'];
+  const { synced } = clockReport(eng,d);
+  if (!assoc) return synced ?
+    ['Clock is synchronized, stratum 3, reference is ' + fmtIp(SERVER), 'clock offset is 0.0000 msec'] :
+    ['Clock is unsynchronized, stratum 16, no reference clock'];
+  return ['     address          ref clock       st  when  poll reach',
+    ...d.ops.servers.map(ip => {
+      const current = synced && ip === SERVER;
+      return (current ? '*~' : ' ~') + '   ' + pad(fmtIp(ip),17) +
+        (current ? '192.0.2.30       2    0    64   377' : '.INIT.          16    -    64     0');
+    }), ' * sys.peer, ~ configured'];
 }
 
 export function showCdp(eng, d, only = null) {
@@ -594,6 +618,8 @@ export function showLogging(eng, d) {
     'Syslog logging: enabled (0 messages dropped, 0 flushes, 0 overruns)',
     '    Console logging: level debugging',
     '    Buffer logging:  level debugging',
+    ...(d.ops ? ['    Trap logging: level ' + LEVELS[d.ops.level],
+      ...d.ops.hosts.map(ip => '        Logging to ' + fmtIp(ip) + ' (udp port 514)')] : []),
     '', `Log Buffer (8192 bytes):`,
   ];
   for (const e of d.logging || []) L.push(e.text);
