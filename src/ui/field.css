@@ -826,3 +826,17 @@
 @media(max-width:390px){
   .monitor-lab .fd-grid :is(th,td){padding-inline:5px}
 }
+.wp-load{display:flex;align-items:center;gap:10px;font:600 13px var(--mono);margin-bottom:12px}
+.wp-load>div{position:relative;flex:1;display:flex;min-width:0;background:var(--bg)}
+.wp-load i{font-style:normal;text-align:center;line-height:2;color:var(--bg);overflow:hidden;white-space:nowrap}
+.wp-group-B{background:var(--data)}
+.wp-group-K{background:var(--sodium)}
+.wp-group-R{background:var(--phos)}
+.wp-load b{position:absolute;top:-4px;bottom:-4px;left:75%;width:3px;background:var(--paper);box-shadow:0 0 4px var(--bg)}
+.wp-load samp{color:var(--paper2)}
+.quality-lab .wp-block .fd-grid table{table-layout:fixed;width:100%;min-width:0}
+.quality-lab .wp-block .fd-grid tr>*:first-child{width:13%}
+.quality-lab .wp-block .fd-grid tr>*:nth-child(3){width:28%}
+@media(max-width:480px){
+ .quality-lab .wp-block .fd-grid tr>*{padding:6px 4px;font-size:11px;overflow-wrap:normal}
+}

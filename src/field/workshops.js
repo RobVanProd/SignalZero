@@ -6,7 +6,8 @@ import { primerFor } from './index.js';
 import { lessonDue } from '../game/lesson.js';
 
 export const WORKSHOPS = {
-  F25:['L10'], F31:['L19'], F32:['L19'], F79:['L19'],
+  F33:['L20'],
+  F25:['L10','L20'], F31:['L19'], F32:['L19'], F79:['L19'],
   F14:['L18'], F15:['L18'],
   F13:['L17'], F50:['L17'],
   F01:['L06'], F02:['L01'], F03:['L02'], F04:['L03'], F05:['L03'], F06:['L08'],
@@ -19,6 +20,7 @@ export const WORKSHOPS = {
   F91:['L01'], F92:['L04','L10'], F93:['L03'], F94:['L05'],
 };
 const reasons = {
+  L20:'Compare the same call with and without an upload. Set a limit that preserves both services.',
   L19:'Check the same event on two clocks and measure traffic between polls.',
   L18:'Check a powered port and its data path separately. Transfer the equipment room to a protected supply.',
   L17:'Read both directions of the optical handoff. Find a loss that a ping can miss.',

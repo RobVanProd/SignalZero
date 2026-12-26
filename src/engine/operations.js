@@ -60,21 +60,21 @@ export function logEvent(eng, dev, code, msg) {
 // before carrier shaping. The operator can cap one conversation. All
 // rates and byte counts use decimal units and include modeled overhead.
 export function traffic(ops) {
-  const rows = [
+  const rows = (ops.groups || [
     { id:'B', from:'10.42.20.0/24', to:'Staff cloud', dst:'TCP 443', demand:120 },
     { id:'K', from:'CORE-SRV', to:'2001:db8:203::20', dst:'TCP 443', demand:ops.archiveRate ?? (ops.phase === 3 ? 880 : 600) },
     { id:'R', from:'10.42.10.0/24', to:'Radiology', dst:'TCP 443', demand:80 },
-  ].map(r => {
+  ]).map(r => {
     const rate = ops.shaper === r.id ? Math.min(r.demand,ops.ceiling) : r.demand;
     return { ...r, rate, bytes:r.demand * 1e6 * POLL / 8 };
   });
   const output = rows.reduce((n,r) => n + r.rate,0);
   const spare = CIRCUIT - output, excess = Math.max(-spare,0);
-  const copy = rows.find(r => r.id === 'K');
-  const seconds = Math.ceil(FILE_GB * 8000 / (copy.rate * Math.min(1,CIRCUIT/output)));
+  const copy = rows.find(r => r.id === (ops.copyId || 'K'));
+  const seconds = copy.rate ? Math.ceil((ops.fileGB || FILE_GB) * 8000 / (copy.rate * Math.min(1,CIRCUIT/output))) : null;
   const protectedFlows = rows.every(r => r === copy || r.rate === r.demand);
   return { rows,output,spare,excess,seconds,protectedFlows,
-    ok:spare >= 90 && seconds <= 480 && protectedFlows };
+    ok:spare >= (ops.reserve || 90) && seconds!==null && seconds <= (ops.deadline || 480) && protectedFlows };
 }
 
 // The scheduler feeds one interface. Use the same byte counters for
