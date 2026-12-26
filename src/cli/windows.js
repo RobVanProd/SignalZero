@@ -460,7 +460,10 @@ function curl(eng, d, args) {
     if (r.error.refused) N.push({ t: 'note', text: 'trainer: the host answered with a TCP reset: it is reachable, but nothing is listening on that port.' });
     else if (r.error.code === 28) N.push({ t: 'note', text: 'trainer: no answer at all (timeout) usually means a path, routing or filtering problem, not a stopped service.' });
   } else if (r.stage === 'tls') {
-    Object.assign(part, { err: ['curl: (60) schannel: SNI or certificate check failed: SEC_E_WRONG_PRINCIPAL (0x80090322) - The target principal name is incorrect.', 'More details here: https://curl.se/docs/sslcerts.html', '', 'curl failed to verify the legitimacy of the server and therefore could not', 'establish a secure connection to it. To learn more about this situation and', 'how to fix it, please visit the webpage mentioned above.'], code: 60 });
+    const issue = r.error.problem === 'expired' ? 'SEC_E_CERT_EXPIRED - The received certificate has expired.' :
+      r.error.problem === 'untrusted' ? 'SEC_E_UNTRUSTED_ROOT - The certificate chain ends at an untrusted root.' :
+        'SEC_E_WRONG_PRINCIPAL (0x80090322) - The target principal name is incorrect.';
+    Object.assign(part, { err: ['curl: (60) schannel: SNI or certificate check failed: ' + issue, 'More details here: https://curl.se/docs/sslcerts.html', '', 'curl failed to verify the legitimacy of the server and therefore could not', 'establish a secure connection to it. To learn more about this situation and', 'how to fix it, please visit the webpage mentioned above.'], code: 60 });
   } else if (r.stage === 'http' && !r.status) {
     Object.assign(part, { err: [curlNoAnswer(r, u, true)], code: r.error.code });
     if (r.error.code !== 56) N.push({ t: 'note', text: 'trainer: the connection was made, so the port is open. What listens there is not a web server.' });
@@ -473,7 +476,7 @@ function curl(eng, d, args) {
   const out = curlOutput(o, r, part);
   const L = [...V, ...out.lines, ...(o.v && part.body !== null ? [`* Connection #0 to host ${u.host} left intact`] : []), ...N];
   if (r.stage === 'resolve' && r.resolve?.rcode === 'NOERROR' && !o['4'] && !o['6']) L.push({ t: 'note', text: `trainer: ${u.host} exists in DNS but has no A record. Windows only asks for the AAAA (IPv6) record when the PC has an IPv6 address other than link-local, and this PC has none.` });
-  eng.event({ type: 'http', host: d.id, url: url.toLowerCase(), hostname: u?.host, ip: r.ip, ok: !!r.ok, status: r.status ?? null, stage: r.stage, code: r.error?.code ?? null, cache: !!r.resolve?.fromCache, ...(r.family === 6 ? { family: 6 } : {}) });
+  eng.event({ type: 'http', host: d.id, ...(o.k ? {insecure:true} : {}), ...(r.access ? {access:r.access} : {}), url: url.toLowerCase(), hostname: u?.host, ip: r.ip, ok: !!r.ok, status: r.status ?? null, stage: r.stage, code: r.error?.code ?? null, cache: !!r.resolve?.fromCache, ...(r.family === 6 ? { family: 6 } : {}) });
   return { lines: L, trace: r.connect, code: out.code };
 }
 

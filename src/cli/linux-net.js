@@ -466,7 +466,9 @@ export function curlLinux(eng, d, args) {
     part.code = r.error.code;
     part.err = [giveUp ?? (r.error.code === 28 ? `curl: (28) Failed to connect to ${u.host} port ${u.port} after 13${String(Math.floor(eng.rand() * 9000)).padStart(4, '0')} ms: Couldn't connect to server` : `curl: (7) Failed to connect to ${u.host} port ${u.port} after ${r.connect?.reason === 'arp-fail' ? 3050 + Math.floor(eng.rand() * 20) : 0} ms: Couldn't connect to server`)];
     if (o.v) V.push(`* ${part.err[0].replace(/^curl: \(\d+\) /, '')}`, '* Closing connection');
-  } else if (r.stage === 'tls') Object.assign(part, { err: [`curl: (60) SSL: no alternative certificate subject name matches target host name '${u.host}'`, 'More details here: https://curl.se/docs/sslcerts.html', '', 'curl failed to verify the legitimacy of the server and therefore could not', 'establish a secure connection to it. To learn more about this situation and', 'how to fix it, please visit the web page mentioned above.'], code: 60 });
+  } else if (r.stage === 'tls') Object.assign(part, { err: [r.error.problem === 'expired' ? 'curl: (60) SSL certificate problem: certificate has expired' :
+    r.error.problem === 'untrusted' ? 'curl: (60) SSL certificate problem: unable to get local issuer certificate' :
+      `curl: (60) SSL: no alternative certificate subject name matches target host name '${u.host}'`, 'More details here: https://curl.se/docs/sslcerts.html', '', 'curl failed to verify the legitimacy of the server and therefore could not', 'establish a secure connection to it. To learn more about this situation and', 'how to fix it, please visit the web page mentioned above.'], code: 60 });
   else if (!r.status) {
     Object.assign(part, { err: [curlNoAnswer(r, u, false)], code: r.error.code });
     if (o.v && u.scheme === 'http') V.push(`> ${o.I ? 'HEAD' : 'GET'} ${u.path} HTTP/1.1`, `> Host: ${hostHeader(o, u)}`, `> User-Agent: ${o.A ?? 'curl/8.5.0'}`, '> Accept: */*', '> ', `* ${part.err[0].replace(/^curl: \(\d+\) /, '')}`, '* Closing connection');
@@ -480,7 +482,7 @@ export function curlLinux(eng, d, args) {
     if (!o.I) part.body = r.body;
   }
   const out = curlOutput(o, r, part);
-  eng.event({ type: 'http', host: d.id, url: url.toLowerCase(), hostname: u?.host, ip: r.ip, ok: !!r.ok, status: r.status ?? null, stage: r.stage, code: r.error?.code ?? null, ...(r.family === 6 ? { family: 6 } : {}) });
+  eng.event({ type: 'http', host: d.id, ...(o.k ? {insecure:true} : {}), ...(r.access ? {access:r.access} : {}), url: url.toLowerCase(), hostname: u?.host, ip: r.ip, ok: !!r.ok, status: r.status ?? null, stage: r.stage, code: r.error?.code ?? null, ...(r.family === 6 ? { family: 6 } : {}) });
   const L = [...V, ...out.lines];
   // -v talks on stderr. A body that does not end its line waits in the output buffer until curl ends, so it comes last.
   if (o.v && r.stage === 'http' && r.status) L.splice(part.body !== null && o.o === undefined && !o.O ? V.length + part.head.length : L.length, 0, `* Connection #0 to host ${u.host} left intact`);

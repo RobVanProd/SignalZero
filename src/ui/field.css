@@ -583,3 +583,25 @@
 .operations .fd-settings{margin:14px 0}
 .operations .fd-grid td{overflow-wrap:normal}
 @media(max-width:1110px){.op-levels{grid-template-columns:minmax(0,1fr)}}
+
+/* Access desk */
+.badges .fd-settings{margin-top:14px}
+.badges .fd-instrument samp{display:block;font:500 13px/1.5 var(--mono)}
+.badges .fd-instrument .ok{color:var(--phos)}
+.badges .fd-instrument .bad{color:var(--fault)}
+.ac-grid{background:var(--bg);padding:11px 12px;margin:8px 0;border:1px solid var(--rule)}
+.ac-grid>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.ac-grid span{padding:5px 2px;font-size:14px;text-align:center;background:var(--panel);margin:7px 0 0}
+.ac-grid small{color:var(--paper2)}
+.badges .ac-grid samp{font-weight:600;font-size:19px}
+.ac-kits b{display:block;margin:4px 0 8px}
+.ac-radio{display:flex;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule);gap:8px 12px;flex-wrap:wrap}
+.ac-radio strong,.ac-bundles strong{font:600 14px var(--mono);color:var(--sodium)}
+.ac-radio .btn{margin-left:auto}
+.ac-bundles>div{display:grid;align-items:center;grid-template-columns:18px minmax(0,1.5fr) 1fr .68fr;gap:6px 8px;padding:10px;font-size:14px}
+.ac-bundles .selected{background:var(--bg);box-shadow:inset 3px 0 var(--sodium)}
+@media(max-width:1110px){
+  .ac-bundles>div{grid-template-columns:18px minmax(0,1fr) auto}
+  .ac-bundles>div span:first-of-type{grid-column:2}
+  .ac-bundles>div span:last-of-type{grid-row:1;grid-column:3}
+}

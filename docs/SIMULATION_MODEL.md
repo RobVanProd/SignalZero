@@ -102,6 +102,12 @@ The interface monitor advances a copy of the same Gi0/0 counters by one minute u
 
 The management restart reads the saved time and logging lines on an isolated network. It also checks all running and startup settings for equality apart from generated headings, and tests the monitoring path and existing service checks on the copy. It does not boot a complete device image or measure downtime.
 
+## Clinic access
+
+M51–M55 add three synthetic HTTPS resources to the clinic. In this lab an access gateway associates each managed desktop with a signed-in identity. An ordinary curl command outside this setup would not automatically establish such an identity. The simulated gateway checks the RADIUS service over UDP and models the separate accounting destination. A missing session produces 401, a refused permission produces 403 and an unavailable identity service produces 503 here. The six-cell table uses the same HTTP service as both workstations. Its read-only preview does not add user records to the journal.
+
+The two demonstration kits have independent factor and session state. Operators select a policy for these fictional records. The model collects no credentials. The radio inventory joins physical inspection records with the switching model. A port shutdown isolates the spare, which stays on separate power until facilities takes it away. The certificate exercise checks supplied name patterns, trust and validity metadata. It does not implement TLS negotiation or issue certificates.
+
 ## Known simplifications (do not teach these as fact)
 
 - DHCP: the server ignores option 82 contents; lease times come from dhcpd.conf (the camera scope uses 10 minutes so T1/T2 behaviour shows within a shift); T1/T2 retries follow a simplified back-off (half the remaining time, at least 60 s); there is no DHCPDECLINE / ARP conflict check.

@@ -154,6 +154,21 @@ export const BRIEF_CHECKS = {
   M50: check('The saved startup configuration', 'The last terminal command history',
     'A live change can disappear after a restart. The device loads its startup configuration at boot.',
     'Compare the live policy and the saved one with the approved change before rehearsing a restart.'),
+  M51: check('Accounting', 'Authentication',
+    'The identity check succeeded. Recording the session is a separate job, with a separate UDP destination.',
+    'Compare the staff response with the accounting receipt at CORE-SRV.'),
+  M52: check('The server received and declined the request', 'The client has no route to the server',
+    'A 403 is a response from the HTTP service. This gateway returns it when a signed-in user lacks the required permission.',
+    'Try the rota and the rounds list from each desk. Compare all four results.'),
+  M53: check('The tablet’s active session', 'The badge color',
+    'A session can stay open after a factor has been revoked. Match the old session to the missing kit before closing it.',
+    'Read both columns for the old kit and try a fresh request on the replacement.'),
+  M54: check('Match the radio and wired addresses to the inventory', 'Assume two radios with one name are an attack',
+    'Several legitimate access points can advertise the same SSID. Corroborate the radio observation with records and inspection.',
+    'Find the Ethernet address recorded by the crew in the guest VLAN table.'),
+  M55: check('The subject alternative names', 'The client’s source port',
+    'The service identity must cover the name requested by the client. The source port changes between connections.',
+    'Check how many DNS labels each wildcard could cover. Then check validity and issuer.'),
 };
 
 // Keep the two positions balanced and stable within an incident. Nothing

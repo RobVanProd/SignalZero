@@ -1,6 +1,7 @@
 import { RESPONSES } from './response.js';
 import { POWER_LIGHT, RESTORE_POE } from './power-light.js';
 import { LOGBOOK } from './logbook.js';
+import { BADGES, ISOLATE } from './badges.js';
 import { AIRWAVES, ADAPTER } from './airwaves.js';
 import { DISTANCE, VPN_TESTS, TUNNEL_COMMANDS } from './long-distance.js';
 import { VPN, branchReadings, payloadCheck } from '../engine/vpn.js';
@@ -267,5 +268,25 @@ for (const t of LOGBOOK) {
     ...t.tests.map((test,i) => test.cmd ? verify(test.where,test.cmd,test.how,i) :
       { id:'desk-' + i,title:test.title,proof:i,where:test.where,must:true,done:c => c.proof(i),
         how:(test.test ? 'Open M → Operations. Press ' + test.title + '. ' : '') + test.how,learned:'' }),
+  ];
+}
+
+for (const t of BADGES) {
+  FIELD_NOTES[t.id] = t.prompt;
+  const actions = t.phase === 3 ? [
+    repair('isolate',sw,ISOLATE.join(' · '),t.fixTitle,
+      'The wired address ends in 6101. The survey can still hear a transmitter using its own power.',goal(0)),
+    {id:'collect',title:'Recover the spare',where:'WALL',must:true,
+      how:'Open M → Access. Find the tag outside the installation order. Request collection by the crew.',learned:t.why,done:goal(1)},
+  ] : [
+    {id:'access',title:t.fixTitle,where:'WALL',must:true,
+      how:'Open M → Access. ' + t.walkthrough, learned:t.why,done:goal(0)},
+  ];
+  SHIFT_COACH[t.id] = [
+    inspect('inspect',...t.inspect,t.observation),
+    ...actions,
+    ...t.tests.map((test,i) => test.cmd ? verify(test.where,test.cmd,test.how,i) :
+      {id:'access-' + i,title:test.title,proof:i,where:test.where,must:true,done:c=>c.proof(i),
+        how:'Open M → Access. Press ' + test.title + '. ' + test.how,learned:''}),
   ];
 }

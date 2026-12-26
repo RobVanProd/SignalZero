@@ -57,7 +57,7 @@ export function curlNoAnswer(r, u, windows) {
 }
 
 /** The words behind a status as nginx sends them; its 503 is wordier than the standard's "Service Unavailable". */
-export const httpReason = status => ({ 200: 'OK', 301: 'Moved Permanently', 404: 'Not Found', 503: 'Service Temporarily Unavailable' })[status] || '';
+export const httpReason = status => ({ 200: 'OK', 301: 'Moved Permanently', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 503: 'Service Temporarily Unavailable' })[status] || '';
 
 const METER = ['  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current', '                                 Dload  Upload   Total   Spent    Left  Speed'];
 

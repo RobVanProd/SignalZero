@@ -3,6 +3,11 @@
 import { h, clear } from './dom.js';
 import { button, buttons, tag, letterhead, facts } from './field-instruments.js';
 
+export function field(key,label,element,suffix = '') {
+  return h('div',{class:'fd-setting'},h('label',{for:'op-' + key},label),
+    h('div',{},element,suffix && h('b',{},suffix)));
+}
+
 export class IncidentPanel {
   constructor(app,kind,state) {
     this.app = app;
@@ -16,6 +21,19 @@ export class IncidentPanel {
   go(id) {
     this.app.closeOverlay();
     this.app.travelTo(id);
+  }
+
+  settings(o,fields) {
+    this.draft = () => Object.fromEntries(fields.map(([key,,el]) =>
+      [key,typeof o[key] === 'number' ? Number(el.value) : el.value]));
+    this.pending = () => Object.entries(this.draft()).some(([key,val]) => o[key] !== val);
+    for (const [key,,el] of fields) el.oninput = () => {
+      el.closest('.fd-setting').classList.toggle('pending',o[key] !== this.draft()[key]);
+      this.note.textContent = this.pending() ? 'Changes pending. Readings still use the live settings.' : '';
+    };
+    return [h('div',{class:'fd-settings'},fields.map(f => field(...f))),
+      buttons(button('Apply settings',() => this.act('apply'),'primary small',{'data-pl':'apply'}),
+        button('Reset form',() => this.paint(),'small ghost',{'data-pl':'reset'}))];
   }
 
   ticket() {

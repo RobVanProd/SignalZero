@@ -19,6 +19,7 @@ const KERNEL = '6.8.0-45-generic';
 /** rndc commands that exist but do nothing in this network. */
 const RNDC_REAL = new Set(['addzone', 'delzone', 'dnssec', 'dnstap', 'dumpdb', 'flushname', 'flushtree', 'freeze', 'halt', 'loadkeys', 'managed-keys', 'modzone', 'notify', 'notrace', 'nta', 'querylog', 'recursing', 'refresh', 'retransfer', 'scan', 'secroots', 'serve-stale', 'showzone', 'sign', 'signing', 'stats', 'stop', 'sync', 'tcp-timeouts', 'thaw', 'trace', 'tsig-delete', 'tsig-list', 'validation', 'zonestatus']);
 const UNITS = {
+  freeradius: { svc:'freeradius', desc:'FreeRADIUS server', docs:'man:radiusd(8)', proc:'freeradius' },
   chrony: { svc:'chrony', desc:'Network Time Protocol client/server', docs:'man:chronyd(8)', proc:'chronyd' },
   rsyslog: { svc:'rsyslog', desc:'System Logging Service', docs:'man:rsyslogd(8)', proc:'rsyslogd' },
   snmptrapd: { svc:'snmptrapd', desc:'Simple Network Management Protocol Trap Daemon', docs:'man:snmptrapd(8)', proc:'snmptrapd' },

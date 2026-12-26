@@ -1,3 +1,4 @@
+import { serviceMission, deskTest } from './service-wall.js';
 import { cli } from './faults.js';
 import { parseIp } from '../engine/ipv4.js';
 import { fiberReport } from '../engine/plant.js';
@@ -8,8 +9,7 @@ const sw = 'DIST-SW-B', inline = 'show power inline';
 const door = 'ping 10.42.40.70';
 export const RESTORE_POE = ['interface g0/6','power inline auto','end'];
 
-const measure = (title, test, how) => ({ title, test, where:'PATCH', how,
-  match: e => e.type === 'plant-test' && e.ok && e.test === test });
+const measure = (title,test,how) => deskTest('plant-test',test,title,how);
 const meter = measure('Measure both ends','meter','Read the spare margin at both receivers. Each needs 3 dB.');
 const trace = measure('Take a new trace','trace','No connector should lose more than 0.5 dB on this run.');
 const upload = { title:'Upload from CORE-SRV', where:'CORE-SRV', cmd:backup,
@@ -92,7 +92,11 @@ export const POWER_LIGHT = [
     goals:[{ label:'All critical devices protected for 30 minutes within both ratings', check:e => e.s.flowState.reserve?.ok }, phone, speech],
     tests:[drill,echo], win:'Door control, cameras and dispatch passed the transfer rehearsal.',
   },
-].map((item, phase) => ({ ...item, phase, id:'M' + (41 + phase) }));
+].map((item, phase) => ({ ...item, phase, id:'M' + (41 + phase),
+  real:phase < 3 ? 'Compare the optic data sheets, cable record and receiver readings. Have a qualified crew isolate and verify a dark fiber before opening any connector.' :
+    phase === 3 ? 'Check the switch budget, the device class and the power available after cable loss.' :
+      'Compare the measured peak load with both inverter ratings. Check the manufacturer’s runtime chart and use an approved maintenance window.',
+}));
 
 export function repairPlant(eng) {
   const { phase, fiber } = eng.s.plant;
@@ -110,21 +114,4 @@ export function repairPlant(eng) {
   }
 }
 
-export function plantMission(plant) {
-  const { id,title,code,brief,task,goals,tests,adjust,tryIt,problem,observation,why } = plant;
-  return {
-    id,title,code,brief,plant,goals,act:7,station:'map',radioStart:brief,radioWin:plant.win,
-    task:task + ' Use M → Plant or the service wall.', objectives:[...plant.objectives,'5.1'],
-    setup:eng => beginPlant(eng,plant.phase),
-    constraints:[{ label:'Keep other district services online', check:e => e.s.plant.baseline.every(id => e.s.flowState[id]?.ok) }],
-    evidence:tests.map(t => ({ label:t.cmd ? t.where + ' · ' + t.cmd : t.title, match:t.match })),
-    hints:[plant.prompt,tryIt,adjust + ' Repeat the checks after your last change.'],
-    debrief: { failure:problem,evidence:observation,fix:adjust,why,real:[
-      plant.phase < 3 ? 'Compare the optic data sheets, cable record and receiver readings. Have a qualified crew isolate and verify a dark fiber before opening any connector.' :
-        plant.phase === 3 ? 'Check the switch budget, the device class and the power available after cable loss.' :
-          'Compare the measured peak load with both inverter ratings. Check the manufacturer’s runtime chart and use an approved maintenance window.',
-      ...(plant.inspect ? [plant.inspect[1]] : []),...tests.filter(t => t.cmd).map(t => t.cmd),
-    ],pitfalls:[tryIt] },
-    reference(eng) { repairPlant(eng); eng.advance(3); },
-  };
-}
+export const plantMission = serviceMission('plant','Plant',7,beginPlant,repairPlant);

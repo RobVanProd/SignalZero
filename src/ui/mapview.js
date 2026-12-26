@@ -3,6 +3,7 @@ import { WirelessPanel } from './wireless.js';
 import { TunnelPanel } from './tunnels.js';
 import { PlantPanel } from './plant.js';
 import { OperationsPanel } from './operations.js';
+import { BadgePanel } from './badges.js';
 // Network map window: live topology, IPAM documentation, service status, change log and quick travel.
 import { h, clear, overlay, tabBar } from './dom.js';
 import { icon } from './icons.js';
@@ -76,6 +77,7 @@ export class MapWindow {
   // Earlier equipment can still be active. Prioritize this incident's controls.
   get servicePanel() {
     const m = this.app.mission(), s = this.app.eng.s;
+    if (m?.badges) return ['badges','Access',BadgePanel];
     if (m?.operations) return ['operations','Operations',OperationsPanel];
     if (m?.plant) return ['plant','Plant',PlantPanel];
     if (s.vpn) return ['tunnels','Tunnels',TunnelPanel];

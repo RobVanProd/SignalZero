@@ -1,9 +1,9 @@
+import { serviceMission, deskTest } from './service-wall.js';
 import { cli } from './faults.js';
 import { EDGE, CORE, clockReport, logReport, pollReport, traffic } from '../engine/operations.js';
 import { beginOps, configureOps, configDiff } from '../game/operations.js';
 
-const meter = (test,title,how) => ({test,title,how,where:'WALL',
-  match:e => e.type === 'ops-test' && e.test === test && e.ok});
+const meter = (...args) => deskTest('ops-test',...args);
 const router = (what,cmd,how) => ({where:EDGE,cmd,how,
   match:e => e.type === 'show' && e.host === EDGE && e.what === what});
 const service = {label:'District monitoring is online',check:e => e.s.flowState.ops.ok};
@@ -113,17 +113,4 @@ export function repairOps(eng) {
   else configureOps(eng,{shaper:'K',ceiling:550});
 }
 
-export function operationsMission(operations) {
-  const { id,title,code,brief,task,goals,tests,adjust,tryIt,problem,observation,why } = operations;
-  return {
-    id,title,code,brief,operations,goals,act:8,station:'map',radioStart:brief,radioWin:operations.win,
-    task:task + ' Use M → Operations or the service wall.', objectives:[...operations.objectives,'5.1'],
-    setup:eng => beginOps(eng,operations.phase),
-    constraints:[{label:'Keep other district services online',check:e => e.s.ops.baseline.every(key => e.s.flowState[key]?.ok)}],
-    evidence:tests.map(t => ({label:t.cmd ? t.where + ' · ' + t.cmd : t.title,match:t.match})),
-    hints:[operations.prompt,tryIt,adjust + ' Repeat the checks after your last change.'],
-    debrief:{failure:problem,evidence:observation,fix:adjust,why,real:[operations.real,
-      ...(operations.inspect ? [operations.inspect[1]] : []),...tests.filter(t => t.cmd).map(t => t.cmd)],pitfalls:[tryIt]},
-    reference(eng) { repairOps(eng); eng.advance(3); },
-  };
-}
+export const operationsMission = serviceMission('operations','Operations',8,beginOps,repairOps,'ops');

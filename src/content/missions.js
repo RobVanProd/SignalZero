@@ -11,6 +11,7 @@ import { buildDistrict as standardDistrict, net, patchConnect, dhcpdConf, zoneFi
 import { RESPONSES, responseMission } from './response.js';
 import { POWER_LIGHT, plantMission } from './power-light.js';
 import { LOGBOOK, operationsMission } from './logbook.js';
+import { BADGES, badgeMission } from './badges.js';
 import { AIRWAVES, wirelessMission } from './airwaves.js';
 import { DISTANCE, distanceMission } from './long-distance.js';
 import { HANDOVER } from './handover.js';
@@ -773,6 +774,7 @@ export const MISSIONS = [
   ...DISTANCE.map(distanceMission),
   ...POWER_LIGHT.map(plantMission),
   ...LOGBOOK.map(operationsMission),
+  ...BADGES.map(badgeMission),
 ];
 
 export const ACTS = [
@@ -785,6 +787,7 @@ export const ACTS = [
   { id: 6, title: 'ACT VI · LONG DISTANCE', blurb: 'Bring a nurse online from home and keep two clinics connected through a carrier cut.' },
   { id: 7, title: 'ACT VII · POWER AND LIGHT', blurb: 'Follow a fiber across town and keep the ward working through a power transfer.' },
   { id: 8, title: 'ACT VIII · THE LOGBOOK', blurb: 'Reconstruct the timeline, catch an overloaded circuit and leave the next shift a tested configuration.' },
+  { id: 9, title: 'ACT IX · BADGES', blurb: 'Trace requests from a signed-in desk to the clinic. Keep the right people in and recover a missing authorization.' },
 ];
 
 // Checkpoints hold only the standard replay path, immediately before a

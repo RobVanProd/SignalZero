@@ -2,6 +2,7 @@
 import { linkStatus } from './link.js';
 import { batteryReport } from './plant.js';
 import { EDGE, opsFlow, logEvent, traffic, advanceWanCounters } from './operations.js';
+import { badgeChecks, CLINIC, STAFF, ROTA } from './badges.js';
 import { syncTunnels, tunnelFlow } from './vpn.js';
 import { applyStp, tickStp, detectStorms, flood, carries } from './switching.js';
 import { routeTable, l3Ifaces } from './routing.js';
@@ -512,6 +513,14 @@ export class Engine {
     const s = this.s;
     if (s.vpn) syncTunnels(this);
     for (const [n, f] of s.flows.entries()) {
+      if (f.kind === 'badges') {
+        const policy = badgeChecks(this);
+        const request = httpRequest(this,s.devices[STAFF],'https://' + CLINIC + ROTA,{record:false,sport:52300});
+        const ok = policy.ok && request.status === 200 && !!request.access?.logged;
+        const detail = policy.ok && !ok ? 'Check staff access path' : policy.detail;
+        s.flowState[f.id] = { t:s.t,degraded:false,links:[],ok,detail };
+        continue;
+      }
       if (f.kind === 'operations') {
         s.flowState[f.id] = { t:s.t, degraded:false, links:[], ...opsFlow(this) };
         continue;

@@ -9,11 +9,17 @@ import { sampleRadio } from '../../src/game/wlan.js';
 import { testVpn } from '../../src/game/tunnels.js';
 import { plantTest } from '../../src/game/plant.js';
 import { opsTest } from '../../src/game/operations.js';
+import { accessTest } from '../../src/game/badges.js';
 import { Campaign } from '../../src/game/campaign.js';
 import { saveFile } from '../../src/cli/index.js';
 
 // Verification steps a careful player would run after fixing each mission.
 const VERIFY = {
+  M51: (run,eng) => { run('STAFF-LAPTOP','curl -i https://clinic.ops.example/rota'); accessTest(eng,'audit'); },
+  M52: (run,eng) => { for (const host of ['NURSE-STATION','STAFF-LAPTOP']) run(host,'curl -i https://clinic.ops.example/rounds'); accessTest(eng,'matrix'); },
+  M53: (run,eng) => { accessTest(eng,'revoke'); run('STAFF-LAPTOP','curl -i https://clinic.ops.example/rota'); },
+  M54: (run,eng) => { accessTest(eng,'survey'); run('GUEST-KIOSK','curl https://portal.example.net/'); },
+  M55: (run,eng) => { accessTest(eng,'chain'); run('STAFF-LAPTOP','curl -i https://clinic.ops.example/rota'); },
   M46: (run, eng) => { run('EDGE-RTR','show ntp status'); opsTest(eng,'marker'); },
   M47: (run, eng) => { opsTest(eng,'series'); run('CORE-SRV','journalctl -u rsyslog -n 6'); },
   M48: (_, eng) => { for (const t of ['poll','file','trap']) opsTest(eng,t,800); },

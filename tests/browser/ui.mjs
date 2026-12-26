@@ -16,6 +16,7 @@ import { AIRWAVES, ADAPTER, PORTAL } from '../../src/content/airwaves.js';
 import { DISTANCE, TUNNEL_COMMANDS } from '../../src/content/long-distance.js';
 import { POWER_LIGHT } from '../../src/content/power-light.js';
 import { LOGBOOK } from '../../src/content/logbook.js';
+import { BADGES } from '../../src/content/badges.js';
 import { SURVEY } from '../../src/engine/wireless.js';
 import { lobbyCell, controlsFor, shiftRadio } from '../../src/game/wlan.js';
 import { fieldMission } from '../../src/field/index.js';
@@ -292,6 +293,129 @@ const GROUPS = {
       }), [false, 'M31', ['M20', ...RESPONSES.map(t => t.id)], []]);
     });
     await u.ctx.close();
+    return u.errors;
+  },
+
+  async badges(check) {
+    const u = await player();
+    const p = await u.tab();
+    const open = id => app(p, (_, dev) => window.__SZ__.open(dev), id);
+    const close = () => p.keyboard.press('Escape');
+    const panel = p.locator('.fd-live.badges');
+    const press = id => panel.locator('[data-pl="' + id + '"]').click();
+    const command = s => typed(p,'.cmdline input',s);
+    const visit = async () => {
+      await p.keyboard.press('m');
+      await p.getByRole('tab',{ name:'Access' }).click();
+      await panel.waitFor();
+    };
+    await check('Badges continues a shift completed at M50', async () => {
+      await app(p,a => {
+        a.replayMission(49);
+        a.clearDesk();
+        a.campaign.mission.reference(a.eng);
+        a.eng.advance(5);
+        const camp = { ...a.campaign.st, coach:{}, index:49, done:true, phase:'complete',
+          results:[{ id:'M50', title:a.campaign.mission.title, hints:0, simSeconds:1, changes:2, reputation:500 }] };
+        localStorage.setItem('signalzero.save.v3',JSON.stringify({ v:3,s:a.eng.s,camp,consoles:{} }));
+        a.showTitle();
+      });
+      await p.click('text=Continue night shift');
+      await p.waitForSelector('.coachbrief');
+      assert.deepEqual(await app(p,a=>[a.mission().id,a.campaign.st.results[0].id,a.lastEval.status]),['M51','M50','open']);
+    });
+    for (const t of BADGES) await check(t.id + ' checks both ends and preserves other services', async () => {
+      await p.click('text=Start incident');
+      await open('WALL');
+      await panel.waitFor();
+      assert.match(await panel.textContent(),new RegExp(t.id));
+      await close();
+      await open(t.inspect[0]);
+      if (t.phase===3) await command('enable');
+      await command(t.inspect[1]);
+      await close();
+      await visit();
+      const select = (key,val) => panel.locator('#op-'+key).selectOption(val);
+      if (t.phase===0) {
+        await select('auth','1812');
+        await press('apply');
+        await press('audit');
+        assert.match(await panel.innerText(),/no accounting receipt/);
+        await select('acct','1813');
+        await press('apply');
+      }
+      if (t.phase===1) {
+        assert.match(await panel.locator('.ac-grid').first().innerText(),/403/);
+        await press('matrix');
+        assert.match(await panel.innerText(),/3 \/ 6/);
+        await select('staff','front');
+        await select('nurse','ward');
+        await press('apply');
+      }
+      if (t.phase===2) {
+        await select('revoked','previous');
+        await select('factors','cards');
+        await press('apply');
+        await press('revoke');
+        assert.match(await panel.innerText(),/Old session active/);
+        await select('closed','previous');
+        await select('factors','badge');
+        await press('apply');
+      }
+      if (t.phase===3) {
+        await press('HM-21');
+        assert.match(await panel.locator('.fd-note').innerText(),/active installation/);
+        await press('ST-19');
+        assert.match(await panel.locator('.fd-note').innerText(),/Isolate/);
+        await close();
+        await open('ACCESS-SW');
+        for (const line of ['conf t','int g0/11','shutdown','end']) await command(line);
+        await close();
+        await visit();
+        await press('survey');
+        assert.match(await panel.innerText(),/2 on air/);
+        await press('ST-19');
+      }
+      if (t.phase===4) {
+        const bundles = [['B',/Validity period ended/],['C',/Untrusted issuer/],['E',/Identity accepted/]];
+        for (const [id,msg] of bundles) {
+          await select('bundle',id);
+          await press('apply');
+          assert.match(await panel.innerText(),msg);
+        }
+      }
+      if (t.phase >= 1) {
+        await panel.locator('.fd-incident-hints summary').click();
+        for (const width of [320,390,950,1280]) {
+          await p.setViewportSize({width,height:740});
+          await still(p);
+          assert.deepEqual(await covered(p,'.badges button,.badges select,.badges input'),[],'controls at '+width);
+          assert.equal(await wide(p),0);
+          assert.equal(await panel.locator('.fd-scroll').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+        }
+      }
+      assert.equal(await app(p,a=>a.lastEval.status),'verify');
+      for (const item of t.tests) {
+        if (item.test) {
+          if (!await panel.isVisible()) { await close(); await open('WALL'); }
+          await press(item.test);
+          continue;
+        }
+        await close();
+        await open(item.where);
+        if (item.cmd) await command(item.cmd);
+        else await p.getByRole('button',{ name:'Test call' }).click();
+      }
+      await p.waitForFunction(() => {
+        const a = window.__SZ__.app;
+        return a.overlayKind === 'scene' && performance.now() > a.scene.skippableAt;
+      });
+      await p.keyboard.press('Space');
+      await p.getByRole('button',{ name:t.id === MISSIONS.at(-1).id ? 'Finish the shift' : 'Next incident' }).click();
+    });
+    await check('the saved shift includes five access incidents', async () => {
+      assert.deepEqual(await app(p,()=>JSON.parse(localStorage.getItem('signalzero.save.v3')).camp.results.map(r=>r.id)),['M50', ...BADGES.map(t=>t.id)]);
+    });
     return u.errors;
   },
 

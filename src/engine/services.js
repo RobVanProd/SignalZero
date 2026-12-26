@@ -1,5 +1,6 @@
 // Application services: DHCP (server, relay, client), DNS (authoritative + forwarding, Windows cache), HTTP(S).
 import { flushNeigh } from './neighbor.js';
+import { APP, certificateProblem, protectedRoute } from './badges.js';
 import { fmtIp, parseIp, inSubnet, isApipa } from './ipv4.js';
 import { parseDhcpd, dhcpdRefusal, subnetOptions, isAuthoritative, networkKey } from './parsers/dhcpd.js';
 import { parseZone, zoneLoadFailure } from './parsers/zone.js';
@@ -970,11 +971,15 @@ export function httpRequest(eng, client, url, opts = {}) {
   if (u.scheme === 'https') {
     const names = site.cert?.names || [];
     const asked = u.host.replace(/^\[|\]$/g, ''); // the certificate must match the name in the URL, whatever the Host header says
-    const okName = names.some(n => n === asked || (n.startsWith('*.') && asked.endsWith(n.slice(1)) && asked.split('.').length === n.split('.').length));
-    if (!okName && !opts.insecure) return { ...base, stage: 'tls', ok: false, server, site, error: { code: 60, msg: 'certificate name mismatch', certNames: names } };
+    const problem = certificateProblem(site.cert,asked);
+    if (problem && !opts.insecure) return { ...base, stage:'tls', ok:false, server, site,
+      error:{code:60,msg:{name:'certificate name mismatch',expired:'certificate has expired',untrusted:'untrusted issuer'}[problem],
+        certNames:names,problem} };
   }
-  const route = site.routes?.[u.path] || site.routes?.['*'] || { status: 404, body: '<html><head><title>404 Not Found</title></head></html>', type: 'text/html' };
+  const managed = server.id === APP && eng.s.badges && protectedRoute(eng,client.id,u,opts.record ?? true);
+  const route = managed || site.routes?.[u.path] || site.routes?.['*'] || { status: 404, body: '<html><head><title>404 Not Found</title></head></html>', type: 'text/html' };
   const status = route.status;
   const r = { ...base, stage: 'http', ok: status >= 200 && status < 400, status, body: route.body, type: route.type || 'application/json', server, site, rttMs: p.rttMs };
+  if (managed) r.access = {logged:managed.logged};
   return r;
 }
