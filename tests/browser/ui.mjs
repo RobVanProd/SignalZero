@@ -2083,6 +2083,60 @@ const GROUPS = {
     return u.errors;
   },
 
+  async topics(check) {
+    const u=await player({width:360,height:748});
+    const p=await u.tab();
+    const exam=(fn,...args)=>p.evaluate('('+fn+')(window.__SZ__.exam(),...'+JSON.stringify(args)+')');
+    const visit=async()=>{
+      const job=p.locator('.x-work [data-related]').first();
+      const id=await job.getAttribute('data-related');
+      const record=await exam(e=>JSON.stringify(e.st.items));
+      await job.click();
+      await p.locator('.fd-ticket').waitFor();
+      assert.equal(await p.textContent('.fd-ticket h2'),fieldMission(id).title);
+      await p.getByRole('button',{name:/^Back to course$/i}).click();
+      assert.equal(await exam(e=>JSON.stringify(e.st.items)),record);
+      assert.equal(await job.evaluate(el=>el===document.activeElement),true);
+      assert.ok(await p.locator('.x-work').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    };
+    await check('a missed question leads to a relevant job and back to the same review on a phone',async()=>{
+      await app(p,a=>a.openExam('practice',{ids:['2.4/whypanel']}));
+      assert.equal(await p.locator('.x-work').count(),0);
+      for(let turn=0;turn<2;turn++){
+        const i=await exam((e,right)=>{
+          const c=e.view.session.cur;
+          return c.view.order.indexOf(c.item.options.findIndex(o=>!!o.ok===right));
+        },!!turn);
+        assert.ok(i>=0);
+        await p.locator('.x-opt').nth(i).locator('button').click();
+        await p.locator('.x-next').click();
+      }
+      assert.match(await p.textContent('.x-session'),/0 of 1/);
+      const id=await p.locator('.x-work [data-related]').getAttribute('data-related');
+      assert.ok(fieldMission(id).applied.includes('2.4.patch'));
+      await visit();
+    });
+    await check('equipment practice is available after a practical and only after handing in a mock exam',async()=>{
+      await exam(e=>e.show('practical',{id:'new-desk',seed:7}));
+      assert.equal(await p.locator('.x-work').count(),0);
+      await p.getByRole('button',{name:/^Check my work$/i}).click();
+      await visit();
+      await exam(e=>e.show('paper'));
+      await p.click('.ex .seg button:last-child');
+      await p.click('text=Start the clock');
+      await p.locator('.ex .x-time').waitFor();
+      assert.equal(await p.locator('.x-work').count(),0);
+      await p.click('.x-ptop >> text=Hand in');
+      await p.click('.overlay.ask-ov button:has-text("Hand in")');
+      await p.locator('.x-work').waitFor();
+      const count=await p.locator('[data-related]').count();
+      assert.ok(count>=1 && count<=3);
+      await visit();
+      assert.equal(await exam(e=>e.st.papers.length),1);
+    });
+    return u.errors;
+  },
+
   async course(check) {
     const u = await player();
     let p = await u.tab();
@@ -2245,6 +2299,7 @@ const GROUPS = {
       await p.click('text=Start the clock');
       await p.waitForSelector('.ex .x-time');
       const list = await p.evaluate(() => window.__SZ__.exam().st.running.paper.list);
+      assert.equal(await p.locator('.x-work').count(),0);
       // everything right but the practicals, which stay empty
       await p.evaluate(() => { const e = window.__SZ__.exam(), R = e.st.running; R.paper.list.forEach((q, i) => { if (q.job) return; const it = e.bank.item(q.id, q.seed); const ok = (it.options || []).flatMap((o, k) => (o.ok ? [k] : [])); R.answers[i] = { one: () => ok[0], many: () => ok, order: () => [...it.steps], match: () => Object.fromEntries(it.pairs), type: () => it.accept[0] }[it.kind](); }); });
       await p.waitForTimeout(1200);

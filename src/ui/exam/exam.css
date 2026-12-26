@@ -433,3 +433,12 @@ details.x-whys summary{margin-top:0}
   .x-words.short tbody td:nth-child(2){width:31%}
   .x-dbar,.x-dnote{display:none}
 }
+
+/* Follow a marked topic into an exercise without leaving the report. */
+.x-work{margin:15px 0;max-width:100%;padding:10px 13px;background:var(--wash);border-left:3px solid var(--sodium);overflow-wrap:anywhere}
+.x-work>h4{font:600 13px/1.3 var(--mono);text-transform:uppercase;color:var(--sodium);margin:0 0 10px}
+.x-work>div{margin:10px 0}
+.x-work .chip{white-space:normal;text-align:left;max-width:100%;min-height:36px;font-size:14px;letter-spacing:0}
+.x-work p{font-size:15px;line-height:1.35;margin:5px 0}
+.x-work small,.x-work p.small{line-height:1.4;font-size:13px;color:var(--muted)}
+.x-work p.small{border-top:1px solid var(--rule2);padding-top:7px}

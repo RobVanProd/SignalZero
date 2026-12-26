@@ -76,6 +76,10 @@ The mapping describes opportunities to practice. Some points occur in both roles
 
 ### Checking your progress
 
+On a verified field order, **Try three questions** opens a short round in the course. Every question shares at least one study point with a decision or reading on that order. The round prefers overdue misses, then new questions. Answers use the course’s usual marking and review schedule. Exit the course to see the receipt again. An open draft on that job takes priority if you started another attempt elsewhere.
+
+Practice summaries and mock exam reports offer up to three jobs under **Try it on the field desk**. An imperfect or assisted practical also suggests an exercise. The suggestions use study points from the relevant questions. A question can cover several concepts, so treat the exercise as a place to investigate. It cannot tell which idea caused a mistake. A repair leaves the course score intact. A topic with no related field decision stays in the manual. During a timed mock exam all suggestions wait until the paper is filed.
+
 Every one of the 25 N10-009 objectives links to at least one of the 24 console lessons. Each objective also lists field orders, three-instrument dispatch calls, course practicals, night incidents and targeted Night Shift assignments. From the plan, choose a course practical and check your work. Exit the course to return to that objective. A practical counts as held after two unaided scores of at least 90% separated by 20 hours. Field rechecks require another site and at least 24 hours since the first solo closure.
 
 Choose **Save a practice record → Download CSV** to compare snapshots between sessions. Each row gives the linked and completed activities, solo console diagnoses, console and field rechecks due, delayed night evidence, self-reported outside practice and the suggested field job. An activity can appear under several objectives, so adding those counts would double count work. Exporting a snapshot changes no record. The file contains no commands, personal notes, exercise answers or saved network. It cannot restore a save.

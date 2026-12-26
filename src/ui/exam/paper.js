@@ -1,5 +1,6 @@
 // The mock exam: a paper with the real one's shape and clock. Nothing is marked before it is handed in. A paper that is
 // interrupted (closed tab, reload) goes on where it stopped, and the report says so.
+import { fieldPractice } from './field-practice.js';
 import { h, clear, ask, segments, keepScroll, fmtDuration } from '../dom.js';
 import { icon } from '../icons.js';
 import { paperMark, stamp, formName } from '../forms.js';
@@ -194,6 +195,7 @@ function report(x) {
       rec?.kind === 'full' ? null : h('p', { class: 'small' }, 'Only a full exam counts toward the bar.'),
       h('table', { class: 'table x-doms' }, h('thead', {}, h('tr', {}, ['Domain', 'Questions', 'Score', ''].map(c => h('th', {}, c)))), h('tbody', {}, res.domains.filter(d => d.n).map(d => h('tr', {}, h('td', {}, DOMAINS.find(q => q.id === d.id).title), h('td', { class: 'mono' }, d.n), h('td', { class: 'mono' }, pct(d.score)), h('td', { class: 'x-dbar' }, h('div', { class: `x-meter ${d.score < RULES.paper.domain ? 'low' : ''}` }, h('i', { style: { width: pct(d.score) } }), h('u', { style: { left: pct(RULES.paper.domain) } }))))))),
       h('p', { class: 'small muted' }, `Every domain needs ${pct(RULES.paper.domain)}.`, h('span', { class: 'x-dnote' }, ' The mark in the bars shows where that is.')),
+      fieldPractice(x,wrong.map(({q})=>q.job?x.bank.practical(q.job):{points:x.bank.pointsOf(q.id)})),
       wrong.length ? [h('h4', { 'aria-level': 3 }, `What went wrong (${wrong.length})`), unread ? h('p', { class: 'small muted' }, `${unread === wrong.length ? 'All of it belongs' : `${unread} of these ${unread === 1 ? 'belongs' : 'belong'}`} to pages of the manual you have not opened yet. Read those first: "Where I stand" leads you to the next one.`) : null, ...revs] : h('p', {}, 'Nothing went wrong.')),
     h('div', { class: 'ft' }, h('button', { class: `btn ${again.length ? '' : 'primary'}`, type: 'button', onclick: () => x.show('record') }, 'Where I stand'), again.length ? h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { ids: again, start: true }) }, 'Practice what went wrong', icon('go')) : null)));
   return { el, title: 'Examination report', leave: () => { for (const p of panes) p.dispose(); } };

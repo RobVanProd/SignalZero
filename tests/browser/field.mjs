@@ -96,6 +96,31 @@ async function solve(p, m, solo) {
   assert.equal(closed.history.at(-1).solo, solo);
 }
 
+async function questions() {
+  const p=await browser.newPage({viewport:mobile});
+  collect(p);
+  const m=fieldMission('F01');
+  await p.goto(url+'?field=route');
+  await p.locator('[data-route=F01]').click();
+  await btn(p,/^go solo$/i).click();
+  await solve(p,m,true);
+  const before=await record(p,m);
+  await p.click('[data-recall=F01]');
+  await p.locator('.x-session .x-card').waitFor();
+  assert.match(await p.locator('.x-card .fh').innerText(),/F01/);
+  assert.equal(await p.locator('.x-prog i').count(),3);
+  assert.equal(await p.locator('[data-related]').count(),0,'no answers supplied');
+  await btn(p,/^exit$/i,'.ex-top').click();
+  await p.locator('.fd-seal').waitFor();
+  assert.deepEqual(await record(p,m),before,'returning to a receipt must not award it twice');
+  assert.ok(await btn(p,/^training route$/i).count());
+  await layout(p,'back from the recall round');
+  await btn(p,/^training route$/i).click();
+  await p.locator('[data-route=F02]').waitFor();
+  await p.context().close();
+  console.log('PASS optional course round on a completed field job, phone return to unchanged receipt and stage');
+}
+
 async function reverse() {
   const p=await browser.newPage({viewport:laptop});
   collect(p);
@@ -1041,7 +1066,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, welcome, reading, recall, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, offers, recovery, daybreak, translation, light, power, monitor, quality, identity, filter, tunnel, commission, rechecks, plan, review, route, signals, instruments, reverse, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, welcome, reading, recall, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, offers, recovery, daybreak, translation, light, power, monitor, quality, identity, filter, tunnel, commission, rechecks, plan, review, route, signals, instruments, questions, reverse, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

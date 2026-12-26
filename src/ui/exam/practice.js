@@ -11,6 +11,9 @@ import { answered } from '../../exam/items.js';
 import { question, keyChoice, number } from './question.js';
 import { rich } from './blocks.js';
 import { pickWords, askable, SETS } from './words.js';
+import { fieldMission } from '../../field/index.js';
+import { recallRound } from '../../field/recall.js';
+import { fieldPractice } from './field-practice.js';
 
 const SIZES = [10, 20, 40];
 
@@ -35,17 +38,18 @@ function setup(x) {
 }
 
 /** `ids`: just these questions. `words`: a deck of words ('short' or 'asks') instead of questions about the points. */
-export function practice(x, { objective: obj = null, size = 20, news = false, start = false, ids = null, words = null } = {}) {
+export function practice(x, { objective: obj = null, size = 20, news = false, start = false, ids = null, words = null, order = null } = {}) {
   if (!start && !ids) return { el: setup(x), title: 'Practice' };
   const now = x.now();
-  const list = words ? pickWords(x.st, askable(x.st, x.bank.decks[words]), now, size, rngOf('words', now)) : ids || choose(x.st, x.bank, { size, objective: obj, news, now });
+  const job = fieldMission(order);
+  const list = job ? recallRound(job,x.bank,x.st,now) : words ? pickWords(x.st, askable(x.st, x.bank.decks[words]), now, size, rngOf('words', now)) : ids || choose(x.st, x.bank, { size, objective: obj, news, now });
   if (!list.length) return { el: h('div', { class: 'x-setup' }, h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('h2', {}, 'No questions here yet')), h('div', { class: 'bd' }, h('p', {}, 'Open a page of the manual first.')), h('div', { class: 'ft' }, h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('manual') }, 'Open the manual')))), title: 'Practice' };
   const s = new Session(x.st, x.bank, list, { seed: seedOf(now), clock: x.now });
   x.log('exam-practice', { objective: obj, n: list.length });
   let since = now, left = 0;
   let answer = null;
   const el = h('div', { class: 'x-session' });
-  const name = words ? SETS[words] : obj ? `${obj} ${objective(obj).title}` : 'Mixed practice';
+  const name = job ? job.id+' · '+job.title : words ? SETS[words] : obj ? `${obj} ${objective(obj).title}` : 'Mixed practice';
 
   const submit = () => {
     if (!s.cur || s.cur.result || !answered(s.cur.item, answer)) return;
@@ -92,9 +96,10 @@ export function practice(x, { objective: obj = null, size = 20, news = false, st
     el.replaceChildren(h('section', { class: 'card sheet holes x-card' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, 1), name), h('span', {}, formName('drill'))), h('h2', {}, `${sum.right} of ${sum.asked} on the first try`)),
       h('div', { class: 'bd' }, h('p', {}, `${fmtDuration(Math.max(sum.secs, 1))} of answering${sum.asked ? `, ${Math.round(sum.secs / Math.max(1, s.log.length))} seconds a question. The exam leaves you 60 on average, and its practical questions take more` : ''}.`),
         o && o.n.new ? h('p', {}, `${o.n.new} of ${o.total} points of ${obj} have not been asked yet.`) : null,
+        fieldPractice(x,sum.missed),
         sum.missed.length ? h('div', {}, h('h4', { 'aria-level': 3 }, 'To look at again'), h('ul', { class: 'clean' }, sum.missed.map(i => { const sec = x.bank.sectionFor(i); return h('li', {}, rich(i.q, { quiet: true }), sec ? [' ', h('button', { class: 'linkish', type: 'button', onclick: () => x.show('manual', { objective: sec.obj, section: sec.id }) }, `${sec.obj} ${sec.title}`)] : null); }))) : h('p', {}, 'Nothing missed. The real test is whether you still know it in a few days.'),
         h('p', { class: 'small muted' }, words ? `What you missed comes first in the rounds from tomorrow on. What you knew comes back once you have been asked all of them.` : `What you missed comes back tomorrow. What you knew is asked again after ${RULES.steps[1]} day at first, then after ${RULES.steps.slice(2, -1).join(', ')} and ${RULES.steps[RULES.steps.length - 1]} days, with another question where there is one.`)),
-      h('div', { class: 'ft' }, h('button', { class: 'btn', type: 'button', onclick: () => x.show('record') }, 'Where I stand'), h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { objective: obj, words, size: Math.max(size, 10), news, start: true }) }, 'Another round', icon('go')))));
+      h('div', { class: 'ft' }, h('button', { class: 'btn', type: 'button', onclick: () => x.show('record') }, 'Where I stand'), h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { objective: obj, words, size: Math.max(size, 10), news, order, start: true }) }, job?'Three more':'Another round', icon('go')))));
     el.querySelector('.x-card').tabIndex = -1;
     el.querySelector('.x-card').focus({ preventScroll: true });
   }

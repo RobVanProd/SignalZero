@@ -808,7 +808,7 @@ export class App {
           if (lessonById(args.id)) return this.openLesson(args.id, { startAt: args.startAt });
           return this.replayMission(MISSIONS.findIndex(m => m.id === args.id));
         }
-        if (view) return this.openExam(view, args, args?.plan);
+        if (view) return this.openExam(view, args, args?.backTo || args?.plan);
         if (this.exam) return;
         this.sound.setBed(this.mode === 'title' ? 0.55 : 1);
         if (this.mode === 'title' && !document.querySelector('#ui > .overlay')) this.showTitle();
@@ -863,7 +863,7 @@ export class App {
     this.exam = null;
     this.saveProgress();
     if (this.mode === 'title') this.showTitle();
-    if (plan) return this.openField('plan-' + plan);
+    if (plan) return this.openField(plan.origin ? plan : 'plan-' + plan);
     if (this.mode === 'title') return;
     this.sound.setBed(1);
     if (!document.querySelector('#ui > .overlay')) this.afterMenu();

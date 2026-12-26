@@ -41,6 +41,8 @@ The owner's finding of 27 October 2026 was that the game throws people into brok
 5. **Hands on.** Practicals give you a plan to fill in, a port to configure, evidence to sort. The [training branch](CURRICULUM.md) links the practice consoles, field desk, 60 incidents and Night Shift challenges to the corresponding course pages. Course credit still depends on the course tests.
 6. **Then a mock exam, as on exam day.** 90 questions in 90 minutes, practical ones first, in the published weights of the five domains, without a score or explanations until the end.
 
+After marking, **Try it on the field desk** links review topics to the [field instruments](FIELD_MISSIONS.md) that use them. **Back to course** keeps the report open. After closing an order from the field board, **Try three questions** draws related questions from the regular practice bank. Course marks and the field record remain separate. The mock exam has no field links while the clock runs.
+
 ## The bar
 
 The record card says "You meet the bar" when all four are true. The numbers are `RULES` in `src/game/exam.js`. They are a judgement: CompTIA does not publish how answers turn into the 720 of 900 points that pass, so nobody outside can calculate them.

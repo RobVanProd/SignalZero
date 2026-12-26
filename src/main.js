@@ -22,7 +22,7 @@ function fieldOnly(id, back, exitText) {
     exit(view, args) {
       if (!view) return back();
       if (view === 'district') return openLessonOnly(store, args, () => open(args.plan ? 'plan-' + args.plan : args.origin ? args : 'route-' + (args.stage + 1)));
-      openCourseOnly(() => open(args?.objective ? 'plan-' + args.objective : null), { view, args });
+      openCourseOnly(() => open(args?.backTo || (args?.objective ? 'plan-' + args.objective : null)), { view, args });
     },
   }, where);
   open(id);

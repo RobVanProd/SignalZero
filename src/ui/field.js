@@ -6,7 +6,7 @@ import { button, grid, controls, deploymentPanel, monitor, tag, buttons, facts, 
 import { DISTRICTS, DISTRICT_IDS } from '../brand/halden.js';
 import { objective } from '../exam/syllabus.js';
 import { CHAPTERS, FIELD_MISSIONS, fieldMission } from '../field/index.js';
-import { FieldRun, openFile, FIELD_KEY, statusOf, DAY } from '../field/run.js';
+import { FieldRun, openFile, FIELD_KEY, statusOf, DAY, validPlan } from '../field/run.js';
 import { otherSites } from '../field/site-history.js';
 import { display, configure, settings } from '../field/instruments.js';
 import { reverseExercise } from './reverse-change.js';
@@ -39,7 +39,8 @@ export class FieldDesk {
     this.ov = overlay(this.root, { cls: 'fd-ov', dismissable: false, onClose: () => this.back() });
     if (id?.origin) {
       this.fromRoute = id.stage;
-      this.open(fieldMission(id.origin));
+      this.fromPlan = id.plan;
+      this.open(fieldMission(id.origin),false,id.receipt);
     } else if (id === 'dispatch' || callFor(id)) this.calls(callFor(id));
     else if (id === 'review') this.review();
     else if (id === 'plan' || id?.startsWith('plan-')) this.plan(id.slice(5));
@@ -208,7 +209,7 @@ export class FieldDesk {
     }
   }
 
-  open(m, solo = false) {
+  open(m, solo = false, receipt = null) {
     if (!m) return this.board();
     this.inPlan = false;
     this.inReview=false;
@@ -220,6 +221,16 @@ export class FieldDesk {
     this.snapshot = JSON.stringify(raw);
     this.file = this.volatile.get(this.key) || openFile(raw);
     if (this.file.active || solo) return this.start(solo);
+    // Returning from a course round can coincide with an edit in another
+    // tab. Re-read storage, favor an open draft and never award the job again.
+    if (receipt!=null) {
+      const closed=this.file.history.find(r=>r.at===receipt);
+      const job=closed && m.make(closed.n);
+      if (job && validPlan(job,closed.config)) {
+        this.run={job,closed};
+        return this.closure(job.read(settings(job)),job.read(closed.config));
+      }
+    }
     this.bench();
   }
 
@@ -369,7 +380,7 @@ export class FieldDesk {
   closure(initial, report) {
     const m = this.m, run = this.run, r = run.closed;
     const next = FIELD_MISSIONS[FIELD_MISSIONS.indexOf(m) + 1];
-    const marked = this.file.retained === r ? 'Rechecked' : r.solo ? 'Solo' : 'Guided';
+    const marked = this.file.retained?.at === r.at ? 'Rechecked' : r.solo ? 'Solo' : 'Guided';
     const edits = run.job.fields.filter(f => r.config[f.id] !== f.start);
     const call = callUsing(m.id);
     const receipt = h('article', { class: 'slip holes fd-ticket' }, letterhead('fieldDone'),
@@ -384,6 +395,11 @@ export class FieldDesk {
         this.fromRoute == null ? button('Board', () => this.board(), 'ghost') :
           button('Training route', () => this.route(this.fromRoute), 'ghost')),
       this.fromRoute != null && workshopNote(this, this.itinerary(), () => this.fromRoute, true),
+      this.host.course && h('aside',{},tag('Recall  /  Network+ course'),
+        h('p',{},'Answer three questions about this work. Only your course record changes.'),
+        buttons(button('Try three questions',()=>this.exit('practice',{
+          order:m.id,start:true,backTo:{origin:m.id,receipt:r.at,stage:this.fromRoute,plan:this.fromPlan},
+        }),'small',{'data-recall':m.id}))),
       call && r.solo && this.fromRoute == null && buttons(button('Dispatch  /  ' + call.title + ' →', () => this.calls(call), 'small')),
       this.host.course && h('details', {}, h('summary', {}, 'Continue in the Network+ course'),
         h('p', {}, 'The course keeps its own record. Use these pages for the full objectives.'),
