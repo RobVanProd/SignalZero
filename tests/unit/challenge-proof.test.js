@@ -88,3 +88,48 @@ test('every monitored user check names a real endpoint and accepts its successfu
     assert.ok(eng.s.events.some(e => e.seq > seq && check.match(e)), check.label);
   }
 });
+
+test('IPv4 route proof checks the IPv4 path even if external DNS also stopped the IPv6 backup', () => {
+  const ch = generateChallenge(384,{primary:'default-route'});
+  const run = new ChallengeRun(ch);
+  assert.ok(ch.failing.includes('backup'));
+  assert.equal(run.evaluate().status,'open');
+  fix(ch);
+  assert.equal(run.evaluate().status,'verify');
+  const [check] = run.checks;
+  assert.equal(check.device,kiosk);
+  assert.equal(check.line,'curl -4 https://portal.example.net/');
+  assert.equal(check.match({ type:'http',host:kiosk,ok:true,status:200,family:6,url:portal.split(' ')[1] }),false);
+  cli(ch.eng)('CORE-SRV','curl -6 https://backup6.example.net/health');
+  assert.equal(run.evaluate('command').status,'verify');
+  cli(ch.eng)(kiosk,check.line);
+  assert.equal(run.evaluate('command').status,'won');
+});
+
+for (const id of ['nat-inside-missing','duplex']) test(id+' gets a real phone retest after the repair', () => {
+  const ch = generateChallenge(81,{primary:id});
+  const run = new ChallengeRun(ch);
+  assert.equal(run.evaluate().status,'open');
+  assert.equal(run.checks[0].device,'VOIP-PHONE');
+  fix(ch);
+  assert.equal(run.evaluate().status,'verify');
+  const call = mos => ch.eng.event({type:'voip-test',host:'VOIP-PHONE',mos});
+  call(3.5);
+  assert.equal(run.evaluate().status,'verify');
+  call(ch.eng.s.flowState.voice.metric.mos);
+  assert.equal(run.evaluate().status,'won');
+});
+
+test('one IPv4 portal visit cannot fill two proof slots on a DNS filter and route ticket', () => {
+  const ch = generateChallenge(366877,{primary:'default-route',faults:2});
+  assert.deepEqual(ch.faults.map(f=>f.id),['default-route','acl-dns']);
+  const run = new ChallengeRun(ch);
+  assert.deepEqual(run.checks.map(t=>t.device),[kiosk,'VOIP-PHONE']);
+  fix(ch);
+  assert.equal(run.evaluate().status,'verify');
+  cli(ch.eng)(kiosk,'curl -4 https://portal.example.net/');
+  assert.equal(run.evaluate('command').status,'verify');
+  assert.deepEqual(run.evidence().map(t=>t.ok),[true,false]);
+  ch.eng.event({type:'voip-test',host:'VOIP-PHONE',mos:ch.eng.s.flowState.voice.metric.mos});
+  assert.equal(run.evaluate('action').status,'won');
+});

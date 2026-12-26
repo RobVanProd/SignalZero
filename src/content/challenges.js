@@ -214,9 +214,9 @@ export function generateChallenge(seed, opts = {}) {
 }
 
 function assignmentChecks(eng,groups,faults) {
-  if (!eng.s.duty) return proofFor(eng,groups);
+  if (!eng.s.duty) return proofFor(eng,groups,faults);
   const other = groups.filter((_,i)=>faults[i]?.id !== eng.s.duty);
-  const readings = proofFor(eng,other);
+  const readings = proofFor(eng,other,faults.filter(f => f.id !== eng.s.duty));
   if (other.length && !readings.length) return [];
   const all = dutyChecks(eng);
   return [...all,...readings.filter(r => !all.some(t => t.label === r.label))];

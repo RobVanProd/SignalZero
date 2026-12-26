@@ -5,7 +5,7 @@ import { fmtIp } from '../engine/ipv4.js';
 
 const label = (device, line, match) => ({ device, line, label: device + ' · ' + line, match });
 
-function testFor(eng, id) {
+function testFor(eng, id, cause) {
   const f = eng.s.flows.find(x => x.id === id);
   if (!f) return;
   const host = f.from;
@@ -13,11 +13,13 @@ function testFor(eng, id) {
     const portal = 'https://portal.example.net/';
     const url = f.url || portal;
     const v6 = id === 'ipv6' || (id === 'backup' && eng.s.backup6);
-    return label(host, 'curl ' + (v6 ? '-6 ' : '') + url, e =>
+    const v4 = cause === 'default-route' && id === 'guest';
+    return label(host, 'curl ' + (v6 ? '-6 ' : v4 ? '-4 ' : '') + url, e =>
       e.type === 'http' && !e.insecure && e.host === host && e.ok && e.status === 200 &&
-      (!v6 || e.family === 6) && (e.url === url || (url === portal && e.url === portal.slice(0, -1))));
+      (!v6 || e.family === 6) && (!v4 || e.family !== 6) &&
+      (e.url === url || (url === portal && e.url === portal.slice(0, -1))));
   }
-  if (id === 'voice') return label(host, 'Test call', e =>
+  if (id === 'voice') return label(host, 'Place a test call', e =>
     e.type === 'voip-test' && e.host === host && e.mos >= 4);
   if (id === 'cams') return label('CCTV', 'Confirm all ' + eng.s.devices.CAMERAS.count + ' feeds', e =>
     e.type === 'view' && e.what === 'cctv' && e.live === eng.s.devices.CAMERAS.count);
@@ -27,15 +29,28 @@ function testFor(eng, id) {
     e.type === 'ping' && e.host === host && e.ok && e.ip === f.dst);
 }
 
-export function proofFor(eng, groups) {
-  const choices = groups.map(ids => ids.map(id => testFor(eng, id)).filter(Boolean));
+// An IPv4 routing or translation fault can also break the IPv6 backup
+// by stranding its DNS forwarder. Prefer a path that exercises IPv4
+// directly. The phone uses the clinic VLAN and crosses the NAT boundary.
+// A call also tests voice quality after a duplex repair.
+const preferred = { 'default-route':['guest','voice'], 'nat-inside-missing':['voice'], duplex:['voice'] };
+
+export function proofFor(eng, groups, faults = []) {
+  const choices = groups.map((ids,i) => {
+    const cause = faults[i]?.id;
+    const first = preferred[cause] || [];
+    const order = [...first.filter(id=>ids.includes(id)),...ids.filter(id=>!first.includes(id))];
+    return order.map(id => ({id,check:testFor(eng, id, cause)})).filter(t=>t.check);
+  });
   if (choices.some(tests => !tests.length)) return [];
   const selected = new Map();
   // If just one service was affected by both faults one retest suffices.
   // Otherwise, give the narrower choice priority so both get a check.
   for (const tests of choices.sort((a,b) => a.length - b.length)) {
-    const test = tests.find(t => !selected.has(t.label)) || tests[0];
-    selected.set(test.label, test);
+    // curl and curl -4 may produce the very same observation at the
+    // kiosk. Count by service, not by the spelling of the suggested line.
+    const test = tests.find(t => !selected.has(t.id)) || tests[0];
+    selected.set(test.id, test.check);
   }
   return [...selected.values()];
 }
