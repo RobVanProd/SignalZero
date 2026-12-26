@@ -15,6 +15,7 @@ Leaving and returning starts the current step over. The saved record includes th
 | L06 · Follow the copper | Both the peer and the gateway answer. A cable test gives an approximate length. | Unplug the front cord. Only the peer replies. Reread the previous sample before taking a new one. | M01, M09, M13 |
 | L07 · Opening rounds | Staff and visitors resolve the same name but only staff open the page. | Two faults can produce a single symptom. Keep testing after the first repair. | M20, M30 |
 | L08 · Room to grow | The last mask octet fixes the block size and valid boundaries inside a /24. | One additional prefix bit on R1 takes the upper half of the desk range out of its return table. | M08 |
+| L09 · One name, two paths | A client can use a link-local router to reach a global destination. | A client can learn a default router and still lack a usable global address. | M11, M19, M60 |
 
 ## What the bench models
 
@@ -54,6 +55,14 @@ The exercise uses conventional IPv4 LANs. A /31 point-to-point link follows diff
 
 The next office and the six independent sites have no live calculator. Check the sheet to get feedback on the first error. Test a route table reading, both desk pings and the health page after the final change. The sheet only verifies the plan. It never changes R1. Repeating the final case draws a new address plan and a different fault.
 
+## One name, two paths
+
+Switch the address view over the same links. The labels show the planned subnets. The commands and traffic keep using the family selected by the client. The exchange shows the local next hop and the end-to-end IPv6 addresses. Notice that the hop limit changes at R1, while the destination stays fixed.
+
+Compare a healthy client with one that never heard a Router Advertisement and one that learned a router from an advertisement with a /68. In the latter case the Windows client has only a link-local source. Follow the ICMPv6 error back to the desk. A /64 gives this Ethernet client enough room for its 64-bit identifier. SRV has a fixed global address and gateway.
+
+The acceptance tests require PC-A to show automatic addressing and a default router, a direct AAAA lookup over IPv4, an echo from PC-B over IPv6 and the same page fetched by PC-A with both `curl -4` and `curl -6`. A request with automatic fallback cannot stand in for either forced test.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -67,6 +76,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Cabling | `?lesson=L06&start=transfer&fault=missing-cord` | `?lesson=L06&start=transfer&fault=forced` |
 | Integrated clinic | `?lesson=L07&start=transfer&fault=A3` | `?lesson=L07&start=transfer&fault=A6` |
 | Subnetting | `?lesson=L08&start=transfer&fault=desk-mask` | `?lesson=L08&start=transfer&fault=server-gateway` |
+| Dual stack | `?lesson=L09&start=transfer&fault=length` | `?lesson=L09&start=transfer&fault=unrouted` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

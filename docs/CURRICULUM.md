@@ -16,6 +16,8 @@ In [Lesson 7 · Opening rounds](apprenticeship/SERVICE_LESSONS.md#opening-rounds
 
 Before M08, try **Lesson 8 · Room to grow**. Use the address sheet for two floors. Compare the host count with the usable range and the blocks with R1’s table. A narrower mask leaves one desk working. Restore the missing path and try another site without the calculator.
 
+Before M11, try **Lesson 9 · One name, two paths**. Use the same cables and page for both address families. Compare a missing default router, a prefix unsuitable for SLAAC and a missing route on the server side. The client must test both protocols explicitly.
+
 The game keeps separate records.
 
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.

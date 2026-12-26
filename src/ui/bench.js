@@ -6,6 +6,8 @@ import { h, clear, overlay, ask, outLine, cmdLine, Transcript } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, lightMark } from './forms.js';
 import { fmtIp, networkOf } from '../engine/ipv4.js';
+import { fmtIp6 } from '../engine/ipv6.js';
+import { V6_FLOORS, v6Summary } from '../content/dual-bench.js';
 import { hostAddr } from '../engine/routing.js';
 import { neighbors } from '../engine/neighbor.js';
 import { macLinux } from '../engine/model.js';
@@ -63,7 +65,8 @@ export class BenchScreen {
     this.app = app;
     this.lesson = lesson;
     this.run = new LessonRun(lesson, { log: (t, d) => app.telemetry.log(t, d), ...opts, seed: opts.seed ?? Math.floor(Math.random() * 1000) });
-    this.consoles = [...HOSTS, ...({ leases: ['R1'], subnets: ['R1'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
+    this.consoles = [...HOSTS, ...({ leases: ['R1'], subnets: ['R1'], dual: ['R1'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
+    this.showV6 = lesson.service === 'dual';
     this.proofAvailable = lesson.steps.some(s => s.proof);
     this.canPatch = !!this.run.eng.s.patch;
     this.segmented = lesson.service === 'floors' || lesson.service === 'clinic';
@@ -94,6 +97,15 @@ export class BenchScreen {
       h('button', { class: 'bn-label accel', onclick: () => this.scope('time') }, 'ACCELERATED TIME'),
       h('button', { class: 'bn-label tut', onclick: () => this.scope('tutorial') }, 'TUTORIAL VIEW'));
     this.tabs = h('div', { class: 'bn-tabs' }, ['lesson', 'network', 'console'].map(t => h('button', { class: 'bn-tab', 'data-tab': t, onclick: () => this.setTab(t) }, t.toUpperCase())));
+    const stacks = L.service === 'dual' && h('div', { class: 'bn-stacks' }, h('b', {class:'eyebrow'}, 'Address view'),
+      [4,6].map(family => h('button',{type:'button', class:'btn small', 'aria-pressed':String(family === 6),
+        onclick: () => {
+          this.showV6 = family === 6;
+          for (const b of stacks.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.textContent === 'IPv' + family));
+          this.pause();
+          this.renderDiagram();
+          this.animate(this.run.lastFrames?.frames?.[this.frameIdx]);
+        }}, 'IPv' + family)));
     this.root = h('div', { class: 'bench' + (L.service ? ' bn-service bn-' + L.service : ''), role: 'dialog', 'aria-label': `${L.code} ${L.title}` },
       h('div', { class: 'bn-top' },
         lightMark(30), h('div', {}, h('div', { class: 'eyebrow' }, L.code), h('div', { class: 'bn-title' }, L.title, h('span', {}, L.subtitle))),
@@ -102,7 +114,7 @@ export class BenchScreen {
       this.tabs,
       h('div', { class: 'bn-body' },
         h('section', { class: 'bn-col bn-lesson sheet holes', 'data-pane': 'lesson' }, this.card),
-        h('section', { class: 'bn-col bn-net', 'data-pane': 'network' }, h('div', { class: 'bn-svgwrap' }, this.svg), this.frameBox),
+        h('section', { class: 'bn-col bn-net', 'data-pane': 'network' }, stacks, h('div', { class: 'bn-svgwrap' }, this.svg), this.frameBox),
         h('section', { class: 'bn-col bn-con', 'data-pane': 'console' }, this.term)));
     this.ov = overlay(this.root, { dismissable: false, cls: 'bench-ov' });
     this.setTab('lesson');
@@ -333,7 +345,9 @@ export class BenchScreen {
       const card = sheet({ form: 'scope', eyebrow: 'APPRENTICESHIP', title: 'How the practice network works' }, [
         h('h4', {}, 'A local simulation'),
         h('p', {}, 'The two Windows desks and Ubuntu server use the same network and service models as the district. Each console supports a subset of commands. No command can contact a real system.'),
-        h('p', {}, this.lesson.service === 'subnets' ?
+        h('p', {}, this.lesson.service === 'dual' ?
+          'Both address families share the links. DNS queries use IPv4. R1 sends its first Router Advertisement immediately. The simulator assumes addresses are unique and summarizes Neighbor Discovery for each hop. An address view changes diagram labels only. The console and exchange always show the protocol actually used.' :
+          this.lesson.service === 'subnets' ?
           'The address sheet covers two conventional IPv4 LANs inside a /24. A /31 point-to-point link follows different rules. Only three example endpoints send traffic. Their addresses and masks come from the installation plan.' :
           this.lesson.service === 'clinic' ?
           'The clinic combines two routers with tagged VLANs, a patchable uplink and one server providing DHCP, DNS and HTTPS. All five checks must refer to the same configuration. Nothing here affects a shift, a field job or your course score.' :
@@ -408,7 +422,7 @@ export class BenchScreen {
    * would be lost with an element that is replaced under it. */
   renderDiagram() {
     const eng = this.run.eng;
-    const key = `${eng.s.bench}|${this.run.st.i}|${Object.keys(eng.s.links).join(',')}|${phone.matches}|${eng.s.approvedBlocks}`;
+    const key = `${eng.s.bench}|${this.run.st.i}|${Object.keys(eng.s.links).join(',')}|${phone.matches}|${eng.s.approvedBlocks}|${this.showV6}`;
     if (this.diagKey !== key || !this.devLayer) this.drawStatic(key);
     for (const l of Object.values(eng.s.links)) this.linkEls[l.id]?.classList.toggle('down', !eng.linkStatus(l.id).up);
     this.updateHosts();
@@ -428,7 +442,12 @@ export class BenchScreen {
     const left = floors ? 'Staff VLAN ' + floors.staff + '  /  Visitors ' + floors.guest :
       unmapped > 1 ? 'Desks  /  ' + v.lan.count : v.lan.net + '/' + v.lan.len;
     const right = unmapped ? 'Servers  /  ' + v.far.count : v.far.net + '/' + v.far.len;
-    for (const [[x, y, width, height], label, cls] of [[near, left, ''], [far, right, 'far']])
+    const ipv6 = this.showV6 && V6_FLOORS[this.run.variant];
+    const caption = phone.matches ? '' : 'Plan  /  ';
+    for (const [[x, y, width, height], label, cls] of [
+      [near, ipv6 ? caption + ipv6.lan + '/64' : left, ''],
+      [far, ipv6 ? caption + ipv6.far + '/64' : right, 'far'],
+    ])
       svg.append(s('rect', { x, y, width, height, class: `bn-netbox ${cls}` }), s('text', { x: x + 10, y: y + 20, class: 'bn-netlabel' }, label));
     if (transit) svg.append(s('text', { x: transit[0], y: transit[1], 'text-anchor': transit[2], class: 'bn-netlabel' }, TRANSIT[eng.s.bench].cidr));
     this.linkEls = {};
@@ -469,7 +488,7 @@ export class BenchScreen {
         g.append(s('rect', { x: -HOST[0] / 2, y: -HOST[1] / 2, width: HOST[0], height: HOST[1] }), s('text', { x: 0, y: -12, class: 'nm' }, id), ad, gw, ...nb);
         this.hosts[id] = { ad, gw, nb };
       } else if (d.kind === 'router') {
-        g.append(s('rect', { x: -42, y: -25, width: 84, height: 50 }), s('text', { x: 0, y: -2, class: 'nm' }, id), s('text', { x: 0, y: 14, class: 'ad' }, 'router'));
+        g.append(s('rect', { x: -42, y: -25, width: 84, height: 50 }), s('text', { x: 0, y: -4, class: 'nm' }, id), s('text', { x: 0, y: 15, class: 'ad' }, 'router'));
         const floors = this.segmented && id === 'R1';
         const ifaces = floors ? [...Object.values(d.subifs), d.ports['Gi0/1']] : Object.values(d.ports).slice(0, 2);
         ifaces.forEach((p, k) => {
@@ -497,11 +516,28 @@ export class BenchScreen {
     const write = (el, cls, text) => { el.setAttribute('class', cls); if (el.textContent !== text) el.textContent = text; };
     for (const { text, name, id, port, planned } of this.portLabels) {
       const d = eng.s.devices[id];
+      if (this.showV6) {
+        const a = d.ports[port].ipv6?.addrs?.[0];
+        const prefix = a ? fmtIp6(a.addr) + '/' + a.len : 'No global IP';
+        write(text, 'ad pt', name + ' ' + (docs ? 'check R1' : phone.matches ? (a ? '/' + a.len : 'no prefix') : prefix));
+        continue;
+      }
       const addr = docs ? planned : (d.ports[port] || d.subifs?.[port])?.ip?.addr;
       write(text, 'ad pt', name + ' ' + (subnets && docs ? 'check R1' : addr == null ? 'unassigned' : fmtIp(addr)));
     }
     for (const [id, { ad, gw, nb }] of Object.entries(this.hosts)) {
       const d = eng.s.devices[id];
+      if (this.showV6) {
+        const a = v6Summary(eng,id);
+        const srv = id === 'SRV';
+        write(ad,'ad', docs ? (srv ? 'Static IPv6' : 'SLAAC planned') : !a.global ? 'Link-local only' : srv ? a.global : 'SLAAC address');
+        write(gw, 'gw' + (!docs && !a.router ? ' none' : ''), docs ? 'check the host' : !a.router ? 'no default router' : srv ? 'static gateway' : 'via ' + a.router);
+        const rows = docs ? [srv ? 'ip -6 route' : 'ipconfig /all'] : srv ?
+          [a.router ? 'via ' + a.router : '',a.ll] :
+          [a.global ? 'ID  …' + a.global.slice(-9) : '',a.temporary ? '+ temporary' : '',a.ll ? 'fe80::…' + a.ll.slice(-4) : ''].filter(Boolean);
+        nb.forEach((el,k) => write(el,'nb',phone.matches && !srv && k > 1 ? '' : rows[k] || ''));
+        continue;
+      }
       const a = hostAddr(eng, d);
       const none = a.gw === null || a.gw === undefined;
       const hideMask = subnets && (eng.s.approvedBlocks || 0) < (id === 'SRV' ? 2 : 1);
@@ -655,7 +691,7 @@ export class BenchScreen {
           status)),
         h('small', {}, 'Planned run  /  ' + p.length + ' m to the panel  ·  ' + full + ' m to R1'));
     }
-    if (!f.line || f.kind === 'dhcp') return null;
+    if (!f.line || f.kind === 'dhcp' || f.v6) return null;
     const src = f.kind === 'arp-reply' ? f.replyMac : f.srcMac;
     const rows = [['Ethernet destination', `${macLinux(f.dst)} (${this.owner(f.dst)})`], ['Ethernet source', `${macLinux(src)} (${this.owner(src)})`]];
     if (f.trunk) rows.push(['802.1Q on trunk', 'VLAN ' + f.trunk]);

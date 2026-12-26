@@ -3,6 +3,8 @@
 // described in the caption. A timeout never reveals the cause by itself.
 import { framesFor } from '../engine/frames.js';
 import { fmtIp } from '../engine/ipv4.js';
+import { fmtIp6 } from '../engine/ipv6.js';
+import { dualFrames } from './dual-frames.js';
 
 function dhcpFrames(eng, e) {
   const link = e.host === 'PC-A' ? 'pca' : 'pcb';
@@ -45,8 +47,10 @@ function dhcpFrames(eng, e) {
 export function serviceFrames(eng, probes, events) {
   const lease = events.find(e => e.type === 'dhcp' && e.frames);
   if (lease) return dhcpFrames(eng, lease);
-  const frames = framesFor(eng, probes);
+  const frames = probes.some(p => p.r.fwd?.pkt?.v6) ? probes.flatMap((p,i) =>
+    p.r.fwd?.pkt?.v6 ? dualFrames(eng,p,i+1) : framesFor(eng,[p]).map(f => ({...f,seq:i+1}))) : framesFor(eng, probes);
   for (const f of frames) {
+    if (f.v6) continue;
     const { req, r } = probes[f.seq - 1] || {};
     const icmp = { 'ttl-exceeded': 'Time Exceeded', 'net-unreachable': 'Network Unreachable',
       'host-unreachable': 'Host Unreachable', 'port-unreachable': 'Port Unreachable' }[r?.kind];
@@ -91,14 +95,17 @@ export function serviceFrames(eng, probes, events) {
         inactive: 'The assigned access VLAN is missing or inactive.',
       })[e.status] || 'Compare this port with the switch plan and its peer.',
     });
-    if (e.type === 'dns' && e.addr != null)
+    if (e.type === 'dns' && e.addrs6?.length)
+      frames.push({ kind: 'answer', note: true, at: e.host, label: 'AAAA answer · ' + e.name,
+        detail: 'The resolver returned ' + e.addrs6.map(fmtIp6).join(', ') + ' over IPv4. The IPv6 path still needs its own test.' });
+    if (e.type === 'dns' && e.qtype !== 'AAAA' && e.addr != null)
       frames.push({ kind: 'answer', note: true, at: e.host, label: 'DNS answer · ' + e.name,
         detail: 'The queried server returned ' + fmtIp(e.addr) + '. This test does not replace the address in the Windows application cache.' });
     if (e.type === 'http') {
-      if (e.cache && e.ip != null) frames.unshift({ kind: 'lookup', note: true, at: e.host, label: 'Cached address · ' + fmtIp(e.ip),
-        detail: 'Windows reused an unexpired answer for ' + e.hostname + '. No fresh A query was needed.' });
+      if (e.cache && e.ip != null) frames.unshift({ kind: 'lookup', note: true, at: e.host, label: 'Cached address · ' + (e.family === 6 ? fmtIp6(e.ip) : fmtIp(e.ip)),
+        detail: 'Windows reused an unexpired ' + (e.family === 6 ? 'AAAA' : 'A') + ' answer for ' + e.hostname + '.' });
       frames.push({ kind: 'result', note: true, at: e.host, label: e.status ? 'HTTP ' + e.status : 'No HTTP response',
-        detail: e.status ? 'The application answered the request. Check the status and the body.' :
+        detail: e.status ? 'The application answered over IPv' + (e.family || 4) + '. Check the status and the body.' :
           'No HTTP status arrived. Compare name resolution and connection setup in the console.' });
     }
   }

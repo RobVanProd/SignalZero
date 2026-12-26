@@ -11,7 +11,7 @@ import { DAY } from '../field/run.js';
 // instrument can borrow the bench and get the learner back to this order.
 const walkthrough = {
   F01:'L06', F02:'L01', F03:'L02', F04:'L03', F05:'L03', F06:'L08', F07:'L05', F08:'L04',
-  F91:'L01', F92:'L04', F93:'L03', F94:'L05',
+  F10:'L09', F54:'L09', F78:'L09', F91:'L01', F92:'L04', F93:'L03', F94:'L05',
 };
 const available = desk => desk.host.room || desk.host.lessons;
 export function labLink(desk) {

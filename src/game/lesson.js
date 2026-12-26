@@ -4,6 +4,7 @@
 // remediation for the playtest.
 import { Engine } from '../engine/engine.js';
 import { parseIp, fmtIp, networkOf, broadcastOf } from '../engine/ipv4.js';
+import { parseIp6 } from '../engine/ipv6.js';
 import { hostAddr } from '../engine/routing.js';
 import { framesFor } from '../engine/frames.js';
 import { createSession, execute, saveFile, complete as completeCmd } from '../cli/index.js';
@@ -202,7 +203,7 @@ export class LessonRun {
   ctx() {
     const eng = this.eng;
     const evs = eng.s.events.filter(e => e.seq > this.start.event);
-    const ipOf = x => (typeof x === 'number' ? x : parseIp(x));
+    const ipOf = x => typeof x === 'number' ? x : x?.includes(':') ? parseIp6(x) : parseIp(x);
     const lastCmd = (dev, re) => [...evs].reverse().find(e => e.type === 'command' && e.host === dev && !e.unknown && re.test(e.line || ''));
     return {
       eng,

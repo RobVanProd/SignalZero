@@ -15,6 +15,7 @@ import { repairStep } from '../../src/field/walkthrough.js';
 import { copperLesson } from './copper-lesson.mjs';
 import { clinicLesson } from './clinic-lesson.mjs';
 import { subnetLesson } from './subnet-lesson.mjs';
+import { dualLesson } from './dual-lesson.mjs';
 import { networkLessons } from './network-lessons.mjs';
 import { serviceLessons } from './service-lessons.mjs';
 
@@ -342,6 +343,13 @@ async function subnets() {
   const p = await browser.newPage({ viewport: laptop });
   collect(p);
   try { await subnetLesson(p, url); }
+  finally { await p.context().close(); }
+}
+
+async function dual() {
+  const p = await browser.newPage({ viewport: laptop });
+  collect(p);
+  try { await dualLesson(p, url); }
   finally { await p.context().close(); }
 }
 
@@ -739,7 +747,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, lessons, networks, copper, clinic, subnets, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, lessons, networks, copper, clinic, subnets, dual, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

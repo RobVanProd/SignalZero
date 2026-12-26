@@ -102,7 +102,7 @@ export function sendPacket6(eng, opts) {
     jitter += imp.jitter;
     for (const h of nd.ep.path) hops.push({ kind: 'l2', ...h });
     const next = st.devices[nd.ep.dev];
-    hops.push({ kind: 'l3', dev: next.id, iface: nd.ep.l3if, pkt: { ...pkt } });
+    hops.push({ kind: 'l3', dev: next.id, iface: nd.ep.l3if, nextHop: nh, pkt: { ...pkt } });
 
     // ---- arrival
     cur = next;

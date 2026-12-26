@@ -1035,3 +1035,10 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
   .bn-sheet .ft{padding-block:6px;gap:4px}
   .bn-sheet .ft .btn{padding-block:6px}
 }
+
+.bn-stacks{display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:7px 10px 3px}
+.bn-stacks b{margin-right:auto;color:var(--muted)}
+.bn-stacks button[aria-pressed=true]{color:var(--bg);background:var(--data);border-color:var(--data)}
+.bn-dual .bn-svg .bn-dev text.pt{font-size:11.5px}
+.bn-dual .bn-svg.tall .bn-dev text.ad{font-size:12.5px}
+.bn-dual .bn-svg.tall .bn-netlabel{font-size:11.5px}

@@ -70,6 +70,8 @@ Lesson 7 combines the patch panel, trunk and ACL with DHCP, DNS, HTTPS and the r
 
 Lesson 8 verifies a two-LAN address plan inside a /24, then tests the configured gateways and masks against real traffic in the simulation. PC-A, PC-B and SRV sample the planned ranges. The sheet does not instantiate every future user or provision a router.
 
+Lesson 9 follows the recorded IPv6 hops, including the next hop, source and destination, hop limit and any scope or route errors. Neighbor resolution is summarized. The viewer does not invent solicitation or advertisement timestamps. The server uses a fixed IPv6 address and gateway. Its DNS service returns both A and AAAA records over IPv4.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

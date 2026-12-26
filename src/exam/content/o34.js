@@ -187,7 +187,8 @@ export default {
         'The interface ID is a random number, or it is made from the MAC address. The second method is called **EUI-64**:',
         { fig: 'ipv6-eui64', cap: '`ff:fe` in the middle shows that a MAC address is inside.' },
         'With EUI-64 the interface ID is the same on every network, so others can track the device from place to place. Newer systems prefer the random number.',
-        { trap: 'In IPv6 the default gateway always comes from the **router advertisement**, even where a DHCPv6 server hands out the addresses.' },
+        { trap: 'On an automatically configured IPv6 client, the default router comes from a **router advertisement**, even when DHCPv6 supplies the address. A network administrator can also set a static route.' },
+        { game: 'L09', text: 'Watch a desk learn a /64 and a default router. Check a page over both address families.' },
       ],
     },
     {
