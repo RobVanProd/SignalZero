@@ -1,4 +1,7 @@
 import { commissionSite, verifySite } from '../../src/field/remote.js';
+import { SURVEY } from '../../src/engine/wireless.js';
+import { sampleRadio } from '../../src/game/wlan.js';
+import { tuneLobby } from '../../src/content/airwaves.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../../src/engine/engine.js';
@@ -189,6 +192,13 @@ for (const m of MISSIONS.filter(m => ['M05','M06','M07','M08','M09','M10'].inclu
       if (s.proof !== undefined && camp.evidenceStatus()[s.proof].ok) continue;
       assert.equal(coach.current()?.id, s.id, m.id + ' expected ' + s.id);
       if (s.open) { open(s.open); continue; }
+      if (m.wireless && !s.cmd) {
+        if (s.id === 'tune') assert.ok(tuneLobby(eng, m.wireless));
+        else assert.ok(sampleRadio(eng, SURVEY.find(p => p.id === s.where)).ok);
+        camp.evaluate('action');
+        coach.update();
+        continue;
+      }
       if (m.response && !s.cmd) {
         if (s.id === 'remote') commissionSite(eng);
         else if (s.id === 'site-proof') assert.equal(verifySite(eng), true);

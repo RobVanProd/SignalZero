@@ -8,7 +8,7 @@ The [field instruments](FIELD_MISSIONS.md) have deterministic site parameters an
 
 Each [dispatch call](FIELD_MISSIONS.md#dispatch-calls) combines three independent local test rigs. One or two start with a fault. The others start in their commissioned configuration. A station can measure its own segment even when a different station is down. The callback evaluates all three local contracts together. It does not emulate packets crossing from one rig to another.
 
-During Mutual Aid, the district engine combines one such site report with a named carrier service in `evaluateFlows`. The wall, city and verification all use that combined health. The district engine carries district packets. The radio, cloud and recovery drills calculate measurements locally. No packets leave the game and no provider API is involved. Reload rebuilds the site report from the deployed settings. A new deployment invalidates both proofs, even if the new plan also works. Campaign state stays in the shift save. Separate day jobs store one local file per mission.
+During Mutual Aid, the district engine combines one such site report with a named carrier service in `evaluateFlows`. The wall, city and verification all use that combined health. The district engine carries district packets. The field radio, cloud and recovery drills calculate measurements locally. No packets leave the game and no provider API is involved. Reload rebuilds the site report from the deployed settings. A new deployment invalidates both proofs, even if the new plan also works. Campaign state stays in the shift save. Separate day jobs store one local file per mission.
 
 ## Layer 1 — `link.js`
 
@@ -62,6 +62,14 @@ Both are part of the engine since the second act: addresses, SLAAC, neighbour di
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.
 
+## Lobby wireless link
+
+M31–M35 and the randomized district have a controller-managed guest cell. The Windows adapter report, link state, packet probes, service monitor and controller use the same deployed configuration. The AP is independently powered, so a station can stay associated through an Ethernet outage. Changing the advertised network or compatible security mode changes the link and can trigger a new DHCP exchange. Security profiles are pre-enrolled. The simulation exchanges no credentials.
+
+Airtime includes a 10% local load, same-channel competition and an estimate based on the overlap of neighboring blocks. Congestion and marginal signal add loss, delay and jitter to paths using the radio. The capacity meter applies a fixed overhead factor and retry allowance to a one-stream reference rate. The RF calculation uses distance, band, partition losses and separate client and access-point transmit powers. Two-way coverage uses the weaker direction. The street check limits only the outgoing signal. The thresholds and permitted channels are specific to this installation.
+
+Survey readings are taken at the player’s location within 1.6 m of a marked stop. The map shows estimates at 1 m intervals. A draft can preview the effect on coverage but cannot produce a measurement. A change to the deployed radio clears readings even if the replacement configuration also meets the contract. This teaching model omits individual radio frames, multipath, rate adaptation, real-world regulatory decisions and handoffs between live APs.
+
 ## Known simplifications (do not teach these as fact)
 
 - DHCP: the server ignores option 82 contents; lease times come from dhcpd.conf (the camera scope uses 10 minutes so T1/T2 behaviour shows within a shift); T1/T2 retries follow a simplified back-off (half the remaining time, at least 60 s); there is no DHCPDECLINE / ARP conflict check.
@@ -77,7 +85,7 @@ The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers 
 - IOS CLI: more than 400 valid commands around the exam's topics that the image does not simulate (for example `show ip nat statistics`, `show etherchannel summary`) answer with a labelled "training image" note instead of output or an error. Their list and help texts are from memory and documentation, not from a device.
 - Loss, latency, jitter and MOS are illustrative, not derived from real queueing.
 - Hardware: the ports are those of the named models as far as they are copper: EDGE-RTR is a Cisco 3925E, BRANCH-RTR a 2911, the switches are WS-C3560G-24PS. The SFP slots are not simulated, so `show version` on a switch counts 24 Gigabit interfaces where the real one counts 28. Changing speed or duplex does not make the link flap. `interface Vlan` and `interface Loopback` are accepted and noted, but have no effect.
-- Not modelled at all: wireless RF, VPN, NTP, SNMP/NetFlow, cloud, link aggregation, first-hop redundancy, routing protocols other than OSPF, QoS. The exam course teaches these with pages, questions and exercises on paper ([`EXAM_COURSE.md`](EXAM_COURSE.md)); nothing in the engine backs them.
+- The packet engine omits VPN tunnels, NTP, SNMP/NetFlow, cloud infrastructure, link aggregation, first-hop redundancy, routing protocols other than OSPF and QoS queues. The field desk models selected decisions and effects separately. The [exam course](EXAM_COURSE.md) covers additional details.
 
 ## Output wording sources
 

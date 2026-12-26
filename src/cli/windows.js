@@ -2,6 +2,7 @@
 // Lines that are objects { t: 'note', text } are trainer annotations, rendered differently from device output.
 import { fmtIp, fmtMask, parseIp, networkOf, broadcastOf, isApipa } from '../engine/ipv4.js';
 import { macWindows } from '../engine/model.js';
+import { band } from '../engine/wireless.js';
 import { hostAddr } from '../engine/routing.js';
 import { dhcpClient, applyDhcpResult, dhcpRelease, resolveName, queryDns, reverseName, lastAsked, parseUrl, leaseTimes, resolveName6, lookupHost, asksAaaa } from '../engine/services.js';
 import { wallClock } from '../engine/engine.js';
@@ -31,6 +32,7 @@ const HELP = [
   '  curl [-4|-6] [-v] [-i] [-I] [-k] [-s] [-o file] [-w format] [-m seconds] <url>',
   '  arp -a     route print [-4|-6]     netstat -ano     hostname     getmac     cls',
   '  netsh interface ipv6 show neighbors | addresses | route',
+  '  netsh wlan show interfaces',
   '  ssh user@host                   (OpenSSH client)',
   '  Filters and chains:  ipconfig /all | findstr DNS     ipconfig /release && ipconfig /renew',
 ];
@@ -542,9 +544,33 @@ function displayDns(eng, d) {
   return L;
 }
 
+// Read the currently associated simulated adapter only. The radio controller
+// owns the same signal and rate figures as the packet path.
+function wlanInterface(eng, d) {
+  if (d.nic !== 'wlan0') return { lines: ['There is no wireless interface on the system.'] };
+  const ls = eng.linkStatus('ap-kiosk'), cell = eng.s.wlan;
+  const lines = ['', 'There is 1 interface on the system:', '',
+    '    Name                   : Wi-Fi', '    Description            : Intel(R) Wi-Fi 6E AX211 160MHz',
+    '    Physical address       : ' + macWindows(d.ports[d.nic].mac).replace(/-/g, ':').toLowerCase(),
+    '    State                  : ' + (ls.up ? 'connected' : 'disconnected')];
+  if (ls.up && cell) {
+    const c = cell.config, r = ls.cell;
+    lines.push('    SSID                   : ' + c.ssid, '    Band                   : ' + band(c.channel) + ' GHz',
+      '    Channel                : ' + c.channel, '    Network type           : Infrastructure',
+      '    Radio type             : ' + (c.channel <= 11 ? '802.11n' : '802.11ac'),
+      '    Authentication         : WPA2-Personal', '    Cipher                 : CCMP',
+      '    Receive rate (Mbps)    : ' + r.phy, '    Transmit rate (Mbps)   : ' + r.phy,
+      '    Signal                 : ' + Math.max(0, Math.min(100, (r.rf.down + 100) * 2)) + '%',
+      '    RSSI                   : ' + r.rf.down, '    Profile                : ' + c.ssid);
+    eng.event({ type: 'wlan-status', host: d.id, revision: cell.revision, channel: c.channel });
+  } else if (ls.up) lines.push('    SSID                   : HMN-Guest', remark('training image: detailed radio readings require the lobby controller.'));
+  return { lines: [...lines, ''] };
+}
+
 // ---- ipv6: netsh interface ipv6 show neighbors | addresses | route (netsh accepts unique abbreviations)
 function netsh(eng, d, args) {
   const w = args.map(x => x.toLowerCase());
+  if (/^wlan show interfaces?$/.test(w.join(' '))) return wlanInterface(eng, d);
   const is = (t, full, min = 2) => t !== undefined && t.length >= Math.min(min, full.length) && full.startsWith(t);
   if (!(is(w[0], 'interface', 3) || w[0] === 'int') || !(is(w[1], 'ipv6', 4)) || !is(w[2], 'show')) {
     return { lines: ['', 'The following command was not found: ' + args.join(' ') + '.', { t: 'note', text: 'trainer: this image supports "netsh interface ipv6 show neighbors | addresses | route".' }] };
@@ -737,4 +763,4 @@ function winCommand(eng, sess, line) {
 // default install really does answer "not recognized" for them).
 const WIN_REAL = new Set(['nbtstat', 'systeminfo', 'tasklist', 'taskkill', 'net', 'powershell', 'nltest', 'ftp', 'certutil', 'sc', 'wmic', 'msinfo32', 'ncpa.cpl', 'control', 'dir', 'cd', 'type', 'ver', 'set', 'query', 'quser', 'gpupdate', 'gpresult', 'notepad', 'explorer', 'start', 'schtasks', 'reg', 'shutdown', 'pwsh', 'winget', 'where', 'more', 'find', 'findstr', 'sort']);
 
-export const WIN_COMMANDS = ['ipconfig', 'ipconfig /all', 'ipconfig /renew', 'ipconfig /release', 'ipconfig /flushdns', 'ipconfig /displaydns', 'ping', 'tracert', 'pathping', 'nslookup', 'curl', 'arp -a', 'route print', 'hostname', 'getmac', 'cls', 'help', 'netsh interface ipv6 show neighbors', 'netsh interface ipv6 show addresses', 'route print -6', 'ssh'];
+export const WIN_COMMANDS = ['ipconfig', 'ipconfig /all', 'ipconfig /renew', 'ipconfig /release', 'ipconfig /flushdns', 'ipconfig /displaydns', 'ping', 'tracert', 'pathping', 'nslookup', 'curl', 'arp -a', 'route print', 'hostname', 'getmac', 'cls', 'help', 'netsh wlan show interfaces', 'netsh interface ipv6 show neighbors', 'netsh interface ipv6 show addresses', 'route print -6', 'ssh'];

@@ -5,6 +5,7 @@ import { buildDistrict } from '../content/district.js';
 import { MISSIONS, buildMissionStart, refreshFlows } from '../content/missions.js';
 import { Engine } from '../engine/engine.js';
 import { restoreSite } from '../field/remote.js';
+import { restoreRadio } from './wlan.js';
 
 /**
  * A stored shift, ready to go on. One from an older version may lack devices that today's incidents need. Then the network
@@ -15,6 +16,7 @@ import { restoreSite } from '../field/remote.js';
 export function restoreShift({ s, camp, consoles = {} }) {
   const won = camp.phase === 'complete';
   const ticket = MISSIONS[camp.index]?.response;
+  const air = MISSIONS[camp.index]?.wireless;
   const whole = Object.keys(buildDistrict().devices).every(id => s.devices[id]) &&
     (won || !ticket || s.flows.some(f => f.id === ticket.via));
   const eng = whole ? new Engine(s) : buildMissionStart(buildDistrict, Engine, Math.min(camp.index + (won ? 1 : 0), MISSIONS.length - 1));
@@ -23,6 +25,7 @@ export function restoreShift({ s, camp, consoles = {} }) {
   // Completed shifts need only the saved result. Reconnecting live site
   // controls while opening a report would require obsolete carrier data.
   if (whole && !won && (eng.s.remote || ticket)) restoreSite(eng, ticket, camp);
+  if (whole && !won && air) restoreRadio(eng, air, camp);
   // in a shift from before the address sheet was kept, the incidents that change it are closed already
   if (!eng.s.ipam) for (const r of camp.results ?? []) MISSIONS.find(m => m.id === r.id)?.file?.(eng);
   if (whole) return { eng, camp, consoles };
@@ -88,9 +91,10 @@ export class Campaign {
     if (phase === 'armed') return { status: 'armed', goals: [], constraints: [], evidence: [] };
     // Even a healthy change to the remote plant makes the previous
     // sign-off stale. Both observations belong to the deployed revision.
-    if (eng.s.remote && eng.s.remote.active.changes !== this.st.revision) {
+    const revision = eng.s.remote?.active.changes ?? eng.s.wlan?.revision;
+    if (revision !== undefined && revision !== this.st.revision) {
       this.st.okSince = null;
-      this.st.revision = eng.s.remote.active.changes;
+      this.st.revision = revision;
     }
     const goals = this.goalsFor().map(g => ({ label: g.label, ok: !!g.check(eng) }));
     const constraints = phase === 'main' ? (m.constraints || []).map(c => ({ label: c.label, ok: !!c.check(eng) })) : [];

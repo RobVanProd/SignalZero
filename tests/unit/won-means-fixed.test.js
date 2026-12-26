@@ -67,7 +67,7 @@ test('a shift saved with the old, narrow definition of guest isolation goes on w
 });
 
 test('the ticket about guests and names is not closed by a list with gaps', () => {
-  const ch = generateChallenge(37, { faults: 1 });
+  const ch = generateChallenge(11, { faults: 1 });
   assert.equal(ch.faults[0].id, 'acl-dns');
   const p = ch.eng.s.params, run = cli(ch.eng), at = (role, host) => net(p, role, host);
   run('EDGE-RTR', 'enable', 'configure terminal', 'no ip access-list extended GUEST-IN', 'ip access-list extended GUEST-IN', `deny tcp any host ${at('clinic', 20)} eq 443`, 'permit ip any any', 'end');
@@ -100,7 +100,7 @@ test('mission 3: a second record beside the dead one is no repair, in either ord
 });
 
 test('the ticket about the stale record stays open while one of the addresses is dead', () => {
-  const ch = generateChallenge(34, { faults: 1 });
+  const ch = generateChallenge(25, { faults: 1 });
   assert.equal(ch.faults[0].id, 'dns-stale');
   both(ch.eng, 20, 99);
   for (const h of ['DISPATCH-01', 'NURSE-STATION', 'STAFF-LAPTOP']) cli(ch.eng)(h, 'ipconfig /flushdns');
@@ -144,13 +144,13 @@ test('IPv6 filter ticket: the filter has to stay; Neighbor Discovery has to get 
     'everything allowed': [false, ['ipv6 access-list WAN6-IN', 'sequence 45 permit ipv6 any any']],
   };
   for (const [name, [good, lines]] of Object.entries(ways)) {
-    const ch = generateChallenge(21, { faults: 1 }), run = new ChallengeRun(ch);
+    const ch = generateChallenge(7, { faults: 1 }), run = new ChallengeRun(ch);
     assert.equal(ch.faults[0].id, 'ipv6-acl-nd');
     run.evaluate(); run.markBefore();
     cli(ch.eng)('EDGE-RTR', 'enable', 'configure terminal', ...lines, 'end');
     ch.eng.advance(3);
     run.evaluate('command');
-    cli(ch.eng)('DISPATCH-01', 'curl https://backup6.example.net/');
+    cli(ch.eng)('CORE-SRV', 'curl -6 https://backup6.example.net/health');
     assert.equal(run.evaluate('command').status, good ? 'won' : 'open', name);
     if (!good) assert.match(healthReport(ch.eng).flows.find(f => !f.ok).detail, /EXPOSED: .* from the internet/, name);
   }
@@ -158,7 +158,7 @@ test('IPv6 filter ticket: the filter has to stay; Neighbor Discovery has to get 
 
 test('a ticket with two faults needs two repairs', () => {
   // in these two a duplex fault once sat on a riser that spanning tree had blocked: nobody could notice it
-  for (const seed of [871103, 879022]) {
+  for (const seed of [127, 3134, 871103, 879022]) {
     const ch = generateChallenge(seed, { faults: 2 });
     for (const only of [0, 1]) {
       const eng = new Engine(ch.eng.snapshot());
@@ -173,7 +173,7 @@ test('a ticket with two faults needs two repairs', () => {
 test('both faults named in a ticket are there when it is handed over', () => {
   // here the wrong gateway used to be written after the service had been stopped, which started the service again
   let seen = 0;
-  for (const seed of [50, 858, 1344]) {
+  for (const seed of [277, 299, 949, 858, 1344]) {
     const ch = generateChallenge(seed, { faults: 2 });
     for (const [id, dev, unit] of [['dhcp-stopped', 'CORE-SRV', 'isc-dhcp-server'], ['named-stopped', 'CORE-SRV', 'named'], ['nginx-stopped', 'CLINIC-APP', 'nginx']]) {
       if (!ch.faults.some(f => f.id === id)) continue;
@@ -181,7 +181,7 @@ test('both faults named in a ticket are there when it is handed over', () => {
       assert.equal(ch.eng.s.devices[dev].services[unit].active, false, `${seed}: ${id}`);
     }
   }
-  assert.ok(seen >= 3, String(seen));
+  assert.ok(seen >= 5, String(seen));
 });
 
 test('show spanning-tree: each end names the link type by its own duplex', () => {

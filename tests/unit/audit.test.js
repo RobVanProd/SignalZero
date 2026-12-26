@@ -402,6 +402,7 @@ const broken = f => {
 
 test('Night Shift: the hint of every fault points at the place that is broken', () => {
   const place = {
+    'wifi-profile': /wireless profile/i, 'wifi-airtime': /channel overlap/i,
     'port-shut': /interface status/i, 'wrong-access-vlan': /VLAN membership/i, 'trunk-pruned': /trunks/i, 'helper-missing': /address the affected client actually has/i, 'dhcp-stopped': /service that should have given it/i, 'dhcp-bad-router': /address the affected client actually has/i,
     'dns-stale': /resolves to|name of the application/i, 'named-stopped': /resolves names/i, 'default-route': /routing table/i, 'nat-inside-missing': /NAT/, 'acl-dns': /ACL hit counters/i, 'stp-off': /spanning tree/i, duplex: /duplex/i, 'nginx-stopped': /curl -v/i,
     'server-gateway': /way back/i, 'ra-suppressed': /router advertise/i, 'ipv6-default-route': /IPv6 routes/i, 'ipv6-acl-nd': /IPv6 access lists/i, 'ospf-area-mismatch': /routing table/i, 'ospf-passive-wan': /routing table/i, 'ospf-stale-static': /routing table/i, 'ospf-network-gap': /routing table/i,
@@ -415,7 +416,7 @@ test('Night Shift: the hint of every fault points at the place that is broken', 
 
 test('Night Shift: what a ticket complains about is what the network does', () => {
   const seen = new Map();
-  const known = [22, 8, 2, 49, 6, 5, 34, 38, 15, 11, 37, 18, 3, 9, 24, 4, 7, 21, 26, 13, 10, 1]; // one for each class today; any seed will do
+  const known = [22, 8, 2, 65, 36, 5, 25, 38, 30, 15, 11, 37, 61, 3, 62, 9, 4, 7, 21, 40, 13, 14, 10, 1]; // one for each class today; any seed will do
   for (const seed of new Set([...known, ...Array.from({ length: 120 }, (_, i) => i + 1)])) {
     if (seen.size === FAULTS.length) break;
     const ch = generateChallenge(seed, { faults: 1 });

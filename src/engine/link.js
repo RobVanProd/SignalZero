@@ -1,3 +1,4 @@
+import { radioLink } from './wireless.js';
 // Layer 1: physical link state and speed/duplex negotiation.
 //
 // Model (IEEE 802.3 clause 28 behaviour, simplified):
@@ -73,5 +74,10 @@ export function linkStatus(state, link) {
   if (link.media === 'copper' && link.lengthM > 150) return { up: false, reason: 'copper run far beyond 100 m channel limit', fault: 'length' };
   const n = negotiate(pa, pb);
   if (!n.up) return { ...n, fault: 'negotiation' };
+  if (state.wlan && link.id === 'ap-kiosk') {
+    const cell = radioLink(state.wlan);
+    if (!cell.up) return { up: false, fault: 'wireless', reason: cell.reason, cell };
+    return { ...n, cell, overLength: false };
+  }
   return { ...n, overLength: link.media === 'copper' && link.lengthM > 100 };
 }

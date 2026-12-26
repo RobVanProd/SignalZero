@@ -148,6 +148,7 @@ export class Engine {
     let latency = l.latencyMs ?? 0.12;
     let jitter = 0.02;
     if (ls.mismatch) { loss += 0.06; latency += 4; jitter += 18; }
+    if (ls.cell) { loss += ls.cell.loss; latency += ls.cell.delay; jitter += ls.cell.jitter; }
     if (ls.overLength) { loss += 0.02; }
     for (const [sv, links] of this.storms()) {
       if (!links.has(linkId)) continue;

@@ -4,6 +4,7 @@ import { h, clear, saysMore } from './dom.js';
 import { icon } from './icons.js';
 import { lightMark, skyline } from './forms.js';
 import { districtStates } from '../brand/halden.js';
+import { signalAt, surveyStop } from '../engine/wireless.js';
 import { placeMarker } from './marker.js';
 
 const VERB = { console: 'OPEN CONSOLE', patch: 'WORK THE PATCH PANEL', map: 'VIEW NETWORK', phone: 'PICK UP PHONE', cctv: 'CHECK FEEDS', rogue: 'INSPECT DEVICE', 'cable-patch': 'OPEN THE PATCH PANEL', cable: 'INSPECT CABLE', closed: null };
@@ -33,6 +34,8 @@ export class Hud {
     this.count = h('b');
     this.svcList = h('div');
     this.services = h('section', { class: 'services glass area', 'aria-label': 'City services' }, brk(), h('h4', {}, 'CITY SERVICES', this.count), this.sky, this.svcList);
+    this.receiver = h('div', { class: 'wl-receiver' });
+    this.services.append(this.receiver);
     this.root.append(h('div', { class: 'hud-top' },
       h('div', {}, h('div', { class: 'brand' }, lightMark(26), h('b', {}, 'SIGNAL', h('em', {}, '//'), 'ZERO'), h('span', {}, 'NIGHT SHIFT')), this.mission),
       h('div', { class: 'hud-right' }, h('div', { class: 'toolbar area' },
@@ -106,6 +109,13 @@ export class Hud {
 
   setServices(eng) {
     const st = eng.s;
+    if (st.wlan?.walk) {
+      const pos = this.app.world.controls.pos, r = signalAt(st.wlan.config, pos);
+      const station = surveyStop(pos);
+      const text = (station ? station.name + ' · M → Wireless' : 'Portable receiver') +
+        '\n↓ ' + r.down + '  /  ↑ ' + r.up + ' dBm';
+      if (this.receiver.textContent !== text) this.receiver.textContent = text;
+    } else if (this.receiver.textContent) this.receiver.textContent = '';
     const rows = st.flows.map(f => { const s = st.flowState[f.id] || {}; return [f.label, !s.ok ? 'bad' : s.degraded ? 'warn' : 'ok', s.detail || '']; });
     const key = JSON.stringify(rows);
     if (key === this.svcKey) return;

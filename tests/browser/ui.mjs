@@ -11,6 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { bank as course } from '../../src/exam/index.js';
 import { buildPaper, emptyExam } from '../../src/game/exam.js';
 import { RESPONSES } from '../../src/content/response.js';
+import { MISSIONS } from '../../src/content/missions.js';
+import { AIRWAVES, ADAPTER, PORTAL } from '../../src/content/airwaves.js';
+import { SURVEY } from '../../src/engine/wireless.js';
+import { lobbyCell, controlsFor, shiftRadio } from '../../src/game/wlan.js';
 import { fieldMission } from '../../src/field/index.js';
 import { WORDS } from '../../src/exam/words.js';
 
@@ -50,7 +54,13 @@ async function player(viewport = { width: 1280, height: 720 }, extra = {}) {
 }
 const app = (p, f, a) => p.evaluate(`(${f})(window.__SZ__.app, ${JSON.stringify(a ?? null)})`);
 const engineTime = p => app(p, a => a.eng.s.t);
-const moves = async (p, ms = 500) => { const t = await engineTime(p); await p.waitForTimeout(ms); return (await engineTime(p)) - t; };
+const moves = async (p, ms = 500) => {
+  const t = await engineTime(p);
+  // Give the app at least two frames, including when another profile is
+  // compiling shaders on a software renderer. A paused clock stays still.
+  await Promise.all([p.waitForTimeout(ms), p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))]);
+  return (await engineTime(p)) - t;
+};
 /** Cards and windows unroll: wait until they lie still. */
 const still = p => p.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))).then(() => {}));
 const typed = async (p, sel, line) => { await p.fill(sel, line); await p.press(sel, 'Enter'); };
@@ -193,7 +203,7 @@ const GROUPS = {
         localStorage.setItem('signalzero.save.v3', JSON.stringify({ v: 3, s: a.eng.s, camp, consoles: {} }));
         a.showTitle();
       });
-      assert.match(await p.textContent('#title .stub'), /Incident 21 of 30/);
+      assert.ok((await p.textContent('#title .stub')).includes('Incident 21 of ' + MISSIONS.length));
       await p.click('text=Continue night shift');
       await p.waitForSelector('.coachbrief');
       assert.deepEqual(await app(p, a => [a.mission().id, a.campaign.st.results[0].id, a.lastEval.status]), ['M21', 'M20', 'open']);
@@ -270,13 +280,150 @@ const GROUPS = {
         return a.overlayKind === 'scene' && performance.now() > a.scene.skippableAt;
       });
       await p.keyboard.press('Space');
-      await p.getByRole('button', { name: t === RESPONSES.at(-1) ? 'Finish the shift' : 'Next incident' }).click();
+      await p.getByRole('button', { name: 'Next incident' }).click();
     });
-    await check('closing the act writes a complete shift and grants no independent field credit', async () => {
+    await check('closing the act starts Airwaves and grants no independent field credit', async () => {
+      assert.deepEqual(await app(p, a => {
+        const { camp } = JSON.parse(localStorage.getItem('signalzero.save.v3'));
+        return [camp.done, a.mission().id, camp.results.map(r => r.id), Object.keys(localStorage).filter(k => k.startsWith('signalzero.field.'))];
+      }), [false, 'M31', ['M20', ...RESPONSES.map(t => t.id)], []]);
+    });
+    await u.ctx.close();
+    return u.errors;
+  },
+
+  async wireless(check) {
+    const u = await player();
+    const p = await u.tab();
+    const open = id => app(p, (_, dev) => window.__SZ__.open(dev), id);
+    const close = () => p.keyboard.press('Escape');
+    const panel = p.locator('.fd-live.wl');
+    const deploy = panel.getByRole('button', { name: 'Apply settings' });
+    const sample = panel.getByRole('button', { name: 'Take sample here' });
+    const command = line => typed(p, '.cmdline input', line);
+    const map = async () => {
+      await p.keyboard.press('m');
+      await p.getByRole('tab', { name: 'Wireless' }).click();
+      await panel.waitFor();
+    };
+    await check('Airwaves follows an old completed thirty-incident shift', async () => {
+      await app(p, a => {
+        a.replayMission(29);
+        a.clearDesk();
+        a.campaign.mission.reference(a.eng);
+        a.eng.advance(5);
+        const camp = { ...a.campaign.st, coach: {}, index: 29, done: true, phase: 'complete',
+          results: [{ id: 'M30', title: a.campaign.mission.title, hints: 0, simSeconds: 1, changes: 2, reputation: 500 }] };
+        localStorage.setItem('signalzero.save.v3', JSON.stringify({ v: 3, s: a.eng.s, camp, consoles: {} }));
+        a.showTitle();
+      });
+      assert.ok((await p.textContent('#title .stub')).includes('Incident 31 of ' + MISSIONS.length));
+      await p.click('text=Continue night shift');
+      await p.waitForSelector('.coachbrief');
+      assert.deepEqual(await app(p, a => [a.mission().id, a.campaign.st.results[0].id, a.lastEval.status]), ['M31', 'M30', 'open']);
+    });
+    for (const t of AIRWAVES) await check(t.id + ' controller, live link and fresh kiosk checks', async () => {
+      await p.click('text=Start incident');
+      await open('GUEST-KIOSK');
+      await command(ADAPTER);
+      await close();
+      if (t.wired) {
+        await open('ACCESS-SW');
+        for (const line of ['enable', 'configure terminal', 'interface g0/6', 'no shutdown', 'end']) await command(line);
+        await close();
+      }
+      if (t.phase === 0) await map();
+      else await open('WALL');
+      await panel.waitFor();
+      assert.match(await panel.textContent(), new RegExp(t.id));
+      const target = lobbyCell(t.phase, t.repair);
+      if (t.phase === 2) {
+        await panel.locator('#wl-channel').selectOption('6');
+        assert.ok(await deploy.isDisabled());
+        assert.match(await panel.locator('.fd-error').textContent(), /80 MHz/);
+      }
+      if (t.phase === 3) {
+        await still(p);
+        await p.screenshot({ path: path.join(root, 'tests/browser/out/wireless.png') });
+        await panel.locator('.fd-incident-hints summary').click();
+        assert.deepEqual(await nameless(p, '.wl'), []);
+        assert.deepEqual((await faint(p, '.wl')).faint, []);
+        for (const [width, height] of [[380, 760], [1280, 720]]) {
+          await p.setViewportSize({ width, height });
+          await still(p);
+          assert.deepEqual(await covered(p, '.wl button, .wl select'), [], 'unreachable controls at ' + width);
+          assert.equal(await wide(p), 0);
+        }
+      }
+      for (const [id] of controlsFor(target)) await panel.locator('#wl-' + id).selectOption(String(target.config[id]));
+      assert.equal(await app(p, a => a.lastEval.status), 'open');
+      if (t.walk) assert.ok(await sample.isDisabled());
+      if (t.phase === 0) {
+        await app(p, a => a.save());
+        await p.reload();
+        await u.ready(p);
+        await p.click('text=Continue night shift');
+        await open('WALL');
+        assert.equal(await panel.locator('#wl-ssid').inputValue(), target.config.ssid);
+        assert.match(await panel.locator('.fd-status').textContent(), /Disconnected/);
+      }
+      await deploy.click();
+      await app(p, a => { a.eng.advance(5); a.evaluate('action'); });
+      assert.equal(await app(p, a => a.lastEval.status), 'verify');
+      assert.ok(await deploy.isDisabled());
+      if (t.walk) for (const stop of SURVEY) {
+        await panel.getByRole('button', { name: 'Go to ' + stop.name }).click();
+        await p.waitForFunction(s => {
+          const a = window.__SZ__.app, pos = a.world.controls.pos;
+          return !a.scene && !a.overlayKind && Math.hypot(pos.x - s.x, pos.z - s.z) < 1.5;
+        }, stop);
+        await map();
+        await sample.click();
+        assert.match(await panel.locator('.wl-stop').filter({ hasText: stop.name }).textContent(), /Logged/);
+      }
+      await close();
+      await open('GUEST-KIOSK');
+      await command(PORTAL);
+      assert.equal(await app(p, a => a.campaign.st.phase), 'main', 'association from before the repair is stale');
+      await command(ADAPTER);
+      await p.waitForFunction(() => {
+        const a = window.__SZ__.app;
+        return a.overlayKind === 'scene' && performance.now() > a.scene.skippableAt;
+      });
+      await p.keyboard.press('Space');
+      await p.getByRole('button', { name: t.id === MISSIONS.at(-1).id ? 'Finish the shift' : 'Next incident' }).click();
+    });
+    await check('the shift records the full act and retains the prior results', async () => {
       assert.deepEqual(await app(p, () => {
         const { camp } = JSON.parse(localStorage.getItem('signalzero.save.v3'));
-        return [camp.done, camp.index, camp.results.map(r => r.id), Object.keys(localStorage).filter(k => k.startsWith('signalzero.field.'))];
-      }), [true, 29, ['M20', ...RESPONSES.map(t => t.id)], []]);
+        return [camp.done, camp.results.map(r => r.id)];
+      }), [MISSIONS.at(-1).id === 'M35', ['M30', ...AIRWAVES.map(t => t.id)]]);
+    });
+    await check('an unguided wireless ticket must be verified at the kiosk, and closes with a related experiment', async () => {
+      await app(p, a => { a.clearDesk(); a.startChallenge({ seed: 1, faults: 1 }); });
+      await p.click('text=Take the ticket');
+      const ch = await app(p, a => ({ id: a.challenge.ch.faults[0].id, params: a.eng.s.params }));
+      assert.equal(ch.id, 'wifi-airtime');
+      await map();
+      assert.equal(await panel.locator('aside').count(), 0);
+      assert.ok(await panel.getByRole('button', { name: 'Roll back' }).isDisabled());
+      await panel.locator('#wl-channel').selectOption(String(shiftRadio(ch.params).config.channel));
+      await deploy.click();
+      await close();
+      await open('DISPATCH-01');
+      await command('curl https://clinic.ops.example/health');
+      assert.equal(await app(p, a => a.lastEval.status), 'verify');
+      await close();
+      await open('GUEST-KIOSK');
+      await command(PORTAL);
+      await p.waitForSelector('text=TICKET CLOSED', { timeout: 30000 });
+      assert.match(await p.textContent('.overlay'), /GUEST-KIOSK.*portal\.example/);
+      assert.match(await p.textContent('.overlay'), /strong radio/);
+      assert.equal(await app(p, a => a.challenge.result.unguided), true);
+      await p.getByRole('button', { name: /Try it at the bench/ }).click();
+      await p.locator('.fd-ticket').waitFor();
+      await p.getByRole('button', { name: /Back to shift/ }).click();
+      await p.waitForSelector('text=TICKET CLOSED');
     });
     await u.ctx.close();
     return u.errors;
@@ -701,7 +848,7 @@ const GROUPS = {
       await app(p, a => a.openSkills());
       const levels = await p.evaluate(() => { const c = document.querySelector('#ui > .overlay'); return { bars: [...c.querySelectorAll('.lv')].filter(e => !e.closest('[aria-hidden=true]')).length, words: c.textContent.match(/Evidence: [^.]+\./g)?.length }; });
       assert.deepEqual(levels, { bars: 0, words: 25 }, 'every level is written beside its bars');
-      assert.equal(await p.locator('.lv-skip').count(), 24, '12 objectives cannot earn the two night challenge marks');
+      assert.equal(await p.locator('.lv-skip').count(), 22, '11 objectives cannot earn the two night challenge marks');
       assert.equal(await p.locator('.labs .sideblock').count(), 25);
       await p.keyboard.press('Escape');
     });
@@ -890,7 +1037,7 @@ const GROUPS = {
     });
     await check('packet capture: a refused renewal is not called a broadcast', async () => {
       await app(p, a => { a.worked = false; a.quitToTitle(); });
-      await app(p, a => { a.hideTitle(); a.startChallenge({ seed: 6, faults: 1 }); }); // the DHCP service is stopped
+      await app(p, a => { a.hideTitle(); a.startChallenge({ seed: 36, faults: 1 }); }); // the DHCP service is stopped
       await p.click('text=Take the ticket');
       await app(p, () => window.__SZ__.open('DISPATCH-01'));
       await typed(p, '.cmdline input', 'ipconfig /renew');
@@ -1596,7 +1743,7 @@ const GROUPS = {
     const u = await player();
     const p = await u.tab('&playtest');
     await check('?playtest leaves the exam course out everywhere and says so in the log', async () => {
-      const course = async () => p.evaluate(() => /exam course|network\+ course|manual/i.test(document.getElementById('ui').innerText));
+      const course = async () => p.evaluate(() => /exam course|network\+ course|\bmanual\b/i.test(document.getElementById('ui').innerText));
       assert.equal(await course(), false, 'title');
       await p.click('text=Skill evidence');
       assert.equal(await course(), false, 'skill evidence');

@@ -1,5 +1,6 @@
 // Physical layout of the operations centre (metres). Y is up. The NOC floor faces north (−z) to the city.
 import * as THREE from 'three';
+import { LOBBY_AP, KIOSK } from '../engine/wireless.js';
 
 export const ROOM = { x0: -12, x1: 12, z0: -9, z1: 9, h: 4.2 };
 export const CORRIDOR = { x0: 12, x1: 19, z0: -7.4, z1: -5.6, h: 3.0 };
@@ -43,8 +44,8 @@ export function deviceFront(rd) {
 /** Desk-based hosts and wall/ceiling devices. pos = where the NIC/cable attaches. */
 export const PLACES = {
   'DISPATCH-01': { desk: { x: 0, z: -5.0, rot: 0 }, nic: [0.6, 0.76, -5.42] },
-  'GUEST-KIOSK': { kiosk: { x: 9.2, z: 7.6, rot: Math.PI }, nic: [9.2, 0.6, 7.75] },
-  'GUEST-AP': { ceiling: { x: 8.0, z: 6.2 }, nic: [8.0, 4.05, 6.2] },
+  'GUEST-KIOSK': { kiosk: { ...KIOSK, rot: Math.PI }, nic: [KIOSK.x, 0.6, KIOSK.z + .15] },
+  'GUEST-AP': { ceiling: { x: LOBBY_AP.x, z: LOBBY_AP.z }, nic: [LOBBY_AP.x, LOBBY_AP.height, LOBBY_AP.z] },
   'NURSE-STATION': { desk: { x: 23.5, z: -9.0, rot: 0 }, nic: [24.1, 0.76, -9.42] },
   'VOIP-PHONE': { phone: [24.6, 0.8, -8.75], nic: [24.75, 0.78, -9.0] },
   'STAFF-LAPTOP': { table: { x: 27.0, z: -3.2 }, nic: [27.0, 0.78, -3.4] },

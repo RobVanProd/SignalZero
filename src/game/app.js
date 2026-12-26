@@ -508,7 +508,7 @@ export class App {
     const goals = h0.flows.map(f => ({ label: f.label, ok: f.ok }));
     if (h0.storm) goals.unshift({ label: 'No switching loop', ok: false });
     this.toll.note(districtStates(this.eng.s));
-    this.lastEval = { status: ev.status, goals, evidence: [{ label: 'Verify from a user device after your fix (curl, ping, renew…)', ok: ev.status === 'won' }], constraints: [] };
+    this.lastEval = { status: ev.status, goals, evidence: run.evidence(), constraints: [] };
     this.hud.setMission({ code: `NIGHT SHIFT · ${run.hints ? 'WITH HINTS' : 'UNGUIDED'}`, title: `INC-${String(run.ch.seed).slice(-6)}`, task: run.ch.ticket.join(' ') }, this.lastEval);
     if (ev.status === 'won' && !run.reported) {
       run.reported = true;
@@ -663,7 +663,11 @@ export class App {
       if (['CORE-SRV', 'CLINIC-APP', 'CCTV-NVR'].includes(st.dev)) this.kvm = st.dev;
       this.term.open(st);
     } else if (st.type === 'patch') { this.overlayKind = 'patch'; this.patchWin.open(); }
-    else if (st.type === 'map') { this.overlayKind = 'map'; this.mapWin.open(st.id === 'WALL' ? this.eng.s.remote ? 'remote' : 'services' : 'topology'); }
+    else if (st.type === 'map') {
+      this.overlayKind = 'map';
+      const wall = this.eng.s.remote ? 'remote' : this.eng.s.wlan && !this.challenge ? 'wireless' : 'services';
+      this.mapWin.open(st.id === 'WALL' ? wall : 'topology');
+    }
     else if (st.type === 'phone') { this.overlayKind = 'dialog'; S.phoneDialog(this); }
     else if (st.type === 'cctv') { this.overlayKind = 'dialog'; S.cctvDialog(this); }
     else if (st.type === 'rogue') { this.overlayKind = 'dialog'; S.rogueDialog(this); }

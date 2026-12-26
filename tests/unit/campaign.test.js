@@ -4,6 +4,8 @@ import { Engine } from '../../src/engine/engine.js';
 import { buildDistrict, patchConnect, patchDisconnect, dhcpdConf, zoneFile } from '../../src/content/district.js';
 import { MISSIONS, cli, buildMissionStart, httpOk, enableFlows } from '../../src/content/missions.js';
 import { verifySite } from '../../src/field/remote.js';
+import { SURVEY } from '../../src/engine/wireless.js';
+import { sampleRadio } from '../../src/game/wlan.js';
 import { Campaign } from '../../src/game/campaign.js';
 import { saveFile } from '../../src/cli/index.js';
 
@@ -69,7 +71,10 @@ test('full campaign: each mission starts broken, needs verification, and is won 
       assert.ok(verifySite(eng), m.id);
       assert.equal(camp.evaluate('action').status, 'verify', 'remote test alone cannot finish the incident');
     }
-    VERIFY[m.id](run, eng);
+    if (m.wireless) {
+      if (m.wireless.walk) for (const pos of SURVEY) assert.ok(sampleRadio(eng, pos)?.ok);
+      run('GUEST-KIOSK', 'netsh wlan show interfaces', 'curl https://portal.example.net/');
+    } else VERIFY[m.id](run, eng);
     let r = camp.evaluate('command');
     if (m.aftershock) {
       assert.equal(r.status, 'cleared', `${m.id} should arm its aftershock (got ${r.status} ${JSON.stringify(r.evidence)})`);

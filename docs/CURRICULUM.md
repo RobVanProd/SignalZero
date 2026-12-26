@@ -30,11 +30,13 @@ The [60 field missions](FIELD_MISSIONS.md) draw on 286 of the 416 points in the 
 | Delayed | An unguided success ≥ 24 h after the first success on the objective | Same, later |
 | Transfer | Player reports doing the equivalent task on real or emulated gear | Self-reported only; the game cannot verify it |
 
-These columns are independent. An unguided ticket can come before a campaign incident. Only 13 objectives are available in randomized Night Shift tickets. A dash marks the others. The outside lab for each objective asks you to record what you observed on equipment or in a separate emulator. Your note stays on this device. No column predicts an exam score.
+These columns are independent. An unguided ticket can come before a campaign incident. Only 14 objectives are available in randomized Night Shift tickets. A dash marks the others. The outside lab for each objective asks you to record what you observed on equipment or in a separate emulator. Your note stays on this device. No column predicts an exam score.
 
 ## Campaign incidents
 
-All 30 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
+All 35 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
+
+In Act V, **M → Wireless** controls the actual simulated access point. Compare the draft with the live status before applying a change. The receipt for M34 and M35 requires measurements from both physical stops, a fresh adapter reading and a successful guest portal request.
 
 | # | Incident | Fault | What a correct fix requires | N10-009 |
 |---|---|---|---|---|
@@ -68,6 +70,11 @@ All 30 incidents have an optional step-by-step coach. Act III brings faults from
 | M28 | A Narrow Exception | Neighbor discovery blocked and cloud list drops replies | Allow necessary control traffic and scoped replies while protecting inbound sessions | 1.3, 1.4, 1.8, 4.3, 5.3, 5.1 |
 | M29 | The Last Visitor | Stale host route and slow standby | Restore longest-prefix forwarding and meet the deadline for the last cached client | 2.1, 3.3, 3.4, 5.3, 5.1 |
 | M30 | The Relief Crew | Branch area mismatch, staff port shut and poor restore plan | Restore two independent paths, meet data loss and time targets and prove all three results | 1.6, 2.1, 2.2, 3.3, 5.1 |
+| M31 | The Name on the Glass | Incompatible SSID and security mode | Rejoin a saved WPA2 profile, retain WPA3 for modern clients and verify the guest portal | 1.2, 2.3, 4.1, 5.3, 5.1 |
+| M32 | Five Bars, No Seats | Neighbor competing for airtime | Compare overlapping channels and recover usable throughput in 2.4 GHz | 1.5, 2.3, 5.4, 5.5, 5.1 |
+| M33 | The Widest Lane | Bonded channel takes in imaging traffic | Meet a payload budget on a narrower clear channel pair in 5 GHz | 2.3, 5.4, 5.5, 5.1 |
+| M34 | Hear Me Back | Weak coverage across the glass | Balance uplink and downlink with a street limit, then log two readings in the room | 2.3, 3.1, 5.4, 5.5, 5.1 |
+| M35 | On Air, Off Line | Changed spectrum and a disabled wired uplink | Restore Ethernet, retune the radio, repeat the walk and prove service from the kiosk | 1.1, 2.2, 2.3, 5.2, 5.4, 5.1 |
 
 ## Field missions
 
@@ -79,22 +86,25 @@ The [20 dispatch calls](FIELD_MISSIONS.md#dispatch-calls) reuse the same 60 inst
 
 ## Night Shift fault library (challenges)
 
-22 faults, one or two per ticket:
+24 faults, with one or two on a ticket.
 
 - **Switching:** access port administratively down · host port in the wrong VLAN · VLAN removed from the riser trunks · spanning tree disabled with redundant risers · duplex mismatch on the voice path.
 - **Services:** DHCP relay missing on a gateway · DHCP service stopped · DHCP scope hands out the wrong gateway · DNS record points at the wrong host · DNS service down · web service stopped · server has the wrong default gateway.
 - **Routing and filtering:** default route next hop wrong · PAT not applied to a VLAN · guest ACL blocks DNS.
 - **IPv6:** router advertisements suppressed on the clinic VLAN · IPv6 default route points at a host that does not exist · IPv6 edge ACL blocks Neighbor Discovery.
 - **OSPF:** OSPF area mismatch on the private WAN · passive interface on the OSPF uplink · static route overrides the OSPF route · clinic VLAN missing from OSPF.
+- **Wireless** covers a guest network incompatible with the kiosk profile and lobby airtime shared with a busy neighbor.
 
 Each challenge: random site octet, VLAN IDs and subnet octets that deliberately do **not** match the campaign's "VLAN n = 10.x.n.0" convention; healthy build verified; faults injected; reference repair applied to a copy to prove solvability; ticket shows only user symptoms and change-record noise. Every ticket also counts for 5.1, the method: closing one takes a finding, a change and a proof.
+
+The generator also checks what would fail if only one of two faults were present. After the last repair, the Verify list names an affected service for each independent outage. One check suffices when both faults affect just the same service. A new change invalidates previous checks. The debrief explains why each fault produced its symptoms.
 
 ## What the simulator covers
 
 | Coverage | Objectives |
 |---|---|
-| Core (incident + challenge practice) | 1.4, 1.7, 2.1, 2.2, 3.4, 4.3, 5.1, 5.2, 5.3, 5.5 |
-| Partial | 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.3, 2.4, 3.1, 3.2, 3.3, 3.5, 4.1, 4.2, 5.4 |
+| Core (incident + challenge practice) | 1.4, 1.7, 2.1, 2.2, 2.3, 3.4, 4.3, 5.1, 5.2, 5.3, 5.5 |
+| Partial | 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.4, 3.1, 3.2, 3.3, 3.5, 4.1, 4.2, 5.4 |
 | Not simulated | None at the top level. Many individual exam points have no simulated equivalent. |
 
 Core topics have repeated exposure on the district network. Partial topics have focused exercises. For example, routing includes static routes, PAT, OSPF and a gateway redundancy drill. The router shell cannot run EIGRP or BGP. See `src/content/objectives.js` for details and the course for wider coverage. Some objectives have field rechecks but no corresponding randomized night ticket.

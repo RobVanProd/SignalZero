@@ -1,4 +1,6 @@
 import { RESPONSES } from './response.js';
+import { AIRWAVES, ADAPTER } from './airwaves.js';
+import { SURVEY, evaluateRadio } from '../engine/wireless.js';
 import { fieldMission } from '../field/index.js';
 import { HANDOVER } from './handover.js';
 import { parseDhcpd } from '../engine/parsers/dhcpd.js';
@@ -170,5 +172,32 @@ for (const t of RESPONSES) {
     { id: 'site-proof', title: 'Test the site', where: 'WALL', how: 'In M → Remote site, press Test site. A green instrument still needs a user test over the restored link.', proof: 0, must: true, done: c => c.proof(0), learned: 'The site and its carrier passed together. Confirm service from the local end too.' },
     ...t.tests.map((u, i) => u.line ? verify(u.dev, u.line, 'Repeat the user test from ' + u.dev + ' after all changes.', i + 1) :
       { id: 'proof-' + i, title: 'Check the live service', where: u.dev, how: u.action, proof: i + 1, must: true, done: c => c.proof(i + 1), learned: '' }),
+  ];
+}
+
+for (const item of AIRWAVES) {
+  FIELD_NOTES[item.id] = item.prompt;
+  const stops = item.walk ? SURVEY : [];
+  SHIFT_COACH[item.id] = [
+    inspect('adapter', kiosk, ADAPTER, 'Read the wireless adapter', item.observation),
+    ...(item.wired ? [
+      inspect('wired', sw, 'show interfaces status', 'Check the Ethernet uplink', 'Gi0/6 is disabled. An externally powered radio can keep advertising after its cable stops carrying traffic.'),
+      repair('ethernet', sw, 'interface g0/6 · no shutdown · end', 'Restore the wired port',
+        'Now the AP can bridge frames onto the guest VLAN. Inspect the channel next.', c => c.eng.portUp('GUEST-AP', 'eth0')),
+    ] : []),
+    { id: 'tune', title: 'Tune the lobby radio', where: 'WALL', must: true,
+      how: 'Use M → Wireless. ' + item.experiment + ' Apply settings to change the live radio.',
+      learned: item.why, done: c => {
+        const r = evaluateRadio(c.eng.s.wlan);
+        return r.identity && r.capacity && r.coverage;
+      } },
+    ...stops.map((p, i) => ({
+      id: 'walk-' + i, title: 'Measure at ' + p.name, where: p.id, must: true, proof: i,
+      how: 'Go to ' + p.name + '. Press M → Wireless and take a sample there. The controller also offers quick travel.',
+      learned: 'The weaker direction must reach at least −67 dBm here. A sample proves only the current settings.',
+      done: c => c.proof(i),
+    })),
+    verify(kiosk, ADAPTER, 'Confirm the kiosk is connected. Compare the channel and link rate with the controller.', stops.length),
+    verify(kiosk, portal, 'From the same kiosk, fetch the public page. Look for HTTP 200.', stops.length + 1),
   ];
 }

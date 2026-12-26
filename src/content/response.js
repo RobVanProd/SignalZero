@@ -170,7 +170,7 @@ export const RESPONSES = [
     wait: 'Allow up to 45 seconds for OSPF and the laptop lease to recover.',
     check: 'Branch and staff both reach clinic records', tests: [branch, web(staff, records)],
     why: 'Solve unrelated failures independently, then verify the complete service. A working network today still needs a tested plan for restoring data and service after a disaster.',
-    win: 'The branch has its charts. The relief crew has the recovery results. You can sign out.',
+    win: 'The branch has its charts. The relief crew has the recovery results. The lobby is calling.',
   },
 ];
 

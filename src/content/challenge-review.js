@@ -1,0 +1,28 @@
+// Only shown after closure. Describe what distinguishes this failure
+// from the next similar-looking call. Don't assume which fix was used.
+export const REVIEWS = {
+  'port-shut': ['F01', 'An administratively disabled port stays dark with a known-good cable. Check the switch state before replacing the lead.'],
+  'wrong-access-vlan': ['F07', 'A live port can put a client on the wrong network. Follow the untagged frame into its access VLAN, then check which pool answered.'],
+  'trunk-pruned': ['F07', 'A trunk can carry one VLAN while dropping another. Trace the missing tag along both redundant paths before declaring failover safe.'],
+  'helper-missing': ['F03', 'A new client starts with a local broadcast. The gateway must relay it to a DHCP server on another network. A working server alone cannot hear it.'],
+  'dhcp-stopped': ['F45', 'An existing client can keep its lease after the service stops. Compare a new arrival with a client renewing an address before ruling out DHCP.'],
+  'dhcp-bad-router': ['F03', 'The lease included a bad next hop. A local test may still work. Compare the gateway in the lease with the router on that subnet and refresh the client after a scope change.'],
+  'dns-stale': ['F04', 'A DNS answer can arrive promptly and still be wrong. Compare the address returned with the service inventory, then consider who cached the old value.'],
+  'named-stopped': ['F04', 'An unreachable resolver and a stale answer call for different repairs. A timeout calls for a reachability and service check. An old address calls for a record and cache check.'],
+  'default-route': ['F08', 'A configured route can be absent from the forwarding table if the next hop cannot be resolved. Look up an external destination and then look up the next hop itself.'],
+  'nat-inside-missing': ['F41', 'The edge can have a working route while forwarding an untranslated private source. Check where the packet crosses from inside to outside and how its source changes.'],
+  'acl-dns': ['F05', 'The web request needs a name lookup first. The rule order decides whether the resolver sees it. Test the public site and keep private networks isolated.'],
+  'stp-off': ['F09', 'Two forwarding paths in a Layer 2 loop let broadcasts circulate. A healthy spanning tree keeps a spare path available and blocks forwarding on one port until it is needed.'],
+  duplex: ['F11', 'A link light proves carrier. With different duplex settings the two ends disagree about sending at the same time. Watch errors and retries rise under load, then retest voice quality.'],
+  'nginx-stopped': ['F05', 'A server can answer a ping while its web listener is stopped. Test the actual endpoint over HTTPS before closing a records outage.'],
+  'server-gateway': ['F02', 'A request can reach the server while the reply takes a dead path. A successful local request and a failed remote one are a reason to check the server’s return route.'],
+  'ra-suppressed': ['F10', 'A link-local IPv6 address can exist without any router discovery. Check for a global address and a default router learned through advertisements.'],
+  'ipv6-default-route': ['F10', 'IPv6 has its own routing table and neighbor entries. Verify the next hop for ::/0 on the uplink even when the same provider carries IPv4 traffic normally.'],
+  'ipv6-acl-nd': ['F10', 'Neighbor Discovery depends on ICMPv6. A rule that blocks address resolution can strand an otherwise correct route. Keep the inbound service restrictions in place.'],
+  'ospf-area-mismatch': ['F08', 'Routers can reach each other on the wire and still reject OSPF hellos. Compare the area on the two ends of the same link before looking for learned prefixes.'],
+  'ospf-passive-wan': ['F08', 'A passive interface can advertise its connected network through other neighbors. It sends no hellos on that link, so it cannot form the expected adjacency there.'],
+  'ospf-stale-static': ['F08', 'When two routes have the same prefix, the preferred source can displace a healthy learned route. Check administrative distance and the selected next hop before changing OSPF.'],
+  'ospf-network-gap': ['F08', 'An adjacency can be healthy while one LAN is missing. Check which interfaces participate in OSPF and whether the distant router learned a return route.'],
+  'wifi-profile': ['F19', 'The kiosk must see its saved network and have a security mode in common before it can ask for an address. This site also requires WPA3 support for newer clients.'],
+  'wifi-airtime': ['F16', 'A strong radio can spend most of its time waiting. Compare overlapping channel blocks, busy airtime and delivered throughput before changing transmit power.'],
+};

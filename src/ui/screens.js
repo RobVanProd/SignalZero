@@ -4,13 +4,14 @@
 import { h, clear, overlay, ask, fmtDuration, segments } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, stamp, skyline, lightMark, paperMark, formName } from './forms.js';
-import { FIELD_MISSIONS, primerFor } from '../field/index.js';
+import { FIELD_MISSIONS, fieldMission, primerFor } from '../field/index.js';
 import { fieldRecord } from './field.js';
 import { cityLine } from '../exam/skyline.js';
 import { PLACE, DISTRICT_IDS, districtStates } from '../brand/halden.js';
 import { MISSIONS, ACTS } from '../content/missions.js';
 import { OBJECTIVES, DOMAINS } from '../content/objectives.js';
 import { CHALLENGE_TOPICS } from '../content/challenges.js';
+import { REVIEWS } from '../content/challenge-review.js';
 import { evidence, recommend, TRANSFER_LABS } from '../game/progress.js';
 import { shiftMinutes } from '../game/playtest.js';
 import { LESSONS } from '../content/lessons.js';
@@ -188,7 +189,7 @@ export function ticket(app, ch, onGo) {
   const card = sheet({ form: 'ticket', tone: 'pink', eyebrow: `Trouble ticket · INC-${String(ch.seed).slice(-6)}`, title: 'Night Shift', side: skyline(districtStates(ch.eng.s)), info: [['Received', clockText(ch.eng.s.t)], ['Hints', 'On request'], ['Notes', 'None']] }, [
     h('h4', {}, 'Reported by users'), h('ul', { class: 'clean' }, ch.ticket.map(t => h('li', {}, t))),
     h('h4', {}, 'Recent change records'), h('ul', { class: 'clean mono small' }, ch.eng.s.changeLog.map(c => h('li', {}, c.desc))),
-    h('p', { class: 'muted small' }, 'Addressing differs from the campaign: check the IPAM sheet on the network map. You win when every monitored service is healthy and you have verified it from a user device.'),
+    h('p', { class: 'muted small' }, 'Check the new addresses in M → IPAM & docs. Restore every service. Then follow the Verify list to retest the affected users after your last change.'),
   ], h('button', { class: 'btn primary', onclick: () => { ov.remove(); onGo(); } }, 'Take the ticket', icon('go')));
   const ov = overlay(card, { dismissable: false });
 }
@@ -200,7 +201,15 @@ export function challengeDone(app, res) {
     stamp: stamp('CLOSED', r.unguided ? 'NO HINTS' : plural(r.hints, 'hint').toUpperCase()),
     info: [['Time', fmtDuration(r.simSeconds)], ['Changes', String(r.changes)], ['Hints', String(r.hints)], ['Extra breakage', String(r.collateral)]],
   }, [
-    h('h4', {}, 'What was broken'), h('ul', { class: 'clean' }, app.challenge.ch.faults.map(f => h('li', {}, f.title, h('span', { class: 'muted' }, ` · ${f.objectives.join(', ')}`)))),
+    h('h4', {}, 'What was broken'),
+    ...app.challenge.ch.faults.map(f => {
+      const [id, reason] = REVIEWS[f.id];
+      return h('div', {}, h('b', {}, f.title), h('span', { class: 'muted' }, ' · ' + f.objectives.join(', ')),
+        h('p', {}, reason), app.courseOn && h('button', { class: 'linkish', type: 'button', onclick: () => app.openField(id) },
+          'Try it at the bench · ' + fieldMission(id).tool));
+    }),
+    h('h4', {}, 'Verified after repair'),
+    h('ul', { class: 'clean mono small' }, app.challenge.evidence().map(e => h('li', {}, '✓ ' + e.label))),
     h('p', { class: 'muted' }, r.unguided ? 'Counts as unguided evidence for these objectives. An unguided success at least 24 hours after your first success on an objective, guided or not, counts as delayed recall.' : 'Hints were used, so this does not count as unguided evidence.'),
     pagesFor(app, [...new Set(app.challenge.ch.faults.flatMap(f => f.objectives))].sort()),
   ], [h('button', { class: 'btn', onclick: () => { ov.remove(); app.goHome(); } }, app.homeLabel()), h('button', { class: 'btn primary', onclick: () => { ov.remove(); app.openChallengeSetup(); } }, 'Another shift', icon('go'))]);

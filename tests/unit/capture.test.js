@@ -9,7 +9,7 @@ const frames = r => r.frames.map(f => `${f.proto} ${f.info.split(' - ')[0].repla
 const healthy = seed => buildHealthy(randomParams(rngFrom(seed)));
 
 test('a renewal goes straight to the server, and a server without a DHCP service refuses it', () => {
-  const run = cli(generateChallenge(6, { faults: 1 }).eng); // the fault of this ticket: the DHCP service is stopped
+  const run = cli(generateChallenge(36, { faults: 1 }).eng); // the fault of this ticket: the DHCP service is stopped
   const r = run('DISPATCH-01', 'ipconfig /renew');
   assert.deepEqual(frames(r), ['DHCP DHCP Request, renewing', 'ICMP Destination unreachable (Port unreachable)']);
   assert.equal(r.frames[1].src, r.frames[0].dst);

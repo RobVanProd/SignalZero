@@ -58,6 +58,9 @@ test('challenge run: completion needs health plus a verification after the fix',
   assert.equal(mid.status, 'verify');
   run.markBefore();
   cli(ch.eng)('DISPATCH-01', 'curl https://clinic.ops.example/health');
+  assert.equal(run.evaluate('command').status, 'verify', 'the wrong service cannot prove a guest repair');
+  run.markBefore();
+  cli(ch.eng)('GUEST-KIOSK', 'curl https://portal.example.net/');
   const done = run.evaluate('command');
   assert.equal(done.status, 'won');
   assert.equal(done.result.unguided, true);

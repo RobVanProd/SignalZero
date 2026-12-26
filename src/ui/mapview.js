@@ -1,4 +1,5 @@
 import { RemotePanel } from './remote.js';
+import { WirelessPanel } from './wireless.js';
 // Network map window: live topology, IPAM documentation, service status, change log and quick travel.
 import { h, clear, overlay, tabBar } from './dom.js';
 import { icon } from './icons.js';
@@ -69,7 +70,7 @@ export class MapWindow {
     this.tabName = tab;
     this.body = h('div', { class: 'mapwrap' });
     this.scrolled = null;
-    const remote = app.eng.s.remote ? [['remote', 'Remote site']] : [];
+    const remote = app.eng.s.remote ? [['remote', 'Remote site']] : app.eng.s.wlan ? [['wireless', 'Wireless']] : [];
     this.tabs = tabBar([...remote, ['topology', 'Topology'], ['ipam', 'IPAM & docs'], ['services', 'Services'], ['changes', 'Change log'], ['travel', 'Quick travel']], k => this.show(k), 'Network views');
     this.side = h('div', { class: 'wside scroll' });
     const win = h('div', { class: 'window glass', role: 'dialog', 'aria-label': 'network map' },
@@ -83,8 +84,8 @@ export class MapWindow {
     this.tabName = k;
     this.app.coach?.noteOpen(`map:${k}`);
     this.tabs.select(k);
-    this.side.parentNode.classList.toggle('with-site', k === 'remote');
-    this.panel = k === 'remote' ? new RemotePanel(this.app) : null;
+    this.side.parentNode.classList.toggle('with-site', k === 'remote' || k === 'wireless');
+    this.panel = k === 'remote' ? new RemotePanel(this.app) : k === 'wireless' ? new WirelessPanel(this.app) : null;
     clear(this.body);
     if (this.panel) this.body.append(this.panel.el);
     this.refresh();
@@ -164,6 +165,7 @@ export class MapWindow {
     const eng = this.app.eng;
     return h('div', { class: 'capture scroll' },
       eng.s.remote && h('button', { class: 'btn small primary', onclick: () => this.show('remote') }, 'Open remote site'),
+      eng.s.wlan && h('button', { class: 'btn small primary', onclick: () => this.show('wireless') }, 'Wireless controller'),
       h('div', { class: 'eyebrow' }, 'USER-FACING SERVICES (tested every 5 s by the simulator)'),
       h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Service', 'From', 'Status', 'Detail'].map(x => h('th', {}, x)))),
         h('tbody', {}, eng.s.flows.map(f => { const fs = eng.s.flowState[f.id] || {}; return h('tr', {}, h('td', {}, f.label), h('td', { class: 'mono' }, f.from), h('td', {}, h('span', { class: `pill ${!fs.ok ? 'bad' : fs.degraded ? 'warn' : 'ok'}` }, h('span', { class: 'dot' }), !fs.ok ? 'DOWN' : fs.degraded ? 'DEGRADED' : 'OK')), h('td', { class: 'mono' }, fs.detail || '')); }))));

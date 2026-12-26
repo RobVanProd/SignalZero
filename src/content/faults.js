@@ -4,6 +4,7 @@ import { net, zoneFile, bnet, BRANCH, WAN6, net6 } from './district.js';
 import { dhcpClient, applyDhcpResult, dhcpdStop } from '../engine/services.js';
 import { createSession, execute, saveFile } from '../cli/index.js';
 import { renderNetplan } from '../engine/parsers/netplan.js';
+import { deployRadio, shiftRadio } from '../game/wlan.js';
 // ---- ipv6
 import { v6Reboot } from '../engine/net6.js';
 import { parseIp6, withIid, eui64 } from '../engine/ipv6.js';
@@ -19,6 +20,15 @@ export function cli(eng) {
     }
     return r;
   };
+}
+
+// A ticket starts after the contractor has left. The rollback slot belongs
+// to the player and becomes available only after their first deployment.
+function injectRadio(eng, changes) {
+  const cell = eng.s.wlan;
+  deployRadio(eng, { ...cell.config, ...changes }, 'incident');
+  cell.previous = null;
+  cell.revision = 0;
 }
 
 function reboot(eng, id) {
@@ -242,6 +252,29 @@ export const FAULTS = [
     fix(eng) {
       cli(eng)('EDGE-RTR', 'enable', 'configure terminal', 'router ospf 1', `network ${net(P(eng), 'clinic', 0)} 0.0.0.255 area 0`, 'end');
       eng.advance(20);
+    },
+  },
+  {
+    id: 'wifi-profile', title: 'Guest network incompatible with the kiosk profile', objectives: ['2.3', '5.3'],
+    inject(eng, rng) {
+      injectRadio(eng, rng() < .5 ? { ssid: 'HMN-Setup' } : { mode: 'WPA3' });
+      return { change: 'Guest AP replaced and a site profile applied at commissioning' };
+    },
+    fix(eng) {
+      deployRadio(eng, { ...eng.s.wlan.config, ssid: 'HMN-Guest', mode: 'WPA2/WPA3' });
+    },
+  },
+  {
+    id: 'wifi-airtime', title: 'Lobby airtime shared with a busy neighbor', objectives: ['2.3', '5.4'],
+    hint: 'Check the kiosk with netsh wlan show interfaces. Compare signal, busy time and channel overlap on M → Wireless.',
+    inject(eng) {
+      const channel = eng.s.wlan.nearby[0].channel;
+      injectRadio(eng, { channel });
+      return { change: 'New channel plan activated before ticketing opened' };
+    },
+    fix(eng) {
+      const { channel } = shiftRadio(eng.s.params).config;
+      deployRadio(eng, { ...eng.s.wlan.config, channel, width: 20 });
     },
   },
 ];

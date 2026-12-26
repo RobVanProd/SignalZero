@@ -8,6 +8,7 @@ import { httpRequest, resolveName, dhcpDryRun, dhcpClient, applyDhcpResult } fro
 import { device, addPort, link } from '../engine/model.js';
 import { net, patchConnect, dhcpdConf, zoneFile, bnet, routerIds, BRANCH } from './district.js';
 import { RESPONSES, responseMission } from './response.js';
+import { AIRWAVES, wirelessMission } from './airwaves.js';
 import { HANDOVER } from './handover.js';
 import { cli, FAULTS } from './faults.js';
 export { cli };
@@ -764,6 +765,7 @@ export const MISSIONS = [
   },
   ...HANDOVER.map(handoverMission),
   ...RESPONSES.map(responseMission),
+  ...AIRWAVES.map(wirelessMission),
 ];
 
 export const ACTS = [
@@ -772,6 +774,7 @@ export const ACTS = [
   { id: 2, title: 'ACT II · NEW GROUND', blurb: 'The district grows: a second IP stack, and a branch clinic across the river that joins by dynamic routing.' },
   { id: 3, title: 'ACT III · HANDOVER', blurb: 'Eight calls before dawn. Compare symptoms, isolate the fault and verify the repair from each desk.' },
   { id: 4, title: 'ACT IV · MUTUAL AID', blurb: 'Ten linked calls. Work the network and the remote site, then prove both services.' },
+  { id: 5, title: 'ACT V · AIRWAVES', blurb: 'Bring the lobby radio online, find clean spectrum and walk the building to measure both directions.' },
 ];
 
 /** Build the canonical start state for mission index i (earlier missions solved by reference). */

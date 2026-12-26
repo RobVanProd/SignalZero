@@ -3,10 +3,9 @@
 //   healthy network passes all checks  ->  injected faults break at least one user-facing flow
 //   ->  the reference repair (applied to a copy) restores every check.
 import { Engine } from '../engine/engine.js';
-import { isLoopback } from '../engine/ipv4.js';
-import { hostAddr } from '../engine/routing.js';
-import { isLoopback6 } from '../engine/ipv6.js';
-import { hostAddr6 } from '../engine/net6.js';
+import { shiftRadio } from '../game/wlan.js';
+import { evaluateRadio } from '../engine/wireless.js';
+import { proofFor } from './challenge-proof.js';
 import { buildDistrict, DEFAULT_PARAMS } from './district.js';
 import { MISSIONS, enableFlows } from './missions.js';
 import { saveAllConfigs } from '../cli/ios-show.js';
@@ -45,7 +44,7 @@ export function randomParams(rng) {
 
 let kept = null;
 /**
- * A fully repaired district (all campaign missions solved) with every service flow enabled. Playing through the initial
+ * A repaired district with all challenge services enabled. Playing through the initial
  * repairs takes a quarter of a second, and the same district is often wanted again at once (another attempt, the
  * solution), so the last one is kept as text and handed out as a copy.
  */
@@ -61,7 +60,7 @@ function repaired(params) {
   eng.s.flows = [];
   enableFlows(eng, ['clinic', 'backup']);
   for (const m of MISSIONS) {
-    if (m.act >= 3) continue; // Handover and site calls are outside the randomized district.
+    if (m.act >= 3) continue; // Later acts use one-off installations. Tickets get their own channel plan.
     m.setup?.(eng);
     m.reference(eng);
     eng.advance(3);
@@ -71,6 +70,7 @@ function repaired(params) {
   delete eng.s.links.rogue2;
   delete eng.s.devices['ROGUE-AP'];
   for (const l of Object.values(eng.s.links)) l.cut = false;
+  eng.s.wlan = shiftRadio(eng.s.params);
   eng.reindex();
   eng.mutated('maintenance window closed', 'system');
   eng.advance(35);
@@ -84,6 +84,14 @@ function repaired(params) {
 export function healthReport(eng) {
   eng.evaluateFlows({ record: false });
   const flows = eng.s.flows.map(f => ({ id: f.id, label: f.label, ok: !!eng.s.flowState[f.id]?.ok && !eng.s.flowState[f.id]?.degraded, detail: eng.s.flowState[f.id]?.detail }));
+  const guest = flows.find(f => f.id === 'guest');
+  if (guest?.ok && eng.s.wlan) {
+    const rf = evaluateRadio(eng.s.wlan);
+    if (!rf.identity || !rf.capacity) {
+      guest.ok = false;
+      guest.label = !rf.identity ? 'Guest Wi-Fi · check client profiles' : 'Guest Wi-Fi · check airtime and payload';
+    }
+  }
   const storm = eng.storms().size > 0;
   return { ok: flows.every(f => f.ok) && !storm, flows, storm };
 }
@@ -112,6 +120,7 @@ function complaint(eng, id) {
 
 /** Method hints never reveal addresses: they name the layer and the instrument. */
 const HINTS = {
+  '2.3': 'Check the saved wireless profile at GUEST-KIOSK with netsh wlan show interfaces. Compare it with the access point in M → Wireless.',
   '2.2': 'Work at Layer 2: interface status, VLAN membership, trunks and spanning tree on the switches between the user and the gateway.',
   '3.4': 'Look at the address the affected client actually has (ipconfig /all) and at the service that should have given it.',
   '2.1': 'Follow the packet past the gateway: tracert from the affected client, then the router\'s routing table and NAT.',
@@ -158,14 +167,15 @@ export function generateChallenge(seed, opts = {}) {
     proof.advance(3);
     if (!healthReport(proof).ok) continue;
     // Of two faults each one must hurt by itself: otherwise one repair closes the ticket and the other counts as found.
-    if (chosen.length > 1 && !chosen.every((f, i) => {
+    const failing = broken.flows.filter(f => !f.ok).map(f => f.id);
+    const groups = chosen.length === 1 ? [failing] : chosen.map((f, i) => {
       const rest = new Engine(eng.snapshot());
       rest.ensure();
       chosen.forEach((g, k) => { if (k !== i) g.fix(rest, ctxs[k]); });
       rest.advance(3);
-      return !healthReport(rest).ok;
-    })) continue;
-    const failing = broken.flows.filter(f => !f.ok).map(f => f.id);
+      return healthReport(rest).flows.filter(x => !x.ok && failing.includes(x.id)).map(x => x.id);
+    });
+    if (!proofFor(eng, groups).length) continue;
     saveAllConfigs(eng); // whoever made the change also saved it: startup and running configuration agree
     eng.s.changeLog = ctxs.map(c => ({ t: eng.s.t - 600, desc: c.change, actor: 'change record', seq: 0 }));
     eng.s.events = [];
@@ -174,7 +184,7 @@ export function generateChallenge(seed, opts = {}) {
     return {
       eng, seed, params,
       faults: chosen.map((f, i) => ({ id: f.id, title: f.title, objectives: f.objectives, ctx: ctxs[i] })),
-      failing,
+      failing, groups,
       ticket: failing.map(id => complaint(eng, id)),
       // 5.1, the method itself: a ticket gives symptoms only, and closing it takes a finding, a change and a proof
       objectives: topics(chosen),
@@ -197,6 +207,7 @@ export class ChallengeRun {
     this.untouched = new Engine(this.eng.snapshot());
     this.untouched.ensure();
     this.own = new Set(ch.failing);
+    this.checks = proofFor(this.eng, ch.groups || [ch.failing]);
     this.hurt = new Set();
   }
 
@@ -212,14 +223,11 @@ export class ChallengeRun {
 
   markBefore() { this.evBefore = this.eng.s.eventSeq; }
 
-  /** A successful test that a user would count: made where a monitored service is used, and not against the device itself. */
-  proves(ev) {
-    if (!['http', 'ping', 'dhcp', 'voip-test', 'pathping'].includes(ev.type) || ev.ok === false) return false;
-    if (!this.eng.s.flows.some(f => f.from === ev.host)) return false;
-    const d = this.eng.s.devices[ev.host];
-    if (typeof ev.ip === 'number') return !isLoopback(ev.ip) && hostAddr(this.eng, d).addr !== ev.ip;
-    if (typeof ev.ip === 'string') return !isLoopback6(ev.ip) && !hostAddr6(this.eng, d).addrs.some(a => a.addr === ev.ip);
-    return true;
+  evidence() {
+    const s = this.eng.s;
+    const last = s.changeLog.findLast(c => c.actor === 'player')?.seq ?? 0;
+    return this.checks.map(({ label, match }) => ({ label, ok: this.okSince !== null &&
+      s.events.some(e => e.seq > this.okSince && e.changeSeq >= last && match(e)) }));
   }
 
   evaluate(source = 'action') {
@@ -230,7 +238,7 @@ export class ChallengeRun {
     this.blame(h.flows);
     if (!h.ok) { this.okSince = null; return { status: 'open', health: h }; }
     if (this.okSince === null) this.okSince = source === 'command' && this.evBefore !== null ? this.evBefore : this.eng.s.eventSeq;
-    const verified = this.eng.s.events.some(ev => ev.seq > this.okSince && this.proves(ev));
+    const verified = this.checks.length > 0 && this.evidence().every(e => e.ok);
     if (!verified) return { status: 'verify', health: h };
     this.done = true;
     const changes = this.eng.s.changeLog.filter(c => c.actor === 'player').length;

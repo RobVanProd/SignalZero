@@ -6,7 +6,7 @@ import { emptyProgress, recordChallenge, recordMission, recordTransfer, evidence
 
 test('the night shift has challenge evidence only for the objectives found in its fault library and method', () => {
   assert.deepEqual(CHALLENGE_TOPICS, new Set(['5.1', ...FAULTS.flatMap(f => f.objectives)]));
-  assert.equal(CHALLENGE_TOPICS.size, 13);
+  assert.equal(CHALLENGE_TOPICS.size, 14);
   assert.deepEqual(Object.keys(TRANSFER_LABS), OBJECTIVES.map(o => o.id));
   for (const o of OBJECTIVES.filter(o => o.coverage === 'core')) assert.ok(CHALLENGE_TOPICS.has(o.id));
 });
