@@ -67,6 +67,23 @@ export function serviceFrames(eng, probes, events) {
     if (f.kind === 'reply-home' && !icmp) f.detail = 'A response reached ' + f.at + '. Read the console to tell a successful response from an error.';
   }
   for (const e of events) {
+    if (e.type === 'tdr') frames.push({
+      kind: 'cable', note: true, at: e.host, cable: e,
+      label: 'Cable test · ' + e.host + ' ' + e.port + ' · ' + e.status,
+      detail: (e.sampled !== e.changeSeq ? 'This reading predates a change. Run the test again to measure the current path. ' : '') +
+        (e.status === 'Open' ? 'The reflection indicates an open end. Compare the distance with the length to the patch panel.' :
+          'The pairs have a termination. Check speed, duplex and whether the right ports are connected.'),
+    });
+    if (e.type === 'port-reading') frames.push({
+      kind: 'port', note: true, at: e.host, status: e.status,
+      label: e.host + ' ' + e.port + ' · ' + e.status + (e.speed ? ' · ' + e.speed + ' Mb/s ' + e.duplex : ''),
+      detail: ({
+        connected: 'There is carrier. Compare speed and duplex at the other end. A working link can still go to the wrong network.',
+        notconnect: 'The port is enabled but has no link. Check both ends and the cable path.',
+        disabled: 'An administrator has shut this port down. Check the work order before enabling it.',
+        inactive: 'The assigned access VLAN is missing or inactive.',
+      })[e.status] || 'Compare this port with the switch plan and its peer.',
+    });
     if (e.type === 'dns' && e.addr != null)
       frames.push({ kind: 'answer', note: true, at: e.host, label: 'DNS answer · ' + e.name,
         detail: 'The queried server returned ' + fmtIp(e.addr) + '. This test does not replace the address in the Windows application cache.' });

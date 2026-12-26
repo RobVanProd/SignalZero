@@ -201,6 +201,7 @@ export default {
           ['Errors at certain hours', 'which machine runs then', 'interference; at busy hours it may also be drops'],
           ['A device without power', '`show power inline`', 'incorrect PoE standard, or power budget exceeded'],
         ], cover: 2 } },
+        { game: 'L06', text: 'Unplug a known cord on the practice rack. Compare the stored reading with a fresh cable test, then restore service.' },
         { game: 'M01', text: 'All networks lose their gateway at once. One port says `notconnect`, and a cable test from the switch tells you how far the copper goes.' },
       ],
     },

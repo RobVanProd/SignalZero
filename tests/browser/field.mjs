@@ -12,6 +12,7 @@ import { DISPATCH_KEY } from '../../src/field/dispatch.js';
 import { settings } from '../../src/field/instruments.js';
 import { trialsFor, experiment } from '../../src/field/experiments.js';
 import { repairStep } from '../../src/field/walkthrough.js';
+import { copperLesson } from './copper-lesson.mjs';
 import { networkLessons } from './network-lessons.mjs';
 import { serviceLessons } from './service-lessons.mjs';
 
@@ -312,6 +313,13 @@ async function lessons() {
   const p = await browser.newPage({ viewport: laptop });
   collect(p);
   try { await serviceLessons(p, url); }
+  finally { await p.context().close(); }
+}
+
+async function copper() {
+  const p = await browser.newPage({ viewport: laptop });
+  collect(p);
+  try { await copperLesson(p, url); }
   finally { await p.context().close(); }
 }
 
@@ -703,7 +711,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, lessons, networks, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, lessons, networks, copper, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

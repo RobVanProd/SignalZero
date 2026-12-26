@@ -32,7 +32,7 @@ For a guided sequence, go from Lesson 1 to **Field missions → Training route**
 
 Start with **Lesson 1** to see how a host chooses its next hop. Try **Field missions → F01** at a working patch panel. Change one lead and see which outlets still work. On the guided job, use the coach’s setting links to work one check at a time. Rehearse your draft on a copy before deployment. Repair a different site, then use **New solo site** to prove you can read unfamiliar labels. In the room, take the first night incident. **M** opens the map and **H** opens the field guide. Each briefing offers a separate practice bench.
 
-Open **Practice lessons** for a console walkthrough. In Lesson 2, compare the messages behind a new lease and a renewal. In Lesson 3, find out why two tools on the same PC can disagree about an address. In Lesson 4, trace a reply across two routers. In Lesson 5, follow an 802.1Q tag and prove a visitor can resolve a name while only staff can open the records page. You can also open these lessons from a related incident briefing and return to the paused shift.
+Open **Practice lessons** for a console walkthrough. In Lesson 2, compare the messages behind a new lease and a renewal. In Lesson 3, find out why two tools on the same PC can disagree about an address. In Lesson 4, trace a reply across two routers. In Lesson 5, follow an 802.1Q tag and prove a visitor can resolve a name while only staff can open the records page. For the first night call, use Lesson 6 to practise with the same patch controls and cable test as the room. You can also open these lessons from a related incident briefing and return to the paused shift.
 
 Use **Find field work** to jump to a term, objective or command. Try `DNS`, `2.3` or `show ip route`. Filter for drafts, new jobs, first solo attempts, due rechecks or dispatch calls.
 
@@ -59,6 +59,7 @@ See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.m
 | **Lesson 1: Next hop** (start here; a 2D bench, not the 3D world) | How a host decides where to send a packet: address and prefix length, ARP for the next hop, the default gateway, the return path. It shows a working network first, then guided use, a changed example, one fault, and an unguided case. See [`docs/apprenticeship/`](docs/apprenticeship/). |
 | **Lessons 2 and 3** | Work with Windows clients, an IOS router and Ubuntu services. Repair DHCP and DNS on a separate practice network, then explain the cause of an unfamiliar fault. [Guide and transfer cases](docs/apprenticeship/SERVICE_LESSONS.md). |
 | **Lessons 4 and 5** | Read routing tables in both directions. Predict what happens on a trunk, configure access ports and test visitor isolation against working services. [Guide and transfer cases](docs/apprenticeship/SERVICE_LESSONS.md). |
+| **Lesson 6** | Measure a good cable. Unplug the uplink, inspect a stored TDR reading, patch the right port and compare speed and duplex at both ends. |
 | **Day shift · Field missions** | 105 interactive work orders across 21 chapters. Predict the result of 210 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
 | **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
@@ -112,7 +113,7 @@ docs/           simulation model, curriculum, course, identity, QA status and th
 npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through desktop and phone controls, after a build
-npm run test:field      # lessons 2–5, field jobs, dispatch calls, offline mode and saves
+npm run test:field      # lessons 2–6, field jobs, dispatch calls, offline mode and saves
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 npm run dev             # rebuild on every change
 node scripts/tools-compare.mjs     # server consoles vs recorded output of the real Ubuntu tools (also part of npm test)

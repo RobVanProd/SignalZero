@@ -10,6 +10,8 @@ Continue with [Lessons 2 and 3](apprenticeship/SERVICE_LESSONS.md) for DHCP and 
 
 [Lessons 4 and 5](apprenticeship/SERVICE_LESSONS.md) add a branch router and a managed switch. Compare a missing return route with a bad default. Test the access VLAN, trunk and inbound policy without dropping allowed traffic. Each ends with a changed address plan and one of four undisclosed faults.
 
+Before M01, try Lesson 6 for the physical link. Pull the cord, compare local and gateway pings, run a new cable test and negotiate the link at both ends. Distinguish a spare with a green light from a correct uplink.
+
 The game keeps separate records.
 
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.

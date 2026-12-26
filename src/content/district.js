@@ -399,18 +399,20 @@ export function patchLinkId(a, b) {
 }
 
 /** Connect two patch panel ports. Returns { ok, msg }. */
-export function patchConnect(eng, a, b, actor = 'player') {
+export function patchConnect(eng, a, b, actor = 'player', panel = PATCH_PANEL) {
   const s = eng.s;
   if (a === b) return { ok: false, msg: 'A patch cord needs two different ports.' };
-  const pa = PATCH_PANEL.find(x => x.id === a);
-  const pb = PATCH_PANEL.find(x => x.id === b);
+  const pa = panel.find(x => x.id === a);
+  const pb = panel.find(x => x.id === b);
   if (!pa || !pb) return { ok: false, msg: 'Unknown panel port.' };
   for (const used of s.patch.cords) {
     if (used.includes(a) || used.includes(b)) return { ok: false, msg: `Port ${used.includes(a) ? a : b} already has a cord in it. Unplug it first.` };
   }
   if (eng.linkAt(pa.dev, pa.port) || eng.linkAt(pb.dev, pb.port)) return { ok: false, msg: 'That device port is already cabled elsewhere.' };
   const id = patchLinkId(a, b);
-  s.links[id] = link(id, [pa.dev, pa.port], [pb.dev, pb.port], { patch: 'RACK-C', label: `${a}↔${b}`, lengthM: 2 + (pa.dev.includes('DIST') || pb.dev.includes('DIST') ? 45 : 0) });
+  const lengthM = pa.lengthM != null && pb.lengthM != null ? pa.lengthM + pb.lengthM + 1 :
+    2 + (pa.dev.includes('DIST') || pb.dev.includes('DIST') ? 45 : 0);
+  s.links[id] = link(id, [pa.dev, pa.port], [pb.dev, pb.port], { patch: s.patch.rack || 'RACK-C', label: `${a}↔${b}`, lengthM });
   s.patch.cords.push([a, b]);
   eng.mutated(`patch ${a} <-> ${b}`, actor);
   return { ok: true, id };

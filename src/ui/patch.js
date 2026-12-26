@@ -9,13 +9,18 @@ const CORD = [INKS.data, INKS.sodium, INKS.paper, INKS.pencil, INKS.phosphor];
 const NS = 'http://www.w3.org/2000/svg';
 
 export class PatchWindow {
-  constructor(app) { this.app = app; this.sel = null; }
+  constructor(app, { panel = PATCH_PANEL, title = 'RACK C · PATCH PANEL PP-C1' } = {}) {
+    this.app = app;
+    this.sel = null;
+    this.panel = panel;
+    this.title = title;
+  }
 
   open() {
     const app = this.app;
     this.sel = null;
     this.port = {};
-    const ports = h('div', { class: 'pp-ports' }, PATCH_PANEL.map(p => {
+    const ports = h('div', { class: 'pp-ports' }, this.panel.map(p => {
       const led = h('span', { class: 'led' });
       const jack = h('span', { class: 'jack' }, led);
       const el = h('button', { class: 'pport', 'data-port': p.id, onclick: () => this.click(p.id) }, h('span', { class: 'num' }, p.id), jack, h('span', { class: 'lab' }, p.label));
@@ -27,10 +32,13 @@ export class PatchWindow {
     this.pp = h('div', { class: 'pp' }, ports, this.svg);
     this.outEl = h('div', { class: 'pp-out', role: 'status' }, 'Select a port, then a second port to connect them with a patch cord. Select a port that already has a cord to unplug it.');
     const card = h('div', { class: 'patch glass', role: 'dialog', 'aria-label': 'Patch panel' },
-      h('div', { class: 'wbar' }, h('div', { class: 'ic' }, 'L1'), h('div', { class: 'ti' }, h('b', {}, 'RACK C · PATCH PANEL PP-C1'), h('small', {}, 'Front ports connect with patch cords. Each port is permanently cabled behind the panel to the device named on its label.')), h('button', { class: 'wclose', 'aria-label': 'Close', onclick: () => app.closeOverlay() }, icon('close'))),
+      h('div', { class: 'wbar' }, h('div', { class: 'ic' }, 'L1'), h('div', { class: 'ti' }, h('b', {}, this.title), h('small', {}, 'Front ports connect with patch cords. Each port is permanently cabled behind the panel to the device named on its label.')), h('button', { class: 'wclose', 'aria-label': 'Close', onclick: () => app.closeOverlay() }, icon('close'))),
       this.pp, this.outEl,
       h('p', { class: 'muted small' }, 'A green LED means the two devices negotiated a link. It proves Layer 1 only: addressing, VLANs and routing still have to be right. Console ports use the same RJ-45 jack but carry serial management, not Ethernet.'));
+    if (this.panel !== PATCH_PANEL) card.classList.add('practice-patch');
     this.ov = overlay(card, { onClose: () => app.closeOverlay() });
+    this.resize = new ResizeObserver(() => this.drawCords());
+    this.resize.observe(this.pp);
     this.render();
   }
 
@@ -91,5 +99,5 @@ export class PatchWindow {
     this.render();
   }
 
-  close() { if (this.ov) { this.ov.remove(); this.ov = null; } }
+  close() { this.resize?.disconnect(); if (this.ov) { this.ov.remove(); this.ov = null; } }
 }

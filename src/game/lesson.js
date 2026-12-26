@@ -9,6 +9,7 @@ import { framesFor } from '../engine/frames.js';
 import { createSession, execute, saveFile, complete as completeCmd } from '../cli/index.js';
 import { buildBench, BENCH, BENCH_FAULTS, benchReaches } from '../content/bench.js';
 import { serviceBench } from '../content/service-bench.js';
+import { connectCord, removeCord } from '../content/copper-bench.js';
 import { serviceFrames } from './service-frames.js';
 import { MISCONCEPTIONS } from '../content/lessons.js';
 
@@ -112,6 +113,14 @@ export class LessonRun {
   }
 
   complete(dev, line) { return completeCmd(this.eng, this.console(dev).sess, line); }
+
+  cord(a, b) {
+    if (this.lesson.service !== 'copper') return { ok: false, msg: 'No practice panel on this bench.' };
+    const r = b ? connectCord(this.eng, a, b) : removeCord(this.eng, a);
+    if (r.ok) this.lastFrames = null;
+    this.log('lesson-patch', { lesson: this.lesson.id, step: this.step?.id, a, b, ok: r.ok });
+    return r;
+  }
 
   saveFile(dev, path, text) {
     saveFile(this.eng, dev, path, text);

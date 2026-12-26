@@ -12,6 +12,8 @@ import { macLinux } from '../engine/model.js';
 import { prompt as promptOf } from '../cli/index.js';
 import { MISCONCEPTIONS, LESSONS } from '../content/lessons.js';
 import { FLOORS, TRANSIT } from '../content/network-bench.js';
+import { PANELS } from '../content/copper-bench.js';
+import { PatchWindow } from './patch.js';
 import { openEditor } from './editor.js';
 import { OBJECTIVES } from '../content/objectives.js';
 import { LessonRun } from '../game/lesson.js';
@@ -59,7 +61,7 @@ export class BenchScreen {
     this.app = app;
     this.lesson = lesson;
     this.run = new LessonRun(lesson, { log: (t, d) => app.telemetry.log(t, d), seed: opts.seed ?? Math.floor(Math.random() * 1000), resume: opts.resume, startAt: opts.startAt, transferFault: opts.transferFault });
-    this.consoles = [...HOSTS, ...({ leases: ['R1'], routes: ['R1','R2'], floors: ['SW1','R1'] }[lesson.service] || [])];
+    this.consoles = [...HOSTS, ...({ leases: ['R1'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'] }[lesson.service] || [])];
     this.dev = this.run.step?.focus || this.run.step?.commands?.[0]?.dev || 'PC-A';
     this.frameIdx = 0;
     this.playing = false;
@@ -160,6 +162,7 @@ export class BenchScreen {
     if (run.phase === 'task') {
       if (st.predict) c.append(this.predictionNote(st, false));
       c.append(h('div', { class: 'bn-goal' }, h('div', { class: 'eyebrow' }, 'DO'), h('p', {}, st.goal)));
+      if (this.lesson.service === 'copper') c.append(this.panelButton());
       if (st.commands) c.append(this.commandList(st));
       const tools = h('div', { class: 'bn-actions' });
       if (st.support === 'supported') tools.append(h('button', { class: 'btn small', disabled: run.hintIdx >= (st.hints?.length || 0), onclick: () => { if (run.hint()) { this.keep(); this.renderCard(); } } }, run.hintIdx >= (st.hints?.length || 0) ? 'All hints shown' : `Hint ${run.hintIdx + 1} of ${st.hints?.length || 0}`));
@@ -178,7 +181,7 @@ export class BenchScreen {
       c.append(h('div', { class: 'bn-stamp' }, 'VERIFIED ON THE LIVE NETWORK'));
       if (st.predict) c.append(this.predictionNote(st, true));
       c.append(h('div', { class: 'bn-learned' }, (st.learned || []).map(t => h('p', {}, t))));
-      if (run.lastFrames?.frames.length) c.append(h('button', { class: 'btn small', onclick: () => { this.setTab('network'); this.play(0); } }, 'Replay the frames'));
+      if (run.lastFrames?.frames.length) c.append(h('button', { class: 'btn small', onclick: () => { this.setTab('network'); this.play(0); } }, this.lesson.service === 'copper' ? 'Review the evidence' : 'Replay the frames'));
       c.append(h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => {
         if (!run.isDone()) return this.renderAll();
         run.afterResult();
@@ -217,6 +220,26 @@ export class BenchScreen {
     return h('div', { class: 'bn-cmds' }, st.commands.map((cmd, i) => h('div', { class: 'bn-cmd' + (this.run.flags.tried?.includes(i) ? ' tried' : '') },
       h('button', { class: 'chip go', title: `Put this in ${cmd.dev}'s console`, onclick: () => this.fill(cmd.dev, cmd.text) }, h('span', { class: 'muted' }, `${cmd.dev}  `), cmd.text),
       cmd.words?.length ? h('table', { class: 'bn-words' }, h('tbody', {}, cmd.words.map(([w, m]) => h('tr', {}, h('td', { class: 'mono' }, w), h('td', {}, m))))) : null)));
+  }
+
+  panelButton() {
+    return h('button', { type: 'button', class: 'btn small bn-panel-btn', onclick: () => this.openPanel() }, 'Open patch panel');
+  }
+
+  openPanel() {
+    const run = this.run;
+    const closeOverlay = () => {
+      this.panel.close();
+      this.panel = null;
+      this.renderDiagram();
+      this.renderFrames();
+      if (run.phase === 'result' && !run.isDone()) { this.renderCard(); this.renderTerm(); }
+    };
+    this.pause();
+    this.panel = new PatchWindow({
+      eng: run.eng, patch: (a,b) => run.cord(a,b), unpatch: a => run.cord(a), closeOverlay,
+    }, { panel: PANELS[run.variant].ports, title: run.v.name.toUpperCase() + ' · PRACTICE PANEL' });
+    this.panel.open();
   }
 
   renderRemedy(c, m) {
@@ -275,7 +298,9 @@ export class BenchScreen {
       const card = sheet({ form: 'scope', eyebrow: 'APPRENTICESHIP', title: 'How the practice network works' }, [
         h('h4', {}, 'A local simulation'),
         h('p', {}, 'The two Windows desks and Ubuntu server use the same network and service models as the district. Each console supports a subset of commands. No command can contact a real system.'),
-        h('p', {}, this.lesson.service === 'routes' ?
+        h('p', {}, this.lesson.service === 'copper' ?
+          'The switch measures a simple copper run with four pairs. Its TDR stores the last reading. Real cable testers vary in accuracy, can interrupt service and may show different conditions on each pair.' :
+          this.lesson.service === 'routes' ?
           'Two simulated IOS routers connect the clinic to its branch over a /30 Ethernet link. A trace illustrates each hop. Timeouts are shortened. A real router may filter a trace or rate-limit ICMP.' :
           this.lesson.service === 'floors' ?
           'The IOS access switch sends tags on the trunk. The exchange viewer shows each frame once per routed hop, with the 802.1Q tag listed separately for the trunk. The visitor service requirements apply to this clinic only.' :
@@ -461,7 +486,7 @@ export class BenchScreen {
 
   renderFrames() {
     const lf = this.run.lastFrames;
-    this.frameCmd.textContent = lf ? `  ·  ${lf.dev}$ ${lf.line}` : '';
+    this.frameCmd.textContent = lf ? `  ·  ${lf.dev}${this.lesson.service ? ' /' : '$'} ${lf.line}` : '';
     for (const b of this.frameBtns) b.disabled = !lf?.frames.length;
     this.playBtn.textContent = this.playing ? 'Pause' : 'Play';
     if (this.framesOf !== lf || !this.frameList.firstChild) this.listFrames(lf);
@@ -483,7 +508,8 @@ export class BenchScreen {
     this.framesOf = lf;
     this.frameRows = [];
     const box = clear(this.frameList);
-    if (!lf) { box.append(h('p', { class: 'muted small' }, this.lesson.service ?
+    if (!lf) { box.append(h('p', { class: 'muted small' }, this.lesson.service === 'copper' ?
+      'Inspect a switch port or show a cable test. The readings will appear here. A ping shows the path through the network.' : this.lesson.service ?
       'Use a console to send a ping, request a lease or contact a service. Select a message to follow the exchange.' :
       'Run a command that sends packets (ping) and every frame it caused appears here, step by step.')); return; }
     if (!lf.frames.length) { box.append(h('p', { class: 'bn-fnote' }, 'No frames. Nothing was sent.')); return; }
@@ -571,6 +597,17 @@ export class BenchScreen {
   }
 
   fields(f) {
+    if (f.cable) {
+      const { meters, status } = f.cable;
+      const p = PANELS[this.run.variant];
+      const full = p.length + 9;
+      return h('div', { class: 'bn-pairs' },
+        h('strong', {}, 'From ' + f.cable.port + '  /  ' + meters + ' m ± 4 m'),
+        ...['A','B','C','D'].map(pair => h('div', {}, 'Pair ' + pair,
+          h('span', {}, h('i', { class: status === 'Normal' ? 'good' : '', style: { width: Math.min(100, 100 * meters / full) + '%' } })),
+          status)),
+        h('small', {}, 'Planned run  /  ' + p.length + ' m to the panel  ·  ' + full + ' m to R1'));
+    }
     if (!f.line || f.kind === 'dhcp') return null;
     const src = f.kind === 'arp-reply' ? f.replyMac : f.srcMac;
     const rows = [['Ethernet destination', `${macLinux(f.dst)} (${this.owner(f.dst)})`], ['Ethernet source', `${macLinux(src)} (${this.owner(src)})`]];
@@ -622,7 +659,10 @@ export class BenchScreen {
     if (!f || f.note || !f.links) {
       if (f && (f.at || f.from) && at[f.at || f.from]) {
         const [x, y] = at[f.at || f.from];
-        this.pktLayer.append(s('rect', { x: x - HOST[0] / 2 - 6, y: y - HOST[1] / 2 - 6, width: HOST[0] + 12, height: HOST[1] + 12, class: `bn-mark ${/home|delivered/.test(f.kind) ? 'ok' : 'bad'}` }));
+        const [w, h] = this.hosts[f.at || f.from] ? HOST : this.run.eng.s.devices[f.at || f.from]?.kind === 'router' ? [84,50] : [64,32];
+        const ok = f.kind === 'delivered' || (f.kind === 'reply-home' && !f.label?.startsWith('ICMP')) ||
+          f.status === 'connected' || f.cable?.status === 'Normal' || f.kind === 'answer' || f.kind === 'lookup' || /^HTTP 2/.test(f.label || '');
+        this.pktLayer.append(s('rect', { x: x - w / 2 - 6, y: y - h / 2 - 6, width: w + 12, height: h + 12, class: `bn-mark ${ok ? 'ok' : 'bad'}` }));
       }
       return;
     }
@@ -680,6 +720,7 @@ export class BenchScreen {
     clear(this.term).append(
       h('div', { class: 'bn-devtabs' }, this.consoles.map(id => h('button', { class: `bn-devtab ${id === this.dev ? 'on' : ''}`, 'aria-pressed': String(id === this.dev), onclick: () => { this.dev = id; this.renderTerm(); if (!this.app.touch) this.input.focus(); } }, id,
         h('small', {}, { linux: ' Ubuntu', ios: ' IOS', windows: ' Windows' }[this.run.eng.s.devices[id].os])))),
+      this.lesson.service === 'copper' && this.panelButton(),
       this.resultLink,
       this.log.el,
       h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.promptEl, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵')));
@@ -759,6 +800,7 @@ export class BenchScreen {
 
   dispose() {
     this.editor?.remove();
+    this.panel?.close();
     phone.removeEventListener('change', this.onResize);
     clearInterval(this.clock);
     this.pause();

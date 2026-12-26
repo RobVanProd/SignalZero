@@ -529,6 +529,14 @@ export function iosExecute(eng, sess, raw) {
   const ctx = { eng, dev, sess, args: m.args, line: line.trim(), raw, prompt, cmd: m.cmd };
   const out = run(m.cmd.handler, ctx);
   const lines = pipe === null ? out.lines || [] : applyPipe(out.lines || [], pipe, badFilter);
+  if (eng.s.serviceLesson === 'copper' && ['sh-int','sh-int-status','sh-int-all'].includes(m.cmd.handler)) {
+    for (const p of Object.values(dev.ports)) {
+      if (p.kind !== 'eth' || (ctx.args.if && ctx.args.if !== p.name)) continue;
+      if (!lines.some(l => typeof l === 'string' && (l.startsWith(p.name + ' ') || l.startsWith(longIf(p.name) + ' is ')))) continue;
+      const { status, duplex, speed } = S.ifStatus(eng, dev, p);
+      eng.event({ type: 'port-reading', host: dev.id, port: p.name, status, duplex, speed });
+    }
+  }
   return { ...out, lines, prompt: promptFor(dev, sess) };
 }
 
@@ -651,13 +659,17 @@ function run(handler, ctx) {
     case 'tdr-run': {
       L.push(`TDR test started on interface ${args.if}`, 'A TDR test can take a few seconds to run on an interface', "Use 'show cable-diagnostics tdr' to read the TDR results.");
       dev.tdrRun = dev.tdrRun || {};
-      dev.tdrRun[args.if] = eng.s.t;
+      // show reports the last measurement, even if the cord has since moved.
+      dev.tdrRun[args.if] = S.measureTdr(eng, dev, args.if);
       return done();
     }
     case 'tdr-show': {
       if (dev.tdrRun?.[args.if] === undefined) { L.push(`% TDR test was never issued on ${args.if}`); return done(); }
-      L.push(...S.showTdr(eng, dev, args.if));
-      eng.event({ type: 'tdr', host: dev.id, port: args.if });
+      const old = dev.tdrRun[args.if]; // older saves held only the test time
+      const sample = typeof old === 'number' ? S.measureTdr(eng, dev, args.if) : old;
+      L.push(...S.showTdr(eng, dev, args.if, sample));
+      if (sample) eng.event({ type: 'tdr', host: dev.id, port: args.if,
+        sampled: sample.change, meters: sample.len, status: sample.status });
       return done();
     }
     case 'ping': {

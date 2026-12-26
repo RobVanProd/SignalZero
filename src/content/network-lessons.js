@@ -4,14 +4,9 @@ import { parseIp as ip } from '../engine/ipv4.js';
 import { BENCH } from './bench.js';
 import { TRANSIT, guestRules, guestPolicy, floorTests, roundTrip } from './network-bench.js';
 import { webReady, healthUrl, serviceName } from './service-bench.js';
-import { line, pc, question, ladder, fresh, saw, echo } from './lesson-prompts.js';
+import { line, pc, question, ladder, fresh, saw, echo, enable, configure, end, change, port } from './lesson-prompts.js';
 
 const { A, P } = BENCH;
-const enable = dev => line(dev, 'enable', ['enable', 'Move from the > prompt to the privileged # prompt.']);
-const configure = dev => line(dev, 'configure terminal', ['configure terminal', 'Make live changes from this console. Look for (config)#.']);
-const end = dev => line(dev, 'end', ['end', 'Leave configuration mode. You can now run show commands.']);
-const change = dev => [enable(dev), configure(dev)];
-const port = (dev, name, meaning) => line(dev, 'interface ' + name, ['interface', 'Select one port to change.'], [name, meaning]);
 const get = (dev, v) => line(dev, 'curl -i ' + healthUrl(v), ['curl -i', 'Request a web page and include its status and headers.'],
   ['/health', 'The clinic endpoint. A healthy response says HTTP 200 and “ready”.']);
 const table = dev => line(dev, 'show ip route', ['show ip route', 'Read the active IPv4 routing table. C means connected, S means static and * marks a candidate default.']);

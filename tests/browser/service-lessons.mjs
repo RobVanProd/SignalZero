@@ -64,14 +64,14 @@ async function closeTicket(p, lesson, step, fault) {
   }
 }
 
-export async function runPair(p, url, pair, solve, inspect = async () => {}) {
+export async function runLessons(p, url, lessons, solve, inspect = async () => {}, prepare = async () => {}) {
   await p.goto(url + '?field=route');
   await p.locator('.rt-nav button').nth(2).click();
-  await p.locator('[data-lesson=' + pair[0].id + ']').click();
+  await p.locator('[data-lesson=' + lessons[0].id + ']').click();
   const card = p.locator('.bn-card');
   const next = () => card.getByRole('button',{ name: /Continue/i }).click();
-  for (const lesson of pair) {
-    await p.setViewportSize(lesson === pair[0] ? { width: 1280, height: 720 } : { width: 360, height: 800 });
+  for (const lesson of lessons) {
+    await p.setViewportSize(lesson === lessons[0] ? { width: 1280, height: 720 } : { width: 360, height: 800 });
     await p.locator('.bn-service').waitFor();
     await p.locator('.bn-label.real').click();
     assert.match(await p.locator('.overlay .card').last().innerText(), /local simulation/i);
@@ -84,6 +84,7 @@ export async function runPair(p, url, pair, solve, inspect = async () => {}) {
       if (s.kind === 'explain') { await card.getByRole('button',{ name: /^Start/i }).click(); continue; }
       const fault = (await record(p,lesson.id)).transferFault;
       if (s.predict) await card.locator('.bn-opt').nth(s.predict.options.findIndex(o => o.correct)).click();
+      await prepare(p, s);
       await checkFit(p, id + ' task');
       if (s.commands) {
         const chips = card.locator('.bn-cmd .chip');
@@ -111,7 +112,7 @@ export async function runPair(p, url, pair, solve, inspect = async () => {}) {
       } else {
         if (s.support === 'supported') {
           await card.getByRole('button',{ name: /Hint 1/i }).click();
-          if (lesson === pair[1]) {
+          if (lesson === lessons[1]) {
             await p.reload();
             await p.locator('.rt-nav button').nth(2).click();
             await p.locator('[data-lesson=' + lesson.id + ']').click();
@@ -141,7 +142,7 @@ export async function runPair(p, url, pair, solve, inspect = async () => {}) {
     assert.deepEqual(result.gaveUp,[]);
     assert.equal(result.hints,1);
     assert.equal(result.predictionsRight,result.predictions);
-    if (lesson === pair[0]) await card.getByRole('button', { name: /Next lesson/i }).click();
+    if (lesson !== lessons.at(-1)) await card.getByRole('button', { name: /Next lesson/i }).click();
     else await card.getByRole('button', { name: /Back to the training route/i }).click();
   }
   await p.locator('.rt-nav').waitFor();
@@ -150,6 +151,6 @@ export async function runPair(p, url, pair, solve, inspect = async () => {}) {
 }
 
 export async function serviceLessons(p, url) {
-  await runPair(p,url,[LEASE_LESSON,NAME_LESSON],closeTicket);
+  await runLessons(p,url,[LEASE_LESSON,NAME_LESSON],closeTicket);
   console.log('PASS DHCP and DNS lessons, editor, practice, reload, final tickets and return to selected stage');
 }

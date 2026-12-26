@@ -767,11 +767,10 @@ export function showCpu(eng, d) {
   ];
 }
 
-export function showTdr(eng, d, name) {
+export function measureTdr(eng, d, name) {
   const p = d.ports[name];
-  if (!p) return ['% Invalid interface'];
+  if (!p) return null;
   const l = eng.linkAt(d.id, name);
-  const w = wallClock(eng.s.t);
   const perm = p.permLength ?? (l ? l.lengthM : 2);
   let status = 'Open';
   let len = perm;
@@ -781,6 +780,13 @@ export function showTdr(eng, d, name) {
     else if (l.cut) { status = 'Open'; len = Math.max(1, Math.round(l.lengthM * 0.6)); }
     else status = 'Normal';
   }
+  return { at: eng.s.t, change: eng.s.changeSeq, status, len };
+}
+
+export function showTdr(eng, d, name, sample = measureTdr(eng, d, name)) {
+  if (!sample) return ['% Invalid interface'];
+  const { status, len } = sample;
+  const w = wallClock(sample.at);
   const L = [`TDR test last run on: ${w.mon} ${w.day} ${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')}`, '', 'Interface Speed Local pair Pair length        Remote pair Pair status', '--------- ----- ---------- ------------------ ----------- --------------------'];
   ['A', 'B', 'C', 'D'].forEach((pair, i) => {
     L.push(`${pad(i === 0 ? name : '', 10)}${pad(i === 0 ? 'auto' : '', 6)}${pad(`Pair ${pair}`, 11)}${pad(`${pad(len, 4)} +/- 4  meters`, 19)}${pad(status === 'Normal' ? `Pair ${pair}` : 'N/A', 12)}${status}`);

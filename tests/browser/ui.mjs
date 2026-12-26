@@ -1451,7 +1451,7 @@ const GROUPS = {
     const p = await u.tab();
     await check('practice lessons open on their own and return to the title', async () => {
       await p.locator('#title').getByText('Practice lessons').click();
-      assert.equal(await p.locator('.lesson-list button').count(), 5);
+      assert.equal(await p.locator('.lesson-list button').count(), 6);
       await p.locator('[data-lesson=L03]').click();
       await p.locator('.bn-service').waitFor();
       assert.equal(await app(p, a => a.bench.lesson.id), 'L03');

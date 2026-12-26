@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ROUTE_LESSON as ROUTES, FLOOR_LESSON as FLOORS } from '../../src/content/network-lessons.js';
 import { serviceName, healthUrl } from '../../src/content/service-bench.js';
 import { BENCH } from '../../src/content/bench.js';
-import { typed, tab, runPair } from './service-lessons.mjs';
+import { typed, tab, runLessons } from './service-lessons.mjs';
 
 const { P } = BENCH;
 const verify = 'curl -i ' + healthUrl(P);
@@ -83,6 +83,6 @@ async function inspect(p, lesson, step, i) {
 }
 
 export async function networkLessons(p,url) {
-  await runPair(p,url,[ROUTES,FLOORS],closeTicket,inspect);
+  await runLessons(p,url,[ROUTES,FLOORS],closeTicket,inspect);
   console.log('PASS two routers, trunk tags, access controls, independent repairs and diagrams at five sizes');
 }
