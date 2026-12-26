@@ -116,6 +116,12 @@ The tenant is an application model. It calculates the source seen by a vendor, t
 
 Zone and region tests operate on copies. In the regional exercise the previous DNS lifetime has already elapsed. The test refreshes the last old A and AAAA answers immediately before the move, checks the cached addresses one second before expiry and tries both families at expiry. The time budget includes detection, promotion and a full prepared TTL. This is the stipulated caching scenario. Actual clients, resolvers and replication delays can vary. The data loss bound assumes each scheduled copy completes on time.
 
+## Relief calls
+
+For each incident, before saving a report, the game copies the repaired district. It uses one copy for the starting measurements and another for the proposed change and its measurements. The result retains short labels, outcomes and measured values. The report never stores a second full network. A nonstandard repair can change the results of a rehearsal. The explanation describes the underlying mechanism and the answer follows the simulated measurements.
+
+The observations in **Your sign-off** are separate. Those come from the operator’s own successful tests after restoration and the latest configuration change. The log entries from the relief copy cannot close a ticket, change a device or add experience to a later shift.
+
 ## Known simplifications (do not teach these as fact)
 
 - DHCP: the server ignores option 82 contents; lease times come from dhcpd.conf (the camera scope uses 10 minutes so T1/T2 behaviour shows within a shift); T1/T2 retries follow a simplified back-off (half the remaining time, at least 60 s); there is no DHCPDECLINE / ARP conflict check.

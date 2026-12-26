@@ -23,9 +23,9 @@ const fault = id => FAULTS.find(f => f.id === id);
 
 export const RESPONSES = [
   {
-    id: 'M21', title: 'FIRST TRAIN', code: 'WIRELESS · GUEST DNS', field: 'F16', n: 7, via: 'guest',
+    id: 'M21', title: 'TICKETS AT THE GATE', code: 'WIRELESS · GUEST DNS', field: 'F16', n: 7, via: 'guest',
     label: 'Central · ticket hall Wi-Fi', objectives: ['1.1', '2.3', '4.3', '5.4', '5.5'],
-    brief: 'Central opens in twenty minutes. Ticket scanners stall in the lobby and on the platform. Even the wired side of the guest gateway cannot get the portal name through the new gate filter.',
+    brief: 'Central is testing the ticket gates. Scanners stall in the lobby and on the platform. Even the wired side of the guest gateway cannot get the portal name through the new gate filter.',
     prompt: 'A radio can have clear air and still be unable to look up a name. Which failure would also affect a client with a strong signal?',
     issue: 'The gate policy drops DNS before the private-address deny. The station radios also share spectrum.',
     inject(eng) {

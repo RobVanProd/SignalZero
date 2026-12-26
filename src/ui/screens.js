@@ -3,7 +3,7 @@
 // Forms (sheet) carry what people wrote; panels (glass) are the game's own controls and what devices say.
 import { h, clear, overlay, ask, fmtDuration, segments } from './dom.js';
 import { icon } from './icons.js';
-import { receipt,caseNotes } from './report.js';
+import { receipt,caseNotes,relief } from './report.js';
 import { sheet, stamp, skyline, lightMark, paperMark, formName } from './forms.js';
 import { FIELD_MISSIONS, fieldMission, primerFor } from '../field/index.js';
 import { fieldRecord } from './field.js';
@@ -164,6 +164,7 @@ export function debrief(app, m, res, { onNext, onReplay, last, next }) {
       h('div', { class: 'eyebrow' }, 'Your intervention'), h('p', {}, h('b', {}, o.method), o.outage !== undefined && o.outage !== null ? ` · aftershock outage: ${o.outage === 0 ? 'none' : fmtDuration(o.outage)}` : ''),
       o.compare ? h('table', { class: 'table compare' }, h('thead', {}, h('tr', {}, h('th', {}, 'Option'), h('th', {}, 'Outage when a riser fails'), h('th', {}, 'Redundancy'))), h('tbody', {}, o.compare.map(c => h('tr', { class: c.you ? 'you' : '' }, h('td', {}, c.option, c.you ? h('span', { class: 'vh' }, ' (your choice)') : null), h('td', {}, c.outage), h('td', {}, c.redundancy))))) : null) : null,
     app.courseOn && receipt(m,r),
+    app.courseOn && relief(m,r),
     caseNotes(m),
     r.changeList?.length ? h('details', {}, h('summary', {}, `Your ${plural(r.changeList.length, 'change')}`), h('ul', { class: 'clean mono small' }, r.changeList.map(c => h('li', {}, c)))) : null,
     objectiveTags(m.objectives, 'guided evidence'), pagesFor(app, m.objectives),
@@ -194,7 +195,7 @@ function reviewIncident(m,r) {
   const card = sheet({
     form:'report', tone:'case-report', width:880, eyebrow:'Latest report · ' + m.id + '  /  ' + m.code, title:m.title,
     info:[['Time to restore',fmtDuration(r.simSeconds)],['Hints',String(r.hints)]],
-  }, [receipt(m,r),caseNotes(m),objectiveTags(m.objectives,'guided evidence')],
+  }, [receipt(m,r),relief(m,r),caseNotes(m),objectiveTags(m.objectives,'guided evidence')],
   h('button',{class:'btn primary',onclick:close},'Back to reports'));
   const ov = overlay(card,{onClose:close});
 }

@@ -55,6 +55,10 @@ Use the brief radio exchange to predict an observation before opening a console.
 
 On the incident report, **Your sign-off** lists the successful measurements from the last configuration in the order you took them. A denied connection can be a successful check. The two incidents with a follow-up fault retain the readings from before it struck. The case notes show one possible repair. **Incident replay → Read reports** keeps one recent report per incident. Reports become available as you close tickets on this build. Old saves cannot reconstruct tests that were never recorded.
 
+The optional **Call from relief** uses the actual repaired network. The operator asks which of two checks would pass after a change. Compare the measurements from the repaired state and an isolated copy. For example, M07 removes a relay and tests a unicast renewal and a broadcast discovery. M26 asks whether two successful public requests establish that a worker stayed private. M52 compares ordinary access with an action that must be refused. A status of 403 passes that second test.
+
+The comparison stays in the latest report, even if the shift goes on. You can predict again or see the measurements immediately. This is a chance to learn what each test proves. It gives no exam points or unguided credit.
+
 All 60 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
 
 In Act V, **M → Wireless** controls the actual simulated access point. Compare the draft with the live status before applying a change. The receipt for M34 and M35 requires measurements from both physical stops, a fresh adapter reading and a successful guest portal request.
@@ -91,7 +95,7 @@ In Act X, open **M → Cloud**. Test the same public address with two different 
 | M18 | Return to Sender | Incorrect server gateway | Compare local and routed access, repair the return path in Netplan | 1.7, 5.3, 2.1, 5.1 |
 | M19 | The Phantom Hop | Unused IPv6 next hop | Compare the installed route with the provider address and verify IPv6 uploads can reach the endpoint | 2.1, 1.8, 5.3, 5.1 |
 | M20 | Two Calls at Dawn | Web outage plus shutdown jack | Repair both, then collect fresh HTTPS evidence at both desks | 5.3, 1.4, 5.5, 2.2, 5.2, 5.1 |
-| M21 | First Train | Guest DNS denied and conflicting channels | Keep clinic access blocked, permit DNS, separate audible radios and verify the guest portal | 1.1, 2.3, 4.3, 5.4, 5.5, 5.1 |
+| M21 | Tickets at the Gate | Guest DNS denied and conflicting channels | Keep clinic access blocked, permit DNS, separate audible radios and verify the guest portal | 1.1, 2.3, 4.3, 5.4, 5.5, 5.1 |
 | M22 | Borrowed Desk | Guest VLAN and incorrect admission policy | Restore the nurse VLAN and lease, test identities and prove access to records | 2.2, 4.1, 4.3, 5.3, 5.1 |
 | M23 | Black Frames | Isolated recorder and overloaded power supply | Restore the recorder VLAN, check switch and port limits, confirm 50 feeds | 1.2, 2.2, 2.4, 5.2, 5.1 |
 | M24 | Please Repeat | Duplex mismatch and congested queue | Negotiate the phone link, allocate capacity under load, make a good call | 1.2, 2.2, 3.2, 5.2, 5.4, 5.1 |

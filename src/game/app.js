@@ -9,6 +9,7 @@ import { buildDistrict, patchConnect, patchDisconnect, PATCH_PANEL } from '../co
 import { MISSIONS, enableFlows, buildMissionStart } from '../content/missions.js';
 import { generateChallenge, ChallengeRun, healthReport } from '../content/challenges.js';
 import { Campaign, restoreShift } from './campaign.js';
+import { rehearse } from './relief.js';
 import { Coach } from './coach.js';
 import { execute, saveFile as cliSave, createSession } from '../cli/index.js';
 import { emptyProgress, recordMission, recordChallenge, recordTransfer, PROGRESS_KEY } from './progress.js';
@@ -414,6 +415,12 @@ export class App {
   onMissionWon(ev) {
     const m = this.campaign.mission;
     const r = ev.result;
+    // A report can be reopened after the city has moved on. Measure
+    // the isolated copies here, while the repaired state is available.
+    if (this.courseOn) {
+      try { r.rehearsal = rehearse(this.eng,m.id); }
+      catch (error) { console.warn('Optional rehearsal unavailable',m.id,error); }
+    }
     recordMission(this.progress, m, r);
     this.saveProgress();
     this.telemetry.log('mission-win', { id: m.id, mode: this.mode, sec: r.simSeconds, hints: r.hints, changes: r.changes });

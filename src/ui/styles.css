@@ -956,3 +956,35 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
   .case-report .hd h2{font-size:23px}
   .case-report .fields>div{display:flex;align-items:center;gap:5px;padding:2px 6px;flex:auto}
 }
+
+/* The relief operator pencils in one change. Both traces are read from
+   the repaired district before any new incident can reach it. */
+.sheet .relief{padding:12px 16px 14px;border-width:0 0 0 4px;border-color:var(--rust);margin:8px 0 14px}
+.relief-head{display:flex;align-items:center;gap:8px;font:600 12px var(--mono);color:var(--rust);letter-spacing:.07em;text-transform:uppercase}
+.relief-head span{font-size:10.5px;color:var(--muted);margin-left:auto;text-align:right}
+.relief-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:8px}
+.relief-pair>div{border-top:1.5px solid var(--ruled);padding-block:6px}
+.relief-pair strong{display:flex;align-items:baseline;gap:8px;line-height:1.3}
+.relief-id{background:var(--type);color:var(--canary);text-align:center;min-width:19px;font:600 12px/19px var(--mono)}
+.relief-read{display:flex;align-items:baseline;gap:8px;margin-top:6px;font:12px/1.4 var(--mono)}
+.relief-read span{min-width:47px;color:var(--muted)}
+.relief-read samp{font:inherit;color:var(--carbon);overflow-wrap:anywhere}
+.relief-read b{font-size:11px;text-transform:uppercase;margin-left:auto}
+.relief-read .pass{color:var(--stampOk)}
+.relief-read .fail{color:var(--stampBad)}
+.relief-quiz,.relief-result{border-top:1px dashed var(--ruled);padding-top:10px;margin-top:3px}
+.relief-quiz,.relief-quiz>div{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:space-between}
+.relief-pick{padding:6px 12px;background:transparent;font:600 13px var(--mono);border:1.5px solid var(--type);min-height:35px}
+.relief-pick:hover,.relief-pick:focus-visible{background:var(--type);color:var(--canary)}
+.relief .linkish{font-size:14px;min-height:32px;margin-inline-start:5px}
+.relief-result>strong{color:var(--rust);text-transform:uppercase;font:600 12px/1.3 var(--mono);letter-spacing:.05em}
+.relief-result .linkish{margin:0 0 -4px}
+@media(max-width:700px){
+  .sheet .relief{padding:10px 12px}
+  .relief-head{font-size:11px;letter-spacing:.01em}
+  .relief-head span{max-width:98px}
+  .relief-pair{grid-template-columns:minmax(0,1fr);gap:4px}
+  .relief-quiz>div{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .relief-pick{min-height:40px}
+  .relief .linkish{margin-inline:0;justify-self:start}
+}

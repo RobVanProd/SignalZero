@@ -199,6 +199,25 @@ function wallAct(orders, work) {
         return a.overlayKind==='scene' && performance.now()>a.scene.skippableAt;
       });
       await p.keyboard.press('Space');
+      await p.waitForSelector('.proof-slip');
+      assert.equal(await p.locator('.proof-slip li').count(),t.tests.length,t.id+' complete report');
+      assert.equal(await p.locator('.relief-pick').count(),4,t.id+' has a relief question');
+      if (t.id==='M60') {
+        const saved = () => app(p, a=>[a.eng.s.changeSeq,a.eng.s.eventSeq,a.campaign.st.results.length,a.progress.missions.M60]);
+        const before=await saved();
+        await p.setViewportSize({width:360,height:740});
+        const exercise=p.locator('.relief');
+        await exercise.getByRole('button',{name:'Both',exact:true}).click();
+        assert.match(await exercise.innerText(),/HTTP 503/);
+        assert.match(await exercise.textContent(),/Only A passed/);
+        assert.ok(await exercise.evaluate(e=>e.scrollWidth<=e.clientWidth));
+        await exercise.getByRole('button',{name:'Try again'}).press('Enter');
+        await exercise.getByRole('button',{name:'A only',exact:true}).press('Enter');
+        assert.match(await exercise.textContent(),/That fits/);
+        assert.ok(await p.locator('.relief-result').evaluate(el=>el===document.activeElement));
+        assert.deepEqual(await saved(),before,'rehearsing does not write to the shift');
+        await p.setViewportSize({width:1280,height:720});
+      }
       await p.getByRole('button',{name:t.id===MISSIONS.at(-1).id?'Finish the shift':'Next incident'}).click();
     });
     await check('the saved shift includes the '+label+' incidents',async()=>{
@@ -1022,6 +1041,8 @@ const GROUPS = {
       assert.equal(await p.locator('.mtile').count(),1);
       await p.locator('[data-incident="M01"]').click();
       assert.match(await p.locator('.proof-slip').innerText(),/ACCESS-SW.*Gi0\/1.*Link up/s);
+      await p.locator('.relief').getByRole('button',{name:'Show me'}).click();
+      assert.match(await p.locator('.relief').textContent(),/No echo reply.*Only A passed/s);
       await p.keyboard.press('Escape');
       assert.ok(await p.locator('[data-incident="M01"]').evaluate(el=>el===document.activeElement));
       await p.getByRole('button',{name:'Back',exact:true}).click();

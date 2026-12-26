@@ -27,6 +27,7 @@ export function recordMission(p, mission, result, now = Date.now()) {
   // observations or a faster time into the latest handover.
   if (result.receipt?.length) m.latest = {
     receipt:result.receipt,simSeconds:result.simSeconds,hints:result.hints,completedAt:result.completedAt,
+    rehearsal:result.rehearsal,
   };
   for (const o of mission.objectives) entry(p, o).guided.push({ t: now, src: mission.id, hints: result.hints });
 }

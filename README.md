@@ -44,6 +44,8 @@ Each coached night briefing offers an optional **radio check**. Choose what you 
 
 A report starts with the measurements you used to close the call. The coach explains common near misses, such as measuring packet loss on a path that never crosses the repaired link. Use **Incident replay → Read reports** to review your most recent checks without changing your shift. Replaying an incident updates that report on your next successful repair.
 
+At the end of each of the 60 incidents, **Call from relief** changes one part of a copy of your network. Read the two original measurements and predict which checks still pass. Compare the new readings, or use **Show me** for an explanation. Your shift, hints and course record stay as they were.
+
 In **Mutual Aid** (M21–M30), **M → Remote site** opens a second instrument on the service wall. Deploy and test there, then check the local endpoint.
 
 In **Airwaves** (M31–M35), open **M → Wireless**. Compare the kiosk’s saved profile with the access point. Look at airtime and width, walk to the service wall and dispatch desk for two-way signal readings, and retest the portal from the kiosk.
