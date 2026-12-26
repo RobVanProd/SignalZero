@@ -40,7 +40,9 @@ When you see **Read the output** in a guided console, open it to work through th
 
 Once you can use those tools, try **Lesson 7 · Opening rounds**. Trace one request across a clinic, then diagnose two faults on another site without suggested commands. Prove staff can work and visitors stay out of the records system. On the training route, choose **New clinic** for a different case without repeating the walkthrough.
 
-Each of the 25 Network+ objectives links to at least one of the 14 console lessons. Every lesson ends with an independent case. Use **Training route → Final case only** for follow-ups. An unaided repair with a matching diagnosis counts as solo. Try a different plan and fault at least a day later for a recheck. The game keeps written explanations for reflection. It cannot judge your reasoning.
+After the Wi-Fi, dual-stack and recovery workshops, take **Lesson 15 · First admissions**. Compare the same page on a wired desk and a wireless one. Find three problems at one site. Verify all four paths and rehearse outages before accepting the handover.
+
+Each of the 25 Network+ objectives links to at least one of the 15 console lessons. Every lesson ends with an independent case. Use **Training route → Final case only** for follow-ups. An unaided repair with a matching diagnosis counts as solo. Try a different plan and fault at least a day later for a recheck. The game keeps written explanations for reflection. It cannot judge your reasoning.
 
 For an unseen incident choose **Night Shift challenge**. **Practice focus** draws from a topic you select or one that needs work. If you stall, choose **Ask the duty engineer** under Goals or on the pause menu. Accepting the walkthrough costs one hint and shows a comparison using your ticket’s original site. The repair and final checks are yours to carry out. After closing a ticket you can **Review the readings** for free.
 
@@ -90,6 +92,7 @@ See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.m
 | **Lesson 12 · Keys for the morning** | Transfer remote management to a new operator. Rehearse a rollback and see what happens if only the running configuration changes. |
 | **Lesson 13 · Who answered first?** | Mirror a single discovery. Compare two lease offers, trace the selected reply to its port and protect the other desk’s access. |
 | **Lesson 14 · The last good copy** | Compare proxy and worker health. Test each zone outage, then recover the service and the records under two separate limits. |
+| **Lesson 15 · First admissions** | Diagnose a wireless, IPv6 and provider problem together. Compare observations from both clients before and after the repairs. |
 | **Day shift · Field missions** | 105 interactive work orders across 21 chapters. Predict the result of 210 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
 | **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |

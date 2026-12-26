@@ -73,9 +73,10 @@ export class BenchScreen {
     this.lesson = lesson;
     this.run = new LessonRun(lesson, { log: (t, d) => app.telemetry.log(t, d), ...opts, working: !!app.courseOn, seed: opts.seed ?? Math.floor(Math.random() * 1000) });
     const restored = this.run.restored;
-    this.consoles = [...HOSTS, ...({ leases: ['R1'], change: ['R1'], offers: ['SW1','R1'], subnets: ['R1'], dual: ['R1'], ospf: ['R1','R2'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
+    this.consoles = [...HOSTS, ...({ leases: ['R1'], change: ['R1'], offers: ['SW1','R1'], subnets: ['R1'], dual: ['R1'], daybreak: ['R1'], ospf: ['R1','R2'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
     this.routing = lesson.clock && new RoutingClock(this);
-    this.showV6 = lesson.service === 'dual' && restored?.v6 !== false;
+    this.dualStack = ['dual','daybreak'].includes(lesson.service);
+    this.showV6 = this.dualStack && restored?.v6 !== false;
     this.proofAvailable = !!this.run.transfer?.proof || lesson.steps.some(s => s.proof);
     this.canPatch = !!this.run.eng.s.patch;
     this.segmented = lesson.service === 'floors' || lesson.service === 'clinic';
@@ -114,7 +115,7 @@ export class BenchScreen {
       h('button', { class: 'bn-label accel', onclick: () => this.scope('time') }, L.clock ? 'MANUAL CLOCK' : 'ACCELERATED TIME'),
       h('button', { class: 'bn-label tut', onclick: () => this.scope('tutorial') }, 'TUTORIAL VIEW'));
     this.tabs = h('div', { class: 'bn-tabs' }, ['lesson', 'network', 'console'].map(t => h('button', { class: 'bn-tab', 'data-tab': t, onclick: () => this.setTab(t) }, t.toUpperCase())));
-    const stacks = L.service === 'dual' && h('div', { class: 'bn-stacks' }, h('b', {class:'eyebrow'}, 'Address view'),
+    const stacks = this.dualStack && h('div', { class: 'bn-stacks' }, h('b', {class:'eyebrow'}, 'Address view'),
       [4,6].map(family => h('button',{type:'button', class:'btn small', 'aria-pressed':String(family === (this.showV6 ? 6 : 4)),
         onclick: () => {
           this.showV6 = family === 6;
@@ -219,7 +220,7 @@ export class BenchScreen {
           },
         }, 'Open address sheet'));
       }
-      if (this.lesson.service==='radio') c.append(h('button',{
+      if (this.lesson.service==='radio' || st.survey) c.append(h('button',{
         type:'button',class:'btn small bn-survey',onclick:()=>{
           this.pause();
           this.worksheet=radioLab(this);
@@ -237,7 +238,7 @@ export class BenchScreen {
           this.worksheet=portMirror(this);
         },
       },'Port mirror'));
-      if (this.lesson.service==='recovery') c.append(h('button',{
+      if (this.lesson.service==='recovery' || st.drill) c.append(h('button',{
         type:'button',class:'btn small bn-window bn-drill',onclick:()=>{
           this.pause();
           this.worksheet=recoveryLab(this);
@@ -416,7 +417,9 @@ export class BenchScreen {
       const card = sheet({ form: 'scope', eyebrow: 'APPRENTICESHIP', title: 'How the practice network works' }, [
         h('h4', {}, 'A local simulation'),
         h('p', {}, 'The two Windows desks and Ubuntu server use the same network and service models as the district. Each console supports a subset of commands. No command can contact a real system.'),
-        h('p', {}, this.lesson.service === 'dual' ?
+        h('p', {}, this.lesson.service === 'daybreak' ?
+          'SW1 includes the AP. PC-A uses a simplified indoor radio model. PC-B is wired. The desks use static IPv4, DNS over IPv4 and immediate IPv6 advertisements when enabled. Each drill copies the whole site including the two clients. The provider uses fixed worker capacity and activation times, with successful scheduled copies. The clock in the story sets no time limit.' :
+          this.lesson.service === 'dual' ?
           'Both address families share the links. DNS queries use IPv4. R1 sends its first Router Advertisement immediately. The simulator assumes addresses are unique and summarizes Neighbor Discovery for each hop. An address view changes diagram labels only. The console and exchange always show the protocol actually used.' :
           this.lesson.service === 'offers' ?
           'The switch analyzer is restricted to one simulated DHCP discovery from PC-A. Ingress monitoring happens before the snooping filter. The modeled client takes the first reachable offer. Real switches can mirror at different points and client selection policies vary. No real traffic is captured.' :
@@ -600,7 +603,7 @@ export class BenchScreen {
           g.append(text);
         });
       } else {
-        g.append(s('rect', { x: -32, y: -16, width: 64, height: 32 }), s('text', { x: 0, y: 5, class: 'nm sm' }, id==='SW1' && this.lesson.service==='radio' ? 'SW1+AP' : id));
+        g.append(s('rect', { x: -32, y: -16, width: 64, height: 32 }), s('text', { x: 0, y: 5, class: 'nm sm' }, id==='SW1' && this.run.eng.s.wlan ? 'SW1+AP' : id));
       }
       layer.append(g);
     }

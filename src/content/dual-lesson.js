@@ -13,7 +13,7 @@ const causes = {
   silent: 'R1 suppressed all Router Advertisements on the desk LAN',
   unrouted: 'R1 lacked the planned IPv6 address on the server LAN',
 };
-const repair = (site, fault) => {
+export const repairIPv6 = (site, fault) => {
   const p = V6_FLOORS[site];
   const lan = port('R1','g0/0','The client-facing LAN.');
   const commands = {
@@ -39,7 +39,7 @@ const curl = (site,n) => pc('curl -' + n + ' -i ' + healthUrl(BENCH[site]),
 const tests = site => [ipconfig,lookup(site),ping(site),curl(site,4),curl(site,6)];
 const verify = site => 'On PC-A, run ipconfig /all and nslookup -type=AAAA ' + serviceName(BENCH[site]) +
   '. From PC-B ping ' + V6_FLOORS[site].srv + ' over IPv6. From PC-A use curl -4 and curl -6 on ' + healthUrl(BENCH[site]) + '.';
-const instructions = (site,fault) => 'On R1 use ' + repair(site,fault).map(c => c.text).join(', ') + '. ' + verify(site);
+const instructions = (site,fault) => 'On R1 use ' + repairIPv6(site,fault).map(c => c.text).join(', ') + '. ' + verify(site);
 const cmd = re => e => !e.unknown && re.test(e.line.trim());
 const configured = cmd(/^ipconfig\s+\/all$/i);
 const routerRead = c => c.ran('R1',/^sh(?:ow)?\s+ipv6\s+int(?:erface)?\s+g\w*0\/0/i);
@@ -172,7 +172,7 @@ export const DUAL_LESSON = {
     {
       id:'restore-v6', kind:'task', title:'Start forwarding and advertising', support:'guided', proof:dualProof,
       body:['Enable IPv6 routing globally on R1. Read the desk-facing interface again. The first advertisement arrives immediately in this simulator. Recheck both families.'],
-      commands:[...repair('A','forwarding'),adv,...tests('A')], goal:verify('A'), done:signed,
+      commands:[...repairIPv6('A','forwarding'),adv,...tests('A')], goal:verify('A'), done:signed,
       learned:['The prefix and router reached the desk without a DHCPv6 exchange. Existing IPv4 services stayed available.'],
     },
     {
@@ -194,7 +194,7 @@ export const DUAL_LESSON = {
     {
       id:'correct', kind:'task', support:'guided', title:'Give the desks a /64', proof:dualProof,
       body:['Remove the incorrect prefix, then set the intended /64 on Gi0/0. Check the connected routes and verify both families.'],
-      commands:[...repair('A','length'),route6,...tests('A')], goal:verify('A'),done:signed,
+      commands:[...repairIPv6('A','length'),route6,...tests('A')], goal:verify('A'),done:signed,
       learned:['The same router can now provide both the prefix and a usable default. The two distinct /64s are directly connected.'],
       check:question('Which observation rules out complete silence from the router on a freshly started PC?', 'A default router learned through an RA','A link-local address',
         'A PC can create a link-local address by itself. An RA-learned default is evidence of an advertisement.',0,'v6-router'),

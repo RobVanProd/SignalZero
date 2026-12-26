@@ -25,6 +25,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L12 · Keys for the morning | A working application and a working management session prove different things. | Move administration to another source. Rehearse a rollback and check for a saved file that still grants the old permissions. | M12, M50, M52 |
 | L13 · Who answered first? | A client can hear several issuers. It accepts one lease. | Compare the client side with a filtered port, match the selected issuer to its switch port, and verify both users after inspecting replies. | M10, M54 |
 | L14 · The last good copy | A proxy can work when its application is unavailable. | Sweep the eligible workers. Rehearse each zone outage and check the time to restore the service and the age of the records. | M29, M56, M59, M60 |
+| L15 · First admissions | A single URL can reach different servers over several network paths. | Keep PC-B as a wired control. Isolate three causes across the wireless floor, R1 and the provider. | M35, M58, M60 |
 
 ## Repeating a final case
 
@@ -129,6 +130,14 @@ In **Recovery drill**, compare the client path and the internal path to the cata
 
 The two independent sites rotate through eight causes. Problems can affect readiness, the internal route, available capacity on either side, standby activation, the age of the data, cost or the proxy service. The orders have different peak rates, recovery objectives and budgets. A valid alternative plan can pass. All four rehearsals and both desk requests must use the current installation.
 
+## First admissions
+
+Play this after Lessons 9, 11 and 14. You have the same site plan on both desks, one wireless and one wired. Keep the hostname and page constant. Compare the two desks on the same address family. Then keep one client fixed and change just the family. Record whether you got as far as an HTTP response. A 503 is evidence that a request reached a listener.
+
+The last site has one of five radio problems, one of four IPv6 problems and one of seven provider problems. That gives 140 combinations on each of two floors. A recheck changes all three causes. This variety exercises the same core skills. The 14 checks cover association, all four survey stops, both address families from each desk, the pool sweep, the zone tests, regional recovery and cost. A change to any of the three systems expires the earlier readings.
+
+The debrief looks for a survey on the original AP settings, a failed wired IPv6 connection alongside a wired IPv4 response and evidence of a provider problem. These observations can help you review the sequence of your investigation. Missing an observation has no penalty. Give the next operator your own account of how you ruled out another cause before selecting a diagnosis.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -148,6 +157,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Change control | `?lesson=L12&start=transfer&fault=both-desks` | `?lesson=L12&start=transfer&fault=boot-only` |
 | Monitoring and DHCP inspection | `?lesson=L13&start=transfer&fault=trusted` | `?lesson=L13&start=transfer&fault=option` |
 | Availability and recovery | `?lesson=L14&start=transfer&fault=probe` | `?lesson=L14&start=transfer&fault=interval` |
+| First admissions | `?lesson=L15&start=transfer&fault=profile-length-catalog` | `?lesson=L15&start=transfer&fault=spill-unrouted-interval` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

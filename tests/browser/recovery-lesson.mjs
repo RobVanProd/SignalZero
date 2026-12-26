@@ -9,12 +9,11 @@ const edits={live:{probe:'/live'},ready:{probe:'/ready'},catalog:{catalog:'No ro
   connect:{catalog:'Private route'},balance:{east:3,west:3},copy:{interval:5},warm:{standby:'Warm'},repair:examplePlan('P')};
 const tests={baseline:['sweep'],live:['sweep'],ready:['sweep'],catalog:['sweep'],connect:['sweep'],
   zonal:['east','west'],balance:['east','west'],region:['region'],copy:['region'],warm:['region']};
-async function drill(p,s) {
+export async function drill(p,s,plan=s.id==='transfer'?examplePlan(s.fresh.variant):edits[s.id] || {},actions=tests[s.id] || RECOVERY_TESTS) {
   await tab(p,'lesson');
   await p.locator('.bn-drill').click();
   const panel=p.locator('.rd-panel');
   const key=k=>panel.locator('[data-drill='+k+']');
-  const plan=s.id==='transfer'?examplePlan(s.fresh.variant):edits[s.id] || {};
   if(s.id==='ready'){
     await panel.locator('#drill-probe').selectOption('/ready');
     assert.ok(await key('sweep').isDisabled());
@@ -28,7 +27,7 @@ async function drill(p,s) {
     assert.ok(await key('apply').isDisabled());
   }
   const report=panel.locator('.rd-report');
-  for (const k of tests[s.id] || RECOVERY_TESTS) {
+  for (const k of actions) {
     await key(k).click();
     const content=await report.textContent();
     if(s.id==='live') assert.match(content,/HTTP 503/);

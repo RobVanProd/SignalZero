@@ -35,8 +35,11 @@ export function recoveryProof(c) {
   const http=id=>reading(c,'Open /intake',id,'http',e=>e.url===intake(c.v),
     e=>e.status===200 && !e.insecure && e.ip===parseIp(c.v.SRV) && e.intake?.region==='primary',
     'Check the hostname, proxy service and worker status. The front health page alone cannot prove patient intake.');
+  return [http('PC-A'),http('PC-B'),...drillProof(c)];
+}
+export function drillProof(c) {
   const drill=(test,label)=>reading(c,label,'SRV','intake-drill',e=>e.test===test,e=>e.ok,test==='region'?recoveryReason:gap);
-  return [http('PC-A'),http('PC-B'),drill('sweep','Sweep the pool'),drill('east','Lose East'),drill('west','Lose West'),
+  return [drill('sweep','Sweep the pool'),drill('east','Lose East'),drill('west','Lose West'),
     drill('region','Lose the region'),
     reading(c,'Check cost in a drill','SRV','intake-drill',()=>true,()=>budget(c),
       'Use the cost list to check the daily limit. Count every steady worker and the reserve and copy costs.')];

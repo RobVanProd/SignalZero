@@ -7,7 +7,7 @@ import { runLessons, tab, typed } from './service-lessons.mjs';
 const press = (p,key)=>p.locator('[data-air="'+key+'"]').click();
 const select = (p,key,val)=>p.locator('#air-'+key).selectOption(String(val));
 const survey = ['desk','wall','dispatch','street'];
-async function meet(p,edits={},measure=[],plot=false) {
+export async function meet(p,edits={},measure=[],plot=false) {
   await tab(p,'lesson');
   await p.locator('.bn-survey').click();
   const card=p.locator('.rl-window');

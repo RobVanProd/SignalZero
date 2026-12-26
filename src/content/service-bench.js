@@ -12,6 +12,7 @@ import { recoveryKit } from './recovery-bench.js';
 import { offersKit } from './offers-bench.js';
 import { ospfKit } from './ospf-bench.js';
 import { CLINIC_CASES, REHEARSALS } from './clinic-cases.js';
+import { DAYBREAK_CASES, ARRIVALS } from './daybreak-cases.js';
 import { parseIp as ip, fmtIp, fmtMask } from '../engine/ipv4.js';
 import { dhcpClient, applyDhcpResult, dhcpdStart, dhcpdStop, dhcpDryRun, namedLoad, serverAnswer, httpRequest } from '../engine/services.js';
 
@@ -35,7 +36,7 @@ function server(eng, v, fault) {
     '        IN NS  ns.bench.example.',
     'ns      IN A   ' + v.SRV,
     name.split('.')[0] + ' IN A   ' + addr,
-    ...(eng.s.serviceLesson === 'dual' ? [name.split('.')[0] + ' IN AAAA ' + V6_FLOORS[eng.s.bench].srv] : []),
+    ...(['dual','daybreak'].includes(eng.s.serviceLesson) ? [name.split('.')[0] + ' IN AAAA ' + V6_FLOORS[eng.s.bench].srv] : []),
     '',
   ].join('\n');
   host.services.named = { kind: 'dns', unit: 'named', active: true, listen: [{ proto: 'udp', port: 53 }, { proto: 'tcp', port: 53 }],
@@ -100,7 +101,7 @@ function clinic(eng, v, fault) {
 export function serviceBench(kind, step, transfer) {
   const { variant = 'A', fault: given, released } = step.fresh || {};
   const v = BENCH[variant], fault = given === 'transfer' ? transfer : given;
-  const eng = buildBench(variant, { clinic: true, radio:kind==='radio', gw: { 'PC-A': v['R1-lan'], 'PC-B': v['R1-lan'] } });
+  const eng = buildBench(variant, { clinic: true, radio:kind==='radio' || kind==='daybreak', gw: { 'PC-A': v['R1-lan'], 'PC-B': v['R1-lan'] } });
   eng.s.serviceLesson = kind;
   if (kind === 'clinic') clinic(eng, v, fault);
   else server(eng, v, fault);
@@ -121,6 +122,12 @@ export function serviceBench(kind, step, transfer) {
     if (kind === 'ospf') ospfKit(eng,v,fault);
     if (kind === 'radio') radioKit(eng,fault);
     if (kind === 'recovery') recoveryKit(eng,fault,'https://'+serviceName(v)+'/intake');
+    if (kind === 'daybreak') {
+      const f=DAYBREAK_CASES[fault] || ARRIVALS[fault] || {};
+      radioKit(eng,f.radio);
+      dualKit(eng,f.v6);
+      recoveryKit(eng,f.cloud,'https://'+serviceName(v)+'/intake');
+    }
     if (kind === 'change') changeKit(eng,v,fault,healthUrl(v));
     if (fault === 'old-cache') d['PC-A'].dnsCache[serviceName(v)] = { addr: ip(v['PC-B']), expires: eng.s.t + 7100 };
   }

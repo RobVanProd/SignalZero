@@ -39,6 +39,8 @@ test('field, bench and district progress inform a suggestion, with a separate ne
   p.missions.M13={completions:1};
   assert.equal(get(p),null);
   assert.equal(get(finish(LESSONS.slice(0,6).map(l=>l.id))).id,'L07');
+  assert.equal(get(finish(['L09','L11','L14'])).id,'L15');
+  assert.equal(get(finish(['L09','L11','L14','L15'])).id,'L06');
 });
 
 test('open work first, most recently touched lesson next, then due rechecks', () => {

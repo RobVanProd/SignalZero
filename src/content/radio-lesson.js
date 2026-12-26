@@ -27,8 +27,8 @@ const wired = c => saw(c,'http','PC-B',e => e.changeSeq===c.eng.s.changeSeq && e
   e.url===healthUrl(c.v) && e.ip===ip(c.v.SRV) && !e.insecure);
 const undone = c => pendingRadio(c.eng.s.wlan);
 
-export function radioProof(c) {
-  const {eng,v}=c, cell=eng.s.wlan, rf=evaluateRadio(cell);
+export function surveyProof(c) {
+  const cell=c.eng.s.wlan, rf=evaluateRadio(cell);
   const takes = cell.walk ? surveyPoints : surveyPoints.slice(0,1);
   const notes = {
     desk:'Check both client profiles, airtime and useful rate at this position.',
@@ -36,18 +36,20 @@ export function radioProof(c) {
     dispatch:'Read the weaker direction at the far desk. −70 dBm is weaker than −67 dBm.',
     street:'The street must hear −77 dBm or less. A smaller negative number such as −70 is louder.',
   };
-  const url = healthUrl(v);
-  const http = id => reading(c,'Health page · HTTP 200',id,'http',e=>e.url===url,
-    e=>e.ok && !e.insecure && e.status===200 && e.ip===ip(v.SRV) && (id==='PC-A' ? webReady(c) : c.reaches('PC-B','SRV')),
-    'Check the name and path. Try the other desk to separate a shared problem from the wireless link.');
   return [
     reading(c,'Associated','PC-A','command',e=>!e.unknown && /^netsh\s+wlan\s+show\s+interfaces?$/i.test(e.line),
       ()=>connected(c) && rf.link.up,'Compare the saved SSID and WPA2 support with the AP’s live settings.'),
     ...takes.map(({id,name})=>reading(c,name,'Survey','floor-reading',e=>e.point===id,
       e=>e.ok && !undone(c) && (id!=='desk' || rf.capacity && rf.identity),
       undone(c)?'Apply or discard the draft first.':notes[id])),
-    http('PC-A'),http('PC-B'),
   ];
+}
+export function radioProof(c) {
+  const url = healthUrl(c.v);
+  const http = id => reading(c,'Health page · HTTP 200',id,'http',e=>e.url===url,
+    e=>e.ok && !e.insecure && e.status===200 && e.ip===ip(c.v.SRV) && (id==='PC-A' ? webReady(c) : c.reaches('PC-B','SRV')),
+    'Check the name and path. Try the other desk to separate a shared problem from the wireless link.');
+  return [...surveyProof(c),http('PC-A'),http('PC-B')];
 }
 const ready = c => !undone(c) && radioProof(c).every(t=>t.state==='pass');
 const verify = v => 'In Radio survey measure PC-A, the wall, dispatch and the street. On PC-A read netsh wlan show interfaces. On both desks run curl -i '+healthUrl(v)+'.';
