@@ -94,7 +94,7 @@ export function sshConnect(eng, dev, { user, host, client, port = 22 }) {
   if (server === 'ios' && target.vty?.acl) {
     const seen = p.fwd.pkt.src;
     const r = evalAcl(target, target.vty.acl, { proto: 'tcp', src: seen, dst: ip, sport: p.fwd.pkt.sport, dport: 22, flags: ['syn'] }, true);
-    if (!r.permit) return fail('refused', '% Connection refused by remote host', 'Connection refused', `${target.hostname} refused the session: its vty access-class ${target.vty.acl} does not permit source ${fmtIp(seen)}.`);
+    if (!r.permit) return { ...fail('refused', '% Connection refused by remote host', 'Connection refused', `${target.hostname} refused the session: its vty access-class ${target.vty.acl} does not permit source ${fmtIp(seen)}.`), sourceDenied:true };
   }
   eng.event({ type: 'ssh', host: dev.id, ip, ok: true, stage: 'connect', target: target.id });
   return { ok: true, lines: [], open: { target: target.id, ip, host, user, client, server } };

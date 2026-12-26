@@ -76,6 +76,8 @@ Lesson 10 samples each OSPF neighbor, the learned route and the selected route a
 
 Lesson 11 uses PC-A's radio in the same link engine as the lobby. SW1 includes the AP. The frame view shows bridged traffic, omitting the 802.11 exchange. Nearby radios, building losses and pre-enrolled profiles are supplied. Only the active configuration drives the link and the four survey measurements. The independent check accepts any plan satisfying the coverage, useful rate, admission and service requirements.
 
+Lesson 12 uses the IOS local console and the same simulated TCP 22 path and VTY source check as the district. The automated desk calls stop before authentication. The lab checks the additional transport setting through configuration inspection. There is no Telnet session. A checkpoint holds only the current remote lines. The startup rehearsal checks the rest of R1's rendered configuration against the supplied baseline and applies the saved VTY section on an isolated copy. It omits full device restart behavior, existing sessions, convergence and external controllers. A save expires evidence for the saved file. A live change expires both sets of measurements.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

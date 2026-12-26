@@ -139,6 +139,7 @@ export class LessonRun {
     this.st.commands++;
     this.cmdsInStep++;
     const out = textOf(r);
+    this.lesson.read?.(this.eng,dev,line,out,seq);
     if (this.lesson.clock) {
       this.lesson.clock.record(this.history,this.eng);
       this.lesson.clock.read(this.eng,dev,line,out);

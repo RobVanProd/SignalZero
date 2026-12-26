@@ -20,6 +20,7 @@
 // }
 import { BENCH } from './bench.js';
 import { CLINIC_LESSON } from './clinic-lesson.js';
+import { CHANGE_LESSON, CHANGE_REMEDIES } from './change-lesson.js';
 import { RADIO_LESSON, RADIO_REMEDIES } from './radio-lesson.js';
 import { OSPF_LESSON, OSPF_REMEDIES } from './ospf-lesson.js';
 import { SUBNET_LESSON, SUBNET_REMEDIES } from './subnet-lesson.js';
@@ -33,6 +34,7 @@ const P = BENCH.P;
 
 /** Misconceptions a wrong prediction reveals, and the short lesson that addresses each (shown after two misses). */
 export const MISCONCEPTIONS = {
+  ...CHANGE_REMEDIES,
   ...SERVICE_REMEDIES, ...NETWORK_REMEDIES, ...COPPER_REMEDIES, ...SUBNET_REMEDIES, ...DUAL_REMEDIES, ...OSPF_REMEDIES, ...RADIO_REMEDIES,
   'arp-remote': {
     title: 'ARP only works on your own network',
@@ -312,6 +314,7 @@ export const LESSONS = [
     ],
   },
   LEASE_LESSON, NAME_LESSON, ROUTE_LESSON, FLOOR_LESSON, COPPER_LESSON, CLINIC_LESSON, SUBNET_LESSON, DUAL_LESSON, OSPF_LESSON, RADIO_LESSON,
+  CHANGE_LESSON,
 ];
 
 export function lessonById(id) { return LESSONS.find(l => l.id === id) || null; }

@@ -75,7 +75,7 @@ test('practice snapshots link every lesson, call and course practical without ad
   const {data,view}=setUp();
   const initial = JSON.stringify(data);
   const {pages} = view();
-  assert.equal(new Set(pages.flatMap(o=>o.lessons.map(l=>l.id))).size,11);
+  assert.equal(new Set(pages.flatMap(o=>o.lessons.map(l=>l.id))).size,12);
   assert.equal(new Set(pages.flatMap(o=>o.calls.map(c=>c.id))).size,35);
   assert.equal(new Set(pages.flatMap(o=>o.practicals.map(p=>p.id))).size,47);
   for(const o of pages) {

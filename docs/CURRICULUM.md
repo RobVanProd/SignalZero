@@ -22,6 +22,8 @@ Before M12, use **Lesson 10 · After the hello**. Stop the OSPF clock when both 
 
 Before M31, try **Lesson 11 · Both sides of the air**. Compare a Wi-Fi client with a wired desk. Measure what the users can send, what they can hear and what escapes into the street. Check whether two failed pages point to a service both clients depend on.
 
+Before M50, try **Lesson 12 · Keys for the morning**. Preserve a rollback copy, move administration to another source and verify that the former operator can still use the clinic. Repeat both desk calls on a copy using the saved settings.
+
 The game keeps separate records.
 
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.
@@ -38,7 +40,7 @@ Use **Find field work** for a topic or command across chapters. An order with a 
 
 For a continuous sequence, choose **Training route** on the title or field desk. After a guided repair, the route offers a related console lesson. After an independent repair it can suggest an incident on a separate district copy. An active job or call takes precedence over extra work. The seven stages put each dispatch call after its three instruments. [See the full order](FIELD_MISSIONS.md#training-route). A saved draft takes priority, then a due recheck, then new work. The route offers the next new step even with reviews pending. Replaying a suggested night incident uses an independent copy of the city. A win records the same guided evidence as other incident replays.
 
-Open a console lab directly from the example for F01–F08, F10, F16–F19, F54, F78 or F91–F94. Exit the lab to return to the example. A visit from a night briefing stays attached to the paused shift instead.
+Open a console lab directly from the example for F01–F08, F10, F16–F19, F30, F34, F54, F78, F91–F94 or F101. Exit the lab to return to the example. A visit from a night briefing stays attached to the paused shift instead.
 
 On **Field missions → Network+ practice plan**, choose one of the five domains. Each objective lists a suggested next job, related night calls, review points and two kinds of topic links. The plan reads existing records. Simply opening it grants no credit.
 

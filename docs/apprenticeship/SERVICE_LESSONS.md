@@ -20,6 +20,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L09 · One name, two paths | A client can use a link-local router to reach a global destination. | A client can learn a default router and still lack a usable global address. | M11, M19, M60 |
 | L10 · After the hello | OSPF neighbors can have different local process IDs. | Even at FULL, a remote route can still be pending, absent or less preferred than a static route. | M12, M40 |
 | L11 · Both sides of the air | A high physical rate can coexist with poor throughput. | Test both directions of the link and compare a wired client before changing the AP. | M31–M35 |
+| L12 · Keys for the morning | A working application and a working management session prove different things. | Move administration to another source. Rehearse a rollback and check for a saved file that still grants the old permissions. | M12, M50, M52 |
 
 ## What the bench models
 
@@ -81,6 +82,16 @@ Start with `netsh wlan show interfaces` and a named page from each client. Chang
 
 The final cases rotate between two plans and six causes. The radio may have a wrong name or security mode, excessive overlap, insufficient coverage or too much signal outdoors. A stopped DNS service can also explain a caller’s report. Check association and both pages. Measure the mobile desk, the wall, dispatch and the street after the last change. The preview is never proof. Reopening the instrument preserves earlier readings for comparison.
 
+## Keys for the morning
+
+The printed order identifies two desks. The operator can start SSH on R1. The other desk must be refused by a source filter and keep access to the clinic page. Compare the addresses in `show access-lists` with `show running-config | section line vty` and `show startup-config | section line vty`.
+
+Open **Change window** and call both desks. A refusal by the VTY list shows that the source filter applied. A closed service or a broken path produces a different result. The test stops before anyone enters credentials. Capture the original section. During the rehearsal, disable remote access and confirm that the clinic page still works. Restore the live lines from the independent console and call both desks again.
+
+Switch the authorized desk. The live calls now differ from the startup copy. Review the live change and check the page before saving. Read the saved file and rehearse it. Only the remote lines are in scope. An unrelated edit to the router blocks the rehearsal even if the calls appear to work.
+
+The two final plans each have five variants. The original source may still be selected, the filter may be unattached, SSH can be disabled, the input list can also include Telnet, or only the startup configuration may still refer to the old desk. The review checks which precautions were taken before the first save. Later tests can prove a working service while leaving this part of the review unchanged.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -95,8 +106,9 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Integrated clinic | `?lesson=L07&start=transfer&fault=A3` | `?lesson=L07&start=transfer&fault=A6` |
 | Subnetting | `?lesson=L08&start=transfer&fault=desk-mask` | `?lesson=L08&start=transfer&fault=server-gateway` |
 | Dual stack | `?lesson=L09&start=transfer&fault=length` | `?lesson=L09&start=transfer&fault=unrouted` |
-| Wireless | `?lesson=L11&start=transfer&fault=overlap` | `?lesson=L11&start=transfer&fault=dns-off` |
 | OSPF | `?lesson=L10&start=transfer&fault=passive` | `?lesson=L10&start=transfer&fault=static` |
+| Wireless | `?lesson=L11&start=transfer&fault=overlap` | `?lesson=L11&start=transfer&fault=dns-off` |
+| Change control | `?lesson=L12&start=transfer&fault=both-desks` | `?lesson=L12&start=transfer&fault=boot-only` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

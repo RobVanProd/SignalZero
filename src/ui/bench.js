@@ -18,6 +18,7 @@ import { PANELS } from '../content/copper-bench.js';
 import { roundReport, sitePlan, showProof } from './clinic-bench.js';
 import { FirstWatch } from './first-watch.js';
 import { radioLab } from './radio-lab.js';
+import { changeWindow } from './change-window.js';
 import { RoutingClock } from './ospf-clock.js';
 import { addressPlan, addressSheet } from './subnet-sheet.js';
 import { PatchWindow } from './patch.js';
@@ -69,7 +70,7 @@ export class BenchScreen {
     this.lesson = lesson;
     this.run = new LessonRun(lesson, { log: (t, d) => app.telemetry.log(t, d), ...opts, working: !!app.courseOn, seed: opts.seed ?? Math.floor(Math.random() * 1000) });
     const restored = this.run.restored;
-    this.consoles = [...HOSTS, ...({ leases: ['R1'], subnets: ['R1'], dual: ['R1'], ospf: ['R1','R2'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
+    this.consoles = [...HOSTS, ...({ leases: ['R1'], change: ['R1'], subnets: ['R1'], dual: ['R1'], ospf: ['R1','R2'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
     this.routing = lesson.clock && new RoutingClock(this);
     this.showV6 = lesson.service === 'dual' && restored?.v6 !== false;
     this.proofAvailable = lesson.steps.some(s => s.proof);
@@ -221,6 +222,12 @@ export class BenchScreen {
           this.worksheet=radioLab(this);
         },
       },'Radio survey'));
+      if (this.lesson.service==='change') c.append(h('button',{
+        type:'button',class:'btn small bn-window',onclick:()=>{
+          this.pause();
+          this.worksheet=changeWindow(this);
+        },
+      },'Change window'));
       if (st.proof) {
         this.proof = h('section', { class: 'bn-proof', tabindex: -1, 'aria-live': 'polite' });
         c.append(this.proof);
@@ -252,7 +259,8 @@ export class BenchScreen {
       this.notDone = null;
       c.append(h('div', { class: 'bn-stamp' }, st.allocation && !st.proof ? 'ADDRESS PLAN VERIFIED' : 'VERIFIED ON THE LIVE NETWORK'));
       if (st.predict) c.append(this.predictionNote(st, true));
-      c.append(h('div', { class: 'bn-learned' }, (st.learned || []).map(t => h('p', {}, t))));
+      const notes = [...(st.learned || []), ...(st.review?.(run.ctx()) || [])];
+      c.append(h('div', { class: 'bn-learned' }, notes.map(t => h('p', {}, t))));
       if (run.lastFrames?.frames.length) c.append(h('button', { class: 'btn small', onclick: () => { this.setTab('network'); this.play(0); } }, this.canPatch ? 'Review the evidence' : 'Replay the frames'));
       c.append(h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => {
         if (!run.isDone()) return this.renderAll();
@@ -384,6 +392,8 @@ export class BenchScreen {
         h('p', {}, 'The two Windows desks and Ubuntu server use the same network and service models as the district. Each console supports a subset of commands. No command can contact a real system.'),
         h('p', {}, this.lesson.service === 'dual' ?
           'Both address families share the links. DNS queries use IPv4. R1 sends its first Router Advertisement immediately. The simulator assumes addresses are unique and summarizes Neighbor Discovery for each hop. An address view changes diagram labels only. The console and exchange always show the protocol actually used.' :
+          this.lesson.service === 'change' ?
+          'The R1 tab represents an independent local console. Desk calls stop before authentication. The startup rehearsal applies the saved VTY lines on a copy and checks the rest of the router configuration for drift. It does not simulate a full restart, session persistence or a real management protocol handshake.' :
           this.lesson.service === 'radio' ?
           'SW1 includes the access point. PC-A uses the radio, PC-B uses Ethernet. The exercise assumes pre-enrolled credentials. Frame view shows the logical Ethernet exchange inside the bridge. Radio readings come from a simplified indoor model with one data stream, fixed obstacles, neighboring channels and a 14 dBm client. Use measured values from a real site before making installation decisions.' :
           this.lesson.service === 'ospf' ?

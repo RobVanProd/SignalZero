@@ -16,6 +16,7 @@ import { firstWatch } from './first-watch.mjs';
 import { copperLesson } from './copper-lesson.mjs';
 import { clinicLesson } from './clinic-lesson.mjs';
 import { subnetLesson } from './subnet-lesson.mjs';
+import { changeLesson } from './change-lesson.mjs';
 import { radioLesson } from './radio-lesson.mjs';
 import { ospfLesson } from './ospf-lesson.mjs';
 import { dualLesson } from './dual-lesson.mjs';
@@ -371,6 +372,13 @@ async function subnets() {
   const p = await browser.newPage({ viewport: laptop });
   collect(p);
   try { await subnetLesson(p, url); }
+  finally { await p.context().close(); }
+}
+
+async function change() {
+  const p = await browser.newPage({ viewport: laptop });
+  collect(p);
+  try { await changeLesson(p, url); }
   finally { await p.context().close(); }
 }
 
@@ -819,7 +827,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, welcome, lessons, networks, copper, clinic, subnets, dual, ospf, radio, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, welcome, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);
