@@ -704,3 +704,22 @@
   .rv-log{grid-template-columns:minmax(58px,.5fr) minmax(0,1.5fr)}
   .rv-log em{display:none}
 }
+
+/* Unscored comparison of the player's verified settings with one edit undone. */
+.fd-instrument details.fd-undo{margin:14px 0;padding:12px 14px;background:var(--night);border-left:3px solid var(--data);overflow-wrap:anywhere}
+.fd-undo summary{font-weight:600;color:var(--data)}
+.fd-undo>label{display:block;font-weight:600}
+.fd-undo select{display:block;min-width:0;width:100%;height:42px;margin:6px 0;background:var(--panel);color:var(--data);padding:7px;border:1px solid var(--rule2);font:500 16px var(--sans)}
+.fd-undo-prompt>samp,.fd-undo-result samp{display:block;font:500 14px/1.5 var(--mono);white-space:pre-wrap;color:var(--paper)}
+.fd-undo-prompt>samp{color:var(--sodium);margin:8px 0 14px}
+.fd-undo fieldset{border:0;min-inline-size:0;margin:0;padding:0}
+.fd-undo legend{font-size:17px;font-weight:600;padding:0 0 6px}
+.fd-undo fieldset label{display:flex;gap:10px;align-items:center;cursor:pointer;min-height:42px;border-top:1px solid var(--rule);padding:6px}
+.fd-undo fieldset label:hover,.fd-undo fieldset label:focus-within{background:var(--panel)}
+.fd-undo input{accent-color:var(--data);width:18px;height:18px;flex-shrink:0}
+.fd-undo-result:not(:empty){margin:18px 0 0;padding:10px 0 0}
+.fd-undo-result .pass,.fd-undo-result .miss{padding:9px 0;border-bottom:1px solid var(--rule2)}
+.fd-undo-result .pass b{color:var(--phos)}
+.fd-undo-result .miss b{color:var(--red)}
+.fd-undo-result small{display:block;color:var(--sodium);font-size:15px}
+.fd-undo-result p{font-size:15px;color:var(--paper2);margin:4px 0}

@@ -45,3 +45,27 @@ export function repairStep(job, config) {
   }
   return best;
 }
+
+// A handover takes the player's actual working configuration as its control.
+// Reverting one setting might affect several services or none of them.
+export function reverseChange(job, working, previous, id) {
+  const field=job.fields.find(f=>f.id===id);
+  if (!field || previous[id]===working[id]) return null;
+  const before=job.read(working);
+  if (!healthy(before)) return null;
+  const after=job.read({...working,[id]:previous[id]});
+  const failed=after.tests.flatMap((t,i)=>t.ok?[]:[i]);
+  return {field,before,after,failed};
+}
+
+// Predict from the labels on the verified report. A different setting may
+// change the label on a new reading, so retain the test index as its key.
+export function comparePrediction(run, marked) {
+  const checks=run.before.tests.map((t,i)=>({
+    label:t.label, expected:marked.includes(i), failed:!run.after.tests[i].ok,
+    before:t.reading, after:run.after.tests[i].reading, tip:run.after.tests[i].tip,
+  }));
+  const missed=checks.filter(t=>!t.expected && t.failed);
+  const protectedChecks=checks.filter(t=>t.expected && !t.failed);
+  return {checks,missed,protectedChecks,matched:missed.length===0 && protectedChecks.length===0};
+}

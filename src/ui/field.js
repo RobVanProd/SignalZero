@@ -8,6 +8,7 @@ import { objective } from '../exam/syllabus.js';
 import { CHAPTERS, FIELD_MISSIONS, fieldMission } from '../field/index.js';
 import { FieldRun, openFile, FIELD_KEY, statusOf, DAY } from '../field/run.js';
 import { display, configure, settings } from '../field/instruments.js';
+import { reverseExercise } from './reverse-change.js';
 import { repairStep } from '../field/walkthrough.js';
 import { experimentCard } from './bench-experiments.js';
 import { fieldNotes } from './field-notes.js';
@@ -386,6 +387,7 @@ export class FieldDesk {
     const record = h('section', { class: 'glass fd-instrument' }, this.meterHead('Closed  /  Site ' + r.n),
       grid(['Setting', 'Before', 'After'], edits.map(f => [f.label, display(f, f.start), display(f, r.config[f.id])])),
       h('div', { class: 'fd-note' }, r.changes, ' deployed revision', r.changes === 1 ? '' : 's', '  /  ', r.attempts, ' user check', r.attempts === 1 ? '' : 's'),
+      reverseExercise(run.job, r.config),
       monitor(report, initial, false));
     this.page(h('div', { class: 'fd-desk' }, receipt, record));
   }

@@ -1,6 +1,7 @@
 // The trouble ticket names the service that needs releasing. Players choose
 // what to measure and which reading to cite before they get repair controls.
 import { h } from './dom.js';
+import { reverseExercise } from './reverse-change.js';
 import { stamp } from './forms.js';
 import { tag, buttons, button, letterhead, grid, facts, deploymentPanel, readings, drawing } from './field-instruments.js';
 import { Dispatch, DISPATCH_KEY, openDispatch } from '../field/dispatch.js';
@@ -200,6 +201,7 @@ export class DispatchScreen {
         affected && grid(['Setting', 'Before', 'After'], edited.map(f => [f.label, display(f, f.start), display(f, slot.config[f.id])])),
         affected && h('p', {}, spec.takeaway),
         h('details', {}, h('summary', {}, 'Compare measurements'), readings(after, before, false)),
+        affected && reverseExercise(job, slot.config),
         buttons(button('Practice  ·  ' + spec.id + '  /  ' + spec.title, () => this.desk.open(spec), 'small ghost'))));
     });
     this.desk.page(h('div', { class: 'fd-desk dp-done' }, slip, record));

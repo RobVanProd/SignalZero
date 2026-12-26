@@ -11,7 +11,7 @@ import { CALLS } from '../../src/field/calls.js';
 import { DISPATCH_KEY } from '../../src/field/dispatch.js';
 import { settings } from '../../src/field/instruments.js';
 import { trialsFor, experiment } from '../../src/field/experiments.js';
-import { repairStep } from '../../src/field/walkthrough.js';
+import { reverseChange,repairStep } from '../../src/field/walkthrough.js';
 import { firstWatch } from './first-watch.mjs';
 import { copperLesson } from './copper-lesson.mjs';
 import { clinicLesson } from './clinic-lesson.mjs';
@@ -85,6 +85,46 @@ async function solve(p, m, solo) {
   assert.equal(closed.active, null);
   assert.equal(closed.completed, file.completed + 1);
   assert.equal(closed.history.at(-1).solo, solo);
+}
+
+async function reverse() {
+  const p=await browser.newPage({viewport:laptop});
+  collect(p);
+  for(const [id,size] of [['F04',laptop],['F09',mobile],['F101',mobile]]){
+    const m=fieldMission(id);
+    await p.setViewportSize(size);
+    await p.goto(url+'?field='+id);
+    await btn(p,/^go solo$/i).click();
+    await solve(p,m,true);
+    const saved=await record(p,m), {config,n}=saved.history[0], job=m.make(n);
+    const box=p.locator('.fd-undo');
+    await box.locator('summary').click();
+    const act=x=>box.locator('[data-undo="'+x+'"]');
+    const predict=i=>box.locator('[data-test-index="'+i+'"]');
+    const result=box.locator('.fd-undo-result');
+    for(const f of job.fields.filter(f=>f.ref!==f.start)){
+      await box.locator('select').selectOption(f.id);
+      assert.ok(await act('check').isDisabled());
+      const {failed}=reverseChange(job,config,settings(job),f.id);
+      await predict(-1).check();
+      await act('check').click();
+      assert.match(await result.innerText(),/compare your prediction/i);
+      for(const i of failed)await predict(i).check();
+      assert.ok(!await predict(-1).isChecked());
+      assert.equal(await result.innerText(),'');
+      await act('check').click();
+      assert.match(await result.innerText(),/as predicted/i);
+      assert.equal(await result.locator('.miss').count(),failed.length);
+      await layout(p,id+' reversal '+f.id);
+      await act('again').click();
+      await act('show').click();
+      assert.match(await result.innerText(),/on the copy/i);
+      await act('again').click();
+    }
+    assert.deepEqual(await record(p,m),saved);
+  }
+  await p.context().close();
+  console.log('PASS reverse one setting on a copy, partial predictions, multiple outages, keyboard reset and unchanged receipts');
 }
 
 async function walkthrough() {
@@ -845,6 +885,14 @@ async function dispatch() {
     await p.locator('.dp-done').waitFor();
     assert.equal((await file(c.id)).supported, k ? 1 : 0);
     assert.equal(await p.locator('.dp-log').count(), 3);
+    const saved=await file(c.id);
+    assert.equal(await p.locator('.dp-log .fd-undo').count(),saved.last.slots.filter(slot=>slot.changes).length);
+    if(!k) {
+      const copy=p.locator('.dp-log .fd-undo').first();
+      await copy.locator('summary').click();
+      await copy.locator('[data-undo="show"]').click();
+      assert.deepEqual(await file(c.id),saved);
+    }
     await p.locator('.dp-log summary').first().click();
     await layout(p, c.id + ' report');
     if (!k) {
@@ -875,7 +923,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, welcome, reading, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, offers, recovery, daybreak, rechecks, plan, review, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, welcome, reading, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, offers, recovery, daybreak, rechecks, plan, review, route, signals, instruments, reverse, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

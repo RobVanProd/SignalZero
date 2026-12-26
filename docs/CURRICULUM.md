@@ -53,6 +53,8 @@ On **Field missions → Network+ practice plan**, choose one of the five domains
 
 The [105 field missions](FIELD_MISSIONS.md) use 414 of the 416 points in the course in a decision or measurement. The remaining two, Nmap and the definition of an exploit, provide background through the course. See the [per-topic spreadsheet](FIELD_CROSSWALK.csv). For instance, F66 asks you to trace a desk through switch records. You use ARP information there. Read the client cache with the simulated `arp -a` command in F91. The test kit lets players select tools or type the listed commands. The night shift and course add practice with the device consoles.
 
+A field receipt offers **Undo one change on a copy**. Put one setting back to its earlier value. Predict which checks will fail, including the possibility that all will still pass. Compare the results with the working installation. This uses the settings you actually deployed, including valid alternatives to the example. Repaired dispatch stations and working change releases offer the same experiment. The result stays off the service record.
+
 The mapping describes opportunities to practice. Some points occur in both roles, and an order can involve many points at once. A repair earns a single work order receipt. Repeat it on a changed site, then try a dispatch call where the symptoms could fit several instruments.
 
 ### Checking your progress

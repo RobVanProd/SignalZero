@@ -71,6 +71,12 @@ export async function changeReview(p,url,layout,collect) {
     for(const [i,r] of jobs.entries()){
       await p.locator('[data-result-index="'+i+'"]').click();
       assert.equal(await p.locator('.rv-response.right').count(),2);
+      assert.equal(await p.locator('.rv-panel .fd-undo').count(),1);
+      if(!round && i===1) {
+        await p.locator('.fd-undo summary').click();
+        await p.locator('[data-undo="show"]').click();
+        assert.match(await p.locator('.fd-undo-result').innerText(),/on the copy/i);
+      }
       await p.locator('.rv-copy summary').first().click();
       await go(p,'test');
       await layout(p,r.m.id+' report and copy');

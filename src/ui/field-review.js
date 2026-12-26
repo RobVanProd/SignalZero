@@ -2,6 +2,7 @@
 // to the original site. Do not draw the proposed plan's results early.
 import { h,clear,ask } from './dom.js';
 import { button,buttons,controls,drawing,facts,grid,letterhead,readings,tag } from './field-instruments.js';
+import { reverseExercise } from './reverse-change.js';
 import { saveCSV } from './save-csv.js';
 import { DOMAINS } from '../content/objectives.js';
 import { objective } from '../exam/syllabus.js';
@@ -204,6 +205,7 @@ export class ReviewScreen {
           'Your edits brought all checks inside the site limits.':'Check the failed requirements below. The two forecasts cover only part of the order.':
           'You returned the plan. These readings show what the crew’s proposal would have done.'),
         readings(row.after || row.before,row.changed?row.before:null,true),
+        row.ok && reverseExercise(row.job,item.release,row.changed ? item.proposal : null),
         this.tryAgain(row,item),
         h('aside',{},tag('Review  /  '+row.topic+'  /  '+objective(row.topic).title),
           buttons(b('Study '+row.m.id+'  /  '+row.m.title,'study',study,'small primary'),
