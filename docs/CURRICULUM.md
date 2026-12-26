@@ -17,9 +17,11 @@ These records measure different things. The same technique can appear on the ben
 
 ## What to practice next
 
-On **Field missions → Network+ practice plan**, choose one of the five domains. Each objective lists a suggested next job, related night calls, review points and topics outside the field exercises. The plan reads existing records. Simply opening it grants no credit.
+On **Field missions → Network+ practice plan**, choose one of the five domains. Each objective lists a suggested next job, related night calls, review points and two kinds of topic links. The plan reads existing records. Simply opening it grants no credit.
 
-The [60 field missions](FIELD_MISSIONS.md) draw on 286 of the 416 points in the course. A link means the point contributes to a lesson or activity. It does not establish independent mastery. A setting that repairs one work order will fail on the next version. A player can already know the right instrument from the job title, so follow these with tickets that give only symptoms.
+The [90 field missions](FIELD_MISSIONS.md) use 355 of the 416 points in the course in a decision or measurement. The remaining 61 provide background. See the [per-topic spreadsheet](FIELD_CROSSWALK.csv). For instance, F66 asks you to trace a desk through switch records. You use ARP information there. Typing the client command to inspect its ARP cache is a separate skill. Use the night shift or the course for more practice with commands.
+
+The mapping describes opportunities to practice. Some points occur in both roles, and an order can involve many points at once. A repair earns a single work order receipt. Repeat it on a changed site, then try a dispatch call where the symptoms could fit several instruments.
 
 ## Night shift evidence by objective
 
@@ -82,7 +84,7 @@ See the [field guide to the installations](FIELD_MISSIONS.md). Each has one work
 
 ## Dispatch calls
 
-The [20 dispatch calls](FIELD_MISSIONS.md#dispatch-calls) reuse the same 60 instruments. For example, on D06 the player chooses between optical, site-to-site and packet size tests. A small payload can cross the tunnel while a large one fails. A healthy test can rule out a cause. If the player flags that healthy result, the debrief records the false lead. Passing the call requires fixing the affected installations, locally verifying each repair and repeating all three checks.
+The [30 dispatch calls](FIELD_MISSIONS.md#dispatch-calls) reuse the same 90 instruments. For example, on D06 the player chooses between optical, site-to-site and packet size tests. A small payload can cross the tunnel while a large one fails. A healthy test can rule out a cause. If the player flags that healthy result, the debrief records the false lead. Passing the call requires fixing the affected installations, locally verifying each repair and repeating all three checks.
 
 ## Night Shift fault library (challenges)
 

@@ -38,15 +38,15 @@ Completed shifts from the 12-, 20- and 30-incident builds continue at the next c
 
 Use **Field missions → Network+ practice plan** to pick an objective, revisit a missed topic, see the related night calls or practice questions. Direct links such as `?field=plan-2.3` open an objective without loading the room.
 
-See the [curriculum](docs/CURRICULUM.md) and [field missions](docs/FIELD_MISSIONS.md) for the practice routes and limits. Mission totals alone cannot establish exam readiness.
+See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.md) and [study point spreadsheet](docs/FIELD_CROSSWALK.csv) for the practice routes and limits. Field decisions and readings use 355 study points. Another 61 provide background. Mission totals alone cannot establish exam readiness.
 
 ## What the game is
 
 | Mode | What it trains |
 |---|---|
 | **Lesson 1: Next hop** (start here; a 2D bench, not the 3D world) | How a host decides where to send a packet: address and prefix length, ARP for the next hop, the default gateway, the return path. It shows a working network first, then guided use, a changed example, one fault, and an unguided case. See [`docs/apprenticeship/`](docs/apprenticeship/). |
-| **Day shift · Field missions** | 60 interactive work orders across 12 chapters. Predict the result of 120 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
-| **Dispatch calls** | 20 cases that combine the 60 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
+| **Day shift · Field missions** | 90 interactive work orders across 18 chapters. Predict the result of 180 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
+| **Dispatch calls** | 30 cases that combine the 90 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (35 incidents, one persistent network, optional step-by-step coaching throughout) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. Act III pairs similar symptoms across eight handover calls covering port state, trunk tags, DNS, HTTPS, PAT, return routes, IPv6 neighbors and a two-fault finale. In Act IV, ten linked calls combine the district network with remote wireless, power, policy, monitoring and recovery work. Act V has five lobby Wi-Fi incidents. The radio settings change the actual simulated link. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. |
@@ -101,6 +101,7 @@ npm run dev             # rebuild on every change
 node scripts/tools-compare.mjs     # server consoles vs recorded output of the real Ubuntu tools (also part of npm test)
 node scripts/lab-compare.mjs       # Lesson 1 vs the real-kernel lab in docs/apprenticeship/lab (also part of npm test)
 node scripts/exam-lint.mjs 1.4     # check a chapter of the course
+node scripts/field-guide.mjs       # regenerate the work order guide and per-topic CSV
 node scripts/playtest-report.mjs roster.json    # score exported playtest logs against the pre-registered gates
 ```
 

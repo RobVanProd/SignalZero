@@ -12,6 +12,13 @@ import { PACKETS } from './packets.js';
 import { DESIGN } from './design.js';
 import { SERVICES } from './services.js';
 import { PROTECTION } from './protection.js';
+import { SITE_WORK } from './site-work.js';
+import { OBSERVATIONS } from './observations.js';
+import { APPLICATIONS } from './applications.js';
+import { CONTROL_PLANE } from './control-plane.js';
+import { ROLLOUT } from './rollout.js';
+import { INCIDENT_DESK } from './incident-desk.js';
+import { outcomeFor } from './outcomes.js';
 
 const plan = [
   ['First contact', 'Trace a request from a wall jack to a working application.', FIRST_HOP],
@@ -26,6 +33,12 @@ const plan = [
   ['Physical and logical design', 'Connect sites, racks and storage. Operate the network during a cut.', DESIGN],
   ['Service delivery', 'Scale a booking service, connect two halls and audit the installed equipment.', SERVICES],
   ['Protecting the district', 'Test access at the network edge, on managed radios and at the equipment room door.', PROTECTION],
+  ['On site', 'Match fittings, trace runs, check the rack and test a remote clinic’s backup link.', SITE_WORK],
+  ['Follow the evidence', 'Compare user reports, switch records, packet traces and counter changes.', OBSERVATIONS],
+  ['Application delivery', 'Follow a file transfer, a voice call and a browser session through their dependencies.', APPLICATIONS],
+  ['Network control', 'Select routes, carry IPv6, align clocks and reconcile a cabinet inventory.', CONTROL_PLANE],
+  ['Change window', 'Merge a template, rehearse an upgrade and manage provider responsibilities.', ROLLOUT],
+  ['Incident desk', 'Review defensive evidence, contain exposure and schedule the final changes.', INCIDENT_DESK],
 ];
 
 // Different technicians leave different amounts of the installation intact.
@@ -46,7 +59,8 @@ function site(spec, n) {
 
 export const CHAPTERS = plan.map(([title, blurb, jobs], i) => ({
   title, blurb, no: String(i + 1).padStart(2, '0'),
-  jobs: jobs.map(job => ({ ...job, make: n => site(job, n), chapter: i, objectives: [...new Set(job.on.map(k => k.slice(0, 3)))] })),
+  jobs: jobs.map(job => ({ ...job, ...outcomeFor(job.id), make: n => site(job, n), chapter: i,
+    objectives: [...new Set(job.on.map(k => k.slice(0, 3)))] })),
 }));
 export const FIELD_MISSIONS = CHAPTERS.flatMap(ch => ch.jobs);
 export const fieldMission = id => FIELD_MISSIONS.find(m => m.id === id);

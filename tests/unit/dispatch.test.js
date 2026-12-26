@@ -16,7 +16,7 @@ const newCall = (c, rng = 0) => {
 };
 
 test('every instrument has a dispatch context and every failure has a visible measurement, on every site', () => {
-  assert.equal(CALLS.length, 20);
+  assert.equal(CALLS.length, 30);
   assert.equal(new Set(CALLS.map(c => c.id)).size, CALLS.length);
   assert.deepEqual(CALLS.flatMap(c => c.stations.map(p => p.field)).sort(), FIELD_MISSIONS.map(m => m.id));
   for (const c of CALLS) {

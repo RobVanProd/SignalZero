@@ -2,162 +2,234 @@
 
 Open **Field missions** from the title screen or a paused shift. The field desk also runs without the 3D room. Add `?field` to the game URL for the board or `?field=F18` for the roaming walk test. Progress stays in this browser. Returning to the room restores the paused shift.
 
-The **Network+ practice plan** (`?field=plan`) connects each of the 25 objectives to the relevant exercises, night incidents and course pages. Try `?field=plan-2.3` for wireless. An open job or due recheck takes priority. A missed question can suggest a related instrument. The plan distinguishes what the field missions cover from what you still need to study in the course.
+The **Network+ practice plan** (`?field=plan`) connects each of the 25 objectives to exercises, night incidents and course pages. Try `?field=plan-2.3` for wireless. An open job or due recheck takes priority. A missed question can suggest a related instrument. Expand the lists of decisions and background topics to go straight to the relevant jobs.
 
-1. **Start with working equipment.** Open **How to read this** for definitions. Predict the result of two changes or choose **Show me**. Compare the actual readings to the original. Experiment freely and restore the example.
-2. **Take a guided job.** Read its site plan. Inspect the failed service, edit the settings and deploy. Check the new readings. If the change made things worse, roll back. Then verify from the user side.
+1. **Start with working equipment.** Open **How to read this** for definitions. Predict the result of two changes or choose **Show me**. Compare the readings to the original. Experiment freely and restore the example.
+2. **Take a guided job.** Read its site plan. Inspect the failed service and follow the coach to a setting. Try a draft on a copy, then deploy. Some settings need to change together to keep a service running. If a reading gets worse, roll back. Then verify from the user side.
 3. **Try a new site alone.** Settings that worked on the last order will fail at the new site. Requesting coaching makes the current attempt guided. The receipt shows the changes, their consequences and a related course practical.
 4. **Repeat later.** Return at least 24 hours after your first solo repair. Start a fresh solo assignment on different equipment where that first plan will fail. Recheck credit is recorded per mission.
 
-There are 60 different instruments with a worked installation and seven job variants apiece. Objective links cover selected parts of each topic. The field registry links to 286 of the course’s 416 study points. These links describe the teaching context, including background knowledge. They do not mean each point is independently assessed. A night incident in the last column uses the instrument as a live dependency.
+There are 90 different instruments with a worked installation and seven job variants apiece. Field decisions and readings use 355 of the course’s 416 study points. The other 61 provide background. See the [point-by-point crosswalk](FIELD_CROSSWALK.csv). A work order can use several concepts at once and cannot grade each one independently. The night column identifies live remote installations in the campaign.
 
 ## 01 · First contact
 
 Trace a request from a wall jack to a working application.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F01 · Follow the cord | Patch panel | Move one lead to Console. Compare the link light with the result of swapping two Ethernet leads. | 1.1, 2.4, 3.1, 5.2, 5.5 | — |
-| F02 · One hop away | IPv4 adapter | Shorten the prefix to /24. Look at the ARP target for the distant server. Then lengthen it to /29 and try the printer. | 1.1, 1.7, 5.3, 5.5 | — |
-| F03 · A lease for every cart | DHCP console | Keep the pool intact but point the relay at the wrong address. Then restore it and change only option 3. Which failure still leaves a valid lease? | 1.4, 3.4, 5.3 | — |
-| F04 · A name in two places | DNS publication | Keep the old cached answer and compare the direct lookup with the browser. Both web servers can return HTTP 200. | 1.4, 3.4, 5.5 | — |
-| F05 · Past the ping | Request trace | Change just the certificate name. Then restore it and change the listener port. Compare a failed TLS check with a TCP reset. | 1.1, 1.4, 4.1, 4.3, 5.1 | — |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F01 · Follow the cord | Trace a wall jack to a compatible enabled switch port. | Patch panel | Move one lead to Console. Compare the link light with the result of swapping two Ethernet leads. | 1.1, 2.4, 3.1, 5.2, 5.5 | — |
+| F02 · One hop away | Predict which hosts a PC will try to reach directly. | IPv4 adapter | Shorten the prefix to /24. Look at the ARP target for the distant server. Then lengthen it to /29 and try the printer. | 1.1, 1.7, 5.3, 5.5 | — |
+| F03 · A lease for every cart | Restore leases without assigning reserved addresses. | DHCP console | Keep the pool intact but point the relay at the wrong address. Then restore it and change only option 3. Which failure still leaves a valid lease? | 1.4, 3.4, 5.3 | — |
+| F04 · A name in two places | Publish a changed address and check the client cache. | DNS publication | Keep the old cached answer and compare the direct lookup with the browser. Both web servers can return HTTP 200. | 1.4, 3.4, 5.5 | — |
+| F05 · Past the ping | Find the first failure between a request and a secure response. | Request trace | Change just the certificate name. Then restore it and change the listener port. Compare a failed TLS check with a TCP reset. | 1.1, 1.4, 4.1, 4.3, 5.1 | — |
 
 ## 02 · Paths through Halden
 
 Plan addresses, separate traffic and keep a spare path ready.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F06 · Split the floor | Address register | Give the second group a larger block. Watch both the usable count and the overlap check. Restore the plan and try another valid layout. | 1.7, 3.1 | — |
-| F07 · What crosses the riser | 802.1Q analyzer | Remove just the data VLAN from the allowed list. Restore it and move it to the native setting. Compare a missing frame with a frame that arrives untagged. | 2.2, 5.3, 5.5 | — |
-| F08 · Float the backup | Route lookup | Change /24 to /25 while keeping the distance high. Compare hosts near opposite ends of the branch block. | 2.1, 5.3 | — |
-| F09 · Cut one riser | Spanning-tree drill | Set both ends to PVST+. The steady path can still pass. Compare recovery time when the active cable is cut. | 2.2, 5.3, 1.6 | — |
-| F10 · Two ways to get an address | IPv6 host trace | Block neighbor discovery. Compare what disappears with the result of clearing just the autonomous flag. The lab starts with an empty host cache on each run. | 1.8, 3.4, 5.3 | — |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F06 · Split the floor | Allocate three non-overlapping networks of different sizes. | Address register | Give the second group a larger block. Watch both the usable count and the overlap check. Restore the plan and try another valid layout. | 1.7, 3.1 | — |
+| F07 · What crosses the riser | Track tagged and untagged traffic across a trunk. | 802.1Q analyzer | Remove just the data VLAN from the allowed list. Restore it and move it to the native setting. Compare a missing frame with a frame that arrives untagged. | 2.2, 5.3, 5.5 | — |
+| F08 · Float the backup | Keep a static route in reserve behind a learned route. | Route lookup | Change /24 to /25 while keeping the distance high. Compare hosts near opposite ends of the branch block. | 2.1, 5.3 | — |
+| F09 · Cut one riser | Predict the blocked path and measure reconvergence. | Spanning-tree drill | Set both ends to PVST+. The steady path can still pass. Compare recovery time when the active cable is cut. | 2.2, 5.3, 1.6 | — |
+| F10 · Two ways to get an address | Provide an IPv6 address and a default router. | IPv6 host trace | Block neighbor discovery. Compare what disappears with the result of clearing just the autonomous flag. The lab starts with an empty host cache on each run. | 1.8, 3.4, 5.3 | — |
 
 ## 03 · Physical plant
 
 Trace copper, light, data and power through the equipment room.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F11 · Clear the video wall | Interface counters | Change Gi1 to Auto and watch the late collisions. Now force 10 full. Compare a slow link with a down link. | 2.2, 5.2, 5.4, 5.5 | — |
-| F12 · When the lift starts | Cable certifier | Swap the punch-down for a split pair. Compare the wire map and near-end crosstalk (NEXT). Restore it, then leave the shield open during the motor test. | 1.5, 5.2, 5.5 | — |
-| F13 · A light at the other end | Optical power meter | Add 10 dB of attenuation, then swap the receive strand. What is the difference between a weak reading and a dark strand? | 1.5, 5.2 | — |
-| F14 · Lights out at roll call | PoE allocation | Restore the display bank to PoE. Then switch it back to wall power and lower just the AP port class. Compare total and per-port failures. | 2.4, 5.2, 5.5 | M23 |
-| F15 · Keep dispatch breathing | Rack power planner | Double the battery count. Observe which number changes. Then move a switch from A to B and compare the two power limits. | 2.4, 3.1 | — |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F11 · Clear the video wall | Compare both ends of a link and retest under load. | Interface counters | Change Gi1 to Auto and watch the late collisions. Now force 10 full. Compare a slow link with a down link. | 2.2, 5.2, 5.4, 5.5 | — |
+| F12 · When the lift starts | Select and terminate a copper run that passes the site tests. | Cable certifier | Swap the punch-down for a split pair. Compare the wire map and near-end crosstalk (NEXT). Restore it, then leave the shield open during the motor test. | 1.5, 5.2, 5.5 | — |
+| F13 · A light at the other end | Balance an optical link budget and check both directions. | Optical power meter | Add 10 dB of attenuation, then swap the receive strand. What is the difference between a weak reading and a dark strand? | 1.5, 5.2 | — |
+| F14 · Lights out at roll call | Budget power per port and across the entire switch. | PoE allocation | Restore the display bank to PoE. Then switch it back to wall power and lower just the AP port class. Compare total and per-port failures. | 2.4, 5.2, 5.5 | M23 |
+| F15 · Keep dispatch breathing | Size protected power and keep equipment cool. | Rack power planner | Double the battery count. Observe which number changes. Then move a switch from A to B and compare the two power limits. | 2.4, 3.1 | — |
 
 ## 04 · Wireless
 
 Plan channels, place radios and keep clients moving between cells.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F16 · On the same frequency | Channel survey | Move the lobby one channel away from Tickets. Compare that overlap with using exactly the same channel. Widen both APs and inspect the bars. | 2.3, 5.4, 5.5, 3.1 | M21 |
-| F17 · Room for a scan | Bonded channel survey | Move the first slot into the radar hold. Then switch bands. Compare regulatory clearance with whether this cart can even join. | 2.3, 5.4, 5.5 | — |
-| F18 · Six bays, one call | Roaming walk test | Move AP 2 to the opposite row and turn it up to 22 dBm. Read both directions in the handover bay. Check whether turning up the AP helped the handset transmit. | 1.2, 2.3, 5.4, 3.1, 5.5 | — |
-| F19 · Two doors into the ward | WLAN controller | Disable guest client isolation. Visitors can still sign in. Now restore it and put guests on the staff VLAN. Check which protections remain. | 1.2, 2.3, 4.1, 4.3 | — |
-| F20 · The morning handover | Airtime scheduler | Move every cart to 5 GHz. Compare the spare capacity on each band. Then switch off the high band and watch the client count. | 2.3, 5.4 | — |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F16 · On the same frequency | Plan clear 2.4 GHz channels from a survey. | Channel survey | Move the lobby one channel away from Tickets. Compare that overlap with using exactly the same channel. Widen both APs and inspect the bars. | 2.3, 5.4, 5.5, 3.1 | M21 |
+| F17 · Room for a scan | Select a legal bonded channel that meets demand. | Bonded channel survey | Move the first slot into the radar hold. Then switch bands. Compare regulatory clearance with whether this cart can even join. | 2.3, 5.4, 5.5 | — |
+| F18 · Six bays, one call | Check both directions through a handover zone. | Roaming walk test | Move AP 2 to the opposite row and turn it up to 22 dBm. Read both directions in the handover bay. Check whether turning up the AP helped the handset transmit. | 1.2, 2.3, 5.4, 3.1, 5.5 | — |
+| F19 · Two doors into the ward | Roam between staff radios and isolate visitor traffic. | WLAN controller | Disable guest client isolation. Visitors can still sign in. Now restore it and put guests on the staff VLAN. Check which protections remain. | 1.2, 2.3, 4.1, 4.3 | — |
+| F20 · The morning handover | Move capable clients between bands to release airtime. | Airtime scheduler | Move every cart to 5 GHz. Compare the spare capacity on each band. Then switch off the high band and watch the client count. | 2.3, 5.4 | — |
 
 ## 05 · Cloud and edge
 
 Route through virtual networks and test the loss of a whole zone.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F21 · One way out | VPC route tables | Send the private default directly to the internet gateway. Assign a public address to the worker, then check which source the vendor sees. | 1.3, 1.7, 2.1, 5.3 | M26 |
-| F22 · Half the city goes dark | Load balancer drill | Remove one worker from zone B. Compare normal operation with a zone A outage. Then point the probe at a missing page. | 1.2, 1.3, 3.3, 5.4, 3.2 | — |
-| F23 · The missing peer | VPC peering | Leave the direct link up. Redirect only the archive route to Shared. Then try a /21 and compare the low and high peer addresses. | 1.3, 2.1, 5.3, 5.5 | — |
-| F24 · Where the reply lands | Cloud policy trace | Set both outbound port limits to the HTTPS server port. Follow the connection request (SYN) and reply (SYN-ACK) separately. | 1.3, 1.2, 1.4, 4.1, 4.3, 5.3 | M28 |
-| F25 · Voices over three lines | SD-WAN paths | Put calls on the highest-capacity link. Compare loss and jitter. Then use the same circuit for primary and backup and read the cut drill. | 1.8, 3.1, 5.4 | M25 |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F21 · One way out | Give a private cloud worker an outbound path. | VPC route tables | Send the private default directly to the internet gateway. Assign a public address to the worker, then check which source the vendor sees. | 1.3, 1.7, 2.1, 5.3 | M26 |
+| F22 · Half the city goes dark | Keep the service within capacity after a zone failure. | Load balancer drill | Remove one worker from zone B. Compare normal operation with a zone A outage. Then point the probe at a missing page. | 1.2, 1.3, 3.3, 5.4, 3.2 | — |
+| F23 · The missing peer | Verify both routes of a private peering connection. | VPC peering | Leave the direct link up. Redirect only the archive route to Shared. Then try a /21 and compare the low and high peer addresses. | 1.3, 2.1, 5.3, 5.5 | — |
+| F24 · Where the reply lands | Permit a request and its reply through different filters. | Cloud policy trace | Set both outbound port limits to the HTTPS server port. Follow the connection request (SYN) and reply (SYN-ACK) separately. | 1.3, 1.2, 1.4, 4.1, 4.3, 5.3 | M28 |
+| F25 · Voices over three lines | Select paths by application needs during an outage. | SD-WAN paths | Put calls on the highest-capacity link. Compare loss and jitter. Then use the same circuit for primary and backup and read the cut drill. | 1.8, 3.1, 5.4 | M25 |
 
 ## 06 · Trust and access
 
 Restore the right access while keeping private services private.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F26 · House call | Remote access client | Change the VPN route to 10.160.8.0/24. The application address still matches. Check the route to the resolver and try the name. | 3.5, 1.2, 4.1, 5.3 | — |
-| F27 · Gateway to gateway | Site-to-site VPN | Translate every source before the VPN. Compare the addresses leaving NAT with the local selector. Then disable translation completely and check public traffic. | 3.5, 1.3, 1.2, 2.1, 4.1 | — |
-| F28 · A jack for a stranger | 802.1X policy | Set the RADIUS port to the accounting port, 1813. Compare the managed and unregistered clients. Then disable authentication and look for unsafe success. | 4.1, 4.3, 1.8 | M22 |
-| F29 · Two offers, one desk | DHCP incident log | Leave containment in place and turn off lease renewal. The switch now protects future exchanges. Check which lease the existing desk still uses. | 4.2, 4.3, 3.2, 5.5, 5.3, 5.1 | — |
-| F30 · A way back in | Console access drill | Select the production circuit. Compare both operator sessions. Then restore the independent path and grant all staff access. Which test catches the exposure? | 3.5, 4.1, 4.3, 3.3 | — |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F26 · House call | Route private DNS, records and public traffic from home. | Remote access client | Change the VPN route to 10.160.8.0/24. The application address still matches. Check the route to the resolver and try the name. | 3.5, 1.2, 4.1, 5.3 | — |
+| F27 · Gateway to gateway | Match both ends of a site-to-site connection. | Site-to-site VPN | Translate every source before the VPN. Compare the addresses leaving NAT with the local selector. Then disable translation completely and check public traffic. | 3.5, 1.3, 1.2, 2.1, 4.1 | — |
+| F28 · A jack for a stranger | Assign the right network to an admitted device. | 802.1X policy | Set the RADIUS port to the accounting port, 1813. Compare the managed and unregistered clients. Then disable authentication and look for unsafe success. | 4.1, 4.3, 1.8 | M22 |
+| F29 · Two offers, one desk | Identify a rogue address offer and recover the client. | DHCP incident log | Leave containment in place and turn off lease renewal. The switch now protects future exchanges. Check which lease the existing desk still uses. | 4.2, 4.3, 3.2, 5.5, 5.3, 5.1 | — |
+| F30 · A way back in | Reach a device through an independent management path. | Console access drill | Select the production circuit. Compare both operator sessions. Then restore the independent path and grant all staff access. Which test catches the exposure? | 3.5, 4.1, 4.3, 3.3 | — |
 
 ## 07 · Network operations
 
 Read telemetry, test a theory and rehearse a safe rollout.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F31 · The quiet uplink | SNMP manager | Poll the spare interface instead. Then restore the correct index and move only the trap listener to port 161. Compare the two blind spots. | 3.2, 1.4 | M27 |
-| F32 · The clock ran ahead | Event collector | Keep the log destination correct but change the NTP address. Which event now appears first? Then lower the severity limit to 3. | 3.2, 3.4, 1.4, 5.1 | — |
-| F33 · The noon copy | Traffic scheduler | Remove the copy limit. Then put it back and reduce the voice reservation below demand. Compare congestion with priority drops. | 1.2, 3.2, 5.4, 5.2 | M24 |
-| F34 · The rollback window | Change rehearsal | Skip the snapshot and run the failure drill. Then restore it and change every switch at once. Compare the effect on recovery and availability. | 3.1, 3.2, 1.8, 5.1 | — |
-| F35 · The reply on the wire | Evidence recorder | Switch from a packet replay to a flow summary. Check which information disappears. Then record only frames entering the switch from the desk. | 3.2, 4.2, 5.1, 5.5 | — |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F31 · The quiet uplink | Confirm authenticated polling and notification delivery. | SNMP manager | Poll the spare interface instead. Then restore the correct index and move only the trap listener to port 161. Compare the two blind spots. | 3.2, 1.4 | M27 |
+| F32 · The clock ran ahead | Align and collect events from several devices. | Event collector | Keep the log destination correct but change the NTP address. Which event now appears first? Then lower the severity limit to 3. | 3.2, 3.4, 1.4, 5.1 | — |
+| F33 · The noon copy | Schedule competing traffic and measure the result. | Traffic scheduler | Remove the copy limit. Then put it back and reduce the voice reservation below demand. Compare congestion with priority drops. | 1.2, 3.2, 5.4, 5.2 | M24 |
+| F34 · The rollback window | Stage a reversible change and check for drift. | Change rehearsal | Skip the snapshot and run the failure drill. Then restore it and change every switch at once. Compare the effect on recovery and availability. | 3.1, 3.2, 1.8, 5.1 | — |
+| F35 · The reply on the wire | Collect evidence at a useful point and repeat the test. | Evidence recorder | Switch from a packet replay to a flow summary. Check which information disappears. Then record only frames entering the switch from the desk. | 3.2, 4.2, 5.1, 5.5 | — |
 
 ## 08 · Disaster recovery
 
 Lose a router or a whole site. Measure recovery from the user’s end.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F36 · Two clocks for a disaster | Recovery planner | Buy a hot site and a 60-minute copy schedule. Change only the copy interval to 5 minutes. Compare the two limits and the bill. | 3.3 | M30 |
-| F37 · The missing hours | Restore sequence | Leave off the final incremental. Compare data loss with time saved. Try the differential instead and check the restore deadline. | 3.1, 3.3, 4.1 | — |
-| F38 · The last cached address | Failover timeline | Set the TTL to 20 seconds only at failure. Compare the promotion time with the last cache refresh. Then apply the change a day earlier. | 3.3, 3.4, 3.2 | M29 |
-| F39 · One address, two routers | Gateway redundancy | Disable WAN tracking and cut the upstream link. East stays visible on the LAN. Restore tracking, then disable preemption and watch which router remains active after repair. | 2.1, 5.3, 3.3 | — |
-| F40 · The cost of being down | Reliability report | Replay the old incidents with a local spare. Which mean changes in the proposed period? Compare the cost with the cheaper remote option. | 3.3, 3.1, 3.2, 5.1 | — |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F36 · Two clocks for a disaster | Meet recovery time and acceptable data loss together. | Recovery planner | Buy a hot site and a 60-minute copy schedule. Change only the copy interval to 5 minutes. Compare the two limits and the bill. | 3.3 | M30 |
+| F37 · The missing hours | Rebuild a backup chain and open a recovered record. | Restore sequence | Leave off the final incremental. Compare data loss with time saved. Try the differential instead and check the restore deadline. | 3.1, 3.3, 4.1 | — |
+| F38 · The last cached address | Account for cached answers during a standby cutover. | Failover timeline | Set the TTL to 20 seconds only at failure. Compare the promotion time with the last cache refresh. Then apply the change a day earlier. | 3.3, 3.4, 3.2 | M29 |
+| F39 · One address, two routers | Keep clients working when the active router loses its uplink. | Gateway redundancy | Disable WAN tracking and cut the upstream link. East stays visible on the LAN. Restore tracking, then disable preemption and watch which router remains active after repair. | 2.1, 5.3, 3.3 | — |
+| F40 · The cost of being down | Calculate downtime and compare it with the service target. | Reliability report | Replay the old incidents with a local spare. Which mean changes in the proposed period? Compare the cost with the cheaper remote option. | 3.3, 3.1, 3.2, 5.1 | — |
 
 ## 09 · Inside a packet
 
 Follow a packet between links, test its size and deliver it to the right audience.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F41 · A new frame at every hop | Packet walk | Keep the router as the next hop but use its IP for the final destination. Then restore the server address, lower TTL and follow each frame. | 1.1, 1.2, 3.1, 5.5 | — |
-| F42 · Small messages get through | Tunnel size test | Set the advertised data size to the full tunnel MTU. Compare a small message with the largest upload. Subtract both headers and repeat. | 1.1, 1.4, 2.2, 5.2, 5.4 | — |
-| F43 · One feed for the concourse | Group delivery monitor | Switch to individual copies. Now broadcast the same program. Compare shared link load and the number of unrelated desks receiving video. | 1.4, 1.7, 5.4 | — |
-| F44 · The overnight mail run | Mail delivery trace | Leave the MX correct and change the PTR. Compare a message arriving from another server with an outgoing message subject to reverse checks. | 1.4, 3.4 | — |
-| F45 · Whose address is this? | Lease audit | Change the reserved device to the retired card. Then restore the binding and double the cart lease. Inspect the last arriving cart. | 1.7, 3.4, 5.3 | — |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F41 · A new frame at every hop | Follow one packet through a router and compare the frames. | Packet walk | Keep the router as the next hop but use its IP for the final destination. Then restore the server address, lower TTL and follow each frame. | 1.1, 1.2, 3.1, 5.5 | — |
+| F42 · Small messages get through | Fit a large TCP segment through a tunnel. | Tunnel size test | Set the advertised data size to the full tunnel MTU. Compare a small message with the largest upload. Subtract both headers and repeat. | 1.1, 1.4, 2.2, 5.2, 5.4 | — |
+| F43 · One feed for the concourse | Deliver a stream once across a shared link. | Group delivery monitor | Switch to individual copies. Now broadcast the same program. Compare shared link load and the number of unrelated desks receiving video. | 1.4, 1.7, 5.4 | — |
+| F44 · The overnight mail run | Route mail to an exchanger and verify its return identity. | Mail delivery trace | Leave the MX correct and change the PTR. Compare a message arriving from another server with an outgoing message subject to reverse checks. | 1.4, 3.4 | — |
+| F45 · Whose address is this? | Reconcile reservations with an active lease pool. | Lease audit | Change the reserved device to the retired card. Then restore the binding and double the cart lease. Inspect the last arriving cart. | 1.7, 3.4, 5.3 | — |
 
 ## 10 · Physical and logical design
 
 Connect sites, racks and storage. Operate the network during a cut.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F46 · When the hub goes dark | Metro circuit plan | Start with the star alone. Select Hub outage. Restore one link between clinics and trace who can still reach whom. Add the second link. | 1.6, 3.1, 3.3 | — |
-| F47 · Two spines above the hall | Fabric planner | Give Compute two links to one spine. Take each spine offline separately. Then restore diversity and compare the smallest rate with the combined demand. | 1.6, 3.1, 3.2, 5.4 | — |
-| F48 · One link on the drawing | Link aggregation drill | Set this switch to passive while its peer waits. Then form the bundle and try the cut with just one member. Compare the data path with the bundle state. | 2.2, 5.2, 5.4 | — |
-| F49 · Files and volumes | Storage path test | Point both paths through fabric A. Compare a normal database mount with the result of losing A. Change the file service port separately. | 1.2, 1.4, 1.5, 1.6, 3.3 | — |
-| F50 · The annex riser | Fiber distribution panel | Select a long-reach module for the short multimode run. Then restore both endpoints and try a different patch panel position. | 1.5, 2.4, 3.1, 5.2 | — |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F46 · When the hub goes dark | Connect sites that must survive a circuit cut. | Metro circuit plan | Start with the star alone. Select Hub outage. Restore one link between clinics and trace who can still reach whom. Add the second link. | 1.6, 3.1, 3.3 | — |
+| F47 · Two spines above the hall | Check east-west capacity with one spine unavailable. | Fabric planner | Give Compute two links to one spine. Take each spine offline separately. Then restore diversity and compare the smallest rate with the combined demand. | 1.6, 3.1, 3.2, 5.4 | — |
+| F48 · One link on the drawing | Keep a bundle working through a member failure. | Link aggregation drill | Set this switch to passive while its peer waits. Then form the bundle and try the cut with just one member. Compare the data path with the bundle state. | 2.2, 5.2, 5.4 | — |
+| F49 · Files and volumes | Choose paths for file and block storage. | Storage path test | Point both paths through fabric A. Compare a normal database mount with the result of losing A. Change the file service port separately. | 1.2, 1.4, 1.5, 1.6, 3.3 | — |
+| F50 · The annex riser | Match fibers, optics and patch positions across two closets. | Fiber distribution panel | Select a long-reach module for the short multimode run. Then restore both endpoints and try a different patch panel position. | 1.5, 2.4, 3.1, 5.2 | — |
 
 ## 11 · Service delivery
 
 Scale a booking service, connect two halls and audit the installed equipment.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F51 · The morning rush | Hybrid cloud capacity | Keep the same ceiling but disable automatic scaling. Compare service during the surge with the cost after the rush. Then try the smallest private circuit. | 1.3, 4.1, 5.4 | — |
-| F52 · The departure board | Edge cache and anycast | Repeat the preferred edge in both slots. Check normal service, then withdraw that edge. Increase the cache lifetime and compare origin load with stale time. | 1.2, 1.4, 3.3, 5.4 | — |
-| F53 · The archive between halls | VXLAN mapping | Put the same VLAN number at both edges. Then restore the local mapping and lower the outer MTU. Compare small and full-size packets. | 1.1, 1.8, 1.3, 2.2, 5.3 | — |
-| F54 · A name from the old network | DNS64 and NAT64 | Change only the route to the translator. Look at the answer the client receives. Restore the route and suppress the native record instead. | 1.8, 3.4, 2.1 | — |
-| F55 · Last day of support | Lifecycle register | Replace an older device that still receives support. Compare the effect on compliance with the effect on the budget. Put the returned unit back on the books. | 3.1, 5.1 | — |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F51 · The morning rush | Grow and shrink worker capacity on a private connection. | Hybrid cloud capacity | Keep the same ceiling but disable automatic scaling. Compare service during the surge with the cost after the rush. Then try the smallest private circuit. | 1.3, 4.1, 5.4 | — |
+| F52 · The departure board | Publish cached content without exposing private pages. | Edge cache and anycast | Repeat the preferred edge in both slots. Check normal service, then withdraw that edge. Increase the cache lifetime and compare origin load with stale time. | 1.2, 1.4, 3.3, 5.4 | — |
+| F53 · The archive between halls | Carry a tenant network across a correctly sized overlay. | VXLAN mapping | Put the same VLAN number at both edges. Then restore the local mapping and lower the outer MTU. Compare small and full-size packets. | 1.1, 1.8, 1.3, 2.2, 5.3 | — |
+| F54 · A name from the old network | Connect IPv6-only clients to an IPv4-only service. | DNS64 and NAT64 | Change only the route to the translator. Look at the answer the client receives. Restore the route and suppress the native record instead. | 1.8, 3.4, 2.1 | — |
+| F55 · Last day of support | Schedule updates and retire unsupported assets. | Lifecycle register | Replace an older device that still receives support. Compare the effect on compliance with the effect on the budget. Put the returned unit back on the books. | 3.1, 5.1 | — |
 
 ## 12 · Protecting the district
 
 Test access at the network edge, on managed radios and at the equipment room door.
 
-| Job | Instrument | Try this on the working example | Objectives | Night shift |
-|---|---|---|---|---|
-| F56 · Read the temperature | Zone policy test | Allow new sessions from the collector to Control. Check whether the sensor reading changes. Then remove that permission and put a sensor in the controller VLAN. | 4.1, 4.3, 5.3 | — |
-| F57 · The replaced desk | Port security drill | Lower the limit below the combined phone and desktop count. Then restore the limit and compare a whole-port shutdown with restricting an extra address. | 4.3, 2.2, 5.2 | — |
-| F58 · A second sign-in | Radio inventory audit | Disable all managed wireless profiles. Compare authorized coverage with the state of the suspect jack. Restore them and keep the report. | 2.3, 4.1, 4.2, 5.1, 3.1 | — |
-| F59 · Three hours of access | Operator access policy | Remove the location check. Then restore it and extend access by just one hour. Compare the replayed sessions with the work order. | 4.1, 1.8 | — |
-| F60 · One badge short | Facilities event review | Use the badge timestamp directly on the camera. Then correct the time and try closing every door to entry. Check what happens to permitted work. | 2.4, 4.1, 4.2, 3.2, 5.1 | — |
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F56 · Read the temperature | Test allowed and denied flows between security zones. | Zone policy test | Allow new sessions from the collector to Control. Check whether the sensor reading changes. Then remove that permission and put a sensor in the controller VLAN. | 4.1, 4.3, 5.3 | — |
+| F57 · The replaced desk | Protect a shared desk port without losing voice service. | Port security drill | Lower the limit below the combined phone and desktop count. Then restore the limit and compare a whole-port shutdown with restricting an extra address. | 4.3, 2.2, 5.2 | — |
+| F58 · A second sign-in | Match a suspicious radio to the authorized inventory. | Radio inventory audit | Disable all managed wireless profiles. Compare authorized coverage with the state of the suspect jack. Restore them and keep the report. | 2.3, 4.1, 4.2, 5.1, 3.1 | — |
+| F59 · Three hours of access | Limit changes by operator, time and place. | Operator access policy | Remove the location check. Then restore it and extend access by just one hour. Compare the replayed sessions with the work order. | 4.1, 1.8 | — |
+| F60 · One badge short | Reconcile a physical access report with clocked evidence. | Facilities event review | Use the badge timestamp directly on the camera. Then correct the time and try closing every door to entry. Check what happens to permitted work. | 2.4, 4.1, 4.2, 3.2, 5.1 | — |
+
+## 13 · On site
+
+Match fittings, trace runs, check the rack and test a remote clinic’s backup link.
+
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F61 · The parts tray | Match fittings to signals and size a rack jumper. | Connector tray | Put the coax bayonet on the workstation run. Compare the third outlet with the rack link. | 1.5, 5.2 | — |
+| F62 · Two unlabeled runs | Identify the far end of a copper and an optical run. | Cable tracing receiver | Switch off the desk tracer. Look at the electrical receiver and the enclosed optical detector. | 1.5, 5.5, 3.1 | — |
+| F63 · Room for one shelf | Fit a shelf and verify the room before release. | Rack elevation | Shift the shelf up one U. Check clearance and room conditions separately. | 2.4 | — |
+| F64 · Across the water | Match rooftop peers and check for disassociation. | Rooftop link survey | Rotate the roof link to an omnidirectional pattern. Compare enrollment with the weakest survey level. | 1.5, 2.3, 5.4 | — |
+| F65 · The last ferry | Check a mobile clinic’s standby carrier against its contract. | Carrier cut drill | Move voice to the high satellite and compare the rate and round-trip time with the contract. | 1.5, 5.4, 3.3 | — |
+
+## 14 · Follow the evidence
+
+Compare user reports, switch records, packet traces and counter changes.
+
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F66 · Where the phone went | Trace a desk from IP address to edge port using switch records. | Switch records | Aim the change at the uplink instead of the edge port. Follow the same MAC on the other switch. | 5.5, 2.2, 5.3 | — |
+| F67 · Everyone is offline | Reproduce two reports and separate the causes. | Call recorder | Run the shared application test at both desks instead of the moved desk’s original task. Compare the two records. | 5.1 | — |
+| F68 · Listen here | Compare tool output to locate a broken request. | Client and server trace | Move the listener to TCP 443 without editing the URL. Find the reset and the name lookup in the capture. | 1.4, 5.5, 3.2 | — |
+| F69 · Count what changed | Distinguish new errors from old counter totals. | Counter snapshots | Force only one end of the link. Compare new runts with old and new CRC errors. | 5.2, 2.2, 5.5, 3.2 | — |
+| F70 · The address drawers | Migrate legacy address labels to an assigned IPv4 prefix. | IPv4 migration ledger | Try 172.32.6.9 as a private address and keep the loopback check in place. | 1.7 | — |
+
+## 15 · Application delivery
+
+Follow a file transfer, a voice call and a browser session through their dependencies.
+
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F71 · The night archive | Separate boot, transfer and remote management services. | Transfer policy | Ask the FTP client to transfer on TCP 22. Check whether the secure subsystem accepts it. | 1.4, 3.5, 4.3 | — |
+| F72 · I hear ringing | Test signaling and audio for all simultaneous calls. | Voice and application ports | Remove the final media port and compare the registration with the last audio check. | 1.4, 4.1 | — |
+| F73 · One badge, three services | Verify directory trust, federation and operator auditing. | Identity handoff | Point the browser assertion at the retired service. Compare directory, browser and switch results. | 1.4, 4.1 | — |
+| F74 · Hold the line | Keep a private session usable across a long pause. | Session playback | Set the idle timer to exactly the pause. Compare the session resumption with the media format. | 1.1, 4.1, 5.4 | — |
+| F75 · Still in staging | Reconcile authoritative records with the desktop view. | DNS delegation trace | Keep the local hosts entry while publishing the correct records. Compare a direct query with the browser destination. | 3.4 | — |
+
+## 16 · Network control
+
+Select routes, carry IPv6, align clocks and reconcile a cabinet inventory.
+
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F76 · One building or four | Place the gateway on the right layer of a campus. | Campus path planner | Keep the right address and VLAN but move the gateway function to a Layer 2 access port. Check the resulting path. | 1.6, 2.1, 2.2 | — |
+| F77 · Two ways out | Compare policy and metrics during withdrawal. | Route preference drill | Lower local preference on the contracted exit. Watch the two route selections separately. | 2.1, 3.3 | — |
+| F78 · An island of IPv6 | Order a protected dual-family path that fits the packet. | Tunnel service order | Choose AH in place of encrypted ESP and compare the negotiation and confidentiality checks. | 1.8, 1.4, 3.5, 2.2 | — |
+| F79 · The clock in the lab | Align timestamps with a traceable time source. | Precision clock trace | Reverse the correction sign. Compare the new sensor error with the logged time service. | 3.4, 3.2 | — |
+| F80 · The missing cabinet | Reconcile the managed inventory with a scheduled import. | Management inventory | Reduce the import slot by one minute. Compare the inventory count with the manager’s approval. | 3.2, 3.5, 5.5 | — |
+
+## 17 · Change window
+
+Merge a template, rehearse an upgrade and manage provider responsibilities.
+
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F81 · Two marked copies | Resolve a template conflict while preserving a newer change. | Configuration review | Carry over the old alert threshold from the approved staff branch. Compare the alert with the network assignments. | 1.8, 3.1 | — |
+| F82 · No second truck | Plan licensed deployment waves with a rollback point. | Provisioning rehearsal | Update the whole shipment together. Check what remains online if that wave fails. | 1.8, 3.1 | — |
+| F83 · Who patches the machine? | Assign a service owner and size a virtual appliance pool. | Service responsibility matrix | Remove the spare virtual firewall and compare normal traffic with the loss of one instance. | 1.2, 1.3 | — |
+| F84 · Visitors at the gate | Publish one application while limiting document export. | Browser access policy | Keep the correct URL but allow every download. Inspect the request for the confidential report. | 1.8, 3.5, 4.3, 4.1 | — |
+| F85 · Hold the appointment line | Protect legitimate requests during provider mitigation. | Provider response drill | Return the provider service to alert-only. Compare the approved request rate with total load at the origin. | 1.2, 4.2, 4.1, 5.4, 5.1 | — |
+
+## 18 · Incident desk
+
+Review defensive evidence, contain exposure and schedule the final changes.
+
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F86 · The first alarm | Review edge alerts and restore authorized desk access. | Edge protection review | Keep the correct role but reduce the identity limit below the number of enrolled desk devices. | 4.2, 4.3, 5.3, 3.2 | — |
+| F87 · Check the binding | Separate local address evidence from name-service evidence. | Integrity evidence | Keep encrypted resolver transport while dropping validation. Inspect the supplied bogus-record test. | 4.2, 3.4, 5.5, 5.1 | — |
+| F88 · Three voices | Route reports to the right protective response. | Response handoff | Route the suspicious message to the paper-records team. Check which other reports are still handled correctly. | 4.2, 5.1 | — |
+| F89 · Only what we need | Apply a retention schedule and check stored copies. | Retention ledger | Keep the live disk protected but leave snapshots in the clear. Read the stored-copies check. | 4.1 | — |
+| F90 · Before sunrise | Prioritize approved safeguards within a change window. | Risk and change register | Defer the largest exposure. Compare available minutes with the total score covered. | 4.1, 3.1, 5.1 | — |
 
 ## Dispatch calls
 
-Open **Dispatch calls** on the board or use `?field=dispatch`. For an individual call, try `?field=D06`. These 20 calls combine existing instruments. The caller describes the required outcome. One or two stations have problems. Choose a local test and compare the current values with the site requirements and the last good reading. A change may still be within limits. Flag the measurement you suspect. Your first lead stays on the report, even when it is healthy.
+Open **Dispatch calls** on the board or use `?field=dispatch`. For an individual call, try `?field=D06`. These 30 calls combine existing instruments. The caller describes the required outcome. One or two stations have problems. Choose a local test and compare the current values with the site requirements and the last good reading. A change may still be within limits. Flag the measurement you suspect. Your first lead stays on the report, even when it is healthy.
 
 A healthy station is read-only. On a failing station, deploy the repair, then test it locally. **Call back** repeats all three checks. Closing a call records its result separately, without field, shift or exam credit. Replaying changes both the affected stations and the installations.
 
@@ -183,7 +255,17 @@ A healthy station is read-only. On a failing station, deploy the repair, then te
 | D18 · Two generations | F10 · Start the new records terminal | F41 · Trace the older desk request | F54 · Look up the two booking targets |
 | D19 · An hour to change | F55 · Audit returned and installed units | F59 · Try the technician’s access window | F34 · Run a rollout and rollback |
 | D20 · Publish the timetable | F44 · Deliver the staff notice | F52 · Read through both edge sites | F21 · Update the private worker |
+| D21 · Keys to the cabinet | F63 · Inspect the shelf | F62 · Locate both runs | F61 · Check the parts tray |
+| D22 · Consent by video | F74 · Replay the consultation | F65 · Cut the main link | F64 · Follow the roof peers |
+| D23 · The queue at dispatch | F66 · Locate the moved phone | F72 · Ring every position | F69 · Repeat the load trial |
+| D24 · First morning at reception | F67 · Repeat both reports | F75 · Open the published site | F68 · Record the booking exchange |
+| D25 · The campus move | F70 · Read the new address ledger | F76 · Check the campus gateway | F77 · Withdraw the primary routes |
+| D26 · A timestamp from the island | F79 · Compare the sensor clocks | F78 · Carry a full observation | F71 · Accept the archive |
+| D27 · A visiting team | F84 · Open the visiting portal | F73 · Sign in as staff | F89 · Review the day’s export |
+| D28 · The overnight shipment | F80 · Refresh the cabinet list | F81 · Review the candidate | F82 · Interrupt the upgrade |
+| D29 · Keep the line open | F83 · Take one worker offline | F85 · Compare provider traffic | F90 · Review the change budget |
+| D30 · One incident or three? | F87 · Compare trusted records | F88 · Replay the phone reports | F86 · Review the switch timeline |
 
 ## What the measurements mean
 
-Each instrument models the equipment and thresholds printed on that order. A local channel plan, signal target, loss allowance, failover delay or traffic rate is specific to that scenario. The exercises leave out much of a production system. Use the course pages for the wider objective and a separate supervised lab to check transfer to actual equipment.
+Each instrument models the equipment and thresholds printed on that order. A local channel plan, signal target, loss allowance, failover delay or traffic rate is specific to that scenario. Use the course pages for the wider objective and a separate supervised lab to check transfer to actual equipment.

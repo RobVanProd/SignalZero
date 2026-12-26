@@ -2,6 +2,28 @@
 // of traffic, failed paths and device placement also have explicit labels.
 import { h, clear } from './dom.js';
 
+export function rackElevation(d) {
+  return h('figure', { class: 'fd-rack' },
+    h('figcaption', {}, 'Rack elevation · 14U'),
+    ...d.rows.map(([u, free, shelf]) => h('div', { class: shelf ? (free ? 'placed' : 'collision') : free ? 'empty' : '' },
+      h('b', {}, 'U' + u), h('span', {}, shelf ? (free ? 'Proposed shelf' : 'Conflict · occupied') : free ? 'Available' : 'In service'),
+      h('i', { 'aria-hidden': 'true' }), h('i', { 'aria-hidden': 'true' }))));
+}
+
+// Read-only transcripts from the bench. Selecting a source inspects an
+// existing observation. It sends no commands and earns no credit.
+export function recordsPanel(d) {
+  const output = h('pre', { 'aria-live': 'polite' });
+  const choose = i => {
+    views.forEach((view, n) => view.setAttribute('aria-pressed', String(i === n)));
+    output.textContent = d.pages[i][1];
+  };
+  const views = d.pages.map(([name],i) => h('button', { class: 'btn small', type: 'button', onclick: () => choose(i) }, name));
+  choose(0);
+  return h('div', { class: 'fd-records' }, h('div', { class: 'fd-tag' }, d.title || 'Bench observations'),
+    h('div', { class: 'fd-buttons' }, views), output);
+}
+
 function draw(kind, attrs, text) {
   const el = document.createElementNS('http://www.w3.org/2000/svg', kind);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);

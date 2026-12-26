@@ -2,7 +2,7 @@
 // what to measure and which reading to cite before they get repair controls.
 import { h } from './dom.js';
 import { stamp } from './forms.js';
-import { tag, buttons, button, letterhead, grid, facts, deploymentPanel, readings } from './field-instruments.js';
+import { tag, buttons, button, letterhead, grid, facts, deploymentPanel, readings, drawing } from './field-instruments.js';
 import { Dispatch, DISPATCH_KEY, openDispatch } from '../field/dispatch.js';
 import { CALLS } from '../field/calls.js';
 import { FIELD_KEY, openFile } from '../field/run.js';
@@ -127,6 +127,7 @@ export class DispatchScreen {
           st.cited.label + ' was within limits. The whole station passes. Look for the cause elsewhere.')),
       readings(st.live, st.before, false));
     } else {
+      if (['records','rack'].includes(st.before.diagram.type)) meter.append(drawing(st.before.diagram));
       meter.append(h('details', {}, h('summary', {}, 'Site plan and limits'), facts(st.job.facts)),
         h('div', { class: 'dp-readings' }, st.before.tests.map((t, j) =>
           h('div', {}, h('div', {}, h('b', {}, t.label), h('samp', {}, t.reading),

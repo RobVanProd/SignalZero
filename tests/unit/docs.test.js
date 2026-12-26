@@ -15,6 +15,7 @@ import { SYLLABUS, POINTS } from '../../src/exam/syllabus.js';
 import { bank, CONTENTS } from '../../src/exam/index.js';
 import { RULES, PAPERS, DAY } from '../../src/game/exam.js';
 import { compareTools } from '../../scripts/tools-compare.mjs';
+import { fieldGuide, crosswalk } from '../../scripts/field-guide.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -40,7 +41,13 @@ test('the README counts what there is', () => {
 test('the field guide lists every instrument, experiment, objective and linked response from the shipped registry', () => {
   const t = read('docs/FIELD_MISSIONS.md'), summary = read('README.md');
   const n = FIELD_MISSIONS.length;
-  const linked = new Set(FIELD_MISSIONS.flatMap(m => m.on)).size;
+  const linked = new Set(FIELD_MISSIONS.flatMap(m => m.applied)).size;
+  assert.equal(t, fieldGuide());
+  const csv = read('docs/FIELD_CROSSWALK.csv');
+  assert.equal(csv, crosswalk());
+  assert.equal(csv.trim().split('\n').length, POINTS.size + 1);
+  assert.equal(csv.split('"Background only"').length - 1, POINTS.size - linked);
+  assert.ok(summary.includes(CALLS.length + ' cases that combine the ' + n + ' instruments'));
   assert.ok(summary.includes(n + ' interactive work orders across ' + CHAPTERS.length + ' chapters'));
   assert.ok(summary.includes(FIELD_MISSIONS.reduce((sum, m) => sum + trialsFor(m.id).length, 0) + ' changes on working equipment'));
   assert.ok(t.includes(n + ' different instruments'));
@@ -50,7 +57,7 @@ test('the field guide lists every instrument, experiment, objective and linked r
   assert.equal(entries.length, n);
   for (const [i, m] of FIELD_MISSIONS.entries()) {
     const night = MISSIONS.find(t => t.response?.field === m.id)?.id || '—';
-    assert.deepEqual(entries[i].slice(2, -2).split(' | '), [m.id + ' · ' + m.title, m.tool, m.experiment, m.objectives.join(', '), night]);
+    assert.deepEqual(entries[i].slice(2, -2).split(' | '), [m.id + ' · ' + m.title, m.action, m.tool, m.experiment, m.objectives.join(', '), night]);
   }
   const cases = t.split('\n').filter(line => /^\| D\d\d ·/.test(line));
   assert.equal(cases.length, CALLS.length);

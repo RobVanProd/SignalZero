@@ -52,6 +52,7 @@ export const healthy = result => result.tests.length > 0 && result.tests.every(t
 export const path = (...nodes) => ({ type: 'path', nodes });
 export const bars = (unit, rows) => ({ type: 'bars', unit, rows });
 export const table = (columns, rows) => ({ type: 'table', columns, rows });
+export const records = (title, ...pages) => ({ type: 'records', title, pages: pages.map(([name, ...lines]) => [name, lines.flat().join('\n')]) });
 export const sum = xs => xs.reduce((a, b) => a + b, 0);
 export const round = n => Math.round(n * 10) / 10;
 export const rate = n => n >= 1000 ? round(n / 1000) + ' Gb/s' : round(n) + ' Mb/s';

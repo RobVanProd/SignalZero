@@ -28,8 +28,8 @@ const fails = (id, patch, site) => review(id, patch, site).tests.filter(t => !t.
 
 test('field routes link to real course points and practicals without changing the course record', () => {
   assert.equal(new Set(FIELD_MISSIONS.map(j => j.id)).size, FIELD_MISSIONS.length);
-  assert.equal(FIELD_MISSIONS.length, 60);
-  assert.deepEqual(CHAPTERS.map(ch => ch.jobs.length), Array(12).fill(5));
+  assert.equal(FIELD_MISSIONS.length, 90);
+  assert.deepEqual(CHAPTERS.map(ch => ch.jobs.length), Array(18).fill(5));
   for (const o of SYLLABUS) assert.ok(fieldFor(o.id).length, 'No field order for ' + o.id);
   for (const mission of MISSIONS) assert.ok(primerFor(mission.id), 'Missing primer ' + mission.id);
   for (const [i, m] of FIELD_MISSIONS.entries()) {

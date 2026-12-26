@@ -278,6 +278,9 @@
 .fp-inside .fd-buttons{margin-top:10px}
 .fp-inside li+li{margin-top:7px}
 .fp-inside ul{padding-left:17px}
+.fp-points li{overflow-wrap:anywhere}
+.fp-points li .btn.small{margin:4px 5px 2px 0;color:var(--data);padding:4px 10px}
+.fp-points li .btn.small:hover,.fp-points li .btn.small:focus-visible{color:var(--night);background:var(--data)}
 @media(max-width:760px){
   .fp-layout{display:flex;flex-direction:column;align-items:stretch}
   .fp-inside{padding:14px}
@@ -370,3 +373,19 @@
 .fd-preview .miss{color:var(--fault)}
 .fd-next .fd-tag,.fd-next .btn,.fd-preview{overflow-wrap:anywhere}
 .fd-setting:focus-within label{color:var(--sodium)}
+
+/* Installation survey and saved measurements */
+.fd-rack,.fd-records{background:var(--night);padding:12px;border:1px solid var(--rule);margin:12px 0;font:600 12px/1.5 var(--mono)}
+.fd-rack{max-width:360px;margin-inline:auto}
+.fd-rack figcaption{color:var(--data);text-transform:uppercase;letter-spacing:.06em;padding-bottom:7px}
+.fd-rack>div{display:grid;grid-template-columns:40px 1fr 5px 5px;gap:6px;padding:2px 6px;align-items:center;border:1px solid var(--rule);background:var(--panel2)}
+.fd-rack>div b{color:var(--muted)}
+.fd-rack>div i{background:var(--phos);width:5px;height:5px}
+.fd-rack>.empty{background:transparent;color:var(--muted);border-style:dashed}
+.fd-rack>.empty i{visibility:hidden}
+.fd-rack>.placed{border-color:var(--data);color:var(--data)}
+.fd-rack>.collision{border-color:var(--fault);color:var(--fault)}
+.fd-rack>:is(.placed,.collision) i{background:currentColor}
+.fd-records .fd-buttons{gap:6px;margin-top:8px}
+.fd-records .btn[aria-pressed=true]{background:var(--data);color:var(--night)}
+.fd-records pre{color:var(--paper);white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 2px;font:500 13px/1.55 var(--mono)}

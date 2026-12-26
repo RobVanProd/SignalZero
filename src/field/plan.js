@@ -19,22 +19,28 @@ export function practicePlan(store, status, now = Date.now()) {
       ({ id: m.id, title: m.title, done: !!progress?.missions?.[m.id]?.completions }));
     const jobs = fieldFor(o.id).map(m => {
       const points = o.points.filter(p => m.on.includes(p.id));
-      return { m, points, status: status[m.id], review: points.filter(need).sort((a,b) => need(b) - need(a)) };
+      const applied = points.filter(p => m.applied.includes(p.id));
+      const review = points.filter(need).sort((a,b) => need(b) - need(a) || applied.includes(b) - applied.includes(a));
+      return { m, points, applied, status: status[m.id], review };
     });
-    const outside = o.points.filter(p => !jobs.some(j => j.points.includes(p)));
+    const applied = o.points.filter(p => jobs.some(j => j.applied.includes(p)));
+    const context = o.points.filter(p => !applied.includes(p));
     const review = o.points.filter(need).sort((a,b) => need(b) - need(a));
     // First finish existing work or a due recheck. Then use the learner’s
     // missed points to select which new instrument would be most relevant.
     const sorted = [...jobs].sort((a,b) => {
       const x = priority(a.status), y = priority(b.status);
       if (Math.min(x,y) <= 1) return x - y || (x ? a.status.time - b.status.time : b.status.time - a.status.time);
-      return (need(b.review[0] || {}) - need(a.review[0] || {})) || x - y || a.status.time - b.status.time;
+      return need(b.review[0] || {}) - need(a.review[0] || {}) ||
+        b.applied.includes(b.review[0]) - a.applied.includes(a.review[0]) ||
+        x - y || Boolean(b.applied.length) - Boolean(a.applied.length) || a.status.time - b.status.time;
     });
     const next = sorted[0];
     const reason = next.status.active ? 'Resume an open order' : next.status.due ? 'Recheck on a changed site' :
-      next.review.length ? 'Practice a course point due for review' : !next.status.done ? 'Start with a working example' :
+      next.review.length ? next.applied.includes(next.review[0]) ? 'Practice a course point due for review' :
+        'Background topic · Review in the course' : !next.status.done ? 'Start with a working example' :
         !next.status.solo ? 'Try a new site without coaching' : 'Practice on another site';
-    return { ...o, missions, jobs, next, reason, review, outside,
+    return { ...o, missions, jobs, next, reason, review, applied, context,
       closed: count(jobs, 'done'), solo: count(jobs, 'solo'), due: count(jobs, 'due'), rechecked: count(jobs, 'retained') };
   });
   const domains = Object.entries(DOMAINS).map(([id, d]) => ({

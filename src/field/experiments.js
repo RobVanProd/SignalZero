@@ -2,6 +2,7 @@
 // functioning installation. Answers and readings come from the instrument,
 // never a second answer key. No scores or job evidence are written here.
 import { settings } from './instruments.js';
+import { fieldMission } from './index.js';
 
 const experiments = {
   F01: [
@@ -368,7 +369,7 @@ const experiments = {
 
 // Build at the time of the experiment so the screen shows the measured
 // result of the very same configuration that was placed on the bench.
-export const trialsFor = id => experiments[id];
+export const trialsFor = id => experiments[id] || fieldMission(id)?.trials;
 export function experiment(job, trial) {
   const [delta, i, question, why] = trial;
   const config = { ...settings(job, 'ref'), ...delta };

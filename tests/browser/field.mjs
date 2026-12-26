@@ -32,7 +32,7 @@ const btn = (p, re, scope = '.fd') => p.locator(scope).getByRole('button', { nam
 const record = (p, m) => p.evaluate(key => JSON.parse(localStorage.getItem(key)), FIELD_KEY + m.id);
 async function layout(p, stage) {
   const issues = await p.locator('.fd').evaluate(el => {
-    const tests = [el, ...el.querySelectorAll('.fd-scroll, .fd-inner, .fd-head, .fd-instrument, .fd-ticket, .fd-entry, .fd-rail, .fd-settings, .fd-buttons, .fd-floor, .fd-spectrum, .fd-path, .fd-bars')];
+    const tests = [el, ...el.querySelectorAll('.fd-scroll, .fd-inner, .fd-head, .fd-instrument, .fd-ticket, .fd-entry, .fd-rail, .fd-settings, .fd-buttons, .fd-floor, .fd-spectrum, .fd-path, .fd-bars, .fd-rack, .fd-records, .fd-records pre, .fp-inside')];
     return tests.filter(e => e.scrollWidth > e.clientWidth + 2).map(e => [e.className, e.scrollWidth, e.clientWidth]);
   });
   assert.deepEqual(issues, [], stage);
@@ -290,6 +290,36 @@ async function flat() {
   console.log('PASS WebGL-free missions, course and playtest isolation');
 }
 
+async function instruments() {
+  const p = await browser.newPage({ viewport: mobile });
+  collect(p);
+  await p.goto(url + '?field=F63');
+  const rack = p.locator('.fd-rack');
+  assert.equal(await rack.locator('div').count(), 14);
+  assert.ok(await rack.locator('.placed').count());
+  await p.locator('#fd-base').fill('1');
+  await rack.locator('.collision').first().waitFor();
+  await layout(p, 'shelf conflict');
+  for (const m of FIELD_MISSIONS) {
+    const job = m.make(0), { diagram } = job.read(settings(job, 'ref'));
+    if (diagram?.type !== 'records') continue;
+    await p.goto(url + '?field=' + m.id);
+    const panel = p.locator('.fd-records');
+    await panel.waitFor();
+    for (const [name, output] of diagram.pages) {
+      const b = panel.getByRole('button', { name, exact: true });
+      await b.click();
+      assert.equal(await b.getAttribute('aria-pressed'), 'true');
+      assert.equal(await panel.locator('[aria-pressed=true]').count(), 1);
+      assert.equal(await panel.locator('pre').textContent(), output);
+      await layout(p, m.id + ' ' + name);
+    }
+    assert.equal(await record(p,m), null);
+  }
+  await p.context().close();
+  console.log('PASS live rack placement and mobile evidence panels');
+}
+
 async function plan() {
   const p = await browser.newPage({ viewport: laptop });
   collect(p);
@@ -309,6 +339,10 @@ async function plan() {
       if (j) await row.locator(':scope > summary').click();
       const first = await row.locator('button[data-order]').first().getAttribute('data-order');
       assert.ok(FIELD_MISSIONS.find(item => item.id === first)?.objectives.includes(id), id);
+      assert.equal(await row.locator('.fp-action').innerText(), fieldMission(first).action);
+      for (const group of await row.locator('.fp-points').all()) await group.locator('summary').click();
+      const applied = await row.locator('.fp-points').first().locator('[data-point]').evaluateAll(els => els.map(e => e.dataset.point));
+      assert.deepEqual(new Set(applied), new Set(FIELD_MISSIONS.flatMap(m => m.applied.filter(k => k.startsWith(id + '.')))));
       await layout(p, 'plan ' + id);
     }
   }
@@ -434,7 +468,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [plan, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [plan, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

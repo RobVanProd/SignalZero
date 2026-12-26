@@ -1,6 +1,7 @@
 // Short bench notes use the same terminology as the course. They are
 // available before going to work and on assisted jobs only.
 import { WORDS } from '../exam/words.js';
+import { fieldMission } from './index.js';
 
 const notes = {
   F01: ['LAN VLAN NIC', 'Trace one label at a time. A panel joins wires. A switch forwards frames to the right port. A router passes packets between networks. Gi1 is the first Gigabit Ethernet port.'],
@@ -67,6 +68,6 @@ const notes = {
 
 const glossary = new Map(WORDS.map(w => [w.a, w]));
 export function notesFor(id) {
-  const [short, text] = notes[id];
-  return { text, terms: short.split(' ').map(a => glossary.get(a)) };
+  const [short, text] = notes[id] || fieldMission(id).notes;
+  return { text, terms: (Array.isArray(short) ? short : short.split(' ')).map(a => glossary.get(a)) };
 }

@@ -22,17 +22,34 @@ test('every objective separates linked topics, additional course points, solo jo
   assert.equal(JSON.stringify([data,status]), saved, 'plans are read-only');
   assert.deepEqual(domains.map(d => d.pages.length), [8,4,5,3,5]);
   assert.equal(pages.length, 25);
-  const ids = new Set();
+  const ids = new Set(), practical = new Set();
+  for (const { id, action, applied, on } of FIELD_MISSIONS) {
+    assert.ok(action.length > 20 && applied.length, id);
+    assert.equal(applied.length, new Set(applied).size, id);
+    assert.ok(applied.every(k => on.includes(k)), id);
+  }
   for (const o of pages) {
     assert.ok(o.jobs.length && o.missions.length && o.next, o.id);
     assert.equal(o.solo + o.rechecked + o.closed + o.n.held, 0);
     const associated = new Set(o.jobs.flatMap(j => j.points));
-    for (const p of o.outside) assert.ok(!associated.has(p));
-    const all = [...associated, ...o.outside];
-    assert.equal(all.length, o.total);
-    for (const p of all) ids.add(p.id);
+    assert.equal(associated.size, o.total);
+    assert.ok(o.applied.length, o.id);
+    assert.deepEqual(new Set([...o.applied, ...o.context]), associated);
+    for (const p of o.context) assert.ok(!o.applied.includes(p));
+    for (const p of associated) ids.add(p.id);
+    for (const p of o.applied) practical.add(p.id);
   }
   assert.deepEqual(ids, new Set(POINTS.keys()));
+  assert.equal(practical.size, 355);
+  for (const id of ['5.5.nmap', '4.1.exploit']) assert.ok(!practical.has(id));
+});
+
+test('background links lead to the course and applied links take precedence for equal review needs', () => {
+  const { data, page } = setUp();
+  record(data[EXAM_KEY], 'local', { on: ['5.5.nmap'], right: false, now });
+  assert.match(page('5.5').reason, /background/i);
+  record(data[EXAM_KEY], 'local', { on: ['5.5.tester'], right: false, now });
+  assert.ok(page('5.5').next.m.applied.includes('5.5.tester'));
 });
 
 test('a missed topic changes the recommendation without granting credit for the other activities', () => {

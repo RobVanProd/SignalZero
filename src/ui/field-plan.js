@@ -12,9 +12,15 @@ function detailsFor(o, desk, expanded) {
       () => desk.open(item.m, launch && s.done), launch ? 'primary' : 'small',
       { 'data-order': id });
   };
+  const sources = p => jobs.filter(j => j[o.applied.includes(p) ? 'applied' : 'points'].includes(p));
   const tips = o.review.map(p => h('li', {}, p.text,
     h('small', {}, (p.state === 'seen' ? 'Missed or unsure' : 'Review due') + '  /  ' +
-      (jobs.filter(j => j.points.includes(p)).map(j => j.m.id).join(', ') || 'Course'))));
+      (o.applied.includes(p) ? 'Use ' : 'Background in ') + sources(p).map(j => j.m.id).join(', '))));
+  const points = (title, group, note) => group.length ? h('details', { class: 'fp-points' },
+    h('summary', {}, title + '  ·  ' + group.length), h('p', {}, note),
+    h('ul', {}, group.map(p => h('li', { 'data-point': p.id }, p.text, h('div', {},
+      sources(p).map(({m}) => button(m.id, () => desk.open(m), 'small ghost',
+        { title: m.action, 'aria-label': m.id + ' · ' + m.title }))))))) : null;
   const held = o.n.held;
   const page = h('details', { class: 'fp-row', open: expanded, 'data-obj': o.id },
     h('summary', {},
@@ -23,13 +29,16 @@ function detailsFor(o, desk, expanded) {
       o.due || o.review.length ? h('span', { class: 'fp-due' }, o.due ? 'Recheck' : 'Review') : null),
     h('div', { class: 'fp-inside' },
       tag(o.reason), next.review[0] && h('p', {}, next.review[0].text),
+      h('p', { class: 'fp-action' }, next.m.action),
       buttons(labels(next, true)),
       tips.length ? h('details', {}, h('summary', {}, 'Course review  ·  ' + tips.length + ' points'), h('ul', {}, tips)) : null,
       jobs.length > 1 && h('details', {}, h('summary', {}, 'All linked field missions  ·  ' + jobs.length), buttons(...jobs.map(j => labels(j)))),
       h('details', {}, h('summary', {}, 'Night incidents  ·  ' + missions.filter(t => t.done).length + ' / ' + missions.length + ' solved'),
         h('ul', {}, missions.map(t => h('li', {}, t.id, '  ·  ', t.title, h('small', {}, t.done ? 'Solved' : 'On the night shift'))))),
-      h('details', {}, h('summary', {}, 'What the field jobs leave out  ·  ' + o.outside.length + ' points'),
-        o.outside.length ? h('ul', {}, o.outside.map(p => h('li', {}, p.text))) : h('p', {}, 'Every point links to a field mission. The course still checks them separately.')),
+      points('Field decisions and readings', o.applied,
+        'These jobs use the topic in a choice or a measurement. Closing a job earns no course points.'),
+      points('Background for separate study', o.context,
+        'These topics give context to the listed jobs. Use the course to study and check them separately.'),
       desk.host.course && buttons(button('Read ' + o.id, () => desk.exit('manual', { objective: o.id }), 'small'),
         button('Practice questions', () => desk.exit('practice', { objective: o.id, size: 12, news: true, start: true }), 'small ghost'))));
   return page;

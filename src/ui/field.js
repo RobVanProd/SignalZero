@@ -189,7 +189,8 @@ export class FieldDesk {
     const working = settings(job, 'ref'), original = job.read(working);
     const draft = { ...working };
     const trials = experimentCard(m, job, (config, report) => reset(config || working, report));
-    const ticket = this.ticket('01  /  Working example', m.lesson,
+    const ticket = this.ticket('01  /  Working example', h('b', {}, m.action),
+      h('p', {}, m.lesson),
       fieldNotes(m),
       trials.el,
       h('details', {}, h('summary', {}, 'Example site plan'), h('p', {}, job.ticket), facts(job.facts)),

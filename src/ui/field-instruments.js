@@ -5,7 +5,7 @@ import { paperMark, formName } from './forms.js';
 import { PLACE } from '../brand/halden.js';
 import { display, configure, healthy } from '../field/instruments.js';
 import { changesBetween } from '../field/walkthrough.js';
-import { packetWalk, linkPlan } from './field-diagrams.js';
+import { packetWalk, linkPlan, rackElevation, recordsPanel } from './field-diagrams.js';
 
 export const button = (text, action, cls = '', attrs = {}) =>
   h('button', { type: 'button', class: 'btn ' + cls, onclick: action, ...attrs }, text);
@@ -18,6 +18,8 @@ export function grid(columns, rows) {
 }
 
 export function drawing(d) {
+  if (d.type === 'rack') return rackElevation(d);
+  if (d.type === 'records') return recordsPanel(d);
   if (d.type === 'headers') return packetWalk(d);
   if (d.type === 'links') return linkPlan(d);
   if (d.type === 'path') return h('ol', { class: 'fd-path' }, d.nodes.map(([label, reading, up]) =>
