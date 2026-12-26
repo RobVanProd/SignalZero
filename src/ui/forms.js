@@ -26,6 +26,8 @@ export const FORMS = {
   words: ['HMN-24', 'Word list'],
   paper: ['HMN-25', 'Mock exam'],
   result: ['HMN-26', 'Examination report'],
+  field: ['HMN-27', 'Field order'],
+  fieldDone: ['HMN-28', 'Service receipt'],
 };
 export const formName = key => `Form ${FORMS[key][0]} · ${FORMS[key][1]}`;
 

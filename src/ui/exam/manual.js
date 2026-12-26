@@ -7,6 +7,7 @@ import { PLACE } from '../../brand/halden.js';
 import { objective } from '../../exam/syllabus.js';
 import { search } from '../../exam/search.js';
 import { standing, COURSE, ORDER } from '../../game/exam.js';
+import { fieldFor } from '../../field/index.js';
 import { blocks } from './blocks.js';
 
 const VERB = { explain: 'You must be able to explain this.', compare: 'You must be able to tell these apart.', summarize: 'You must know what these are and what they are for.', do: 'You must be able to do this: the exam gives you a situation and expects you to act.' };
@@ -37,6 +38,8 @@ export function manual(x, { objective: id = null, section = null } = {}) {
   const jobs = x.bank.practicalsOf(id);
   const after = ORDER[ORDER.indexOf(id) + 1];
   const foot = h('div', { class: 'x-foot' }, h('h3', {}, 'Now test yourself'), h('p', {}, 'Reading feels like knowing. Put the page away and find out.'),
+    x.host.field && fieldFor(id).length > 0 && h('div', { class: 'x-play' }, h('small', {}, 'Field missions'),
+      fieldFor(id).map(m => h('button', { class: 'chip', type: 'button', onclick: () => x.host.field(m.id) }, m.id + ' · ' + m.title))),
     h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: practice }, `Practice ${id}`, icon('go')), jobs.map(j => h('button', { class: 'btn', type: 'button', onclick: () => x.show('practical', { id: j.id }) }, `Practical: ${j.title}`)), after ? h('button', { class: 'btn ghost', type: 'button', onclick: () => x.show('manual', { objective: after }) }, `Next page: ${after}`) : null));
   const page = h('article', { class: 'x-page sheet holes', 'aria-label': `${id} ${o.title}` },
     h('header', {}, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), PLACE.org), h('span', {}, `Form ${FORMS.manual[0]} · Manual ${id}`)), h('h2', {}, o.title), h('p', { class: 'x-verb' }, VERB[o.verb])),

@@ -23,6 +23,7 @@ import { PatchWindow } from '../ui/patch.js';
 import { MapWindow } from '../ui/mapview.js';
 import { openEditor } from '../ui/editor.js';
 import { BenchScreen } from '../ui/bench.js';
+import { FieldDesk } from '../ui/field.js';
 import { ExamScreen } from '../ui/exam/screen.js';
 import { bank } from '../exam/index.js';
 import { LESSONS, lessonById } from '../content/lessons.js';
@@ -156,7 +157,7 @@ export class App {
    * two counts. Without an answer it is the other one: that is what is stored.
    */
   async comeBack() {
-    if (document.hidden || this.asked || this.exam) return;
+    if (document.hidden || this.asked || this.exam || this.fieldDesk) return;
     const what = { campaign: 'shift', lesson: 'lesson' }[this.mode];
     if (!what) { if (this.titleOld && this.titleEl && !document.querySelector('#ui > .overlay')) this.showTitle(); return; }
     if (this.store.owns(what) && !(what === 'shift' && this.elsewhere)) return;
@@ -434,7 +435,7 @@ export class App {
     const hold = (this.world.hold = new Set(p.back));
     await scene.wait(1300); // time to read the answer that proved it
     // whoever is typing in a file, in the menu or reading the manual finishes that first
-    while ((this.editorOpen || this.exam || this.overlayKind === 'menu') && !scene.cancelled) await scene.wait(400);
+    while ((this.editorOpen || this.exam || this.fieldDesk || this.overlayKind === 'menu') && !scene.cancelled) await scene.wait(400);
     if (scene.cancelled) return;
     this.closeOverlay();
     this.overlayKind = 'scene';
@@ -749,6 +750,26 @@ export class App {
   }
   openChallengeSetup() { this.hideTitle(); S.challengeSetup(this); }
 
+  /** Leave the underlying title, briefing, course or menu exactly where it was. */
+  openField(id) {
+    if (!this.courseOn || this.fieldDesk || this.exam?.view.running) return;
+    document.exitPointerLock?.();
+    this.world.controls.enabled = false;
+    this.sound.setBed(0);
+    this.fieldDesk = new FieldDesk({
+      store: this.store, course: !this.exam,
+      exitText: this.exam ? 'Back to course' : this.mode === 'title' ? 'Leave desk' : 'Back to shift',
+      exit: (view, args) => {
+        this.fieldDesk = null;
+        if (view) return this.openExam(view, args);
+        if (this.exam) return;
+        this.sound.setBed(this.mode === 'title' ? 0.55 : 1);
+        if (this.mode === 'title' && !document.querySelector('#ui > .overlay')) this.showTitle();
+        this.comeBack();
+      },
+    }, id);
+  }
+
   // ---------------------------------------------------------------- the exam course (a screen of its own)
   /** Open the course at a page. It lies over the title or over a paused incident, and leaving it goes back there. */
   openExam(view, args) {
@@ -779,6 +800,7 @@ export class App {
       log: (type, data) => this.telemetry.log(type, data),
       exit: () => this.leaveExam(),
       play: id => this.playFromCourse(id),
+      field: id => this.openField(id),
       incident: id => {
         const name = partName(id);
         return name && { name, go: free() && ({ L01: 'Open the lesson', shift: 'Take a ticket' }[id] || 'Play it') };
@@ -846,7 +868,7 @@ export class App {
     });
     addEventListener('keydown', e => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (this.mode === 'lesson' || this.exam) return; // those screens handle their own keys
+      if (this.mode === 'lesson' || this.exam || this.fieldDesk) return; // those screens handle their own keys
       this.sound.ensure();
       if (this.overlayKind === 'scene') { if (!e.repeat) this.skipScene(); return; }
       // Escape inside a card is handled by the card. This is for when the focus has fallen back to the page.
@@ -925,7 +947,7 @@ export class App {
     const ms = now - this.last;
     const dt = Math.min(0.05, ms / 1000);
     this.last = now;
-    const away = this.mode === 'lesson' || !!this.exam;
+    const away = this.mode === 'lesson' || !!this.exam || !!this.fieldDesk;
     const card = !!document.querySelector('#ui > .overlay');
     const covered = (!!this.overlayKind && this.overlayKind !== 'scene') || card;
     // The shift stands still behind the menu, and while a work order or a report is being read. Behind a console it goes on.

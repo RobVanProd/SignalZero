@@ -1,0 +1,185 @@
+// Drive every field order through the shipped HTML. No helper reaches into the
+// running game to set a field, supply proof, or close an order.
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import { FIELD_MISSIONS } from '../../src/field/index.js';
+import { FIELD_KEY, DAY, validPlan } from '../../src/field/run.js';
+import { settings } from '../../src/field/instruments.js';
+
+const html = fs.readFileSync(process.env.SZ_HTML || new URL('../../dist/signal-zero.html', import.meta.url));
+const server = http.createServer((_, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(html);
+});
+await new Promise(done => server.listen(0, done));
+const url = 'http://localhost:' + server.address().port + '/';
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const errors = [];
+const laptop = { width: 1280, height: 720 }, mobile = { width: 360, height: 800 };
+const collect = p => {
+  p.setDefaultTimeout(12000);
+  p.on('pageerror', e => errors.push(String(e.stack || e)));
+  p.on('request', r => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) errors.push('External request ' + r.url()); });
+};
+const btn = (p, re, scope = '.fd') => p.locator(scope).getByRole('button', { name: re });
+const record = (p, m) => p.evaluate(key => JSON.parse(localStorage.getItem(key)), FIELD_KEY + m.id);
+async function layout(p, stage) {
+  const issues = await p.locator('.fd').evaluate(el => {
+    const tests = [el, ...el.querySelectorAll('.fd-scroll, .fd-inner, .fd-head, .fd-instrument, .fd-ticket, .fd-entry, .fd-rail, .fd-settings, .fd-buttons, .fd-floor, .fd-spectrum, .fd-path, .fd-bars')];
+    return tests.filter(e => e.scrollWidth > e.clientWidth + 2).map(e => [e.className, e.scrollWidth, e.clientWidth]);
+  });
+  assert.deepEqual(issues, [], stage);
+}
+
+async function solve(p, m, solo) {
+  const file = await record(p, m), active = file.active;
+  assert.equal(active.assisted, !solo, m.id);
+  const job = m.make(active.n);
+  const last = file.history.at(-1)?.config || settings(m.make(0), 'ref');
+  assert.equal(validPlan(job, last), false);
+  await layout(p, m.id + ' order');
+  for (const field of job.fields) {
+    const input = p.locator('#fd-' + field.id);
+    if (field.options) await input.selectOption(String(field.ref));
+    else await input.fill(String(field.ref));
+  }
+  assert.ok(await btn(p, /^Verify service$/i).isDisabled(), m.id + ' dirty draft');
+  await btn(p, /^Deploy settings$/i).click();
+  assert.equal((await record(p, m)).completed, file.completed);
+  assert.equal(await p.locator('.fd-readings .miss').count(), 0, m.id);
+  await btn(p, /^Verify service$/i).click();
+  await p.locator('.fd-seal').waitFor();
+  await layout(p, m.id + ' closed');
+  const closed = await record(p, m);
+  assert.equal(closed.active, null);
+  assert.equal(closed.completed, file.completed + 1);
+  assert.equal(closed.history.at(-1).solo, solo);
+}
+
+async function exercise() {
+  const p = await (await browser.newContext({ viewport: laptop })).newPage();
+  collect(p);
+  await p.goto(url + '?field');
+  await p.locator('.fd-intro').waitFor();
+  await layout(p, 'board');
+  for (const [i, m] of FIELD_MISSIONS.entries()) {
+    await p.setViewportSize(i % 2 ? mobile : laptop);
+    await p.locator('.fd-rail button').nth(m.chapter).click();
+    await p.locator('[data-field=' + m.id + ']').click();
+    await p.locator('.fd-monitor').waitFor();
+    await layout(p, m.id + ' example');
+    assert.equal(await p.locator('.fd-readings .miss').count(), 0);
+    await btn(p, /introduce fault/i).click();
+    assert.ok(await p.locator('.fd-readings .miss').count());
+    await btn(p, /restore example/i).click();
+    assert.equal(await record(p, m), null);
+    await btn(p, /take guided/i).click();
+    await solve(p, m, false);
+    await p.setViewportSize(i % 2 ? laptop : mobile);
+    await btn(p, /new solo site/i).click();
+    assert.equal(await btn(p, /explain all faults|back to example/i).count(), 0);
+    await solve(p, m, true);
+    await p.keyboard.press('Escape');
+    await p.locator('.fd-rail').waitFor();
+    assert.deepEqual(errors, []);
+    if ((i + 1) % 5 === 0) console.log('PASS guided and solo through ' + m.id);
+  }
+  assert.deepEqual(await p.locator('.fd-numbers b').allTextContents(), [String(FIELD_MISSIONS.length), String(FIELD_MISSIONS.length), '0']);
+  assert.equal(await p.evaluate(() => localStorage.getItem('signalzero.exam.v1') || localStorage.getItem('signalzero.progress.v1')), null);
+  // Start the recheck from the board with a later clock and restore an
+  // invalid half-typed address. A stale tab must not undo a signed receipt.
+  await p.addInitScript(gap => { const now = Date.now(); Date.now = () => now + gap; }, DAY + 3000);
+  await p.reload();
+  await p.locator('.fd-intro').waitFor();
+  await btn(p, /recheck.*F01/i).click();
+  await solve(p, FIELD_MISSIONS[0], true);
+  assert.match(await p.locator('.fd-seal').textContent(), /rechecked/i);
+  await p.goto(url + '?field=F03');
+  await btn(p, /go solo/i).click();
+  await p.locator('#fd-relay').fill('10.15.');
+  assert.ok(await btn(p, /deploy settings/i).isDisabled());
+  await p.reload();
+  assert.equal(await p.locator('#fd-relay').inputValue(), '10.15.');
+  await btn(p, /discard draft/i).click();
+  await btn(p, /request coaching/i).click();
+  await btn(p, /stay solo/i, '.ask-ov').click();
+  assert.equal((await record(p, FIELD_MISSIONS[2])).active.assisted, false);
+  await btn(p, /request coaching/i).click();
+  await btn(p, /use coaching/i, '.ask-ov').click();
+  await btn(p, /explain all faults/i).click();
+  await btn(p, /show one solution/i).click();
+  await p.reload();
+  assert.match(await p.locator('.fd-ticket').textContent(), /one working setup/i);
+  const stale = await p.context().newPage();
+  collect(stale);
+  await stale.goto(url + '?field=F03');
+  await stale.locator('#fd-relay').waitFor();
+  await solve(p, FIELD_MISSIONS[2], false);
+  await stale.locator('#fd-relay').fill('10.0.0.1');
+  await stale.locator('.fd-board').waitFor();
+  assert.match(await stale.locator('.fd-notice').textContent(), /another tab/i);
+  assert.equal((await record(p, FIELD_MISSIONS[2])).active, null);
+  console.log('PASS delayed recheck, invalid draft, coaching conversion, stale tab');
+  await p.context().close();
+}
+
+async function connections() {
+  const p = await browser.newPage({ viewport: laptop });
+  collect(p);
+  await p.goto(url + '?q=low');
+  await p.waitForFunction(() => window.SZ && !document.getElementById('loading'), null, { timeout: 90000 });
+  await p.evaluate(() => { window.SZ.world.frame = () => {}; });
+  await btn(p, /field missions/i, '#title').click();
+  await p.locator('.fd-intro').waitFor();
+  await p.keyboard.press('Escape');
+  await btn(p, /begin night shift/i, '#title').click();
+  await p.locator('.pages button').filter({ hasText: 'Follow the cord' }).click();
+  await p.locator('.fd-monitor').waitFor();
+  const before = await p.evaluate(() => JSON.stringify(window.SZ.eng.s));
+  await btn(p, /take guided/i).click();
+  await solve(p, FIELD_MISSIONS[0], false);
+  assert.equal(await p.evaluate(s => JSON.stringify(window.SZ.eng.s) === s, before), true, 'paused shift changed');
+  await btn(p, /back to shift/i).click();
+  assert.ok(await btn(p, /start incident/i, '.overlay').isVisible());
+  await p.reload();
+  await btn(p, /open the course/i, '#title').click({ timeout: 90000 });
+  await p.locator('.ex .x-course .x-row').first().click();
+  await btn(p, /F01.*Follow the cord/i, '.ex .x-foot').click();
+  await p.locator('.fd-monitor').waitFor();
+  await btn(p, /back to course/i).click();
+  assert.ok(await p.locator('.ex .x-page').isVisible());
+  await p.context().close();
+  console.log('PASS title → work order → original briefing, course manual round trip');
+}
+
+async function flat() {
+  const p = await browser.newPage({ viewport: mobile });
+  collect(p);
+  await p.addInitScript(() => { const fn = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) { return type === 'webgl2' ? null : fn.call(this, type, ...args); };
+  });
+  await p.goto(url);
+  await btn(p, /field missions/i, '#loading').click();
+  await p.locator('.fd-intro').waitFor();
+  await p.keyboard.press('Escape');
+  await btn(p, /open the exam course/i, '#loading').click();
+  await btn(p, /day shift.*field missions/i, '.ex').click();
+  await btn(p, /back to course/i).click();
+  await p.locator('.ex .x-record').waitFor();
+  await p.goto(url + '?field=F01&playtest');
+  assert.equal(await p.locator('.fd').count(), 0);
+  await p.context().close();
+  console.log('PASS WebGL-free missions, course and playtest isolation');
+}
+try {
+  await exercise();
+  await flat();
+  await connections();
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+  server.close();
+}

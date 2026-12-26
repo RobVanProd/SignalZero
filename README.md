@@ -31,6 +31,7 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 | Mode | What it trains |
 |---|---|
 | **Lesson 1: Next hop** (start here; a 2D bench, not the 3D world) | How a host decides where to send a packet: address and prefix length, ARP for the next hop, the default gateway, the return path. It shows a working network first, then guided use, a changed example, one fault, and an unguided case. See [`docs/apprenticeship/`](docs/apprenticeship/). |
+| **Day shift · Field missions** | 40 interactive work orders. Try a working example, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (20 incidents, one persistent network, optional step-by-step coaching throughout) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. Act III pairs similar symptoms across eight handover calls covering port state, trunk tags, DNS, HTTPS, PAT, return routes, IPv6 neighbors and a two-fault finale. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. |
@@ -62,6 +63,7 @@ src/engine/     deterministic network engine (no DOM): L1 negotiation, 802.1Q, P
                 ACLs, PAT, DHCP/DNS/HTTPS services, packet path tracing, simulated clock
 src/cli/        device shells: Cisco IOS-style (modes, abbreviations, ?, Tab), Windows cmd, Ubuntu shell, SSH between them
 src/content/    the district topology, 20 missions, challenge generator + fault library, coach, N10-009 map
+src/field/      day shift instruments, site variations, service tests and field records
 src/exam/       the course: syllabus, 25 chapters, practical exercises, figures, question bank (no DOM)
 src/game/       campaign, challenge, lesson and course runtime, skill evidence, saves, playtest log, app controller, audio
 src/world/      Three.js world: rooms, racks, cables routed through trays, packet particles, holo table, city;
@@ -78,6 +80,7 @@ docs/           simulation model, curriculum, course, identity, QA status and th
 npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through the real UI (desktop and phone); needs `npm run build` first
+npm run test:field      # field jobs on desktop and mobile, offline mode and saves, after a build
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 npm run dev             # rebuild on every change
 node scripts/tools-compare.mjs     # server consoles vs recorded output of the real Ubuntu tools (also part of npm test)

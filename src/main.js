@@ -1,5 +1,7 @@
 // Entry point: loading screen, WebGL capability check, then the game.
 import { App } from './game/app.js';
+import { FieldDesk } from './ui/field.js';
+import { Store } from './game/store.js';
 import { openCourseOnly } from './game/course-only.js';
 import { h, clear } from './ui/dom.js';
 
@@ -16,7 +18,11 @@ function courseInstead() {
   if (params.has('playtest') || params.has('lesson')) return null;
   const el = document.getElementById('loading');
   const button = h('button', { class: 'btn primary', type: 'button', onclick: () => { el.hidden = true; openCourseOnly(() => { el.hidden = false; button.focus(); }); } }, 'Open the exam course');
-  return h('div', { class: 'instead' }, h('p', {}, 'The course for the Network+ exam works without the room. Only the Night Shift tickets of its record have to be closed on another computer.'), button);
+  const desk = h('button', { class: 'btn', type: 'button', onclick: () => {
+    el.hidden = true;
+    new FieldDesk({ store: new Store(), exit: () => { el.hidden = false; desk.focus(); } });
+  } }, 'Field missions');
+  return h('div', { class: 'instead' }, h('p', {}, 'The course for the Network+ exam works without the room. Only the Night Shift tickets of its record have to be closed on another computer.'), button, ' ', desk);
 }
 
 function webgl2() {
@@ -31,6 +37,16 @@ function fontsReady() {
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
+  const url = new URL(location.href);
+  const params = url.searchParams;
+  if (params.has('field') && !params.has('lesson') && !params.has('playtest')) {
+    const id = params.get('field');
+    params.delete('field');
+    await fontsReady();
+    document.getElementById('loading').remove();
+    new FieldDesk({ store: new Store(), exitText: 'Main game', exit: () => location.replace(url.href) }, id);
+    return;
+  }
   if (!webgl2()) return fail('The room needs WebGL 2', 'The browser did not provide a WebGL 2 context. Use a current Chrome, Edge, Firefox or Safari, and check that hardware acceleration is switched on in its settings.', null, courseInstead());
   await fontsReady();
   requestAnimationFrame(() => {

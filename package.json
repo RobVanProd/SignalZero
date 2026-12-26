@@ -10,6 +10,7 @@
     "test:browser": "node tests/browser/run.mjs",
     "dev": "node scripts/build.mjs --watch",
     "test:lesson": "node tests/browser/lesson.mjs",
+    "test:field": "node tests/browser/field.mjs",
     "test:ui": "node tests/browser/ui.mjs"
   },
   "dependencies": {

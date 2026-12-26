@@ -1,0 +1,52 @@
+// A field mission has one teaching site and seven work sites. The chapter order
+// provides a route for beginners. Every instrument is also available on demand.
+import { FIRST_HOP } from './first-hop.js';
+import { PATHS } from './paths.js';
+import { PLANT } from './plant.js';
+import { RADIO } from './radio.js';
+import { CLOUD } from './cloud.js';
+import { ACCESS } from './access.js';
+import { OPERATIONS } from './operations.js';
+import { RECOVERY } from './recovery.js';
+
+const plan = [
+  ['First contact', 'Trace a request from a wall jack to a working application.', FIRST_HOP],
+  ['Paths through Halden', 'Plan addresses, separate traffic and keep a spare path ready.', PATHS],
+  ['Physical plant', 'Trace copper, light, data and power through the equipment room.', PLANT],
+  ['Wireless', 'Plan channels, place radios and keep clients moving between cells.', RADIO],
+  ['Cloud and edge', 'Route through virtual networks and test the loss of a whole zone.', CLOUD],
+  ['Trust and access', 'Restore the right access while keeping private services private.', ACCESS],
+  ['Network operations', 'Read telemetry, test a theory and rehearse a safe rollout.', OPERATIONS],
+  ['Disaster recovery', 'Lose a router or a whole site. Measure recovery from the user’s end.', RECOVERY],
+];
+
+// Different technicians leave different amounts of the installation intact.
+// Rotate the set of existing faults, preserving the site plan and all valid
+// repairs. Site zero demonstrates the complete failure on the bench.
+function site(spec, n) {
+  const job = spec.make(n);
+  if (!n) return job;
+  const faults = job.fields.filter(f => f.ref !== f.start);
+  const seed = n + Number(spec.id.slice(1));
+  const repaired = seed % (1 + Math.floor(faults.length / 2));
+  for (let i = 0; i < repaired; i++) {
+    const f = faults[(i + n + Math.floor(seed / 3)) % faults.length];
+    f.start = f.ref;
+  }
+  return job;
+}
+
+export const CHAPTERS = plan.map(([title, blurb, jobs], i) => ({
+  title, blurb, no: String(i + 1).padStart(2, '0'),
+  jobs: jobs.map(job => ({ ...job, make: n => site(job, n), chapter: i, objectives: [...new Set(job.on.map(k => k.slice(0, 3)))] })),
+}));
+export const FIELD_MISSIONS = CHAPTERS.flatMap(ch => ch.jobs);
+export const fieldMission = id => FIELD_MISSIONS.find(m => m.id === id);
+export const fieldFor = objective => FIELD_MISSIONS.filter(m => m.objectives.includes(objective));
+
+// The trainer at a briefing always works on a different plant from the shift.
+const warmups = [
+  'F01', 'F03', 'F04', 'F08', 'F07', 'F09', 'F03', 'F06', 'F11', 'F29',
+  'F10', 'F08', 'F01', 'F07', 'F04', 'F05', 'F21', 'F08', 'F10', 'F02',
+];
+export const primerFor = id => fieldMission(warmups[Number(id.slice(1)) - 1]);

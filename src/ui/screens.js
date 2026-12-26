@@ -4,6 +4,8 @@
 import { h, clear, overlay, ask, fmtDuration, segments } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, stamp, skyline, lightMark, paperMark, formName } from './forms.js';
+import { FIELD_MISSIONS, primerFor } from '../field/index.js';
+import { fieldRecord } from './field.js';
 import { cityLine } from '../exam/skyline.js';
 import { PLACE, DISTRICT_IDS, districtStates } from '../brand/halden.js';
 import { MISSIONS, ACTS } from '../content/missions.js';
@@ -57,6 +59,7 @@ export function titleScreen(app) {
   const [form, title, text, strip, go] = stubs[lead]();
   const stub = (label, form, title, strip, text, go, cls = '') => h('section', { class: `stub sheet holes ${cls}`, 'aria-label': label }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), form)), h('h2', {}, title), strip, text.map(t => h('p', {}, t)), go);
   const course = app.courseInfo();
+  const field = course && fieldRecord(app.store);
   const points = course?.all.reduce((a, o) => a + o.total, 0);
   const held = course?.all.reduce((a, o) => a + o.n.held, 0);
   const el = h('div', { id: 'title' },
@@ -74,6 +77,7 @@ export function titleScreen(app) {
       h('nav', { class: 'tt-menu', 'aria-label': 'Menu' },
         lead === 'begin' ? null : item(save ? 'New campaign' : 'Begin night shift', plural(MISSIONS.length, 'incident'), () => app.newCampaign()),
         lead === 'lesson' ? null : item('Lesson 1: Next hop', lesson || 'see it working first', openLesson, 'apprentice'),
+        field && item('Field missions', field.due ? field.due + ' rechecks due' : field.done ? field.done + ' closed · ' + field.solo + ' solo' : FIELD_MISSIONS.length + ' guided or solo', () => app.openField()),
         item('Incident replay', 'any solved incident', () => app.openMissionSelect()),
         item('Night Shift challenge', 'randomized, unguided', () => app.openChallengeSetup()),
         item('Skill evidence', 'what you have shown', () => app.openSkills()),
@@ -84,6 +88,7 @@ export function titleScreen(app) {
 }
 
 export function briefing(app, m, onGo) {
+  const primer = app.courseOn && primerFor(m.id);
   const untaught = LESSONS.filter(L => L.prepares.includes(m.id) && !app.progress.lessons?.[L.id]);
   const states = districtStates(app.eng.s);
   const dark = app.eng.s.flows.filter(f => !app.eng.s.flowState[f.id]?.ok).length;
@@ -99,6 +104,7 @@ export function briefing(app, m, onGo) {
       h('b', {}, 'BEFORE YOU START  /  '), FIELD_NOTES[m.id],
       h('p', { class: 'small' }, `Follow the orange marker and NEXT STEP for ${app.coach.steps.length} steps. You can turn coaching off in Settings.`)) : null,
     h('p', { class: 'muted small' }, 'The simulator checks real behavior (does traffic actually flow?), not a specific command. Any correct fix works. After the fix you must verify it from where users are.'),
+    primer && h('p', { class: 'pages' }, 'Practice first · ', h('button', { class: 'linkish', type: 'button', onclick: () => app.openField(primer.id) }, primer.tool + '  /  ' + primer.title), '  ·  Your shift stays paused.'),
     objectiveTags(m.objectives),
   ], h('button', { class: 'btn primary', onclick: () => { ov.remove(); onGo(); } }, 'Start incident', icon('go')));
   const ov = overlay(card, { dismissable: false });
@@ -139,6 +145,7 @@ export function shiftComplete(app, results) {
   }, [
     h('p', {}, `${plural(results.length, 'incident')} resolved. That is guided practice: the incidents were scripted and hints were available.`),
     h('p', {}, 'The next step is the one that matters for real skill: Night Shift challenges reshuffle the addressing plan, inject faults you have not seen in that combination, and remove the trainer notes. Come back tomorrow for the delayed-recall evidence.'),
+    app.courseOn && h('p', {}, h('button', { class: 'linkish', onclick: () => app.openField() }, 'Day shift · Field missions'), '  /  Take on wireless, cloud and recovery jobs across Halden.'),
     app.courseOn ? h('p', {}, 'Preparing for Network+? A shift cannot show you everything the exam asks for. The exam course goes through its whole list of objectives.') : null,
     h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Incident', 'Time', 'Hints', 'Changes'].map(x => h('th', {}, x)))), h('tbody', {}, results.map(r => h('tr', {}, h('td', {}, r.title), h('td', { class: 'mono' }, fmtDuration(r.simSeconds)), h('td', { class: 'mono' }, r.hints), h('td', { class: 'mono' }, r.changes))))),
   ], [h('button', { class: 'btn', onclick: () => { ov.remove(); app.showTitle(); } }, 'Title screen'), app.courseOn ? h('button', { class: 'btn', onclick: () => { ov.remove(); app.showTitle(); app.openExam(); } }, 'Open the exam course') : null, h('button', { class: 'btn primary', onclick: () => { ov.remove(); app.openChallengeSetup(); } }, 'Try a Night Shift challenge', icon('go'))]);
@@ -201,6 +208,7 @@ export function challengeDone(app, res) {
 
 export function skills(app) {
   const p = app.progress;
+  const field = app.courseOn && fieldRecord(app.store);
   const NAMES = ['none yet', 'guided', 'unguided', 'delayed recall', 'transfer'];
   const rows = [];
   for (const dom of [1, 2, 3, 4, 5]) {
@@ -216,6 +224,7 @@ export function skills(app) {
   const shown = OBJECTIVES.filter(o => level(p.objectives[o.id]) > 0).length;
   const card = sheet({ form: 'practice', width: 1000, eyebrow: 'On shift · mapped to Network+ N10-009 (unofficial)', title: 'What you have shown, not what you have read', info: [['With evidence', `${shown} / ${OBJECTIVES.length}`], ['Unguided', String(OBJECTIVES.filter(o => level(p.objectives[o.id]) > 1).length)]] }, [
     h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomized challenge with no hints. DELAYED: an unguided success at least a day after the first success of any kind. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', app.courseOn ? ' "No incident" means that the shift does not cover it; the exam course does.' : ''),
+    field && h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => app.openField() }, 'Day shift · Field missions'), '  /  Separate record  ·  ', field.done, ' closed  ·  ', field.solo, ' solo  ·  ', field.retained, ' rechecked'),
     h('div', { class: 'ladder' }, ['ID', 'Objective', 'Guided', 'Unguided', 'Delayed', 'Transfer'].map(x => h('div', { class: 'lh' }, x)), rows),
     h('h4', {}, 'Transfer labs (outside the game)'),
     h('div', { class: 'labs' }, Object.entries(TRANSFER_LABS).map(([id, text]) => h('div', { class: 'sideblock' }, h('b', { class: 'mono' }, id), ' ', h('span', { class: 'muted' }, objTitle(id)), h('p', {}, text),
@@ -295,7 +304,7 @@ export function settingsCard(app) {
         row('Sound volume', range('volume', 0, 1, 0.05)),
         row('Unlock all incidents', seg('unlockAll', [[false, 'No'], [true, 'Yes']])),
         row('Playtest log', h('div', { role: 'group' }, h('button', { class: 'btn small', onclick: () => app.exportTelemetry() }, 'Export JSON'), h('span', { class: 'muted small', style: { marginLeft: '10px' } }, `Local only. Nothing is uploaded.${minutes === null ? '' : ` Minutes at the screen since "Begin night shift": ${Math.floor(minutes)}.`}`))),
-        row('Reset', h('div', { role: 'group' }, h('button', { class: 'btn small danger', onclick: async () => { if (await ask({ title: 'Delete everything?', text: 'This removes everything the game has stored in this browser: the saved shift, lesson, exam course, skill evidence, settings and playtest log. It cannot be undone.', ok: 'Delete it all', cancel: 'Keep it', danger: true })) app.resetAll(); } }, 'Delete all local data')))),
+        row('Reset', h('div', { role: 'group' }, h('button', { class: 'btn small danger', onclick: async () => { if (await ask({ title: 'Delete everything?', text: 'This removes everything the game has stored in this browser: the saved shift, lesson, field missions, exam course, skill evidence, settings and playtest log. It cannot be undone.', ok: 'Delete it all', cancel: 'Keep it', danger: true })) app.resetAll(); } }, 'Delete all local data')))),
       note),
     h('div', { class: 'ft' }, h('button', { class: 'btn primary', onclick: close }, 'Done')));
   const ov = overlay(card, { onClose: close });
@@ -318,7 +327,7 @@ export function about(app) {
       h('li', {}, 'On shift: no wireless RF, VPN, NTP, SNMP, cloud, link aggregation, QoS or real TCP state machines. ACL denies are silent drops. Windows negative DNS caching is not modeled.'),
       h('li', {}, 'Packet loss, latency and voice MOS are modeled per link and are illustrative, not measured.'),
       h('li', {}, 'The city and the room lights are a display of service health, not a model of a power grid.'),
-      app.courseOn ? h('li', {}, 'What the shift cannot simulate (radio, cloud, VPN, monitoring, recovery) is taught in the exam course with questions and practicals. They are our own; none comes from the real exam.') : null,
+      app.courseOn ? h('li', {}, 'Field missions simulate selected measurements in radio planning, cloud, VPN, monitoring and recovery. Each model uses the limits printed on its site plan. The exam course adds original questions and practicals.') : null,
       h('li', {}, app.courseOn ? 'This has not been validated with learners yet. Neither finishing the shift nor meeting the bar of the exam course is proof that you will pass the Network+ exam: nobody has compared them with exam results so far.'
         : 'This has not been validated with learners yet. Finishing it is not evidence that you are ready for the Network+ exam.')),
     h('p', { class: 'muted' }, 'See docs/SIMULATION_MODEL.md and docs/QA_AND_NEXT_ITERATION.md in the repository for details and the playtest protocol.'),
@@ -336,6 +345,7 @@ export function pauseMenu(app) {
     h('div', { class: 'bd' }, h('div', { class: 'menu' },
       h('button', { class: 'btn primary', onclick: close }, 'Resume'),
       app.mission() ? h('button', { class: 'btn', onclick: go(() => app.showBriefingAgain()) }, 'Incident briefing') : null,
+      app.courseOn && h('button', { class: 'btn', onclick: () => app.openField() }, 'Field missions'),
       h('button', { class: 'btn', onclick: go(() => guide(app)) }, 'Field guide'),
       h('button', { class: 'btn', onclick: go(() => skills(app)) }, 'Skill evidence'),
       app.courseOn ? h('button', { class: 'btn', onclick: go(() => app.openExam('manual')) }, 'Look something up in the manual') : null,

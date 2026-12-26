@@ -97,7 +97,9 @@ export function record(x) {
         h('p', {}, `${POINTS.size} windows, one for each thing on the exam's published list. A window lights when you get it right on two different days. Not when you have read about it.`)),
       h('section', { class: 'stub sheet holes x-next' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), `Next · ${kind}`), due ? h('span', {}, `${due} waiting`) : null), h('h2', {}, title), h('p', {}, text), h('button', { class: 'btn primary', type: 'button', onclick: go }, label, icon('go'))),
       city, tip, bar(x), papers(x)),
-    h('h3', { class: 'x-h' }, 'The course, in the order that makes sense'), course,
+    h('h3', { class: 'x-h' }, 'The course, in the order that makes sense'),
+    x.host.field && h('div', { class: 'x-play' }, h('button', { class: 'chip', type: 'button', onclick: () => x.host.field() }, 'Day shift · Field missions'), h('small', {}, 'Work on a different site after each lesson. The manual links to relevant jobs.')),
+    course,
     h('p', { class: 'x-legal' }, `Unofficial. Not affiliated with or endorsed by CompTIA. The structure follows the published ${EXAM.code} objectives (${EXAM.source.toLowerCase()}, checked ${EXAM.checked}); every text, question and practical is our own, and none of them comes from the real exam.`),
     h('p', { class: 'x-legal' }, 'Found a mistake? A question shows its number once it is answered. Send us the number and what is wrong: ', h('a', { href: ISSUES, target: '_blank', rel: 'noopener' }, ISSUES.replace('https://', '')), '.'));
 }
