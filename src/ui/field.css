@@ -489,3 +489,26 @@
   .vpn-line>span:first-child{min-width:35px}
   .vpn-line b{min-width:35px}
 }
+
+/* Search works across chapters while keeping the player's place on return. */
+.fd-board>[hidden]{display:none}
+.fd-find,.fd-results{grid-column:1/-1;min-width:0}
+.fd-find{display:grid;grid-template-columns:auto minmax(12ch,1fr) auto auto;align-items:center;gap:10px 16px}
+.fd-find :is(input,select){min-width:0;width:100%;border:1.5px solid var(--rule2);background:var(--night);color:var(--paper);padding:8px 11px;height:42px;font:500 16px var(--sans);color-scheme:dark}
+.fd-find select{cursor:pointer;color:var(--data)}
+.fd-find input::placeholder{color:var(--muted)}
+.fd-find-count{grid-column:1/-1}
+.fd-find-count:empty{display:none}
+.fd-results{margin-top:-8px}
+.fd-results p{margin:0;padding:18px}
+.fd-results .fd-entry>span{min-width:0;flex:1;overflow-wrap:anywhere}
+.fd-results .fd-entry small{display:block;margin-top:4px}
+@media(max-width:760px){
+  .fd-find{grid-template-columns:minmax(0,1fr) auto;gap:7px}
+  .fd-find :is(label,input){grid-column:1/-1}
+  .fd-find .btn{height:42px}
+  .fd-results .fd-entry{display:grid;grid-template-columns:auto 1fr;align-items:start}
+  .fd-results .fd-entry>span{grid-area:1/2/3/3}
+  .fd-results .fd-entry em{max-width:78px;margin:0}
+  .fd-results .fd-entry b:last-child{display:none}
+}

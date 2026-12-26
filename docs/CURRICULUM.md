@@ -17,6 +17,8 @@ These records measure different things. The same technique can appear on the ben
 
 ## What to practice next
 
+Use **Find field work** for a topic or command across chapters. An order with a matching tool comes before a passing mention in a lesson. An objective number such as `2.3` matches the documented links. Select **Dispatch calls** to search the callers and their three instruments. **Ready for solo** finds a first independent attempt after guided work. **Rechecks due** opens a fresh solo attempt or resumes an existing draft.
+
 For a continuous sequence, choose **Field missions → Training route**. The seven stages put each dispatch call after its three instruments. [See the full order](FIELD_MISSIONS.md#training-route). A saved draft takes priority, then a due recheck, then new work. The route offers the next new step even with reviews pending. Replaying a suggested night incident uses an independent copy of the city. A win records the same guided evidence as other incident replays.
 
 On **Field missions → Network+ practice plan**, choose one of the five domains. Each objective lists a suggested next job, related night calls, review points and two kinds of topic links. The plan reads existing records. Simply opening it grants no credit.

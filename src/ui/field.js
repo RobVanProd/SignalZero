@@ -16,6 +16,7 @@ import { DispatchScreen, dispatchLabel, callRecords } from './field-dispatch.js'
 import { callFor, callUsing } from '../field/calls.js';
 import { itinerary } from '../field/route.js';
 import { trainingRoute, nextTask } from './field-route.js';
+import { catalog } from './field-catalog.js';
 
 const load = (store, m) => openFile(store.load(FIELD_KEY + m.id));
 const statuses = (store, now = Date.now()) => Object.fromEntries(FIELD_MISSIONS.map(m => [m.id, statusOf(load(store, m), now)]));
@@ -41,6 +42,7 @@ export class FieldDesk {
 
   back() {
     if (this.fromRoute != null) return this.route(this.fromRoute);
+    if (this.search?.last && this.dispatch?.current) return this.board();
     if (this.dispatch?.current) return this.dispatch.roster();
     if (this.m || this.inPlan || this.dispatch || this.inRoute) return this.board();
     this.exit();
@@ -82,7 +84,8 @@ export class FieldDesk {
 
   page(body, keep = false) {
     const back = (this.m || this.inPlan || this.dispatch || this.inRoute) &&
-      button(this.fromRoute != null ? '← Route' : this.dispatch?.current ? '← Calls' : '← Board', () => this.back(), 'small ghost');
+      button(this.fromRoute != null ? '← Route' : this.search?.last ? '← Results' :
+        this.dispatch?.current ? '← Calls' : '← Board', () => this.back(), 'small ghost');
     this.notice = h('div', { class: 'fd-notice', role: 'alert' }, this.warning || '');
     const top = h('header', { class: 'fd-head' },
       h('div', { class: 'fd-brand' }, lightMark(31), h('div', {}, h('b', {}, 'Day shift'), tag('Field missions'))),
@@ -173,7 +176,13 @@ export class FieldDesk {
     CHAPTERS.forEach((ch, i) => rail.append(h('button', { type: 'button', onclick: () => fill(i, true) },
       h('span', {}, ch.no), ch.title, h('small', {}, count(ch.jobs, st, 'done'), '/', ch.jobs.length))));
     fill(this.chapter ?? next.job?.chapter ?? fieldMission(next.call.stations[0].field).chapter);
-    this.page(h('div', { class: 'fd-board' }, intro, indicators, rail, list));
+    const finder = catalog(this, st, records, rail, list);
+    this.page(h('div', { class: 'fd-board' }, intro, indicators, finder, rail, list));
+    if (this.search.last) {
+      const row = this.root.querySelector('[data-result="' + this.search.last + '"]');
+      (row || this.root.querySelector('#fd-find')).focus();
+      this.search.last = null;
+    }
   }
 
   open(m, solo = false) {

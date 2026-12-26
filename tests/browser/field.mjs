@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import { pathToFileURL } from 'node:url';
 import { FIELD_MISSIONS, fieldMission } from '../../src/field/index.js';
 import { FIELD_KEY, DAY, validPlan } from '../../src/field/run.js';
 import { CALLS } from '../../src/field/calls.js';
@@ -12,7 +13,8 @@ import { settings } from '../../src/field/instruments.js';
 import { trialsFor, experiment } from '../../src/field/experiments.js';
 import { repairStep } from '../../src/field/walkthrough.js';
 
-const html = fs.readFileSync(process.env.SZ_HTML || new URL('../../dist/signal-zero.html', import.meta.url));
+const artifact = process.env.SZ_HTML ? pathToFileURL(process.env.SZ_HTML) : new URL('../../dist/signal-zero.html', import.meta.url);
+const html = fs.readFileSync(artifact);
 const server = http.createServer((_, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(html);
@@ -23,16 +25,16 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errors = [];
 const laptop = { width: 1280, height: 720 }, mobile = { width: 360, height: 800 };
-const collect = p => {
+const collect = (p, allowed = url) => {
   p.setDefaultTimeout(12000);
   p.on('pageerror', e => errors.push(String(e.stack || e)));
-  p.on('request', r => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) errors.push('External request ' + r.url()); });
+  p.on('request', r => { if (!r.url().startsWith(allowed) && !/^(data|blob):/.test(r.url())) errors.push('External request ' + r.url()); });
 };
 const btn = (p, re, scope = '.fd') => p.locator(scope).getByRole('button', { name: re });
 const record = (p, m) => p.evaluate(key => JSON.parse(localStorage.getItem(key)), FIELD_KEY + m.id);
 async function layout(p, stage) {
   const issues = await p.locator('.fd').evaluate(el => {
-    const tests = [el, ...el.querySelectorAll('.fd-scroll, .fd-inner, .fd-head, .fd-instrument, .fd-ticket, .fd-entry, .fd-rail, .fd-settings, .fd-buttons, .fd-floor, .fd-spectrum, .fd-path, .fd-bars, .fd-rack, .fd-records, .fd-records pre, .fp-inside')];
+    const tests = [el, ...el.querySelectorAll('.fd-scroll, .fd-inner, .fd-head, .fd-instrument, .fd-ticket, .fd-entry, .fd-rail, .fd-find, .fd-results, .fd-settings, .fd-buttons, .fd-floor, .fd-spectrum, .fd-path, .fd-bars, .fd-rack, .fd-records, .fd-records pre, .fp-inside')];
     return tests.filter(e => e.scrollWidth > e.clientWidth + 2).map(e => [e.className, e.scrollWidth, e.clientWidth]);
   });
   assert.deepEqual(issues, [], stage);
@@ -302,6 +304,93 @@ async function flat() {
   assert.equal(await p.locator('.fd').count(), 0);
   await p.context().close();
   console.log('PASS WebGL-free missions, course and playtest isolation');
+}
+
+async function offline() {
+  const p = await browser.newPage({ viewport: laptop, offline: true });
+  // Supply only the entry document from disk. This also works in profiles
+  // where file: navigation is disabled. Nothing else can use the network.
+  const entry = (process.env.SZ_TEST_FILE ? artifact.href : url) + '?field=route';
+  collect(p, entry);
+  if (!process.env.SZ_TEST_FILE) await p.route(entry, route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+  const first = FIELD_MISSIONS[0];
+  await p.goto(entry);
+  await p.locator('[data-take=F01]').click();
+  await btn(p, /take guided/i).click();
+  const started = await record(p, first);
+  await p.reload();
+  await p.locator('[data-take=F01]').click();
+  await p.locator('.fd-settings').waitFor();
+  assert.deepEqual((await record(p, first)).active, started.active);
+  await solve(p, first, false);
+  await p.reload();
+  await p.locator('[data-take=F01]').click();
+  await solve(p, first, true);
+  assert.deepEqual(errors, []);
+  await p.context().close();
+  console.log('PASS offline HTML resumes a draft and advances to a separate solo site');
+}
+
+async function catalog() {
+  const p = await browser.newPage({ viewport: { width: 320, height: 680 } });
+  collect(p);
+  await p.goto(url + '?field');
+  const input = p.getByRole('searchbox', { name: /find field work/i });
+  const filter = p.getByRole('combobox', { name: /filter field work/i });
+  const rows = p.locator('[data-result]');
+  await input.fill('DHCP');
+  await layout(p, 'narrow search');
+  assert.equal(await rows.first().getAttribute('data-result'), 'F03');
+  await input.fill('show ip route');
+  await input.press('Enter');
+  assert.equal(await p.locator(':focus').getAttribute('data-result'), 'F92');
+  await p.keyboard.press('Enter');
+  await p.locator('.fd-ticket').waitFor();
+  await p.keyboard.press('Escape');
+  assert.equal(await input.inputValue(), 'show ip route');
+  assert.equal(await p.locator(':focus').getAttribute('data-result'), 'F92');
+  await p.keyboard.press('Escape');
+  assert.equal(await input.inputValue(), '');
+  await input.fill('zzzzz');
+  await input.press('Enter');
+  assert.equal(await rows.count(), 0);
+  await input.press('Escape');
+  await filter.selectOption('calls');
+  assert.equal(await rows.count(), CALLS.length);
+  await layout(p, 'narrow call search');
+  assert.deepEqual(await p.evaluate(() => Object.keys(localStorage)), []);
+  await input.fill('D1');
+  await input.press('Enter');
+  await p.locator('.dp-idle').waitFor();
+  await btn(p, /Results/i, '.fd-head').click();
+  assert.equal(await rows.count(), 1);
+  await btn(p, /^Clear$/i, '.fd-find').click();
+  await p.setViewportSize(laptop);
+  await input.fill('F1');
+  await rows.click();
+  await btn(p, /take guided/i).click();
+  await p.keyboard.press('Escape');
+  await input.clear();
+  await filter.selectOption('active');
+  assert.equal(await rows.count(), 2);
+  await p.locator('[data-result=F01]').click();
+  await solve(p, FIELD_MISSIONS[0], false);
+  await p.keyboard.press('Escape');
+  await filter.selectOption('solo');
+  await rows.click();
+  await solve(p, FIELD_MISSIONS[0], true);
+  await p.keyboard.press('Escape');
+  assert.equal(await rows.count(), 0);
+  await filter.selectOption('due');
+  assert.equal(await rows.count(), 0);
+  await p.addInitScript(gap => { const now = Date.now(); Date.now = () => now + gap; }, DAY + 3000);
+  await p.reload();
+  await filter.selectOption('due');
+  await rows.click();
+  await solve(p, FIELD_MISSIONS[0], true);
+  assert.match(await p.locator('.fd-seal').textContent(), /rechecked/i);
+  await p.context().close();
+  console.log('PASS field search by command, ID and progress, keyboard return, calls and rechecks');
 }
 
 async function route() {
@@ -598,7 +687,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

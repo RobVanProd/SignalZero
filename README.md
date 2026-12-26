@@ -8,7 +8,7 @@ A first-person network operations game, and a course for the CompTIA Network+ ex
 
 ## Play
 
-**[Play SIGNAL//ZERO live](https://robvanprod.github.io/SignalZero/)**: no download or installation required.
+**[Play the published build](https://robvanprod.github.io/SignalZero/)**. For this branch’s full training route, open its [offline game](dist/signal-zero.html) in your browser after downloading it.
 
 GitHub Pages automatically tests, builds and deploys the latest source when changes are pushed to the default branch (`ccr-4b891939-1lgafn`). The deployment can also be started manually from the repository's **Actions → Deploy game to GitHub Pages** workflow.
 
@@ -31,6 +31,8 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 For a guided sequence, go from Lesson 1 to **Field missions → Training route**. Seven stages weave the 105 field missions together with their 35 dispatch calls. After a guided repair the route suggests a new site solo. A call follows practice on all three of its instruments. From the title screen you can also open **Night shift practice** on the route to work in a separate copy of the district. For the route without 3D, use `?field=route`.
 
 Start with **Lesson 1** to see how a host chooses its next hop. Try **Field missions → F01** at a working patch panel. Change one lead and see which outlets still work. On the guided job, use the coach’s setting links to work one check at a time. Rehearse your draft on a copy before deployment. Repair a different site, then use **New solo site** to prove you can read unfamiliar labels. In the room, take the first night incident. **M** opens the map and **H** opens the field guide. Each briefing offers a separate practice bench.
+
+Use **Find field work** to jump to a term, objective or command. Try `DNS`, `2.3` or `show ip route`. Filter for drafts, new jobs, first solo attempts, due rechecks or dispatch calls.
 
 At **F91–F95**, choose a tool or type a command from the test kit. Compare the recorded evidence with the current simulated result. The console works offline and has no access to a real network.
 
