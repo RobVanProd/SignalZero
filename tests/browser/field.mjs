@@ -16,6 +16,7 @@ import { firstWatch } from './first-watch.mjs';
 import { copperLesson } from './copper-lesson.mjs';
 import { clinicLesson } from './clinic-lesson.mjs';
 import { subnetLesson } from './subnet-lesson.mjs';
+import { changeReview } from './change-review.mjs';
 import { checkRepeats } from './rechecks.mjs';
 import { daybreakLesson } from './daybreak-lesson.mjs';
 import { recoveryLesson } from './recovery-lesson.mjs';
@@ -376,6 +377,14 @@ async function subnets() {
   const p = await browser.newPage({ viewport: laptop });
   collect(p);
   try { await subnetLesson(p, url); }
+  finally { await p.context().close(); }
+}
+
+async function review() {
+  const context=await browser.newContext({viewport:laptop});
+  const p=await context.newPage();
+  collect(p);
+  try { await changeReview(p,url,layout,collect); }
   finally { await p.context().close(); }
 }
 
@@ -866,7 +875,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, welcome, reading, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, offers, recovery, daybreak, rechecks, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, welcome, reading, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, offers, recovery, daybreak, rechecks, plan, review, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

@@ -1,6 +1,8 @@
 // Takes the pictures of the README and of docs/EXAM_COURSE.md from a build, so that they can be taken again whenever
 // the game changes.   npm run build && node scripts/screenshots.mjs [name …]
-// Names: title route field lease clinic noc console wireless debrief ticket-closed course mobile. Another build: SZ_HTML=<file>, another folder: OUT=<dir>
+// Names: title route intro field review lease clinic reading subnet survey window offers recovery noc console wireless
+//        plant access station engineer debrief ticket-closed course mobile.
+// Another build: SZ_HTML=<file>, another folder: OUT=<dir>
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -50,6 +52,26 @@ function learner() {
   return { exam: l.st, at: new Date(l.start + 32 * DAY), report: r };
 }
 
+async function lab(id, fault) {
+  if (fault) return open({query:'?q=low&lesson='+id+'&start=transfer&fault='+fault});
+  const p = await open({query:'?field=route'});
+  await p.locator('[data-lesson='+id+']').click();
+  return p;
+}
+async function wall(index) {
+  const p = await open({query:'?q=low'});
+  await p.evaluate(index=>window.__SZ__.app.replayMission(index-1),index);
+  await p.getByText('Start incident').click();
+  await p.evaluate(()=>window.__SZ__.open('WALL'));
+  await p.waitForSelector('.fd-live');
+  return p;
+}
+async function picture(p,name) {
+  await p.waitForTimeout(600);
+  await still(p,name);
+  return p;
+}
+
 const shots = {
   async title() { const p = await open(); await p.waitForTimeout(6000); await still(p, 'title'); return p; },
   async route() {
@@ -57,11 +79,27 @@ const shots = {
     await still(p, 'route');
     return p;
   },
+  async intro() {
+    const p = await lab('L01');
+    const card=p.locator('.bn-card');
+    for (const device of ['SW1','R1']) {
+      if (device==='R1') await card.getByRole('button',{name:/Try a longer/}).click();
+      await p.locator('g[data-dev='+device+']').click();
+      await card.locator('.chip').click();
+      await p.locator('.bn-term input').press('Enter');
+    }
+    return picture(p,'intro');
+  },
   async field() {
     const p = await open({ query: '?field=F02' });
     await p.locator('.fd-stages button').nth(1).click();
     await still(p, 'field');
     return p;
+  },
+  async review() {
+    const p=await open({query:'?field=review'});
+    await p.locator('[data-review=sample]').click();
+    return picture(p,'review');
   },
   async lease() {
     const p = await open({ query: '?field=route' });
@@ -97,6 +135,92 @@ const shots = {
     await p.locator('.bn-check-link').click();
     await still(p, 'clinic');
     return p;
+  },
+  async subnet() {
+    const p = await lab('L08');
+    const card=p.locator('.bn-card');
+    const pick=i=>card.locator('.bn-opt').nth(i).click();
+    const plan=async (label,len,last)=>{
+      await p.locator('.bn-sheet-button').click();
+      for (const [kind,n] of [['len',len],['last',last],['end',last+1]])
+        await p.locator('[data-block="'+label+'-'+kind+'"]').fill(String(n));
+    };
+    await card.getByRole('button',{name:/^Start/i}).click();
+    await pick(1);
+    await plan('lan',26,62);
+    await p.getByRole('button',{name:/check plan/i}).click();
+    for(const i of [0,0]){
+      await card.getByRole('button',{name:/continue/i}).click();
+      await pick(i);
+    }
+    await plan('far',27,94);
+    return picture(p,'subnet');
+  },
+  async survey() {
+    const p=await lab('L11','overlap');
+    await p.locator('.bn-survey').click();
+    for (const name of ['desk','wall','dispatch','street']) await p.locator('[data-air='+name+']').click();
+    return picture(p,'survey');
+  },
+  async window() {
+    const p=await lab('L12','boot-only');
+    await p.locator('.bn-window').click();
+    for(const name of ['capture','call','boot']) await p.locator('[data-window='+name+']').click();
+    return picture(p,'window');
+  },
+  async offers() {
+    const p=await lab('L13','trusted');
+    await p.locator('.bn-mirror').click();
+    await p.locator('[data-monitor=arm]').click();
+    await p.locator('[data-monitor=back]').click();
+    await p.locator('.bn-term input').fill('ipconfig /renew');
+    await p.locator('.bn-term input').press('Enter');
+    await p.locator('.bn-mirror').click();
+    await p.locator('[data-packet="2"]').click();
+    return picture(p,'offers');
+  },
+  async reading() {
+    const p=await lab('L02');
+    const card=p.locator('.bn-card');
+    await card.getByRole('button',{name:/^Start/}).click();
+    await card.getByRole('button',{name:/default gateway/i}).click();
+    await card.locator('.bn-cmd .chip').first().click();
+    await p.press('.bn-term input','Enter');
+    await p.locator('.ro-open').click();
+    await p.locator('.ro-choice').filter({hasText:'settings the client'}).click();
+    return picture(p,'reading');
+  },
+  async recovery() {
+    const p=await lab('L14','interval');
+    await p.locator('.bn-drill').click();
+    for(const k of ['sweep','east','west','region']) await p.locator('[data-drill='+k+']').click();
+    return picture(p,'recovery');
+  },
+  async plant() {
+    const p=await wall(42);
+    await p.locator('[data-pl=crossed]').click();
+    await p.locator('[data-pl=trace]').click();
+    await p.locator('.fd-live .fd-scroll').evaluate(e=>e.scrollTop=0);
+    return picture(p,'plant');
+  },
+  async access() {
+    return picture(await wall(52),'access');
+  },
+  async station() {
+    const p=await wall(60);
+    await p.locator('[data-pl=region]').click();
+    await p.locator('.fd-live .fd-scroll').evaluate(e=>e.scrollTop=0);
+    return picture(p,'station');
+  },
+  async engineer() {
+    const p=await open({query:'?q=low'});
+    await p.evaluate(()=>window.__SZ__.app.startChallenge({primary:'dns-stale',seed:535,faults:2}));
+    await p.click('text=Take the ticket');
+    await p.evaluate(()=>window.__SZ__.app.openMenu());
+    await p.locator('[data-engineer=open]').click();
+    await p.click('text=Show walkthrough');
+    await p.locator('[data-engineer=compare]').click();
+    return picture(p,'engineer');
   },
   async wireless() {
     const p = await open({ query: '?q=low' });

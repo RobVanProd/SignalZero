@@ -17,6 +17,7 @@ import { callFor, callUsing } from '../field/calls.js';
 import { itinerary } from '../field/route.js';
 import { trainingRoute, nextTask, labLink, workshopNote } from './field-route.js';
 import { catalog } from './field-catalog.js';
+import { ReviewScreen,reviewLink } from './field-review.js';
 
 const load = (store, m) => openFile(store.load(FIELD_KEY + m.id));
 const statuses = (store, now = Date.now()) => Object.fromEntries(FIELD_MISSIONS.map(m => [m.id, statusOf(load(store, m), now)]));
@@ -38,18 +39,27 @@ export class FieldDesk {
       this.fromRoute = id.stage;
       this.open(fieldMission(id.origin));
     } else if (id === 'dispatch' || callFor(id)) this.calls(callFor(id));
+    else if (id === 'review') this.review();
     else if (id === 'plan' || id?.startsWith('plan-')) this.plan(id.slice(5));
     else if (id === 'route' || id?.startsWith('route-')) this.route(id === 'route' ? null : +id.slice(6) - 1);
     else this.open(fieldMission(id));
   }
 
   back() {
+    if (this.fromReview) return this.review(this.fromReview.id,this.fromReview.index);
     if (this.fromPlan) return this.plan(this.fromPlan);
     if (this.fromRoute != null) return this.route(this.fromRoute);
     if (this.search?.last && this.dispatch?.current) return this.board();
     if (this.dispatch?.current) return this.dispatch.roster();
-    if (this.m || this.inPlan || this.dispatch || this.inRoute) return this.board();
+    if (this.m || this.inPlan || this.dispatch || this.inRoute || this.inReview) return this.board();
     this.exit();
+  }
+
+  review(report,selected) {
+    this.m=this.run=this.dispatch=this.fromRoute=this.fromPlan=this.fromReview=null;
+    this.inPlan=this.inRoute=false;
+    this.inReview=true;
+    new ReviewScreen(this,report,selected);
   }
 
   calls(call) {
@@ -87,8 +97,8 @@ export class FieldDesk {
   }
 
   page(body, keep = false) {
-    const back = (this.m || this.inPlan || this.dispatch || this.inRoute) &&
-      button(this.fromPlan ? '← Plan' : this.fromRoute != null ? '← Route' : this.search?.last ? '← Results' :
+    const back = (this.m || this.inPlan || this.dispatch || this.inRoute || this.inReview) &&
+      button(this.fromReview ? '← Review' : this.fromPlan ? '← Plan' : this.fromRoute != null ? '← Route' : this.search?.last ? '← Results' :
         this.dispatch?.current ? '← Calls' : '← Board', () => this.back(), 'small ghost');
     this.notice = h('div', { class: 'fd-notice', role: 'alert' }, this.warning || '');
     const top = h('header', { class: 'fd-head' },
@@ -109,6 +119,8 @@ export class FieldDesk {
   }
 
   plan(id) {
+    this.inReview=false;
+    this.fromReview=null;
     this.m = this.run = this.dispatch = this.fromPlan = this.fromRoute = null;
     this.inPlan = true;
     this.inRoute = false;
@@ -142,6 +154,8 @@ export class FieldDesk {
   }
 
   board() {
+    this.inReview=false;
+    this.fromReview=null;
     this.m = this.run = this.dispatch = this.fromRoute = this.fromPlan = null;
     this.inPlan = this.inRoute = false;
     const st = this.statuses();
@@ -157,6 +171,7 @@ export class FieldDesk {
       h('p', {}, 'Start on a working network. Break one thing and watch what changes. Then take a work order at another site and prove the repair from the user’s end.'),
       buttons(nextTask(this, next), button('Training route', () => this.route()),
         button('Network+ practice plan', () => this.plan(), 'small'),
+        reviewLink(this),
         button(calls, () => this.calls(), 'small dp-link')));
     const indicators = h('section', { class: 'glass fd-record', 'aria-label': 'Field progress' }, tag('Service record  /  This device'),
       h('div', { class: 'fd-numbers' }, [['done', 'Closed'], ['solo', 'Solo'], ['retained', 'Rechecked']].map(([k, label]) =>
@@ -194,6 +209,7 @@ export class FieldDesk {
   open(m, solo = false) {
     if (!m) return this.board();
     this.inPlan = false;
+    this.inReview=false;
     this.dispatch = null;
     this.m = m;
     this.chapter = m.chapter;

@@ -3,15 +3,8 @@ import { h, clear } from './dom.js';
 import { tag, button, letterhead, buttons } from './field-instruments.js';
 import { practiceCSV } from '../field/record.js';
 import { practicePlan } from '../field/plan.js';
-
-function saveRecord(pages) {
-  const url = URL.createObjectURL(new Blob(['\uFEFF',practiceCSV(pages)],{type:'text/csv;charset=utf-8'}));
-  const link = h('a',{href:url,download:'signal-zero-practice-'+new Date().toISOString().slice(0,10)+'.csv'});
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),30000);
-}
+import { reviewLink } from './field-review.js';
+import { saveCSV } from './save-csv.js';
 
 function detailsFor(o, desk, expanded, records) {
   const open = (m,solo) => { desk.fromPlan = o.id; desk.open(m,solo); };
@@ -101,8 +94,9 @@ export function trainingPlan(desk, status, requested, records) {
     h('div', { class: 'fp-left' }, h('section', { class: 'slip holes canary' }, letterhead('field'),
       h('h2', {}, 'Practice plan'), h('p', {}, 'Choose an objective to find a field job, review a missed point or see which incident uses it. Some jobs serve several objectives.'),
       h('p', {}, 'Solo means no field coach. Rechecked means another solo repair a day later. Held means the course has recent correct answers on separate days. Each record stands on its own.'),
+      buttons(reviewLink(desk)),
       h('details',{class:'fp-download'},h('summary',{},'Save a practice record'),
         h('p',{},'One row per objective. Some activities appear in several rows. The file omits notes, answers and commands. It stays on this device.'),
-        buttons(button('Download CSV',()=>saveRecord(pages),'small',{'data-download':'practice'})))),
+        buttons(button('Download CSV',()=>saveCSV('practice',practiceCSV(pages)),'small',{'data-download':'practice'})))),
     rail), box);
 }

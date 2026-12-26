@@ -35,6 +35,7 @@ The game keeps separate records.
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.
 - **Day shift** tracks individual field missions. A solo job uses no coach. A recheck requires another solo repair started at least 24 hours after the first one, on a site where the original solution fails.
 - **Dispatch** records the first measurement flagged on each call and the result of the final callback. You can close the call after an incorrect first lead.
+- **Change review** keeps forecasts and the first submitted plan for each of five proposals. Only this mode uses the review log.
 - **Practice lessons** keep a working copy for the current task, including measurements, terminal sessions, predictions and use of help. **Reset bench** returns to the beginning of the step and clears its measurements. All 15 lessons keep the last 12 final cases, the first unaided repair with the right diagnosis, and a later result on another plan. The recheck must begin 24 hours or more after that first success and use a different fault. The written explanation is for reflection. A human must judge the reasoning.
 - **The Network+ course** covers the 25 published objectives in manual pages, questions, practical exercises and mock exams. See [the course guide](EXAM_COURSE.md). Its points include terminology, comparisons and processes that cannot all be tested by a simulated outage.
 
@@ -59,6 +60,16 @@ The mapping describes opportunities to practice. Some points occur in both roles
 Every one of the 25 N10-009 objectives links to at least one of the 15 console lessons. Each objective also lists field orders, three-instrument dispatch calls, course practicals, night incidents and targeted Night Shift assignments. From the plan, choose a course practical and check your work. Exit the course to return to that objective. A practical counts as held after two unaided scores of at least 90% separated by 20 hours. Field rechecks require another site and at least 24 hours since the first solo closure.
 
 Choose **Save a practice record → Download CSV** to compare snapshots between sessions. Each row gives the linked and completed activities, solo console diagnoses, console and field rechecks due, delayed night evidence, self-reported outside practice and the suggested field job. An activity can appear under several objectives, so adding those counts would double count work. Exporting a snapshot changes no record. The file contains no commands, personal notes, exercise answers or saved network. It cannot restore a save.
+
+## A short check across the five domains
+
+Open **Field missions → Change review** or use `?field=review`. Predict whether two named checks will pass if the crew applies its proposal unchanged. **Unsure** records uncertainty. You can inspect original site records. A proposed setting has no effect on those earlier readings.
+
+Choose **Prepare release**. Approve the whole proposal, change it or send it back. Check the other constraints even when both predictions are positive. Filing closes that ticket. The five results open together. The report compares your two forecasts with the original proposal. It tests your own plan against every requirement. A returned plan supplies no evidence of a working release.
+
+Each mixed round uses one instrument per domain. Eight mixed rounds rotate through 40 instruments drawn from the existing field orders. They sample all 25 headings, with two forecasts per order. Each heading can encompass many more skills. The five-ticket format gives equal space to the domains. The exam uses different weights.
+
+The log retains the ten latest rounds. Choose any ticket and **Try again on a copy** to practice with the exact data without rewriting your first result. **Same skills, new sites** repeats the most recent round on changed installations. A repeat started at least 24 hours after filing that round is marked delayed. A new mix continues the instrument rotation. **Download round CSV** exports only five rows of summary information. It omits answers, configuration, and free text.
 
 ## Night shift evidence by objective
 

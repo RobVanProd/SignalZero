@@ -44,6 +44,8 @@ After the Wi-Fi, dual-stack and recovery workshops, take **Lesson 15 · First ad
 
 Each of the 25 Network+ objectives links to at least one of the 15 console lessons. Every lesson ends with an independent case. Use **Training route → Final case only** for follow-ups. An unaided repair with a matching diagnosis counts as solo. Try a different plan and fault at least a day later for a recheck. The game keeps written explanations for reflection. It cannot judge your reasoning.
 
+For a short check across all five domains, open **Field missions → Change review**. Predict two outcomes on each of five proposals. Approve or edit the plan. Reports open after the fifth decision. Rehearse a missed case, study the linked instrument and use **Same skills, new sites** to repeat later. Direct entry is `?field=review`.
+
 For an unseen incident choose **Night Shift challenge**. **Practice focus** draws from a topic you select or one that needs work. If you stall, choose **Ask the duty engineer** under Goals or on the pause menu. Accepting the walkthrough costs one hint and shows a comparison using your ticket’s original site. The repair and final checks are yours to carry out. After closing a ticket you can **Review the readings** for free.
 
 Use **Find field work** to jump to a term, objective or command. Try `DNS`, `2.3` or `show ip route`. Filter for drafts, new jobs, first solo attempts, due rechecks or dispatch calls.
@@ -95,6 +97,7 @@ See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.m
 | **Lesson 15 · First admissions** | Diagnose a wireless, IPv6 and provider problem together. Compare observations from both clients before and after the repairs. |
 | **Day shift · Field missions** | 105 interactive work orders across 21 chapters. Predict the result of 210 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
 | **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
+| **Change review** | Review a proposal from each exam domain. Eight mixed rounds use 40 field instruments. The first forecasts and the submitted plans stay separate. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (60 incidents, one persistent network, optional step-by-step coaching throughout) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. Act III pairs similar symptoms across eight handover calls covering port state, trunk tags, DNS, HTTPS, PAT, return routes, IPv6 neighbors and a two-fault finale. In Act IV, ten linked calls combine the district network with remote wireless, power, policy, monitoring and recovery work. Act V has five lobby Wi-Fi incidents. The radio settings change the actual simulated link. Act VI adds five incidents covering split and full tunnels, return routes, MTU and standby testing. Act VII adds five calls about fiber, powered endpoints and emergency supplies. Act VIII adds time, logging, polling, flow control and configuration recovery. Act IX checks identity, authorization, audit records, radio inventory and service trust. Act X adds cloud routing, readiness, capacity planning and dual-stack recovery. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. Read the latest sign-off for each completed call. |
@@ -113,16 +116,42 @@ Design rules:
 The world is an ink drawing, and **only live signal glows**: link LEDs, packets, screens, and the windows of districts whose services work. People write on paper forms, machines speak in light, and a healthy city hums a chord in which an outage is a missing note. What it all stands for is in [`docs/IDENTITY.md`](docs/IDENTITY.md), how the picture is made in [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md).
 
 ![Title](docs/screenshots/title.jpg)
+![Inspecting two Ethernet frames carrying the same packet](docs/screenshots/intro.jpg)
+
+<details>
+<summary>Day shift, the apprenticeship and change review</summary>
+
 ![Training route through the clinic](docs/screenshots/route.jpg)
+![Drawing conclusions from actual client settings](docs/screenshots/reading.jpg)
 ![Practice bench showing the four messages in a DHCP exchange](docs/screenshots/lease.jpg)
 ![Clinic acceptance readings and the visitor DNS path through two routers](docs/screenshots/clinic.jpg)
 ![A working IPv4 example in the field](docs/screenshots/field.jpg)
+![Calculating a network boundary](docs/screenshots/subnet.jpg)
+![A four-stop wireless survey](docs/screenshots/survey.jpg)
+![Management permissions before and after restart](docs/screenshots/window.jpg)
+![A DHCP offer on the port mirror](docs/screenshots/offers.jpg)
+![Availability and data loss after a regional outage](docs/screenshots/recovery.jpg)
+![A worked example on the change review desk](docs/screenshots/review.jpg)
+
+</details>
+
 ![Operations center with the HUD](docs/screenshots/noc.jpg)
+
+<details>
+<summary>Night shift, the course and phone controls</summary>
+
 ![Console](docs/screenshots/console.jpg)
 ![Surveying wireless service in the lobby](docs/screenshots/wireless.jpg)
+![Optical link at the Rack C handoff](docs/screenshots/plant.jpg)
+![Reviewing clinic permissions with two managed identities](docs/screenshots/access.jpg)
+![Recovery of the station board](docs/screenshots/station.jpg)
+![Comparing a reading on two copies of a randomized call](docs/screenshots/engineer.jpg)
 ![Incident report](docs/screenshots/debrief.jpg)
+![Closing an independent night ticket](docs/screenshots/ticket-closed.jpg)
 ![The Network+ course](docs/screenshots/course.jpg)
 ![Phone layout](docs/screenshots/mobile.jpg)
+
+</details>
 
 ## How it is built
 
@@ -148,7 +177,7 @@ docs/           simulation model, curriculum, course, identity, QA status and th
 npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through desktop and phone controls, after a build
-npm run test:field      # orientation, lessons 2–15, field jobs, dispatch calls, offline mode and saves
+npm run test:field      # orientation, lessons 2–15, change review, field orders, calls and saves
 node scripts/night-check.mjs 14  # try every type alone and paired on 14 site plans
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 npm run dev             # rebuild on every change
