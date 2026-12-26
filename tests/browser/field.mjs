@@ -73,14 +73,17 @@ async function solve(p, m, solo) {
 async function walkthrough() {
   const p = await (await browser.newContext({ viewport: mobile })).newPage();
   collect(p);
-  for (const id of ['F01', 'F06', 'F10', 'F19', 'F24', 'F39', 'F51', 'F59']) {
+  for (const id of ['F01', 'F06', 'F10', 'F19', 'F24', 'F39', 'F51', 'F59', 'F92', 'F103']) {
     const m = fieldMission(id);
     await p.goto(url + '?field=' + id);
     await btn(p, /Take guided job/i).click();
     let file = await record(p, m);
     const job = m.make(file.active.n);
     if (id === 'F01') {
-      const good = job.fields.find(f => f.id.startsWith('p') && f.ref === f.start);
+      // A cord can already be on the correct jack while its port is
+      // disabled. Unplug a service that is actually healthy at this site.
+      const working = job.read(file.active.config).tests.findIndex(t => t.ok);
+      const good = job.fields.find(f => f.id === 'p' + working);
       const input = p.locator('#fd-' + good.id);
       await input.selectOption('Empty');
       await p.locator('.fd-rehearse summary').click();
@@ -306,9 +309,9 @@ async function route() {
   collect(p);
   await p.goto(url + '?field=route');
   const stages = p.locator('.rt-nav button');
-  assert.equal(await stages.count(), 6);
+  assert.equal(await stages.count(), 7);
   const found = new Set();
-  for (let i = 5; i >= 0; i--) {
+  for (let i = 6; i >= 0; i--) {
     await stages.nth(i).click();
     const items = await p.locator('[data-route]').evaluateAll(els => els.map(e => e.dataset.route));
     assert.equal(items.length, 20);
@@ -317,7 +320,7 @@ async function route() {
     assert.equal(await p.locator('.rt-night button').count(), 0, 'no room in field-only mode');
     await layout(p, 'stage ' + i);
   }
-  assert.equal(found.size, 120);
+  assert.equal(found.size, 140);
   assert.deepEqual(await p.evaluate(() => Object.keys(localStorage)), []);
   for (const id of ['F01','F02','F03','F04','F05','F12']) {
     await p.locator('[data-take=' + id + ']').click();
@@ -422,6 +425,24 @@ async function instruments() {
       assert.equal(await panel.locator('[aria-pressed=true]').count(), 1);
       assert.equal(await panel.locator('pre').textContent(), output);
       await layout(p, m.id + ' ' + name);
+    }
+    if (diagram.commands) {
+      const input = panel.getByRole('textbox', { name: 'Test kit command' });
+      const readout = panel.locator('pre');
+      await input.fill('missing tool');
+      await input.press('Enter');
+      assert.match(await panel.locator('.fd-kit-msg').textContent(), /No matching/);
+      assert.equal(await readout.textContent(), diagram.pages.at(-1)[1]);
+      for (const [i, [cmd, why]] of diagram.commands.entries()) {
+        await input.fill(' ' + cmd.toUpperCase().replaceAll(' ', '  ') + ' ');
+        await input.press('Enter');
+        assert.equal(await panel.locator('.fd-kit-msg').textContent(), '');
+        assert.equal(await readout.textContent(), diagram.pages[i][1]);
+        assert.equal(await panel.locator('.fd-sub').textContent(), why);
+      }
+      await panel.locator('summary').click();
+      assert.equal(await panel.locator('.fd-kit samp').count(), diagram.commands.length);
+      await layout(p, m.id + ' tool kit');
     }
     assert.equal(await record(p,m), null);
   }

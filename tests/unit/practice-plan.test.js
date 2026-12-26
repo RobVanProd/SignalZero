@@ -40,7 +40,7 @@ test('every objective separates linked topics, additional course points, solo jo
     for (const p of o.applied) practical.add(p.id);
   }
   assert.deepEqual(ids, new Set(POINTS.keys()));
-  assert.equal(practical.size, 355);
+  assert.equal(practical.size, 414);
   for (const id of ['5.5.nmap', '4.1.exploit']) assert.ok(!practical.has(id));
 });
 

@@ -389,6 +389,14 @@
 .fd-records .fd-buttons{gap:6px;margin-top:8px}
 .fd-records .btn[aria-pressed=true]{background:var(--data);color:var(--night)}
 .fd-records pre{color:var(--paper);white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 2px;font:500 13px/1.55 var(--mono)}
+.fd-kit{border-bottom:1px solid var(--rule);padding-bottom:8px;margin-top:10px}
+.fd-kit samp{display:block;overflow-wrap:anywhere;color:var(--data);font:500 13px/1.65 var(--mono)}
+.fd-kit-line{display:grid;grid-template-columns:1fr auto;gap:6px}
+.fd-kit-line input{font:500 14px var(--mono);color:var(--phos);background:var(--panel);border:1px solid var(--rule2);padding:8px;min-width:0;width:100%}
+.fd-kit-line input::placeholder{color:var(--muted);opacity:1}
+.fd-kit-msg{color:var(--sodium)}
+.fd-kit-msg:not(:empty){margin-top:8px}
+.fd-records .fd-sub,.fd-kit p{font:400 14px/1.5 var(--sans)}
 
 /* A trace on the working bench can be paused at any decision. */
 .fd details.fd-follow{--active:var(--data);padding:12px 14px;margin:12px 0;background:var(--night);border:1px solid var(--rule)}

@@ -28,9 +28,11 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 
 ## A first session
 
-For a guided sequence, go from Lesson 1 to **Field missions → Training route**. Six stages weave the 90 field missions together with their 30 dispatch calls. After a guided repair the route suggests a new site solo. A call follows practice on all three of its instruments. From the title screen you can also open **Night shift practice** on the route to work in a separate copy of the district. For the route without 3D, use `?field=route`.
+For a guided sequence, go from Lesson 1 to **Field missions → Training route**. Seven stages weave the 105 field missions together with their 35 dispatch calls. After a guided repair the route suggests a new site solo. A call follows practice on all three of its instruments. From the title screen you can also open **Night shift practice** on the route to work in a separate copy of the district. For the route without 3D, use `?field=route`.
 
 Start with **Lesson 1** to see how a host chooses its next hop. Try **Field missions → F01** at a working patch panel. Change one lead and see which outlets still work. On the guided job, use the coach’s setting links to work one check at a time. Rehearse your draft on a copy before deployment. Repair a different site, then use **New solo site** to prove you can read unfamiliar labels. In the room, take the first night incident. **M** opens the map and **H** opens the field guide. Each briefing offers a separate practice bench.
+
+At **F91–F95**, choose a tool or type a command from the test kit. Compare the recorded evidence with the current simulated result. The console works offline and has no access to a real network.
 
 In **Mutual Aid** (M21–M30), **M → Remote site** opens a second instrument on the service wall. Deploy and test there, then check the local endpoint.
 
@@ -42,15 +44,15 @@ Completed shifts from the 12-, 20-, 30- and 35-incident builds continue at the n
 
 Use **Field missions → Network+ practice plan** to pick an objective, revisit a missed topic, see the related night calls or practice questions. Direct links such as `?field=plan-2.3` open an objective without loading the room.
 
-See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.md) and [study point spreadsheet](docs/FIELD_CROSSWALK.csv) for the practice routes and limits. Field decisions and readings use 355 study points. Another 61 provide background. Mission totals alone cannot establish exam readiness.
+See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.md) and [study point spreadsheet](docs/FIELD_CROSSWALK.csv) for the practice routes and limits. Field decisions and readings use 414 study points. Two points provide background. Mission totals alone cannot establish exam readiness.
 
 ## What the game is
 
 | Mode | What it trains |
 |---|---|
 | **Lesson 1: Next hop** (start here; a 2D bench, not the 3D world) | How a host decides where to send a packet: address and prefix length, ARP for the next hop, the default gateway, the return path. It shows a working network first, then guided use, a changed example, one fault, and an unguided case. See [`docs/apprenticeship/`](docs/apprenticeship/). |
-| **Day shift · Field missions** | 90 interactive work orders across 18 chapters. Predict the result of 180 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
-| **Dispatch calls** | 30 cases that combine the 90 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
+| **Day shift · Field missions** | 105 interactive work orders across 21 chapters. Predict the result of 210 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
+| **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (40 incidents, one persistent network, optional step-by-step coaching throughout) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. Act III pairs similar symptoms across eight handover calls covering port state, trunk tags, DNS, HTTPS, PAT, return routes, IPv6 neighbors and a two-fault finale. In Act IV, ten linked calls combine the district network with remote wireless, power, policy, monitoring and recovery work. Act V has five lobby Wi-Fi incidents. The radio settings change the actual simulated link. Act VI adds five incidents covering split and full tunnels, return routes, MTU and standby testing. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. |

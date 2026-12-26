@@ -25,7 +25,7 @@ test('the route uses every job and dispatch once, after its instruments, and lin
   for (const m of MISSIONS) assert.ok(seen.has(primerFor(m.id).id), m.id);
 });
 
-test('one next action takes a novice from examples to solo work and independent evidence through all six stages', () => {
+test('one next action takes a novice from examples to solo work and independent evidence through all seven stages', () => {
   const { status, calls } = blank();
   const view = () => itinerary(status, calls);
   let at = 0;

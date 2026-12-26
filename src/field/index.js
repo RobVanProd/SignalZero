@@ -18,6 +18,9 @@ import { APPLICATIONS } from './applications.js';
 import { CONTROL_PLANE } from './control-plane.js';
 import { ROLLOUT } from './rollout.js';
 import { INCIDENT_DESK } from './incident-desk.js';
+import { TEST_KIT } from './test-kit.js';
+import { FACILITIES } from './facilities.js';
+import { REHEARSALS } from './rehearsals.js';
 import { outcomeFor } from './outcomes.js';
 
 const plan = [
@@ -39,6 +42,9 @@ const plan = [
   ['Network control', 'Select routes, carry IPv6, align clocks and reconcile a cabinet inventory.', CONTROL_PLANE],
   ['Change window', 'Merge a template, rehearse an upgrade and manage provider responsibilities.', ROLLOUT],
   ['Incident desk', 'Review defensive evidence, contain exposure and schedule the final changes.', INCIDENT_DESK],
+  ['Test kit', 'Read the address, trace, name, switch and radio measurements behind a diagnosis.', TEST_KIT],
+  ['Service boundaries', 'Trace a service through the facility, proxy, translation table, data centers and identity checks.', FACILITIES],
+  ['Relief supervisor', 'Decide who owns a repair and which claims the available evidence supports.', REHEARSALS],
 ];
 
 // Different technicians leave different amounts of the installation intact.
@@ -69,9 +75,9 @@ export const fieldFor = objective => FIELD_MISSIONS.filter(m => m.objectives.inc
 // The trainer at a briefing always works on a different plant from the shift.
 const warmups = [
   'F01', 'F03', 'F04', 'F08', 'F07', 'F09', 'F03', 'F06', 'F11', 'F29',
-  'F10', 'F08', 'F01', 'F07', 'F04', 'F05', 'F21', 'F08', 'F10', 'F02',
+  'F10', 'F08', 'F01', 'F94', 'F93', 'F05', 'F21', 'F08', 'F92', 'F02',
   'F16', 'F28', 'F14', 'F33', 'F25', 'F21', 'F31', 'F24', 'F38', 'F36',
-  'F19', 'F16', 'F17', 'F18', 'F07',
+  'F19', 'F16', 'F17', 'F18', 'F95',
   'F26', 'F21', 'F27', 'F42', 'F08',
 ];
 export const primerFor = id => fieldMission(warmups[Number(id.slice(1)) - 1]);

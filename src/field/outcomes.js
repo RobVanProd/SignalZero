@@ -92,6 +92,21 @@ const outcomes = {
   F88: ['Route reports to the right protective response.', '4.2.phish 4.2.dump 4.2.surf 4.2.malware 5.1.multi 5.1.doc'],
   F89: ['Apply a retention schedule and check stored copies.', '4.1.rest 4.1.pci 4.1.gdpr'],
   F90: ['Prioritize approved safeguards within a change window.', '4.1.risk 3.1.change 5.1.plan'],
+  F91: ['Use address and neighbor records to restore two carts.', '1.7.apipa 1.4.icmp 5.3.wrongip 5.5.arp 5.3.gw 3.4.reserve'],
+  F92: ['Compare traces and installed routes in both IP families.', '1.8.dual 2.1.ospf 5.5.trace 5.5.shroute 2.1.ad 1.4.icmp'],
+  F93: ['Separate an obsolete publication from a confirmed false reply.', '3.4.fwd 5.5.nslookup 4.2.dnss 3.4.a 3.4.dnssec'],
+  F94: ['Reconcile physical, VLAN and routing views of a switch.', '1.2.switch 2.2.db 3.1.layers 5.5.shvlan 5.5.shint 5.3.vlan'],
+  F95: ['Compare power, channel and transfer measurements.', '2.3.adhoc 2.3.infra 2.3.aptype 5.5.shpower 5.5.wifi 5.5.speed'],
+  F96: ['Trace a facility tag to a locked rack with enough space.', '2.4.mdf 2.4.idf 2.4.lock 3.1.rackd 1.6.hybrid 1.6.star'],
+  F97: ['Publish the correct proxy listener and block the shortcut.', '1.2.proxy 1.2.firewall 1.4.http 1.1.l7'],
+  F98: ['Read a legacy file trace and restore its separate data path.', '1.4.ftp 2.1.pat 1.2.firewall 5.5.analyzer'],
+  F99: ['Place each copy and size the link between data centers.', '1.3.private 1.3.public 1.8.dci 4.1.local'],
+  F100: ['Admit one device, verify the directory and restrict each session.', '1.4.ldap 4.1.selfsig 4.3.macf 1.8.zta 4.1.rbac'],
+  F101: ['Restore the approved policy through its authoritative console.', '1.8.sdn 3.1.sw 3.1.prod 3.5.gui 5.1.changed 5.1.impl'],
+  F102: ['Calculate the loaded direction and identify the largest traffic group.', '3.2.mib 3.2.comm 3.2.flow 3.2.perf 3.2.snmp 3.2.alert'],
+  F103: ['Separate a table incident, a segment violation and a planned move.', '4.2.hop 4.2.flood 4.3.portsec 5.1.impl'],
+  F104: ['Distinguish a local address claim from verified interception.', '4.2.arps 4.2.onpath 5.1.changed 5.1.impl'],
+  F105: ['Lead a tabletop exercise without interrupting live users.', '3.3.tabletop 4.1.vuln 4.1.threat 4.1.cia 4.1.risk'],
 };
 
 export function outcomeFor(id) {

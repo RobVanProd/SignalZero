@@ -22,6 +22,9 @@ const sections = [
   ['Lead the handover',
     'Plan recovery, rehearse changes and make trade-offs with incomplete information. Leave a service another engineer can operate.',
     '36 37 40 55 59 34 71 78 79 80 81 82 83 85 90'],
+  ['Take the relief desk',
+    'Read the tools yourself. Use the records to decide what failed, what a test can prove and when to hand the case to another team.',
+    '91 92 93 94 95 96 97 98 99 100 101 102 103 104 105'],
 ];
 
 const covered = new Set();

@@ -14,14 +14,42 @@ export function rackElevation(d) {
 // existing observation. It sends no commands and earns no credit.
 export function recordsPanel(d) {
   const output = h('pre', { 'aria-live': 'polite' });
+  const help = h('p', { class: 'fd-sub' });
+  const error = h('div', { role: 'status', class: 'fd-kit-msg' });
   const choose = i => {
     views.forEach((view, n) => view.setAttribute('aria-pressed', String(i === n)));
     output.textContent = d.pages[i][1];
+    if (d.commands) help.textContent = d.commands[i][1];
+    error.textContent = '';
   };
   const views = d.pages.map(([name],i) => h('button', { class: 'btn small', type: 'button', onclick: () => choose(i) }, name));
   choose(0);
+  // This is a local selector for a fixed collection of readings. No input
+  // is passed to the device consoles, the system shell or the network.
+  let kit;
+  if (d.commands) {
+    const normalize = s => s.toLowerCase().trim().replace(/\s+/g, ' ');
+    const input = h('input', { type: 'text', 'aria-label': 'Test kit command', placeholder: 'Command or tool name',
+      autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    const run = e => {
+      e.preventDefault();
+      const i = d.commands.findIndex(([cmd]) => normalize(cmd) === normalize(input.value));
+      if (i < 0) {
+        error.textContent = 'No matching reading. Select a tool above or use a line from the command list.';
+        input.select();
+        return;
+      }
+      choose(i);
+      input.value = '';
+    };
+    kit = h('form', { class: 'fd-kit', onsubmit: run },
+      h('div', { class: 'fd-kit-line' }, input, h('button', { type: 'submit', class: 'btn small' }, 'Read')),
+      error, h('details', {}, h('summary', {}, 'Command list'),
+        h('p', {}, 'Type a listed command or choose a reading above. This kit works only with the simulated equipment on this order.'),
+        d.commands.map(([cmd]) => h('samp', {}, cmd))));
+  }
   return h('div', { class: 'fd-records' }, h('div', { class: 'fd-tag' }, d.title || 'Bench observations'),
-    h('div', { class: 'fd-buttons' }, views), output);
+    h('div', { class: 'fd-buttons' }, views), kit, output, d.commands && help);
 }
 
 function draw(kind, attrs, text) {

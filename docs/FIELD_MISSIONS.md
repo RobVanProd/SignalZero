@@ -9,6 +9,8 @@ The **Network+ practice plan** (`?field=plan`) connects each of the 25 objective
 3. **Try a new site alone.** Settings that worked on the last order will fail at the new site. Requesting coaching makes the current attempt guided. The receipt shows the changes, their consequences and a related course practical.
 4. **Repeat later.** Return at least 24 hours after your first solo repair. Start a fresh solo assignment on different equipment where that first plan will fail. Recheck credit is recorded per mission.
 
+Try the read-only **test kit** in F91–F95. Select a tool or type a line from its command list. The output comes from the current simulated site. Compare the original observations with the live results. Reading a record changes no device and gives no credit.
+
 ## Training route
 
 Open **Training route** from the board. A direct link such as `?field=route-3` selects a stage. Follow the recommended step to alternate between new skills, solo repairs and calls that require three instruments. The next step comes from your saved orders, so you can move between the route and the subject chapters. Every step is available immediately.
@@ -23,10 +25,11 @@ For 3D practice, enter the route through **Field missions** on the title screen.
 | 4 · Run the archive | Link the buildings and scale a public service. Follow the data all the way into storage and test what survives a failure. | F70 → F76 → F77 → D25 → F46 → F47 → F53 → D17 → F48 → F49 → F23 → D07 → F21 → F44 → F52 → D20 → F22 → F51 → F38 → D08 |
 | 5 · Protect the district | Decide who should have access and prove everyone else stays out. Preserve the evidence when reports disagree. | F26 → F24 → F30 → D10 → F20 → F56 → F60 → D13 → F29 → F35 → F58 → D11 → F73 → F84 → F89 → D27 → F86 → F87 → F88 → D30 |
 | 6 · Lead the handover | Plan recovery, rehearse changes and make trade-offs with incomplete information. Leave a service another engineer can operate. | F36 → F37 → F40 → D12 → F55 → F59 → F34 → D19 → F71 → F78 → F79 → D26 → F80 → F81 → F82 → D28 → F83 → F85 → F90 → D29 |
+| 7 · Take the relief desk | Read the tools yourself. Use the records to decide what failed, what a test can prove and when to hand the case to another team. | F91 → F92 → F93 → D31 → F94 → F95 → F96 → D32 → F97 → F98 → F99 → D33 → F100 → F101 → F102 → D34 → F103 → F104 → F105 → D35 |
 
 ## Chapters
 
-There are 90 different instruments with a worked installation and seven job variants apiece. Field decisions and readings use 355 of the course’s 416 study points. The other 61 provide background. See the [point-by-point crosswalk](FIELD_CROSSWALK.csv). A work order can use several concepts at once and cannot grade each one independently. The night column identifies live remote installations in the campaign.
+There are 105 different instruments with a worked installation and seven job variants apiece. Field decisions and readings use 414 of the course’s 416 study points. The other 2 provide background. See the [point-by-point crosswalk](FIELD_CROSSWALK.csv). A work order can use several concepts at once and cannot grade each one independently. The night column identifies live remote installations in the campaign.
 
 ## 01 · First contact
 
@@ -244,9 +247,45 @@ Review defensive evidence, contain exposure and schedule the final changes.
 | F89 · Only what we need | Apply a retention schedule and check stored copies. | Retention ledger | Keep the live disk protected but leave snapshots in the clear. Read the stored-copies check. | 4.1 | — |
 | F90 · Before sunrise | Prioritize approved safeguards within a change window. | Risk and change register | Defer the largest exposure. Compare available minutes with the total score covered. | 4.1, 3.1, 5.1 | — |
 
+## 19 · Test kit
+
+Read the address, trace, name, switch and radio measurements behind a diagnosis.
+
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F91 · Three carts | Use address and neighbor records to restore two carts. | Cart test kit | Choose another local neighbor as gateway. Compare the lease count with the echo replies. | 1.7, 1.4, 5.3, 5.5, 3.4 | — |
+| F92 · The quiet hop | Compare traces and installed routes in both IP families. | Dual-stack traces | Give the static route distance 255. Check the primary trace and the cut test separately. | 1.8, 2.1, 5.5, 1.4 | — |
+| F93 · The signed mistake | Separate an obsolete publication from a confirmed false reply. | Answer comparison | Change the signed address and refresh the cache. Check whether validation also detects factual mistakes by the owner. | 3.4, 5.5, 4.2 | — |
+| F94 · The missing floor | Reconcile physical, VLAN and routing views of a switch. | Switch inspection | Remove the local VLAN. Compare the port setting with the active trunk list. | 1.2, 2.2, 3.1, 5.5, 5.3 | — |
+| F95 · Above the ceiling | Compare power, channel and transfer measurements. | Radio test kit | Leave only the temporary ad hoc pair. Compare the power report with the local transfer test. | 2.3, 5.5, 5.2 | — |
+
+## 20 · Service boundaries
+
+Trace a service through the facility, proxy, translation table, data centers and identity checks.
+
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F96 · Behind the service door | Trace a facility tag to a locked rack with enough space. | Facility drawings | Raise the tray one position. Check the occupied unit above it and the cable destination. | 2.4, 3.1, 1.6 | — |
+| F97 · A sign on each side | Publish the correct proxy listener and block the shortcut. | Proxy boundary | Keep the proxy working while allowing a direct request. Look for the exposure that a successful page load cannot show. | 1.2, 1.4, 1.1 | — |
+| F98 · The empty import | Read a legacy file trace and restore its separate data path. | Archive replay | Reduce the translation budget by one. Observe the successful login and count the returned blocks. | 1.4, 2.1, 1.2, 5.5 | — |
+| F99 · Both copies | Place each copy and size the link between data centers. | Placement and interconnect | Move only the replica to another region. Compare the tenancy reading with the locality check. | 1.3, 1.8, 4.1 | — |
+| F100 · One more badge | Admit one device, verify the directory and restrict each session. | Session policy | Admit the registered address without repeating the user and device check. See how the revoked-session test behaves. | 1.4, 4.1, 4.3, 1.8 | — |
+
+## 21 · Relief supervisor
+
+Decide who owns a repair and which claims the available evidence supports.
+
+| Job | Skill | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|---|
+| F101 · The change that came back | Restore the approved policy through its authoritative console. | Release console | Push a local configuration to a controller-owned switch. Watch the next sync and compare software and policy versions. | 1.8, 3.1, 3.5, 5.1 | — |
+| F102 · Who filled the link? | Calculate the loaded direction and identify the largest traffic group. | Telemetry replay | Switch to the other direction. Compare the measured rate with the original alert threshold. | 3.2 | — |
+| F103 · Two reports and a move | Separate a table incident, a segment violation and a planned move. | Protective work queue | Return the table incident to service. Compare the release decision with the work order that is still open. | 4.2, 4.3, 5.1 | — |
+| F104 · What can we prove? | Distinguish a local address claim from verified interception. | Independent evidence | Treat an approved replacement as evidence of interception. Compare the conclusion with the independently verified record. | 4.2, 5.1 | — |
+| F105 · The relief meeting | Lead a tabletop exercise without interrupting live users. | Recovery tabletop | Keep the timeline intact but replace the discussion with an outage. Read the authorization check. | 3.3, 4.1 | — |
+
 ## Dispatch calls
 
-Open **Dispatch calls** on the board or use `?field=dispatch`. For an individual call, try `?field=D06`. These 30 calls combine existing instruments. The caller describes the required outcome. One or two stations have problems. Choose a local test and compare the current values with the site requirements and the last good reading. A change may still be within limits. Flag the measurement you suspect. Your first lead stays on the report, even when it is healthy.
+Open **Dispatch calls** on the board or use `?field=dispatch`. For an individual call, try `?field=D06`. These 35 calls combine existing instruments. The caller describes the required outcome. One or two stations have problems. Choose a local test and compare the current values with the site requirements and the last good reading. A change may still be within limits. Flag the measurement you suspect. Your first lead stays on the report, even when it is healthy.
 
 A healthy station is read-only. On a failing station, deploy the repair, then test it locally. **Call back** repeats all three checks. Closing a call records its result separately, without field, shift or exam credit. Replaying changes both the affected stations and the installations.
 
@@ -282,6 +321,11 @@ A healthy station is read-only. On a failing station, deploy the repair, then te
 | D28 · The overnight shipment | F80 · Refresh the cabinet list | F81 · Review the candidate | F82 · Interrupt the upgrade |
 | D29 · Keep the line open | F83 · Take one worker offline | F85 · Compare provider traffic | F90 · Review the change budget |
 | D30 · One incident or three? | F87 · Compare trusted records | F88 · Replay the phone reports | F86 · Review the switch timeline |
+| D31 · Lists at the bedside | F91 · Read the cart reports | F92 · Trace both families | F93 · Compare name servers |
+| D32 · Opening the annex | F94 · Read the replacement switch | F95 · Compare power and airtime | F96 · Follow the reader label |
+| D33 · Archive release | F97 · Request the feed | F98 · Replay an import | F99 · Measure the site copy |
+| D34 · After synchronization | F100 · Check a kiosk session | F101 · Reconcile the release | F102 · Read the interval |
+| D35 · The morning briefing | F103 · Assign the switch reports | F104 · Review the gateway record | F105 · Start the discussion |
 
 ## What the measurements mean
 

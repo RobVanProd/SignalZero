@@ -17,11 +17,11 @@ These records measure different things. The same technique can appear on the ben
 
 ## What to practice next
 
-For a continuous sequence, choose **Field missions → Training route**. The six stages put each dispatch call after its three instruments. [See the full order](FIELD_MISSIONS.md#training-route). A saved draft takes priority, then a due recheck, then new work. The route offers the next new step even with reviews pending. Replaying a suggested night incident uses an independent copy of the city. A win records the same guided evidence as other incident replays.
+For a continuous sequence, choose **Field missions → Training route**. The seven stages put each dispatch call after its three instruments. [See the full order](FIELD_MISSIONS.md#training-route). A saved draft takes priority, then a due recheck, then new work. The route offers the next new step even with reviews pending. Replaying a suggested night incident uses an independent copy of the city. A win records the same guided evidence as other incident replays.
 
 On **Field missions → Network+ practice plan**, choose one of the five domains. Each objective lists a suggested next job, related night calls, review points and two kinds of topic links. The plan reads existing records. Simply opening it grants no credit.
 
-The [90 field missions](FIELD_MISSIONS.md) use 355 of the 416 points in the course in a decision or measurement. The remaining 61 provide background. See the [per-topic spreadsheet](FIELD_CROSSWALK.csv). For instance, F66 asks you to trace a desk through switch records. You use ARP information there. Typing the client command to inspect its ARP cache is a separate skill. Use the night shift or the course for more practice with commands.
+The [105 field missions](FIELD_MISSIONS.md) use 414 of the 416 points in the course in a decision or measurement. The remaining two, Nmap and the definition of an exploit, provide background through the course. See the [per-topic spreadsheet](FIELD_CROSSWALK.csv). For instance, F66 asks you to trace a desk through switch records. You use ARP information there. Read the client cache with the simulated `arp -a` command in F91. The test kit lets players select tools or type the listed commands. The night shift and course add practice with the device consoles.
 
 The mapping describes opportunities to practice. Some points occur in both roles, and an order can involve many points at once. A repair earns a single work order receipt. Repeat it on a changed site, then try a dispatch call where the symptoms could fit several instruments.
 
@@ -93,7 +93,7 @@ See the [field guide to the installations](FIELD_MISSIONS.md). Each has one work
 
 ## Dispatch calls
 
-The [30 dispatch calls](FIELD_MISSIONS.md#dispatch-calls) reuse the same 90 instruments. For example, on D06 the player chooses between optical, site-to-site and packet size tests. A small payload can cross the tunnel while a large one fails. A healthy test can rule out a cause. If the player flags that healthy result, the debrief records the false lead. Passing the call requires fixing the affected installations, locally verifying each repair and repeating all three checks.
+The [35 dispatch calls](FIELD_MISSIONS.md#dispatch-calls) reuse the same 105 instruments. For example, on D06 the player chooses between optical, site-to-site and packet size tests. A small payload can cross the tunnel while a large one fails. A healthy test can rule out a cause. If the player flags that healthy result, the debrief records the false lead. Passing the call requires fixing the affected installations, locally verifying each repair and repeating all three checks.
 
 ## Night Shift fault library (challenges)
 

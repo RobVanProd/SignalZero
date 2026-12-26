@@ -215,6 +215,41 @@ export const CALLS = [
       probe('F88', 'Replay the phone reports', 'Match each supplied statement to its first containment step.'),
       probe('F86', 'Review the switch timeline', 'Check the first alert, VLAN boundary and authorized users.'),
     ]),
+  call('Lists at the bedside', 'Ward carts · Ward B',
+    'The nurses can only get some charts. They use the same name on both new carts and an older terminal. We need a service check from the end of each path.',
+    'The carts have local leases, both paths answer and the current name works.', [
+      probe('F91', 'Read the cart reports', 'Restore two carts without disturbing the working static one.'),
+      probe('F92', 'Trace both families', 'Trace the destination and test the standby path as well.'),
+      probe('F93', 'Compare name servers', 'Check the forward record, resolver and independent incident note.'),
+    ]),
+  call('Opening the annex', 'Building manager · Clinic',
+    'The reader bank was moved upstairs. We need the check-in terminal, handhelds and secured cabinet before the first visitor arrives.',
+    'The new floor has its wired service, radio capacity and secured reader tray.', [
+      probe('F94', 'Read the replacement switch', 'Carry the terminal VLAN while keeping the call port active.'),
+      probe('F95', 'Compare power and airtime', 'The access point must be controllable and deliver the required payload.'),
+      probe('F96', 'Follow the reader label', 'Use the serving cabinet, clear units and the full drawing.'),
+    ]),
+  call('Archive release', 'Collections team · Data Quay',
+    'The current status feed accompanies a restored legacy collection. Check the screen, the file replay and every replica before release.',
+    'The public screen loads and both copies of the collection are accounted for.', [
+      probe('F97', 'Request the feed', 'Use the proxy in the right direction. Keep direct access closed.'),
+      probe('F98', 'Replay an import', 'Make room for the control session as well as concurrent transfers.'),
+      probe('F99', 'Measure the site copy', 'Meet the residency and tenancy rules within the link budget.'),
+    ]),
+  call('After synchronization', 'Controller operator · Dispatch',
+    'A replacement kiosk and a policy update arrived on the same morning. Check sign-in, the voice reservation and the load report before we reopen.',
+    'The kiosk has its assigned service and the voice policy survived the next sync.', [
+      probe('F100', 'Check a kiosk session', 'Verify equipment, role, directory trust and a denied session.'),
+      probe('F101', 'Reconcile the release', 'Retain the current image and bring back the approved queues.'),
+      probe('F102', 'Read the interval', 'Protect polling, measure the busy direction and direct the alert.'),
+    ]),
+  call('The morning briefing', 'Response lead · The Watch',
+    'I need a supported account of last night’s events and a safe rehearsal for the next team. Do not release a confirmed incident or interrupt the clinic.',
+    'The response lead has the findings, the right owners and a tabletop plan.', [
+      probe('F103', 'Assign the switch reports', 'Classify confirmed effects and release approved changes.'),
+      probe('F104', 'Review the gateway record', 'Check approved bindings and distinguish claims from verified interception.'),
+      probe('F105', 'Start the discussion', 'Keep services live and identify the direct impact within the decision window.'),
+    ]),
 ].map((c, i) => ({ ...c, id: 'D' + String(i + 1).padStart(2, '0') }));
 
 export const callFor = id => CALLS.find(c => c.id === id);

@@ -53,7 +53,7 @@ test('the field guide lists every instrument, experiment, objective and linked r
   assert.ok(t.includes(n + ' different instruments'));
   assert.ok(t.includes(linked + ' of the course’s ' + POINTS.size + ' study points'));
   assert.ok(read('docs/CURRICULUM.md').includes(linked + ' of the ' + POINTS.size + ' points'));
-  const entries = t.split('\n').filter(line => /^\| F\d\d ·/.test(line));
+  const entries = t.split('\n').filter(line => /^\| F\d{2,3} ·/.test(line));
   assert.equal(entries.length, n);
   for (const [i, m] of FIELD_MISSIONS.entries()) {
     const night = MISSIONS.find(t => t.response?.field === m.id)?.id || '—';
