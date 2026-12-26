@@ -6,8 +6,10 @@ import { Engine } from '../engine/engine.js';
 import { parseIp, fmtIp, networkOf, broadcastOf } from '../engine/ipv4.js';
 import { hostAddr } from '../engine/routing.js';
 import { framesFor } from '../engine/frames.js';
-import { createSession, execute, complete as completeCmd } from '../cli/index.js';
+import { createSession, execute, saveFile, complete as completeCmd } from '../cli/index.js';
 import { buildBench, BENCH, BENCH_FAULTS, benchReaches } from '../content/bench.js';
+import { serviceBench } from '../content/service-bench.js';
+import { serviceFrames } from './service-frames.js';
 import { MISCONCEPTIONS } from '../content/lessons.js';
 
 export const TRANSFER_FAULTS = ['gateway-is-host', 'no-return'];
@@ -22,13 +24,14 @@ export class LessonRun {
     this.lesson = lesson;
     this.log = opts.log || (() => {});
     const seed = opts.seed ?? 1;
+    const faults = lesson.faults || TRANSFER_FAULTS;
     this.st = opts.resume ? clone(opts.resume) : {
-      i: 0, transferFault: TRANSFER_FAULTS[Math.abs(seed) % TRANSFER_FAULTS.length], predictions: {}, checks: {}, explains: {},
+      i: 0, transferFault: faults[Math.abs(seed) % faults.length], predictions: {}, checks: {}, explains: {},
       hints: {}, misconceptions: {}, taught: [], completed: [], skipped: [], gaveUp: {}, placement: null, startedAt: Date.now(),
       stepTimes: {}, spent: {}, commands: 0,
     };
     this.st.spent ||= {}; // saved by an earlier version
-    if (!opts.resume && opts.transferFault && TRANSFER_FAULTS.includes(opts.transferFault)) this.st.transferFault = opts.transferFault;
+    if (!opts.resume && opts.transferFault && faults.includes(opts.transferFault)) this.st.transferFault = opts.transferFault;
     if (!opts.resume && opts.startAt) { const k = lesson.steps.findIndex(s => s.id === opts.startAt); if (k > 0) { this.st.i = k; this.st.skipped.push(...lesson.steps.slice(0, k).map(s => s.id)); this.st.facilitated = opts.startAt; } }
     this.consoles = {};
     this.enter(this.st.i, { restore: true });
@@ -41,6 +44,7 @@ export class LessonRun {
 
   // ------------------------------------------------------------------ bench
   build(step) {
+    if (this.lesson.service) return serviceBench(this.lesson.service, step, this.st.transferFault);
     const variant = step.fresh?.variant ?? step.bench ?? 'A';
     const eng = buildBench(variant, { gw: step.fresh?.gw });
     const f = step.fresh?.fault === 'transfer' ? this.st.transferFault : step.fresh?.fault;
@@ -91,9 +95,11 @@ export class LessonRun {
   run(dev, line) {
     const c = this.console(dev);
     const before = this.eng.trafficSeq;
+    const seq = this.eng.s.eventSeq;
     const r = execute(this.eng, c.sess, line);
     const probes = this.eng.traffic.filter(x => x.seq > before);
-    const frames = probes.length ? framesFor(this.eng, probes) : null;
+    const frames = this.lesson.service ? serviceFrames(this.eng, probes, this.eng.s.events.filter(e => e.seq > seq)) :
+      probes.length ? framesFor(this.eng, probes) : null;
     if (frames || /^\s*ping\b/.test(line)) this.lastFrames = { dev, line, frames: frames || [], at: Date.now() };
     this.st.commands++;
     this.cmdsInStep++;
@@ -106,6 +112,11 @@ export class LessonRun {
   }
 
   complete(dev, line) { return completeCmd(this.eng, this.console(dev).sess, line); }
+
+  saveFile(dev, path, text) {
+    saveFile(this.eng, dev, path, text);
+    this.log('lesson-edit', { lesson: this.lesson.id, step: this.step?.id, dev, path });
+  }
 
   /** State the step needs to remember between commands. */
   observe(dev, line, out) {
@@ -153,6 +164,8 @@ export class LessonRun {
     const lastCmd = (dev, re) => [...evs].reverse().find(e => e.type === 'command' && e.host === dev && !e.unknown && re.test(e.line || ''));
     return {
       eng,
+      events: evs,
+      fault: this.st.transferFault,
       v: this.v,
       ran: (dev, re) => evs.some(e => e.type === 'command' && e.host === dev && !e.unknown && re.test((e.line || '').trim())),
       pinged: (dev, dst, ok, opt = {}) => {

@@ -14,7 +14,7 @@ import { execute, saveFile as cliSave, createSession } from '../cli/index.js';
 import { emptyProgress, recordMission, recordChallenge, recordTransfer, PROGRESS_KEY } from './progress.js';
 import { Store, PREFIX, SAVE_KEY, SETTINGS_KEY, LESSON_KEY, tabKey, isTabKey } from './store.js';
 import { EXAM_KEY, openRecord, standing, dueList, missedList } from './exam.js';
-import { partName } from './course-only.js';
+import { partName, partAction } from '../content/study-links.js';
 import { Telemetry, TELEMETRY_KEY } from './telemetry.js';
 import { Sound } from './audio.js';
 import { Hud } from '../ui/hud.js';
@@ -717,9 +717,13 @@ export class App {
     return `continue: step ${sv.i + 1} of ${L.steps.length}`;
   }
 
-  openLesson(id = LESSONS[0].id, { restart = false, startAt = null, transferFault = null } = {}) {
+  openLesson(id = LESSONS[0].id, { restart = false, startAt = null, transferFault = null, briefing = false } = {}) {
     const L = lessonById(id);
     if (!L) return;
+    if (briefing) {
+      this.save();
+      this.lessonReturn = { mode: this.mode };
+    }
     const saved = this.lessonSaves()[id];
     const resume = !restart && saved && saved.i < L.steps.length ? saved : null;
     this.hideTitle();
@@ -751,6 +755,14 @@ export class App {
 
   leaveLesson() {
     this.bench = null;
+    if (this.lessonReturn) {
+      this.mode = this.lessonReturn.mode;
+      this.lessonReturn = null;
+      this.hud.show(true);
+      this.sound.setBed(1);
+      this.comeBack();
+      return;
+    }
     this.goHome();
   }
   openChallengeSetup() { this.hideTitle(); S.challengeSetup(this); }
@@ -769,7 +781,7 @@ export class App {
         this.fieldDesk = null;
         if (room && view === 'district') {
           this.back = { field: 'route-' + (args.stage + 1) };
-          if (args.id === 'L01') return this.openLesson(args.id);
+          if (lessonById(args.id)) return this.openLesson(args.id);
           return this.replayMission(MISSIONS.findIndex(m => m.id === args.id));
         }
         if (view) return this.openExam(view, args);
@@ -814,7 +826,7 @@ export class App {
       field: id => this.openField(id),
       incident: id => {
         const name = partName(id);
-        return name && { name, go: free() && ({ L01: 'Open the lesson', shift: 'Take a ticket' }[id] || 'Play it') };
+        return name && { name, go: free() && partAction(id) };
       },
       get tickets() { return app.progress.challenges.filter(c => c.unguided).length; },
       touch: this.touch, calm: this.calm,
@@ -837,7 +849,7 @@ export class App {
     this.exam = null;
     this.back = page;
     this.mode = 'title';
-    if (id === 'L01') this.openLesson('L01');
+    if (lessonById(id)) this.openLesson(id);
     else if (id === 'shift') this.openChallengeSetup();
     else this.replayMission(MISSIONS.findIndex(m => m.id === id));
   }

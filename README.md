@@ -32,6 +32,8 @@ For a guided sequence, go from Lesson 1 to **Field missions → Training route**
 
 Start with **Lesson 1** to see how a host chooses its next hop. Try **Field missions → F01** at a working patch panel. Change one lead and see which outlets still work. On the guided job, use the coach’s setting links to work one check at a time. Rehearse your draft on a copy before deployment. Repair a different site, then use **New solo site** to prove you can read unfamiliar labels. In the room, take the first night incident. **M** opens the map and **H** opens the field guide. Each briefing offers a separate practice bench.
 
+Open **Practice lessons** for a console walkthrough. In Lesson 2, compare the messages behind a new lease and a renewal. In Lesson 3, find out why two tools on the same PC can disagree about an address. You can also open these lessons from a related incident briefing and return to the paused shift.
+
 Use **Find field work** to jump to a term, objective or command. Try `DNS`, `2.3` or `show ip route`. Filter for drafts, new jobs, first solo attempts, due rechecks or dispatch calls.
 
 At **F91–F95**, choose a tool or type a command from the test kit. Compare the recorded evidence with the current simulated result. The console works offline and has no access to a real network.
@@ -55,6 +57,7 @@ See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.m
 | Mode | What it trains |
 |---|---|
 | **Lesson 1: Next hop** (start here; a 2D bench, not the 3D world) | How a host decides where to send a packet: address and prefix length, ARP for the next hop, the default gateway, the return path. It shows a working network first, then guided use, a changed example, one fault, and an unguided case. See [`docs/apprenticeship/`](docs/apprenticeship/). |
+| **Lessons 2 and 3** | Work with Windows clients, an IOS router and Ubuntu services. Repair DHCP and DNS on a separate practice network, then explain the cause of an unfamiliar fault. [Guide and transfer cases](docs/apprenticeship/SERVICE_LESSONS.md). |
 | **Day shift · Field missions** | 105 interactive work orders across 21 chapters. Predict the result of 210 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
 | **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
@@ -75,6 +78,9 @@ Design rules:
 The world is an ink drawing, and **only live signal glows**: link LEDs, packets, screens, and the windows of districts whose services work. People write on paper forms, machines speak in light, and a healthy city hums a chord in which an outage is a missing note. What it all stands for is in [`docs/IDENTITY.md`](docs/IDENTITY.md), how the picture is made in [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md).
 
 ![Title](docs/screenshots/title.jpg)
+![Training route through the clinic](docs/screenshots/route.jpg)
+![Practice bench showing the four messages in a DHCP exchange](docs/screenshots/lease.jpg)
+![A working IPv4 example in the field](docs/screenshots/field.jpg)
 ![Operations center with the HUD](docs/screenshots/noc.jpg)
 ![Console](docs/screenshots/console.jpg)
 ![Incident report](docs/screenshots/debrief.jpg)
@@ -104,8 +110,8 @@ docs/           simulation model, curriculum, course, identity, QA status and th
 ```bash
 npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
-npm run test:lesson     # Lesson 1 through the real UI (desktop and phone); needs `npm run build` first
-npm run test:field      # field jobs, dispatch calls, mobile layout, offline mode and saves, after a build
+npm run test:lesson     # Lesson 1 through desktop and phone controls, after a build
+npm run test:field      # lessons 2 and 3, field jobs, dispatch calls, offline mode and saves
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 npm run dev             # rebuild on every change
 node scripts/tools-compare.mjs     # server consoles vs recorded output of the real Ubuntu tools (also part of npm test)
@@ -117,7 +123,7 @@ node scripts/playtest-report.mjs roster.json    # score exported playtest logs a
 
 ## Honest status
 
-- **Learning: not yet tested with learners.** Nothing here shows that players enjoy it, learn from it, or transfer skills. The next decision gates are the Lesson 1 playtest ([`docs/apprenticeship/PLAYTEST.md`](docs/apprenticeship/PLAYTEST.md)) and the campaign playtest ([`docs/QA_AND_NEXT_ITERATION.md`](docs/QA_AND_NEXT_ITERATION.md)); no further lessons or incidents until they have passed.
+- **Learning still needs learner trials.** The [original lesson](docs/apprenticeship/PLAYTEST.md), [service lessons](docs/apprenticeship/SERVICE_LESSONS.md) and [campaign protocol](docs/QA_AND_NEXT_ITERATION.md) give facilitators different things to check. Automated playthroughs show that the cases can be solved. The effects on understanding, enjoyment and transfer remain open questions.
 - **Exam: nobody has yet sat it after this course.** The course covers every point of the published objectives, and it has its own bar for "ready". Whether people who reach that bar pass the real exam is an open question with a test attached ([`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md)). Until then, treat the bar as a study aid and check yourself with an independent practice test.
 - **Simulation, missions, generator and course:** covered by automated tests ([`docs/QA_AND_NEXT_ITERATION.md`](docs/QA_AND_NEXT_ITERATION.md)).
 - **Realism:** the server consoles print the same as the real Ubuntu tools on all 210 recorded commands; in Lesson 1, 110 of 111 commands and all 10 frame captures match real Linux kernels ([`docs/apprenticeship/VALIDATION.md`](docs/apprenticeship/VALIDATION.md)). Cisco IOS and Windows output has not been compared with real devices ([`docs/SIMULATION_MODEL.md`](docs/SIMULATION_MODEL.md)).

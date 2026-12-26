@@ -1,6 +1,6 @@
 // Takes the pictures of the README and of docs/EXAM_COURSE.md from a build, so that they can be taken again whenever
 // the game changes.   npm run build && node scripts/screenshots.mjs [name …]
-// Names: title noc console debrief ticket-closed course mobile. Another build: SZ_HTML=<file>, another folder: OUT=<dir>
+// Names: title route field lease noc console wireless debrief ticket-closed course mobile. Another build: SZ_HTML=<file>, another folder: OUT=<dir>
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -26,7 +26,9 @@ async function open({ phone, exam, at, query = '?q=high' } = {}) {
   if (at) await p.clock.setFixedTime(at);
   if (exam) await p.addInitScript(([k, v]) => localStorage.setItem(k, v), [EXAM_KEY, JSON.stringify(exam)]);
   await p.goto(`http://localhost:${server.address().port}/${query}`);
-  await p.waitForFunction(() => window.__SZ__ && !document.getElementById('loading'), null, { timeout: 120000 });
+  if (query.startsWith('?field')) await p.waitForSelector('.fd-inner');
+  else await p.waitForFunction(() => window.__SZ__ && !document.getElementById('loading'), null, { timeout: 120000 });
+  await p.evaluate(() => document.fonts.ready);
   return p;
 }
 const still = (p, name) => p.screenshot({ path: path.join(OUT, `${name}.jpg`), type: 'jpeg', quality: 78 });
@@ -50,6 +52,48 @@ function learner() {
 
 const shots = {
   async title() { const p = await open(); await p.waitForTimeout(6000); await still(p, 'title'); return p; },
+  async route() {
+    const p = await open({ query: '?field=route' });
+    await still(p, 'route');
+    return p;
+  },
+  async field() {
+    const p = await open({ query: '?field=F02' });
+    await p.locator('.fd-stages button').nth(1).click();
+    await still(p, 'field');
+    return p;
+  },
+  async lease() {
+    const p = await open({ query: '?field=route' });
+    const card = p.locator('.bn-card');
+    const press = name => card.getByRole('button', { name }).click();
+    const run = async i => {
+      await card.locator('.bn-cmd .chip').nth(i).click();
+      await p.press('.bn-term input', 'Enter');
+    };
+    await p.locator('[data-lesson=L02]').click();
+    await press(/^Start/);
+    await press(/default gateway/i);
+    await run(0);
+    await press(/Continue/);
+    await press(/everyone on the local network/i);
+    await run(0);
+    await run(1);
+    await p.locator('.bn-frow').last().click();
+    await p.waitForTimeout(800);
+    await still(p, 'lease');
+    return p;
+  },
+  async wireless() {
+    const p = await open({ query: '?q=low' });
+    await p.evaluate(() => window.__SZ__.app.replayMission(33));
+    await p.getByText('Start incident').click();
+    await p.evaluate(() => window.__SZ__.open('WALL'));
+    await p.waitForSelector('.fd-live');
+    await p.waitForTimeout(700);
+    await still(p, 'wireless');
+    return p;
+  },
   async noc() {
     const p = await incident();
     await p.evaluate(() => window.__SZ__.cam(0, 6.5, 0, -0.04));

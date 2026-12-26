@@ -3,6 +3,7 @@ import { App } from './game/app.js';
 import { FieldDesk } from './ui/field.js';
 import { Store } from './game/store.js';
 import { openCourseOnly } from './game/course-only.js';
+import { openLessonOnly } from './game/lesson-only.js';
 import { h, clear } from './ui/dom.js';
 
 function fail(title, msg, err, way) {
@@ -16,9 +17,10 @@ function fail(title, msg, err, way) {
 function fieldOnly(id, back, exitText) {
   const store = new Store();
   const open = where => new FieldDesk({
-    store, course: true, exitText,
+    store, course: true, lessons: true, exitText,
     exit(view, args) {
       if (!view) return back();
+      if (view === 'district') return openLessonOnly(store, args.id, () => open('route-' + (args.stage + 1)));
       openCourseOnly(() => open(args?.objective ? 'plan-' + args.objective : null), { view, args });
     },
   }, where);

@@ -80,6 +80,7 @@ export function titleScreen(app) {
       h('nav', { class: 'tt-menu', 'aria-label': 'Menu' },
         lead === 'begin' ? null : item(save ? 'New campaign' : 'Begin night shift', plural(MISSIONS.length, 'incident'), () => app.newCampaign()),
         lead === 'lesson' ? null : item('Lesson 1: Next hop', lesson || 'see it working first', openLesson, 'apprentice'),
+        course && item('Practice lessons', 'Next hop · DHCP · DNS', () => lessonList(app)),
         field && item('Field missions', field.due ? field.due + ' rechecks due' : field.done ? field.done + ' closed · ' + field.solo + ' solo' : FIELD_MISSIONS.length + ' guided or solo', () => app.openField()),
         item('Incident replay', 'any solved incident', () => app.openMissionSelect()),
         item('Night Shift challenge', 'randomized, unguided', () => app.openChallengeSetup()),
@@ -105,9 +106,22 @@ function radioCheck(app, id) {
     response);
 }
 
+function lessonList(app) {
+  const back = () => ov.remove();
+  const card = sheet({ form: 'scope', eyebrow: 'Apprenticeship', title: 'Practice lessons' }, [
+    h('p', {}, 'Start with a working network. Follow the traffic, try a change, then take a ticket on your own. Each lesson saves the step you reached.'),
+    h('div', { class: 'lesson-list' }, LESSONS.map((lesson, i) =>
+      h('button', { type: 'button', class: 'mtile', 'data-lesson': lesson.id,
+        onclick: () => { back(); app.openLesson(lesson.id); } },
+        h('span', { class: 'c' }, 'Lesson ' + (i + 1) + '  /  ' + (app.lessonLabel(lesson.id) || lesson.steps.length + ' steps')),
+        h('span', { class: 't' }, lesson.title), h('span', { class: 's' }, lesson.subtitle)))),
+  ], h('button', { class: 'btn', onclick: back }, 'Back'));
+  const ov = overlay(card, { onClose: back });
+}
+
 export function briefing(app, m, onGo) {
   const primer = app.courseOn && primerFor(m.id);
-  const untaught = LESSONS.filter(L => L.prepares.includes(m.id) && !app.progress.lessons?.[L.id]);
+  const untaught = LESSONS.filter(L => (app.courseOn || L.id === 'L01') && L.prepares.includes(m.id) && !app.progress.lessons?.[L.id]);
   const states = districtStates(app.eng.s);
   const dark = app.eng.s.flows.filter(f => !app.eng.s.flowState[f.id]?.ok).length;
   const teach = app.coach.active && h('div', { class: 'hintbox coachbrief' },
@@ -122,7 +136,11 @@ export function briefing(app, m, onGo) {
     h('h4', {}, 'Your task'), h('p', {}, m.task),
     app.courseOn && teach,
     h('h4', {}, 'How you win'), h('ul', { class: 'clean' }, m.goals.map(g => h('li', {}, g.label)), (m.constraints || []).map(c => h('li', { class: 'muted' }, `Without breaking: ${c.label}`))),
-    untaught.length ? h('div', { class: 'hintbox' }, h('b', {}, 'New to this? '), `This incident assumes you know what ${untaught.map(L => `Apprenticeship ${L.code.split('· ')[1].toLowerCase()} ("${L.title}")`).join(', ')} teaches on a working network. You can play the incident anyway; the lesson is on the title screen.`) : null,
+    untaught.length && app.courseOn ? h('div', { class: 'hintbox' }, h('b', {}, 'Need a walkthrough? '),
+      'Try a separate practice network. This call stays paused. ',
+      untaught.map((L, i) => [i ? ' · ' : '', h('button', { type: 'button', class: 'linkish', 'data-lesson': L.id,
+        onclick: () => app.openLesson(L.id, { briefing: true }) }, L.code.split('· ')[1] + ' / ' + L.title)])) :
+      untaught.length ? h('div', { class: 'hintbox' }, 'New to this? Lesson 1 on the title screen covers the next hop. You can play this incident at any time.') : null,
     !app.courseOn && teach,
     h('p', { class: 'muted small' }, 'The simulator checks real behavior (does traffic actually flow?), not a specific command. Any correct fix works. After the fix you must verify it from where users are.'),
     primer && h('p', { class: 'pages' }, 'Practice first · ', h('button', { class: 'linkish', type: 'button', onclick: () => app.openField(primer.id) }, primer.tool + '  /  ' + primer.title), '  ·  Your shift stays paused.'),

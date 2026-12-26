@@ -19,12 +19,14 @@
 //                      not live gateways or ARP tables; those are evidence to gather with commands
 // }
 import { BENCH } from './bench.js';
+import { SERVICE_REMEDIES, LEASE_LESSON, NAME_LESSON } from './service-lessons.js';
 
 const A = { ...BENCH.A, nobody: '192.168.10.99' };
 const P = BENCH.P;
 
 /** Misconceptions a wrong prediction reveals, and the short lesson that addresses each (shown after two misses). */
 export const MISCONCEPTIONS = {
+  ...SERVICE_REMEDIES,
   'arp-remote': {
     title: 'ARP only works on your own network',
     body: [
@@ -302,6 +304,7 @@ export const LESSONS = [
       'Evidence: "Network is unreachable" = no route, nothing sent; "From <own address> … Destination Host Unreachable" = ARP for the next hop failed; silence = lost somewhere further on, including on the way back.',
     ],
   },
+  LEASE_LESSON, NAME_LESSON,
 ];
 
 export function lessonById(id) { return LESSONS.find(l => l.id === id) || null; }

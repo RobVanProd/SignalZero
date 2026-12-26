@@ -6,6 +6,8 @@ What the shift trains, incident by incident. Builds on the v0.2 plan in [`protot
 
 Start with **Lesson 1**. Follow the frame to a local host and to the gateway. Work through a field example before each unfamiliar incident. At the bench, predict what should change, try it and compare the readings. Then repair a different installation on your own. On night shift, put those techniques together on the same network and verify the repair from the desk that reported it.
 
+Continue with [Lessons 2 and 3](apprenticeship/SERVICE_LESSONS.md) for DHCP and DNS. Follow a new lease through the relay. Compare cached and published answers during an application move. Both lessons let the learner edit a separate server and practice a fresh case without command suggestions.
+
 The game keeps separate records.
 
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.

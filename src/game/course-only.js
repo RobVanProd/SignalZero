@@ -1,20 +1,12 @@
 // The exam course without the room around it, for browsers that cannot draw in 3D. The same course on the same record:
 // whoever opens the page later on a computer that can, goes on where they stopped.
-import { MISSIONS } from '../content/missions.js';
+import { partName } from '../content/study-links.js';
 import { ask } from '../ui/dom.js';
 import { FieldDesk } from '../ui/field.js';
 import { ExamScreen } from '../ui/exam/screen.js';
 import { EXAM_KEY } from './exam.js';
 import { PROGRESS_KEY } from './progress.js';
 import { Store } from './store.js';
-
-/** What the parts of the game are called that a page of the course sends people to. */
-export function partName(id) {
-  if (id === 'L01') return 'Lesson 1 · Next hop';
-  if (id === 'shift') return 'Night Shift';
-  const m = MISSIONS.find(x => x.id === id);
-  return m ? `Incident ${id.slice(1)} · ${m.title}` : null;
-}
 
 /** Opens the course; `back` is called when it is left. */
 export function openCourseOnly(back, at) {

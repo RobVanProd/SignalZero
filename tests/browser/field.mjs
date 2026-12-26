@@ -12,6 +12,7 @@ import { DISPATCH_KEY } from '../../src/field/dispatch.js';
 import { settings } from '../../src/field/instruments.js';
 import { trialsFor, experiment } from '../../src/field/experiments.js';
 import { repairStep } from '../../src/field/walkthrough.js';
+import { serviceLessons } from './service-lessons.mjs';
 
 const artifact = process.env.SZ_HTML ? pathToFileURL(process.env.SZ_HTML) : new URL('../../dist/signal-zero.html', import.meta.url);
 const html = fs.readFileSync(artifact);
@@ -304,6 +305,13 @@ async function flat() {
   assert.equal(await p.locator('.fd').count(), 0);
   await p.context().close();
   console.log('PASS WebGL-free missions, course and playtest isolation');
+}
+
+async function lessons() {
+  const p = await browser.newPage({ viewport: laptop });
+  collect(p);
+  try { await serviceLessons(p, url); }
+  finally { await p.context().close(); }
 }
 
 async function offline() {
@@ -687,7 +695,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, lessons, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

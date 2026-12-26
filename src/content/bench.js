@@ -5,6 +5,7 @@
 //
 //   PC-A ─┐                       ┌─ SRV
 //   PC-B ─┴─ SW1 ── eth0 R1 eth1 ─┴─ SW2
+import { hostAddr } from '../engine/routing.js';
 import { Engine } from '../engine/engine.js';
 import { device, addPort, link, resetDeviceCounter } from '../engine/model.js';
 import { parseIp as ip } from '../engine/ipv4.js';
@@ -40,7 +41,9 @@ export function buildBench(variant = 'A', opts = {}) {
   const host = (id, role) => {
     const len = id === 'SRV' ? v.far.len : v.lan.len;
     // proto: null -> routes print the way iproute2 shows routes added at run time (no "proto static")
-    const d = add(device(id, 'host', 'linux', { role, hostname: id, ipcfg: { dhcp: false, v6Disabled: true, static: { addr: ip(v[id]), len, gw: gw[id] === null ? null : ip(gw[id]), routes: [], dns: [], proto: null } } }));
+    const windows = opts.clinic && id !== 'SRV';
+    const d = add(device(id, 'host', windows ? 'windows' : 'linux', { role: windows ? 'Windows clinic PC' : role,
+      hostname: id, ipcfg: { dhcp: false, v6Disabled: true, static: { addr: ip(v[id]), len, gw: gw[id] === null ? null : ip(gw[id]), routes: [], dns: [], proto: null } } }));
     addPort(d, 'eth0', { mac: BENCH_MAC[id] });
     d.firewall = { icmp: true, drop: [] };
     return d;
@@ -55,14 +58,15 @@ export function buildBench(variant = 'A', opts = {}) {
   }
   const r = add(device('R1', 'router', 'ios', { role: 'Router (IPv4 forwarding, proxy ARP off)' }));
   r.noRoute = 'net-unreachable'; // the lab's router is a Linux host: no route -> ICMP code 0 (a Cisco router sends code 1)
-  addPort(r, 'eth0', { ip: { addr: ip(v['R1-lan']), len: v.lan.len }, mac: BENCH_MAC['R1-lan'], proxyArp: false });
-  addPort(r, 'eth1', { ip: { addr: ip(v['R1-far']), len: v.far.len }, mac: BENCH_MAC['R1-far'], proxyArp: false });
+  const [near, far] = opts.clinic ? ['Gi0/0', 'Gi0/1'] : ['eth0', 'eth1'];
+  addPort(r, near, { ip: { addr: ip(v['R1-lan']), len: v.lan.len }, mac: BENCH_MAC['R1-lan'], proxyArp: false });
+  addPort(r, far, { ip: { addr: ip(v['R1-far']), len: v.far.len }, mac: BENCH_MAC['R1-far'], proxyArp: false });
   const L = {};
   const lk = (id, a, b) => (L[id] = link(id, a, b, { lengthM: 2 }));
   lk('pca', ['PC-A', 'eth0'], ['SW1', 'Gi0/1']);
   lk('pcb', ['PC-B', 'eth0'], ['SW1', 'Gi0/2']);
-  lk('r1-lan', ['R1', 'eth0'], ['SW1', 'Gi0/4']);
-  lk('r1-far', ['R1', 'eth1'], ['SW2', 'Gi0/4']);
+  lk('r1-lan', ['R1', near], ['SW1', 'Gi0/4']);
+  lk('r1-far', ['R1', far], ['SW2', 'Gi0/4']);
   lk('srv', ['SRV', 'eth0'], ['SW2', 'Gi0/1']);
   const eng = new Engine({ devices: D, links: L, params: { site: 0, vlans: {} }, bench: variant });
   eng.ensure();
@@ -88,7 +92,8 @@ export function setGw(eng, id, addr) {
 
 /** Does a ping from `from` to `to` (a device id or address) get an echo reply? Read-only: nothing is learned. */
 export function benchReaches(eng, from, to) {
-  const dst = typeof to === 'number' ? to : eng.s.devices[to] ? eng.s.devices[to].ipcfg.static.addr : ip(to);
+  const dst = typeof to === 'number' ? to : eng.s.devices[to] ? hostAddr(eng, eng.s.devices[to]).addr : ip(to);
+  if (dst === null) return false;
   const r = eng.probe({ from, dst, proto: 'icmp' });
   return r.status === 'ok' && r.kind === 'reply';
 }

@@ -7,12 +7,12 @@ import { NUMBER, solution, mark, present } from '../../src/exam/items.js';
 import { rngOf } from '../../src/exam/rng.js';
 import { Attempt } from '../../src/exam/practical.js';
 import { createSession, execute } from '../../src/cli/index.js';
+import { partName } from '../../src/content/study-links.js';
 import { layoutFaults } from './labels.mjs';
 
 /** Questions kept for mock papers, per objective: enough for three full papers without a repeat. */
 export const RESERVE = { 1: 8, 2: 13, 3: 10, 4: 12, 5: 13 };
 export const PRACTICE = 24;
-const INCIDENT = /^(M(0[1-9]|1[0-2])|L01|shift)$/;
 const BRITISH = /\b(colour\w*|neighbour\w*|centre\w*|behaviour\w*|favourite\w*|honour\w*|metres?|kilometres?|litres?|catalogue\w*|programmes?|grey|analys(e|es|ed|ing)|organis\w*|recognis\w*|authoris\w*|summaris\w*|prioritis\w*|minimis\w*|maximis\w*|optimis\w*|synchronis\w*|standardis\w*|initialis\w*|customis\w*|virtualis\w*|centralis\w*|licence\w*|defence\w*|labell\w*|modell\w*|travell\w*|cancell(ed|ing)|signall\w*|channell\w*|whilst|cheque|kerb|tyres?|practis(e|es|ed|ing))\b/i;
 const FIBRE = /\bfibres?\b(?! channel)/i;
 const LAZY = /\b(all|none|both) of the above\b|\bboth (a|b) and (b|c)\b/i;
@@ -68,7 +68,7 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
       if (b) bad.push(`${at}: American spelling, please ("${b[0]}")`);
       if (CLAIM.test(t)) bad.push(`${at}: claims something about the real exam`);
       if (/undefined|NaN|\[object/.test(t)) bad.push(`${at}: prints ${/undefined|NaN|\[object/.exec(t)[0]}`);
-      for (const x of inline(s)) if (x.t === 'ref' && !objective(x.to) && !INCIDENT.test(x.to)) bad.push(`${at}: reference to "${x.to}" leads nowhere`);
+      for (const x of inline(s)) if (x.t === 'ref' && !objective(x.to) && !partName(x.to)) bad.push(`${at}: reference to "${x.to}" leads nowhere`);
       if ((s.match(/\*\*/g) || []).length % 2) bad.push(`${at}: ** not closed`);
       if ((s.match(/`/g) || []).length % 2) bad.push(`${at}: backtick not closed`);
       if (inline(s).some(x => x.t === 'b' && /[`[\]]/.test(x.v))) bad.push(`${at}: ** around machine text or a reference prints the signs themselves`);
@@ -112,7 +112,7 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
       if (b.fig) figure(`${at} ${b.fig}`, bank.figure(b.fig, b.args));
       if (b.svg) figure(at, b.svg);
       if (b.ask && !b.a) bad.push(`${at}: a question to think about needs its answer (a)`);
-      if (b.game && (!INCIDENT.test(b.game) || !b.text)) bad.push(`${at}: game needs an incident and a text`);
+      if (b.game && (!partName(b.game) || !b.text)) bad.push(`${at}: game needs an incident and a text`);
     };
 
     // ------------------------------------------------------------ the page

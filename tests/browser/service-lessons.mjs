@@ -1,0 +1,150 @@
+// These lessons can run in a browser with no renderer. Drive the same
+// command chips, text editor and answer forms as a player on that route.
+import assert from 'node:assert/strict';
+import { LEASE_LESSON, NAME_LESSON } from '../../src/content/service-lessons.js';
+import { serviceName, healthUrl } from '../../src/content/service-bench.js';
+import { BENCH } from '../../src/content/bench.js';
+import { LESSON_KEY, SAVE_KEY } from '../../src/game/store.js';
+import { PROGRESS_KEY } from '../../src/game/progress.js';
+
+const { A, P } = BENCH;
+const tab = async (p, name) => {
+  const t = p.locator('.bn-tab[data-tab="' + name + '"]');
+  if (await t.isVisible()) await t.click();
+};
+const checkFit = async (p, label) => {
+  const bad = await p.locator('.bench, .bn-card, .bn-term, .bn-devtabs, .bn-frames, .bn-cmd, .bn-opts').evaluateAll(els =>
+    els.filter(e => e.scrollWidth > e.clientWidth + 2).map(e => [e.className, e.scrollWidth, e.clientWidth]));
+  assert.deepEqual(bad, [], label);
+};
+const typed = async (p, device, ...lines) => {
+  await tab(p, 'console');
+  await p.locator('.bn-devtab').filter({ hasText: device }).click();
+  const input = p.locator('.bn-term input');
+  for (const line of lines) {
+    await input.fill(line);
+    await input.press('Enter');
+  }
+};
+async function edit(p, v) {
+  const area = p.locator('.editor textarea');
+  const old = await area.inputValue();
+  const change = old.includes('range ') ? old.replace('10.31\n','10.31;\n') :
+    old.replace(v['PC-B'], v.SRV).replace(/(\d+) ; serial/, (_, n) => (Number(n) + 1) + ' ; serial');
+  assert.notEqual(old,change);
+  await area.fill(change);
+  await p.locator('.editor button').filter({ hasText: 'Save' }).click();
+  await p.locator('.editor button').filter({ hasText: 'Exit' }).click();
+  await area.waitFor({ state: 'detached' });
+}
+const record = (p, id) => p.evaluate(([key, id]) => JSON.parse(localStorage.getItem(key))?.[id], [LESSON_KEY,id]);
+
+async function closeTicket(p, lesson, step, fault) {
+  const client = step.focus || 'PC-A';
+  if (lesson === LEASE_LESSON) {
+    await typed(p,client,'ipconfig /all');
+    await typed(p,'SRV','systemctl status isc-dhcp-server');
+    await typed(p,'R1','show ip interface g0/0');
+    if (fault === 'stopped') await typed(p,'SRV','systemctl start isc-dhcp-server');
+    else await typed(p,'R1','enable','configure terminal','interface g0/0','ip helper-address ' + P.SRV,'end');
+    await typed(p,client,'ipconfig /renew');
+    assert.equal(await p.locator('.bn-stamp').count(),0);
+    await typed(p,client,'ping -n 1 ' + P.SRV);
+  } else {
+    await typed(p,client,'nslookup ' + serviceName(P),'curl -i ' + healthUrl(P));
+    if (fault === 'dns-off') await typed(p,'SRV','systemctl start named');
+    else if (fault === 'old-zone') {
+      await typed(p,'SRV','nano /etc/bind/db.bench.example');
+      await edit(p, P);
+      await typed(p,'SRV','rndc reload');
+    }
+    await typed(p,client,'ipconfig /flushdns');
+    assert.equal(await p.locator('.bn-stamp').count(),0);
+    await typed(p,client,'curl -i ' + healthUrl(P));
+  }
+}
+
+export async function serviceLessons(p, url) {
+  await p.goto(url + '?field=route');
+  await p.locator('.rt-nav button').nth(2).click();
+  await p.locator('[data-lesson=L02]').click();
+  const card = p.locator('.bn-card');
+  const next = () => card.getByRole('button',{ name: /Continue/i }).click();
+  for (const lesson of [LEASE_LESSON,NAME_LESSON]) {
+    await p.setViewportSize(lesson === LEASE_LESSON ? { width: 1280, height: 720 } : { width: 360, height: 800 });
+    await p.locator('.bn-service').waitFor();
+    await p.locator('.bn-label.real').click();
+    assert.match(await p.locator('.overlay .card').last().innerText(), /local simulation/i);
+    await p.keyboard.press('Escape');
+    for (const s of lesson.steps) {
+      const id = lesson.id + ' ' + s.id;
+      await tab(p, 'lesson');
+      assert.equal(await card.locator('h2').textContent(), s.title, id);
+      await checkFit(p, id);
+      if (s.kind === 'explain') { await card.getByRole('button',{ name: /^Start/i }).click(); continue; }
+      const fault = (await record(p,lesson.id)).transferFault;
+      if (s.predict) await card.locator('.bn-opt').nth(s.predict.options.findIndex(o => o.correct)).click();
+      await checkFit(p, id + ' task');
+      if (s.commands) {
+        const chips = card.locator('.bn-cmd .chip');
+        assert.equal(await chips.count(), s.commands.length);
+        for (const [i, cmd] of s.commands.entries()) {
+          await chips.nth(i).click();
+          const input = p.locator('.bn-term input');
+          assert.equal(await input.inputValue(),cmd.text);
+          await input.press('Enter');
+          if (cmd.text.startsWith('nano ')) await edit(p,A);
+          await checkFit(p,id + ' console');
+          if (s.id === 'new-client' && i === 0) {
+            await tab(p,'network');
+            const frames = p.locator('.bn-frow');
+            assert.equal(await frames.count(),4);
+            await frames.nth(3).click();
+            assert.match(await frames.nth(3).innerText(),/server confirms/i);
+          }
+          if (s.id === 'outage' && i === 0) assert.match(await p.locator('.bn-flist').innerText(),/ICMP · port unreachable/);
+          if (s.id === 'memory' && i === 1) assert.match(await p.locator('.bn-flist').textContent(),/Cached address/);
+          await tab(p,'lesson');
+          if (await card.locator('.bn-stamp').count()) break;
+        }
+      } else {
+        if (s.id === 'fault') {
+          await card.getByRole('button',{ name: /Hint 1/i }).click();
+          if (lesson === NAME_LESSON) {
+            await p.reload();
+            await p.locator('.rt-nav button').nth(2).click();
+            await p.locator('[data-lesson=L03]').click();
+            assert.equal(await card.locator('.bn-hint').count(),1);
+          }
+        }
+        await closeTicket(p,lesson,s,s.id === 'transfer' ? fault : s.fresh.fault);
+        if (await p.locator('.bn-result-link').isVisible()) await p.locator('.bn-result-link').click();
+        await tab(p, 'lesson');
+      }
+      assert.equal(await card.locator('.bn-stamp').count(),1,id);
+      await checkFit(p, id + ' result');
+      await next();
+      if (s.explain) {
+        assert.equal(await card.locator('.bn-opt').count(),0);
+        await card.locator('textarea').fill('I checked the service from the desk after the repair.');
+        await card.getByRole('button',{ name:/Submit/i }).click();
+      }
+      if (s.check) {
+        await card.locator('.bn-opt').nth(s.check.options.findIndex(o => o.correct || o.fault === fault)).click();
+        assert.equal(await card.locator('.bn-opt.right').count(),1);
+        await next();
+      }
+    }
+    const result = await p.evaluate(([key,id]) => JSON.parse(localStorage.getItem(key)).lessons[id],[PROGRESS_KEY,lesson.id]);
+    assert.equal(result.completed,lesson.steps.length);
+    assert.deepEqual(result.gaveUp,[]);
+    assert.equal(result.hints,1);
+    assert.equal(result.predictionsRight,result.predictions);
+    if (lesson === LEASE_LESSON) await card.getByRole('button', { name: /Next lesson/i }).click();
+    else await card.getByRole('button', { name: /Back to the training route/i }).click();
+  }
+  await p.locator('.rt-nav').waitFor();
+  assert.equal(await p.locator('.rt-nav button').nth(2).getAttribute('aria-pressed'),'true');
+  assert.equal(await p.evaluate(k => localStorage.getItem(k),SAVE_KEY),null);
+  console.log('PASS DHCP and DNS lessons, editor, practice, reload, final tickets and return to selected stage');
+}

@@ -62,6 +62,10 @@ Both are part of the engine since the second act: addresses, SLAAC, neighbour di
 - **Checkers against random files:** `dhcpd -t` and `named-checkzone` were also compared on mutated configuration files (2,100 and 10,000). The verdict was the same on all but one of the first and on all of the second.
 - **Cisco IOS and Windows: no device was available.** Their output is written from documentation and experience. The table at the end says what was confirmed from a primary source; whatever is not in it is unverified.
 
+## Practice services
+
+[Lessons 2 and 3](apprenticeship/SERVICE_LESSONS.md) reuse the two networks from Lesson 1 with two Windows clients and a Linux server. R1 exposes IOS Gigabit Ethernet interfaces. The DHCP exchange view follows the client segment. The router and service use the same relay, address allocation and lease logic as the district. The DNS exercise uses one zone and a Windows application cache. The bench assembles a view of selected packets and service events from the engine. The Linux comparisons for Lesson 1 do not cover these other operating systems or every step of these scenarios.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

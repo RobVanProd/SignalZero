@@ -1446,6 +1446,41 @@ const GROUPS = {
     return land.errors;
   },
 
+  async practice(check) {
+    const u = await player();
+    const p = await u.tab();
+    await check('practice lessons open on their own and return to the title', async () => {
+      await p.locator('#title').getByText('Practice lessons').click();
+      assert.equal(await p.locator('.lesson-list button').count(), 3);
+      await p.locator('[data-lesson=L03]').click();
+      await p.locator('.bn-service').waitFor();
+      assert.equal(await app(p, a => a.bench.lesson.id), 'L03');
+      await p.getByText('Exit lesson').click();
+      await p.locator('#title').waitFor();
+    });
+    await check('a live lesson from a briefing edits a different network and leaves the original ticket paused', async () => {
+      await app(p, a => a.replayMission(1));
+      const original = await app(p, a => [a.eng.s.t, a.eng.s.changeSeq, a.eng.s.devices['CORE-SRV'].files['/etc/dhcp/dhcpd.conf']]);
+      await p.locator('[data-lesson=L02]').click();
+      await p.locator('.bn-service').waitFor();
+      assert.equal(await app(p, a => a.mode), 'lesson');
+      await p.locator('.bn-devtab').filter({ hasText:'SRV' }).click();
+      await typed(p, '.bn-term input','nano /etc/dhcp/dhcpd.conf');
+      await p.locator('.editor textarea').fill('# Only on the practice bench');
+      await p.locator('.editor textarea').press('Control+s');
+      await p.locator('.editor textarea').press('Control+x');
+      assert.equal(await app(p, a => a.bench.run.eng.s.devices.SRV.files['/etc/dhcp/dhcpd.conf'].trim()), '# Only on the practice bench');
+      await p.getByText('Exit lesson').click();
+      assert.equal(await app(p, a => a.mode), 'replay');
+      assert.deepEqual(await app(p, a => [a.eng.s.t, a.eng.s.changeSeq, a.eng.s.devices['CORE-SRV'].files['/etc/dhcp/dhcpd.conf']]),original);
+      assert.equal(await app(p, a => a.campaign.mission.id),'M02');
+      assert.equal(await moves(p, 250),0);
+      await p.getByText('Start incident').click();
+      assert.ok(await app(p, a => a.world.controls.enabled));
+    });
+    return u.errors;
+  },
+
   async lesson(check) {
     const u = await player();
     let p = await u.tab('&lesson=L01&start=transfer&fault=no-return');
@@ -1516,7 +1551,7 @@ const GROUPS = {
       await p.waitForSelector('text=LESSON COMPLETE');
     });
     await check('lesson: the last button names the place it leads to', async () => {
-      const last = () => p.textContent('.bn-actions .btn');
+      const last = () => p.locator('.bn-actions .btn').last().textContent();
       assert.equal(await last(), 'Back to the title screen');
       await app(p, a => { a.back = { view: 'manual', args: { objective: '1.7' } }; a.bench.renderCard(); });
       assert.equal(await last(), 'Back to the course');

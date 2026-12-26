@@ -2,6 +2,7 @@ import { h, clear } from './dom.js';
 import { tag, button, letterhead, buttons } from './field-instruments.js';
 import { primerFor } from '../field/index.js';
 import { MISSIONS } from '../content/missions.js';
+import { LESSONS } from '../content/lessons.js';
 import { PROGRESS_KEY } from '../game/progress.js';
 
 export function nextTask(desk, step, cls = 'primary') {
@@ -28,9 +29,11 @@ function district(desk, stage, progress) {
 
 export function trainingRoute(desk, { stages, next, fresh, overdue }, requested) {
   const progress = desk.store.load(PROGRESS_KEY);
+  let selected;
   const pick = h('nav', { class: 'fd-rail rt-nav', 'aria-label': 'Training stages' });
   const list = h('section', { class: 'glass rt-list', 'aria-label': 'Training route' });
   function select(index, scroll = false) {
+    selected = index;
     const stage = stages[index];
     [...pick.children].forEach((b,i) => b.setAttribute('aria-pressed', String(index === i)));
     const head = h('div', { class: 'fd-led' },
@@ -61,7 +64,10 @@ export function trainingRoute(desk, { stages, next, fresh, overdue }, requested)
       fresh && fresh.id !== next.id && buttons(button('New work  /  ' + fresh.id + ' · ' + fresh.title, () => desk.take(fresh), 'small ghost'))),
     h('p', { class: 'fd-sub' }, overdue.length ? overdue.length + ' solo rechecks due. Each uses a changed site.' :
       'Pick any step. Return after 24 hours for a different solo site. Night incidents and course records stay separate.'),
-    desk.host.room && !progress?.lessons?.L01 && buttons(button('New to networking? Start Lesson 1', () => desk.exit('district', { id: 'L01', stage: 0 }), 'small')));
+    (desk.host.room || desk.host.lessons) && h('aside', {}, tag('Practice lessons  /  Live consoles'),
+      buttons(...LESSONS.map((L, i) => button((progress?.lessons?.[L.id] ? 'Replay' : 'Start') +
+        ' Lesson ' + (i + 1) + ' · ' + ['Next hop','DHCP','DNS'][i],
+        () => desk.exit('district', { id: L.id, stage: selected }), 'small', { 'data-lesson': L.id })))));
   select(stages[requested] ? Number(requested) : next.index);
   return h('div', { class: 'fp-layout rt-layout' }, h('div', { class: 'fp-left' }, intro, pick), list);
 }

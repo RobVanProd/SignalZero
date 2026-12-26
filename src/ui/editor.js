@@ -63,4 +63,5 @@ export function openEditor(app, { dev, path, text, isNew }, onDone) {
   ov.style.zIndex = 25;
   app.editorOpen = true;
   focusSoon(ov, ta, () => { ta.setSelectionRange(0, 0); ta.scrollTop = 0; });
+  return ov;
 }

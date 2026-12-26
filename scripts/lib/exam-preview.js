@@ -4,10 +4,10 @@ import { bank } from '../../src/exam/index.js';
 import { solution } from '../../src/exam/items.js';
 import { block, blocks } from '../../src/ui/exam/blocks.js';
 import { h } from '../../src/ui/dom.js';
-import { MISSIONS } from '../../src/content/missions.js';
+import { partName, partAction } from '../../src/content/study-links.js';
 
 const store = { st: null };
-const incident = id => { const m = /^M\d\d$/.test(id) ? MISSIONS[Number(id.slice(1)) - 1] : null; return m ? { name: `Incident ${id.slice(1)} · ${m.title}`, go: 'Play it' } : id === 'L01' ? { name: 'Lesson 1 · Next hop', go: 'Open the lesson' } : id === 'shift' ? { name: 'Night Shift', go: 'Take a ticket' } : null; };
+const incident = id => { const name = partName(id); return name ? { name, go: partAction(id) } : null; };
 window.examPreview = {
   bank, solution, h, block, blocks,
   open(view, args, st) {

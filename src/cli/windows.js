@@ -724,7 +724,8 @@ function winCommand(eng, sess, line) {
         const res = dhcpClient(eng, d, { mode });
         applyDhcpResult(eng, d, res);
         eng.mutated(`${d.hostname}: ipconfig /renew`, 'player');
-        eng.event({ type: 'dhcp', host: d.id, ok: res.ok, rogue: !!res.rogue, addr: res.lease?.addr ?? null, via: res.via, server: res.lease?.server ?? null, mode: res.mode });
+        eng.event({ type: 'dhcp', host: d.id, ok: res.ok, rogue: !!res.rogue, addr: res.lease?.addr ?? null, via: res.via,
+          server: res.lease?.server ?? null, mode: res.mode, ...(eng.s.serviceLesson ? { frames: res.frames } : {}) });
         const L = [];
         if (!res.ok) {
           L.push('', 'Windows IP Configuration', '', `An error occurred while renewing interface ${adapterName(d)} : unable to contact your DHCP server. Request has timed out.`);
