@@ -63,11 +63,11 @@ export function manual(x, { objective: id = null, section = null } = {}) {
   }
   const io = new IntersectionObserver(note);
   for (const part of parts.keys()) io.observe(part);
-  function leave() {
-    // A quick jump to a different page can come before the observer's
-    // callback. Flush its queue and include only what is visible right now.
+  // Scroll and page changes can precede the first observer callback,
+  // especially when rendering a room. Count only the visible intersection.
+  function visible() {
+    if (x.st.read[id]) return;
     const entries = io.takeRecords();
-    io.disconnect();
     const r = mid.getBoundingClientRect();
     if (r.height > 0 && r.width > 0) for (const target of parts.keys()) {
       const box = target.getBoundingClientRect();
@@ -76,7 +76,13 @@ export function manual(x, { objective: id = null, section = null } = {}) {
       }
     }
     note(entries);
+  }
+  mid.addEventListener('scroll', visible, { passive: true });
+  function leave() {
+    visible();
+    mid.removeEventListener('scroll', visible);
+    io.disconnect();
     if (x.st.parts[id]) x.save();
   }
-  return { el, title: `Manual ${id}`, scroll: mid, shown: () => { if (section) jump(section); }, leave };
+  return { el, title: `Manual ${id}`, scroll: mid, shown: () => { if (section) jump(section); visible(); }, leave };
 }

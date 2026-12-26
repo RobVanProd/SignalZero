@@ -75,7 +75,15 @@ export function overlay(content, { onClose, dismissable = true, cls = '' } = {})
  * would be typed into it. If a question has come up on top of it by then, the keyboard stays with the question.
  */
 export function focusSoon(ov, field, then) {
-  setTimeout(() => { if (ov.contains(document.activeElement)) { field.focus(); then?.(); } }, 30);
+  // A fast Tab or pointer press may already have chosen another control.
+  // The overlay only owns the default focus while its dialog is selected.
+  const initial = document.activeElement;
+  setTimeout(() => {
+    if (initial === document.activeElement && initial === ov.firstElementChild && ov.isConnected) {
+      field.focus();
+      then?.();
+    }
+  }, 30);
 }
 
 /**
