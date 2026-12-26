@@ -22,6 +22,7 @@ import { changeWindow } from './change-window.js';
 import { portMirror } from './port-mirror.js';
 import { recoveryLab } from './recovery-lab.js';
 import { ReadOutput } from './read-output.js';
+import { LinePractice } from './line-practice.js';
 import { PromptGuide } from './prompt-guide.js';
 import { RoutingClock } from './ospf-clock.js';
 import { addressPlan, addressSheet } from './subnet-sheet.js';
@@ -198,6 +199,8 @@ export class BenchScreen {
     const held = this.card.contains(document.activeElement);
     if (at !== this.cardAt) this.card.scrollTop = 0;
     this.cardAt = at;
+    this.lines = null;
+    this.updateGuideLink();
     const c = clear(this.card);
     if (held) c.focus({ preventScroll: true });
     if (run.finished) return this.renderSummary(c);
@@ -281,7 +284,11 @@ export class BenchScreen {
         showProof(run, this.proof, this.proofLink);
       }
       if (this.canPatch) c.append(this.panelButton());
-      if (st.commands) c.append(this.commandList(st));
+      if (st.commands?.length) {
+        this.lines = new LinePractice(this,st);
+        c.append(this.lines.el);
+        this.updateGuideLink();
+      }
       const tools = h('div', { class: 'bn-actions' });
       if (st.support === 'supported') tools.append(h('button', { class: 'btn small', disabled: run.hintIdx >= (st.hints?.length || 0), onclick: () => { if (run.hint()) { this.keep(); this.renderCard(); } } }, run.hintIdx >= (st.hints?.length || 0) ? 'All hints shown' : `Hint ${run.hintIdx + 1} of ${st.hints?.length || 0}`));
       if (st.support === 'independent') tools.append(h('button', { class: 'btn small ghost', onclick: () => { run.showMe(); this.keep(); this.renderCard(); } }, 'I\'m stuck: show me'));
@@ -345,13 +352,12 @@ export class BenchScreen {
     return h('div', { class: `bn-pred ${right ? 'right' : 'wrong'}` }, h('b', {}, right ? 'Your prediction was right: ' : 'You predicted: '), o.text, h('br'), right ? null : h('span', {}, h('b', {}, 'What happened: '), st.predict.options.find(x => x.correct).text, '. '), h('span', { class: 'muted' }, o.why || ''));
   }
 
-  commandList(st) {
-    return h('div', { class: 'bn-cmds' },
-      this.app.courseOn && !this.run.st.completed.some(id => this.lesson.steps.find(step => step.id === id)?.commands?.length) &&
-        h('p', { class:'small' }, 'Choose a command to load it into the console. Press Run or Enter to send it.'),
-      st.commands.map((cmd, i) => h('div', { class: 'bn-cmd' + (this.run.flags.tried?.includes(i) ? ' tried' : '') },
-      h('button', { class: 'chip go', title: `Put this in ${cmd.dev}'s console`, onclick: () => this.fill(cmd.dev, cmd.text) }, h('span', { class: 'muted' }, `${cmd.dev}  `), cmd.text),
-      cmd.words?.length ? h('table', { class: 'bn-words' }, h('tbody', {}, cmd.words.map(([w, m]) => h('tr', {}, h('td', { class: 'mono' }, w), h('td', {}, m))))) : null)));
+  updateGuideLink() {
+    if (!this.guideLink) return;
+    this.guideLink.hidden = !this.lines?.single || this.run.phase !== 'task';
+    if (!this.guideLink.hidden) {
+      this.guideLink.textContent = 'Command guide  /  Line ' + (this.lines.index+1) + ' of ' + this.lines.commands.length + ' →';
+    }
   }
 
   panelButton() {
@@ -936,6 +942,7 @@ export class BenchScreen {
     this.input.value = '';
     this.histIdx = c.hist.length;
     this.resultLink.hidden = this.run.phase !== 'result';
+    this.updateGuideLink();
     showProof(this.run, this.proof, this.proofLink);
   }
 
@@ -952,6 +959,8 @@ export class BenchScreen {
       this.proof?.focus();
       this.proof?.scrollIntoView({ block: 'center' });
     } }) : null;
+    this.guideLink = h('button', { class:'btn small lp-link', type:'button', hidden:true,
+      onclick:()=>{ this.setTab('lesson'); this.lines?.focus(); } }, 'Command guide');
     this.resultLink = h('button', { class: 'bn-result-link btn small', type: 'button',
       onclick: () => { this.setTab('lesson'); this.card.focus(); } }, 'Verified  /  See the result →');
     addChildren(clear(this.term),
@@ -959,7 +968,7 @@ export class BenchScreen {
         h('small', {}, { linux: ' Ubuntu', ios: ' IOS', windows: ' Windows' }[this.run.eng.s.devices[id].os])))),
       (this.canPatch || this.proofLink) && h('div', { class: 'bn-tools' }, this.canPatch && this.panelButton(), this.proofLink),
       this.tour?.consoleLink,
-      this.resultLink,
+      this.resultLink, this.guideLink,
       this.log.el,
       this.reader.el,
       this.guide.issue,
@@ -998,9 +1007,7 @@ export class BenchScreen {
     this.card.querySelector('.bn-resume')?.remove();
     this.remember();
     this.routing?.update();
-    if (run.flags.tried && run.phase === 'task') {
-      this.card.querySelectorAll('.bn-cmd').forEach((el,i) => el.classList.toggle('tried', run.flags.tried.includes(i)));
-    }
+    this.lines?.update();
     if (r.clear) c.lines = [];
     for (const l of r.lines || []) {
       if (typeof l === 'string') c.lines.push({ t: 'out', text: l });

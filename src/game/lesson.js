@@ -9,6 +9,7 @@ import { parseIp6 } from '../engine/ipv6.js';
 import { hostAddr } from '../engine/routing.js';
 import { framesFor } from '../engine/frames.js';
 import { createSession, execute, saveFile, complete as completeCmd } from '../cli/index.js';
+import { sameIosLine } from '../cli/ios.js';
 import { buildBench, BENCH, BENCH_FAULTS, benchReaches } from '../content/bench.js';
 import { serviceBench } from '../content/service-bench.js';
 import { connectCord, removeCord } from '../content/copper-bench.js';
@@ -150,13 +151,18 @@ export class LessonRun {
     const c = this.console(dev);
     const before = this.eng.trafficSeq;
     const seq = this.eng.s.eventSeq;
+    const mode = c.sess.mode;
     const r = execute(this.eng, c.sess, line);
     if (this.working && this.phase === 'task' && this.step?.commands) {
       const event = this.eng.s.events.at(-1);
       if (event?.type === 'command' && event.seq > seq && event.host === dev && !event.secret &&
           !event.unknown && !event.unsimulated) {
         const tried = this.flags.tried ||= [];
-        const i = this.step.commands.findIndex((cmd,k) => !tried.includes(k) && cmd.dev === dev && cmd.text === line.trim());
+        const device = this.eng.s.devices[dev];
+        const matches = cmd => cmd.dev === dev && (cmd.text === line.trim() ||
+          device.os === 'ios' && sameIosLine(device,mode,line,cmd.text) ||
+          device.os === 'windows' && !cmd.text.includes('://') && cmd.text.toLowerCase() === line.trim().toLowerCase());
+        const i = this.step.commands.findIndex((cmd,k) => !tried.includes(k) && matches(cmd));
         if (i >= 0) tried.push(i);
       }
     }

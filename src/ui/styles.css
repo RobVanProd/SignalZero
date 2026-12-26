@@ -1372,3 +1372,76 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
 .pg-window .bd .pg-foot{margin:10px 0 0;color:var(--muted);font-size:14px}
 @media(max-width:570px){.pg-window li{grid-template-columns:minmax(0,1fr);gap:3px}.pg-window .hd,.pg-window .bd,.pg-window .ft{padding:10px 14px}}
 @media(max-height:530px){.pg-window .hd,.pg-window .bd,.pg-window .ft{padding:7px 10px}.pg-window h2{font-size:25px}.pg-issue:not([hidden]){padding:4px 7px}}
+
+/* The list, one worked line and recall all drive the same console. */
+.lp-style,.lp-heading,.lp-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.lp-style,.lp-heading{font:600 13px var(--sans);color:var(--data)}
+.lp-style{border-top:1px dashed var(--rule2);padding-top:9px}
+.lp-style select{min-width:0;max-width:100%;background:var(--panel2);padding:6px;border:1px solid var(--rule2);font:500 15px var(--sans)}
+.lp-lines{display:flex;flex-direction:column;gap:8px}
+.lp-heading{font:600 12px/1.35 var(--mono)}
+.lp-heading b{color:var(--sodium)}
+.lp-recall ul{margin:0;padding-left:17px;line-height:1.35}
+.lp-recall li+li{margin-top:4px}
+.lp-recall samp{display:block;overflow-wrap:anywhere;padding:6px 8px;background:var(--panel2);font:600 13px/1.45 var(--mono);margin-top:8px}
+.lp-actions{margin:3px 0;justify-content:flex-start}
+.lp-recall .lp-actions{margin-top:9px}
+.lp-actions .btn{min-height:33px;padding:6px 8px}
+.bn-card .bn-cmds p{margin-bottom:0}
+.lp-link.btn{display:none}
+@media(max-width:900px){
+  .lp-link.btn:not([hidden]){display:flex;color:var(--data);margin:0 0 6px}
+  .lp-style select{font-size:16px}
+}
+
+/* Keep the input and a readable transcript on the screen when a clock,
+   proof button or explanation opens. The diagram can scroll independently. */
+.bn-term{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.bn-term .cmdline{position:sticky;bottom:0;flex-shrink:0}
+.bn-term .bn-out{min-height:58px}
+.bn-term .bn-devtabs,.bn-term .bn-tools{flex-shrink:0}
+@media(min-width:901px){
+  .bn-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto}
+  .bn-top .btn{white-space:nowrap}
+  .bn-title{overflow-wrap:anywhere}
+}
+@media(min-width:901px) and (max-width:1240px){
+  .bn-top{gap:9px;padding:8px 12px}
+  .bn-title{font-size:22px}
+  .bn-progress{gap:3px}
+  .bn-dot{width:10px;height:10px}
+  .bn-body{grid-template-rows:minmax(0,1fr) clamp(236px,42vh,345px)}
+  .bn-net{overflow:auto;scrollbar-width:thin}
+  .bn-svgwrap{flex-shrink:0}
+  .bn-frames{min-height:148px}
+  .bn-service .bn-devtab small{display:inline}
+  .bn-term .cmdline{padding-block:5px}
+  .bn-term .bn-devtab{padding-block:4px}
+}
+@media(min-width:901px) and (max-width:1020px){
+  .bn-top .bn-label{font-size:9px;padding:4px;letter-spacing:0}
+  .bn-top .bn-labels{gap:4px}
+}
+@media(min-width:1241px) and (max-width:1560px){
+  .bn-title span{display:block;margin:3px 0 0;line-height:1.15}
+  .bn-top{padding-block:8px;gap:12px}
+  .bn-progress{gap:4px}
+  .bn-dot{width:12px;height:12px}
+  .bn-service .bn-term .cmdline{flex-wrap:wrap;padding-block:5px;gap:2px 8px}
+  .bn-service .bn-term .cmdline .pr{flex-basis:100%;max-width:100%}
+}
+@media(max-height:490px){
+  .bn-top{gap:5px 9px;padding:4px 10px}
+  .bn-top .bn-title{font-size:18px;line-height:1}
+  .bn-top .bn-label{padding-block:2px}
+  .bn-tabs .bn-tab{padding:7px 4px}
+  .bn-term{padding-block:4px}
+  .bn-term .bn-devtabs{margin-bottom:4px}
+  .bn-term .bn-devtab{padding-block:3px}
+  .bn-term .bn-devtab small{display:none}
+  .bn-term .cmdline{padding-block:4px}
+  .bn-term .bn-tools .btn,.bn-term .bn-result-link.btn:not([hidden]),.lp-link.btn:not([hidden]){padding-block:3px;min-height:25px;margin-bottom:3px}
+  .bn-net{overflow:auto}
+  .bn-net .bn-svgwrap{flex-shrink:0}
+  .bn-net .bn-frames{min-height:150px}
+}

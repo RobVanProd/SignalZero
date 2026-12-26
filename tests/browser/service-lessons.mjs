@@ -17,6 +17,31 @@ const checkFit = async (p, label) => {
     els.filter(e => e.scrollWidth > e.clientWidth + 2).map(e => [e.className, e.scrollWidth, e.clientWidth]));
   assert.deepEqual(bad, [], label);
 };
+
+// Exercise the real device tabs, clock, notices and transcript together.
+// Horizontal fit alone does not catch a prompt pushed below the viewport.
+const checkEntry = async (p,label) => {
+  const original = p.viewportSize();
+  try {
+    for (const [width,height] of [[1280,720],[1024,600],[901,590],[320,560],[844,390]]) {
+      await p.setViewportSize({width,height});
+      await tab(p,'console');
+      const result = await p.locator('.bn-term').evaluate(el => {
+        const box = s=>el.querySelector(s).getBoundingClientRect();
+        const input = box('.cmdline input');
+        return {
+          unreachable: input.left < 0 || input.right > innerWidth || input.top < 0 || input.bottom > innerHeight || input.width < 75,
+          clipped: box('.cmdline').bottom > innerHeight+1 || box('.bn-out').height < 54,
+          wide: [...document.querySelectorAll('.bench,.bn-top,.bn-term,.bn-devtabs')].some(e=>e.scrollWidth>e.clientWidth+2),
+        };
+      });
+      assert.deepEqual(result,{unreachable:false,clipped:false,wide:false}, label + ' console ' + width + '×' + height);
+    }
+  } finally {
+    await p.setViewportSize(original);
+    await tab(p,'console');
+  }
+};
 export const typed = async (p, device, ...lines) => {
   await tab(p, 'console');
   await p.locator('.bn-devtab').filter({ hasText: device }).click();
@@ -98,6 +123,7 @@ export async function runLessons(p, url, lessons, solve, inspect = async () => {
           await input.press('Enter');
           if (cmd.text.startsWith('nano ')) await edit(p,A);
           await checkFit(p,id + ' console');
+          if (i === 0 && s === lesson.steps.find(t=>t.commands?.length)) await checkEntry(p, id);
           if (s.id === 'new-client' && i === 0) {
             await tab(p,'network');
             const frames = p.locator('.bn-frow');
@@ -226,4 +252,55 @@ export async function inspectReadings(p,url) {
   await p.keyboard.press('Escape');
   console.log('PASS live prompt, rejected command, recovery and read-only inspection');
   console.log('PASS console interpretation, previous output, live prefix, glossary, phone fit and intact command line');
+}
+
+export async function recallLines(p,url) {
+  await p.goto(url+'?field=route');
+  await p.locator('[data-lesson=L05]').click();
+  const card = p.locator('.bn-card');
+  await card.getByRole('button',{name:/^Start/}).click();
+  await card.locator('.bn-opt').nth(1).click();
+  const guide = p.getByRole('combobox',{name:'Command guide'});
+  const line = card.locator('.lp-heading');
+  const chips = card.locator('.bn-cmd .chip');
+  const input = p.locator('.bn-term input');
+  assert.equal(await chips.count(),3);
+  await guide.selectOption('one');
+  assert.equal(await chips.count(),1);
+  await chips.click();
+  await input.press('Enter');
+  assert.match(await line.textContent(),/2 \/ 3.*PC-B/);
+  await guide.selectOption('recall');
+  assert.equal(await chips.count(),0);
+  assert.doesNotMatch(await card.locator('.lp-recall').textContent(),/ipconfig/i);
+  await card.getByRole('button',{name:'Next line'}).click();
+  assert.match(await line.textContent(),/3 \/ 3.*SW1/);
+  await card.getByRole('button',{name:'← Previous'}).click();
+  await card.getByRole('button',{name:'Show line'}).click();
+  assert.equal(await chips.count(),1);
+  assert.equal(await input.inputValue(),'');
+  await p.getByText('Exit lesson').click();
+  await p.locator('[data-lesson=L05]').click();
+  assert.equal(await guide.inputValue(),'recall');
+  assert.match(await line.textContent(),/2 \/ 3/);
+  await p.setViewportSize({width:320,height:680});
+  await checkFit(p,'recall after reload');
+  await card.getByRole('button',{name:'Type on PC-B'}).click();
+  assert.equal(await input.inputValue(),'');
+  await input.fill('IPCONFIG /ALL');
+  await input.press('Enter');
+  await p.locator('.lp-link').click();
+  assert.match(await line.textContent(),/3 \/ 3.*SW1/);
+  await checkFit(p,'recall on phone');
+  await card.getByRole('button',{name:'Type on SW1'}).click();
+  await input.fill('switchport mode access');
+  await input.press('Enter');
+  assert.ok(await p.locator('.pg-issue').isVisible());
+  await p.locator('.lp-link').click();
+  assert.match(await line.textContent(),/3 \/ 3.*SW1/);
+  assert.equal(await card.locator('.bn-stamp').count(),0);
+  await typed(p,'SW1','sh vlan br');
+  await tab(p,'lesson');
+  await card.locator('.bn-stamp').waitFor();
+  console.log('PASS one-line and recall guides, typed shorthand, mobile handoff, recovery and live proof');
 }

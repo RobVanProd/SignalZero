@@ -254,9 +254,9 @@ export const LESSONS = [
         goal: 'Remove the server\'s default route, watch PC-A\'s ping fail, then put the route back and verify.',
         commands: [
           { dev: 'SRV', text: 'ip route del default', words: [word('ip route del default', 'delete the server\'s default route')] },
-          { dev: 'PC-A', text: `ping -c 2 ${A.SRV}`, words: [] },
+          { dev: 'PC-A', text: `ping -c 2 ${A.SRV}`, words: [word('-c 2', 'Send two echo requests to the server while its return route is missing.')] },
           { dev: 'SRV', text: `ip route add default via ${A['R1-far']}`, words: [word(A['R1-far'], 'R1, on the server\'s own network')] },
-          { dev: 'PC-A', text: `ping -c 2 ${A.SRV}`, words: [] },
+          { dev: 'PC-A', text: `ping -c 2 ${A.SRV}`, words: [word('-c 2', 'Repeat the same two requests after restoring the return route.')] },
         ],
         done: c => c.flag('sawNoReturn') && c.reaches('PC-A', 'SRV') && c.verified('PC-A', A.SRV),
         learned: [

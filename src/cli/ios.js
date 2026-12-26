@@ -514,6 +514,23 @@ export function iosInputModes(dev, raw) {
   });
 }
 
+// Let a guided example recognize an IOS abbreviation. This is only for
+// moving a bookmark in the lesson. Proof always comes from observations.
+export function sameIosLine(dev, mode, actual, example) {
+  const g = GRAMMARS[dev.kind];
+  if (!g) return false;
+  const parts = s => normaliseIfSpacing(s.trim()).split('|').map(t=>t.trim());
+  let [line, ...filters] = parts(actual);
+  const [target, ...wanted] = parts(example);
+  if (filters.join('|') !== wanted.join('|')) return false;
+  if (!['exec','user'].includes(mode) && /^do\s+sh/i.test(line)) {
+    mode = 'exec';
+    line = line.replace(/^do\s+/i, '');
+  }
+  const a = g.match(mode,line), b = g.match(mode,target);
+  return !!(a.ok && b.ok && a.cmd === b.cmd && JSON.stringify(a.args) === JSON.stringify(b.args));
+}
+
 /** Execute one line. Returns { lines, prompt, changed, clear } */
 export function iosExecute(eng, sess, raw) {
   const dev = eng.s.devices[sess.dev];
