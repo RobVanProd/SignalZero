@@ -10,7 +10,7 @@ import { DAY } from '../field/run.js';
 // A console walkthrough is optional, even for a first visit. A particular
 // instrument can borrow the bench and get the learner back to this order.
 const walkthrough = {
-  F01:'L06', F02:'L01', F03:'L02', F04:'L03', F05:'L03', F07:'L05', F08:'L04',
+  F01:'L06', F02:'L01', F03:'L02', F04:'L03', F05:'L03', F06:'L08', F07:'L05', F08:'L04',
   F91:'L01', F92:'L04', F93:'L03', F94:'L05',
 };
 const available = desk => desk.host.room || desk.host.lessons;
@@ -27,8 +27,6 @@ export function labLink(desk) {
 function practice(desk, progress, stage) {
   if (!available(desk)) return null;
   const saved = desk.store.load(LESSON_KEY, {});
-  const record = progress?.lessons?.L07;
-  const due = record?.firstSolo && !record.recheck && Date.now() >= record.firstSolo.at + DAY;
   const start = (id, startAt) => desk.exit('district', { id, stage: stage(), startAt });
   const inProgress = l => saved[l.id]?.i < l.steps.length;
   const labs = LESSONS.map((l, i) => {
@@ -38,13 +36,21 @@ function practice(desk, progress, stage) {
       'data-lesson': l.id, onclick: () => start(l.id) },
       h('span', {}, l.id.slice(1), ' · ', l.short), action !== 'Start' && h('small', {}, action));
   });
-  const capstone = LESSONS.find(l => l.id === 'L07');
+  const repeat = LESSONS.flatMap(l => {
+    const record = progress?.lessons?.[l.id];
+    if (!record?.rounds) return [];
+    const name = l.id === 'L07' ? 'Clinic' : l.short;
+    const due = record.firstSolo && Date.now() >= record.firstSolo.at + DAY;
+    return [
+      h('p', { class: 'fd-sub' }, name + (record.recheck ? ' rechecked on a second site.' :
+        due ? ' recheck due. Try a different plan without Show me.' : record.firstSolo ?
+          ' completed unaided. Try another site after 24 hours.' : ' complete. Try a different site without Show me.')),
+      !inProgress(l) && buttons(button((l.id === 'L07' ? 'New clinic' : l.short + '  /  New site') +
+        '  /  Final case only', () => start(l.id,'transfer'), 'small ghost', { 'data-repeat': l.id })),
+    ];
+  });
   return h('aside', {}, tag('Practice lessons  /  Live consoles'),
-    h('div', { class: 'rt-labs' }, ...labs),
-    record?.rounds && h('p', { class: 'fd-sub' }, record.recheck ? 'Clinic rechecked on a second site.' :
-      due ? 'Clinic recheck due. Try a different plan without Show me.' : record.firstSolo ?
-        'Both causes identified unaided. Try a different clinic after 24 hours.' : 'Try a different clinic without Show me.'),
-    record?.rounds && !inProgress(capstone) && buttons(button('New clinic  /  Final case only', () => start('L07','transfer'), 'small ghost')));
+    h('div', { class: 'rt-labs' }, ...labs), ...repeat);
 }
 
 export function nextTask(desk, step, cls = 'primary') {

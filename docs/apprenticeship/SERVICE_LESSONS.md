@@ -2,7 +2,7 @@
 
 Open **Practice lessons** on the title screen or **Field missions → Training route**. The latter also works without WebGL at `?field=route`. Begin with Next hop if local delivery, ARP or the default gateway is unfamiliar.
 
-Each lesson starts with a working network. Make a prediction, run the commands and compare the output with **Network**. The command buttons fill the prompt. Press Enter or Run to send the command. On a phone, use the Lesson, Network and Console tabs. The final case hides the command suggestions and trainer notes. Choosing **Show me** records the help and explains a repair. You still need to restore service.
+See a working setup before you troubleshoot one. Make a prediction, run the commands and compare the output with **Network**. The command buttons fill the prompt. Press Enter or Run to send the command. On a phone, use the Lesson, Network and Console tabs. The final case hides the command suggestions and trainer notes. Choosing **Show me** records the help and explains a repair. You still need to restore service.
 
 Leaving and returning starts the current step over. The saved record includes the selected case, predictions, hints, explanation and use of help. Edits on the practice server affect that bench alone. The training route, campaign and exam keep their own records.
 
@@ -14,6 +14,7 @@ Leaving and returning starts the current step over. The saved record includes th
 | L05 · Two desks, one cable | A switch adds a VLAN tag on a shared uplink. A visitor can use DNS on the server. | A separate VLAN still reaches records if the router permits it. A dead trunk can look like a working filter. | M05, M06, M14 |
 | L06 · Follow the copper | Both the peer and the gateway answer. A cable test gives an approximate length. | Unplug the front cord. Only the peer replies. Reread the previous sample before taking a new one. | M01, M09, M13 |
 | L07 · Opening rounds | Staff and visitors resolve the same name but only staff open the page. | Two faults can produce a single symptom. Keep testing after the first repair. | M20, M30 |
+| L08 · Room to grow | The last mask octet fixes the block size and valid boundaries inside a /24. | One additional prefix bit on R1 takes the upper half of the desk range out of its return table. | M08 |
 
 ## What the bench models
 
@@ -45,6 +46,14 @@ Start with the lease. Take the remaining readings in any order. A change, includ
 
 Ten fault pairs run on two site plans. **Another clinic** rotates the site, and neither fault from the previous pair repeats. Write an explanation before looking at the four possible diagnoses. Choosing **Show me** still requires the repair, and the record marks that attempt as assisted. A recheck needs another unaided repair and correct diagnosis on a different site and case, begun at least 24 hours after the first unaided success. The written response is saved locally for reflection. This is one capstone with variants.
 
+## Room to grow
+
+Use the last octet to fit two unequal subnets into a /24. The sheet shows the weights of the mask bits, the resulting host count and each block on a shared scale. Changing the proposed prefix redraws the block. The first address belongs to the network, the second to R1 and the last to broadcast. The guided example covers 50 desks and 20 servers.
+
+The exercise uses conventional IPv4 LANs. A /31 point-to-point link follows different rules. The installed devices represent a low desk address, the highest desk address and the highest server address. Configure both router interfaces and compare their connected and local routes with the approved plan. When a mask narrows, use the exchange view to see where replies stop.
+
+The next office and the six independent sites have no live calculator. Check the sheet to get feedback on the first error. Test a route table reading, both desk pings and the health page after the final change. The sheet only verifies the plan. It never changes R1. Repeating the final case draws a new address plan and a different fault.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -57,6 +66,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Switching | `?lesson=L05&start=transfer&fault=wrong-floor` | `?lesson=L05&start=transfer&fault=detached` |
 | Cabling | `?lesson=L06&start=transfer&fault=missing-cord` | `?lesson=L06&start=transfer&fault=forced` |
 | Integrated clinic | `?lesson=L07&start=transfer&fault=A3` | `?lesson=L07&start=transfer&fault=A6` |
+| Subnetting | `?lesson=L08&start=transfer&fault=desk-mask` | `?lesson=L08&start=transfer&fault=server-gateway` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

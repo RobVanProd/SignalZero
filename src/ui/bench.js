@@ -14,6 +14,7 @@ import { MISCONCEPTIONS, LESSONS } from '../content/lessons.js';
 import { FLOORS, TRANSIT } from '../content/network-bench.js';
 import { PANELS } from '../content/copper-bench.js';
 import { roundReport, sitePlan, showProof } from './clinic-bench.js';
+import { addressPlan, addressSheet } from './subnet-sheet.js';
 import { PatchWindow } from './patch.js';
 import { openEditor } from './editor.js';
 import { OBJECTIVES } from '../content/objectives.js';
@@ -62,7 +63,8 @@ export class BenchScreen {
     this.app = app;
     this.lesson = lesson;
     this.run = new LessonRun(lesson, { log: (t, d) => app.telemetry.log(t, d), ...opts, seed: opts.seed ?? Math.floor(Math.random() * 1000) });
-    this.consoles = [...HOSTS, ...({ leases: ['R1'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
+    this.consoles = [...HOSTS, ...({ leases: ['R1'], subnets: ['R1'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
+    this.proofAvailable = lesson.steps.some(s => s.proof);
     this.canPatch = !!this.run.eng.s.patch;
     this.segmented = lesson.service === 'floors' || lesson.service === 'clinic';
     this.dev = this.run.step?.focus || this.run.step?.commands?.[0]?.dev || 'PC-A';
@@ -169,6 +171,20 @@ export class BenchScreen {
     if (run.phase === 'task') {
       if (st.predict) c.append(this.predictionNote(st, false));
       c.append(h('div', { class: 'bn-goal' }, h('div', { class: 'eyebrow' }, 'DO'), h('p', {}, st.goal)));
+      if (this.lesson.service === 'subnets') {
+        const plan = addressPlan(run);
+        if (plan) c.append(plan);
+        if (st.allocation > (run.eng.s.approvedBlocks || 0)) c.append(h('button', {
+          class: 'btn primary bn-sheet-button', onclick: () => {
+            this.pause();
+            this.worksheet = addressSheet(run, () => {
+              this.worksheet = null;
+              run.finishTask();
+              this.after();
+            });
+          },
+        }, 'Open address sheet'));
+      }
       if (st.proof) {
         this.proof = h('section', { class: 'bn-proof', tabindex: -1, 'aria-live': 'polite' });
         c.append(this.proof);
@@ -190,7 +206,7 @@ export class BenchScreen {
       // a success stamp only while the network really is in the required state
       if (!run.isDone()) { run.phase = 'task'; this.notDone = 'The network no longer meets this step\'s goal (something changed). Check it and try again.'; return this.renderCard(); }
       this.notDone = null;
-      c.append(h('div', { class: 'bn-stamp' }, 'VERIFIED ON THE LIVE NETWORK'));
+      c.append(h('div', { class: 'bn-stamp' }, st.allocation && !st.proof ? 'ADDRESS PLAN VERIFIED' : 'VERIFIED ON THE LIVE NETWORK'));
       if (st.predict) c.append(this.predictionNote(st, true));
       c.append(h('div', { class: 'bn-learned' }, (st.learned || []).map(t => h('p', {}, t))));
       if (run.lastFrames?.frames.length) c.append(h('button', { class: 'btn small', onclick: () => { this.setTab('network'); this.play(0); } }, this.canPatch ? 'Review the evidence' : 'Replay the frames'));
@@ -277,7 +293,7 @@ export class BenchScreen {
       h('h4', {}, 'What you can now do'), h('ul', { class: 'clean' }, L.summary.map(t => h('li', {}, t))),
       h('h4', {}, 'Your run'), h('p', {}, `Predictions right: ${sum.predictionsRight} of ${sum.predictions} · hints used: ${sum.hints} · commands: ${sum.commands}${sum.gaveUp.length ? ' · used "show me" on the last case' : ''}`),
       h('p', { class: 'muted' }, `On the last ticket, ${L.cases?.[sum.transferFault] || { 'gateway-is-host': 'the default gateway pointed at another PC', 'no-return': 'the server had no route back' }[sum.transferFault]}.`),
-      record?.rounds && roundReport(record, retry),
+      record?.rounds && roundReport(record, retry, L),
       h('h4', {}, 'Network+ N10-009 objectives practiced'), h('table', { class: 'table' }, h('tbody', {}, L.objectives.map(id => h('tr', {}, h('td', { class: 'mono' }, id), h('td', {}, OBJECTIVES.find(o => o.id === id)?.title || ''), h('td', { class: 'muted' }, L.objectiveNotes[id] || ''))))),
       h('p', { class: 'muted' }, `Try these skills in incidents ${L.prepares.join(', ')}.`),
       !this.app.flat && h('p', { class: 'muted small' }, 'Your predictions, answers and hints are in the local playtest log (Settings → Playtest log → Export JSON).'),
@@ -317,7 +333,9 @@ export class BenchScreen {
       const card = sheet({ form: 'scope', eyebrow: 'APPRENTICESHIP', title: 'How the practice network works' }, [
         h('h4', {}, 'A local simulation'),
         h('p', {}, 'The two Windows desks and Ubuntu server use the same network and service models as the district. Each console supports a subset of commands. No command can contact a real system.'),
-        h('p', {}, this.lesson.service === 'clinic' ?
+        h('p', {}, this.lesson.service === 'subnets' ?
+          'The address sheet covers two conventional IPv4 LANs inside a /24. A /31 point-to-point link follows different rules. Only three example endpoints send traffic. Their addresses and masks come from the installation plan.' :
+          this.lesson.service === 'clinic' ?
           'The clinic combines two routers with tagged VLANs, a patchable uplink and one server providing DHCP, DNS and HTTPS. All five checks must refer to the same configuration. Nothing here affects a shift, a field job or your course score.' :
           this.lesson.service === 'copper' ?
           'The switch measures a simple copper run with four pairs. Its TDR stores the last reading. Real cable testers vary in accuracy, can interrupt service and may show different conditions on each pair.' :
@@ -390,7 +408,7 @@ export class BenchScreen {
    * would be lost with an element that is replaced under it. */
   renderDiagram() {
     const eng = this.run.eng;
-    const key = `${eng.s.bench}|${this.run.st.i}|${Object.keys(eng.s.links).join(',')}|${phone.matches}`;
+    const key = `${eng.s.bench}|${this.run.st.i}|${Object.keys(eng.s.links).join(',')}|${phone.matches}|${eng.s.approvedBlocks}`;
     if (this.diagKey !== key || !this.devLayer) this.drawStatic(key);
     for (const l of Object.values(eng.s.links)) this.linkEls[l.id]?.classList.toggle('down', !eng.linkStatus(l.id).up);
     this.updateHosts();
@@ -406,8 +424,11 @@ export class BenchScreen {
     svg.setAttribute('viewBox', `0 0 ${view.join(' ')}`);
     svg.classList.toggle('tall', phone.matches);
     const floors = this.segmented && FLOORS[eng.s.bench];
-    const left = floors ? 'Staff VLAN ' + floors.staff + '  /  Visitors ' + floors.guest : v.lan.net + '/' + v.lan.len;
-    for (const [[x, y, width, height], label, cls] of [[near, left, ''], [far, v.far.net + '/' + v.far.len, 'far']])
+    const unmapped = this.lesson.service === 'subnets' ? 2 - (eng.s.approvedBlocks || 0) : 0;
+    const left = floors ? 'Staff VLAN ' + floors.staff + '  /  Visitors ' + floors.guest :
+      unmapped > 1 ? 'Desks  /  ' + v.lan.count : v.lan.net + '/' + v.lan.len;
+    const right = unmapped ? 'Servers  /  ' + v.far.count : v.far.net + '/' + v.far.len;
+    for (const [[x, y, width, height], label, cls] of [[near, left, ''], [far, right, 'far']])
       svg.append(s('rect', { x, y, width, height, class: `bn-netbox ${cls}` }), s('text', { x: x + 10, y: y + 20, class: 'bn-netlabel' }, label));
     if (transit) svg.append(s('text', { x: transit[0], y: transit[1], 'text-anchor': transit[2], class: 'bn-netlabel' }, TRANSIT[eng.s.bench].cidr));
     this.linkEls = {};
@@ -472,17 +493,19 @@ export class BenchScreen {
     const eng = this.run.eng;
     // troubleshooting steps show documentation only: gateways and ARP tables are evidence for the console
     const docs = this.run.step?.diagram === 'docs';
+    const subnets = this.lesson.service === 'subnets';
     const write = (el, cls, text) => { el.setAttribute('class', cls); if (el.textContent !== text) el.textContent = text; };
     for (const { text, name, id, port, planned } of this.portLabels) {
       const d = eng.s.devices[id];
       const addr = docs ? planned : (d.ports[port] || d.subifs?.[port])?.ip?.addr;
-      write(text, 'ad pt', name + ' ' + (addr == null ? 'unassigned' : fmtIp(addr)));
+      write(text, 'ad pt', name + ' ' + (subnets && docs ? 'check R1' : addr == null ? 'unassigned' : fmtIp(addr)));
     }
     for (const [id, { ad, gw, nb }] of Object.entries(this.hosts)) {
       const d = eng.s.devices[id];
       const a = hostAddr(eng, d);
       const none = a.gw === null || a.gw === undefined;
-      write(ad, 'ad', docs && d.ipcfg.dhcp ? 'DHCP · check the host' : a.addr == null ? 'No address' : `${fmtIp(a.addr)}/${a.len}`);
+      const hideMask = subnets && (eng.s.approvedBlocks || 0) < (id === 'SRV' ? 2 : 1);
+      write(ad, 'ad', docs && d.ipcfg.dhcp ? 'DHCP · check the host' : a.addr == null ? 'No address' : fmtIp(a.addr) + (hideMask ? '' : '/' + a.len));
       write(gw, `gw ${none ? 'none' : ''}`, docs ? 'gateway: check the host' : none ? 'no default gateway' : `gw ${fmtIp(a.gw)}`);
       // Both clients share the same row on a phone. Keep their neighbor
       // records inside their own half of the drawing and below the heading.
@@ -740,7 +763,7 @@ export class BenchScreen {
     this.promptEl = h('span', { class: 'pr' });
     this.input = h('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': `command on ${this.dev}`, placeholder: 'type a command' });
     this.input.addEventListener('keydown', e => this.key(e));
-    this.proofLink = this.lesson.plan ? h('button', { class: 'btn small bn-check-link', type: 'button', onclick: () => {
+    this.proofLink = this.proofAvailable ? h('button', { class: 'btn small bn-check-link', type: 'button', onclick: () => {
       this.setTab('lesson');
       this.proof?.focus();
       this.proof?.scrollIntoView({ block: 'center' });
@@ -750,7 +773,7 @@ export class BenchScreen {
     clear(this.term).append(
       h('div', { class: 'bn-devtabs' }, this.consoles.map(id => h('button', { class: `bn-devtab ${id === this.dev ? 'on' : ''}`, 'aria-pressed': String(id === this.dev), onclick: () => { this.dev = id; this.renderTerm(); if (!this.app.touch) this.input.focus(); } }, id,
         h('small', {}, { linux: ' Ubuntu', ios: ' IOS', windows: ' Windows' }[this.run.eng.s.devices[id].os])))),
-      this.canPatch && h('div', { class: 'bn-tools' }, this.panelButton(), this.proofLink),
+      (this.canPatch || this.proofLink) && h('div', { class: 'bn-tools' }, this.canPatch && this.panelButton(), this.proofLink),
       this.resultLink,
       this.log.el,
       h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.promptEl, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵')));
@@ -830,6 +853,7 @@ export class BenchScreen {
 
   dispose() {
     this.editor?.remove();
+    if (this.worksheet?.isConnected) this.worksheet.remove();
     this.panel?.close();
     phone.removeEventListener('change', this.onResize);
     clearInterval(this.clock);

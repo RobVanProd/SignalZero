@@ -28,18 +28,21 @@ export function showProof(run, list, shortcut) {
       r.detail && h('small', {}, r.detail)))));
 }
 
-export function roundReport(record, retry) {
+export function roundReport(record, retry, lesson) {
+  const clinic = lesson.service === 'clinic';
   const { rounds, firstSolo, recheck, diagnosisRight, gaveUp } = record;
   const message = recheck ? 'Rechecked on a different site at least a day later.' : firstSolo ?
     'For a recheck, start a different site at least 24 hours after your first unaided diagnosis.' :
-    'To record an unaided diagnosis, restore both services without Show me and select the correct pair of causes.';
-  return h('section', { class: 'bn-rounds' }, h('h4', {}, 'Clinic record'),
-    h('p', {}, diagnosisRight ? 'You identified both causes.' : 'Service is back. Review which causes matched the evidence.',
+    clinic ? 'To record an unaided diagnosis, restore both services without Show me and select the correct pair of causes.' :
+    'To record an unaided diagnosis, meet the checks without Show me and identify the fault.';
+  return h('section', { class: 'bn-rounds' }, h('h4', {}, (clinic ? 'Clinic' : lesson.short) + ' record'),
+    h('p', {}, diagnosisRight ? (clinic ? 'You identified both causes.' : 'You identified the cause.') :
+      clinic ? 'Service is back. Review which causes matched the evidence.' : 'Service is back. Review the original fault against your evidence.',
       gaveUp.includes('transfer') ? ' You used Show me.' : ' You worked without Show me.'),
     h('p', { class: 'small' }, message + ' Your written explanation is saved for reflection and is not graded.'),
     h('details', {}, h('summary', {}, 'Recent calls  /  ' + rounds.length),
       h('ul', { class: 'clean' }, ...rounds.slice().reverse().map(r =>
-        h('li', {}, BENCH[r.site].name, '  ·  ', r.matched ? 'Both causes identified' : 'Review diagnosis', r.helped ? '  ·  Help used' : '')))),
+        h('li', {}, BENCH[r.site].name, '  ·  ', r.matched ? (clinic ? 'Both causes identified' : 'Cause identified') : 'Review diagnosis', r.helped ? '  ·  Help used' : '')))),
     retry && h('div', { class: 'bn-actions' }, h('button', { class: 'btn', type: 'button', onclick: retry },
-      'Another clinic  /  New faults')));
+      clinic ? 'Another clinic  /  New faults' : 'Another site  /  New fault')));
 }

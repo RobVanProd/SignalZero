@@ -71,6 +71,7 @@ export default {
         { fig: 'ipv4-cut', cap: 'The same four networks twice. In the second row the small one came first, and the /25 had to skip to .128.' },
         { ask: 'Four departments with 50 devices each have to share one /24. How do you subnet it?', a: 'Into four /26 networks. Two borrowed bits make four, and each has room for 62 devices.' },
         { rule: 'Largest first, and no two networks may overlap.' },
+        { game: 'L08', text: 'Plan two subnets, configure their gateways and see why a single desk can lose replies after a mask change.' },
         { game: 'M08', text: 'In incident 08 you give 50 cameras a larger network, right next to the door locks.' },
       ],
     },

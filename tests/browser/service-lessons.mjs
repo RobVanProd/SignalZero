@@ -121,7 +121,7 @@ export async function runLessons(p, url, lessons, solve, inspect = async () => {
             assert.equal(await card.locator('.bn-hint').count(),1);
           }
         }
-        await solve(p,lesson,s,s.id === 'transfer' ? fault : s.fresh.fault);
+        await solve(p,lesson,s,s.id === 'transfer' ? fault : s.fresh?.fault);
         if (await p.locator('.bn-result-link').isVisible()) await p.locator('.bn-result-link').click();
         await tab(p, 'lesson');
       }

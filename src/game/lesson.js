@@ -10,6 +10,7 @@ import { createSession, execute, saveFile, complete as completeCmd } from '../cl
 import { buildBench, BENCH, BENCH_FAULTS, benchReaches } from '../content/bench.js';
 import { serviceBench } from '../content/service-bench.js';
 import { connectCord, removeCord } from '../content/copper-bench.js';
+import { assessAllocation } from '../content/subnet-plans.js';
 import { serviceFrames } from './service-frames.js';
 import { MISCONCEPTIONS } from '../content/lessons.js';
 
@@ -136,6 +137,15 @@ export class LessonRun {
   }
 
   complete(dev, line) { return completeCmd(this.eng, this.console(dev).sess, line); }
+
+  submitAllocation(draft) {
+    const count = this.step?.allocation;
+    if (!count || this.phase !== 'task') return { ok: false, reason: 'This step has no open allocation.' };
+    const result = assessAllocation(this.v, draft, count);
+    this.log('lesson-subnet', { step: this.step.id, ok: result.ok, segment: result.key, field: result.field });
+    if (result.ok) this.eng.s.approvedBlocks = count;
+    return result;
+  }
 
   cord(a, b) {
     if (this.eng.s.patch?.rack !== 'PRACTICE') return { ok: false, msg: 'No practice panel on this bench.' };

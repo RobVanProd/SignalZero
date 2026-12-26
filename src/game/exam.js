@@ -35,7 +35,7 @@ export const RULES = {
 
 /** Learning order: what a later page needs comes first. Each part names the incidents that use it. */
 export const COURSE = [
-  { title: 'How networks talk', objectives: ['1.1', '1.7', '1.4'], play: ['L01', 'M01'] },
+  { title: 'How networks talk', objectives: ['1.1', '1.7', '1.4'], play: ['L01', 'L08', 'M01'] },
   { title: 'What networks are made of', objectives: ['1.5', '1.2', '1.6', '2.4'], play: ['L06', 'M23', 'M41', 'M42', 'M43', 'M44'] },
   { title: 'Switches and routers', objectives: ['2.2', '2.1'], play: ['L04', 'L05', 'M04', 'M05', 'M06', 'M12', 'M14', 'M17', 'M19', 'M25', 'M37'] },
   { title: 'Addresses, names and time', objectives: ['3.4', '3.5'], play: ['L02', 'L03', 'M02', 'M03', 'M11', 'M15', 'M18', 'M36', 'M38'] },

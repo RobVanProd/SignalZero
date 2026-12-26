@@ -988,3 +988,50 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
   .relief-pick{min-height:40px}
   .relief .linkish{margin-inline:0;justify-self:start}
 }
+
+/* Address worksheet, HMN-29. Each band is drawn against the same /24 scale. */
+.bn-sheet-button{margin:4px 0 12px}
+.bn-sheet .bd{padding-block:8px 14px}
+.bn-sheet .hd{padding-block:14px 12px}
+.bn-sheet h2{font-size:34px}
+.bn-sheet .ft{padding-block:10px 12px}
+.bn-worksheet p{margin:3px 0}
+.bn-worksheet fieldset{margin:12px 0 0;min-width:0;border:1.5px solid var(--rule2);padding:4px 12px 12px}
+.bn-worksheet legend{font:600 14px/1.4 var(--sans);padding-inline:5px}
+.bn-block{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.bn-block label{font:600 12px/1.5 var(--mono)}
+.bn-block input{display:block;width:100%;margin-top:3px;padding:7px 6px;font:600 17px/1.4 var(--mono);border:1.5px solid var(--rule2);background:var(--stock2);color:var(--data)}
+.bn-approved{font:600 13px/1.4 var(--mono);color:var(--phos);margin:10px 0 0}
+.bn-block input[aria-invalid]{border-color:var(--fault)}
+.bn-ruler{margin-top:14px;font:600 12px/1.4 var(--mono);font-variant-numeric:tabular-nums}
+.bn-scale{display:flex;justify-content:space-between}
+.bn-band{margin:4px 0 8px;color:var(--data)}
+.bn-band.far{color:var(--rust)}
+.bn-track{display:flex;position:relative;background:repeating-linear-gradient(to right,var(--rule2) 0 1px,transparent 1px 6.25%),var(--stock2);height:15px;margin-block:3px}
+.bn-track i{background:repeating-linear-gradient(-45deg,var(--rule2) 0 1px,transparent 1px 4px)}
+.bn-track b{position:absolute;background:currentColor;height:100%}
+.bn-binary{padding:12px 14px;margin-top:10px;border-left:3px solid var(--data);background:var(--wash);font:14px/1.4 var(--sans)}
+.bn-binary strong{color:var(--data);font:600 15px var(--mono)}
+.bn-bits{display:grid;grid-template-columns:repeat(8,1fr);margin:6px 0;gap:3px;font:600 17px/1.4 var(--mono);text-align:center}
+.bn-bits b{background:var(--bg);border:1px solid var(--data);color:var(--data)}
+.bn-bits small{display:block;font-size:11.5px}
+.bn-bits b.set{background:var(--data);color:var(--bg)}
+.bn-binary .bad,.bn-sheet-error{color:var(--fault)}
+.bn-sheet-error{width:100%;font-weight:600;margin:0;line-height:1.35;font-size:14px}
+.bn-sheet-error:empty{display:none}
+@media(max-width:510px) {
+  .bn-sheet h2{font-size:24px}
+  .bn-worksheet fieldset{padding:4px 8px 9px}
+  .bn-block{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .bn-binary{padding:8px}
+  .bn-bits small{font-size:10px}
+  .bn-sheet .ft{gap:7px;padding:10px 14px 12px}
+  .bn-sheet .ft .btn{padding:9px 12px}
+}
+@media(max-height:520px) {
+  .bn-sheet .hd{padding-block:6px}
+  .bn-sheet .hd .fh{display:none}
+  .bn-sheet .hd h2{font-size:22px}
+  .bn-sheet .ft{padding-block:6px;gap:4px}
+  .bn-sheet .ft .btn{padding-block:6px}
+}

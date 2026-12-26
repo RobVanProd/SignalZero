@@ -6,7 +6,7 @@ import { PANELS, uplinkReady } from './copper-bench.js';
 import { FLOORS, TRANSIT, floorTests } from './network-bench.js';
 import { healthUrl, serviceName, leaseReady, webReady, published, ZONE_FILE } from './service-bench.js';
 import { CLINIC_CASES, clinicDraw } from './clinic-cases.js';
-import { line, pc, question, ladder, change, end, port, fresh, saw } from './lesson-prompts.js';
+import { line, pc, question, ladder, change, end, port, fresh, saw, reading } from './lesson-prompts.js';
 
 const { A, P } = BENCH;
 const renew = pc('ipconfig /renew', ['PC-A','The staff desk uses DHCP. A new request starts a new set of measurements.']);
@@ -41,15 +41,11 @@ export function clinicPlan(site) {
 // checked against the live state. Until a test has been run the card says
 // "Pending" on a healthy and a broken site alike.
 export function clinicProof(c) {
-  const { eng, v, events } = c, site = eng.s.bench, p = PANELS[site], staff = eng.s.devices['PC-A'];
+  const { eng, v } = c, site = eng.s.bench, p = PANELS[site], staff = eng.s.devices['PC-A'];
   const name = serviceName(v), page = healthUrl(v);
   let tests;
   const floor = () => tests ||= floorTests(c);
-  const read = (label, host, type, match, ok, fail) => {
-    const e = events.findLast(e => e.host === host && e.type === type && match(e));
-    const state = !e ? 'pending' : e.changeSeq !== eng.s.changeSeq ? 'stale' : ok(e) ? 'pass' : 'fail';
-    return { label, host, state, detail: state === 'fail' ? fail(e) : null };
-  };
+  const read = (...args) => reading(c, ...args);
   return [
     read('Fresh DHCP lease','PC-A','dhcp',() => true,
       e => e.ok && e.addr === staff.lease?.addr && e.server === ip(v.SRV) && leaseReady(c),

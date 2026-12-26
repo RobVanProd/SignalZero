@@ -68,6 +68,8 @@ Both are part of the engine since the second act: addresses, SLAAC, neighbour di
 
 Lesson 7 combines the patch panel, trunk and ACL with DHCP, DNS, HTTPS and the routed server path. The site plan describes intended connections. On the independent ticket, two faults are installed before the first measurement. The five acceptance tests compare the player's latest observations with the present network. A configuration change or new lease starts a new revision. Internal probes use copies or read-only checks, so opening the checklist cannot populate the client's cache or obtain a lease. A timeout at the lookup stage cannot satisfy the requirement to block a connection. See [Opening rounds](apprenticeship/SERVICE_LESSONS.md#opening-rounds).
 
+Lesson 8 verifies a two-LAN address plan inside a /24, then tests the configured gateways and masks against real traffic in the simulation. PC-A, PC-B and SRV sample the planned ranges. The sheet does not instantiate every future user or provision a router.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

@@ -9,12 +9,14 @@ import { hostAddr } from '../engine/routing.js';
 import { Engine } from '../engine/engine.js';
 import { device, addPort, link, resetDeviceCounter } from '../engine/model.js';
 import { parseIp as ip } from '../engine/ipv4.js';
+import { SUBNET_BENCHES } from './subnet-plans.js';
 
 /**
  * Addressing variants. A is the teaching network; P (practice) changes the numbers and the prefix length so the
  * learner has to apply the idea, not repeat keystrokes.
  */
 export const BENCH = {
+  ...SUBNET_BENCHES,
   A: {
     name: 'Bench A', lan: { net: '192.168.10.0', len: 24 }, far: { net: '192.168.20.0', len: 24 },
     'PC-A': '192.168.10.11', 'PC-B': '192.168.10.12', 'R1-lan': '192.168.10.1', 'R1-far': '192.168.20.1', SRV: '192.168.20.10', unused: '192.168.10.254',

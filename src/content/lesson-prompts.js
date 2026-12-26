@@ -13,3 +13,21 @@ export const configure = dev => line(dev, 'configure terminal', ['configure term
 export const end = dev => line(dev, 'end', ['end', 'Leave configuration mode. You can now run show commands.']);
 export const change = dev => [enable(dev), configure(dev)];
 export const port = (dev, name, meaning) => line(dev, 'interface ' + name, ['interface', 'Select one port to change.'], [name, meaning]);
+
+// Replay a different plan and a different failure. The saved selection is
+// independent of how many times the learner resets a particular step.
+export function rotateCase(sites, faults) {
+  return (seed, previous) => {
+    const pool = sites.filter(s => s !== previous?.transferSite);
+    const choices = Object.keys(faults).filter(f => f !== previous?.transferFault);
+    return { transferSite: pool[Math.floor(seed / choices.length) % pool.length], transferFault: choices[seed % choices.length] };
+  };
+}
+
+// Only real, learner-initiated readings belong on the acceptance list.
+// "Pending" must give away nothing about a broken or a working service.
+export function reading(c, label, host, type, match, ok, fail) {
+  const e = c.events.findLast(e => e.host === host && e.type === type && match(e));
+  const state = !e ? 'pending' : e.changeSeq !== c.eng.s.changeSeq ? 'stale' : ok(e) ? 'pass' : 'fail';
+  return { label, host, state, detail: state === 'fail' ? (typeof fail === 'function' ? fail(e) : fail) : null };
+}
