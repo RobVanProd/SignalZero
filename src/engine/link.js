@@ -58,6 +58,8 @@ export function linkStatus(state, link) {
   const pa = da?.ports[link.a.port];
   const pb = db?.ports[link.b.port];
   if (!pa || !pb) return { up: false, reason: 'unknown endpoint' };
+  if (link.id === 'wan' && state.plant?.carrierUp === false)
+    return { up: false, reason: 'optical handoff has lost signal', fault: 'optical' };
   if (link.cut && link.media === 'vpn') return { up: false, reason: 'managed VPN down (check peer and public transport)', fault: 'vpn' };
   if (link.cut) return { up: false, reason: 'cable fault (open circuit)', fault: 'cut' };
   if (pa.kind !== pb.kind) {
@@ -68,6 +70,8 @@ export function linkStatus(state, link) {
     return { up: false, reason: 'media mismatch', fault: 'media' };
   }
   if (da.powered === false || db.powered === false) return { up: false, reason: 'device powered off', fault: 'power' };
+  if ((da.poe && pb.poeOff) || (db.poe && pa.poeOff))
+    return { up: false, reason: 'inline power disabled', fault: 'power' };
   if (pa.errDisabled) return { up: false, reason: `${da.hostname} ${pa.name} err-disabled (${pa.errDisabled})`, fault: 'errdisable', side: 'a' };
   if (pb.errDisabled) return { up: false, reason: `${db.hostname} ${pb.name} err-disabled (${pb.errDisabled})`, fault: 'errdisable', side: 'b' };
   if (!pa.adminUp) return { up: false, reason: `${da.hostname} ${pa.name} administratively down`, fault: 'admin', side: 'a' };

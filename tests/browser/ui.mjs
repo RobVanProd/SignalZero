@@ -14,6 +14,7 @@ import { RESPONSES } from '../../src/content/response.js';
 import { MISSIONS } from '../../src/content/missions.js';
 import { AIRWAVES, ADAPTER, PORTAL } from '../../src/content/airwaves.js';
 import { DISTANCE, TUNNEL_COMMANDS } from '../../src/content/long-distance.js';
+import { POWER_LIGHT } from '../../src/content/power-light.js';
 import { SURVEY } from '../../src/engine/wireless.js';
 import { lobbyCell, controlsFor, shiftRadio } from '../../src/game/wlan.js';
 import { fieldMission } from '../../src/field/index.js';
@@ -290,6 +291,122 @@ const GROUPS = {
       }), [false, 'M31', ['M20', ...RESPONSES.map(t => t.id)], []]);
     });
     await u.ctx.close();
+    return u.errors;
+  },
+
+  async plant(check) {
+    const u = await player();
+    const p = await u.tab();
+    const open = id => app(p, (_, dev) => window.__SZ__.open(dev), id);
+    const close = () => p.keyboard.press('Escape');
+    const panel = p.locator('.fd-live.pl');
+    const press = id => panel.locator('[data-pl="' + id + '"]').click();
+    const command = s => typed(p,'.cmdline input',s);
+    const visit = async () => {
+      await p.keyboard.press('m');
+      await p.getByRole('tab',{ name:'Plant' }).click();
+      await panel.waitFor();
+    };
+    await check('Power and Light follows a shift saved as complete at M40', async () => {
+      await app(p,a => {
+        a.replayMission(39);
+        a.clearDesk();
+        a.campaign.mission.reference(a.eng);
+        a.eng.advance(5);
+        const camp = { ...a.campaign.st, coach:{}, index:39, done:true, phase:'complete',
+          results:[{ id:'M40', title:a.campaign.mission.title, hints:0, simSeconds:1, changes:2, reputation:500 }] };
+        localStorage.setItem('signalzero.save.v3',JSON.stringify({ v:3,s:a.eng.s,camp,consoles:{} }));
+        a.showTitle();
+      });
+      await p.click('text=Continue night shift');
+      await p.waitForSelector('.coachbrief');
+      assert.deepEqual(await app(p,a=>[a.mission().id,a.campaign.st.results[0].id,a.lastEval.status]),['M41','M40','open']);
+    });
+    for (const t of POWER_LIGHT) await check(t.id + ' equipment, change, service and proof', async () => {
+      await p.click('text=Start incident');
+      if (t.inspect) {
+        await open(t.inspect[0]);
+        await command('enable');
+        await command(t.inspect[1]);
+        await close();
+      }
+      if (t.phase === 0) {
+        await open('PATCH');
+        await p.getByRole('button',{ name:/Open plant/i }).click();
+      } else if (t.phase === 2) await visit();
+      else await open('WALL');
+      await panel.waitFor();
+      assert.match(await panel.textContent(),new RegExp(t.id));
+      if (t.phase === 0) {
+        await press('meter');
+        assert.match(await panel.locator('.vpn-checks').innerText(),/Failed/);
+        await panel.locator('#pl-rack').selectOption('LX');
+        await press('meter');
+        await press('undo');
+        assert.equal(await app(p,a=>a.lastEval.status),'open');
+        await panel.locator('#pl-rack').selectOption('LX');
+      }
+      if (t.phase === 1) {
+        await press('crossed');
+        await press('trace');
+        assert.match(await panel.locator('.pl-trace').innerText(),/7.5 dB/);
+        assert.equal(await app(p,a=>a.eng.linkStatus('wan').up),true);
+        assert.equal(await app(p,a=>a.lastEval.status),'open');
+        await press('clean');
+        assert.match(await panel.locator('.fd-note').innerText(),/passed inspection/);
+        await panel.locator('#pl-visit').selectOption('30');
+        await press('clean');
+        assert.equal(await panel.locator('.pl-trace').count(),0);
+      }
+      if (t.phase === 2) await panel.locator('#pl-rack').selectOption('D');
+      if (t.phase === 3) {
+        await close();
+        await open('VOIP-PHONE');
+        assert.ok(await p.getByRole('button',{ name:'Test call' }).isDisabled());
+        await p.getByRole('button',{ name:/hang up/i }).click();
+        await open('DIST-SW-B');
+        for (const cmd of ['conf t','int g0/6','power inline auto','end']) await command(cmd);
+        await close();
+        await visit();
+      }
+      if (t.phase === 4) {
+        await press('mains');
+        assert.match(await panel.innerText(),/Overload at startup/);
+        for (const k of ['print','doors','screen','clock']) await press(k);
+        assert.match(await panel.locator('.pl-estimate').innerText(),/30 min/);
+      }
+      if ([1,4].includes(t.phase)) {
+        await panel.locator('.fd-incident-hints summary').click();
+        for (const width of [320,390,950,1280]) {
+          await p.setViewportSize({width,height:740});
+          await still(p);
+          assert.deepEqual(await covered(p,'.pl button,.pl select'),[],'controls at '+width);
+          assert.equal(await wide(p),0);
+          assert.equal(await panel.locator('.fd-scroll').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+        }
+      }
+      assert.equal(await app(p,a=>a.lastEval.status),'verify');
+      for (const item of t.tests) {
+        if (item.test) {
+          await press(item.test);
+          if (item.test === 'trace') assert.doesNotMatch(await panel.locator('.pl-trace').innerText(),/7.5 dB/);
+          continue;
+        }
+        await close();
+        await open(item.where);
+        if (item.cmd) await command(item.cmd);
+        else await p.getByRole('button',{ name:'Test call' }).click();
+      }
+      await p.waitForFunction(() => {
+        const a = window.__SZ__.app;
+        return a.overlayKind === 'scene' && performance.now() > a.scene.skippableAt;
+      });
+      await p.keyboard.press('Space');
+      await p.getByRole('button',{ name:t.id === MISSIONS.at(-1).id ? 'Finish the shift' : 'Next incident' }).click();
+    });
+    await check('the plant incidents and the old receipt are on file', async () => {
+      assert.deepEqual(await app(p,()=>JSON.parse(localStorage.getItem('signalzero.save.v3')).camp.results.map(r=>r.id)),['M40', ...POWER_LIGHT.map(t=>t.id)]);
+    });
     return u.errors;
   },
 

@@ -1,5 +1,6 @@
 // The network engine: one source of truth for every CLI, the 3D world, the HUD and mission checks.
 import { linkStatus } from './link.js';
+import { batteryReport } from './plant.js';
 import { syncTunnels, tunnelFlow } from './vpn.js';
 import { applyStp, tickStp, detectStorms, flood, carries } from './switching.js';
 import { routeTable, l3Ifaces } from './routing.js';
@@ -498,6 +499,13 @@ export class Engine {
     const s = this.s;
     if (s.vpn) syncTunnels(this);
     for (const [n, f] of s.flows.entries()) {
+      if (f.kind === 'reserve') {
+        const b = batteryReport(this, s.plant.outlets);
+        const detail = !b.supported ? 'Overload on transfer' : b.missing.length ? 'Critical device on mains only' :
+          b.minutes + ' minutes at ' + b.w + ' W';
+        s.flowState[f.id] = { t:s.t, ok:b.ok, degraded:false, detail, links:[] };
+        continue;
+      }
       if (f.kind === 'vpn') {
         s.flowState[f.id] = { t: s.t, degraded: false, ...tunnelFlow(this, f, record) };
         continue;

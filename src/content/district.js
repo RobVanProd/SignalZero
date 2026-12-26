@@ -152,7 +152,9 @@ function sshd() { return { kind: 'ssh', unit: 'ssh', active: true, listen: [{ pr
  * Sector B equipment exists but is powered off / unpatched until Act I missions bring it in.
  */
 export function buildDistrict(params = DEFAULT_PARAMS) {
-  const p = params;
+  // Every shift owns its address plan, including the first replay made
+  // before the default campaign checkpoints have been populated.
+  const p = { ...params, vlans:{...params.vlans}, octets:{...params.octets}, wan:{...params.wan} };
   const v = p.vlans;
   resetDeviceCounter();
   const D = {};

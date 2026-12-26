@@ -88,6 +88,12 @@ The teaching provider reserves 80 bytes on a 1500-byte circuit in M39 and 100 in
 
 The M40 rehearsal disconnects the two metro handoffs in a copy of the current network. It advances the simulated clock there, recomputes the selected routes and checks the branch file share, chart service, image upload and on-call laptop. Only the result is logged in the live district. Prior evidence expires on a new applied change or service regression.
 
+## Fiber and emergency power
+
+M41–M43 add optical media converters in the middle of the WAN. Both Ethernet handoffs are still copper. A converter reports link loss when the optical path fails. The OS2 span, SFP ratings, installed loss events and minimum spare margin belong to this installation. The receiver compares optical power in dBm with its own sensitivity and overload limits. The trace is an idealized distance and loss plot. It omits reflection peaks, launch fibers, backscatter differences and dead zones. The simulation delegates isolating, inspecting and cleaning fiber to a crew.
+
+The switch can allow or withhold inline power independently of access VLAN assignment. The model covers the class allowance on the district phone, without modeling every PoE standard or negotiation detail. M45 uses a measured AC load plan and usable watt-hours supplied by this site. It checks the sum of startup peaks against watts and volt-amperes and estimates steady runtime. A copied network loses devices that cannot remain powered. Phone, camera and door tests on that copy check the immediate transfer. The game does not simulate the full 30 minutes of battery chemistry, continued workload or generator operation.
+
 ## Known simplifications (do not teach these as fact)
 
 - DHCP: the server ignores option 82 contents; lease times come from dhcpd.conf (the camera scope uses 10 minutes so T1/T2 behaviour shows within a shift); T1/T2 retries follow a simplified back-off (half the remaining time, at least 60 s); there is no DHCPDECLINE / ARP conflict check.

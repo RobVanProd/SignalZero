@@ -1,6 +1,7 @@
 import { RemotePanel } from './remote.js';
 import { WirelessPanel } from './wireless.js';
 import { TunnelPanel } from './tunnels.js';
+import { PlantPanel } from './plant.js';
 // Network map window: live topology, IPAM documentation, service status, change log and quick travel.
 import { h, clear, overlay, tabBar } from './dom.js';
 import { icon } from './icons.js';
@@ -76,7 +77,7 @@ export class MapWindow {
     this.tabName = tab;
     this.body = h('div', { class: 'mapwrap' });
     this.scrolled = null;
-    const remote = app.eng.s.vpn ? [['tunnels', 'Tunnels']] : app.eng.s.remote ? [['remote', 'Remote site']] : app.eng.s.wlan ? [['wireless', 'Wireless']] : [];
+    const remote = app.mission()?.plant ? [['plant','Plant']] : app.eng.s.vpn ? [['tunnels', 'Tunnels']] : app.eng.s.remote ? [['remote', 'Remote site']] : app.eng.s.wlan ? [['wireless', 'Wireless']] : [];
     this.tabs = tabBar([...remote, ['topology', 'Topology'], ['ipam', 'IPAM & docs'], ['services', 'Services'], ['changes', 'Change log'], ['travel', 'Quick travel']], k => this.show(k), 'Network views');
     this.side = h('div', { class: 'wside scroll' });
     const win = h('div', { class: 'window glass', role: 'dialog', 'aria-label': 'network map' },
@@ -90,7 +91,7 @@ export class MapWindow {
     this.tabName = k;
     this.app.coach?.noteOpen(`map:${k}`);
     this.tabs.select(k);
-    const Panel = { remote: RemotePanel, wireless: WirelessPanel, tunnels: TunnelPanel }[k];
+    const Panel = { remote: RemotePanel, wireless: WirelessPanel, tunnels: TunnelPanel, plant: PlantPanel }[k];
     this.side.parentNode.classList.toggle('with-site', !!Panel);
     this.panel = Panel ? new Panel(this.app) : null;
     clear(this.body);
@@ -173,7 +174,8 @@ export class MapWindow {
     const eng = this.app.eng;
     return h('div', { class: 'capture scroll' },
       eng.s.remote && h('button', { class: 'btn small primary', onclick: () => this.show('remote') }, 'Open remote site'),
-      eng.s.vpn && h('button', { class: 'btn small primary', onclick: () => this.show('tunnels') }, 'Open tunnels'),
+      this.app.mission()?.plant ? h('button', { class:'btn small primary', onclick:() => this.show('plant') }, 'Open plant') :
+        eng.s.vpn && h('button', { class: 'btn small primary', onclick: () => this.show('tunnels') }, 'Open tunnels'),
       !eng.s.vpn && eng.s.wlan && h('button', { class: 'btn small primary', onclick: () => this.show('wireless') }, 'Wireless controller'),
       h('div', { class: 'eyebrow' }, 'USER-FACING SERVICES (tested every 5 s by the simulator)'),
       h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Service', 'From', 'Status', 'Detail'].map(x => h('th', {}, x)))),

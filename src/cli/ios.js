@@ -361,6 +361,8 @@ function buildGrammar(kind) {
   g.add(ifm, 'duplex auto', 'duplex');
   for (const v of ['', ' full', ' half', ' auto']) g.add(ifm, `no duplex${v}`, 'duplex-auto');
   if (kind === 'switch') {
+    g.add(ifm, 'power inline never', 'poe-never');
+    for (const cmd of ['power inline auto', 'no power inline', 'no power inline never']) g.add(ifm, cmd, 'poe-auto');
     g.add(ifm, 'switchport mode access', 'sw-mode');
     g.add(ifm, 'switchport mode trunk', 'sw-mode');
     g.add(ifm, 'switchport access vlan <VLAN>', 'sw-access');
@@ -622,7 +624,7 @@ function run(handler, ctx) {
     }
     case 'sh-cdp': L.push(...S.showCdp(eng, dev, args.if)); return done();
     case 'sh-cdp-detail': L.push(...S.showCdpDetail(eng, dev, args.if, args.name)); return done();
-    case 'sh-power': L.push(...S.showPowerInline(eng, dev)); return done();
+    case 'sh-power': L.push(...S.showPowerInline(eng, dev)); eng.event({ type: 'show', host: dev.id, what: 'power' }); return done();
     case 'sh-arp-none': L.push(S.ARP_HEAD); note('trainer: a switch without an IP address of its own has no ARP entries. The router knows which MAC address belongs to which IP address: type show arp there'); return done();
     case 'sh-lldp': L.push(...S.showLldp(eng, dev)); return done();
     case 'sh-lldp-nei': L.push(...S.showLldpNeighbors(eng, dev)); return done();
@@ -953,6 +955,10 @@ function run(handler, ctx) {
     // Recovering an err-disabled port takes "shutdown" then "no shutdown"; "no shutdown" alone leaves it err-disabled.
     case 'shut': for (const p of ifTargets(ctx)) { p.adminUp = false; p.errDisabled = null; } mut(ctx); return done();
     case 'noshut': for (const p of ifTargets(ctx)) p.adminUp = true; mut(ctx); return done();
+    case 'poe-auto': case 'poe-never':
+      for (const p of ifTargets(ctx)) p.poeOff = handler === 'poe-never';
+      mut(ctx);
+      return done();
     case 'desc': for (const p of ifTargets(ctx)) p.description = args.text; mut(ctx); return done();
     case 'nodesc': for (const p of ifTargets(ctx)) p.description = ''; mut(ctx); return done();
     case 'speed': case 'speed-auto': {

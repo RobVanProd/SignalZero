@@ -1,4 +1,5 @@
 import { RESPONSES } from './response.js';
+import { POWER_LIGHT, RESTORE_POE } from './power-light.js';
 import { AIRWAVES, ADAPTER } from './airwaves.js';
 import { DISTANCE, VPN_TESTS, TUNNEL_COMMANDS } from './long-distance.js';
 import { VPN, branchReadings, payloadCheck } from '../engine/vpn.js';
@@ -229,5 +230,27 @@ for (const t of DISTANCE) {
         how: 'Open M → Tunnels. Press ' + VPN_TESTS[test] + '. ' +
           (test === 'cut' ? 'This removes the carrier only on a copy and repeats the service checks.' :
             'Read the returned path and result. Repeat the checks if you change a setting.'), learned: '' }),
+  ];
+}
+
+for (const t of POWER_LIGHT) {
+  FIELD_NOTES[t.id] = t.prompt;
+  const atRack = (id, title, how, learned, done) => ({ id, title, where:'WALL', must:true,
+    how:'Open M → Plant. ' + how, learned, done });
+  const actions = t.phase === 3 ? [repair('supply', dist, RESTORE_POE.join(' · '),
+    'Enable power detection', t.why, goal(0))] : t.phase === 1 ? [
+      atRack('cross','Connect transmit to receive','Use Cross pair. Compare the two receiver margins.',t.observation, goal(0)),
+      atRack('locate','Locate the excess loss','Take a new trace. Find the event larger than 0.5 dB.',
+        'The drop at 0.03 km is a connector 30 meters from this end. The cable continues past it.',
+        c => c.ev(e => e.type === 'plant-test' && e.test === 'trace')),
+      atRack('service','Recover the margin','Request isolated cleaning at 30 m. Read both margins again.',t.why, goal(1)),
+    ] : [atRack('plant', ['Match the modules','','Pair the wavelengths','','Assign protected outlets'][t.phase],
+      t.adjust,t.why,goal(0))];
+  SHIFT_COACH[t.id] = [
+    ...(t.inspect ? [inspect('inspect', ...t.inspect, t.observation)] : []),
+    ...actions,
+    ...t.tests.map((test,i) => test.cmd ? verify(test.where,test.cmd,test.how,i) :
+      { id:'plant-' + i, title:test.title, proof:i, where:test.test ? 'WALL' : test.where, must:true, done:c => c.proof(i),
+        how:(test.test ? 'Open M → Plant. Press ' + test.title + '. ' : '') + test.how, learned:'' }),
   ];
 }

@@ -3,6 +3,8 @@ import { SURVEY } from '../../src/engine/wireless.js';
 import { sampleRadio } from '../../src/game/wlan.js';
 import { tuneLobby } from '../../src/content/airwaves.js';
 import { repairProfile, testVpn } from '../../src/game/tunnels.js';
+import { changePlant, plantTest } from '../../src/game/plant.js';
+import { repairPlant } from '../../src/content/power-light.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../../src/engine/engine.js';
@@ -193,6 +195,16 @@ for (const m of MISSIONS.filter(m => ['M05','M06','M07','M08','M09','M10'].inclu
       if (s.proof !== undefined && camp.evidenceStatus()[s.proof].ok) continue;
       assert.equal(coach.current()?.id, s.id, m.id + ' expected ' + s.id);
       if (s.open) { open(s.open); continue; }
+      if (m.plant && !s.cmd) {
+        if (s.id === 'cross') changePlant(eng,'crossed');
+        else if (s.id === 'locate') assert.ok(!plantTest(eng,'trace').ok);
+        else if (s.id === 'plant' || s.id === 'service') repairPlant(eng);
+        else if (s.where === 'VOIP-PHONE') eng.event({ type:'voip-test',mos:eng.s.flowState.voice.metric.mos });
+        else assert.ok(plantTest(eng,m.plant.tests[s.proof].test).ok, s.id);
+        camp.evaluate('action');
+        coach.update();
+        continue;
+      }
       if (m.vpn && !s.cmd) {
         if (s.id === 'policy') assert.ok(repairProfile(eng));
         else assert.ok(testVpn(eng, s.id.slice(4)).ok, s.id);

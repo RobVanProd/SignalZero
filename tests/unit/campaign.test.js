@@ -7,11 +7,17 @@ import { verifySite } from '../../src/field/remote.js';
 import { SURVEY } from '../../src/engine/wireless.js';
 import { sampleRadio } from '../../src/game/wlan.js';
 import { testVpn } from '../../src/game/tunnels.js';
+import { plantTest } from '../../src/game/plant.js';
 import { Campaign } from '../../src/game/campaign.js';
 import { saveFile } from '../../src/cli/index.js';
 
 // Verification steps a careful player would run after fixing each mission.
 const VERIFY = {
+  M41: (run, eng) => { plantTest(eng,'meter'); run('CORE-SRV','curl -6 https://backup6.example.net/health'); },
+  M42: (run, eng) => { plantTest(eng,'trace'); plantTest(eng,'meter'); run('CORE-SRV','curl -6 https://backup6.example.net/health'); },
+  M43: (_, eng) => { plantTest(eng,'meter'); eng.event({ type:'voip-test',mos:eng.s.flowState.voice.metric.mos }); },
+  M44: (run, eng) => { run('DIST-SW-B','show power inline'); eng.event({ type:'voip-test',mos:eng.s.flowState.voice.metric.mos }); },
+  M45: (run, eng) => { plantTest(eng,'mains'); run('DISPATCH-01','ping 10.42.40.70'); },
   M36: (_, eng) => ['name','health','egress','guard'].forEach(key => testVpn(eng, key)),
   M37: (_, eng) => ['health','egress','guard'].forEach(key => testVpn(eng, key)),
   M38: (run, eng) => { testVpn(eng, 'branch'); run('DISPATCH-01', 'ping 10.43.10.50'); },

@@ -5,6 +5,7 @@ import { carries, stpDisabled, stpRecord, bridgePriority, portCost, knowsVlan, a
 import { l3Ifaces, describeAddr, hostAddr, lookup } from '../engine/routing.js';
 import { wallClock, BASE_LOAD } from '../engine/engine.js';
 import { natRows } from '../engine/nat.js';
+import { INLINE as POE, inlineClass } from '../engine/plant.js';
 import { interfaceConfig6, routesConfig6, aclsConfig6 } from './ios-show6.js'; // ---- ipv6
 import { ospfInterfaceLines, routerOspfConfig, lineConfig, ospfRouteText, ospfRouteEntry, ifBwMtu } from './ios-ospf.js'; // ---- ospf (Act II)
 
@@ -101,6 +102,7 @@ export function interfaceConfig(d, name) {
     body.push(` switchport mode ${p.mode === 'trunk' ? 'trunk' : 'access'}`);
     if (p.speed !== 'auto') body.push(` speed ${p.speed}`);
     if (p.duplex !== 'auto') body.push(` duplex ${p.duplex}`);
+    if (p.poeOff) body.push(' power inline never');
     if (!p.adminUp) body.push(' shutdown');
     if (p.portfast) body.push(p.portfast === 'trunk' ? ' spanning-tree portfast trunk' : ' spanning-tree portfast');
     if (p.bpduguard) body.push(' spanning-tree bpduguard enable');
@@ -549,17 +551,16 @@ function cdpNeighbors(eng, d, only) {
 }
 
 /** What a powered device of each class is granted, in watts (IEEE 802.3af). The WS-C3560G-24PS has 370 W for all its ports. */
-const POE = { 1: 4, 2: 7, 3: 15.4 }, POE_ALL = 370;
+const POE_ALL = 370;
 
 export function showPowerInline(eng, d) {
   const w = x => x.toFixed(1), rows = [];
   let used = 0;
   for (const p of Object.values(d.ports)) {
     if (p.kind !== 'eth') continue;
-    const l = eng.linkAt(d.id, p.name), peer = l && (l.a.dev === d.id && l.a.port === p.name ? l.b : l.a);
-    const cls = peer && eng.linkStatus(l.id).up ? eng.s.devices[peer.dev].poe : null;
+    const cls = inlineClass(eng,d,p);
     if (cls) used += POE[cls];
-    rows.push(`${pad(p.name, 10)}${pad('auto', 7)}${pad(cls ? 'on' : 'off', 11)}${pad(w(cls ? POE[cls] : 0), 8)}${pad(cls ? 'Ieee PD' : 'n/a', 20)}${pad(cls || 'n/a', 6)}${w(POE[3])}`);
+    rows.push(`${pad(p.name, 10)}${pad(p.poeOff ? 'never' : 'auto', 7)}${pad(cls ? 'on' : 'off', 11)}${pad(w(cls ? POE[cls] : 0), 8)}${pad(cls ? 'Ieee PD' : 'n/a', 20)}${pad(cls || 'n/a', 6)}${w(POE[3])}`);
   }
   return ['', `Available:${w(POE_ALL)}(w)  Used:${w(used)}(w)  Remaining:${w(POE_ALL - used)}(w)`, '', 'Interface Admin  Oper       Power   Device              Class Max', `${' '.repeat(28)}(Watts)`,
     '--------- ------ ---------- ------- ------------------- ----- ----', ...rows, ''];

@@ -124,6 +124,21 @@ export const BRIEF_CHECKS = {
   M40: check('Run the workload with the primary absent', 'Ping the working primary',
     'A normal ping can succeed without ever touching the standby. A rehearsal tests the route that will actually carry traffic after the primary disappears.',
     'Compare both route entries before the cut and the service readings on the rehearsal copy.'),
+  M41: check('Fiber type and supported reach', 'The label on the copper lead',
+    'Both converters need compatible optics for this span. These units drop the Ethernet handoff if the optical signal disappears.',
+    'Compare the cable record with the distance and medium on each module card.'),
+  M42: check('Spare receive margin in dB', 'The color of a link light',
+    'The receiver can detect light today without enough headroom for a future loss. Each direction has its own margin.',
+    'Subtract sensitivity from receive power at both ends. Run a trace to locate the bigger loss.'),
+  M43: check('The receiver must accept 1310 nm', 'Both ends must transmit at 1310 nm',
+    'These modules have separate transmit and receive wavelengths. A second identical module would listen on the wrong wavelength.',
+    'Check both directions, then make a call at the ward.'),
+  M44: check('Power admin policy', 'The phone’s DHCP lease',
+    'The switch can withhold power even when its Ethernet port is enabled. An unpowered phone cannot start a lease request.',
+    'Compare the inline power table before and after allowing detection.'),
+  M45: check('Peak load can exceed either rating', 'Runtime alone guarantees startup',
+    'The battery can have enough energy while the inverter cannot supply a brief peak. The printer draws most at startup.',
+    'Compare peak watts and VA with the ratings. Move one load and recompute runtime.'),
 };
 
 // Keep the two positions balanced and stable within an incident. Nothing

@@ -2,12 +2,14 @@
 // actually flow / is it actually blocked?), never a check of one specific config line, so any correct
 // fix passes and a "fix" that breaks something else fails the constraints.
 import { saveAllConfigs } from '../cli/ios-show.js';
+import { Engine as DistrictEngine } from '../engine/engine.js';
 import { parseIp as ip, inSubnet, fmtIp, networkOf } from '../engine/ipv4.js';
 import { hostAddr, l3Ifaces, lookup } from '../engine/routing.js';
 import { httpRequest, resolveName, dhcpDryRun, dhcpClient, applyDhcpResult } from '../engine/services.js';
 import { device, addPort, link } from '../engine/model.js';
-import { net, patchConnect, dhcpdConf, zoneFile, bnet, routerIds, BRANCH } from './district.js';
+import { buildDistrict as standardDistrict, net, patchConnect, dhcpdConf, zoneFile, bnet, routerIds, BRANCH } from './district.js';
 import { RESPONSES, responseMission } from './response.js';
+import { POWER_LIGHT, plantMission } from './power-light.js';
 import { AIRWAVES, wirelessMission } from './airwaves.js';
 import { DISTANCE, distanceMission } from './long-distance.js';
 import { HANDOVER } from './handover.js';
@@ -768,6 +770,7 @@ export const MISSIONS = [
   ...RESPONSES.map(responseMission),
   ...AIRWAVES.map(wirelessMission),
   ...DISTANCE.map(distanceMission),
+  ...POWER_LIGHT.map(plantMission),
 ];
 
 export const ACTS = [
@@ -778,18 +781,32 @@ export const ACTS = [
   { id: 4, title: 'ACT IV · MUTUAL AID', blurb: 'Ten linked calls. Work the network and the remote site, then prove both services.' },
   { id: 5, title: 'ACT V · AIRWAVES', blurb: 'Bring the lobby radio online, find clean spectrum and walk the building to measure both directions.' },
   { id: 6, title: 'ACT VI · LONG DISTANCE', blurb: 'Bring a nurse online from home and keep two clinics connected through a carrier cut.' },
+  { id: 7, title: 'ACT VII · POWER AND LIGHT', blurb: 'Follow a fiber across town and keep the ward working through a power transfer.' },
 ];
+
+// Checkpoints hold only the standard replay path, immediately before a
+// setup. Never cache live saves, player choices or randomized networks.
+// A copy every five tickets keeps both the memory cost and repeat work
+// low. Older browsers can still rebuild the path without structuredClone.
+const replayStarts = new Map();
 
 /** Build the canonical start state for mission index i (earlier missions solved by reference). */
 export function buildMissionStart(buildDistrict, Engine, i, params) {
-  const eng = new Engine(buildDistrict(params));
-  eng.converge();
-  eng.s.flows = [];
-  enableFlows(eng, ['clinic', 'backup']);
-  for (let j = 0; j < i; j++) {
+  const standard = params === undefined && buildDistrict === standardDistrict && Engine === DistrictEngine &&
+    typeof structuredClone === 'function';
+  let start = 0;
+  if (standard) for (const key of replayStarts.keys()) if (key <= i && key > start) start = key;
+  const eng = new Engine(start ? structuredClone(replayStarts.get(start)) : buildDistrict(params));
+  if (!start) {
+    eng.converge();
+    eng.s.flows = [];
+    enableFlows(eng, ['clinic', 'backup']);
+  }
+  for (let j = start; j < i; j++) {
     MISSIONS[j].setup?.(eng);
     MISSIONS[j].reference(eng);
     eng.advance(5);
+    if (standard && (j + 1) % 5 === 0) replayStarts.set(j + 1, structuredClone(eng.s));
   }
   MISSIONS[i].setup?.(eng);
   eng.evaluateFlows();

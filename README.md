@@ -48,7 +48,9 @@ In **Airwaves** (M31–M35), open **M → Wireless**. Compare the kiosk’s save
 
 In **Long Distance** (M36–M40), open **M → Tunnels**. Follow the on-call nurse’s private chart request and public video traffic. Recover a branch over a managed VPN, measure the largest packet it carries and rehearse loss of the primary circuit on a copy.
 
-Completed shifts from the 12-, 20-, 30- and 35-incident builds continue at the next call. Open the game in the same browser profile and origin to use the existing save.
+In **Power and Light** (M41–M45), use **M → Plant** or the Rack C panel to read an optical trace, check a powered phone and rehearse a mains failure. The crew handles isolated fiber work. Test both directions and confirm a service from its endpoint.
+
+Completed shifts from the 12-, 20-, 30-, 35- and 40-incident builds continue at the next call. Open the game in the same browser profile and origin to use the existing save.
 
 Use **Field missions → Network+ practice plan** to pick an objective, revisit a missed topic, see the related night calls or practice questions. Direct links such as `?field=plan-2.3` open an objective without loading the room.
 
@@ -66,7 +68,7 @@ See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.m
 | **Day shift · Field missions** | 105 interactive work orders across 21 chapters. Predict the result of 210 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
 | **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
-| **Night shift** (40 incidents, one persistent network, optional step-by-step coaching throughout) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. Act III pairs similar symptoms across eight handover calls covering port state, trunk tags, DNS, HTTPS, PAT, return routes, IPv6 neighbors and a two-fault finale. In Act IV, ten linked calls combine the district network with remote wireless, power, policy, monitoring and recovery work. Act V has five lobby Wi-Fi incidents. The radio settings change the actual simulated link. Act VI adds five incidents covering split and full tunnels, return routes, MTU and standby testing. |
+| **Night shift** (45 incidents, one persistent network, optional step-by-step coaching throughout) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. Act III pairs similar symptoms across eight handover calls covering port state, trunk tags, DNS, HTTPS, PAT, return routes, IPv6 neighbors and a two-fault finale. In Act IV, ten linked calls combine the district network with remote wireless, power, policy, monitoring and recovery work. Act V has five lobby Wi-Fi incidents. The radio settings change the actual simulated link. Act VI adds five incidents covering split and full tunnels, return routes, MTU and standby testing. Act VII adds five calls about fiber, powered endpoints and emergency supplies. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. |
 | **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 24, a trouble ticket that names symptoms only. The generator proves each challenge is solvable before handing it out. Verify the affected services after your last change. Each closure explains the underlying fault and suggests a related exercise. |
 | **Skill evidence** | Separate campaign, unguided, delayed and self-reported lab evidence. The randomized night tickets exercise 14 objectives. A dash marks unavailable checks. |
@@ -100,7 +102,7 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 src/engine/     deterministic network engine (no DOM): L1 negotiation, 802.1Q, PVST+/RSTP, IPv4 and IPv6 routing, OSPF,
                 ACLs, PAT, DHCP/DNS/HTTPS services, packet path tracing, simulated clock
 src/cli/        device shells: Cisco IOS-style (modes, abbreviations, ?, Tab), Windows cmd, Ubuntu shell, SSH between them
-src/content/    the district topology, 40 missions, challenge generator + fault library, coach, N10-009 map
+src/content/    the district topology, 45 missions, challenge generator + fault library, coach, N10-009 map
 src/field/      day shift instruments, site variations, service tests and field records
 src/exam/       the course: syllabus, 25 chapters, practical exercises, figures, question bank (no DOM)
 src/game/       campaign, challenge, lesson and course runtime, skill evidence, saves, playtest log, app controller, audio

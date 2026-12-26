@@ -11,6 +11,8 @@ const notes = {
   'ipconfig /flushdns': 'Discard this client’s cached answers so the next lookup asks again.',
   'show vlan brief': 'Find the untagged access port under its assigned VLAN.',
   'show interfaces status': 'Scan the link state column. A disabled port needs a different fix from a missing cable.',
+  'show power inline': 'Read the power policy and actual allocation separately. A class 2 phone can reserve 7 W at the switch.',
+  'power inline auto': 'Let the switch detect a compatible powered device and allocate its requested power.',
   'show interfaces trunk': 'Compare permitted VLANs with those active and forwarding on each uplink.',
   'show spanning-tree vlan 10': 'Check the elected root and which ports forward or discard frames in this VLAN.',
   'show running-config': 'Read the configured policy. Compare it with the observed forwarding state.',

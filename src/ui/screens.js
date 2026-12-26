@@ -15,6 +15,7 @@ import { REVIEWS } from '../content/challenge-review.js';
 import { evidence, recommend, TRANSFER_LABS } from '../game/progress.js';
 import { shiftMinutes } from '../game/playtest.js';
 import { LESSONS } from '../content/lessons.js';
+import { inlineClass } from '../engine/plant.js';
 import { FIELD_NOTES } from '../content/shift-coach.js';
 import { BRIEF_CHECKS, briefChoices } from '../content/brief-checks.js';
 import { COACH } from '../content/coach.js';
@@ -423,7 +424,8 @@ export function pauseMenu(app) {
 
 export function phoneDialog(app) {
   const close = () => { ov.remove(); app.afterMenu(); };
-  const powered = app.eng.s.devices['VOIP-PHONE'].powered !== false;
+  const source = app.eng.s.devices['DIST-SW-B'];
+  const powered = !!inlineClass(app.eng, source, source.ports['Gi0/6']);
   const out = h('div', { class: 'mono', role: 'status', style: { margin: '10px 0', minHeight: '66px', lineHeight: 1.7, whiteSpace: 'pre-line' } }, powered ? 'Handset off hook. Press "Test call" to call the regional dispatch center.' : 'The phone has no power.');
   const call = () => {
     const r = app.testCall();
