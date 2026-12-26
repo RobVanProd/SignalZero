@@ -5,25 +5,33 @@ import { pathToFileURL } from 'node:url';
 import { CALLS } from '../src/field/calls.js';
 import { CHAPTERS, FIELD_MISSIONS } from '../src/field/index.js';
 import { ROUTE } from '../src/field/route.js';
-import { POINTS, objective } from '../src/exam/syllabus.js';
+import { POINTS, SYLLABUS, objective } from '../src/exam/syllabus.js';
+import { bank } from '../src/exam/index.js';
+import { LESSONS } from '../src/content/lessons.js';
+import { primaryFaults } from '../src/content/challenges.js';
 import { MISSIONS } from '../src/content/missions.js';
 
 const trials = new Set(FIELD_MISSIONS.flatMap(m => m.applied));
 const source = new URL('../docs/', import.meta.url);
 const cell = value => '"' + String(value).replaceAll('"', '""') + '"';
+const practicals = bank.practicals();
+const forObjective = (items,id) => items.filter(it => it.objectives.includes(id));
+const ids = items => items.map(it => it.id).join(' ');
 
 export function crosswalk() {
   const rows = [['N10-009 objective', 'Objective title', 'Course ID', 'Course study point', 'Scope', 'Used in a decision or reading',
-    'Field jobs using this point', 'Field jobs giving background', 'Dispatch calls using these field instruments', 'Night incidents for the broad objective']];
+    'Field jobs using this point', 'Field jobs giving background', 'Dispatch calls using these field instruments',
+    'Course practicals linked to this point', 'Console lessons for the broad objective',
+    'Night incidents for the broad objective', 'Randomized fault types for the broad objective']];
   for (const p of POINTS.values()) {
     const jobs = FIELD_MISSIONS.filter(m => m.on.includes(p.id));
     const direct = jobs.filter(m => m.applied.includes(p.id));
     const background = jobs.filter(m => !m.applied.includes(p.id));
     const calls = CALLS.filter(c => c.stations.some(s => direct.some(m => m.id === s.field)));
-    const nights = MISSIONS.filter(m => m.objectives.includes(p.objective));
-    const ids = items => items.map(it => it.id).join(' ');
+    const linked = practicals.filter(job=>job.on.includes(p.id));
     rows.push([p.objective, objective(p.objective).title, p.id, p.text, p.extra ? 'Supplement' : 'Course',
-      direct.length ? 'Yes' : 'Background only', ids(direct), ids(background), ids(calls), ids(nights)]);
+      direct.length ? 'Yes' : 'Background only', ids(direct), ids(background), ids(calls), ids(linked),
+      ids(forObjective(LESSONS,p.objective)), ids(forObjective(MISSIONS,p.objective)), ids(primaryFaults(p.objective))]);
   }
   return rows.map(row => row.map(cell).join(',')).join('\n') + '\n';
 }
@@ -43,6 +51,17 @@ export function fieldGuide() {
   line('For 3D practice, enter the route through **Field missions** on the title screen. **Night shift practice** lists related incidents on a separate copy of the district. Finishing or leaving the incident returns here. Your ongoing campaign keeps its own save.\n');
   line('| Stage | What to practice | Suggested order |\n|---|---|---|');
   for (const s of ROUTE) line('| ' + (s.index + 1) + ' · ' + s.name + ' | ' + s.goal + ' | ' + s.steps.map(t => t.id).join(' → ') + ' |');
+  line('\n## Starting points by objective\n');
+  line('Open **Training route** and pick the console lesson. Then try a field order with a working example. Find the practical in **Network+ practice plan**. In **Night Shift challenge**, use **Practice focus** to practice that heading on a changed network. The last column counts possible primary fault types. These are starting points within an objective. A single repair cannot assess an entire heading.\n');
+  line('The [spreadsheet](FIELD_CROSSWALK.csv) lists field decisions and course practicals by study point. Its last three columns apply to the wider heading. The randomized fault names can give away a diagnosis.\n');
+  line('| Objective | First console lesson | Field orders | Course practicals | Night fault types |\n|---|---|---|---|---|');
+  for (const {id,title} of SYLLABUS) {
+    const first=forObjective(LESSONS,id)[0];
+    const skill=first.objectiveNotes[id].replaceAll('; ',', ');
+    const tasks=practicals.filter(j=>j.obj===id).map(j=>j.title).join('<br>');
+    const field=FIELD_MISSIONS.filter(m=>m.applied.some(k=>POINTS.get(k).objective===id));
+    line('| '+[id+' · '+title,first.id+' · '+skill,ids(field),tasks,primaryFaults(id).length].join(' | ')+' |');
+  }
   line('\n## Chapters\n');
   line('There are ' + FIELD_MISSIONS.length + ' different instruments with a worked installation and seven job variants apiece. Field decisions and readings use ' +
     trials.size + ' of the course’s ' + POINTS.size + ' study points. The other ' + (POINTS.size - trials.size) +

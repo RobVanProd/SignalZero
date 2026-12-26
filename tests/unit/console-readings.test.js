@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { interpret, recentReadings } from '../../src/content/console-readings.js';
+import { interpret, latestReadings } from '../../src/content/console-readings.js';
 import { LESSONS } from '../../src/content/lessons.js';
 import { LessonRun } from '../../src/game/lesson.js';
 
@@ -66,11 +66,11 @@ test('tell absence of a response from an ICMP error, an HTTP result and an appli
 
 test('show only what appeared, omit trainer text, isolate commands and keep newest six',()=>{
   const lines=[out('100% packet loss'),cmd('ping host'),{t:'note',text:'Reply from hidden: time=1ms'},cmd('unknown'),out('100% packet loss')];
-  assert.deepEqual(recentReadings(lines),[]);
+  assert.deepEqual(latestReadings(lines),[]);
   for(let i=0;i<10;i++)
     lines.push(cmd('ping -n 1 192.0.2.'+i),out('Reply from 192.0.2.'+i+': bytes=32 time=1ms TTL=64'),{t:'note',text:'trainer: a hint'});
   const saved=structuredClone(lines);
-  const recent=recentReadings(lines);
+  const recent=latestReadings(lines);
   assert.deepEqual(lines,saved);
   assert.equal(recent.length,6);
   assert.equal(recent[0].command,'ping -n 1 192.0.2.9');

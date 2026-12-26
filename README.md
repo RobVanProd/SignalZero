@@ -148,7 +148,7 @@ docs/           simulation model, curriculum, course, identity, QA status and th
 npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through desktop and phone controls, after a build
-npm run test:field      # orientation, lessons 2–11, field jobs, dispatch calls, offline mode and saves
+npm run test:field      # orientation, lessons 2–15, field jobs, dispatch calls, offline mode and saves
 node scripts/night-check.mjs 14  # try every type alone and paired on 14 site plans
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 npm run dev             # rebuild on every change

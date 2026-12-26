@@ -27,6 +27,40 @@ For 3D practice, enter the route through **Field missions** on the title screen.
 | 6 · Lead the handover | Plan recovery, rehearse changes and make trade-offs with incomplete information. Leave a service another engineer can operate. | F36 → F37 → F40 → D12 → F55 → F59 → F34 → D19 → F71 → F78 → F79 → D26 → F80 → F81 → F82 → D28 → F83 → F85 → F90 → D29 |
 | 7 · Take the relief desk | Read the tools yourself. Use the records to decide what failed, what a test can prove and when to hand the case to another team. | F91 → F92 → F93 → D31 → F94 → F95 → F96 → D32 → F97 → F98 → F99 → D33 → F100 → F101 → F102 → D34 → F103 → F104 → F105 → D35 |
 
+## Starting points by objective
+
+Open **Training route** and pick the console lesson. Then try a field order with a working example. Find the practical in **Network+ practice plan**. In **Night Shift challenge**, use **Practice focus** to practice that heading on a changed network. The last column counts possible primary fault types. These are starting points within an objective. A single repair cannot assess an entire heading.
+
+The [spreadsheet](FIELD_CROSSWALK.csv) lists field decisions and course practicals by study point. Its last three columns apply to the wider heading. The randomized fault names can give away a diagnosis.
+
+| Objective | First console lesson | Field orders | Course practicals | Night fault types |
+|---|---|---|---|---|
+| 1.1 · The seven OSI layers | L01 · Layer 2 (Ethernet frames, MAC addresses, switches) vs Layer 3 (IP packets, routers) | F01 F02 F05 F41 F42 F53 F74 F97 | Sort the findings in a trouble ticket<br>What is in the frame here? | 4 |
+| 1.2 · Appliances, applications and functions | L14 · Separate the proxy listener from the load balancer’s eligible workers | F18 F19 F22 F26 F27 F33 F41 F49 F52 F83 F85 F94 F97 F98 | A network with empty places | 2 |
+| 1.3 · Cloud concepts and connectivity | L14 · Scale a virtual private cloud across two availability zones | F21 F22 F23 F24 F27 F51 F53 F83 F99 | Routes and rules for a cloud network | 5 |
+| 1.4 · Ports, protocols and traffic types | L01 · Broadcast (ARP request) vs unicast (ARP reply, echo request/reply) | F03 F04 F05 F24 F31 F32 F42 F43 F44 F49 F52 F71 F72 F73 F78 F91 F92 F97 F98 F100 | New firewall rules for the branch | 3 |
+| 1.5 · Cables, wireless, transceivers and connectors | L06 · Twisted pairs and connector roles | F12 F13 F49 F50 F61 F62 F64 F65 | Order parts for four links<br>Six parts without labels | 3 |
+| 1.6 · Topologies and architectures | L14 · Trace north-south client traffic and east-west traffic inside the provider network | F46 F47 F76 F96 | Three networks for one customer | 1 |
+| 1.7 · IPv4 addressing | L01 · Subnets and CIDR prefix lengths (/24, /26), which addresses share a network | F02 F06 F21 F43 F70 F91 | One block, four departments<br>Which of them does not belong? | 3 |
+| 1.8 · Modern networks | L09 · Dual stack, link-local scope and Neighbor Discovery | F10 F25 F28 F34 F53 F54 F59 F78 F81 F82 F84 F92 F99 F100 F101 | What has drifted?<br>Four sites on the way to IPv6 | 3 |
+| 2.1 · Routing | L04 · Static, default and longest prefix match | F08 F21 F23 F27 F39 F54 F76 F77 F92 F98 | Five packets, one router<br>Who gets the reply?<br>The second site is cut off | 10 |
+| 2.2 · Switching | L05 · Access VLANs and allowed tags on a trunk | F07 F09 F11 F42 F48 F53 F57 F66 F69 F76 F78 F94 | A network for the new office<br>Set up a switch from the port list<br>Which port is blocked?<br>One trunk, one fault | 6 |
+| 2.3 · Wireless | L11 · Profiles, channel blocks and two-way coverage | F16 F17 F19 F20 F58 F64 F95 | Channel and power on one floor<br>Three networks, one set of access points | 3 |
+| 2.4 · Physical installation | L06 · Permanent runs and patch leads | F01 F14 F15 F50 F63 F96 | One rack: space, power and airflow | 3 |
+| 3.1 · Processes and procedures | L08 · Document address use | F01 F06 F16 F18 F25 F34 F37 F40 F46 F50 F55 F58 F62 F82 F90 F94 F96 F101 | One draft, four tickets, one night<br>Four lists and what really answers | 2 |
+| 3.2 · Monitoring | L13 · Select a port and direction and correlate a capture with switch logs | F31 F32 F33 F34 F35 F40 F47 F68 F69 F80 F86 F102 | Who polls whom, and how securely<br>Three event logs of one night | 1 |
+| 3.3 · Disaster recovery | L14 · Test active-active and active-passive recovery against time and data limits | F22 F30 F36 F37 F38 F39 F40 F46 F49 F65 F77 F105 | A recovery plan for four services | 3 |
+| 3.4 · Network services: DHCP, DNS and time | L02 · Lease, scope, gateway, DNS options and relay | F03 F04 F10 F32 F38 F44 F45 F54 F75 F79 F87 F91 F93 | A DHCP scope for a new network<br>The DNS records of a small company<br>No address, or the wrong one | 5 |
+| 3.5 · Network access and management | L12 · Local console and in-band SSH | F26 F27 F30 F71 F80 F84 F101 | Five ways in, three packets | 1 |
+| 4.1 · Security concepts | L05 · Separate visitors and staff | F05 F19 F24 F26 F28 F30 F56 F59 F60 F72 F73 F74 F84 F85 F89 F90 F99 F100 F105 | Who gets in, and how | 4 |
+| 4.2 · Attacks | L13 · Identify a rogue DHCP offer without assuming intent | F29 F58 F60 F85 F87 F88 F93 F103 F104 | Three reports, three attacks | 1 |
+| 4.3 · Defenses | L05 · Extended access lists, order and direction | F05 F24 F28 F29 F56 F57 F71 F84 F86 F100 F103 | Three lines for the router<br>Keep the guests out<br>Inspect a new switch | 7 |
+| 5.1 · The troubleshooting methodology | L01 · Gather information, theory, test, fix, verify full functionality | F05 F29 F34 F35 F40 F58 F60 F67 F88 F90 F101 F103 F104 | What has to happen now? | 40 |
+| 5.2 · Cabling and interface issues | L06 · No link, disabled and duplex mismatch | F01 F11 F12 F13 F14 F33 F42 F48 F50 F57 F61 F69 | Three cables on the test bench<br>Five ports, five faults<br>Who gets power? | 6 |
+| 5.3 · Network service issues | L01 · Incorrect default gateway, routing table and default routes, incorrect subnet mask (prediction only) | F02 F03 F07 F08 F09 F10 F21 F23 F24 F26 F29 F39 F45 F53 F56 F66 F86 F91 F94 | A week at the help desk<br>One complaint, a whole building to search | 23 |
+| 5.4 · Performance issues | L11 · Separate the negotiated rate from useful throughput | F11 F16 F17 F18 F20 F22 F25 F33 F43 F47 F48 F51 F52 F64 F65 F74 F85 | One complaint, four measurements<br>Five devices, five complaints | 2 |
+| 5.5 · Tools and commands | L01 · ping, ip (ip route, ip route get, ip neigh), arp and tcpdump (the frame view prints tcpdump -n -e lines) | F12 F62 F66 F68 F91 F92 F93 F94 F95 F98 | Six tickets without their tools<br>Eleven printouts, one fault<br>Which cable do you unplug? | 8 |
+
 ## Chapters
 
 There are 105 different instruments with a worked installation and seven job variants apiece. Field decisions and readings use 414 of the course’s 416 study points. The other 2 provide background. See the [point-by-point crosswalk](FIELD_CROSSWALK.csv). A work order can use several concepts at once and cannot grade each one independently. The night column identifies live remote installations in the campaign.

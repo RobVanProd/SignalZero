@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MISSIONS } from '../../src/content/missions.js';
+import { LESSONS } from '../../src/content/lessons.js';
 import { CHAPTERS, FIELD_MISSIONS } from '../../src/field/index.js';
 import { CALLS } from '../../src/field/calls.js';
 import { trialsFor } from '../../src/field/experiments.js';
@@ -24,6 +25,7 @@ const files = (dir, out = []) => { for (const e of fs.readdirSync(path.join(ROOT
 
 test('the README counts what there is', () => {
   const t = read('README.md');
+  assert.ok(t.includes(LESSONS.length + ' console lessons'));
   assert.match(t, new RegExp(`\\(${MISSIONS.length} incidents,`));
   assert.match(t, new RegExp(`${MISSIONS.length} missions,`));
   assert.match(t, new RegExp(`from a library of ${FAULTS.length},`));
@@ -47,6 +49,15 @@ test('the field guide lists every instrument, experiment, objective and linked r
   assert.equal(csv, crosswalk());
   assert.equal(csv.trim().split('\n').length, POINTS.size + 1);
   assert.equal(csv.split('"Background only"').length - 1, POINTS.size - linked);
+  for (const {id,title} of SYLLABUS) {
+    const row=t.split('\n').find(l=>l.startsWith('| '+id+' · '+title+' |'));
+    const [name,lab,field,practicals,count]=row.slice(2,-2).split(' | ');
+    assert.ok(name && lab.startsWith(LESSONS.find(l=>l.objectives.includes(id)).id));
+    assert.ok(field.startsWith('F') && practicals.length);
+    assert.equal(+count, FAULTS.filter(f=>id==='5.1' || f.objectives.includes(id)).length);
+    assert.ok(+count>0);
+  }
+  for (const task of bank.practicals()) assert.ok(csv.includes(task.id));
   assert.ok(summary.includes(CALLS.length + ' cases that combine the ' + n + ' instruments'));
   assert.ok(summary.includes(n + ' interactive work orders across ' + CHAPTERS.length + ' chapters'));
   assert.ok(summary.includes(FIELD_MISSIONS.reduce((sum, m) => sum + trialsFor(m.id).length, 0) + ' changes on working equipment'));

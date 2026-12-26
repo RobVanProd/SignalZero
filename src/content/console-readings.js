@@ -321,7 +321,7 @@ export function interpret(command,output) {
 
 // The transcript keeps commands and output in display order. History may
 // start halfway through a response, so never attach orphaned lines to it.
-export function recentReadings(lines,limit=6) {
+export function latestReadings(lines,limit=6) {
   const entries=[];
   let output=[];
   for (let i=lines.length-1;i>=0 && entries.length<limit;i--) {

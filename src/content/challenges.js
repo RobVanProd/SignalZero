@@ -18,6 +18,10 @@ export const ALL_FAULTS = [...FAULTS, ...DUTY_FAULTS];
 // objectives only earn a mark if a matching fault is actually in the ticket.
 const topics = faults => [...new Set([...faults.flatMap(f => f.objectives), '5.1'])];
 export const CHALLENGE_TOPICS = new Set(topics(ALL_FAULTS));
+export const primaryFaults = (topic,focus) => ALL_FAULTS.filter(f => {
+  if (topic === 'auto') return !focus?.length || focus.some(o => o === '5.1' || f.objectives.includes(o));
+  return ['any','5.1'].includes(topic) || f.objectives.includes(topic);
+});
 
 export function rngFrom(seed) {
   let a = seed >>> 0;
@@ -155,10 +159,7 @@ export function generateChallenge(seed, opts = {}) {
   const n = opts.faults === 2 ? 2 : 1;
   const weighted = FAULTS.flatMap(f => (opts.focus?.some(o => f.objectives.includes(o)) ? [f, f, f] : [f]));
   const first = opts.primary ? ALL_FAULTS.filter(f => f.id === opts.primary) :
-    opts.topic ? ALL_FAULTS.filter(f => {
-      if (opts.topic === 'auto') return !opts.focus?.length || opts.focus.some(o => o === '5.1' || f.objectives.includes(o));
-      return ['any','5.1'].includes(opts.topic) || f.objectives.includes(opts.topic);
-    }) : weighted;
+    opts.topic ? primaryFaults(opts.topic,opts.focus) : weighted;
   if (!first.length) throw new Error('No such challenge topic');
   const second = FAULTS.filter(f => !f.id.startsWith('wifi-'));
   for (let attempt = 0; attempt < 12; attempt++) {

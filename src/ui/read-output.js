@@ -1,5 +1,5 @@
 import { overlay, h, clear, addChildren } from './dom.js';
-import { recentReadings } from '../content/console-readings.js';
+import { latestReadings } from '../content/console-readings.js';
 
 const tag=text=>h('div',{class:'eyebrow'},text);
 const excerpt=r=>h('pre',{class:'ro-lines',tabindex:0},r.evidence.join('\n'));
@@ -13,7 +13,7 @@ export class ReadOutput {
       h('b',{},'Read the output'),h('span',{}));
   }
   refresh(lines,allowed) {
-    this.rows=allowed?recentReadings(lines):[];
+    this.rows=allowed?latestReadings(lines):[];
     this.el.hidden=!this.rows.length;
     if(this.rows.length) this.el.lastElementChild.textContent=this.rows[0].title+' →';
   }
