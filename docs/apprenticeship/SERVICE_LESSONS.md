@@ -33,6 +33,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L20 · Can you hear me now? | A shared queue and a duplex error can both damage speech. They behave differently when the upload pauses. | Measure new CRC errors and call quality in two trials. Preserve interactive capacity and a copy deadline. | M24, M25, M49 |
 | L21 · Who signed the rota? | A successful sign-in can coexist with missing accounting, an overly broad role or an active session from a missing kit. | Prove required grants and refusals. Retire a lost kit while preserving its replacement. | M22, M51, M52, M53, M55 |
 | L22 · Let the reply through | The reply reverses both sockets. A correct TCP rule still depends on IPv6 control traffic. | Inspect first matches on example headers and test actual TCP from both ends of the approved range. | M28, M26, M58 |
+| L23 · The last few bytes | VPN reachability, selected routes and usable payload are independent observations. | Maintain an outside path to the peer, compare the public source and prove a one-byte DF boundary. | M36, M37, M38, M39, M40 |
 
 ## Repeating a final case
 
@@ -187,6 +188,12 @@ Inspect REPLIES where server-side traffic enters R1. A final explicit deny can b
 
 The policy tester evaluates header examples without recording hits. Two separate TCP requests through the routed network exercise the range endpoints and increment actual counters. The order also checks the entire interval, including gaps between permits. It allows adjacent ranges and requires the approved final deny. The established keyword here tests transport flags. A stateful firewall also keeps connection history.
 
+## The last few bytes
+
+Look at the /32 peer route in R1, then at the private destination and default. Compare the video source when the default changes. A split route that contains the web host can leave the private resolver outside.
+
+Subtract the contracted envelope from 1,500 bytes. With an 80-byte envelope the inner limit is 1,420. Subtract 28 for Windows IPv4 ICMP data and 40 for the TCP data maximum. Ask for two DF probes one byte apart and an application check. A small request can still work with an oversized segment budget. The next site has a different envelope and exit policy.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -214,6 +221,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Can you hear me now? | `?lesson=L20&start=transfer&fault=mismatch` | `?lesson=L20&start=transfer&fault=both` |
 | Who signed the rota? | `?lesson=L21&start=transfer&fault=silent` | `?lesson=L21&start=transfer&fault=review` |
 | Let the reply through | `?lesson=L22&start=transfer&fault=na` | `?lesson=L22&start=transfer&fault=detached` |
+| The last few bytes | `?lesson=L23&start=transfer&fault=partial` | `?lesson=L23&start=transfer&fault=coupled` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

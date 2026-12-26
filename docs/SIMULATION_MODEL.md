@@ -98,6 +98,8 @@ Lesson 21 adds a separate accounting host and two managed client sessions. SRV s
 
 Lesson 22 uses the IPv6 packet engine and IOS-style access-list matcher for the active handoff. Client TCP ports in the change orders are site policy. Eight sample headers exercise the attached policy independently of the routed connection attempts. An additional scope check enforces the specific allowed forms in that order, including the ICMPv6 controls. The ACL flag match is stateless.
 
+Lesson 23 adds a public provider and video endpoint beside a logical managed path between R1 and R2. Public peer probes determine handoff availability. Real simulated routes, source translations, private names and TCP replies determine the readings. A DF probe consults the actual path. Upload size uses a fixed provider envelope and TCP without options. It is a payload budget exercise. No cryptographic operations, dynamic tunnel negotiation or real file transfer occur.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

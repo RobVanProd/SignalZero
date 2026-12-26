@@ -23,6 +23,18 @@ const endpoint = (eng, from, dst, srcIp) => ok(eng.probe({ from, dst: ip(dst), p
 // carry the public heartbeat. These are fixed addresses on the public path.
 export function syncTunnels(eng) {
   const s = eng.s, vpn = s.vpn;
+  if(vpn.handoff){
+    const {west,east,home,office}=vpn.handoff;
+    const pulse=vpn.pulse={west:endpoint(eng,west,office,home),east:endpoint(eng,east,home,office)};
+    const up=pulse.west && pulse.east && vpn.config.peer===office;
+    const tunnel=s.links[VPN.site];
+    if(tunnel.cut===up){
+      tunnel.cut=!up;
+      eng.changed();
+      eng.ensure();
+    }
+    return;
+  }
   const pulse = vpn.pulse = {
     home: endpoint(eng, VPN.home, VPN.office),
     office: vpn.site && endpoint(eng, 'EDGE-RTR', VPN.annex, VPN.office),

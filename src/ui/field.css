@@ -862,3 +862,11 @@
  .filter-lab .fd-grid :is(th,td){overflow-wrap:normal;word-break:normal;padding:8px 5px}
  .filter-lab .fd-grid th[scope=row]{overflow-wrap:anywhere}
 }
+.wp-packet{display:flex;gap:3px;margin:10px 0}
+.wp-packet span{background:var(--data);color:var(--bg);font:600 13px/1.4 var(--mono);padding:8px 11px;text-align:center}
+.wp-packet span:first-child{background:var(--sodium)}
+.wp-packet span:last-child{background:var(--phos)}
+.wp-size{display:block;font:500 14px/1.45 var(--mono);margin:6px 0 16px}
+.tunnel-lab .pass{color:var(--phos)}
+.tunnel-lab .miss{color:var(--fault)}
+.tunnel-lab .fd-grid th[scope=row]{white-space:nowrap}

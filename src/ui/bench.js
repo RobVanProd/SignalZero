@@ -57,6 +57,18 @@ const BRANCH_TALL = {
   at: { ...TALL.at, R2: [196,300], SW2: [196,364], SRV: [196,432] },
   transit: [135,266,'end'],
 };
+const TUNNEL={
+  ...BRANCH,view:[848,396],near:[3,3,278,390],far:[567,3,278,390],
+  at:{'PC-A':[90,121],'PC-B':[90,232],SW1:[219,192],R1:[323,192],R2:[525,192],SW2:[629,192],
+    SRV:[754,192],ISP:[424,54],PUB:[519,54],DNS:[629,87]},
+  transit:[424,222,'middle'],vpn:[424,180],
+};
+const TUNNEL_TALL={
+  ...TALL,view:[392,607],far:[3,412,386,192],
+  at:{'PC-A':[92,90],'PC-B':[300,90],SW1:[196,160],R1:[73,230],ISP:[232,301],PUB:[340,301],
+    R2:[73,372],SW2:[196,451],DNS:[324,450],SRV:[196,523]},
+  transit:[66,317,'middle'],vpn:[73,293],
+};
 const IDENTITY={...WIDE,at:{...WIDE.at,AUTH:[453,77]}};
 const IDENTITY_TALL={...TALL,at:{...TALL.at,AUTH:[87,285]}};
 const POWER = {
@@ -69,7 +81,8 @@ const POWER_TALL = {
   at:{'PC-A':[92,90],'PC-B':[300,90],SW1:[196,194],R1:[196,297],SW2:[196,361],SRV:[196,429],
     PHONE:[64,208],REC:[328,186],DOOR:[328,238]},
 };
-const plan = service => service==='identity' ? (phone.matches?IDENTITY_TALL:IDENTITY) :
+const plan = service => service==='tunnel' ? (phone.matches?TUNNEL_TALL:TUNNEL) :
+  service==='identity' ? (phone.matches?IDENTITY_TALL:IDENTITY) :
   service==='power' ? (phone.matches?POWER_TALL:POWER) :
   ['routes','clinic','ospf','translation','light','monitor','quality'].includes(service) ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
 const HOSTS = ['PC-A', 'PC-B', 'SRV'];
@@ -551,7 +564,7 @@ export class BenchScreen {
     const held = this.svg.contains(document.activeElement) ? document.activeElement.dataset.dev : null;
     const svg = clear(this.svg);
     const v = this.run.v;
-    const { view, near, far, at, transit } = plan(this.lesson.service);
+    const { view, near, far, at, transit, vpn } = plan(this.lesson.service);
     svg.setAttribute('viewBox', `0 0 ${view.join(' ')}`);
     svg.classList.toggle('tall', phone.matches);
     const floors = this.segmented && FLOORS[eng.s.bench];
@@ -566,7 +579,7 @@ export class BenchScreen {
       [far, ipv6 ? caption + ipv6.far + '/64' : right, 'far'],
     ])
       svg.append(s('rect', { x, y, width, height, class: `bn-netbox ${cls}` }), s('text', { x: x + 10, y: y + 20, class: 'bn-netlabel' }, label));
-    if (transit) svg.append(s('text', { x: transit[0], y: transit[1], 'text-anchor': transit[2], class: 'bn-netlabel' }, (eng.s.handoff || TRANSIT[eng.s.bench]).cidr));
+    if (transit && !(vpn && phone.matches)) svg.append(s('text', { x: transit[0], y: transit[1], 'text-anchor': transit[2], class: 'bn-netlabel' }, (eng.s.handoff || TRANSIT[eng.s.bench]).cidr));
     this.linkEls = {};
     for (const l of Object.values(eng.s.links)) {
       const a = at[l.a.dev];
@@ -575,6 +588,12 @@ export class BenchScreen {
       const el = s('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: `bn-link ${up ? '' : 'down'}`, 'data-link': l.id });
       this.linkEls[l.id] = el;
       svg.append(el);
+    }
+    if(vpn){
+      const [x,y]=vpn;
+      if(phone.matches)svg.append(s('rect',{x:2,y:y-14,width:135,height:43,fill:'var(--bg)'}),
+        s('text',{x:transit[0],y:transit[1],'text-anchor':'middle',class:'bn-netlabel'},TRANSIT[eng.s.bench].cidr));
+      svg.append(s('text',{x,y,'text-anchor':'middle',class:'bn-netlabel'},'VPN'));
     }
     svg.classList.toggle('bn-orientation', !!this.tour);
     this.devLayer = s('g', { class: 'bn-devs' });
@@ -606,7 +625,7 @@ export class BenchScreen {
         const nb = [0, 1, 2].map(k => s('text', { x: ax, y: ay + k * step, 'text-anchor': anchor }));
         g.append(s('rect', { x: -HOST[0] / 2, y: -HOST[1] / 2, width: HOST[0], height: HOST[1] }), s('text', { x: 0, y: -12, class: 'nm' }, d.nic==='wlan0' ? id+' · Wi-Fi' : id), ad, gw, ...nb);
         this.hosts[id] = { ad, gw, nb };
-      } else if (d.kind === 'router') {
+      } else if (d.kind === 'router' && id!=='ISP') {
         g.append(s('rect', { x: -42, y: -25, width: 84, height: 50 }), s('text', { x: 0, y: -4, class: 'nm' }, id), s('text', { x: 0, y: 15, class: 'ad' }, 'router'));
         const floors = this.segmented && id === 'R1';
         const ifaces = floors ? [...Object.values(d.subifs), d.ports['Gi0/1']] : Object.values(d.ports).slice(0, 2);

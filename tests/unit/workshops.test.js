@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { MISSIONS } from '../../src/content/missions.js';
+import { COURSE } from '../../src/game/exam.js';
 import { LESSONS } from '../../src/content/lessons.js';
 import { FIELD_MISSIONS,fieldMission } from '../../src/field/index.js';
 import { WORKSHOPS,latestWorkshop,workshopFor } from '../../src/field/workshops.js';
@@ -10,6 +12,13 @@ import { DAY } from '../../src/field/run.js';
 const open = () => Object.fromEntries(FIELD_MISSIONS.map(m=>[m.id,{}]));
 const calls = () => Object.fromEntries(CALLS.map(c=>[c.id,{}]));
 const finish = ids => ({lessons:Object.fromEntries(ids.map(k=>[k,{completedAt:1}]))});
+
+test('every night incident has a walkthrough and the manual includes each assignment once', () => {
+  const ids = MISSIONS.map(m=>m.id);
+  const linked = new Set(LESSONS.flatMap(l=>l.prepares));
+  assert.deepEqual([...linked].sort(),ids.sort());
+  assert.deepEqual(COURSE.flatMap(unit=>unit.play).sort(),[...ids,...LESSONS.map(l=>l.id),'shift'].sort());
+});
 
 test('all suggested workshops refer to a real lesson and work order', () => {
   for(const [id,lessons] of Object.entries(WORKSHOPS)) {

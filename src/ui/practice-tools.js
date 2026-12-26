@@ -6,6 +6,7 @@ import { monitorLab } from './monitor-lab.js';
 import { qualityLab } from './quality-lab.js';
 import { identityLab } from './identity-lab.js';
 import { filterLab } from './filter-lab.js';
+import { tunnelLab } from './tunnel-lab.js';
 import { compareSockets } from '../content/translation-bench.js';
 
 const tag=t=>h('div',{class:'eyebrow'},t);
@@ -52,6 +53,7 @@ function portLedger(bench){
 }
 
 const instruments={
+  tunnel:['Remote gateway',tunnelLab],
   filter:['Policy test',filterLab],
   identity:['Access desk',identityLab],
   quality:['Call test',qualityLab],
