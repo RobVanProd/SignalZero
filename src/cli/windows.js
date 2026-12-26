@@ -728,11 +728,12 @@ function winCommand(eng, sess, line) {
         // With a lease, Windows renews it: a REQUEST unicast to the server that issued it, from the leased address
         // (broadcast only once past T2). Without one (APIPA, after /release) it runs DORA.
         const mode = !d.lease ? 'discover' : eng.s.t >= leaseTimes(d.lease).t2 ? 'rebind' : 'renew';
-        const res = dhcpClient(eng, d, { mode });
+        const res = dhcpClient(eng, d, { mode, watchOffers:!!eng.s.mirror });
         applyDhcpResult(eng, d, res);
         eng.mutated(`${d.hostname}: ipconfig /renew`, 'player');
         eng.event({ type: 'dhcp', host: d.id, ok: res.ok, rogue: !!res.rogue, addr: res.lease?.addr ?? null, via: res.via,
-          server: res.lease?.server ?? null, mode: res.mode, ...(eng.s.serviceLesson ? { frames: res.frames } : {}) });
+          server: res.lease?.server ?? null, mode: res.mode, ...(eng.s.serviceLesson ? { frames: res.frames } : {}),
+          ...(res.arrivals ? {arrivals:res.arrivals,xid:res.xid} : {}) });
         const L = [];
         if (!res.ok) {
           L.push('', 'Windows IP Configuration', '', `An error occurred while renewing interface ${adapterName(d)} : unable to contact your DHCP server. Request has timed out.`);

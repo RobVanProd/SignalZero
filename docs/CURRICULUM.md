@@ -24,12 +24,14 @@ Before M31, try **Lesson 11 · Both sides of the air**. Compare a Wi-Fi client w
 
 Before M50, try **Lesson 12 · Keys for the morning**. Preserve a rollback copy, move administration to another source and verify that the former operator can still use the clinic. Repeat both desk calls on a copy using the saved settings.
 
+Before M10, try **Lesson 13 · Who answered first?** Watch both directions of a switch port. Distinguish a missing offer from one the switch blocked, and compare a new lease with the client’s previous settings.
+
 The game keeps separate records.
 
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.
 - **Day shift** tracks individual field missions. A solo job uses no coach. A recheck requires another solo repair started at least 24 hours after the first one, on a site where the original solution fails.
 - **Dispatch** records the first measurement flagged on each call and the result of the final callback. You can close the call after an incorrect first lead.
-- **Practice lessons** keep a working copy for the current task, including measurements, terminal sessions, predictions and use of help. **Reset bench** returns to the beginning of the step and clears its measurements. All 12 lessons keep the last 12 final cases, the first unaided repair with the right diagnosis, and a later result on another plan. The recheck must begin 24 hours or more after that first success and use a different fault. The written explanation is for reflection. A human must judge the reasoning.
+- **Practice lessons** keep a working copy for the current task, including measurements, terminal sessions, predictions and use of help. **Reset bench** returns to the beginning of the step and clears its measurements. All 13 lessons keep the last 12 final cases, the first unaided repair with the right diagnosis, and a later result on another plan. The recheck must begin 24 hours or more after that first success and use a different fault. The written explanation is for reflection. A human must judge the reasoning.
 - **The Network+ course** covers the 25 published objectives in manual pages, questions, practical exercises and mock exams. See [the course guide](EXAM_COURSE.md). Its points include terminology, comparisons and processes that cannot all be tested by a simulated outage.
 
 These records measure different things. The same technique can appear on the bench, in a campaign incident and on a course practical. Adding the counts would overstate the number of distinct skills.

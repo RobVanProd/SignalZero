@@ -78,6 +78,8 @@ Lesson 11 uses PC-A's radio in the same link engine as the lobby. SW1 includes t
 
 Lesson 12 uses the IOS local console and the same simulated TCP 22 path and VTY source check as the district. The automated desk calls stop before authentication. The lab checks the additional transport setting through configuration inspection. There is no Telnet session. A checkpoint holds only the current remote lines. The startup rehearsal checks the rest of R1's rendered configuration against the supplied baseline and applies the saved VTY section on an isolated copy. It omits full device restart behavior, existing sessions, convergence and external controllers. A save expires evidence for the saved file. A live change expires both sets of measurements.
 
+Lesson 13 mirrors one new DHCP discovery from PC-A at a time on a dedicated simulated switch. Ingress copies precede snooping. Egress copies at the client include only delivered replies. A preconfigured second issuer runs on PC-B. The client accepts the first reachable offer in deterministic order. Actual clients can choose differently. The panel keeps six exchanges and displays selected decoded fields. It omits timing, retransmission, full packet data, unrelated traffic and monitor port configuration. The activation of the extra issuer is confined to the lesson.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

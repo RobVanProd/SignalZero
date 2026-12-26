@@ -8,6 +8,7 @@ import { subnetKit } from './subnet-plans.js';
 import { dualKit, V6_FLOORS } from './dual-bench.js';
 import { radioKit } from './radio-bench.js';
 import { changeKit } from './change-bench.js';
+import { offersKit } from './offers-bench.js';
 import { ospfKit } from './ospf-bench.js';
 import { CLINIC_CASES, REHEARSALS } from './clinic-cases.js';
 import { parseIp as ip, fmtIp, fmtMask } from '../engine/ipv4.js';
@@ -70,7 +71,7 @@ function leases(eng, v, fault, released, staffVlan) {
   const near = staffVlan ? devices.R1.subifs['Gi0/0.' + staffVlan] : devices.R1.ports['Gi0/0'];
   if (fault !== 'no-helper') near.helpers.push(ip(v.SRV));
   if (fault === 'stopped') dhcpdStop(eng, srv);
-  for (const id of staffVlan ? ['PC-A'] : ['PC-B', 'PC-A']) {
+  for (const id of staffVlan || eng.s.mirror ? ['PC-A'] : ['PC-B', 'PC-A']) {
     const d = devices[id];
     d.ipcfg = { dhcp: true, static: null, v6Disabled: true };
     d.released = id === released;
@@ -103,6 +104,11 @@ export function serviceBench(kind, step, transfer) {
   if (kind === 'clinic') clinic(eng, v, fault);
   else server(eng, v, fault);
   if (kind === 'leases') leases(eng, v, fault, released);
+  else if (kind === 'offers') {
+    offersKit(eng,v,fault);
+    eng.s.devices['PC-B'].ipcfg.static.dns = [ip(v.SRV)];
+    leases(eng,v,fault,'PC-A');
+  }
   else if (kind !== 'clinic') {
     const d = eng.s.devices;
     for (const id of ['PC-A', 'PC-B']) d[id].ipcfg.static.dns = [ip(v.SRV)];
@@ -117,6 +123,10 @@ export function serviceBench(kind, step, transfer) {
     if (fault === 'old-cache') d['PC-A'].dnsCache[serviceName(v)] = { addr: ip(v['PC-B']), expires: eng.s.t + 7100 };
   }
   eng.changed('bench');
+  // These links already existed on arrival. Without a baseline, the
+  // first command that changes state looks like a physical reconnect
+  // and triggers a second, unsolicited DHCP exchange.
+  for (const link of Object.values(eng.s.links)) eng.s.linkMemo[link.id]=eng.linkStatus(link.id).up;
   eng.s.changeLog = [];
   return eng;
 }

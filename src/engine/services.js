@@ -7,7 +7,7 @@ import { parseDhcpd, dhcpdRefusal, subnetOptions, isAuthoritative, networkKey } 
 import { parseZone, zoneLoadFailure } from './parsers/zone.js';
 import { hostAddr, l3Ifaces, evalAcl } from './routing.js';
 import { sendPacket, probe } from './trace.js';
-import { macLinux } from './model.js';
+import { macLinux, macCisco } from './model.js';
 import { parseIp6, isGlobal6, LOOPBACK6 } from './ipv6.js';
 import { hostAddr6, hostV6Enabled, v6Usable } from './net6.js';
 
@@ -272,11 +272,14 @@ function offerReaches(eng, cand, client, clientPort) {
 
 /** DHCP snooping on a unicast server->client message: dropped where it enters a switch on an untrusted port. */
 function unicastSnoopDrop(eng, hops) {
+  let source;
   for (const h of hops) {
     if (h.kind !== 'l2') continue;
+    const from = eng.s.devices[h.from.dev];
+    if (from.kind !== 'switch') source = from.ports[h.from.port].mac;
     const sw = eng.s.devices[h.to.dev];
     if (sw.kind !== 'switch' || !sw.snoop.enabled || !sw.snoop.vlans.includes(h.vlan)) continue;
-    if (!sw.ports[h.to.port].snoopTrust) return { dev: sw.id, port: h.to.port, vlan: h.vlan };
+    if (!sw.ports[h.to.port].snoopTrust) return { dev: sw.id, port: h.to.port, vlan: h.vlan, source };
   }
   return null;
 }
@@ -349,7 +352,7 @@ export function dhcpClient(eng, client, opts = {}) {
     const snoop = back.outcome === 'delivered' ? unicastSnoopDrop(eng, back.hops) : null;
     if (back.outcome !== 'delivered' || back.at !== client.id || snoop) {
       if (snoop) {
-        eng.syslog(eng.s.devices[snoop.dev], '%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT', `DHCP_SNOOPING drop message on untrusted port, message type: ${ans.ack ? 'DHCPACK' : 'DHCPNAK'}, MAC sa: ${macCiscoOf(srv)}`);
+        eng.syslog(eng.s.devices[snoop.dev], '%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT', `DHCP_SNOOPING drop message on untrusted port, message type: ${ans.ack ? 'DHCPACK' : 'DHCPNAK'}, MAC sa: ${snoop.source ? macCisco(snoop.source) : macCiscoOf(srv)}`);
         notes.push(`${srv.hostname}'s reply was dropped by DHCP snooping on ${eng.s.devices[snoop.dev].hostname} ${snoop.port}`);
       } else notes.push(`${srv.hostname}'s reply to ${fmtIp(current.addr)} was lost (${back.reason || back.outcome})`);
       return done({ ok: false, error: 'timeout', keepLease: true });
@@ -378,7 +381,7 @@ export function dhcpClient(eng, client, opts = {}) {
       if (ans.silent) { notes.push(`${c.server.hostname} did not answer (${ans.silent})`); continue; }
       const reach = offerReaches(eng, c, client, port);
       if (!reach.ok) {
-        for (const d of reach.snoop) eng.syslog(eng.s.devices[d.dev], '%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT', `DHCP_SNOOPING drop message on untrusted port, message type: ${ans.ack ? 'DHCPACK' : 'DHCPNAK'}, MAC sa: ${macCiscoOf(c.server)}`);
+        for (const d of reach.snoop) eng.syslog(eng.s.devices[d.dev], '%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT', `DHCP_SNOOPING drop message on untrusted port, message type: ${ans.ack ? 'DHCPACK' : 'DHCPNAK'}, MAC sa: ${offerMac(c)}`);
         notes.push(`${ans.ack ? 'ACK' : 'NAK'} from ${c.server.hostname} did not reach ${name}${reach.snoop.length ? ' (dropped by DHCP snooping)' : ''}`);
         continue;
       }
@@ -420,6 +423,11 @@ export function dhcpClient(eng, client, opts = {}) {
     const cands = mode === 'discover' ? { candidates, drops: [] } : dhcpCandidates(eng, client, port, 0);
     for (const d of cands.drops) if (!notes.includes(d)) notes.push(d);
     const snoopDrops = [];
+    // A monitored discovery collects all replies before selection. The
+    // bench client still accepts the first reachable offer. Keep dropped
+    // frames on the ingress tap only, never in the client's frame list.
+    const arrivals = [];
+    let selected;
     for (const c of cands.candidates) {
       let offer;
       if (c.kind === 'rogue') offer = rogueOffer(eng, c.server, mac);
@@ -430,29 +438,44 @@ export function dhcpClient(eng, client, opts = {}) {
         offer = r.offer;
       }
       const reach = offerReaches(eng, c, client, port);
+      const from = c.kind === 'relay' ? fmtIp(c.giaddr) : fmtIp(hostAddr(eng, c.server).addr);
+      const detail = opts.watchOffers ? {
+        source:c.kind === 'relay' ? c.relay.id : c.server.id,
+        mac:offerMac(c),
+        serverIP:fmtIp(offer.server),address:fmtIp(offer.addr),gateway:offer.gw == null?null:fmtIp(offer.gw),
+      } : {};
+      if (opts.watchOffers) arrivals.push({...detail,from,reached:reach.ok,filtered:!!reach.snoop.length});
       if (!reach.ok) {
         for (const d of reach.snoop) {
           snoopDrops.push(d);
-          eng.syslog(eng.s.devices[d.dev], '%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT', `DHCP_SNOOPING drop message on untrusted port, message type: DHCPOFFER, MAC sa: ${macCiscoOf(c.server)}`);
+          eng.syslog(eng.s.devices[d.dev], '%DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT', `DHCP_SNOOPING drop message on untrusted port, message type: DHCPOFFER, MAC sa: ${offerMac(c)}`);
         }
         notes.push(`offer from ${c.server.hostname} did not reach ${name}${reach.snoop.length ? ' (dropped by DHCP snooping)' : ''}`);
         continue;
       }
-      const from = c.kind === 'relay' ? fmtIp(c.giaddr) : fmtIp(hostAddr(eng, c.server).addr);
-      frame(from, fmtIp(offer.addr), `DHCP Offer (${fmtIp(offer.addr)})`, { server: c.server.id });
-      frame('0.0.0.0', '255.255.255.255', `DHCP Request (${fmtIp(offer.addr)})`);
-      if (c.kind !== 'rogue') commitLease(eng, c.server, mac, name, offer, c.giaddr !== null ? fmtIp(c.giaddr) : c.server.nic, offer.server);
-      frame(from, fmtIp(offer.addr), 'DHCP ACK');
-      const { subnet, ...lease } = offer;
-      return done({ ok: true, lease: { ...lease, obtained: eng.s.t }, rogue: c.kind === 'rogue', via: c.kind, snoopDrops, nak: afterNak || undefined });
+      frame(from, fmtIp(offer.addr), `DHCP Offer (${fmtIp(offer.addr)})`, { server: c.server.id, ...detail });
+      selected ??= {c,offer,from,detail};
+      if (!opts.watchOffers) break;
     }
-    return done({ ok: false, error: 'timeout', snoopDrops, nak: afterNak || undefined });
+    const tap = opts.watchOffers ? {arrivals,xid} : {};
+    if (selected) {
+      const {c,offer,from,detail}=selected;
+      frame('0.0.0.0', '255.255.255.255', `DHCP Request (${fmtIp(offer.addr)})`, opts.watchOffers ? {serverIP:detail.serverIP,address:detail.address} : {});
+      if (c.kind !== 'rogue') commitLease(eng, c.server, mac, name, offer, c.giaddr !== null ? fmtIp(c.giaddr) : c.server.nic, offer.server);
+      frame(from, fmtIp(offer.addr), 'DHCP ACK',detail);
+      const { subnet, ...lease } = offer;
+      return done({ ok: true, lease: { ...lease, obtained: eng.s.t }, rogue: c.kind === 'rogue', via: c.kind, snoopDrops, nak: afterNak || undefined, ...tap });
+    }
+    return done({ ok: false, error: 'timeout', snoopDrops, nak: afterNak || undefined, ...tap });
   }
 }
 
+function offerMac(c) {
+  return c.kind === 'relay' ? macCisco(c.relay.ports[c.relayIf.port].mac) : macCiscoOf(c.server);
+}
+
 function macCiscoOf(srv) {
-  const m = srv.ports[srv.nic].mac;
-  return `${m.slice(0, 4)}.${m.slice(4, 8)}.${m.slice(8, 12)}`;
+  return macCisco(srv.ports[srv.nic].mac);
 }
 
 /**

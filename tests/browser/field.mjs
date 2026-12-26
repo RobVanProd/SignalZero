@@ -17,6 +17,7 @@ import { copperLesson } from './copper-lesson.mjs';
 import { clinicLesson } from './clinic-lesson.mjs';
 import { subnetLesson } from './subnet-lesson.mjs';
 import { checkRepeats } from './rechecks.mjs';
+import { offersLesson } from './offers-lesson.mjs';
 import { changeLesson } from './change-lesson.mjs';
 import { radioLesson } from './radio-lesson.mjs';
 import { ospfLesson } from './ospf-lesson.mjs';
@@ -380,6 +381,13 @@ async function rechecks() {
   const p = await browser.newPage({ viewport: laptop });
   collect(p);
   try { await checkRepeats(p, url); }
+  finally { await p.context().close(); }
+}
+
+async function offers() {
+  const p = await browser.newPage({ viewport: laptop });
+  collect(p);
+  try { await offersLesson(p, url); }
   finally { await p.context().close(); }
 }
 
@@ -835,7 +843,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, welcome, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, rechecks, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, welcome, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, offers, rechecks, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

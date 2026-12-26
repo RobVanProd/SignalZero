@@ -19,7 +19,7 @@ export async function checkRepeats(p,url) {
   await p.reload();
   const menu=p.locator('.rt-route');
   await menu.waitFor();
-  assert.equal(await menu.locator('[data-repeat]').count(),12);
+  assert.equal(await menu.locator('[data-repeat]').count(),LESSONS.length);
   assert.match(await menu.locator('[data-repeat=L01]').innerText(),/recheck due/i);
   for(const [width,height] of [[320,640],[767,470],[820,850],[1024,900],[1366,780]]){
     await p.setViewportSize({width,height});

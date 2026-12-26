@@ -21,6 +21,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L10 · After the hello | OSPF neighbors can have different local process IDs. | Even at FULL, a remote route can still be pending, absent or less preferred than a static route. | M12, M40 |
 | L11 · Both sides of the air | A high physical rate can coexist with poor throughput. | Test both directions of the link and compare a wired client before changing the AP. | M31–M35 |
 | L12 · Keys for the morning | A working application and a working management session prove different things. | Move administration to another source. Rehearse a rollback and check for a saved file that still grants the old permissions. | M12, M50, M52 |
+| L13 · Who answered first? | A client can hear several issuers. It accepts one lease. | Compare the client side with a filtered port, match the selected issuer to its switch port, and verify both users after inspecting replies. | M10, M54 |
 
 ## Repeating a final case
 
@@ -109,6 +110,14 @@ Switch the authorized desk. The live calls now differ from the startup copy. Rev
 
 The two final plans each have five variants. The original source may still be selected, the filter may be unattached, SSH can be disabled, the input list can also include Telnet, or only the startup configuration may still refer to the old desk. The review checks which precautions were taken before the first save. Later tests can prove a working service while leaving this part of the review unchanged.
 
+## Who answered first?
+
+Arm **Port mirror** on the port in the site plan. RX means traffic entering SW1. TX means traffic leaving SW1. On PC-A run `ipconfig /renew`. If the desk already holds a lease, use `ipconfig /release` first. Existing leases can renew without a new discovery. Reopen the mirror and select a frame to inspect its source and options. The last six captures stay available for comparison.
+
+In a reply, option 54 identifies the server. Compare it with option 3, the default router, and the local sender’s MAC. Check the selected server in the Request and ACK. Use `show mac address-table`, `show ip dhcp snooping` and `show logging` on SW1 to cross-check the location and policy. The second desk is running a sharing service by mistake. Keep both desks usable.
+
+The final sites vary the ports, VLAN and addressing. Some switches admit too many offers. Others stop the correct reply, insert relay information this router refuses or feed a router without a helper. Test after the last change. Capture a complete exchange on the client port and inspect the ACK. Confirm the unwanted offer was stopped and verify a named application from both desks.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -126,6 +135,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | OSPF | `?lesson=L10&start=transfer&fault=passive` | `?lesson=L10&start=transfer&fault=static` |
 | Wireless | `?lesson=L11&start=transfer&fault=overlap` | `?lesson=L11&start=transfer&fault=dns-off` |
 | Change control | `?lesson=L12&start=transfer&fault=both-desks` | `?lesson=L12&start=transfer&fault=boot-only` |
+| Monitoring and DHCP inspection | `?lesson=L13&start=transfer&fault=trusted` | `?lesson=L13&start=transfer&fault=option` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

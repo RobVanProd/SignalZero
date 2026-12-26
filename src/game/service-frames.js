@@ -22,10 +22,13 @@ function dhcpFrames(eng, e) {
     };
     const what = f.info.split(' ')[1], broad = f.dst === '255.255.255.255';
     const reply = ['Offer', 'ACK', 'NAK'].includes(what);
+    const local = eng.s.mirror && (f.source === other || (!broad && !f.source && e.rogue));
     const details = {
       Discover: 'The client has no lease. It broadcasts from 0.0.0.0 on UDP 68 to UDP 67. R1 needs a relay to reach a server on another subnet.',
-      Offer: 'The server proposes an address. The relay on R1 returns the offer on this LAN. The client still needs an acknowledgement.',
+      Offer: local ? 'A device on this LAN proposed an address directly. Compare the server identifier with the site plan.' :
+        'The server proposes an address. The relay on R1 returns the offer on this LAN. The client still needs an acknowledgement.',
       Request: broad ? 'The client broadcasts its choice. The relay forwards the request to the server for the client subnet.' :
+        local ? 'PC-A asks the local issuer directly to extend its lease. No relay is needed on the same subnet.' :
         'The client can still use its address. It asks the issuing server directly to extend the lease. R1 forwards this like ordinary IP traffic.',
       ACK: e.mode === 'renew' ? 'The server confirms the extension. The address can stay the same as the expiry moves forward.' :
         'The server confirms the address and options. The PC can now install the mask, gateway and DNS servers.',
@@ -34,8 +37,8 @@ function dhcpFrames(eng, e) {
     return {
       kind: 'dhcp', label: 'DHCP ' + what + (broad ? ' · broadcast' : ' · unicast'), bcast: broad,
       detail: details[what] + (tag ? ' The trunk carries VLAN ' + tag + '.' : ''),
-      from: reply ? 'R1' : e.host, to: [...(reply ? [e.host] : router ? ['R1'] : []), ...(broad && otherInVlan ? [other] : [])],
-      links: [...path, ...(broad && otherInVlan ? [link === 'pca' ? 'pcb' : 'pca'] : [])], seg: 'SW1',
+      from: reply ? local ? other : 'R1' : e.host, to: [...(reply ? [e.host] : local ? [other] : router ? ['R1'] : []), ...(broad && otherInVlan ? [other] : [])],
+      links: local ? ['pca','pcb'] : [...path, ...(broad && otherInVlan ? [link === 'pca' ? 'pcb' : 'pca'] : [])], seg: 'SW1',
       line: f.src + ' → ' + f.dst + '  /  ' + f.info,
     };
   });
