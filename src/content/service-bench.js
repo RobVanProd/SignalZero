@@ -106,7 +106,8 @@ export function serviceBench(kind, step, transfer, kit) {
   const eng = buildBench(variant, { clinic: true, addresses, radio:kind==='radio' || kind==='daybreak', gw: { 'PC-A': v['R1-lan'], 'PC-B': v['R1-lan'] } });
   if (addresses) eng.s.benchPlan=addresses;
   eng.s.serviceLesson = kind;
-  if (kind === 'clinic') clinic(eng, v, fault);
+  const wholeSite = kind === 'clinic' || kind === 'commission';
+  if (wholeSite) clinic(eng, v, kind === 'clinic' ? fault : null);
   else server(eng, v, fault);
   if (kind === 'leases') leases(eng, v, fault, released);
   else if (kind === 'offers') {
@@ -114,7 +115,7 @@ export function serviceBench(kind, step, transfer, kit) {
     eng.s.devices['PC-B'].ipcfg.static.dns = [ip(v.SRV)];
     leases(eng,v,fault,'PC-A');
   }
-  else if (kind !== 'clinic') {
+  else if (!wholeSite) {
     const d = eng.s.devices;
     for (const id of ['PC-A', 'PC-B']) d[id].ipcfg.static.dns = [ip(v.SRV)];
     if (kind === 'routes') transitKit(eng, v, fault);

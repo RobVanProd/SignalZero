@@ -870,3 +870,19 @@
 .tunnel-lab .pass{color:var(--phos)}
 .tunnel-lab .miss{color:var(--fault)}
 .tunnel-lab .fd-grid th[scope=row]{white-space:nowrap}
+
+.wp-crew{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:16px 0 12px}
+.wp-crew b{font-size:18px;color:var(--sodium)}
+.wp-crew .fd-buttons{margin:0}
+.wp-desks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.wp-desk{display:grid;gap:2px;border:1px solid var(--rule);padding:12px;background:var(--bg)}
+.wp-desk samp,.wp-desk b{font:600 14px/1.4 var(--mono);margin-top:6px;color:var(--data)}
+.wp-desk span{font-size:15px}
+.commission-lab .fd-grid table{min-width:0;width:100%}
+@media (max-width:480px){
+ .wp-desk{padding:7px}
+ .wp-desk samp,.wp-desk b{font-size:12px}
+ .wp-desk span{font-size:14px}
+ .wp-desk .fd-tag{font-size:10px}
+ .commission-lab .fd-grid :is(th,td){font-size:12px}
+}

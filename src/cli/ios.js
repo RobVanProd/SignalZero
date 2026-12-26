@@ -684,7 +684,7 @@ function run(handler, ctx) {
       const only = /\bstatic\s*$/i.test(ctx.line) ? ['S'] : /\bconnected\s*$/i.test(ctx.line) ? ['C', 'L'] : /\bospf\s*$/i.test(ctx.line) ? ['O'] : null;
       const r = S.showIpRoute(eng, dev, only);
       L.push(...r.lines);
-      eng.event({ type: 'show', host: dev.id, what: 'route' });
+      eng.event({ type: 'show', host: dev.id, what: 'route', table: only?.[0] || 'all' });
       return done({ meta: { notInstalled: r.notInstalled } });
     }
     case 'sh-arp': L.push(...S.showArp(eng, dev, args.ip ?? null)); return done();

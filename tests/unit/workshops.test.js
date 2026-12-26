@@ -49,6 +49,7 @@ test('field, bench and district progress inform a suggestion, with a separate ne
   assert.equal(get(p),null);
   assert.equal(get(finish(LESSONS.slice(0,6).map(l=>l.id))).id,'L07');
   assert.equal(get(finish(['L09','L11','L14'])).id,'L15');
+  assert.equal(get(finish(['L05','L06','L07','L08','L12'])).id,'L24');
   assert.equal(get(finish(['L09','L11','L14','L15'])).id,'L06');
 });
 

@@ -34,6 +34,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L21 · Who signed the rota? | A successful sign-in can coexist with missing accounting, an overly broad role or an active session from a missing kit. | Prove required grants and refusals. Retire a lost kit while preserving its replacement. | M22, M51, M52, M53, M55 |
 | L22 · Let the reply through | The reply reverses both sockets. A correct TCP rule still depends on IPv6 control traffic. | Inspect first matches on example headers and test actual TCP from both ends of the approved range. | M28, M26, M58 |
 | L23 · The last few bytes | VPN reachability, selected routes and usable payload are independent observations. | Maintain an outside path to the peer, compare the public source and prove a one-byte DF boundary. | M36, M37, M38, M39, M40 |
+| L24 · Before the doors open | A network must meet the work order, survive handover and enforce both permissions and refusals | Patch, build, inspect and connect a new floor. Correct the branch handoff and sign for both clients. | M04, M05, M07, M30 |
 
 ## Repeating a final case
 
@@ -194,6 +195,12 @@ Look at the /32 peer route in R1, then at the private destination and default. C
 
 Subtract the contracted envelope from 1,500 bytes. With an 80-byte envelope the inner limit is 1,420. Subtract 28 for Windows IPv4 ICMP data and 40 for the TCP data maximum. Ask for two DF probes one byte apart and an application check. A small request can still work with an oversized segment budget. The next site has a different envelope and exit policy.
 
+## Before the doors open
+
+Start with the working floor. Trace one desk from its access port to the shared uplink and on to its logical gateway. On an empty LAN, patch SW1 to R1, create the named VLANs and restrict the trunk. Bring up both gateways. Relay DHCP for staff only. Let visitors resolve the service over UDP and TCP without granting access to the page. Ask the installer to connect the desks after local inspection.
+
+Bench B changes the port assignment, masks, VLAN numbers and server address. Its return route to visitors is missing. The independent handoff moves to East Clinic or Riverside. A default route, one of the return routes or one of the three server processes is missing. Have the learner explain how they isolated the missing item. Accept numeric port 53 and equivalent service names. Compare the last working settings with the startup configuration on each changed device. A visitor timeout alone is insufficient.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -222,6 +229,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Who signed the rota? | `?lesson=L21&start=transfer&fault=silent` | `?lesson=L21&start=transfer&fault=review` |
 | Let the reply through | `?lesson=L22&start=transfer&fault=na` | `?lesson=L22&start=transfer&fault=detached` |
 | The last few bytes | `?lesson=L23&start=transfer&fault=partial` | `?lesson=L23&start=transfer&fault=coupled` |
+| Before the doors open | `?lesson=L24&start=transfer&fault=staff` | `?lesson=L24&start=transfer&fault=page` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

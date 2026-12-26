@@ -5,7 +5,7 @@
 import { h, addChildren, clear, overlay, ask, outLine, cmdLine, Transcript } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, lightMark } from './forms.js';
-import { fmtIp, networkOf } from '../engine/ipv4.js';
+import { fmtIp, parseIp, networkOf } from '../engine/ipv4.js';
 import { fmtIp6 } from '../engine/ipv6.js';
 import { V6_FLOORS, v6Summary } from '../content/dual-bench.js';
 import { hostAddr } from '../engine/routing.js';
@@ -84,7 +84,7 @@ const POWER_TALL = {
 const plan = service => service==='tunnel' ? (phone.matches?TUNNEL_TALL:TUNNEL) :
   service==='identity' ? (phone.matches?IDENTITY_TALL:IDENTITY) :
   service==='power' ? (phone.matches?POWER_TALL:POWER) :
-  ['routes','clinic','ospf','translation','light','monitor','quality'].includes(service) ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
+  ['routes','clinic','commission','ospf','translation','light','monitor','quality'].includes(service) ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
 const HOSTS = ['PC-A', 'PC-B', 'SRV'];
 const SPEEDS = [0.25, 0.5, 1];
 
@@ -107,7 +107,7 @@ export class BenchScreen {
     this.showV6 = this.dualStack && restored?.v6 !== false;
     this.proofAvailable = !!this.run.transfer?.proof || lesson.steps.some(s => s.proof);
     this.canPatch = !!this.run.eng.s.patch;
-    this.segmented = lesson.service === 'floors' || lesson.service === 'clinic';
+    this.segmented = ['floors','clinic','commission'].includes(lesson.service);
     this.dev = this.run.step?.focus || this.run.step?.commands?.[0]?.dev || 'PC-A';
     if (this.consoles.includes(restored?.dev)) this.dev = restored.dev;
     this.frameIdx = 0;
@@ -628,14 +628,19 @@ export class BenchScreen {
       } else if (d.kind === 'router' && id!=='ISP') {
         g.append(s('rect', { x: -42, y: -25, width: 84, height: 50 }), s('text', { x: 0, y: -4, class: 'nm' }, id), s('text', { x: 0, y: 15, class: 'ad' }, 'router'));
         const floors = this.segmented && id === 'R1';
-        const ifaces = floors ? [...Object.values(d.subifs), d.ports['Gi0/1']] : Object.values(d.ports).slice(0, 2);
+        // Keep the planned slots in place while a new floor is built.
+        // Only the console knows which tags are actually configured.
+        const f=FLOORS[eng.s.bench];
+        const slots=floors && [f.staff,f.guest].map(vlan=>({name:'Gi0/0.'+vlan,vlan}));
+        const ifaces = floors ? [...slots, d.ports['Gi0/1']] : Object.values(d.ports).slice(0, 2);
         ifaces.forEach((p, k) => {
           const [label, px, py, anchor] = ports[p.vlan ? 0 : Math.min(k,1)];
           const y = floors ? (phone.matches ? -16 : 46) + 16 * k : py;
           const compact = phone.matches && this.lesson.service;
           const name = compact ? p.name.replace('Gi', 'G') : label[0] + ' ' + p.name;
           const text = s('text', { x: compact ? 47 : px, y, 'text-anchor': anchor, class: 'ad pt' });
-          this.portLabels.push({ text, name, id, port: p.name, planned: p.ip?.addr });
+          const planned = floors && p.vlan ? (p.vlan===f.staff ? this.run.v['R1-lan'] : f.gateway) : null;
+          this.portLabels.push({ text, name, id, port: p.name, planned: planned ? parseIp(planned) : p.ip?.addr });
           g.append(text);
         });
       } else {
@@ -660,7 +665,7 @@ export class BenchScreen {
         write(text, 'ad pt', name + ' ' + (docs ? 'check R1' : phone.matches ? (a ? '/' + a.len : 'no prefix') : prefix));
         continue;
       }
-      const addr = docs ? planned : (d.ports[port] || d.subifs?.[port])?.ip?.addr;
+      const addr = docs && this.lesson.service !== 'commission' ? planned : (d.ports[port] || d.subifs?.[port])?.ip?.addr;
       write(text, 'ad pt', name + ' ' + (subnets && docs ? 'check R1' : addr == null ? 'unassigned' : fmtIp(addr)));
     }
     for (const [id, { ad, gw, nb }] of Object.entries(this.hosts)) {

@@ -30,13 +30,25 @@ Before M56, try **Lesson 14 · The last good copy**. Sweep every eligible worker
 
 Use [Lesson 15 · First admissions](apprenticeship/SERVICE_LESSONS.md#first-admissions) to bring Lessons 9, 11 and 14 together. Keep a wired control, compare the same transaction over each address family, then rehearse provider failures. The handover asks for observations that distinguished the three causes.
 
+For the internet handoff in M17 and M18, try **Lesson 16 · Two desks, one address**. Make two clients choose the same source port. Follow the translated sockets in each direction and test the provider path.
+
+Before the outside plant and power calls in M41–M45, try **Lessons 17 and 18**. Compute receiver power and margin at both ends, then locate excess loss. Compare phone power with data access and prove the critical loads survive a mains failure.
+
+Before M46–M49, use **Lessons 19 and 20**. Reconcile event times, test the monitoring path, derive a rate from two counter samples and compare a quiet call with a busy one. Set a limit that preserves speech and still finishes the file on time.
+
+For access and policy calls, try **Lessons 21 and 22**. Check the permissions, accounting and revocation of both operators. On the IPv6 bench, test both directions of a connection, the entire approved interval of reply ports and the control traffic the link needs.
+
+Before M36–M40, use **Lesson 23 · The last few bytes**. Follow name resolution, application traffic and public video through different exits. Find the largest echo payload and calculate a TCP segment size for that handoff.
+
+Once you have practiced the clinic, subnet and change labs, take **[Lesson 24 · Before the doors open](apprenticeship/SERVICE_LESSONS.md#before-the-doors-open)**. Build the LAN from a signed order, inspect the local work and accept service in both directions. Diagnose a missing part of the branch handoff. Leave saved settings behind for the next shift.
+
 The game keeps separate records.
 
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.
 - **Day shift** tracks individual field missions. A solo job uses no coach. A recheck requires another solo repair started at least 24 hours after the first one, on a site where the original solution fails.
 - **Dispatch** records the first measurement flagged on each call and the result of the final callback. You can close the call after an incorrect first lead.
 - **Change review** keeps forecasts and the first submitted plan for each of five proposals. Only this mode uses the review log.
-- **Practice lessons** keep a working copy for the current task, including measurements, terminal sessions, predictions and use of help. **Reset bench** returns to the beginning of the step and clears its measurements. All 23 lessons keep the last 12 final cases, the first unaided repair with the right diagnosis, and a later result on another plan. The recheck must begin 24 hours or more after that first success and use a different fault. The written explanation is for reflection. A human must judge the reasoning.
+- **Practice lessons** keep a working copy for the current task, including measurements, terminal sessions, predictions and use of help. **Reset bench** returns to the beginning of the step and clears its measurements. All 24 lessons keep the last 12 final cases, the first unaided repair with the right diagnosis, and a later result on another plan. The recheck must begin 24 hours or more after that first success and use a different fault. The written explanation is for reflection. A human must judge the reasoning.
 - **The Network+ course** covers the 25 published objectives in manual pages, questions, practical exercises and mock exams. See [the course guide](EXAM_COURSE.md). Its points include terminology, comparisons and processes that cannot all be tested by a simulated outage.
 
 These records measure different things. The same technique can appear on the bench, in a campaign incident and on a course practical. Adding the counts would overstate the number of distinct skills.
@@ -47,7 +59,7 @@ Use **Find field work** for a topic or command across chapters. An order with a 
 
 For a continuous sequence, choose **Training route** on the title or field desk. After a guided repair, the route offers a related console lesson. After an independent repair it can suggest an incident on a separate district copy. An active job or call takes precedence over extra work. The seven stages put each dispatch call after its three instruments. [See the full order](FIELD_MISSIONS.md#training-route). A saved draft takes priority, then a due recheck, then new work. The route offers the next new step even with reviews pending. Replaying a suggested night incident uses an independent copy of the city. A win records the same guided evidence as other incident replays.
 
-Open a console lab directly from the example for F01–F08, F10, F16–F19, F22, F29, F30, F34–F36, F38, F54, F66, F78, F91–F94, F101 or F105. Exit the lab to return to the example. A visit from a night briefing stays attached to the paused shift instead.
+Look for a console lab on related field examples. For instance, F01 leads to cable tests, F24 to the IPv6 policy lab, F33 to a voice quality comparison and F94 to a commissioning order. Exit the lab to return to the example. A visit from a night briefing stays attached to the paused shift instead.
 
 On **Field missions → Network+ practice plan**, choose one of the five domains. Each objective lists a suggested next job, related night calls, review points and two kinds of topic links. The plan reads existing records. Simply opening it grants no credit.
 
@@ -59,7 +71,7 @@ The mapping describes opportunities to practice. Some points occur in both roles
 
 ### Checking your progress
 
-Every one of the 25 N10-009 objectives links to at least one of the 23 console lessons. Each objective also lists field orders, three-instrument dispatch calls, course practicals, night incidents and targeted Night Shift assignments. From the plan, choose a course practical and check your work. Exit the course to return to that objective. A practical counts as held after two unaided scores of at least 90% separated by 20 hours. Field rechecks require another site and at least 24 hours since the first solo closure.
+Every one of the 25 N10-009 objectives links to at least one of the 24 console lessons. Each objective also lists field orders, three-instrument dispatch calls, course practicals, night incidents and targeted Night Shift assignments. From the plan, choose a course practical and check your work. Exit the course to return to that objective. A practical counts as held after two unaided scores of at least 90% separated by 20 hours. Field rechecks require another site and at least 24 hours since the first solo closure.
 
 Choose **Save a practice record → Download CSV** to compare snapshots between sessions. Each row gives the linked and completed activities, solo console diagnoses, console and field rechecks due, delayed night evidence, self-reported outside practice and the suggested field job. An activity can appear under several objectives, so adding those counts would double count work. Exporting a snapshot changes no record. The file contains no commands, personal notes, exercise answers or saved network. It cannot restore a save.
 

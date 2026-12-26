@@ -6,6 +6,7 @@ import { primerFor } from './index.js';
 import { lessonDue } from '../game/lesson.js';
 
 export const WORKSHOPS = {
+  F62:['L24'],
   F26:['L23'], F27:['L23'], F42:['L23'], F78:['L09','L23'],
   F24:['L22'],
   F28:['L21'], F73:['L21'],
@@ -20,9 +21,10 @@ export const WORKSHOPS = {
   F21:['L16'], F98:['L16'],
   F22:['L14'], F36:['L14'], F38:['L14'], F105:['L14','L15'],
   F29:['L13'], F35:['L13'], F66:['L13'],
-  F91:['L01'], F92:['L04','L10'], F93:['L03'], F94:['L05'],
+  F91:['L01'], F92:['L04','L10'], F93:['L03'], F94:['L05','L24'],
 };
 const reasons = {
+  L24:'Build a clinic from its floor plan. Test both desks and leave the accepted settings ready for startup.',
   L23:'Follow the public and private paths. Find the last packet size that fits the managed tunnel.',
   L22:'Trace returning ports, preserve IPv6 discovery and check both permits and denials.',
   L21:'Compare decisions at two desks, the accounting log and the identity of the service.',
@@ -78,6 +80,7 @@ export function workshopFor(route, progress, saved, room = false, now = Date.now
   }
   if (!done('L01') && !tasks.some(t => t.done || t.time)) return lab('L01');
   if (!done('L07') && LESSONS.slice(0,6).every(l => done(l.id))) return lab('L07');
+  if (!done('L24') && ['L05','L06','L07','L08','L12'].every(done)) return lab('L24');
   if (!done('L15') && ['L09','L11','L14'].every(done)) return lab('L15');
   const last = tasks.filter(t => t.done && t.time).sort((a,b) => b.time - a.time)[0];
   if (!last?.job) return null;

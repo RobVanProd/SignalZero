@@ -25,6 +25,7 @@ import { qualityLesson } from './quality-lesson.mjs';
 import { identityLesson } from './identity-lesson.mjs';
 import { filterLesson } from './filter-lesson.mjs';
 import { tunnelLesson } from './tunnel-lesson.mjs';
+import { commissionLesson } from './commission-lesson.mjs';
 import { translationLesson } from './translation-lesson.mjs';
 import { daybreakLesson } from './daybreak-lesson.mjs';
 import { recoveryLesson } from './recovery-lesson.mjs';
@@ -516,6 +517,13 @@ async function tunnel() {
   const p = await browser.newPage({ viewport: laptop });
   collect(p);
   try { await tunnelLesson(p,url); }
+  finally { await p.context().close(); }
+}
+
+async function commission() {
+  const p = await browser.newPage({ viewport: laptop });
+  collect(p);
+  try { await commissionLesson(p,url); }
   finally { await p.context().close(); }
 }
 
@@ -1014,7 +1022,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, welcome, reading, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, offers, recovery, daybreak, translation, light, power, monitor, quality, identity, filter, tunnel, rechecks, plan, review, route, signals, instruments, reverse, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, welcome, reading, lessons, networks, copper, clinic, subnets, dual, ospf, radio, change, offers, recovery, daybreak, translation, light, power, monitor, quality, identity, filter, tunnel, commission, rechecks, plan, review, route, signals, instruments, reverse, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

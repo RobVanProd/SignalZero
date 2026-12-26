@@ -100,6 +100,8 @@ Lesson 22 uses the IPv6 packet engine and IOS-style access-list matcher for the 
 
 Lesson 23 adds a public provider and video endpoint beside a logical managed path between R1 and R2. Public peer probes determine handoff availability. Real simulated routes, source translations, private names and TCP replies determine the readings. A DF probe consults the actual path. Upload size uses a fixed provider envelope and TCP without options. It is a payload budget exercise. No cryptographic operations, dynamic tunnel negotiation or real file transfer occur.
 
+Lesson 24 uses a supplied WAN, one static visitor and a DHCP client. Local inspection compares the port map, VLAN names and allowed tags, subinterface addresses, helper, spare and applied ACL with the signed order. Only the named DNS permits to SRV are approved. The review checks both transports from each usable visitor address using a representative client port. The installer connects the leads only after inspection. Application acceptance also checks both route tables and the actual visitor refusal. Saving compares configuration lines with the startup copy, excluding timestamps and byte counts. This is a storage check, without a full restart.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.
