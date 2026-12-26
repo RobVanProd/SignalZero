@@ -32,6 +32,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L19 · What the board missed | A quiet board could mean a missing event, a bad measurement or low demand. | Match a time marker and severity series, test SNMP in both directions and calculate the actual outbound rate. | M27, M46, M47, M48, M50 |
 | L20 · Can you hear me now? | A shared queue and a duplex error can both damage speech. They behave differently when the upload pauses. | Measure new CRC errors and call quality in two trials. Preserve interactive capacity and a copy deadline. | M24, M25, M49 |
 | L21 · Who signed the rota? | A successful sign-in can coexist with missing accounting, an overly broad role or an active session from a missing kit. | Prove required grants and refusals. Retire a lost kit while preserving its replacement. | M22, M51, M52, M53, M55 |
+| L22 · Let the reply through | The reply reverses both sockets. A correct TCP rule still depends on IPv6 control traffic. | Inspect first matches on example headers and test actual TCP from both ends of the approved range. | M28, M26, M58 |
 
 ## Repeating a final case
 
@@ -180,6 +181,12 @@ The simulated gateway on SRV asks AUTH for a RADIUS decision and a separate acco
 
 Distinguish retiring a badge from ending its existing session. Require two distinct factor types on the replacement. Read the HTTPS error before changing a role. A trust, date or name failure can obscure a permissions error. The final site checks the full decision table, a verified request from each desk and a receipt on the current revision.
 
+## Let the reply through
+
+Inspect REPLIES where server-side traffic enters R1. A final explicit deny can block Neighbor Discovery before the TCP entry sees a reply. Preserve the four ICMPv6 error types. Restore the specific missing controls and recheck the original request.
+
+The policy tester evaluates header examples without recording hits. Two separate TCP requests through the routed network exercise the range endpoints and increment actual counters. The order also checks the entire interval, including gaps between permits. It allows adjacent ranges and requires the approved final deny. The established keyword here tests transport flags. A stateful firewall also keeps connection history.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -206,6 +213,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | What the board missed | `?lesson=L19&start=transfer&fault=return-route` | `?lesson=L19&start=transfer&fault=both` |
 | Can you hear me now? | `?lesson=L20&start=transfer&fault=mismatch` | `?lesson=L20&start=transfer&fault=both` |
 | Who signed the rota? | `?lesson=L21&start=transfer&fault=silent` | `?lesson=L21&start=transfer&fault=review` |
+| Let the reply through | `?lesson=L22&start=transfer&fault=na` | `?lesson=L22&start=transfer&fault=detached` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

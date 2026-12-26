@@ -96,6 +96,8 @@ Lesson 20 models a softphone on a negotiating desk, a shaped archive group and t
 
 Lesson 21 adds a separate accounting host and two managed client sessions. SRV sends UDP requests to the RADIUS listener on AUTH for authentication and accounting. The permission matrix sends six simulated actions, including a publish check without a write. A credential scope and a session scope control the two fictional kits. Certificate validation uses name, trust and date flags. It is a functional model of access decisions and stores no real credential material.
 
+Lesson 22 uses the IPv6 packet engine and IOS-style access-list matcher for the active handoff. Client TCP ports in the change orders are site policy. Eight sample headers exercise the attached policy independently of the routed connection attempts. An additional scope check enforces the specific allowed forms in that order, including the ICMPv6 controls. The ACL flag match is stateless.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

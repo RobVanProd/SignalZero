@@ -37,7 +37,7 @@ function server(eng, v, fault) {
     '        IN NS  ns.bench.example.',
     'ns      IN A   ' + v.SRV,
     name.split('.')[0] + ' IN A   ' + addr,
-    ...(['dual','daybreak'].includes(eng.s.serviceLesson) ? [name.split('.')[0] + ' IN AAAA ' + V6_FLOORS[eng.s.bench].srv] : []),
+    ...(['dual','daybreak','filter'].includes(eng.s.serviceLesson) ? [name.split('.')[0] + ' IN AAAA ' + V6_FLOORS[eng.s.bench].srv] : []),
     '',
   ].join('\n');
   host.services.named = { kind: 'dns', unit: 'named', active: true, listen: [{ proto: 'udp', port: 53 }, { proto: 'tcp', port: 53 }],

@@ -851,3 +851,14 @@
   .badge-lab .fd-grid :is(th,td){font-size:12px;padding:8px 4px}
   .badge-lab .wp-block .fd-grid :is(th,td){font-size:11px}
 }
+.wp-direction{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.wp-direction>div{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;padding:12px;background:var(--bg);text-align:center;border:1px solid var(--rule2)}
+.wp-direction .eyebrow{grid-column:1/-1}
+.wp-direction samp{font:600 15px var(--mono);color:var(--data)}
+.filter-lab .pass{color:var(--phos)}
+.filter-lab .miss{color:var(--fault)}
+@media(max-width:630px){
+ .wp-direction{grid-template-columns:1fr}
+ .filter-lab .fd-grid :is(th,td){overflow-wrap:normal;word-break:normal;padding:8px 5px}
+ .filter-lab .fd-grid th[scope=row]{overflow-wrap:anywhere}
+}

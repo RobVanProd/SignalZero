@@ -6,6 +6,7 @@ import { primerFor } from './index.js';
 import { lessonDue } from '../game/lesson.js';
 
 export const WORKSHOPS = {
+  F24:['L22'],
   F28:['L21'], F73:['L21'],
   F33:['L20'],
   F25:['L10','L20'], F31:['L19'], F32:['L19'], F79:['L19'],
@@ -21,6 +22,7 @@ export const WORKSHOPS = {
   F91:['L01'], F92:['L04','L10'], F93:['L03'], F94:['L05'],
 };
 const reasons = {
+  L22:'Trace returning ports, preserve IPv6 discovery and check both permits and denials.',
   L21:'Compare decisions at two desks, the accounting log and the identity of the service.',
   L20:'Compare the same call with and without an upload. Set a limit that preserves both services.',
   L19:'Check the same event on two clocks and measure traffic between polls.',

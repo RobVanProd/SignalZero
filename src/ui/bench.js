@@ -90,7 +90,7 @@ export class BenchScreen {
     const restored = this.run.restored;
     this.consoles = [...HOSTS, ...(lesson.consoles || { leases: ['R1'], change: ['R1'], offers: ['SW1','R1'], subnets: ['R1'], dual: ['R1'], daybreak: ['R1'], ospf: ['R1','R2'], routes: ['R1','R2'], floors: ['SW1','R1'], copper: ['SW1','R1'], clinic: ['SW1','R1','R2'] }[lesson.service] || [])];
     this.routing = lesson.clock && new RoutingClock(this);
-    this.dualStack = ['dual','daybreak'].includes(lesson.service);
+    this.dualStack = ['dual','daybreak','filter'].includes(lesson.service);
     this.showV6 = this.dualStack && restored?.v6 !== false;
     this.proofAvailable = !!this.run.transfer?.proof || lesson.steps.some(s => s.proof);
     this.canPatch = !!this.run.eng.s.patch;
