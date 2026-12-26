@@ -773,3 +773,32 @@
   .pt-chain div{display:flex;flex-flow:row wrap;justify-content:space-between;gap:2px 10px;align-items:center}
   .pt-chain samp,.pt-chain b{font-size:14px;margin-top:0}
 }
+
+/* Equipment drawers in the console lessons */
+.wp-ov .wp-lab{width:min(810px,100%);overflow-wrap:anywhere}
+.wp-lab .wp-goal{padding:10px 14px;border-left:3px solid var(--amber);background:var(--night);color:var(--paper);font-size:16px;line-height:1.35;margin-bottom:14px}
+.wp-content p{max-width:76ch;line-height:1.38}
+.wp-content details{margin:14px auto;font-size:16px}
+.wp-content summary{cursor:pointer;color:var(--data);font-weight:600}
+.wp-content details p{margin:7px 0}
+.wp-content .fd-buttons{gap:9px;flex-wrap:wrap}
+.wp-lab .ft{display:flex;align-items:center;gap:12px}
+.wp-note{flex:1;color:var(--muted);font:500 15px/1.35 var(--sans);min-width:0}
+.wp-note.pass{color:var(--phos)}
+.wp-note.miss{color:var(--fault)}
+.wp-lab .pl-links{max-width:550px;margin:0 auto}
+.wp-lab .pl-links svg{display:block;width:100%}
+.wp-numbers{padding:14px;border:1px solid var(--rule2);background:var(--night);margin:12px 0}
+.wp-numbers label{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:9px 0}
+.wp-numbers input{width:7em;padding:10px;background:var(--panel);font:600 16px var(--mono);color:var(--data);border:1px solid var(--rule2)}
+@media(max-width:540px){
+ .wp-lab .ft{flex-wrap:wrap;justify-content:flex-end;gap:7px}
+ .wp-lab .ft .wp-note:not(:empty){flex-basis:100%;font-size:14px}
+ .wp-content .fd-grid table{font-size:13px}
+ .wp-numbers{padding:10px}
+ .wp-lab .hd h2{font-size:30px}
+}
+@media(max-height:540px){
+ .wp-lab .hd{display:none}
+ .wp-lab .ft .wp-note{flex-basis:0}
+}

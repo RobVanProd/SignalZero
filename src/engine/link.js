@@ -58,7 +58,7 @@ export function linkStatus(state, link) {
   const pa = da?.ports[link.a.port];
   const pb = db?.ports[link.b.port];
   if (!pa || !pb) return { up: false, reason: 'unknown endpoint' };
-  if (link.id === 'wan' && state.plant?.carrierUp === false)
+  if (link.id === (state.plant?.handoff || 'wan') && state.plant?.carrierUp === false)
     return { up: false, reason: 'optical handoff has lost signal', fault: 'optical' };
   if (link.cut && link.media === 'vpn') return { up: false, reason: 'managed VPN down (check peer and public transport)', fault: 'vpn' };
   if (link.cut) return { up: false, reason: 'cable fault (open circuit)', fault: 'cut' };

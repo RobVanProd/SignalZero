@@ -90,12 +90,12 @@ function lanes(f, r) {
   return h('div',{class:'pl-links','aria-hidden':'true',html:'<svg viewBox="0 0 360 62">' + drawing + '</svg>'});
 }
 
-function optical(p, change, shot) {
+export function optical(p, change, shot) {
   const f = p.fiber, report = fiberReport(f);
   const choose = h('select',{ id:'pl-visit',disabled:!f.soiled },
     report.outward.events.filter(e => e.kind === 'Connector').map(e => Math.round(e.at*1000)).map(m => h('option',{value:String(m),selected:!f.soiled && m === 30},m + ' m')));
   return h('div', {},
-    note('Choose a module to have the crew fit it now. TX transmits and RX receives. Read the wavelength in nanometers.'),
+    note('TX transmits and RX receives. Read each wavelength in nanometers. A module change dispatches the crew immediately.'),
     h('div', { class:'pl-slots' }, moduleSlot(f,'rack','Rack C',change),moduleSlot(f,'carrier','Carrier',change)),
     lanes(f,report),
     h('div', { class:'pl-pair' }, tag(f.strands === 1 ? 'One strand · Two wavelengths' : f.crossed ? 'Crossed pair · TX to RX' : 'Straight pair · TX to TX'),
@@ -123,7 +123,7 @@ function power(eng) {
       h('p', {}, 'Admin shows whether power detection is allowed. Oper shows whether power is being delivered. Class sets the switch allowance. The maximum column is the port limit.')));
 }
 
-function outlets(eng, p, change) {
+export function outlets(eng, p, change) {
   const b = batteryReport(eng,p.outlets);
   const bar = (label,n,max,unit) => h('div', { class:'pl-bar ' + state(n <= max) },
     h('span',{},label), h('meter',{ min:0,max,value:n,'aria-label':label }), h('samp',{},n,' / ',max,' ',unit));

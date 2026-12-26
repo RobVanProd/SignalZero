@@ -23,6 +23,7 @@ import { foundation } from './lesson-prompts.js';
 import { nextHopCase, NEXT_HOP_CASES } from './foundation-cases.js';
 import { CLINIC_LESSON } from './clinic-lesson.js';
 import { CHANGE_LESSON, CHANGE_REMEDIES } from './change-lesson.js';
+import { LIGHT_LESSON } from './light-lesson.js';
 import { TRANSLATION_LESSON } from './translation-lesson.js';
 import { DAYBREAK_LESSON } from './daybreak-lesson.js';
 import { RECOVERY_LESSON, RECOVERY_REMEDIES } from './recovery-lesson.js';
@@ -322,7 +323,7 @@ export const LESSONS = [
     ],
   },
   LEASE_LESSON, NAME_LESSON, ROUTE_LESSON, FLOOR_LESSON, COPPER_LESSON, CLINIC_LESSON, SUBNET_LESSON, DUAL_LESSON, OSPF_LESSON, RADIO_LESSON,
-  CHANGE_LESSON, OFFERS_LESSON, RECOVERY_LESSON, DAYBREAK_LESSON, TRANSLATION_LESSON,
+  CHANGE_LESSON, OFFERS_LESSON, RECOVERY_LESSON, DAYBREAK_LESSON, TRANSLATION_LESSON, LIGHT_LESSON,
 ];
 
 export function lessonById(id) { return LESSONS.find(l => l.id === id) || null; }

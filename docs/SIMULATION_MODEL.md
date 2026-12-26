@@ -86,6 +86,8 @@ Lesson 15 uses the same Wi-Fi, IPv6 and provider models on one site. A drill cop
 
 Lesson 16 uses the packet engine and the normal PAT allocator for the port ledger. Both client connections use the same source port. Their lifetimes overlap in the table although the tests run in sequence. R2 has no private routes. Public addresses are documentation space. Closed TCP entries age out after 60 simulated seconds. The service checks run separately and also exercise name resolution.
 
+Lesson 17 shares the district’s managed converters, optical loss model and idealized OTDR trace. The carrier on the R1–R2 handoff drops with an optical failure. A qualified crew handles isolation, testing and cleaning in the simulation. It omits launch reels, dead zones, reflectance detail and instrument uncertainty.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

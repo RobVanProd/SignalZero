@@ -99,7 +99,7 @@ function clinic(eng, v, fault) {
   leases(eng, v, pair.lease, 'PC-A', f.staff);
 }
 
-export function serviceBench(kind, step, transfer) {
+export function serviceBench(kind, step, transfer, kit) {
   const { variant = 'A', fault: given, released } = step.fresh || {};
   const addresses = kind==='translation' ? patPlan(variant) : null;
   const v = addresses || BENCH[variant], fault = given === 'transfer' ? transfer : given;
@@ -135,6 +135,7 @@ export function serviceBench(kind, step, transfer) {
     if (kind === 'change') changeKit(eng,v,fault,healthUrl(v));
     if (fault === 'old-cache') d['PC-A'].dnsCache[serviceName(v)] = { addr: ip(v['PC-B']), expires: eng.s.t + 7100 };
   }
+  kit?.(eng,v,fault);
   eng.changed('bench');
   // These links already existed on arrival. Without a baseline, the
   // first command that changes state looks like a physical reconnect

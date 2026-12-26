@@ -16,6 +16,11 @@ const valid = (p, f, o) => f && o && f.strands === fiberFor(p).strands &&
   ['crossed','soiled'].every(key => typeof f[key] === 'boolean') &&
   Object.keys(normal).every(key => typeof o[key] === 'boolean');
 
+export function spanForLesson(fiber, handoff, host) {
+  return { host, handoff, phase:fiber.strands===1?2:1, fiber, carrierUp:fiberReport(fiber).up,
+    outlets:{...normal}, readings:{} };
+}
+
 export function beginPlant(eng, phase) {
   const s = eng.s;
   eng.evaluateFlows({record:false});
@@ -114,7 +119,7 @@ export function plantTest(eng, test) {
     result = { ok:worst <= 0.5, value:'Largest event ' + worst.toFixed(1) + ' dB · ' + SPAN.km + ' km' };
   } else if (test === 'mains' && p.phase === 4) result = powerDrill(eng);
   else return;
-  const e = eng.event({ type:'plant-test', test, ...result, change:eng.s.changeSeq });
+  const e = eng.event({ type:'plant-test', ...(p.host ? {host:p.host,rack:p.fiber.rack,carrier:p.fiber.carrier} : {}), test, ...result, change:eng.s.changeSeq });
   p.readings[test] = e;
   return e;
 }

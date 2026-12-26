@@ -6,7 +6,7 @@ import { BENCH } from '../content/bench.js';
 export function sitePlan(run, open) {
   return h('details', { class: 'bn-plan', open },
     h('summary', {}, 'Site plan  /  ' + run.v.name),
-    h('dl', {}, ...run.lesson.plan(run.variant).map(([label, detail]) =>
+    h('dl', {}, ...run.lesson.plan(run.variant,run.eng).map(([label, detail]) =>
       [h('dt', {}, label), h('dd', {}, detail)])));
 }
 

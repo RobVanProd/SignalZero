@@ -90,7 +90,7 @@ export class LessonRun {
 
   // ------------------------------------------------------------------ bench
   build(step) {
-    if (this.lesson.service) return serviceBench(this.lesson.service, step, this.st.transferFault);
+    if (this.lesson.service) return serviceBench(this.lesson.service, step, this.st.transferFault, this.lesson.kit);
     const variant = step.fresh?.variant ?? step.bench ?? 'A';
     const eng = buildBench(variant, { gw: step.fresh?.gw });
     const f = step.fresh?.fault === 'transfer' ? this.st.transferFault : step.fresh?.fault;

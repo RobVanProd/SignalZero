@@ -57,7 +57,7 @@ const BRANCH_TALL = {
   at: { ...TALL.at, R2: [196,300], SW2: [196,364], SRV: [196,432] },
   transit: [135,266,'end'],
 };
-const plan = service => ['routes','clinic','ospf','translation'].includes(service) ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
+const plan = service => ['routes','clinic','ospf','translation','light'].includes(service) ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
 const HOSTS = ['PC-A', 'PC-B', 'SRV'];
 const SPEEDS = [0.25, 0.5, 1];
 

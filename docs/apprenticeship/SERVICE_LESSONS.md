@@ -27,6 +27,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L14 · The last good copy | A proxy can work when its application is unavailable. | Sweep the eligible workers. Rehearse each zone outage and check the time to restore the service and the age of the records. | M29, M56, M59, M60 |
 | L15 · First admissions | A single URL can reach different servers over several network paths. | Keep PC-B as a wired control. Isolate three causes across the wireless floor, R1 and the provider. | M35, M58, M60 |
 | L16 · Two desks, one address | One public address can stand for several private clients if their return traffic can be distinguished. | Match two source sockets, check the coverage of the overload rule and catch a lost reply beyond the edge. | M17, M18, M26, M37, M57 |
+| L17 · A little light to spare | Signal, reserve and application delivery are three different checks. | Measure a bidirectional path, correct a duplex patch and trace a weak connector. | M41, M42, M43 |
 
 ## Repeating a final case
 
@@ -145,6 +146,12 @@ Read the pair of TCP attempts beside the router’s translation table. Have the 
 
 A second failure leaves two correct mappings in place. Check the gateway from SRV. In the later /26, one successful order can conceal an incomplete selector. The acceptance list requires both named transactions, the current pair in the table and coverage of every usable address in the approved network. Two narrower permit entries can satisfy the same contract.
 
+## A little light to spare
+
+Use the given −6.5 dBm launch and 3.4 dB path loss to calculate −9.9 dBm at the far end. Subtract a receiver minimum of −19 dBm for a 9.1 dB margin. When a 30 m connection develops 7 dB of extra loss, ask why the application still works. Read the idealized OTDR trace, dispatch the simulated crew to a distance, then take another trace.
+
+The following practice uses a single strand carrying two wavelengths. Accept either orientation of a compatible pair. At transfer, differentiate physical problems from an administrative shutdown or missing return route. The optical test must pass in both directions and both routers must see the link.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -166,6 +173,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Availability and recovery | `?lesson=L14&start=transfer&fault=probe` | `?lesson=L14&start=transfer&fault=interval` |
 | First admissions | `?lesson=L15&start=transfer&fault=profile-length-catalog` | `?lesson=L15&start=transfer&fault=spill-unrouted-interval` |
 | Two desks, one address | `?lesson=L16&start=transfer&fault=inside` | `?lesson=L16&start=transfer&fault=gateway` |
+| A little light to spare | `?lesson=L17&start=transfer&fault=dust` | `?lesson=L17&start=transfer&fault=return-route` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 
