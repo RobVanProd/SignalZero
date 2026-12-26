@@ -47,6 +47,8 @@ export async function checkRepeats(p,url) {
   assert.notEqual(fault,'gateway-is-host');
   const v=BENCH[site], card=p.locator('.bn-card');
   await typed(p,'PC-A','ip route','ping -c 1 '+v.SRV);
+  assert.equal(await p.locator('.bn-term .pg-open').count(),0);
+  assert.ok(await p.locator('.bn-term .pg-issue').isHidden());
   await tab(p,'lesson');
   assert.equal(await card.locator('.bn-proof .is-fail').count(),1);
   if(fault==='no-return') await typed(p,'SRV','ip route','ip route add default via '+v['R1-far']);

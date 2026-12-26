@@ -199,5 +199,31 @@ export async function inspectReadings(p,url) {
   assert.equal(await p.locator('.bn-term input').inputValue(),'ipconfig /all');
   assert.equal(await output.innerText(),before);
   assert.equal(await card.locator('.bn-stamp').count(),1);
+  await typed(p,'R1','show running-config');
+  await p.locator('.pg-issue').click();
+  const mode = p.locator('.pg-window');
+  assert.match(await mode.locator('.pg-stop').innerText(),/enable/);
+  await p.keyboard.press('Escape');
+  await typed(p,'R1','enable','configure terminal','interface Gi0/0','show ip route');
+  const text = await output.innerText();
+  const input = p.locator('.bn-term input');
+  await input.fill('do show ip route');
+  await p.locator('.pg-issue').click();
+  assert.match(await mode.locator('[aria-current]').innerText(),/Gi0\/0/);
+  assert.match(await mode.locator('.pg-stop').innerText(),/do before show/);
+  for(const [width,height] of [[320,640],[675,355],[1024,760],[1280,720]]) {
+    await p.setViewportSize({width,height});
+    assert.deepEqual(await mode.locator('.bd,.ft,.pg-stop,.pg-location,li').evaluateAll(els=>
+      els.filter(x=>x.scrollWidth>x.clientWidth+2).map(x=>x.className)),[]);
+  }
+  await mode.getByRole('button',{name:/back to console/i}).click();
+  assert.equal(await output.innerText(),text);
+  assert.equal(await input.inputValue(),'do show ip route');
+  await input.press('Enter');
+  assert.ok(await p.locator('.pg-issue').isHidden());
+  await p.locator('.pg-open').click();
+  assert.match(await mode.locator('[aria-current]').innerText(),/Gi0\/0/);
+  await p.keyboard.press('Escape');
+  console.log('PASS live prompt, rejected command, recovery and read-only inspection');
   console.log('PASS console interpretation, previous output, live prefix, glossary, phone fit and intact command line');
 }

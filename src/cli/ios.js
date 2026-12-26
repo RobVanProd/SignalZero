@@ -501,6 +501,19 @@ function normaliseIfSpacing(line) {
   return line.replace(/\b(gigabitethernet|gigabit|giga|gig|gi|g|fastethernet|fa|f|tengigabitethernet|te)\s+(\d+\/)/gi, '$1$2');
 }
 
+// A read-only question for the prompt guide. Only the grammar is inspected.
+// Never run a rejected command a second time to find out where it belongs.
+export function iosInputModes(dev, raw) {
+  const g = GRAMMARS[dev.kind];
+  if (!g || !raw.trim() || raw.endsWith('?')) return [];
+  const line = normaliseIfSpacing(raw.replace(/\t/g, ' '));
+  const head = /^\s*(sh|show|do)/i.test(line) ? line.split('|')[0] : line;
+  return Object.keys(g.cmds).filter(mode => {
+    const r = g.match(mode, head);
+    return r.ok && r.cmd.handler !== 'unimpl';
+  });
+}
+
 /** Execute one line. Returns { lines, prompt, changed, clear } */
 export function iosExecute(eng, sess, raw) {
   const dev = eng.s.devices[sess.dev];

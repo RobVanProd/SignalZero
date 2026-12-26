@@ -843,7 +843,7 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
 .bn-service .bn-svgwrap{flex-shrink:0}
 .bn-routes .bn-svg:not(.tall) .bn-dev text.nb,.bn-routes .bn-svg:not(.tall) .bn-dev text.gw{font-size:13px}
 .bn-service .bn-svg.tall .bn-dev text.nb{font-size:10.5px}
-.bn-service .bn-cmd.tried .chip{box-shadow:inset 3px 0 var(--phos)}
+.bn-cmd.tried .chip{box-shadow:inset 3px 0 var(--phos)}
 .bn-result-link.btn{display:none}
 @media(min-width:1241px) and (max-width:1419px){
   .bn-routes .bn-body{grid-template-columns:312px minmax(0,1fr) 310px}
@@ -1349,3 +1349,26 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
  .ro-panel h2{font-size:26px}
  .ro-open:not([hidden]){min-height:23px;padding:3px 7px}
 }
+
+/* The shell keeps its own prompt. A dotted underline opens a read-only
+   explanation without placing another tool across a short console. */
+.cmdline .pg-open{display:block;max-width:100%;padding:5px 0;background:none;border:0;color:inherit;font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline dotted;text-underline-offset:4px}
+.cmdline .pg-open:hover{color:var(--data)}
+.cmdline .pg-open:after{content:" ?";color:var(--data);font-size:11px}
+.pg-issue:not([hidden]){flex:none;width:100%;border:1px solid var(--sodium);background:var(--panel2);color:var(--sodium);text-align:left;font:600 14px var(--sans);padding:8px 10px}
+.pg-window{width:min(690px,96vw)}
+.pg-location{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 16px;padding:10px 14px;background:var(--bg)}
+.pg-location samp,.pg-window li samp{font:600 14px/1.4 var(--mono);color:var(--data);overflow-wrap:anywhere}
+.pg-location samp{color:var(--sodium)}
+.pg-window .pg-stop{margin:12px 0;padding:9px 14px;background:var(--tint);border-left:3px solid var(--sodium)}
+.pg-stop b{color:var(--sodium)}
+.pg-window h3{color:var(--paper);font:900 23px/1.1 var(--display);text-transform:uppercase;margin:18px 0 9px}
+.pg-window ol{list-style:none;padding:0;margin:0}
+.pg-window li{display:grid;grid-template-columns:32% minmax(0,1fr);gap:5px 14px;align-items:baseline;padding:10px 14px;border-top:1px solid var(--rule2);line-height:1.4;overflow-wrap:anywhere}
+.pg-window li[aria-current]{border-left:3px solid var(--phos);background:var(--wash)}
+.pg-window li[aria-current] samp{color:var(--phos)}
+.pg-window li[aria-current] b:after{content:"  /  Here";font:600 12px var(--mono);color:var(--phos)}
+.pg-window .bd p{margin:4px 0 0}
+.pg-window .bd .pg-foot{margin:10px 0 0;color:var(--muted);font-size:14px}
+@media(max-width:570px){.pg-window li{grid-template-columns:minmax(0,1fr);gap:3px}.pg-window .hd,.pg-window .bd,.pg-window .ft{padding:10px 14px}}
+@media(max-height:530px){.pg-window .hd,.pg-window .bd,.pg-window .ft{padding:7px 10px}.pg-window h2{font-size:25px}.pg-issue:not([hidden]){padding:4px 7px}}

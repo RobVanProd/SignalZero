@@ -2,6 +2,7 @@
 // field notes, and a sidebar with the live mission checklist, quick commands and hints.
 import { engineerButton } from './challenge-help.js';
 import { ReadOutput } from './read-output.js';
+import { PromptGuide } from './prompt-guide.js';
 import { h, clear, overlay, tabBar, outLine, cmdLine, Transcript, focusSoon } from './dom.js';
 import { icon } from './icons.js';
 import { tick } from './hud.js';
@@ -50,16 +51,16 @@ export class TerminalWindow {
     this.log = new Transcript(`os-${d.os}`, l => this.line(l));
     this.out = this.log.el;
     this.reader = new ReadOutput();
-    this.pr = h('span', { class: 'pr' });
+    this.guide = new PromptGuide();
     this.input = h('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'command', placeholder: innerWidth < 700 ? 'type a command' : d.os === 'ios' ? 'type a command — ? for help, Tab to complete' : 'type a command — help lists supported commands' });
     this.input.addEventListener('keydown', e => this.key(e));
-    const form = h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.pr, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵'));
+    const form = h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.guide.label, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵'));
     this.capture = h('div', { class: 'capture scroll hidden' });
     this.notes = h('div', { class: 'capture scroll hidden' });
     this.tabs = tabBar([['console', 'Console'], ['capture', 'Packet capture'], ['notes', 'Field notes']], k => this.tab(k), `${d.hostname} views`);
     this.tabs.select('console');
     this.side = h('div', { class: 'wside scroll' });
-    const body = h('div', { class: 'wbody' }, h('div', { class: 'wmain' }, this.tabs.el, this.out, this.reader.el, this.capture, this.notes, form), this.side);
+    const body = h('div', { class: 'wbody' }, h('div', { class: 'wmain' }, this.tabs.el, this.out, this.reader.el, this.capture, this.notes, this.guide.issue, form), this.side);
     const win = h('div', { class: 'window glass', role: 'dialog', 'aria-label': `${d.hostname} console` },
       h('div', { class: 'wbar' }, h('div', { class: 'ic' }, osBadge), h('div', { class: 'ti' }, h('b', {}, station.label), h('small', {}, station.sub)),
         h('button', { class: 'btn small ghost mobile-only', onclick: () => this.side.classList.toggle('show') }, 'Goals'),
@@ -96,6 +97,7 @@ export class TerminalWindow {
     this.tabs.select(k);
     this.out.classList.toggle('hidden', k !== 'console');
     this.reader.el.classList.toggle('hidden', k !== 'console');
+    this.guide.issue.classList.toggle('hidden', k !== 'console');
     this.capture.classList.toggle('hidden', k !== 'capture');
     this.notes.classList.toggle('hidden', k !== 'notes');
     if (k === 'capture') this.renderCapture();
@@ -112,9 +114,10 @@ export class TerminalWindow {
 
   render() {
     const c = this.console(this.devId);
-    this.reader.refresh(c.lines,this.app.courseOn && this.app.trainerNotes && this.app.mode!=='challenge');
+    const guided = this.app.courseOn && this.app.trainerNotes && this.app.mode!=='challenge';
+    this.guide.refresh(this.app.eng, c.sess, c.lines, guided);
+    this.reader.refresh(c.lines, guided && !this.guide.map?.issue);
     this.log.show(c.lines);
-    this.pr.textContent = promptOf(this.app.eng, c.sess);
   }
 
   push(lines) {
@@ -238,5 +241,5 @@ export class TerminalWindow {
       h('p', { class: 'muted', style: { marginTop: '14px', fontSize: '12px' } }, 'The output closely imitates real Cisco IOS, Windows and Ubuntu formats, but this is a training simulation: a subset of commands and a bounded network model.')));
   }
 
-  close() { this.reader?.close(); if (this.ov) { this.ov.remove(); this.ov = null; } }
+  close() { this.guide?.close(); this.reader?.close(); if (this.ov) { this.ov.remove(); this.ov = null; } }
 }

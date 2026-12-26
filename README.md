@@ -42,6 +42,8 @@ Open **Practice lessons** for six units of console work. Search by topic, comman
 
 Start a console walkthrough. **Exit lesson** saves the current task in this browser, including the most recent tests. **Reset bench** starts that step over. Save changes in the file editor before leaving. In Lesson 2, compare the messages behind a new lease and a renewal. In Lesson 3, find out why two tools on the same PC can disagree about an address. In Lesson 4, trace a reply across two routers. In Lesson 5, follow an 802.1Q tag and prove a visitor can resolve a name while only staff can open the records page. For the first night call, use Lesson 6 to practice with the same patch controls and cable test as the room. You can also open these lessons from a related incident briefing and return to the paused shift.
 
+Select the underlined prompt to check the current device, operating system and mode. For instance, `SW1(config-if)#` means you are editing an interface. The guide shows which one. After a rejected command choose **See why** for help getting to the right prompt. No command runs when you open the guide.
+
 When you see **Read the output** in a guided console, open it to work through the actual reply. Try an interpretation or choose **Explain it**. Compare two runs of a command or check the terms underneath. This leaves the console untouched and carries no score.
 
 Once you can use those tools, try **Lesson 7 · Opening rounds**. Trace one request across a clinic, then diagnose two faults on another site without suggested commands. Prove staff can work and visitors stay out of the records system. On the training route, choose **New clinic** for a different case without repeating the walkthrough.

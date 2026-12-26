@@ -22,6 +22,7 @@ import { changeWindow } from './change-window.js';
 import { portMirror } from './port-mirror.js';
 import { recoveryLab } from './recovery-lab.js';
 import { ReadOutput } from './read-output.js';
+import { PromptGuide } from './prompt-guide.js';
 import { RoutingClock } from './ospf-clock.js';
 import { addressPlan, addressSheet } from './subnet-sheet.js';
 import { PatchWindow } from './patch.js';
@@ -927,10 +928,11 @@ export class BenchScreen {
       linux: 'Ubuntu 24.04, logged in as root. Type help to see supported commands.',
     })[os] });
     if (this.termDev !== this.dev) this.buildTerm(c);
-    this.reader.refresh(c.lines,this.app.courseOn && this.app.settings.trainerNotes!==false &&
-      !this.tour && !this.run.finished && this.run.step?.support!=='independent');
+    const guided = this.app.courseOn && this.app.settings.trainerNotes!==false &&
+      !this.tour && !this.run.finished && this.run.step?.support!=='independent';
+    this.guide.refresh(this.run.eng, c.sess, c.lines, guided);
+    this.reader.refresh(c.lines, guided && !this.guide.map?.issue);
     this.log.show(c.lines);
-    this.promptEl.textContent = promptOf(this.run.eng, c.sess);
     this.input.value = '';
     this.histIdx = c.hist.length;
     this.resultLink.hidden = this.run.phase !== 'result';
@@ -942,7 +944,7 @@ export class BenchScreen {
     this.reader=new ReadOutput();
     this.log = new Transcript('os-' + this.run.eng.s.devices[this.dev].os + ' bn-out', l => (l.t === 'cmd' ? cmdLine(l) : l.t === 'note' ? h('span', { class: `note ${l.sim ? 'sim' : ''} ${l.lesson ? 'lesson' : ''}` }, l.text) : outLine(l.text)), 300);
     this.log.show(c.lines); // before it is on the page: what was printed earlier is not announced again
-    this.promptEl = h('span', { class: 'pr' });
+    this.guide = new PromptGuide();
     this.input = h('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': `command on ${this.dev}`, placeholder: 'type a command' });
     this.input.addEventListener('keydown', e => this.key(e));
     this.proofLink = this.proofAvailable ? h('button', { class: 'btn small bn-check-link', type: 'button', onclick: () => {
@@ -960,7 +962,8 @@ export class BenchScreen {
       this.resultLink,
       this.log.el,
       this.reader.el,
-      h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.promptEl, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵')));
+      this.guide.issue,
+      h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.guide.label, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵')));
   }
 
   fill(dev, text) {
@@ -995,13 +998,8 @@ export class BenchScreen {
     this.card.querySelector('.bn-resume')?.remove();
     this.remember();
     this.routing?.update();
-    if (this.lesson.service && run.phase === 'task' && run.step.commands) {
-      const tried = run.flags.tried ||= [];
-      const i = run.step.commands.findIndex((cmd,k) => !tried.includes(k) && cmd.dev === this.dev && cmd.text === line.trim());
-      if (i >= 0) {
-        tried.push(i);
-        this.card.querySelectorAll('.bn-cmd')[i]?.classList.add('tried');
-      }
+    if (run.flags.tried && run.phase === 'task') {
+      this.card.querySelectorAll('.bn-cmd').forEach((el,i) => el.classList.toggle('tried', run.flags.tried.includes(i)));
     }
     if (r.clear) c.lines = [];
     for (const l of r.lines || []) {
@@ -1045,6 +1043,7 @@ export class BenchScreen {
 
   dispose() {
     clearTimeout(this.writeTimer);
+    this.guide?.close();
     this.reader?.close();
     this.editor?.remove();
     if (this.worksheet?.isConnected) this.worksheet.remove();

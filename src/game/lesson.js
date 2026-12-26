@@ -56,6 +56,7 @@ export class LessonRun {
   /** opts: { log(type, data), seed, resume: saved state } */
   constructor(lesson, opts = {}) {
     this.lesson = lesson;
+    this.working = opts.working !== false;
     this.log = opts.log || (() => {});
     const seed = opts.seed ?? 1;
     const faults = lesson.faults || TRANSFER_FAULTS;
@@ -150,6 +151,15 @@ export class LessonRun {
     const before = this.eng.trafficSeq;
     const seq = this.eng.s.eventSeq;
     const r = execute(this.eng, c.sess, line);
+    if (this.working && this.phase === 'task' && this.step?.commands) {
+      const event = this.eng.s.events.at(-1);
+      if (event?.type === 'command' && event.seq > seq && event.host === dev && !event.secret &&
+          !event.unknown && !event.unsimulated) {
+        const tried = this.flags.tried ||= [];
+        const i = this.step.commands.findIndex((cmd,k) => !tried.includes(k) && cmd.dev === dev && cmd.text === line.trim());
+        if (i >= 0) tried.push(i);
+      }
+    }
     const probes = this.eng.traffic.filter(x => x.seq > before);
     const frames = this.lesson.service ? serviceFrames(this.eng, probes, this.eng.s.events.filter(e => e.seq > seq)) :
       probes.length ? framesFor(this.eng, probes) : null;

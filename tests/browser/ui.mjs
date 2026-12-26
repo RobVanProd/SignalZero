@@ -1004,6 +1004,10 @@ const GROUPS = {
       await p.waitForFunction(() => document.activeElement?.matches('.cmdline input'));
       await typed(p, '.cmdline input', 'ipconfig /all');
       const before=await p.locator('.window .term').innerText();
+      await p.locator('.window .pg-open').click();
+      assert.match(await p.locator('.pg-location').innerText(),/Windows/);
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('.pg-window').count(),0);
       await p.locator('.window .ro-open').click();
       await p.locator('.ro-choice').first().click();
       assert.ok(await p.locator('.ro-answer strong').isVisible());
