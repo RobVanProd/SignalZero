@@ -404,7 +404,7 @@ export class BenchScreen {
   }
 
   /** Save where the learner is: hints, "show me" and the time spent must survive a reload. */
-  keep() { this.app.saveLesson?.(this.lesson.id, this.run.save()); }
+  keep() { this.app.saveLesson?.(this.lesson.id, { ...this.run.save(), touched: Date.now() }); }
 
   after() {
     this.notDone = null;

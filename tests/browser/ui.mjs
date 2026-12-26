@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { bank as course } from '../../src/exam/index.js';
 import { buildPaper, emptyExam } from '../../src/game/exam.js';
 import { RESPONSES } from '../../src/content/response.js';
+import { LESSONS } from '../../src/content/lessons.js';
 import { MISSIONS } from '../../src/content/missions.js';
 import { AIRWAVES, ADAPTER, PORTAL } from '../../src/content/airwaves.js';
 import { DISTANCE, TUNNEL_COMMANDS } from '../../src/content/long-distance.js';
@@ -1801,7 +1802,7 @@ const GROUPS = {
     const p = await u.tab();
     await check('practice lessons open on their own and return to the title', async () => {
       await p.locator('#title').getByText('Practice lessons').click();
-      assert.equal(await p.locator('.lesson-list button').count(), 7);
+      assert.deepEqual(await p.locator('.lesson-list button').evaluateAll(list => list.map(el => el.dataset.lesson)), LESSONS.map(l => l.id));
       await p.locator('[data-lesson=L03]').click();
       await p.locator('.bn-service').waitFor();
       assert.equal(await app(p, a => a.bench.lesson.id), 'L03');

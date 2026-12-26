@@ -7,6 +7,7 @@ import { receipt,caseNotes,relief } from './report.js';
 import { sheet, stamp, skyline, lightMark, paperMark, formName } from './forms.js';
 import { FIELD_MISSIONS, fieldMission, primerFor } from '../field/index.js';
 import { fieldRecord } from './field.js';
+import { latestWorkshop } from '../field/workshops.js';
 import { cityLine } from '../exam/skyline.js';
 import { PLACE, DISTRICT_IDS, districtStates } from '../brand/halden.js';
 import { MISSIONS, ACTS } from '../content/missions.js';
@@ -46,12 +47,25 @@ export function titleScreen(app) {
   const L = LESSONS[0];
   const lesson = app.lessonLabel(L.id);
   const lessonDone = !!app.progress.lessons?.[L.id];
+  const course = app.courseInfo();
+  const field = course && fieldRecord(app.store);
+  const labs = course && app.lessonSaves();
+  const last = labs && latestWorkshop(labs);
+  const learning = course && (lessonDone || field.done || field.active || Object.keys(app.progress.lessons || {}).length);
   const item = (label, sub, onclick, cls = '') => h('button', { class: `btn ${cls}`, onclick }, label, sub ? h('small', {}, sub) : null);
   const openLesson = () => app.openLesson(L.id);
-  const lead = save?.done ? 'finished' : save ? 'campaign' : lessonDone ? 'begin' : 'lesson';
+  const lead = save?.done ? 'finished' : save ? 'campaign' : last && last !== L ? 'workshop' :
+    last === L ? 'lesson' : learning ? 'route' : lessonDone ? 'begin' : 'lesson';
 
   // One thing to do next, written on a form; everything else is a quiet list beside it.
   const stubs = {
+    workshop: () => [last.code, last.title, ['Step ' + (labs[last.id].i + 1) + ' of ' + last.steps.length + '. ' +
+      last.steps[labs[last.id].i].title + '. Your practice network is separate from the night shift.'], null,
+      h('button', { class: 'btn primary', onclick: () => app.openLesson(last.id) }, 'Resume the lesson', icon('go'))],
+    route: () => [formName('field'), 'Training route', [field.active ? 'A saved draft is waiting. Check the readings and finish the repair.' :
+      field.done ? field.done + ' field jobs closed, ' + field.solo + ' solo. Pick up the next job or return for a recheck.' :
+      'Take a guided job at the clinic. Repair the cable, prove the link works, then try another building solo.'], null,
+      h('button', { class: 'btn primary', onclick: () => app.openField('route') }, 'Continue training', icon('go'))],
     campaign: () => [formName('workOrder'), save.mission.title, [`Incident ${num(save.mission)} of ${MISSIONS.length}. The shift clock stopped at ${clockText(save.t)}.`], skyline(save.states),
       h('button', { class: 'btn primary', onclick: () => app.continueCampaign() }, 'Continue night shift', icon('go'))],
     finished: () => [formName('shift'), 'The city is back online', [`All ${MISSIONS.length} incidents of this shift are closed. The clock stopped at ${clockText(save.t)}.`], skyline(save.states),
@@ -63,8 +77,6 @@ export function titleScreen(app) {
   };
   const [form, title, text, strip, go] = stubs[lead]();
   const stub = (label, form, title, strip, text, go, cls = '') => h('section', { class: `stub sheet holes ${cls}`, 'aria-label': label }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(16), form)), h('h2', {}, title), strip, text.map(t => h('p', {}, t)), go);
-  const course = app.courseInfo();
-  const field = course && fieldRecord(app.store);
   const points = course?.all.reduce((a, o) => a + o.total, 0);
   const held = course?.all.reduce((a, o) => a + o.n.held, 0);
   const el = h('div', { id: 'title' },
@@ -80,6 +92,7 @@ export function titleScreen(app) {
         [course.started ? `${held} of ${points} points held.${course.paper ? ' A mock exam is waiting for you.' : course.waiting ? ` ${plural(course.waiting, 'question')} came back.` : ''}` : `All ${course.all.length} objectives of the N10-009 exam, in ${points} points. Read, answer, set it up, and take a mock exam.`],
         h('button', { class: 'btn', onclick: () => app.openExam() }, course.started ? 'Continue the course' : 'Open the course', icon('go')), 'course') : null,
       h('nav', { class: 'tt-menu', 'aria-label': 'Menu' },
+        course && lead !== 'route' && item('Training route', 'guided sequence', () => app.openField('route')),
         lead === 'begin' ? null : item(save ? 'New campaign' : 'Begin night shift', plural(MISSIONS.length, 'incident'), () => app.newCampaign()),
         lead === 'lesson' ? null : item('Lesson 1: Next hop', lesson || 'see it working first', openLesson, 'apprentice'),
         course && item('Practice lessons', LESSONS.length + ' live console labs', () => lessonList(app)),

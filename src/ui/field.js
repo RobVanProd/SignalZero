@@ -15,7 +15,7 @@ import { trainingPlan } from './field-plan.js';
 import { DispatchScreen, dispatchLabel, callRecords } from './field-dispatch.js';
 import { callFor, callUsing } from '../field/calls.js';
 import { itinerary } from '../field/route.js';
-import { trainingRoute, nextTask, labLink } from './field-route.js';
+import { trainingRoute, nextTask, labLink, workshopNote } from './field-route.js';
 import { catalog } from './field-catalog.js';
 
 const load = (store, m) => openFile(store.load(FIELD_KEY + m.id));
@@ -358,6 +358,7 @@ export class FieldDesk {
         this.fromRoute == null && next && button('Next · ' + next.id, () => this.open(next)),
         this.fromRoute == null ? button('Board', () => this.board(), 'ghost') :
           button('Training route', () => this.route(this.fromRoute), 'ghost')),
+      this.fromRoute != null && workshopNote(this, this.itinerary(), () => this.fromRoute, true),
       call && r.solo && this.fromRoute == null && buttons(button('Dispatch  /  ' + call.title + ' →', () => this.calls(call), 'small')),
       this.host.course && h('details', {}, h('summary', {}, 'Continue in the Network+ course'),
         h('p', {}, 'The course keeps its own record. Use these pages for the full objectives.'),

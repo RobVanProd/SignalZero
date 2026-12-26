@@ -1,0 +1,64 @@
+// Join the three places where a technique is practiced. Progress remains
+// owned by the individual modes. No workshop gates a repair or grants it.
+import { LESSONS } from '../content/lessons.js';
+import { MISSIONS } from '../content/missions.js';
+import { primerFor } from './index.js';
+import { DAY } from './run.js';
+
+export const WORKSHOPS = {
+  F01:['L06'], F02:['L01'], F03:['L02'], F04:['L03'], F05:['L03'], F06:['L08'],
+  F07:['L05'], F08:['L04','L10'], F10:['L09'], F54:['L09'], F78:['L09'],
+  F91:['L01'], F92:['L04','L10'], F93:['L03'], F94:['L05'],
+};
+const reasons = {
+  L01:'Watch one packet leave a desk. See what a switch does and when a router takes over.',
+  L02:'Follow the lease messages across the relay. Restore a new client without disturbing its neighbor.',
+  L03:'Watch a Windows client keep an old address after the server changes. Compare the cache and the live answer.',
+  L04:'Read both routers. The request can arrive while the reply gets lost.',
+  L05:'Follow a tagged frame, then prove the visitor can resolve a name without opening staff records.',
+  L06:'Pull an uplink, measure it and repatch it. Compare the local reply with the gateway test.',
+  L07:'Put all six foundation lessons together. Two faults share one clinic and you choose the tests.',
+  L08:'Draw two ranges, set the router masks and see how one office can lose half its desks.',
+  L09:'Check the same page twice. A working IPv4 path can conceal an IPv6 failure.',
+  L10:'Pause as the routers synchronize. Compare what each learned with the route it selected.',
+};
+
+export function latestWorkshop(saved = {}) {
+  const active = LESSONS.filter(l => saved?.[l.id]?.i >= 0 && saved[l.id].i < l.steps.length);
+  return active.sort((a,b) => (saved[b.id].touched || saved[b.id].startedAt || 0) -
+    (saved[a.id].touched || saved[a.id].startedAt || 0))[0];
+}
+
+const lessonById = id => LESSONS.find(l => l.id === id);
+const lab = (id, reason, step) => ({ lesson:lessonById(id), id, reason:reason || reasons[id], step });
+
+// Choose at most one detour. An unfinished job or a due field recheck
+// stays ahead of optional extensions. A recently practiced skill gets
+// first choice of a console lab or a matching call in the district.
+export function workshopFor(route, progress, saved, room = false, now = Date.now()) {
+  const {next, stages} = route;
+  if (next.active) return null;
+  const active = latestWorkshop(saved);
+  if (active) return lab(active.id, 'Pick up at step ' + (saved[active.id].i + 1) + ' of ' + active.steps.length +
+    '. ' + active.steps[saved[active.id].i].title + '.', 'resume');
+  if (next.due) return null;
+  const past = progress?.lessons || {};
+  const tasks = stages.flatMap(s=>s.steps);
+  const done = id => past[id] || saved?.[id]?.i === lessonById(id).steps.length;
+  const due = LESSONS.find(l => past[l.id]?.firstSolo && !past[l.id].recheck && now >= past[l.id].firstSolo.at + DAY);
+  if (due) return lab(due.id, 'It has been at least a day. Diagnose a different fault at another site without Show me.', 'transfer');
+  if (next.job && next.solo && !next.done) {
+    const id = WORKSHOPS[next.id]?.find(l=> !done(l));
+    if (id) return lab(id);
+  }
+  if (!done('L01') && !tasks.some(t => t.done || t.time)) return lab('L01');
+  if (!done('L07') && LESSONS.slice(0,6).every(l => done(l.id))) return lab('L07');
+  const last = tasks.filter(t => t.done && t.time).sort((a,b) => b.time - a.time)[0];
+  if (!last?.job) return null;
+  const id = WORKSHOPS[last.id]?.find(l=> !done(l));
+  if (id) return lab(id);
+  if (!room) return null;
+  const incident = MISSIONS.find(m => primerFor(m.id)?.id === last.id && !progress?.missions?.[m.id]?.completions);
+  if (!incident) return null;
+  return { incident, id:incident.id, reason:'Apply ' + last.id + ' in a separate copy of the district. Your saved shift stays in place.' };
+}

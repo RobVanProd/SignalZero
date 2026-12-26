@@ -6,25 +6,39 @@ import { LESSONS } from '../content/lessons.js';
 import { PROGRESS_KEY } from '../game/progress.js';
 import { LESSON_KEY } from '../game/store.js';
 import { DAY } from '../field/run.js';
+import { WORKSHOPS, workshopFor } from '../field/workshops.js';
 
 // A console walkthrough is optional, even for a first visit. A particular
 // instrument can borrow the bench and get the learner back to this order.
-const walkthrough = {
-  F01:'L06', F02:'L01', F03:'L02', F04:'L03', F05:'L03', F06:'L08', F07:'L05', F08:['L04','L10'],
-  F10:'L09', F54:'L09', F78:'L09', F91:'L01', F92:['L04','L10'], F93:'L03', F94:'L05',
-};
 const available = desk => desk.host.room || desk.host.lessons;
 export function labLink(desk) {
-  const ids = walkthrough[desk.m.id];
+  const ids = WORKSHOPS[desk.m.id];
   if (!available(desk) || !ids) return null;
   const saved = desk.store.load(LESSON_KEY);
-  return buttons(...LESSONS.filter(l => [ids].flat().includes(l.id)).map(lesson => {
+  return buttons(...LESSONS.filter(l => ids.includes(l.id)).map(lesson => {
     const index = saved?.[lesson.id]?.i;
     const action = index == null ? 'Try' : index < lesson.steps.length ? 'Resume' : 'Replay';
     return button(action + ' console lab  /  ' + lesson.title,
       () => desk.exit('district', { id: lesson.id, origin: desk.m.id, stage: desk.fromRoute }),
       'small ghost', { 'data-lab': lesson.id });
   }));
+}
+
+export function workshopNote(desk, route, stage, closure = false) {
+  if (!available(desk) || desk.volatile.size || desk.warning) return null;
+  const item = workshopFor(route,desk.store.load(PROGRESS_KEY),desk.store.load(LESSON_KEY),desk.host.room);
+  if (!item) return null;
+  const { lesson, incident, id, reason, step } = item;
+  // A receipt only suggests the lab or call associated with this job.
+  if (closure && (incident ? primerFor(id)?.id !== desk.m.id : !WORKSHOPS[desk.m.id]?.includes(id))) return null;
+  const action = incident ? 'Practice' : step === 'transfer' ? 'Recheck' : step === 'resume' ? 'Resume' : 'Try';
+  const label = action + '  /  ' + id + ' · ' + (lesson || incident).title;
+  const type = incident ? 'Night shift practice' : step === 'resume' ? 'Unfinished lesson' :
+    step === 'transfer' ? 'Different site' : 'Console lesson  ·  About ' + lesson.minutes + ' min';
+  return h('aside', { class:'rt-workshop' }, tag(type),
+    h('p', {}, reason),
+    buttons(button(label, () => desk.exit('district',{ id, stage:stage(), startAt:step === 'transfer' ? step : null }),
+      'small', { 'data-workshop': id })));
 }
 
 function practice(desk, progress, stage) {
@@ -78,7 +92,8 @@ function district(desk, stage, progress) {
     }));
 }
 
-export function trainingRoute(desk, { stages, next, fresh, overdue }, requested) {
+export function trainingRoute(desk, route, requested) {
+  const { stages, next, fresh, overdue } = route;
   const progress = desk.store.load(PROGRESS_KEY);
   let selected;
   const pick = h('nav', { class: 'fd-rail rt-nav', 'aria-label': 'Training stages' });
@@ -109,10 +124,11 @@ export function trainingRoute(desk, { stages, next, fresh, overdue }, requested)
   const complete = !fresh;
   const intro = h('section', { class: 'slip canary holes rt-intro' }, letterhead('field'),
     h('h2', {}, 'Training route'),
-    h('p', {}, 'Start with an example. Try the guided repair, then a new site solo. After three related solo jobs, answer a call where you choose what to test.'),
+    h('p', {}, 'Follow a working example, try a guided repair, then take a new site solo. After three related jobs, choose the tests on a dispatch call.'),
     h('aside', {}, tag(complete ? 'All stages complete  /  Keep practicing' : 'Next  /  ' + stages[next.index].name),
       h('p', {}, next.purpose), buttons(nextTask(desk, next)),
       fresh && fresh.id !== next.id && buttons(button('New work  /  ' + fresh.id + ' · ' + fresh.title, () => desk.take(fresh), 'small ghost'))),
+    workshopNote(desk, route, () => selected),
     h('p', { class: 'fd-sub' }, overdue.length ? overdue.length + ' solo rechecks due. Each uses a changed site.' :
       'Pick any step. Return after 24 hours for a different solo site. Night incidents and course records stay separate.'),
     practice(desk, progress, () => selected));

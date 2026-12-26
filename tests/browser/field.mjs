@@ -262,9 +262,11 @@ async function connections() {
   await btn(p, /field missions/i, '#title').click();
   await p.locator('.fd-intro').waitFor();
   await btn(p, /training route/i).click();
-  await btn(p, /start lesson 1/i).click();
+  await btn(p, /start lesson 1\b/i).waitFor();
+  await p.locator('[data-workshop=L01]').click();
   await btn(p, /exit lesson/i, '.bench').click();
-  await btn(p, /resume lesson 1/i).waitFor();
+  await btn(p, /resume lesson 1\b/i).waitFor();
+  assert.match(await p.locator('[data-workshop=L01]').innerText(), /resume/i);
   await p.locator('[data-route=F03]').click();
   await p.locator('[data-lab=L02]').click();
   await btn(p, /exit lesson/i, '.bench').click();
@@ -485,6 +487,7 @@ async function route() {
       await p.locator('[data-take=F01]').click();
       await btn(p, /take guided/i).click();
       await solve(p, m, false);
+      await p.locator('[data-workshop=L06]').waitFor();
       await p.reload();
       await p.locator('[data-take=F01]').click();
     } else await btn(p, /go solo/i).click();
