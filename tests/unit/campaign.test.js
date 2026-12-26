@@ -10,11 +10,17 @@ import { testVpn } from '../../src/game/tunnels.js';
 import { plantTest } from '../../src/game/plant.js';
 import { opsTest } from '../../src/game/operations.js';
 import { accessTest } from '../../src/game/badges.js';
+import { cloudTest } from '../../src/game/station-cloud.js';
 import { Campaign } from '../../src/game/campaign.js';
 import { saveFile } from '../../src/cli/index.js';
 
 // Verification steps a careful player would run after fixing each mission.
 const VERIFY = {
+  M56: (run,eng) => { cloudTest(eng,'sweep'); run('GUEST-KIOSK','curl -4 -i https://board.example.net/departures'); },
+  M57: (run,eng) => { cloudTest(eng,'feed'); run('GUEST-KIOSK','curl -4 -i https://board.example.net/departures'); },
+  M58: (run,eng) => { cloudTest(eng,'catalog'); run('DISPATCH-01','curl -6 -i https://board.example.net/departures'); },
+  M59: (run,eng) => { cloudTest(eng,'east'); cloudTest(eng,'west'); run('GUEST-KIOSK','curl -4 -i https://board.example.net/departures'); },
+  M60: (run,eng) => { cloudTest(eng,'region'); run('GUEST-KIOSK','curl -4 -i https://board.example.net/departures'); run('DISPATCH-01','curl -6 -i https://board.example.net/departures'); },
   M51: (run,eng) => { run('STAFF-LAPTOP','curl -i https://clinic.ops.example/rota'); accessTest(eng,'audit'); },
   M52: (run,eng) => { for (const host of ['NURSE-STATION','STAFF-LAPTOP']) run(host,'curl -i https://clinic.ops.example/rounds'); accessTest(eng,'matrix'); },
   M53: (run,eng) => { accessTest(eng,'revoke'); run('STAFF-LAPTOP','curl -i https://clinic.ops.example/rota'); },

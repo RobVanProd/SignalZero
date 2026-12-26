@@ -16,6 +16,7 @@ import { AIRWAVES, ADAPTER, PORTAL } from '../../src/content/airwaves.js';
 import { DISTANCE, TUNNEL_COMMANDS } from '../../src/content/long-distance.js';
 import { POWER_LIGHT } from '../../src/content/power-light.js';
 import { LOGBOOK } from '../../src/content/logbook.js';
+import { FIRST_TRAIN } from '../../src/content/first-train.js';
 import { BADGES } from '../../src/content/badges.js';
 import { SURVEY } from '../../src/engine/wireless.js';
 import { lobbyCell, controlsFor, shiftRadio } from '../../src/game/wlan.js';
@@ -125,6 +126,88 @@ const faint = (p, sel) => p.evaluate(s => {
   }
   return { faint: [...out.values()], bare: [...bare] };
 }, sel);
+
+// Continue a saved shift at the end of an older release. Use the real
+// consoles and service wall for each repair and its fresh sign-off tests.
+function wallAct(orders, work) {
+  const first = MISSIONS.findIndex(m=>m.id===orders[0].id);
+  const {label,key} = MISSIONS[first].wall;
+  const previous = MISSIONS[first-1].id;
+  return async check => {
+    const u=await player(),p=await u.tab();
+    const open = id=>app(p,(_,dev)=>window.__SZ__.open(dev),id);
+    const close = ()=>p.keyboard.press('Escape');
+    const panel=p.locator('.fd-live.'+key);
+    const press = id=>panel.locator('[data-pl="'+id+'"]').click();
+    const command = s=>typed(p,'.cmdline input',s);
+    const visit = async () => {
+      await p.keyboard.press('m');
+      await p.getByRole('tab',{name:label,exact:true}).click();
+      await panel.waitFor();
+    };
+    await check(label+' continues a shift completed at '+previous,async()=>{
+      await app(p,(a,index)=>{
+        a.replayMission(index);
+        a.clearDesk();
+        const m = a.campaign.mission;
+        m.reference(a.eng);
+        a.eng.advance(5);
+        const camp={...a.campaign.st,coach:{},index,done:true,phase:'complete',
+          results:[{id:m.id,title:m.title,hints:0,simSeconds:1,changes:2,reputation:500}]};
+        localStorage.setItem('signalzero.save.v3',JSON.stringify({v:3,s:a.eng.s,camp,consoles:{}}));
+        a.showTitle();
+      },first-1);
+      await p.click('text=Continue night shift');
+      await p.waitForSelector('.coachbrief');
+      assert.deepEqual(await app(p,a=>[a.mission().id,a.campaign.st.results[0].id,a.lastEval.status]),[orders[0].id,previous,'open']);
+    });
+    for (const t of orders) await check(t.id+' checks both ends and preserves other services',async()=>{
+      await p.click('text=Start incident');
+      if (key!=='plant') {
+        await open('WALL');
+        await panel.waitFor();
+        assert.match(await panel.textContent(),new RegExp(t.id));
+      }
+      await work({t,p,open,close,command,visit,panel,press});
+      if (key==='plant' ? [1,4].includes(t.phase) : t.phase>=1) {
+        await panel.locator('.fd-incident-hints summary').click();
+        for (const width of [320,390,950,1280]) {
+          await p.setViewportSize({width,height:740});
+          await still(p);
+          assert.deepEqual(await covered(p,'.fd-live button,.fd-live select,.fd-live input'),[],'controls at '+width);
+          assert.equal(await wide(p),0);
+          assert.equal(await panel.locator('.fd-scroll').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+        }
+      }
+      assert.equal(await app(p,a=>a.lastEval.status),'verify');
+      for (const item of t.tests) {
+        if (item.test) {
+          if (!await panel.isVisible()) { await close(); await open('WALL'); }
+          if (item.test==='file') await panel.locator('#op-rate').fill('800');
+          await press(item.test);
+          if (item.test==='trace') assert.doesNotMatch(await panel.locator('.pl-trace').innerText(),/7.5 dB/);
+          if (item.test==='region') assert.match(await panel.locator('.tr-after').innerText(),/2001:db8:203::20/);
+          continue;
+        }
+        await close();
+        await open(item.where);
+        if (item.cmd) await command(item.cmd);
+        else await p.getByRole('button',{name:'Test call'}).click();
+      }
+      await p.waitForFunction(()=>{
+        const a=window.__SZ__.app;
+        return a.overlayKind==='scene' && performance.now()>a.scene.skippableAt;
+      });
+      await p.keyboard.press('Space');
+      await p.getByRole('button',{name:t.id===MISSIONS.at(-1).id?'Finish the shift':'Next incident'}).click();
+    });
+    await check('the saved shift includes the '+label+' incidents',async()=>{
+      assert.deepEqual(await app(p,()=>JSON.parse(localStorage.getItem('signalzero.save.v3')).camp.results.map(r=>r.id)),
+        [previous,...orders.map(t=>t.id)]);
+    });
+    return u.errors;
+  };
+}
 
 const GROUPS = {
   async title(check) {
@@ -296,377 +379,228 @@ const GROUPS = {
     return u.errors;
   },
 
-  async badges(check) {
-    const u = await player();
-    const p = await u.tab();
-    const open = id => app(p, (_, dev) => window.__SZ__.open(dev), id);
-    const close = () => p.keyboard.press('Escape');
-    const panel = p.locator('.fd-live.badges');
-    const press = id => panel.locator('[data-pl="' + id + '"]').click();
-    const command = s => typed(p,'.cmdline input',s);
-    const visit = async () => {
-      await p.keyboard.press('m');
-      await p.getByRole('tab',{ name:'Access' }).click();
-      await panel.waitFor();
+  cloud: wallAct(FIRST_TRAIN, async ({t,open,close,command,visit,panel,press})=>{
+    await close();
+    await open(t.inspect[0]);
+    await command(t.inspect[1]);
+    await close();
+    await visit();
+    const deploy=async changes=>{
+      for (const [key,val] of Object.entries(changes)) await panel.locator('#op-'+key).selectOption(String(val));
+      await press('apply');
     };
-    await check('Badges continues a shift completed at M50', async () => {
-      await app(p,a => {
-        a.replayMission(49);
-        a.clearDesk();
-        a.campaign.mission.reference(a.eng);
-        a.eng.advance(5);
-        const camp = { ...a.campaign.st, coach:{}, index:49, done:true, phase:'complete',
-          results:[{ id:'M50', title:a.campaign.mission.title, hints:0, simSeconds:1, changes:2, reputation:500 }] };
-        localStorage.setItem('signalzero.save.v3',JSON.stringify({ v:3,s:a.eng.s,camp,consoles:{} }));
-        a.showTitle();
-      });
-      await p.click('text=Continue night shift');
-      await p.waitForSelector('.coachbrief');
-      assert.deepEqual(await app(p,a=>[a.mission().id,a.campaign.st.results[0].id,a.lastEval.status]),['M51','M50','open']);
-    });
-    for (const t of BADGES) await check(t.id + ' checks both ends and preserves other services', async () => {
-      await p.click('text=Start incident');
-      await open('WALL');
-      await panel.waitFor();
-      assert.match(await panel.textContent(),new RegExp(t.id));
+    if (t.phase===0) {
+      assert.match(await panel.locator('.tr-board').innerText(),/503/);
+      await deploy({probe:8080,target:8443});
+      await press('sweep');
+      assert.match(await panel.innerText(),/4 \/ 5 targets/);
+      await deploy({path:'/ready'});
+    }
+    if (t.phase===1) {
+      await deploy({privateRoute:'NAT gateway'});
+      await press('feed');
+      assert.match(await panel.locator('.fd-note').innerText(),/198.51.100.43/);
+      await deploy({mapWorker:'Private',address:'198.51.100.42'});
+    }
+    if (t.phase===2) {
+      await deploy({peer:'Peering link',grant:'10.62.16.0/22',reply:'49152–65535'});
+      await press('catalog');
+      assert.match(await panel.locator('.fd-note').innerText(),/Adjacent allowed/);
+      await deploy({grant:'10.62.16.0/23'});
+    }
+    if (t.phase===3) {
+      await press('east');
+      assert.match(await panel.locator('.fd-note').innerText(),/HTTP 503/);
+      await deploy({east:3,west:4});
+    }
+    if (t.phase===4) {
+      await deploy({standby:'Warm',interval:5,ttl:30});
+      await press('region');
+      assert.match(await panel.locator('.fd-note').innerText(),/AAAA 503/);
+      await deploy({records:'A + AAAA'});
+      assert.equal(await panel.locator('.tr-after').count(),0);
+    }
+    assert.match(await panel.locator('.tr-board').innerText(),/HTTP 200/);
+  }),
+
+  badges: wallAct(BADGES, async ({t,p,open,close,command,visit,panel,press})=>{
+    await close();
+    await open(t.inspect[0]);
+    if (t.phase===3) await command('enable');
+    await command(t.inspect[1]);
+    await close();
+    await visit();
+    const select = (key,val) => panel.locator('#op-'+key).selectOption(val);
+    if (t.phase===0) {
+      await select('auth','1812');
+      await press('apply');
+      await press('audit');
+      assert.match(await panel.innerText(),/no accounting receipt/);
+      await select('acct','1813');
+      await press('apply');
+    }
+    if (t.phase===1) {
+      assert.match(await panel.locator('.ac-grid').first().innerText(),/403/);
+      await press('matrix');
+      assert.match(await panel.innerText(),/3 \/ 6/);
+      await select('staff','front');
+      await select('nurse','ward');
+      await press('apply');
+    }
+    if (t.phase===2) {
+      await select('revoked','previous');
+      await select('factors','cards');
+      await press('apply');
+      await press('revoke');
+      assert.match(await panel.innerText(),/Old session active/);
+      await select('closed','previous');
+      await select('factors','badge');
+      await press('apply');
+    }
+    if (t.phase===3) {
+      await press('HM-21');
+      assert.match(await panel.locator('.fd-note').innerText(),/active installation/);
+      await press('ST-19');
+      assert.match(await panel.locator('.fd-note').innerText(),/Isolate/);
       await close();
-      await open(t.inspect[0]);
-      if (t.phase===3) await command('enable');
-      await command(t.inspect[1]);
+      await open('ACCESS-SW');
+      for (const line of ['conf t','int g0/11','shutdown','end']) await command(line);
       await close();
       await visit();
-      const select = (key,val) => panel.locator('#op-'+key).selectOption(val);
-      if (t.phase===0) {
-        await select('auth','1812');
+      await press('survey');
+      assert.match(await panel.innerText(),/2 on air/);
+      await press('ST-19');
+    }
+    if (t.phase===4) {
+      const bundles = [['B',/Validity period ended/],['C',/Untrusted issuer/],['E',/Identity accepted/]];
+      for (const [id,msg] of bundles) {
+        await select('bundle',id);
         await press('apply');
-        await press('audit');
-        assert.match(await panel.innerText(),/no accounting receipt/);
-        await select('acct','1813');
-        await press('apply');
+        assert.match(await panel.innerText(),msg);
       }
-      if (t.phase===1) {
-        assert.match(await panel.locator('.ac-grid').first().innerText(),/403/);
-        await press('matrix');
-        assert.match(await panel.innerText(),/3 \/ 6/);
-        await select('staff','front');
-        await select('nurse','ward');
-        await press('apply');
-      }
-      if (t.phase===2) {
-        await select('revoked','previous');
-        await select('factors','cards');
-        await press('apply');
-        await press('revoke');
-        assert.match(await panel.innerText(),/Old session active/);
-        await select('closed','previous');
-        await select('factors','badge');
-        await press('apply');
-      }
-      if (t.phase===3) {
-        await press('HM-21');
-        assert.match(await panel.locator('.fd-note').innerText(),/active installation/);
-        await press('ST-19');
-        assert.match(await panel.locator('.fd-note').innerText(),/Isolate/);
-        await close();
-        await open('ACCESS-SW');
-        for (const line of ['conf t','int g0/11','shutdown','end']) await command(line);
-        await close();
-        await visit();
-        await press('survey');
-        assert.match(await panel.innerText(),/2 on air/);
-        await press('ST-19');
-      }
-      if (t.phase===4) {
-        const bundles = [['B',/Validity period ended/],['C',/Untrusted issuer/],['E',/Identity accepted/]];
-        for (const [id,msg] of bundles) {
-          await select('bundle',id);
-          await press('apply');
-          assert.match(await panel.innerText(),msg);
-        }
-      }
-      if (t.phase >= 1) {
-        await panel.locator('.fd-incident-hints summary').click();
-        for (const width of [320,390,950,1280]) {
-          await p.setViewportSize({width,height:740});
-          await still(p);
-          assert.deepEqual(await covered(p,'.badges button,.badges select,.badges input'),[],'controls at '+width);
-          assert.equal(await wide(p),0);
-          assert.equal(await panel.locator('.fd-scroll').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
-        }
-      }
-      assert.equal(await app(p,a=>a.lastEval.status),'verify');
-      for (const item of t.tests) {
-        if (item.test) {
-          if (!await panel.isVisible()) { await close(); await open('WALL'); }
-          await press(item.test);
-          continue;
-        }
-        await close();
-        await open(item.where);
-        if (item.cmd) await command(item.cmd);
-        else await p.getByRole('button',{ name:'Test call' }).click();
-      }
-      await p.waitForFunction(() => {
-        const a = window.__SZ__.app;
-        return a.overlayKind === 'scene' && performance.now() > a.scene.skippableAt;
-      });
-      await p.keyboard.press('Space');
-      await p.getByRole('button',{ name:t.id === MISSIONS.at(-1).id ? 'Finish the shift' : 'Next incident' }).click();
-    });
-    await check('the saved shift includes five access incidents', async () => {
-      assert.deepEqual(await app(p,()=>JSON.parse(localStorage.getItem('signalzero.save.v3')).camp.results.map(r=>r.id)),['M50', ...BADGES.map(t=>t.id)]);
-    });
-    return u.errors;
-  },
+    }
+  }),
 
-  async operations(check) {
-    const u = await player();
-    const p = await u.tab();
-    const open = id => app(p, (_, dev) => window.__SZ__.open(dev), id);
-    const close = () => p.keyboard.press('Escape');
-    const panel = p.locator('.fd-live.operations');
-    const press = id => panel.locator('[data-pl="' + id + '"]').click();
-    const command = s => typed(p,'.cmdline input',s);
-    const visit = async () => {
-      await p.keyboard.press('m');
-      await p.getByRole('tab',{ name:'Operations' }).click();
-      await panel.waitFor();
-    };
-    await check('the Logbook continues a shift completed at M45', async () => {
-      await app(p,a => {
-        a.replayMission(44);
-        a.clearDesk();
-        a.campaign.mission.reference(a.eng);
-        a.eng.advance(5);
-        const camp = { ...a.campaign.st, coach:{}, index:44, done:true, phase:'complete',
-          results:[{ id:'M45', title:a.campaign.mission.title, hints:0, simSeconds:1, changes:2, reputation:500 }] };
-        localStorage.setItem('signalzero.save.v3',JSON.stringify({ v:3,s:a.eng.s,camp,consoles:{} }));
-        a.showTitle();
-      });
-      await p.click('text=Continue night shift');
-      await p.waitForSelector('.coachbrief');
-      assert.deepEqual(await app(p,a=>[a.mission().id,a.campaign.st.results[0].id,a.lastEval.status]),['M46','M45','open']);
-    });
-    for (const t of LOGBOOK) await check(t.id + ' checks both ends and preserves other services', async () => {
-      await p.click('text=Start incident');
-      await open('WALL');
-      await panel.waitFor();
-      assert.match(await panel.textContent(),new RegExp(t.id));
-      if (t.phase === 0) {
-        assert.match(await panel.innerText(),/\+300 s/);
-        await press('marker');
-        assert.match(await panel.locator('.vpn-checks').innerText(),/Failed/);
-      }
-      if (t.phase === 1) {
-        await press('series');
-        assert.match(await panel.innerText(),/No records/);
-      }
-      if (t.phase === 4) {
-        await press('rehearse');
-        assert.match(await panel.innerText(),/Clock fault/);
-      }
-      if (t.lines) {
-        await close();
-        await open('EDGE-RTR');
-        if (t.phase === 0) await command('enable');
-        await command(t.inspect[1]);
-        await command('conf t');
-        for (const line of t.lines) {
-          if (line.startsWith('copy')) {
-            assert.equal(await app(p,a=>a.lastEval.status),'open');
-            await close();
-            await visit();
-            await press('rehearse');
-            assert.match(await panel.innerText(),/Unsaved changes/);
-            await close();
-            await open('EDGE-RTR');
-          }
-          await command(line);
+  operations: wallAct(LOGBOOK, async ({t,p,open,close,command,visit,panel,press})=>{
+    if (t.phase === 0) {
+      assert.match(await panel.innerText(),/\+300 s/);
+      await press('marker');
+      assert.match(await panel.locator('.vpn-checks').innerText(),/Failed/);
+    }
+    if (t.phase === 1) {
+      await press('series');
+      assert.match(await panel.innerText(),/No records/);
+    }
+    if (t.phase === 4) {
+      await press('rehearse');
+      assert.match(await panel.innerText(),/Clock fault/);
+    }
+    if (t.lines) {
+      await close();
+      await open('EDGE-RTR');
+      if (t.phase === 0) await command('enable');
+      await command(t.inspect[1]);
+      await command('conf t');
+      for (const line of t.lines) {
+        if (line.startsWith('copy')) {
+          assert.equal(await app(p,a=>a.lastEval.status),'open');
+          await close();
+          await visit();
+          await press('rehearse');
+          assert.match(await panel.innerText(),/Unsaved changes/);
+          await close();
+          await open('EDGE-RTR');
         }
-        await close();
-        await visit();
+        await command(line);
       }
-      if (t.phase === 2) {
-        await press('poll');
-        assert.match(await panel.innerText(),/No reply/);
-        await panel.locator('#op-port').selectOption('161');
-        await press('poll');
-        assert.match(await panel.innerText(),/Apply your changes/);
-        await press('apply');
-        await press('poll');
-        assert.match(await panel.innerText(),/ifOutOctets/);
-        await panel.locator('#op-counter').selectOption('ifHCOutOctets');
-        await panel.locator('#op-threshold').fill('765');
-        await press('apply');
-        await press('file');
-        assert.match(await panel.innerText(),/Poll the high-capacity/);
-        await press('poll');
-        assert.match(await panel.innerText(),/After 60 s/i);
-        await panel.locator('#op-rate').fill('100');
-        await press('file');
-        assert.match(await panel.innerText(),/Recheck the units/);
-      }
-      if (t.phase === 3) {
-        assert.match(await panel.innerText(),/1[,.]?080/);
-        await panel.locator('#op-ceiling').fill('400');
-        await press('apply');
-        await press('copy');
-        assert.match(await panel.innerText(),/600 s/);
-        assert.equal(await app(p,a=>a.lastEval.status),'open');
-        await panel.locator('#op-ceiling').fill('600');
-        await press('apply');
-      }
-      if (t.phase >= 1) {
-        await panel.locator('.fd-incident-hints summary').click();
-        for (const width of [320,390,950,1280]) {
-          await p.setViewportSize({width,height:740});
-          await still(p);
-          assert.deepEqual(await covered(p,'.operations button,.operations select,.operations input'),[],'controls at '+width);
-          assert.equal(await wide(p),0);
-          assert.equal(await panel.locator('.fd-scroll').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
-        }
-      }
-      assert.equal(await app(p,a=>a.lastEval.status),'verify');
-      for (const item of t.tests) {
-        if (item.test) {
-          if (!await panel.isVisible()) { await close(); await open('WALL'); }
-          if (item.test === 'file') await panel.locator('#op-rate').fill('800');
-          await press(item.test);
-          continue;
-        }
-        await close();
-        await open(item.where);
-        if (item.cmd) await command(item.cmd);
-        else await p.getByRole('button',{ name:'Test call' }).click();
-      }
-      await p.waitForFunction(() => {
-        const a = window.__SZ__.app;
-        return a.overlayKind === 'scene' && performance.now() > a.scene.skippableAt;
-      });
-      await p.keyboard.press('Space');
-      await p.getByRole('button',{ name:t.id === MISSIONS.at(-1).id ? 'Finish the shift' : 'Next incident' }).click();
-    });
-    await check('the saved shift includes five management incidents', async () => {
-      assert.deepEqual(await app(p,()=>JSON.parse(localStorage.getItem('signalzero.save.v3')).camp.results.map(r=>r.id)),['M45', ...LOGBOOK.map(t=>t.id)]);
-    });
-    return u.errors;
-  },
+      await close();
+      await visit();
+    }
+    if (t.phase === 2) {
+      await press('poll');
+      assert.match(await panel.innerText(),/No reply/);
+      await panel.locator('#op-port').selectOption('161');
+      await press('poll');
+      assert.match(await panel.innerText(),/Apply your changes/);
+      await press('apply');
+      await press('poll');
+      assert.match(await panel.innerText(),/ifOutOctets/);
+      await panel.locator('#op-counter').selectOption('ifHCOutOctets');
+      await panel.locator('#op-threshold').fill('765');
+      await press('apply');
+      await press('file');
+      assert.match(await panel.innerText(),/Poll the high-capacity/);
+      await press('poll');
+      assert.match(await panel.innerText(),/After 60 s/i);
+      await panel.locator('#op-rate').fill('100');
+      await press('file');
+      assert.match(await panel.innerText(),/Recheck the units/);
+    }
+    if (t.phase === 3) {
+      assert.match(await panel.innerText(),/1[,.]?080/);
+      await panel.locator('#op-ceiling').fill('400');
+      await press('apply');
+      await press('copy');
+      assert.match(await panel.innerText(),/600 s/);
+      assert.equal(await app(p,a=>a.lastEval.status),'open');
+      await panel.locator('#op-ceiling').fill('600');
+      await press('apply');
+    }
+  }),
 
-  async plant(check) {
-    const u = await player();
-    const p = await u.tab();
-    const open = id => app(p, (_, dev) => window.__SZ__.open(dev), id);
-    const close = () => p.keyboard.press('Escape');
-    const panel = p.locator('.fd-live.pl');
-    const press = id => panel.locator('[data-pl="' + id + '"]').click();
-    const command = s => typed(p,'.cmdline input',s);
-    const visit = async () => {
-      await p.keyboard.press('m');
-      await p.getByRole('tab',{ name:'Plant' }).click();
-      await panel.waitFor();
-    };
-    await check('Power and Light follows a shift saved as complete at M40', async () => {
-      await app(p,a => {
-        a.replayMission(39);
-        a.clearDesk();
-        a.campaign.mission.reference(a.eng);
-        a.eng.advance(5);
-        const camp = { ...a.campaign.st, coach:{}, index:39, done:true, phase:'complete',
-          results:[{ id:'M40', title:a.campaign.mission.title, hints:0, simSeconds:1, changes:2, reputation:500 }] };
-        localStorage.setItem('signalzero.save.v3',JSON.stringify({ v:3,s:a.eng.s,camp,consoles:{} }));
-        a.showTitle();
-      });
-      await p.click('text=Continue night shift');
-      await p.waitForSelector('.coachbrief');
-      assert.deepEqual(await app(p,a=>[a.mission().id,a.campaign.st.results[0].id,a.lastEval.status]),['M41','M40','open']);
-    });
-    for (const t of POWER_LIGHT) await check(t.id + ' equipment, change, service and proof', async () => {
-      await p.click('text=Start incident');
-      if (t.inspect) {
-        await open(t.inspect[0]);
-        await command('enable');
-        await command(t.inspect[1]);
-        await close();
-      }
-      if (t.phase === 0) {
-        await open('PATCH');
-        await p.getByRole('button',{ name:/Open plant/i }).click();
-      } else if (t.phase === 2) await visit();
-      else await open('WALL');
-      await panel.waitFor();
-      assert.match(await panel.textContent(),new RegExp(t.id));
-      if (t.phase === 0) {
-        await press('meter');
-        assert.match(await panel.locator('.vpn-checks').innerText(),/Failed/);
-        await panel.locator('#pl-rack').selectOption('LX');
-        await press('meter');
-        await press('undo');
-        assert.equal(await app(p,a=>a.lastEval.status),'open');
-        await panel.locator('#pl-rack').selectOption('LX');
-      }
-      if (t.phase === 1) {
-        await press('crossed');
-        await press('trace');
-        assert.match(await panel.locator('.pl-trace').innerText(),/7.5 dB/);
-        assert.equal(await app(p,a=>a.eng.linkStatus('wan').up),true);
-        assert.equal(await app(p,a=>a.lastEval.status),'open');
-        await press('clean');
-        assert.match(await panel.locator('.fd-note').innerText(),/passed inspection/);
-        await panel.locator('#pl-visit').selectOption('30');
-        await press('clean');
-        assert.equal(await panel.locator('.pl-trace').count(),0);
-      }
-      if (t.phase === 2) await panel.locator('#pl-rack').selectOption('D');
-      if (t.phase === 3) {
-        await close();
-        await open('VOIP-PHONE');
-        assert.ok(await p.getByRole('button',{ name:'Test call' }).isDisabled());
-        await p.getByRole('button',{ name:/hang up/i }).click();
-        await open('DIST-SW-B');
-        for (const cmd of ['conf t','int g0/6','power inline auto','end']) await command(cmd);
-        await close();
-        await visit();
-      }
-      if (t.phase === 4) {
-        await press('mains');
-        assert.match(await panel.innerText(),/Overload at startup/);
-        for (const k of ['print','doors','screen','clock']) await press(k);
-        assert.match(await panel.locator('.pl-estimate').innerText(),/30 min/);
-      }
-      if ([1,4].includes(t.phase)) {
-        await panel.locator('.fd-incident-hints summary').click();
-        for (const width of [320,390,950,1280]) {
-          await p.setViewportSize({width,height:740});
-          await still(p);
-          assert.deepEqual(await covered(p,'.pl button,.pl select'),[],'controls at '+width);
-          assert.equal(await wide(p),0);
-          assert.equal(await panel.locator('.fd-scroll').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
-        }
-      }
-      assert.equal(await app(p,a=>a.lastEval.status),'verify');
-      for (const item of t.tests) {
-        if (item.test) {
-          await press(item.test);
-          if (item.test === 'trace') assert.doesNotMatch(await panel.locator('.pl-trace').innerText(),/7.5 dB/);
-          continue;
-        }
-        await close();
-        await open(item.where);
-        if (item.cmd) await command(item.cmd);
-        else await p.getByRole('button',{ name:'Test call' }).click();
-      }
-      await p.waitForFunction(() => {
-        const a = window.__SZ__.app;
-        return a.overlayKind === 'scene' && performance.now() > a.scene.skippableAt;
-      });
-      await p.keyboard.press('Space');
-      await p.getByRole('button',{ name:t.id === MISSIONS.at(-1).id ? 'Finish the shift' : 'Next incident' }).click();
-    });
-    await check('the plant incidents and the old receipt are on file', async () => {
-      assert.deepEqual(await app(p,()=>JSON.parse(localStorage.getItem('signalzero.save.v3')).camp.results.map(r=>r.id)),['M40', ...POWER_LIGHT.map(t=>t.id)]);
-    });
-    return u.errors;
-  },
+  plant: wallAct(POWER_LIGHT, async ({t,p,open,close,command,visit,panel,press})=>{
+    if (t.inspect) {
+      await open(t.inspect[0]);
+      await command('enable');
+      await command(t.inspect[1]);
+      await close();
+    }
+    if (t.phase === 0) {
+      await open('PATCH');
+      await p.getByRole('button',{ name:/Open plant/i }).click();
+    } else if (t.phase === 2) await visit();
+    else await open('WALL');
+    await panel.waitFor();
+    assert.match(await panel.textContent(),new RegExp(t.id));
+    if (t.phase === 0) {
+      await press('meter');
+      assert.match(await panel.locator('.vpn-checks').innerText(),/Failed/);
+      await panel.locator('#pl-rack').selectOption('LX');
+      await press('meter');
+      await press('undo');
+      assert.equal(await app(p,a=>a.lastEval.status),'open');
+      await panel.locator('#pl-rack').selectOption('LX');
+    }
+    if (t.phase === 1) {
+      await press('crossed');
+      await press('trace');
+      assert.match(await panel.locator('.pl-trace').innerText(),/7.5 dB/);
+      assert.equal(await app(p,a=>a.eng.linkStatus('wan').up),true);
+      assert.equal(await app(p,a=>a.lastEval.status),'open');
+      await press('clean');
+      assert.match(await panel.locator('.fd-note').innerText(),/passed inspection/);
+      await panel.locator('#pl-visit').selectOption('30');
+      await press('clean');
+      assert.equal(await panel.locator('.pl-trace').count(),0);
+    }
+    if (t.phase === 2) await panel.locator('#pl-rack').selectOption('D');
+    if (t.phase === 3) {
+      await close();
+      await open('VOIP-PHONE');
+      assert.ok(await p.getByRole('button',{ name:'Test call' }).isDisabled());
+      await p.getByRole('button',{ name:/hang up/i }).click();
+      await open('DIST-SW-B');
+      for (const cmd of ['conf t','int g0/6','power inline auto','end']) await command(cmd);
+      await close();
+      await visit();
+    }
+    if (t.phase === 4) {
+      await press('mains');
+      assert.match(await panel.innerText(),/Overload at startup/);
+      for (const k of ['print','doors','screen','clock']) await press(k);
+      assert.match(await panel.locator('.pl-estimate').innerText(),/30 min/);
+    }
+  }),
 
   async tunnels(check) {
     const u = await player();

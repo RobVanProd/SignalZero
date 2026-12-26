@@ -3,7 +3,7 @@
 export const OBJECTIVES = [
   { id: '1.1', domain: 1, title: 'OSI reference model', coverage: 'partial', note: 'Compare physical carrier, network reachability, transport and application checks at the bench. Separate radio interference from a failed name lookup in M21.' },
   { id: '1.2', domain: 1, title: 'Networking appliances, applications and functions', coverage: 'partial', note: 'Run switches, routers and servers on shift. Exercise access points, load balancers, filters and queueing in field missions.' },
-  { id: '1.3', domain: 1, title: 'Cloud concepts and connectivity', coverage: 'partial', note: 'Model cloud subnets, gateways, zones, peering and policies. M26 and M28 couple cloud access to district service. No provider account is involved.' },
+  { id: '1.3', domain: 1, title: 'Cloud concepts and connectivity', coverage: 'partial', note: 'Model cloud subnets, gateways, zones, peering and policies. Test the managed station board through its public listener and two worker subnets (M56–M60). No provider account is involved.' },
   { id: '1.4', domain: 1, title: 'Ports, protocols, services and traffic types', coverage: 'core', note: 'UDP 53/67/68, TCP 443/554, SIP 5060 drive real outcomes; broadcast vs unicast in DHCP relay.' },
   { id: '1.5', domain: 1, title: 'Transmission media and transceivers', coverage: 'partial', note: 'Copper patching, console vs Ethernet ports, TDR, cable certification and optical loss budgets.' },
   { id: '1.6', domain: 1, title: 'Topologies, architectures and types', coverage: 'partial', note: 'Redundant risers, branch paths and shared failure domains.' },
@@ -15,7 +15,7 @@ export const OBJECTIVES = [
   { id: '2.4', domain: 2, title: 'Physical installation factors', coverage: 'partial', note: 'Trace patch labels, budget switch power, allow for startup loads, rack cooling and battery runtime.' },
   { id: '3.1', domain: 3, title: 'Organizational processes and procedures (documentation, change management)', coverage: 'partial', note: 'IPAM, change logs, running and startup configurations, rollback rehearsal and survey records.' },
   { id: '3.2', domain: 3, title: 'Network monitoring technologies', coverage: 'partial', note: 'Compare the edge buffer with a receiver journal. Poll outbound octets, test notifications, calculate a rate and isolate a large flow (M47–M49).' },
-  { id: '3.3', domain: 3, title: 'Disaster recovery concepts', coverage: 'partial', note: 'Choose recovery time and data loss targets. Rehearse restoration, DNS cutover, router loss and availability measurement.' },
+  { id: '3.3', domain: 3, title: 'Disaster recovery concepts', coverage: 'partial', note: 'Choose recovery time and data loss targets. Rehearse router, zone and regional loss. Measure service recovery through both IPv4 and IPv6 caches in M60.' },
   { id: '3.4', domain: 3, title: 'IPv4 and IPv6 network services (DHCP, DNS, NTP...)', coverage: 'core', note: 'Scopes, relay, leases, DNS zones and caching, AAAA, SLAAC. The district adds NTP and field instruments add DHCPv6.' },
   { id: '3.5', domain: 3, title: 'Network access and management methods', coverage: 'partial', note: 'Local consoles, SSH, remote access and managed site VPNs on shift. Compare management paths and fallback access at the field desk.' },
   { id: '4.1', domain: 4, title: 'Basic network security concepts', coverage: 'partial', note: 'Test managed sessions, RADIUS, separate factor types, role permissions and service identity (M51–M55).' },

@@ -108,6 +108,14 @@ M51–M55 add three synthetic HTTPS resources to the clinic. In this lab an acce
 
 The two demonstration kits have independent factor and session state. Operators select a policy for these fictional records. The model collects no credentials. The radio inventory joins physical inspection records with the switching model. A port shutdown isolates the spare, which stays on separate power until facilities takes it away. The certificate exercise checks supplied name patterns, trust and validity metadata. It does not implement TLS negotiation or issue certificates.
 
+## Central Station
+
+M56–M60 use two managed HTTPS endpoints for the departures board. The district engine handles DNS, both address families, transport and the service name. The public health endpoint only checks the listener. Each request for departures selects one admitted worker using the source port. A sweep visits every slot. A single request can succeed while the service fails an availability or privacy requirement.
+
+The tenant is an application model. It calculates the source seen by a vendor, two worker routes, a stateless return filter, capacity and placement. Each available worker contributes a fixed number of requests per second. Under peak load the service returns 503 if capacity falls below demand. The exercise does not simulate a provider control plane, autoscaling, queues or a real load generator.
+
+Zone and region tests operate on copies. In the regional exercise the previous DNS lifetime has already elapsed. The test refreshes the last old A and AAAA answers immediately before the move, checks the cached addresses one second before expiry and tries both families at expiry. The time budget includes detection, promotion and a full prepared TTL. This is the stipulated caching scenario. Actual clients, resolvers and replication delays can vary. The data loss bound assumes each scheduled copy completes on time.
+
 ## Known simplifications (do not teach these as fact)
 
 - DHCP: the server ignores option 82 contents; lease times come from dhcpd.conf (the camera scope uses 10 minutes so T1/T2 behaviour shows within a shift); T1/T2 retries follow a simplified back-off (half the remaining time, at least 60 s); there is no DHCPDECLINE / ARP conflict check.
@@ -123,7 +131,7 @@ The two demonstration kits have independent factor and session state. Operators 
 - IOS CLI: more than 400 valid commands around the exam's topics that the image does not simulate (for example `show ip nat statistics`, `show etherchannel summary`) answer with a labelled "training image" note instead of output or an error. Their list and help texts are from memory and documentation, not from a device.
 - Loss, latency, jitter and MOS are illustrative, not derived from real queueing.
 - Hardware: the ports are those of the named models as far as they are copper: EDGE-RTR is a Cisco 3925E, BRANCH-RTR a 2911, the switches are WS-C3560G-24PS. The SFP slots are not simulated, so `show version` on a switch counts 24 Gigabit interfaces where the real one counts 28. Changing speed or duplex does not make the link flap. `interface Vlan` and `interface Loopback` are accepted and noted, but have no effect.
-- The packet engine omits full management protocol exchanges, cloud infrastructure, link aggregation, first-hop redundancy, routing protocols other than OSPF and QoS queues. The field desk models selected decisions and effects separately. The managed virtual handoffs in Act VI add logical interfaces beyond the physical ports of the named routers. The [exam course](EXAM_COURSE.md) covers additional details.
+- The packet engine omits full management protocol exchanges, packet-level cloud infrastructure, link aggregation, first-hop redundancy, routing protocols other than OSPF and QoS queues. The field desk models selected decisions and effects separately. The managed virtual handoffs in Act VI add logical interfaces beyond the physical ports of the named routers. The [exam course](EXAM_COURSE.md) covers additional details.
 
 ## Output wording sources
 

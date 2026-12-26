@@ -53,7 +53,7 @@ These columns are independent. An unguided ticket can come before a campaign inc
 
 Use the brief radio exchange to predict an observation before opening a console. Choose either reply to see the reasoning and a check to perform in the room. Both replies are available without penalty. The coach explains what each proposed command measures or changes. No prediction, hint or filled prompt is evidence of a repair. The original `?playtest` flow omits the added radio exchange.
 
-All 55 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
+All 60 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
 
 In Act V, **M → Wireless** controls the actual simulated access point. Compare the draft with the live status before applying a change. The receipt for M34 and M35 requires measurements from both physical stops, a fresh adapter reading and a successful guest portal request.
 
@@ -64,6 +64,8 @@ In Act VII, open **M → Plant**. Follow the transmitter at Rack C to the far re
 In Act VIII, open **M → Operations**. Correlate timestamps before comparing the edge buffer with the remote journal. Poll the actual edge interface, time the change in its outbound octets and trace the busy interval to a group of flows. Show the saved policy will work before handing off the router.
 
 In Act IX, open **M → Access**. Compare an HTTP denial with a sign-in failure and an unavailable identity service. Check that an allowed action still works after you remove excessive privileges. Match the radio address to the crew’s wired address before disabling the port. Test the certificate against the name customers actually use.
+
+In Act X, open **M → Cloud**. Test the same public address with two different paths. Trace the departure feed to its vendor and catalog before checking each zone under load. Choose a standby, copy schedule and DNS plan for two separate recovery targets. Rehearse a regional outage and watch each client refresh its own cached answer.
 
 | # | Incident | Fault | What a correct fix requires | N10-009 |
 |---|---|---|---|---|
@@ -122,6 +124,11 @@ In Act IX, open **M → Access**. Compare an HTTP denial with a sign-in failure 
 | M53 | The Lost Satchel | Missing kit retains access and the replacement uses two secrets | Close the affected session, revoke its factor and prove the replacement works | 3.1, 4.1, 4.2, 4.3, 5.1 |
 | M54 | The Second Antenna | Unapproved radio on the lobby network | Correlate inspection and switch records, isolate the jack, recover the spare and retest | 2.3, 3.1, 4.2, 4.3, 5.5, 5.1 |
 | M55 | The Name on the Seal | Service name mismatch | Match the name and validity to a trusted bundle and verify a protected request | 1.4, 4.1, 4.3, 5.3, 5.5, 5.1 |
+| M56 | An Empty Platform | Listener works with no usable targets | Check readiness separately from liveness and sweep all admitted workers | 1.2, 1.3, 3.2, 5.3, 5.5, 5.1 |
+| M57 | The Vendor List | Private subnet bypasses approved translator | Restore the registered source and remove the public worker mapping | 1.3, 2.1, 4.3, 5.3, 5.1 |
+| M58 | Across the Peer | Incorrect private and return routes, stateless reply blocked | Route both worker subnets, admit replies and exclude the adjacent subnet | 1.3, 1.7, 2.1, 4.3, 5.3, 5.1 |
+| M59 | A Hall Goes Dark | Uneven placement across two zones | Keep peak capacity in either zone alone within the combined budget | 1.3, 1.6, 3.3, 5.4, 5.1 |
+| M60 | The First Train | Slow recovery with old data and an unchanged AAAA record | Meet time and data targets, test both DNS moves and verify both live clients | 1.3, 1.8, 3.3, 3.4, 5.5, 5.1 |
 
 ## Field missions
 

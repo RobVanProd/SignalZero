@@ -482,7 +482,7 @@ export function curlLinux(eng, d, args) {
     if (!o.I) part.body = r.body;
   }
   const out = curlOutput(o, r, part);
-  eng.event({ type: 'http', host: d.id, ...(o.k ? {insecure:true} : {}), ...(r.access ? {access:r.access} : {}), url: url.toLowerCase(), hostname: u?.host, ip: r.ip, ok: !!r.ok, status: r.status ?? null, stage: r.stage, code: r.error?.code ?? null, ...(r.family === 6 ? { family: 6 } : {}) });
+  eng.event({ type: 'http', host: d.id, ...(o.k ? {insecure:true} : {}), ...(r.access ? {access:r.access} : {}), ...(r.board ? {board:r.board} : {}), url: url.toLowerCase(), hostname: u?.host, ip: r.ip, ok: !!r.ok, status: r.status ?? null, stage: r.stage, code: r.error?.code ?? null, ...(r.family === 6 ? { family: 6 } : {}) });
   const L = [...V, ...out.lines];
   // -v talks on stderr. A body that does not end its line waits in the output buffer until curl ends, so it comes last.
   if (o.v && r.stage === 'http' && r.status) L.splice(part.body !== null && o.o === undefined && !o.O ? V.length + part.head.length : L.length, 0, `* Connection #0 to host ${u.host} left intact`);

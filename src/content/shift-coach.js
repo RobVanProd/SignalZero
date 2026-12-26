@@ -1,3 +1,4 @@
+import { FIRST_TRAIN } from './first-train.js';
 import { RESPONSES } from './response.js';
 import { POWER_LIGHT, RESTORE_POE } from './power-light.js';
 import { LOGBOOK } from './logbook.js';
@@ -235,6 +236,12 @@ for (const t of DISTANCE) {
   ];
 }
 
+const wallProof = (t,tab,key) => t.tests.map((test,i) =>
+  test.cmd ? verify(test.where,test.cmd,test.how,i) : {
+    id:key+'-'+i,title:test.title,proof:i,where:test.where,must:true,done:c=>c.proof(i),
+    how:(test.test ? 'Open M → '+tab+'. Press '+test.title+'. ' : '')+test.how,learned:'',
+  });
+
 for (const t of POWER_LIGHT) {
   FIELD_NOTES[t.id] = t.prompt;
   const atRack = (id, title, how, learned, done) => ({ id, title, where:'WALL', must:true,
@@ -251,9 +258,7 @@ for (const t of POWER_LIGHT) {
   SHIFT_COACH[t.id] = [
     ...(t.inspect ? [inspect('inspect', ...t.inspect, t.observation)] : []),
     ...actions,
-    ...t.tests.map((test,i) => test.cmd ? verify(test.where,test.cmd,test.how,i) :
-      { id:'plant-' + i, title:test.title, proof:i, where:test.test ? 'WALL' : test.where, must:true, done:c => c.proof(i),
-        how:(test.test ? 'Open M → Plant. Press ' + test.title + '. ' : '') + test.how, learned:'' }),
+    ...wallProof(t,'Plant','plant'),
   ];
 }
 
@@ -265,9 +270,7 @@ for (const t of LOGBOOK) {
       { id:'manager',title:t.fixTitle,where:'WALL',must:true,
         how:'Open M → Operations. ' + t.walkthrough + ' Apply the settings.',learned:t.why,
         done:c => c.goal(0) && c.goal(1) },
-    ...t.tests.map((test,i) => test.cmd ? verify(test.where,test.cmd,test.how,i) :
-      { id:'desk-' + i,title:test.title,proof:i,where:test.where,must:true,done:c => c.proof(i),
-        how:(test.test ? 'Open M → Operations. Press ' + test.title + '. ' : '') + test.how,learned:'' }),
+    ...wallProof(t,'Operations','desk'),
   ];
 }
 
@@ -285,8 +288,16 @@ for (const t of BADGES) {
   SHIFT_COACH[t.id] = [
     inspect('inspect',...t.inspect,t.observation),
     ...actions,
-    ...t.tests.map((test,i) => test.cmd ? verify(test.where,test.cmd,test.how,i) :
-      {id:'access-' + i,title:test.title,proof:i,where:test.where,must:true,done:c=>c.proof(i),
-        how:'Open M → Access. Press ' + test.title + '. ' + test.how,learned:''}),
+    ...wallProof(t,'Access','access'),
+  ];
+}
+
+for (const t of FIRST_TRAIN) {
+  FIELD_NOTES[t.id] = t.prompt;
+  SHIFT_COACH[t.id] = [
+    inspect('inspect',...t.inspect,t.observation),
+    {id:'cloud',title:t.fixTitle,where:'WALL',must:true,
+      how:'Open M → Cloud. ' + t.walkthrough,learned:t.why,done:goal(0)},
+    ...wallProof(t,'Cloud','station'),
   ];
 }

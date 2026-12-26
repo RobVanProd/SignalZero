@@ -169,6 +169,21 @@ export const BRIEF_CHECKS = {
   M55: check('The subject alternative names', 'The client’s source port',
     'The service identity must cover the name requested by the client. The source port changes between connections.',
     'Check how many DNS labels each wildcard could cover. Then check validity and issuer.'),
+  M56: check('The pool behind the public listener', 'The desk’s cable is disconnected',
+    'A health response at the front end proves that the request reached it. The application workers can still be unavailable.',
+    'Compare the ports and test the paths that answer while a worker is loading.'),
+  M57: check('The gateway’s public source', 'The worker’s private address',
+    'For this outbound connection the translator substitutes a public source and remembers where the reply goes.',
+    'Check the address recorded at the vendor and the mapping on the worker separately.'),
+  M58: check('52000', '443',
+    'The reply goes back to the client’s source port. The server now sends from 443.',
+    'Read both directions of the exchange and compare them with the stateless port filter.'),
+  M59: check('No, it depends on placement', 'Yes, half of 540 is always available',
+    'Losing a hall removes the workers in that hall. The remaining count depends on where each worker runs.',
+    'Test an East loss and a West loss separately. Compare the surviving rate with demand.'),
+  M60: check('The AAAA record', 'The MX record',
+    'AAAA provides the IPv6 address. MX directs mail. Clients can keep an earlier A or AAAA result for its remaining lifetime.',
+    'Compare the IPv4 and IPv6 clients before and after the cached records expire.'),
 };
 
 // Keep the two positions balanced and stable within an incident. Nothing

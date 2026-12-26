@@ -82,5 +82,6 @@ const warmups = [
   'F61', 'F13', 'F50', 'F14', 'F15',
   'F32', 'F32', 'F31', 'F102', 'F101',
   'F28', 'F59', 'F73', 'F58', 'F05',
+  'F22', 'F21', 'F23', 'F99', 'F38',
 ];
 export const primerFor = id => fieldMission(warmups[Number(id.slice(1)) - 1]);

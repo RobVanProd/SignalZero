@@ -1,6 +1,7 @@
 // Application services: DHCP (server, relay, client), DNS (authoritative + forwarding, Windows cache), HTTP(S).
 import { flushNeigh } from './neighbor.js';
 import { APP, certificateProblem, protectedRoute } from './badges.js';
+import { BOARD, boardResponse } from './station-cloud.js';
 import { fmtIp, parseIp, inSubnet, isApipa } from './ipv4.js';
 import { parseDhcpd, dhcpdRefusal, subnetOptions, isAuthoritative, networkKey } from './parsers/dhcpd.js';
 import { parseZone, zoneLoadFailure } from './parsers/zone.js';
@@ -675,10 +676,11 @@ export function serverAnswer(eng, server, qname, qtype = 'A', depth = 0, record 
   if (server.services['public-dns']?.active) {
     const rec = eng.s.internet.names[qname];
     const rec6 = eng.s.internet.names6?.[qname]; // ---- ipv6: AAAA records
+    const ttl = eng.s.internet.ttl?.[qname] ?? 300;
     if (!rec && !rec6) return { rcode: 'NXDOMAIN', answers: [], aa: false };
-    if (qtype === 'AAAA') return { rcode: 'NOERROR', answers: rec6 ? [{ name: qname, type: 'AAAA', ttl: 300, addr6: parseIp6(rec6) }] : [], aa: false };
+    if (qtype === 'AAAA') return { rcode: 'NOERROR', answers: rec6 ? [{ name: qname, type: 'AAAA', ttl, addr6: parseIp6(rec6) }] : [], aa: false };
     if (!rec || qtype !== 'A') return { rcode: 'NOERROR', answers: [], aa: false }; // the name exists, but not with this type (NODATA)
-    return { rcode: 'NOERROR', answers: [{ name: qname, type: 'A', ttl: 300, addr: parseIp(rec) }], aa: false };
+    return { rcode: 'NOERROR', answers: [{ name: qname, type: 'A', ttl, addr: parseIp(rec) }], aa: false };
   }
   const svc = server.services.named;
   if (!svc?.active) return { rcode: 'NOSERVICE', answers: [] };
@@ -977,9 +979,11 @@ export function httpRequest(eng, client, url, opts = {}) {
         certNames:names,problem} };
   }
   const managed = server.id === APP && eng.s.badges && protectedRoute(eng,client.id,u,opts.record ?? true);
-  const route = managed || site.routes?.[u.path] || site.routes?.['*'] || { status: 404, body: '<html><head><title>404 Not Found</title></head></html>', type: 'text/html' };
+  const board = eng.s.cloud && site.station && u.host === BOARD && boardResponse(eng.s.cloud,server.id,u.path,win.sport);
+  const route = board || managed || site.routes?.[u.path] || site.routes?.['*'] || { status: 404, body: '<html><head><title>404 Not Found</title></head></html>', type: 'text/html' };
   const status = route.status;
   const r = { ...base, stage: 'http', ok: status >= 200 && status < 400, status, body: route.body, type: route.type || 'application/json', server, site, rttMs: p.rttMs };
   if (managed) r.access = {logged:managed.logged};
+  if (board) r.board = board.board;
   return r;
 }

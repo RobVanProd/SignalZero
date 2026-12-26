@@ -1,3 +1,4 @@
+import { StationPanel } from './station-cloud.js';
 import { RemotePanel } from './remote.js';
 import { WirelessPanel } from './wireless.js';
 import { TunnelPanel } from './tunnels.js';
@@ -77,9 +78,10 @@ export class MapWindow {
   // Earlier equipment can still be active. Prioritize this incident's controls.
   get servicePanel() {
     const m = this.app.mission(), s = this.app.eng.s;
-    if (m?.badges) return ['badges','Access',BadgePanel];
-    if (m?.operations) return ['operations','Operations',OperationsPanel];
-    if (m?.plant) return ['plant','Plant',PlantPanel];
+    if (m?.wall) {
+      const {key,label} = m.wall;
+      return [key,label,{plant:PlantPanel,operations:OperationsPanel,badges:BadgePanel,cloud:StationPanel}[key]];
+    }
     if (s.vpn) return ['tunnels','Tunnels',TunnelPanel];
     if (s.remote) return ['remote','Remote site',RemotePanel];
     if (s.wlan) return ['wireless','Wireless',WirelessPanel];

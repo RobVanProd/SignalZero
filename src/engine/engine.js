@@ -3,6 +3,7 @@ import { linkStatus } from './link.js';
 import { batteryReport } from './plant.js';
 import { EDGE, opsFlow, logEvent, traffic, advanceWanCounters } from './operations.js';
 import { badgeChecks, CLINIC, STAFF, ROTA } from './badges.js';
+import { servicePlan,TIMETABLE } from './station-cloud.js';
 import { syncTunnels, tunnelFlow } from './vpn.js';
 import { applyStp, tickStp, detectStorms, flood, carries } from './switching.js';
 import { routeTable, l3Ifaces } from './routing.js';
@@ -513,6 +514,14 @@ export class Engine {
     const s = this.s;
     if (s.vpn) syncTunnels(this);
     for (const [n, f] of s.flows.entries()) {
+      if (f.kind === 'cloud') {
+        const policy = servicePlan(s.cloud);
+        const req = httpRequest(this,s.devices[f.from],TIMETABLE,{record:false,sport:52400});
+        const ok = policy.ok && req.status === 200 && !!req.board;
+        const detail = policy.ok && !ok ? 'Check public service path' : policy.detail;
+        s.flowState[f.id] = {t:s.t,degraded:false,ok,detail,links:[]};
+        continue;
+      }
       if (f.kind === 'badges') {
         const policy = badgeChecks(this);
         const request = httpRequest(this,s.devices[STAFF],'https://' + CLINIC + ROTA,{record:false,sport:52300});

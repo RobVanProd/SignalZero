@@ -8,6 +8,8 @@ import { opsTest } from '../../src/game/operations.js';
 import { repairOps } from '../../src/content/logbook.js';
 import { accessTest,collectRadio } from '../../src/game/badges.js';
 import { repairBadges } from '../../src/content/badges.js';
+import { repairCloud } from '../../src/content/first-train.js';
+import { cloudTest } from '../../src/game/station-cloud.js';
 import { repairPlant } from '../../src/content/power-light.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -199,6 +201,13 @@ for (const m of MISSIONS.filter(m => ['M05','M06','M07','M08','M09','M10'].inclu
       if (s.proof !== undefined && camp.evidenceStatus()[s.proof].ok) continue;
       assert.equal(coach.current()?.id, s.id, m.id + ' expected ' + s.id);
       if (s.open) { open(s.open); continue; }
+      if (m.cloud && !s.cmd) {
+        if (s.id === 'cloud') assert.ok(repairCloud(eng));
+        else assert.ok(cloudTest(eng,m.cloud.tests[s.proof].test).ok,s.id);
+        camp.evaluate('action');
+        coach.update();
+        continue;
+      }
       if (m.badges && !s.cmd) {
         if (s.id === 'access') assert.ok(repairBadges(eng));
         else if (s.id === 'collect') assert.ok(collectRadio(eng,'ST-19'));

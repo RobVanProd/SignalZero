@@ -4,7 +4,7 @@ export function serviceMission(key,label,act,begin,repair,state=key) {
   return order => {
     const { id,title,code,brief,task,goals,tests,adjust,tryIt,problem,observation,why } = order;
     return {
-      id,title,code,brief,[key]:order,goals,act,station:'map',radioStart:brief,radioWin:order.win,
+      id,title,code,brief,[key]:order,wall:{key,label,state,phase:order.phase},goals,act,station:'map',radioStart:brief,radioWin:order.win,
       task:task + ' Use M → ' + label + ' or the service wall.',objectives:[...order.objectives,'5.1'],
       setup:eng => begin(eng,order.phase),
       constraints:[{label:'Keep other district services online',check:e => e.s[state].baseline.every(id => e.s.flowState[id]?.ok)}],
