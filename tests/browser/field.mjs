@@ -272,6 +272,15 @@ async function connections() {
   await p.keyboard.press('Escape');
   await btn(p, /field missions/i, '#title').click();
   await p.locator('.fd-intro').waitFor();
+  await btn(p, /network\+ practice plan/i).click();
+  await p.locator('[data-domain="3"]').click();
+  const page = p.locator('[data-obj="3.1"]');
+  await page.locator('.fp-night summary').click();
+  await page.locator('[data-night="3.1"]').click();
+  assert.equal(await p.locator('#shift-topic').inputValue(),'3.1');
+  await p.keyboard.press('Escape');
+  await p.locator('[data-obj="3.1"][open]').waitFor();
+  await p.keyboard.press('Escape');
   await btn(p, /training route/i).click();
   await btn(p, /start lesson 1\b/i).waitFor();
   await p.locator('[data-workshop=L01]').click();

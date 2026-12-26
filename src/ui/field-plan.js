@@ -35,6 +35,11 @@ function detailsFor(o, desk, expanded) {
       jobs.length > 1 && h('details', {}, h('summary', {}, 'All linked field missions  ·  ' + jobs.length), buttons(...jobs.map(j => labels(j)))),
       h('details', {}, h('summary', {}, 'Night incidents  ·  ' + missions.filter(t => t.done).length + ' / ' + missions.length + ' solved'),
         h('ul', {}, missions.map(t => h('li', {}, t.id, '  ·  ', t.title, h('small', {}, t.done ? 'Solved' : 'On the night shift'))))),
+      h('details', { class:'fp-night' }, h('summary', {}, 'Night challenge  ·  ' + (o.night.delayed ? 'Rechecked' :
+        o.night.unguided ? 'Solved without hints' : 'Try without hints')),
+        h('p', {}, 'Solve a new ticket involving ' + o.id + ' without hints. A hint-free success at least 24 hours after your first successful night repair on that objective counts as delayed practice.'),
+        desk.host.room ? buttons(button('Draw a ticket for ' + o.id, () => desk.exit('ticket', {topic:o.id}),
+          'small ghost', { 'data-night':o.id })) : h('p', {}, 'Open Night Shift challenge on the main title screen and select ' + o.id + ' under Practice focus.')),
       points('Field decisions and readings', o.applied,
         'These jobs use the topic in a choice or a measurement. Closing a job earns no course points.'),
       points('Background for separate study', o.context,

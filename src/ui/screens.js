@@ -12,7 +12,7 @@ import { cityLine } from '../exam/skyline.js';
 import { PLACE, DISTRICT_IDS, districtStates } from '../brand/halden.js';
 import { MISSIONS, ACTS } from '../content/missions.js';
 import { OBJECTIVES, DOMAINS } from '../content/objectives.js';
-import { CHALLENGE_TOPICS } from '../content/challenges.js';
+import { CHALLENGE_TOPICS, ALL_FAULTS } from '../content/challenges.js';
 import { REVIEWS } from '../content/challenge-review.js';
 import { evidence, recommend, TRANSFER_LABS } from '../game/progress.js';
 import { shiftMinutes } from '../game/playtest.js';
@@ -250,23 +250,42 @@ export function missionSelect(app) {
   const ov = overlay(card, { onClose: back, dismissable: false });
 }
 
-export function challengeSetup(app) {
-  const focus = recommend(app.progress).filter(r => r.coverage === 'core').slice(0, 3).map(r => r.id);
+export function challengeSetup(app,initial) {
+  const focus = recommend(app.progress).filter(r => CHALLENGE_TOPICS.has(r.id) && r.id !== '5.1').slice(0,3).map(r => r.id);
+  const topic = h('select', { id:'shift-topic', class:'shift-topic' },
+    h('option', {value:'auto'},'Suggested  /  ' + focus.join(' · ')),
+    h('option', {value:'any'},'Any objective'),
+    Object.entries(DOMAINS).map(([id,d])=> h('optgroup', { label:d.name },
+      OBJECTIVES.filter(o => String(o.domain) === id && CHALLENGE_TOPICS.has(o.id)).map(o =>
+        h('option',{value:o.id},o.id + '  ·  ' + o.title)))));
+  const description = h('p',{class:'muted small',role:'status'});
+  function update() {
+    const id = topic.value;
+    const o = OBJECTIVES.find(row => row.id === id);
+    const count = ALL_FAULTS.filter(f=>id==='5.1' || f.objectives.includes(id)).length;
+    description.textContent = id === 'auto' ? 'One of the three objectives above will appear. These have the least evidence or are due for review.' :
+      id === 'any' ? 'Draw from all ' + ALL_FAULTS.length + ' fault types. Find out which objectives you used after the repair.' :
+      o.title + '  /  A matching fault is guaranteed. ' + plural(count,'fault type') + ' available.';
+  }
+  if (CHALLENGE_TOPICS.has(initial)) topic.value = initial;
+  topic.addEventListener('change',update);
+  update();
   let faults = 1;
   const seg = segments([[1, 'One fault'], [2, 'Two faults']], faults, n => { faults = n; }, { 'aria-label': 'Difficulty' });
   const back = () => { ov.remove(); app.goHome(); };
   const card = sheet({ form: 'request', eyebrow: 'Night Shift challenge', title: 'Unseen faults, new addressing' }, [
-    h('p', {}, 'A fully working district with a different addressing plan and VLAN numbers. Something breaks. You get a trouble ticket with user symptoms only. No trainer notes, no step hints, and the packet capture shows where traffic stopped but not why.'),
-    h('p', { class: 'muted' }, 'Before handing it to you, the generator proves the challenge is solvable: it breaks a healthy copy and repairs it with a reference fix.'),
+    h('p', {}, 'Take over a district with new addresses and VLAN numbers. Use the caller’s symptoms, recent changes and your own tests. The coach stays off. A requested hint changes this result to assisted.'),
+    h('p', { class:'muted' }, 'The generator tests a repair on a copy before sending the ticket. A second fault can hide behind the first.'),
     h('div', { class: 'form', style: { marginTop: '14px' } }, h('span', { class: 'lab' }, 'Difficulty'), seg,
-      h('span', { class: 'lab' }, 'Focus (from your evidence gaps)'), objectiveTags(focus)),
-  ], [h('button', { class: 'btn', onclick: back }, 'Back'), h('button', { class: 'btn primary', onclick: () => { ov.remove(); app.startChallenge({ faults, focus }); } }, 'Generate shift', icon('go'))]);
+      h('label', { for:'shift-topic' }, 'Practice focus'), h('div', { class:'shift-choice' }, topic, description)),
+  ], [h('button', { class: 'btn', onclick: back }, 'Back'), h('button', { class: 'btn primary', onclick: () => { ov.remove(); app.startChallenge({ faults, focus, topic:topic.value }); } }, 'Generate shift', icon('go'))]);
   const ov = overlay(card, { onClose: back, dismissable: false });
 }
 
 export function ticket(app, ch, onGo) {
   const card = sheet({ form: 'ticket', tone: 'pink', eyebrow: `Trouble ticket · INC-${String(ch.seed).slice(-6)}`, title: 'Night Shift', side: skyline(districtStates(ch.eng.s)), info: [['Received', clockText(ch.eng.s.t)], ['Hints', 'On request'], ['Notes', 'None']] }, [
     h('h4', {}, 'Reported by users'), h('ul', { class: 'clean' }, ch.ticket.map(t => h('li', {}, t))),
+    ch.duty && h('p', {}, h('b', {}, 'Service wall  /  M → ' + ch.duty.wall.label), '  ·  Site records, controls and acceptance tests are on the wall.'),
     h('h4', {}, 'Recent change records'), h('ul', { class: 'clean mono small' }, ch.eng.s.changeLog.map(c => h('li', {}, c.desc))),
     h('p', { class: 'muted small' }, 'Check the new addresses in M → IPAM & docs. Restore every service. Then follow the Verify list to retest the affected users after your last change.'),
   ], h('button', { class: 'btn primary', onclick: () => { ov.remove(); onGo(); } }, 'Take the ticket', icon('go')));
@@ -327,7 +346,7 @@ export function skills(app) {
     info: [['Campaign', marks.filter(m => m.campaign).length + ' / ' + marks.length],
       ['Unguided', marks.filter(m => m.unguided).length + ' / ' + CHALLENGE_TOPICS.size]] }, [
     h('p', { class: 'muted small' }, 'Campaign marks a solved incident. Unguided marks a randomized Night Shift ticket solved without hints. Delayed marks a hint-free ticket at least a day after your first success on that objective. Transfer is a lab you report yourself. Each column stands on its own.'),
-    h('p', { class: 'muted small' }, 'A dash (—) means there is no randomized night ticket for that objective. Core topics recur across the district. Partial topics cover selected skills. These marks record practice and cannot predict an exam score.'),
+    h('p', { class: 'muted small' }, 'Use Practice focus in Night Shift challenge to draw a ticket for any objective. Core topics recur across the district. Partial topics cover selected skills. These marks record practice and cannot predict an exam score.'),
     field && h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => app.openField() }, 'Day shift · Field missions'), '  /  Separate record  ·  ', field.done, ' closed  ·  ', field.solo, ' solo  ·  ', field.retained, ' rechecked  ·  ',
       h('button', { class: 'linkish', type: 'button', onclick: () => app.openField('plan') }, 'Network+ practice plan')),
     h('div', { class: 'ladder' }, ['ID', 'Objective', 'Campaign', 'Unguided', 'Delayed', 'Transfer'].map(x => h('div', { class: 'lh' }, x)), rows),

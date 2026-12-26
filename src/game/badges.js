@@ -1,4 +1,5 @@
 import { addPort,device,link,macCisco,macFromIndex } from '../engine/model.js';
+import { net } from '../content/district.js';
 import { parseIp } from '../engine/ipv4.js';
 import { httpRequest } from '../engine/services.js';
 import { APP, CLINIC, ROTA, ROUNDS, PUBLISH, STAFF, NURSE, ROLES, BUNDLES, FACTORS, SCOPES,
@@ -23,7 +24,6 @@ const faults = [
 ];
 const valid = (c,phase) => c && Object.entries(BADGE_CONTROLS[phase]).every(([key,values]) => values.includes(c[key]));
 const radio = 'LOBBY-RADIO';
-const slot = 'Gi0/11';
 
 function install(eng,id) {
   const choice = BUNDLES[id];
@@ -31,17 +31,17 @@ function install(eng,id) {
   site.cert = {names:[choice.name],issuer:choice.issuer,expired:!!choice.expired,untrusted:!!choice.untrusted};
 }
 
-function addRadio(eng) {
+function addRadio(eng,slot) {
   const s = eng.s;
   const ap = device(radio,'host','appliance',{index:97,role:'Lobby radio',zone:'lobby',
-    ipcfg:{dhcp:false,static:{addr:parseIp('10.42.30.239'),len:24,gw:parseIp('10.42.30.1'),dns:[]}}});
+    ipcfg:{dhcp:false,static:{addr:parseIp(net(s.params,'guest',239)),len:24,gw:parseIp(net(s.params,'guest',1)),dns:[]}}});
   addPort(ap,'eth0');
   s.devices[radio] = ap;
   s.links['lobby-extra'] = link('lobby-extra',['ACCESS-SW',slot],[radio,'eth0'],{lengthM:35});
-  Object.assign(s.devices['ACCESS-SW'].ports[slot],{mode:'access',accessVlan:30,adminUp:true,description:'LOBBY JACK L-11'});
+  Object.assign(s.devices['ACCESS-SW'].ports[slot],{mode:'access',accessVlan:s.params.vlans.guest,adminUp:true,description:'LOBBY JACK L-'+slot.split('/')[1]});
 }
 
-export function beginBadges(eng,phase) {
+export function beginBadges(eng,phase,slot='Gi0/11') {
   const s = eng.s;
   eng.evaluateFlows({record:false});
   const baseline = s.flows.filter(f => f.id !== 'badges' && s.flowState[f.id]?.ok).map(f => f.id);
@@ -49,7 +49,7 @@ export function beginBadges(eng,phase) {
   s.badges = {phase,baseline,config,readings:{}};
   s.devices[CORE].services.freeradius = {kind:'radius',active:true,listen:[1812,1813].map(port=>({port,proto:'udp',family:4}))};
   install(eng,config.bundle);
-  if (phase === 3) addRadio(eng);
+  if (phase === 3) addRadio(eng,slot);
   if (!s.flows.some(f=>f.id==='badges')) s.flows.push({
     id:'badges',from:STAFF,kind:'badges',label:'Clinic access policy',district:'security',
   });
@@ -92,7 +92,7 @@ export function radioInventory(eng) {
     { tag:'HM-21',name:s.wlan.config.ssid,bssid:macCisco(ap.ports.wlan0.mac),
       uplink:macCisco(ap.ports.eth0.mac),air:ap.powered !== false,port:'Gi0/6',authorized:true },
     { tag:'ST-19',name:s.wlan.config.ssid,bssid:macCisco(macFromIndex(extra.index,2)),
-      uplink:macCisco(extra.ports.eth0.mac),air:extra.powered !== false,port:slot,authorized:false },
+      uplink:macCisco(extra.ports.eth0.mac),air:extra.powered !== false,port:s.links['lobby-extra'].a.port,authorized:false },
   ];
 }
 

@@ -110,6 +110,9 @@ export function execute(eng, sess, line) {
 // output. A different interface, empty pipe or rejected command is no proof.
 function readings(os,line,lines=[]) {
   if (os === 'ios' && /^(?:do\s+)?sh(?:o|ow)?\s/i.test(line)) {
+    if (/^(?:do\s+)?sh(?:o|ow)?\s+sta\S*/i.test(line) &&
+        lines.some(s => typeof s === 'string' && s.trim() === 'transport input ssh')) return { sshSaved:true };
+    if (lines.some(s => typeof s === 'string' && /^Gi0\/6\s+auto\s+on\s+7\.0\s/.test(s))) return { poweredPhone:true };
     const up = [];
     for (const text of lines) {
       if (typeof text !== 'string') continue;

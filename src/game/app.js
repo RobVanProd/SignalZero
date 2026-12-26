@@ -246,6 +246,7 @@ export class App {
   }
 
   homeLabel() {
+    if (typeof this.back?.field === 'string' && this.back.field.startsWith('plan-')) return 'Back to the practice plan';
     if (this.back?.field?.origin) return 'Back to ' + this.back.field.origin;
     return this.back?.field ? 'Back to the training route' : this.back ? 'Back to the course' : 'Title screen';
   }
@@ -777,7 +778,7 @@ export class App {
     }
     this.goHome();
   }
-  openChallengeSetup() { this.hideTitle(); S.challengeSetup(this); }
+  openChallengeSetup(topic) { this.hideTitle(); S.challengeSetup(this,topic); }
 
   /** Leave the underlying title, briefing, course or menu exactly where it was. */
   openField(id) {
@@ -791,6 +792,10 @@ export class App {
       exitText: this.exam ? 'Back to course' : this.mode === 'title' ? 'Leave desk' : 'Back to shift',
       exit: (view, args) => {
         this.fieldDesk = null;
+        if (room && view === 'ticket') {
+          this.back = { field:'plan-' + args.topic };
+          return this.openChallengeSetup(args.topic);
+        }
         if (room && view === 'district') {
           this.back = { field: args.origin ? args : 'route-' + (args.stage + 1) };
           if (lessonById(args.id)) return this.openLesson(args.id, { startAt: args.startAt });

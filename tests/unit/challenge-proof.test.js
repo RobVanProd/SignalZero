@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cli } from '../../src/content/faults.js';
-import { ChallengeRun, FAULTS, generateChallenge, healthReport } from '../../src/content/challenges.js';
+import { ChallengeRun, ALL_FAULTS as FAULTS, generateChallenge, healthReport } from '../../src/content/challenges.js';
 import { proofFor } from '../../src/content/challenge-proof.js';
 import { REVIEWS } from '../../src/content/challenge-review.js';
 import { fieldMission } from '../../src/field/index.js';

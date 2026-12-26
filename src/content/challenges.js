@@ -6,16 +6,18 @@ import { Engine } from '../engine/engine.js';
 import { shiftRadio } from '../game/wlan.js';
 import { evaluateRadio } from '../engine/wireless.js';
 import { proofFor } from './challenge-proof.js';
+import { DUTY_FAULTS, dutyOrder, dutyChecks, additionalService, specialistReport } from './duty-faults.js';
 import { buildDistrict, DEFAULT_PARAMS } from './district.js';
 import { MISSIONS, enableFlows } from './missions.js';
 import { saveAllConfigs } from '../cli/ios-show.js';
 import { FAULTS } from './faults.js';
 export { FAULTS };
+export const ALL_FAULTS = [...FAULTS, ...DUTY_FAULTS];
 
 // Every randomized incident exercises the troubleshooting method. Other
 // objectives only earn a mark if a matching fault is actually in the ticket.
 const topics = faults => [...new Set([...faults.flatMap(f => f.objectives), '5.1'])];
-export const CHALLENGE_TOPICS = new Set(topics(FAULTS));
+export const CHALLENGE_TOPICS = new Set(topics(ALL_FAULTS));
 
 export function rngFrom(seed) {
   let a = seed >>> 0;
@@ -92,6 +94,8 @@ export function healthReport(eng) {
       guest.label = !rf.identity ? 'Guest Wi-Fi · check client profiles' : 'Guest Wi-Fi · check airtime and payload';
     }
   }
+  const duty = additionalService(eng);
+  if (duty) flows.push(duty);
   const storm = eng.storms().size > 0;
   return { ok: flows.every(f => f.ok) && !storm, flows, storm };
 }
@@ -113,6 +117,8 @@ const COMPLAINTS = {
 };
 
 function complaint(eng, id) {
+  const message = specialistReport(eng,id);
+  if (message) return message;
   const st = eng.s.flowState[id];
   const works = id === 'voice' ? st?.metric?.mos > 1 : st?.ok; // a call that connects, a page that opens
   return COMPLAINTS[id][works ? 1 : 0] ?? COMPLAINTS[id][0];
@@ -134,7 +140,9 @@ const HINTS = {
 };
 
 /**
- * Generate a verified challenge. opts: { faults: 1|2, focus: [objective ids], seed }
+ * Generate a verified challenge. A bare seed replays the original pool.
+ * The full district uses topic: an objective ID, 'any' or 'auto'. The
+ * first fault owns the wall. A second fault uses a separate station.
  * Returns { eng, seed, params, faults: [{ id, title, objectives, ctx }], ticket, objectives }
  */
 export function generateChallenge(seed, opts = {}) {
@@ -144,12 +152,19 @@ export function generateChallenge(seed, opts = {}) {
   const h0 = healthReport(base);
   if (!h0.ok) throw new Error(`healthy build is not healthy for seed ${seed}: ${JSON.stringify(h0.flows.filter(f => !f.ok))}`);
   const snapshot = base.snapshot();
-  const n = opts.faults ?? 1;
+  const n = opts.faults === 2 ? 2 : 1;
   const weighted = FAULTS.flatMap(f => (opts.focus?.some(o => f.objectives.includes(o)) ? [f, f, f] : [f]));
+  const first = opts.primary ? ALL_FAULTS.filter(f => f.id === opts.primary) :
+    opts.topic ? ALL_FAULTS.filter(f => {
+      if (opts.topic === 'auto') return !opts.focus?.length || opts.focus.some(o => o === '5.1' || f.objectives.includes(o));
+      return ['any','5.1'].includes(opts.topic) || f.objectives.includes(opts.topic);
+    }) : weighted;
+  if (!first.length) throw new Error('No such challenge topic');
+  const second = FAULTS.filter(f => !f.id.startsWith('wifi-'));
   for (let attempt = 0; attempt < 12; attempt++) {
-    const chosen = [];
+    const chosen = [pick(rng,first)];
     while (chosen.length < n) {
-      const f = pick(rng, weighted);
+      const f = pick(rng, DUTY_FAULTS.includes(chosen[0]) ? second : weighted);
       if (!chosen.includes(f)) chosen.push(f);
     }
     // a service is stopped last: the other fault may restart it on its way in, and the ticket would name a fault that is not there
@@ -175,14 +190,14 @@ export function generateChallenge(seed, opts = {}) {
       rest.advance(3);
       return healthReport(rest).flows.filter(x => !x.ok && failing.includes(x.id)).map(x => x.id);
     });
-    if (!proofFor(eng, groups).length) continue;
+    if (groups.some(group => !group.length) || !assignmentChecks(eng,groups,chosen).length) continue;
     saveAllConfigs(eng); // whoever made the change also saved it: startup and running configuration agree
     eng.s.changeLog = ctxs.map(c => ({ t: eng.s.t - 600, desc: c.change, actor: 'change record', seq: 0 }));
     eng.s.events = [];
     eng.s.eventSeq = 0;
     eng.s.changeSeq = 0;
     return {
-      eng, seed, params,
+      eng, seed, params, duty:dutyOrder(eng),
       faults: chosen.map((f, i) => ({ id: f.id, title: f.title, objectives: f.objectives, ctx: ctxs[i] })),
       failing, groups,
       ticket: failing.map(id => complaint(eng, id)),
@@ -191,6 +206,15 @@ export function generateChallenge(seed, opts = {}) {
     };
   }
   throw new Error(`could not generate a verified challenge for seed ${seed}`);
+}
+
+function assignmentChecks(eng,groups,faults) {
+  if (!eng.s.duty) return proofFor(eng,groups);
+  const other = groups.filter((_,i)=>faults[i]?.id !== eng.s.duty);
+  const readings = proofFor(eng,other);
+  if (other.length && !readings.length) return [];
+  const all = dutyChecks(eng);
+  return [...all,...readings.filter(r => !all.some(t => t.label === r.label))];
 }
 
 /** Evaluates a challenge run: every flow healthy, no loop, and the player verified after the fix. */
@@ -207,7 +231,7 @@ export class ChallengeRun {
     this.untouched = new Engine(this.eng.snapshot());
     this.untouched.ensure();
     this.own = new Set(ch.failing);
-    this.checks = proofFor(this.eng, ch.groups || [ch.failing]);
+    this.checks = assignmentChecks(this.eng, ch.groups || [ch.failing],ch.faults);
     this.hurt = new Set();
   }
 
@@ -252,7 +276,7 @@ export class ChallengeRun {
 
   hint() {
     this.hints++;
-    const f = FAULTS.find(x => x.id === this.ch.faults[(this.hints - 1) % this.ch.faults.length].id);
+    const f = ALL_FAULTS.find(x => x.id === this.ch.faults[(this.hints - 1) % this.ch.faults.length].id);
     return f.hint || HINTS[f.objectives[0]] || 'Start where the user is: reproduce the symptom, then test one layer at a time.';
   }
 }

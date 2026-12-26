@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHALLENGE_TOPICS, FAULTS } from '../../src/content/challenges.js';
+import { CHALLENGE_TOPICS, ALL_FAULTS as FAULTS } from '../../src/content/challenges.js';
 import { OBJECTIVES } from '../../src/content/objectives.js';
 import { emptyProgress, recordChallenge, recordMission, recordTransfer, evidence, level, TRANSFER_LABS } from '../../src/game/progress.js';
 
 test('the night shift has challenge evidence only for the objectives found in its fault library and method', () => {
   assert.deepEqual(CHALLENGE_TOPICS, new Set(['5.1', ...FAULTS.flatMap(f => f.objectives)]));
-  assert.equal(CHALLENGE_TOPICS.size, 14);
+  assert.equal(CHALLENGE_TOPICS.size, OBJECTIVES.length);
   assert.deepEqual(Object.keys(TRANSFER_LABS), OBJECTIVES.map(o => o.id));
   for (const o of OBJECTIVES.filter(o => o.coverage === 'core')) assert.ok(CHALLENGE_TOPICS.has(o.id));
 });

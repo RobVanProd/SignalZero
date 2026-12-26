@@ -85,8 +85,8 @@ See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.m
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (60 incidents, one persistent network, optional step-by-step coaching throughout) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. Act III pairs similar symptoms across eight handover calls covering port state, trunk tags, DNS, HTTPS, PAT, return routes, IPv6 neighbors and a two-fault finale. In Act IV, ten linked calls combine the district network with remote wireless, power, policy, monitoring and recovery work. Act V has five lobby Wi-Fi incidents. The radio settings change the actual simulated link. Act VI adds five incidents covering split and full tunnels, return routes, MTU and standby testing. Act VII adds five calls about fiber, powered endpoints and emergency supplies. Act VIII adds time, logging, polling, flow control and configuration recovery. Act IX checks identity, authorization, audit records, radio inventory and service trust. Act X adds cloud routing, readiness, capacity planning and dual-stack recovery. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. Read the latest sign-off for each completed call. |
-| **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 24, a trouble ticket that names symptoms only. The generator proves each challenge is solvable before handing it out. Verify the affected services after your last change. Each closure explains the underlying fault and suggests a related exercise. |
-| **Skill evidence** | Separate campaign, unguided, delayed and self-reported lab evidence. The randomized night tickets exercise 14 objectives. A dash marks unavailable checks. |
+| **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 40, a caller report and a change log. Choose any of the 25 headings under **Practice focus**, follow a recommendation or ask for a surprise. The generator proves each challenge is solvable before handing it out. Verify the affected services after your last change. Each closure explains the underlying fault and suggests a related exercise. |
+| **Skill evidence** | Separate campaign, unguided, delayed and self-reported lab evidence. Every objective has at least one randomized ticket. The record distinguishes recurring topics from headings where only selected skills are practiced. |
 
 Design rules:
 
@@ -135,7 +135,8 @@ docs/           simulation model, curriculum, course, identity, QA status and th
 npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through desktop and phone controls, after a build
-npm run test:field      # lessons 2–6, field jobs, dispatch calls, offline mode and saves
+npm run test:field      # orientation, lessons 2–10, field jobs, dispatch calls, offline mode and saves
+node scripts/night-check.mjs 14  # try every type alone and paired on 14 site plans
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 npm run dev             # rebuild on every change
 node scripts/tools-compare.mjs     # server consoles vs recorded output of the real Ubuntu tools (also part of npm test)

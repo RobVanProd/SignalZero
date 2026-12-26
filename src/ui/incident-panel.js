@@ -12,7 +12,7 @@ export class IncidentPanel {
   constructor(app,kind,state) {
     this.app = app;
     this.p = state;
-    this.order = app.mission()[kind];
+    this.order = (app.mission() || app.challenge.ch.duty)[kind];
     this.status = h('div',{class:'fd-status',role:'status'});
     this.pane = h('div',{class:'fd-scroll scroll',tabindex:-1});
     this.el = h('div',{class:'fd fd-live pl ' + kind},this.status,this.pane);
@@ -78,7 +78,7 @@ export class IncidentPanel {
     const {text,up} = this.live();
     this.tick?.();
     const step = app.coach.active && app.coach.current();
-    const tests = app.campaign.evidenceStatus();
+    const tests = app.campaign?.evidenceStatus() || app.challenge.evidence();
     const key = JSON.stringify([tests,step?.id,up,text,eng.s.changeSeq]);
     if (key === this.last) return;
     this.last = key;

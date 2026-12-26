@@ -15,6 +15,7 @@ import { LESSONS } from '../../src/content/lessons.js';
 import { MISSIONS } from '../../src/content/missions.js';
 import { AIRWAVES, ADAPTER, PORTAL } from '../../src/content/airwaves.js';
 import { DISTANCE, TUNNEL_COMMANDS } from '../../src/content/long-distance.js';
+import { dutyGroup } from './duty.mjs';
 import { POWER_LIGHT } from '../../src/content/power-light.js';
 import { LOGBOOK } from '../../src/content/logbook.js';
 import { FIRST_TRAIN } from '../../src/content/first-train.js';
@@ -230,6 +231,7 @@ function wallAct(orders, work) {
 }
 
 const GROUPS = {
+  duty:dutyGroup(player,app,typed),
   async title(check) {
     const u = await player();
     const p = await u.tab();
@@ -1353,7 +1355,8 @@ const GROUPS = {
       await app(p, a => a.openSkills());
       const levels = await p.evaluate(() => { const c = document.querySelector('#ui > .overlay'); return { bars: [...c.querySelectorAll('.lv')].filter(e => !e.closest('[aria-hidden=true]')).length, words: c.textContent.match(/Evidence: [^.]+\./g)?.length }; });
       assert.deepEqual(levels, { bars: 0, words: 25 }, 'every level is written beside its bars');
-      assert.equal(await p.locator('.lv-skip').count(), 22, '11 objectives cannot earn the two night challenge marks');
+      assert.equal(await p.locator('.lv-skip').count(), 0, 'all 25 objectives can earn night challenge evidence');
+      assert.equal(await p.locator('.ladder .lv').count(),100);
       assert.equal(await p.locator('.labs .sideblock').count(), 25);
       await p.keyboard.press('Escape');
     });

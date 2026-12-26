@@ -4,7 +4,7 @@ import { bank } from '../exam/index.js';
 import { MISSIONS } from '../content/missions.js';
 import { DOMAINS } from '../content/objectives.js';
 import { EXAM_KEY, openRecord, standing } from '../game/exam.js';
-import { PROGRESS_KEY } from '../game/progress.js';
+import { PROGRESS_KEY, evidence } from '../game/progress.js';
 import { fieldFor } from './index.js';
 
 const need = p => p.state === 'seen' ? 2 : p.state === 'fading' ? 1 : 0;
@@ -40,7 +40,7 @@ export function practicePlan(store, status, now = Date.now()) {
       next.review.length ? next.applied.includes(next.review[0]) ? 'Practice a course point due for review' :
         'Background topic · Review in the course' : !next.status.done ? 'Start with a working example' :
         !next.status.solo ? 'Try a new site without coaching' : 'Practice on another site';
-    return { ...o, missions, jobs, next, reason, review, applied, context,
+    return { ...o, night:evidence(progress?.objectives?.[o.id]), missions, jobs, next, reason, review, applied, context,
       closed: count(jobs, 'done'), solo: count(jobs, 'solo'), due: count(jobs, 'due'), rechecked: count(jobs, 'retained') };
   });
   const domains = Object.entries(DOMAINS).map(([id, d]) => ({

@@ -1088,3 +1088,10 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
 .bn-resume{margin-bottom:13px;padding:6px 10px;border-left:3px solid var(--phos);font-size:14px;line-height:1.4;background:var(--panel2)}
 .bn-resume b{display:block;margin-bottom:2px;color:var(--phos)}
 .bn-resume .linkish{display:block;margin-top:3px}
+
+.shift-choice{min-width:0}
+.shift-topic{width:100%;max-width:100%;padding:8px;font:600 14px var(--sans);text-overflow:ellipsis;color:var(--type);background:var(--panel2);border:1.5px solid var(--rule2)}
+.shift-topic option,.shift-topic optgroup{color:var(--type);background:var(--panel)}
+.shift-choice p{margin:6px 0 0;line-height:1.35}
+.card .form:has(.shift-topic){grid-template-columns:minmax(92px,140px) minmax(0,1fr)}
+@media(max-width:600px){.card .form:has(.shift-topic){grid-template-columns:minmax(0,1fr)}}

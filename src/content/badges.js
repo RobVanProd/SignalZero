@@ -116,7 +116,7 @@ export function repairBadges(eng) {
     case 1: return configureBadges(eng,{staff:'front',nurse:'ward'});
     case 2: return configureBadges(eng,{revoked:'previous',closed:'previous',factors:'key'});
     case 3:
-      cli(eng)(sw,'enable','conf t',...ISOLATE);
+      cli(eng)(sw,'enable','conf t','interface '+eng.s.links['lobby-extra'].a.port,'shutdown','end');
       return collectRadio(eng,'ST-19');
     case 4: return configureBadges(eng,{bundle:'D'});
   }

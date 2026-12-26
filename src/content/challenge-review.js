@@ -1,6 +1,22 @@
 // Only shown after closure. Describe what distinguishes this failure
 // from the next similar-looking call. Don't assume which fix was used.
 export const REVIEWS = {
+  'optic-fit': ['F61', 'A converter can drop its copper port when the fiber side loses light. Check both module specifications against the run before touching the router configuration.'],
+  'optic-loss': ['F13', 'An optical link can come up without enough margin. Use the trace to find a large loss event, then verify the two receive levels against sensitivity.'],
+  'optic-pair': ['F50', 'Single-strand optics use complementary transmit and receive wavelengths. Two identical units can both transmit without either one hearing its peer.'],
+  handset: ['F14', 'The phone needs both negotiated power and a data link. The power table establishes the first. A call tests the second, including service quality.'],
+  'reserve-load': ['F15', 'Check every critical device, the two startup limits and the runtime separately. A half-hour estimate means little if the switch loses power at transfer.'],
+  'identity-service': ['F28', 'RADIUS authentication and accounting use different messages. A successful sign-in can coexist with a missing record at the accounting service.'],
+  'access-roles': ['F59', 'A role must permit the required reads and deny actions outside that job. The denial counts only when it comes from the application after authentication.'],
+  'lost-device': ['F73', 'A badge and a session are separate. Ending just one can leave access open. The replacement also needs factors of different types.'],
+  'spare-radio': ['F58', 'One network name can have legitimate coverage from several radios. Inventory, physical inspection and the wired MAC identify the unauthorized jack. A separate power supply can keep that transmitter on air.'],
+  'service-name': ['F05', 'A ping can succeed when an HTTPS client refuses the service identity. Check the requested name, expiration and trusted issuer before signing off the page.'],
+  'target-check': ['F22', 'The load balancer has its own listener. The workers have separate readiness and request listeners. A process can be alive while still loading data.'],
+  'feed-source': ['F21', 'A private worker can reach the feed through a NAT gateway. Compare the vendor’s observed source with the approved address and make sure the worker remains private.'],
+  'catalog-peer': ['F23', 'Routing and stateless filtering must both permit the return path. Replies target client ports. A broader prefix could also admit the next tenant.'],
+  'zone-reserve': ['F99', 'Count workers in each surviving hall. A large pool concentrated in one failure domain can meet the daily peak and still fail during a cut.'],
+  'region-move': ['F38', 'Promotion, DNS cache lifetime and the age of the copy determine different parts of recovery. Test both address families through expiry.'],
+  'management-console': ['F30', 'Local console access can outlast a remote management outage. Restoring the live VTY transport alone leaves a future restart at risk. Compare the saved line, then open a fresh authorized session.'],
   'port-shut': ['F01', 'An administratively disabled port stays dark with a known-good cable. Check the switch state before replacing the lead.'],
   'wrong-access-vlan': ['F07', 'A live port can put a client on the wrong network. Follow the untagged frame into its access VLAN, then check which pool answered.'],
   'trunk-pruned': ['F07', 'A trunk can carry one VLAN while dropping another. Trace the missing tag along both redundant paths before declaring failover safe.'],

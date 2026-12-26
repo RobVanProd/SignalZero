@@ -122,6 +122,10 @@ The tenant is an application model. It calculates the source seen by a vendor, t
 
 Zone and region tests operate on copies. In the regional exercise the previous DNS lifetime has already elapsed. The test refreshes the last old A and AAAA answers immediately before the move, checks the cached addresses one second before expiry and tries both families at expiry. The time budget includes detection, promotion and a full prepared TTL. This is the stipulated caching scenario. Actual clients, resolvers and replication delays can vary. The data loss bound assumes each scheduled copy completes on time.
 
+## Night Shift generator
+
+The title screen can draw from 40 fault types. Only one assignment at a time uses the physical plant, access or cloud desk. A second fault can affect another part of the same path. The engine tests each fault on its own, checks that a reference repair restores the combination and then asks for fresh evidence after the player's last change. A successful ticket records the recovery and verification. It cannot establish why the player chose the fix. The bare-seed API still uses the original 24-type pool for historical replay. Use `topic: 'any'` to include the new assignments.
+
 ## Relief calls
 
 For each incident, before saving a report, the game copies the repaired district. It uses one copy for the starting measurements and another for the proposed change and its measurements. The result retains short labels, outcomes and measured values. The report never stores a second full network. A nonstandard repair can change the results of a rehearsal. The explanation describes the underlying mechanism and the answer follows the simulated measurements.

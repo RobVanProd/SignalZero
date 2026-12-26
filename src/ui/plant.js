@@ -148,7 +148,7 @@ export class PlantPanel extends IncidentPanel {
 
   act(key, value) {
     const { app } = this;
-    if (app.scene || app.campaign.st.phase === 'complete') return;
+    if (app.scene || app.campaign?.st.phase === 'complete') return;
     const test = this.order.tests.find(t => t.test === key);
     if (key === 'clean' && value !== 30) {
       this.note.textContent = 'The ' + value + ' m connector passed inspection. Run a trace and compare the loss at each connection.';

@@ -39,7 +39,7 @@ export function ipamRows(p, eng) {
     { what: 'BRANCH LAN', subnet: `${bnet(p, 0)}/24`, gw: bnet(p, 1), notes: `Branch clinic (site ${branchSite(p)}), BRANCH-RTR Gi0/2` },
     // the line between the two sites goes into service with the last incident
     ...(eng.s.flows.some(f => f.id === 'branch') ? [{ what: 'Private WAN', subnet: `${BRANCH.wanNet}/30`, gw: '', notes: `EDGE-RTR Gi0/3 = ${BRANCH.edgeWan}, BRANCH-RTR Gi0/0 = ${BRANCH.branchWan}, over the carrier line` },
-      { what: 'Remote login', subnet: '', gw: '', notes: `SSH to BRANCH-RTR and BRANCH-PC: ${LAB_LOGIN.user} / ${LAB_LOGIN.password}` }] : []),
+      { what: 'Remote login', subnet: '', gw: '', notes: `SSH to ${eng.s.managementTarget ? 'EDGE-RTR, ' : ''}BRANCH-RTR and BRANCH-PC: ${LAB_LOGIN.user} / ${LAB_LOGIN.password}` }] : []),
     { what: 'Branch internet line', subnet: '198.51.100.8/30', gw: `${BRANCH.ispInet} (ISP)`, notes: `BRANCH-RTR Gi0/1 = ${BRANCH.inet}, PAT to the internet` },
     ...(eng.s.vpn ? [
       { what: 'On-call home LAN', subnet: '192.168.1.0/24', gw: '192.168.1.1', notes: 'ONCALL-WIFI is the home adapter. HOME-RTR translates to 203.0.113.200.' },
@@ -77,7 +77,7 @@ export class MapWindow {
 
   // Earlier equipment can still be active. Prioritize this incident's controls.
   get servicePanel() {
-    const m = this.app.mission(), s = this.app.eng.s;
+    const m = this.app.mission() || this.app.challenge?.ch.duty, s = this.app.eng.s;
     if (m?.wall) {
       const {key,label} = m.wall;
       return [key,label,{plant:PlantPanel,operations:OperationsPanel,badges:BadgePanel,cloud:StationPanel}[key]];

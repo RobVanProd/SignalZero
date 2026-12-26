@@ -124,7 +124,7 @@ export class StationPanel extends IncidentPanel {
 
   act(key) {
     const {app} = this;
-    if (app.scene || app.campaign.st.phase==='complete') return;
+    if (app.scene || app.campaign?.st.phase==='complete') return;
     let message;
     if (key==='apply') {
       if (!deployCloud(app.eng,this.draft())) { this.note.textContent='Settings already active.'; return; }

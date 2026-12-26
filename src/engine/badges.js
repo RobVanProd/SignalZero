@@ -1,6 +1,6 @@
 // Managed test sessions at the clinic access gateway. All identities,
 // badges, observations and certificate records belong to this simulation.
-import { SERVER, CORE } from './operations.js';
+import { CORE } from './operations.js';
 
 export const STAFF = 'STAFF-LAPTOP', NURSE = 'NURSE-STATION', APP = 'CLINIC-APP';
 export const CLINIC = 'clinic.ops.example';
@@ -37,7 +37,7 @@ export function certificateProblem(cert,host) {
 export function radius(eng,record=false) {
   const cfg = eng.s.badges.config;
   const send = (port,want) => {
-    const r = eng.probe({from:APP,dst:SERVER,proto:'udp',sport:41000 + want,dport:port,record});
+    const r = eng.probe({from:APP,dst:eng.s.devices[CORE].ipcfg.static.addr,proto:'udp',sport:41000 + want,dport:port,record});
     return port === want && r.kind === 'udp-reply' && r.fwd.at === CORE;
   };
   const login = send(cfg.auth,1812);
@@ -77,7 +77,8 @@ export function badgeChecks(eng) {
   const active = canEnter(c,STAFF);
   const lost = covers(c.revoked,'previous') && covers(c.closed,'previous');
   const extra = eng.s.devices['LOBBY-RADIO'];
-  const isolated = !extra || (!eng.s.devices['ACCESS-SW'].ports['Gi0/11'].adminUp && !eng.linkStatus('lobby-extra').up);
+  const slot = eng.s.links['lobby-extra']?.a.port;
+  const isolated = !extra || (!!slot && !eng.s.devices['ACCESS-SW'].ports[slot].adminUp && !eng.linkStatus('lobby-extra').up);
   const air = !extra || extra.powered === false;
   const cert = eng.s.devices[APP].services.nginx.sites[0].cert;
   const error = certificateProblem(cert,CLINIC);

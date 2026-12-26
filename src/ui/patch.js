@@ -36,7 +36,7 @@ export class PatchWindow {
       this.pp, this.outEl,
       h('p', { class: 'muted small' }, 'A green LED means the two devices negotiated a link. It proves Layer 1 only: addressing, VLANs and routing still have to be right. Console ports use the same RJ-45 jack but carry serial management, not Ethernet.'));
     if (this.panel !== PATCH_PANEL) card.classList.add('practice-patch');
-    else if (app.mission()?.plant) card.append(h('button', { class:'btn small', onclick:() => {
+    else if (app.mission()?.plant || app.challenge?.ch.duty?.plant) card.append(h('button', { class:'btn small', onclick:() => {
       app.closeOverlay();
       app.openMap();
       app.mapWin.show('plant');

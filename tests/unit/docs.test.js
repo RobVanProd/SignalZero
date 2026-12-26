@@ -8,7 +8,7 @@ import { MISSIONS } from '../../src/content/missions.js';
 import { CHAPTERS, FIELD_MISSIONS } from '../../src/field/index.js';
 import { CALLS } from '../../src/field/calls.js';
 import { trialsFor } from '../../src/field/experiments.js';
-import { FAULTS } from '../../src/content/challenges.js';
+import { ALL_FAULTS as FAULTS } from '../../src/content/challenges.js';
 import { COACH } from '../../src/content/coach.js';
 import { OBJECTIVES } from '../../src/content/objectives.js';
 import { SYLLABUS, POINTS } from '../../src/exam/syllabus.js';
@@ -105,7 +105,7 @@ test('the curriculum lists every incident with its objectives, and every fault',
     assert.equal(rows.get(m.id).at(-1), m.objectives.join(', '), m.id);
   }
   assert.match(t, new RegExp(`^${FAULTS.length} faults, `, 'm'));
-  const lib = flat(t.slice(t.indexOf('## Night Shift fault library'), t.indexOf('Each challenge:')));
+  const lib = flat(t.slice(t.indexOf('## Night Shift fault library'), t.indexOf('The generator randomizes the site octet')));
   for (const f of FAULTS) assert.ok(lib.includes(flat(f.title)), `fault "${f.title}" is missing`);
   const table = { core: 'Core', partial: 'Partial', none: 'Not simulated' };
   for (const [k, label] of Object.entries(table)) {

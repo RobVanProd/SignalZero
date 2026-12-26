@@ -1,5 +1,6 @@
 // Access records read through the same gateway as the simulated clients.
 // The desk uses synthetic signed-in sessions. No passwords are collected.
+import { fmtIp } from '../engine/ipv4.js';
 import { h } from './dom.js';
 import { IncidentPanel } from './incident-panel.js';
 import { button,buttons,tag } from './field-instruments.js';
@@ -7,9 +8,9 @@ import { APP,STAFF,ROTA,SCOPES,ROLES,FACTORS,BUNDLES,covers,badgeChecks } from '
 import { accessTest,configureBadges,collectRadio,radioInventory,permission,matrix,BADGE_CONTROLS } from '../game/badges.js';
 
 const note = text => h('p',{class:'fd-sub'},text);
-const sheets = [
+const sheets = s => [
   [
-    ['Gateway','CLINIC-APP sends RADIUS messages to CORE-SRV at 10.42.10.10. A managed desktop session supplies the identity in this exercise.'],
+    ['Gateway',`CLINIC-APP sends RADIUS messages to CORE-SRV at ${fmtIp(s.devices['CORE-SRV'].ipcfg.static.addr)}. A managed desktop session supplies the identity in this exercise.`],
     ['Directory','UDP 1812 receives access requests. UDP 1813 receives accounting records. UDP 514 is a different collector.'],
     ['Test','STAFF-LAPTOP needs the rota and the server needs its accounting record. The general health page requires no sign-in.'],
   ],
@@ -24,12 +25,12 @@ const sheets = [
     ['Scope','Each deployment sets the policy for these two test kits. A real revoked credential must be replaced by the issuing team.'],
   ],
   [
-    ['Approved','HM-21 is the only authorized radio for HMN-Guest. Check the physical inspection below against the guest VLAN 30 switch table.'],
+    ['Approved',`HM-21 is the only authorized radio for ${s.wlan.config.ssid}. Check the physical inspection below against the guest VLAN ${s.params.vlans.guest} switch table.`],
     ['Evidence','BSSID identifies the radio here. Match its tag to the crew’s wired MAC before locating that address on ACCESS-SW.'],
     ['Response','Keep the authorized installation online. Isolate the spare at its switch port. Only the crew can collect the spare, which has its own power.'],
   ],
   [
-    ['Request','https://clinic.ops.example/rota · the gateway is CLINIC-APP. DNS and the TCP connection both work.'],
+    ['Request','https://clinic.ops.example/rota · the gateway is CLINIC-APP. Confirm DNS and TCP reachability before checking the identity.'],
     ['Policy','Accept a current certificate from District CA. A staging issuer is outside the approved trust list.'],
     ['Names','The subject alternative name must cover the requested hostname. A leading *. can replace one label on the left.'],
   ],
@@ -89,7 +90,7 @@ function radios(eng,act) {
       h('div',{},h('samp',{},'Radio   ' + row.bssid),h('samp',{},'Wired   ' + row.uplink)),
       button('Collect ' + row.tag,()=>act('collect',row.tag),'small',{'data-pl':row.tag,disabled:!row.air}))),
     note(state.isolated ? 'The spare’s switch port is disabled. Check the air again.' :
-      'Match the tag to the Ethernet address. Use show mac address-table vlan 30 at ACCESS-SW to find its port.'),
+      'Match the tag to the Ethernet address. Use show mac address-table vlan ' + eng.s.params.vlans.guest + ' at ACCESS-SW to find its port.'),
   ];
 }
 
@@ -111,7 +112,10 @@ export class BadgePanel extends IncidentPanel {
     this.paint();
   }
 
-  facts() { return sheets[this.p.phase]; }
+  facts() {
+    const s = this.app.eng.s;
+    return sheets(s)[this.p.phase];
+  }
 
   instrument() {
     const {app,p:b} = this,eng = app.eng;
@@ -129,7 +133,7 @@ export class BadgePanel extends IncidentPanel {
 
   act(key,value) {
     const {app} = this;
-    if (app.scene || app.campaign.st.phase === 'complete') return;
+    if (app.scene || app.campaign?.st.phase === 'complete') return;
     let message;
     if (key === 'collect') {
       if (!collectRadio(app.eng,value)) {

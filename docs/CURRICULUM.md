@@ -53,7 +53,7 @@ The mapping describes opportunities to practice. Some points occur in both roles
 | Delayed | An unguided success ≥ 24 h after the first success on the objective | Same, later |
 | Transfer | Player reports doing the equivalent task on real or emulated gear | Self-reported only; the game cannot verify it |
 
-These columns are independent. An unguided ticket can come before a campaign incident. Only 14 objectives are available in randomized Night Shift tickets. A dash marks the others. The outside lab for each objective asks you to record what you observed on equipment or in a separate emulator. Your note stays on this device. No column predicts an exam score.
+These columns are independent. An unguided ticket can come before a campaign incident. All 25 objectives now have randomized Night Shift practice. A ticket can cover one part of an objective. A single success does not establish mastery of the entire heading. The outside lab for each objective asks you to record what you observed on equipment or in a separate emulator. Your note stays on this device. No column predicts an exam score.
 
 ## Campaign incidents
 
@@ -152,7 +152,7 @@ The [35 dispatch calls](FIELD_MISSIONS.md#dispatch-calls) reuse the same 105 ins
 
 ## Night Shift fault library (challenges)
 
-24 faults, with one or two on a ticket.
+40 faults, with one or two on a ticket. Use **Practice focus** to choose an objective, ask for a recommendation using the practice record, or draw from the full library. An objective selection guarantees a matching problem. A double ticket can combine a service wall assignment with a separate network fault.
 
 - **Switching:** access port administratively down · host port in the wrong VLAN · VLAN removed from the riser trunks · spanning tree disabled with redundant risers · duplex mismatch on the voice path.
 - **Services:** DHCP relay missing on a gateway · DHCP service stopped · DHCP scope hands out the wrong gateway · DNS record points at the wrong host · DNS service down · web service stopped · server has the wrong default gateway.
@@ -160,8 +160,14 @@ The [35 dispatch calls](FIELD_MISSIONS.md#dispatch-calls) reuse the same 105 ins
 - **IPv6:** router advertisements suppressed on the clinic VLAN · IPv6 default route points at a host that does not exist · IPv6 edge ACL blocks Neighbor Discovery.
 - **OSPF:** OSPF area mismatch on the private WAN · passive interface on the OSPF uplink · static route overrides the OSPF route · clinic VLAN missing from OSPF.
 - **Wireless** covers a guest network incompatible with the kiosk profile and lobby airtime shared with a busy neighbor.
+- **Plant** covers a wrong converter optic, excessive connector loss, unmatched single-fiber wavelengths, desk phone port policy and critical equipment outside UPS limits.
+- **Access** covers misdirected RADIUS messages, overbroad or missing clinic permissions, incomplete lost-kit response, an unapproved access point and an untrusted clinic identity.
+- **Cloud** covers an incorrect load balancer health test or listener, broken private worker egress, incomplete private peering policy, inadequate zone redundancy or excess cost, and regional recovery outside objectives.
+- **Administration** covers management transport lost after a line change. Use the local console to restore an approved management path and verify a fresh session and the saved policy.
 
-Each challenge: random site octet, VLAN IDs and subnet octets that deliberately do **not** match the campaign's "VLAN n = 10.x.n.0" convention; healthy build verified; faults injected; reference repair applied to a copy to prove solvability; ticket shows only user symptoms and change-record noise. Every ticket also counts for 5.1, the method: closing one takes a finding, a change and a proof.
+The generator randomizes the site octet, VLAN IDs and subnet octets independently. It verifies a healthy build, injects faults and applies a reference repair to a copy before releasing a ticket. All tickets practice troubleshooting (5.1). A solved ticket establishes recovery and testing, without grading a learner’s private reasoning.
+
+On a service wall assignment, open **M → Plant**, **Access** or **Cloud** to read the local work order. Follow its acceptance checks and the affected users in **Verify**. The installation and service contracts use the campaign’s equipment model. The initial faults, site addresses and companion outages can change.
 
 The generator also checks what would fail if only one of two faults were present. After the last repair, the Verify list names an affected service for each independent outage. One check suffices when both faults affect just the same service. A new change invalidates previous checks. The debrief explains why each fault produced its symptoms.
 
@@ -173,7 +179,7 @@ The generator also checks what would fail if only one of two faults were present
 | Partial | 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.4, 3.1, 3.2, 3.3, 3.5, 4.1, 4.2, 5.4 |
 | Not simulated | None at the top level. Many individual exam points have no simulated equivalent. |
 
-Core topics have repeated exposure on the district network. Partial topics have focused exercises. For example, routing includes static routes, PAT, OSPF and a gateway redundancy drill. The router shell cannot run EIGRP or BGP. See `src/content/objectives.js` for details and the course for wider coverage. Some objectives have field rechecks but no corresponding randomized night ticket.
+Core topics have repeated exposure on the district network. Partial topics have focused exercises. For example, routing includes static routes, PAT, OSPF and a gateway redundancy drill. The router shell cannot run EIGRP or BGP. See `src/content/objectives.js` for details and the course for wider coverage. Every heading can be practiced on a randomized night ticket. A ticket can exercise just one skill within that heading.
 
 The published domain weights are concepts 23%, implementation 20%, operations 19%, security 14% and troubleshooting 24%. The game does not convert service repairs into an exam score.
 
