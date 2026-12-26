@@ -26,7 +26,7 @@ export function occupiedBands(c, nearby) {
 // glass lobby. It leaves Sector B off the chart, just as the survey does.
 const x = n => (n + 12) * 15;
 const z = n => (n + 9) * 15;
-export function heatMap(c, position) {
+export function heatMap(c, position, bench = false) {
   const parts = [];
   for (let j = -9; j < 9; j++) for (let i = -12; i < 12; i++) {
     const r = signalAt(c, { x: i + .5, z: j + .5 });
@@ -48,5 +48,5 @@ export function heatMap(c, position) {
   }
   return h('figure', { class: 'wl-floor' },
     h('div', { html: '<svg aria-hidden="true" viewBox="0 0 360 270">' + parts.join('') + '</svg>' }),
-    h('figcaption', {}, 'Weaker direction at 1 m intervals. Blue reaches −67 dBm. Amber is below target. Red falls below −74 dBm. The ring shows your position in this room.'));
+    h('figcaption', {}, 'Weaker direction at 1 m intervals. Blue reaches −67 dBm. Amber is below target. Red falls below −74 dBm. ' + (bench ? position.outside ? 'The street receiver is outside this plan.' : 'The ring marks the selected measurement point.' : 'The ring shows your position in this room.')));
 }

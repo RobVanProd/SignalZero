@@ -561,7 +561,7 @@ function displayDns(eng, d) {
 // owns the same signal and rate figures as the packet path.
 function wlanInterface(eng, d) {
   if (d.nic !== 'wlan0') return { lines: ['There is no wireless interface on the system.'] };
-  const ls = eng.linkStatus('ap-kiosk'), cell = eng.s.wlan;
+  const cell = eng.s.wlan, ls = eng.linkStatus(cell?.linkId || 'ap-kiosk');
   const lines = ['', 'There is 1 interface on the system:', '',
     '    Name                   : Wi-Fi', '    Description            : Intel(R) Wi-Fi 6E AX211 160MHz',
     '    Physical address       : ' + macWindows(d.ports[d.nic].mac).replace(/-/g, ':').toLowerCase(),
@@ -576,7 +576,8 @@ function wlanInterface(eng, d) {
       '    Signal                 : ' + Math.max(0, Math.min(100, (r.rf.down + 100) * 2)) + '%',
       '    RSSI                   : ' + r.rf.down, '    Profile                : ' + c.ssid);
     eng.event({ type: 'wlan-status', host: d.id, revision: cell.revision, channel: c.channel });
-  } else if (ls.up) lines.push('    SSID                   : HMN-Guest', remark('training image: detailed radio readings require the lobby controller.'));
+  } else if (!ls.up && cell) eng.event({ type: 'wlan-down', host:d.id, revision:cell.revision });
+  else if (ls.up) lines.push('    SSID                   : HMN-Guest', remark('training image: detailed radio readings require the lobby controller.'));
   return { lines: [...lines, ''] };
 }
 

@@ -74,6 +74,8 @@ Lesson 9 follows the recorded IPv6 hops, including the next hop, source and dest
 
 Lesson 10 samples each OSPF neighbor, the learned route and the selected route after every command and simulated second. The branch clock pauses between actions. A neighbor reading taken before FULL or a table reading taken before installation cannot become passing evidence just because time advanced. Both routers run OSPFv2 in area 0 with default Ethernet timers. The five-second delay between initial database synchronization and route installation is specific to this simulated startup.
 
+Lesson 11 uses PC-A's radio in the same link engine as the lobby. SW1 includes the AP. The frame view shows bridged traffic, omitting the 802.11 exchange. Nearby radios, building losses and pre-enrolled profiles are supplied. Only the active configuration drives the link and the four survey measurements. The independent check accepts any plan satisfying the coverage, useful rate, admission and service requirements.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

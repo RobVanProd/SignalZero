@@ -82,6 +82,7 @@ See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.m
 | **Lesson 8 · Room to grow** | Divide a /24 between two floors. Use the live mask ruler, install the routes and catch a failure that affects only the high end of the range. |
 | **Lesson 9 · One name, two paths** | See a desk learn IPv6, follow a link-local next hop, then prove a named service works separately over IPv4 and IPv6. |
 | **Lesson 10 · After the hello** | Move the clock one second at a time. Compare the OSPF neighbor state, route calculations and the path actually in use. |
+| **Lesson 11 · Both sides of the air** | Compare a wired desk with a Wi-Fi client. Tune channel width, measure the weaker direction and distinguish radio trouble from a shared DNS outage. |
 | **Day shift · Field missions** | 105 interactive work orders across 21 chapters. Predict the result of 210 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
 | **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
@@ -137,7 +138,7 @@ docs/           simulation model, curriculum, course, identity, QA status and th
 npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through desktop and phone controls, after a build
-npm run test:field      # orientation, lessons 2–10, field jobs, dispatch calls, offline mode and saves
+npm run test:field      # orientation, lessons 2–11, field jobs, dispatch calls, offline mode and saves
 node scripts/night-check.mjs 14  # try every type alone and paired on 14 site plans
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 npm run dev             # rebuild on every change

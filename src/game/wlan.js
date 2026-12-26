@@ -30,7 +30,7 @@ export function shiftRadio(params) {
 }
 
 export const controlsFor = cell => [
-  ['ssid', 'Network name (SSID)', NETWORKS],
+  ['ssid', 'Network name (SSID)', cell.profile ? [cell.profile,...NETWORKS.slice(1)] : NETWORKS],
   ['mode', 'Personal security', MODES],
   ...(cell.phase >= 1 ? [
     ['channel', 'Primary channel', RADIO_CHANNELS.filter(ch => !cell.legacy || ch <= 11)],

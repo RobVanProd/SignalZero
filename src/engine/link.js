@@ -79,7 +79,7 @@ export function linkStatus(state, link) {
   if (link.media === 'copper' && link.lengthM > 150) return { up: false, reason: 'copper run far beyond 100 m channel limit', fault: 'length' };
   const n = negotiate(pa, pb);
   if (!n.up) return { ...n, fault: 'negotiation' };
-  if (state.wlan && link.id === 'ap-kiosk') {
+  if (state.wlan && link.id === (state.wlan.linkId || 'ap-kiosk')) {
     const cell = radioLink(state.wlan);
     if (!cell.up) return { up: false, fault: 'wireless', reason: cell.reason, cell };
     return { ...n, cell, overLength: false };

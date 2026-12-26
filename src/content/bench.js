@@ -56,7 +56,8 @@ export function buildBench(variant = 'A', opts = {}) {
     const windows = opts.clinic && id !== 'SRV';
     const d = add(device(id, 'host', windows ? 'windows' : 'linux', { role: windows ? 'Windows clinic PC' : role,
       hostname: id, ipcfg: { dhcp: false, v6Disabled: true, static: { addr: ip(v[id]), len, gw: gw[id] === null ? null : ip(gw[id]), routes: [], dns: [], proto: null } } }));
-    addPort(d, 'eth0', { mac: BENCH_MAC[id] });
+    if (opts.radio && id==='PC-A') d.nic = 'wlan0';
+    addPort(d, d.nic, { mac: BENCH_MAC[id] });
     d.firewall = { icmp: true, drop: [] };
     return d;
   };
@@ -75,7 +76,8 @@ export function buildBench(variant = 'A', opts = {}) {
   addPort(r, far, { ip: { addr: ip(v['R1-far']), len: v.far.len }, mac: BENCH_MAC['R1-far'], proxyArp: false });
   const L = {};
   const lk = (id, a, b) => (L[id] = link(id, a, b, { lengthM: 2 }));
-  lk('pca', ['PC-A', 'eth0'], ['SW1', 'Gi0/1']);
+  lk('pca', ['PC-A', D['PC-A'].nic], ['SW1', 'Gi0/1']);
+  if (opts.radio) L.pca.media = 'wifi'; // SW1 includes the managed access point
   lk('pcb', ['PC-B', 'eth0'], ['SW1', 'Gi0/2']);
   lk('r1-lan', ['R1', near], ['SW1', 'Gi0/4']);
   lk('r1-far', ['R1', far], ['SW2', 'Gi0/4']);

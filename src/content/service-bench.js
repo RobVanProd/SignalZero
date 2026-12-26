@@ -6,6 +6,7 @@ import { transitKit, floorKit, FLOORS, TRANSIT } from './network-bench.js';
 import { copperKit, PANELS } from './copper-bench.js';
 import { subnetKit } from './subnet-plans.js';
 import { dualKit, V6_FLOORS } from './dual-bench.js';
+import { radioKit } from './radio-bench.js';
 import { ospfKit } from './ospf-bench.js';
 import { CLINIC_CASES, REHEARSALS } from './clinic-cases.js';
 import { parseIp as ip, fmtIp, fmtMask } from '../engine/ipv4.js';
@@ -96,7 +97,7 @@ function clinic(eng, v, fault) {
 export function serviceBench(kind, step, transfer) {
   const { variant = 'A', fault: given, released } = step.fresh || {};
   const v = BENCH[variant], fault = given === 'transfer' ? transfer : given;
-  const eng = buildBench(variant, { clinic: true, gw: { 'PC-A': v['R1-lan'], 'PC-B': v['R1-lan'] } });
+  const eng = buildBench(variant, { clinic: true, radio:kind==='radio', gw: { 'PC-A': v['R1-lan'], 'PC-B': v['R1-lan'] } });
   eng.s.serviceLesson = kind;
   if (kind === 'clinic') clinic(eng, v, fault);
   else server(eng, v, fault);
@@ -110,6 +111,7 @@ export function serviceBench(kind, step, transfer) {
     if (kind === 'subnets') subnetKit(eng, v, fault);
     if (kind === 'dual') dualKit(eng, fault);
     if (kind === 'ospf') ospfKit(eng,v,fault);
+    if (kind === 'radio') radioKit(eng,fault);
     if (fault === 'old-cache') d['PC-A'].dnsCache[serviceName(v)] = { addr: ip(v['PC-B']), expires: eng.s.t + 7100 };
   }
   eng.changed('bench');

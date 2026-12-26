@@ -1,6 +1,6 @@
 // Local model of the controller-managed lobby cell. It describes an indoor
 // link budget and a shared channel, not a full PHY or security exchange.
-// Only this cell feeds the district's ap-kiosk link. All powers are dBm.
+// The district and the practice lab each use one cell. All powers are dBm.
 export const LOBBY_AP = { x: 8, z: 6.2, height: 4.05 };
 export const KIOSK = { x: 9.2, z: 7.6 };
 export const SURVEY = [
@@ -57,7 +57,7 @@ export function signalAt(c, pos) {
 
 export function radioLink(cell, pos = KIOSK) {
   const c = cell.config, rf = signalAt(c, pos), air = airtime(c, cell.nearby);
-  const reason = c.ssid !== NETWORKS[0] ? 'Saved network not advertised' :
+  const reason = c.ssid !== (cell.profile || NETWORKS[0]) ? 'Saved network not advertised' :
     c.mode === 'WPA3' ? 'No security mode in common' :
     !block(c) ? 'Channel width unavailable on this band' :
     cell.legacy && c.channel > 11 ? 'Client restricted to 2.4 GHz' :

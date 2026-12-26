@@ -8,6 +8,7 @@ import { DAY } from './run.js';
 export const WORKSHOPS = {
   F01:['L06'], F02:['L01'], F03:['L02'], F04:['L03'], F05:['L03'], F06:['L08'],
   F07:['L05'], F08:['L04','L10'], F10:['L09'], F54:['L09'], F78:['L09'],
+  F16:['L11'], F17:['L11'], F18:['L11'], F19:['L11'],
   F91:['L01'], F92:['L04','L10'], F93:['L03'], F94:['L05'],
 };
 const reasons = {
@@ -20,6 +21,7 @@ const reasons = {
   L07:'Put all six foundation lessons together. Two faults share one clinic and you choose the tests.',
   L08:'Draw two ranges, set the router masks and see how one office can lose half its desks.',
   L09:'Check the same page twice. A working IPv4 path can conceal an IPv6 failure.',
+  L11:'Compare a wired desk with a wireless one. Read airtime and measure both sides of the link.',
   L10:'Pause as the routers synchronize. Compare what each learned with the route it selected.',
 };
 

@@ -17,6 +17,7 @@ import { FLOORS, TRANSIT } from '../content/network-bench.js';
 import { PANELS } from '../content/copper-bench.js';
 import { roundReport, sitePlan, showProof } from './clinic-bench.js';
 import { FirstWatch } from './first-watch.js';
+import { radioLab } from './radio-lab.js';
 import { RoutingClock } from './ospf-clock.js';
 import { addressPlan, addressSheet } from './subnet-sheet.js';
 import { PatchWindow } from './patch.js';
@@ -214,6 +215,12 @@ export class BenchScreen {
           },
         }, 'Open address sheet'));
       }
+      if (this.lesson.service==='radio') c.append(h('button',{
+        type:'button',class:'btn small bn-survey',onclick:()=>{
+          this.pause();
+          this.worksheet=radioLab(this);
+        },
+      },'Radio survey'));
       if (st.proof) {
         this.proof = h('section', { class: 'bn-proof', tabindex: -1, 'aria-live': 'polite' });
         c.append(this.proof);
@@ -377,6 +384,8 @@ export class BenchScreen {
         h('p', {}, 'The two Windows desks and Ubuntu server use the same network and service models as the district. Each console supports a subset of commands. No command can contact a real system.'),
         h('p', {}, this.lesson.service === 'dual' ?
           'Both address families share the links. DNS queries use IPv4. R1 sends its first Router Advertisement immediately. The simulator assumes addresses are unique and summarizes Neighbor Discovery for each hop. An address view changes diagram labels only. The console and exchange always show the protocol actually used.' :
+          this.lesson.service === 'radio' ?
+          'SW1 includes the access point. PC-A uses the radio, PC-B uses Ethernet. The exercise assumes pre-enrolled credentials. Frame view shows the logical Ethernet exchange inside the bridge. Radio readings come from a simplified indoor model with one data stream, fixed obstacles, neighboring channels and a 14 dBm client. Use measured values from a real site before making installation decisions.' :
           this.lesson.service === 'ospf' ?
           'Two routers share an Ethernet transit link. This branch uses area 0 and default Ethernet timers. The transition log samples both routers each simulated second. Network convergence and timer settings vary on real equipment.' :
           this.lesson.service === 'subnets' ?
@@ -535,7 +544,7 @@ export class BenchScreen {
         const gw = s('text', { x: 0, y: 23 });
         const [ax, ay, step, anchor] = arp[id];
         const nb = [0, 1, 2].map(k => s('text', { x: ax, y: ay + k * step, 'text-anchor': anchor }));
-        g.append(s('rect', { x: -HOST[0] / 2, y: -HOST[1] / 2, width: HOST[0], height: HOST[1] }), s('text', { x: 0, y: -12, class: 'nm' }, id), ad, gw, ...nb);
+        g.append(s('rect', { x: -HOST[0] / 2, y: -HOST[1] / 2, width: HOST[0], height: HOST[1] }), s('text', { x: 0, y: -12, class: 'nm' }, d.nic==='wlan0' ? id+' · Wi-Fi' : id), ad, gw, ...nb);
         this.hosts[id] = { ad, gw, nb };
       } else if (d.kind === 'router') {
         g.append(s('rect', { x: -42, y: -25, width: 84, height: 50 }), s('text', { x: 0, y: -4, class: 'nm' }, id), s('text', { x: 0, y: 15, class: 'ad' }, 'router'));
@@ -551,7 +560,7 @@ export class BenchScreen {
           g.append(text);
         });
       } else {
-        g.append(s('rect', { x: -32, y: -16, width: 64, height: 32 }), s('text', { x: 0, y: 5, class: 'nm sm' }, id));
+        g.append(s('rect', { x: -32, y: -16, width: 64, height: 32 }), s('text', { x: 0, y: 5, class: 'nm sm' }, id==='SW1' && this.lesson.service==='radio' ? 'SW1+AP' : id));
       }
       layer.append(g);
     }

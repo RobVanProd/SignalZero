@@ -19,6 +19,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L08 · Room to grow | The last mask octet fixes the block size and valid boundaries inside a /24. | One additional prefix bit on R1 takes the upper half of the desk range out of its return table. | M08 |
 | L09 · One name, two paths | A client can use a link-local router to reach a global destination. | A client can learn a default router and still lack a usable global address. | M11, M19, M60 |
 | L10 · After the hello | OSPF neighbors can have different local process IDs. | Even at FULL, a remote route can still be pending, absent or less preferred than a static route. | M12, M40 |
+| L11 · Both sides of the air | A high physical rate can coexist with poor throughput. | Test both directions of the link and compare a wired client before changing the AP. | M31–M35 |
 
 ## What the bench models
 
@@ -72,6 +73,14 @@ The two routers have one shared Ethernet segment. Use the manual clock in the he
 
 The subsequent cases use a mismatched Hello interval, a transit port configured as passive, a missing LAN advertisement and a static route to an endpoint. Use both neighbors, both route tables and two different client tests. Keep the user interfaces passive while advertising both LANs. The independent ticket retains the site plan and manual clock. It hides the transition log and command suggestions.
 
+## Both sides of the air
+
+PC-A joins the access point built into SW1. PC-B uses copper. Both desks query the same DNS and HTTPS server. PC-A is enrolled with WPA2. The installation also needs WPA3 for newer clients.
+
+Start with `netsh wlan show interfaces` and a named page from each client. Change AP admission and observe which path survives. Compare useful throughput on two channels. The 5 GHz exercise shows how narrowing the occupied block can increase delivered capacity. At the far desk, measure the weaker direction twice after changing AP power. The separate outdoor limit concerns coverage. It does not prevent unauthorized access.
+
+The final cases rotate between two plans and six causes. The radio may have a wrong name or security mode, excessive overlap, insufficient coverage or too much signal outdoors. A stopped DNS service can also explain a caller’s report. Check association and both pages. Measure the mobile desk, the wall, dispatch and the street after the last change. The preview is never proof. Reopening the instrument preserves earlier readings for comparison.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -86,6 +95,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Integrated clinic | `?lesson=L07&start=transfer&fault=A3` | `?lesson=L07&start=transfer&fault=A6` |
 | Subnetting | `?lesson=L08&start=transfer&fault=desk-mask` | `?lesson=L08&start=transfer&fault=server-gateway` |
 | Dual stack | `?lesson=L09&start=transfer&fault=length` | `?lesson=L09&start=transfer&fault=unrouted` |
+| Wireless | `?lesson=L11&start=transfer&fault=overlap` | `?lesson=L11&start=transfer&fault=dns-off` |
 | OSPF | `?lesson=L10&start=transfer&fault=passive` | `?lesson=L10&start=transfer&fault=static` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.

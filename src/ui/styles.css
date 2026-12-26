@@ -1123,3 +1123,36 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
   .de-pair>.btn{justify-self:start}
   .duty-example .ft{flex-wrap:wrap;gap:5px}
 }
+
+/* A portable survey instrument for the practice floor. */
+.bn-radio line[data-link=pca]{stroke-dasharray:4 4}
+.bn-survey{margin:5px 0 13px}
+.rl-window{width:min(980px,96vw)}
+.rl-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:26px;margin-top:15px}
+.rl-window p.rl-goal{color:var(--paper);padding:0 0 12px;border-bottom:1px solid var(--rule2)}
+.rl-live samp,.rl-log samp,.rl-row samp{display:block;font:13px/1.5 var(--mono);overflow-wrap:anywhere}
+.rl-live samp{color:var(--data);margin-top:6px}
+.rl-settings{margin:12px 0}
+.rl-settings>div,.rl-row{display:grid;grid-template-columns:1fr 1.2fr;align-items:center;gap:8px;padding:5px 0}
+.rl-settings select{min-width:0;background:var(--bg);border:1px solid var(--rule2);padding:7px;font:13px var(--mono)}
+.rl-actions{display:flex;flex-wrap:wrap;gap:10px}
+.rl-note{font-size:14px;color:var(--sodium);margin:9px 0 15px}
+.rl-row{grid-template-columns:160px 1fr;padding:8px 0;border-top:1px solid var(--rule2);color:var(--muted)}
+.rl-row.current samp{color:var(--phos)}
+.rl-plot,.rl-log{margin-top:15px}
+.rl-plot summary{cursor:pointer;color:var(--data);font-weight:600}
+.rl-log samp{color:var(--paper2);font-size:12px}
+.rl-log b{font-size:14px}
+.rl-log p+p{padding-top:6px;border-top:1px solid var(--rule)}
+.rl-spectrum .wl-spectrum{margin-top:7px}
+@media(max-width:780px){
+  .rl-body{grid-template-columns:minmax(0,1fr);gap:19px}
+  .rl-settings>div{grid-template-columns:minmax(96px,1fr) minmax(133px,1.4fr);font-size:14px}
+  .rl-row{grid-template-columns:120px 1fr}
+  .rl-row .btn{padding:7px 6px}
+  .rl-window .hd,.rl-window .bd,.rl-window .ft{padding:12px 14px}
+}
+@media(max-height:520px){
+  .rl-window .hd,.rl-window .bd,.rl-window .ft{padding:7px 14px}
+  .rl-window h2{font-size:26px}
+}
