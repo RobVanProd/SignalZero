@@ -185,12 +185,13 @@ node scripts/tools-compare.mjs     # server consoles vs recorded output of the r
 node scripts/lab-compare.mjs       # Lesson 1 vs the real-kernel lab in docs/apprenticeship/lab (also part of npm test)
 node scripts/exam-lint.mjs 1.4     # check a chapter of the course
 node scripts/field-guide.mjs       # regenerate the work order guide and per-topic CSV
+node scripts/review-report.mjs first.csv repeat.csv   # compare matched Change review downloads
 node scripts/playtest-report.mjs roster.json    # score exported playtest logs against the pre-registered gates
 ```
 
 ## Honest status
 
-- **Learning still needs learner trials.** The [original lesson](docs/apprenticeship/PLAYTEST.md), [service lessons](docs/apprenticeship/SERVICE_LESSONS.md) and [campaign protocol](docs/QA_AND_NEXT_ITERATION.md) give facilitators different things to check. Automated playthroughs show that the cases can be solved. The effects on understanding, enjoyment and transfer remain open questions.
+- **Learning still needs learner trials.** The [training route pilot](docs/LEARNER_TRIAL.md) pairs first attempts with changed sites 48–72 hours after practice. The [original lesson](docs/apprenticeship/PLAYTEST.md), [service lessons](docs/apprenticeship/SERVICE_LESSONS.md) and [campaign protocol](docs/QA_AND_NEXT_ITERATION.md) give facilitators different things to check. Automated playthroughs show that the cases can be solved. The effects on understanding, enjoyment and transfer remain open questions.
 - **Exam: nobody has yet sat it after this course.** The course covers every point of the published objectives, and it has its own bar for "ready". Whether people who reach that bar pass the real exam is an open question with a test attached ([`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md)). Until then, treat the bar as a study aid and check yourself with an independent practice test.
 - **Simulation, missions, generator and course:** covered by automated tests ([`docs/QA_AND_NEXT_ITERATION.md`](docs/QA_AND_NEXT_ITERATION.md)).
 - **Realism:** the server consoles print the same as the real Ubuntu tools on all 210 recorded commands; in Lesson 1, 110 of 111 commands and all 10 frame captures match real Linux kernels ([`docs/apprenticeship/VALIDATION.md`](docs/apprenticeship/VALIDATION.md)). Cisco IOS and Windows output has not been compared with real devices ([`docs/SIMULATION_MODEL.md`](docs/SIMULATION_MODEL.md)).

@@ -216,4 +216,4 @@ The published domain weights are concepts 23%, implementation 20%, operations 19
 
 ## Validation still needed
 
-Use the original playtest protocol for the first shift. Run a separate trial with learners on previously unseen field sites and new combined faults. Ask them to explain the cause, predict which readings should stay healthy, verify their own changes and repeat later without prompts. Record where their reasoning or use of the instruments breaks down. Software tests check that the repairs work. They cannot demonstrate learning or an exam pass rate.
+Use the original playtest protocol for the first shift. The [training route pilot](LEARNER_TRIAL.md) includes a [blank observation sheet](LEARNER_TRIAL.csv) and a local comparison of paired review downloads. Run a separate trial with learners on previously unseen field sites and new combined faults. Ask them to explain the cause, predict which readings should stay healthy, verify their own changes and repeat later without prompts. Record where their reasoning or use of the instruments breaks down. Software tests check that the repairs work. They cannot demonstrate learning or an exam pass rate.
