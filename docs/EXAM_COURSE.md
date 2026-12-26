@@ -41,6 +41,8 @@ The owner's finding of 27 October 2026 was that the game throws people into brok
 5. **Hands on.** Practicals give you a plan to fill in, a port to configure, evidence to sort. The [training branch](CURRICULUM.md) links the practice consoles, field desk, 60 incidents and Night Shift challenges to the corresponding course pages. Course credit still depends on the course tests.
 6. **Then a mock exam, as on exam day.** 90 questions in 90 minutes, practical ones first, in the published weights of the five domains, without a score or explanations until the end.
 
+In the manual, choose **One section at a time** for a shorter reading. Each of the 165 technical sections offers a quick question drawn from ordinary practice and an exercise using a study point from the section. Each of the 25 vocabulary lists has a check on its own terms. The answer and explanation are available with the book open. These checks leave the practice record and mock exam pool untouched. Opening the last section alone does not mark a page as read. On narrow screens, **Find in manual** opens the search and contents. **Whole page** restores the reference view.
+
 After marking, **Try it on the field desk** links review topics to the [field instruments](FIELD_MISSIONS.md) that use them. **Back to course** keeps the report open. After closing an order from the field board, **Try three questions** draws related questions from the regular practice bank. Course marks and the field record remain separate. The mock exam has no field links while the clock runs.
 
 ## The bar

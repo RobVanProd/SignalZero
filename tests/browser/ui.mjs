@@ -2083,6 +2083,79 @@ const GROUPS = {
     return u.errors;
   },
 
+  async reading(check) {
+    const u=await player({width:360,height:748});
+    const p=await u.tab();
+    const exam=(fn,...args)=>p.evaluate('('+fn+')(window.__SZ__.exam(),...'+JSON.stringify(args)+')');
+    const pick=p.locator('.x-guide select');
+    const parts=p.locator('.x-page > section:visible');
+    const quick=p.locator('.x-recall');
+    const sections=course.manual('2.3');
+    const last=String(sections.length-1);
+    await check('manual on a phone: ungraded check, a related field job and return with feedback intact',async()=>{
+      await app(p,a=>a.openExam('manual',{objective:'2.3'}));
+      assert.equal(await parts.count(),sections.length);
+      await p.locator('.x-split').click();
+      assert.equal(await parts.count(),1);
+      assert.equal(await pick.inputValue(),'0');
+      await quick.locator('.x-opt button').first().click();
+      const feedback=await quick.locator('.x-res').textContent();
+      assert.match(feedback,/No\. 2\.3\//);
+      const button=p.locator('.x-try-job');
+      const id=(await button.textContent()).split(' ')[0];
+      assert.ok(fieldMission(id).applied.some(k=>k.startsWith('2.3.')));
+      await button.click();
+      assert.equal(await p.textContent('.fd-ticket h2'),fieldMission(id).title);
+      await p.getByRole('button',{name:/^Back to course$/i}).click();
+      assert.equal(await quick.locator('.x-res').textContent(),feedback);
+      assert.ok(await button.evaluate(el=>document.activeElement===el));
+      await quick.locator('.x-again').click();
+      assert.equal(await quick.locator('.x-res').count(),0);
+      await p.locator('.x-next-part').click();
+      assert.equal(await parts.getAttribute('id'),'s-'+sections[1].id);
+      await p.locator('.x-prev-part').click();
+      await pick.focus();
+      await p.keyboard.press('ArrowDown');
+      await p.keyboard.press('ArrowDown');
+      assert.equal(await pick.inputValue(),'2');
+      assert.deepEqual(await exam(e=>e.at.args),{objective:'2.3',section:sections[2].id,oneSection:true});
+      assert.equal(await exam(e=>Object.keys(e.st.items).length),0);
+      assert.deepEqual(await nameless(p,'.x-page'),[]);
+    });
+    await check('manual search on a phone, section links, reading credit and the whole-page option',async()=>{
+      await pick.selectOption(last);
+      assert.equal(await p.locator('.x-try-job').count(),0,'the vocabulary test has no job');
+      await quick.locator('.x-opt button').first().click();
+      await p.locator('.x-foot .bn-actions').scrollIntoViewIfNeeded();
+      await p.waitForFunction(()=>window.__SZ__.exam().st.parts['2.3']?.includes('(end)'));
+      assert.ok(!await exam(e=>e.st.read['2.3']));
+      await p.click('.x-guide .x-contents');
+      assert.ok(await p.locator('.x-side input').evaluate(el=>document.activeElement===el));
+      await p.click('.x-side .x-contents');
+      assert.equal(await pick.inputValue(),last);
+      assert.equal(await quick.locator('.x-res').count(),1);
+      await p.click('.x-guide .x-contents');
+      await p.fill('.x-side input','humidity');
+      await p.locator('.x-hit').first().click();
+      assert.equal(await exam(e=>e.x.lastPage),'2.4');
+      assert.match(await parts.textContent(),/humidity/i);
+      await p.setViewportSize({width:1320,height:768});
+      await p.click('.x-row:has-text("2.3")');
+      assert.equal(await pick.inputValue(),last);
+      for(let i=0;i<sections.length;i++) {
+        await p.locator('.x-jump button').nth(i).click();
+        assert.equal(await parts.getAttribute('id'),'s-'+sections[i].id);
+        await p.waitForFunction(k=>{const {st}=window.__SZ__.exam();return st.read['2.3'] || st.parts['2.3']?.includes(k)},sections[i].id);
+      }
+      assert.ok(await exam(e=>e.st.read['2.3']));
+      await p.locator('.x-split').click();
+      assert.equal(await parts.count(),sections.length);
+      assert.equal(await quick.count(),0);
+      assert.equal(await exam(e=>Object.keys(e.st.items).length),0);
+    });
+    return u.errors;
+  },
+
   async topics(check) {
     const u=await player({width:360,height:748});
     const p=await u.tab();

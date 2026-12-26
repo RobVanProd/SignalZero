@@ -83,6 +83,8 @@ Each of the 25 Network+ objectives links to at least one of the 24 console lesso
 <details>
 <summary>Check your progress or practice a weak topic</summary>
 
+In **Network+ course → Manual**, choose **One section at a time**. Read a short part, answer a quick question and try a field job that uses the idea. **Back to course** returns to the same question and explanation. These open-book checks carry no score. On a phone, use **Find in manual** for search and contents. **Whole page** restores the reference view.
+
 Use **Field missions → Network+ practice plan** to pick an objective. Revisit a missed point, open a course practical, take a dispatch call or draw a night ticket. **Save a practice record → Download CSV** gives you a row for each of the 25 objectives. It leaves out your answers, notes and commands. Direct links such as `?field=plan-2.3` open an objective without loading the room.
 
 For a short check across all five domains, open **Field missions → Change review**. Predict two outcomes on each of five proposals. Approve or edit the plan. Reports open after the fifth decision. Rehearse a missed case, study the linked instrument and use **Same skills, new sites** to repeat later. A missed forecast, failed release or returned plan directs you back to the relevant job in **Network+ practice plan**. Direct entry is `?field=review`.

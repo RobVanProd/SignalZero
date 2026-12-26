@@ -9,6 +9,7 @@ import { search } from '../../exam/search.js';
 import { standing, COURSE, ORDER } from '../../game/exam.js';
 import { fieldFor } from '../../field/index.js';
 import { blocks } from './blocks.js';
+import { manualGuide } from './section.js';
 
 const VERB = { explain: 'You must be able to explain this.', compare: 'You must be able to tell these apart.', summarize: 'You must know what these are and what they are for.', do: 'You must be able to do this: the exam gives you a situation and expects you to act.' };
 
@@ -26,7 +27,8 @@ function contents(x, cur) {
   return h('nav', { class: 'x-side scroll', 'aria-label': 'Contents of the manual' }, input, hits, list);
 }
 
-export function manual(x, { objective: id = null, section = null } = {}) {
+export function manual(x, { objective: id = null, section = null, oneSection = x.oneSection } = {}) {
+  x.oneSection = !!oneSection;
   id ||= x.lastPage || ORDER.find(k => !x.st.read[k]) || ORDER[0];
   x.lastPage = id;
   const o = objective(id);
@@ -49,7 +51,7 @@ export function manual(x, { objective: id = null, section = null } = {}) {
     h('h4', { 'aria-level': 3 }, `${st.n.held} of ${st.total} held`), marks);
   const mid = h('div', { class: 'x-mid scroll', tabindex: -1 }, page);
   const el = h('div', { class: 'x-manual' }, contents(x, id), mid, margin);
-  const jump = sid => { const t = page.querySelector(`#s-${sid}`); if (t) { t.scrollIntoView({ block: 'start' }); t.focus({ preventScroll: true }); } };
+  const jump = manualGuide(x,id,pages,section,{el,page,margin,foot});
   // A page counts as read when all of it has been on the screen, in one visit or in several, on one day or on two. Then
   // its questions join the daily mix. Neither a jump to the last section counts nor the button beside the page: the plan
   // still leads here later. The record is compared with the sections of today: an update may have renamed one.

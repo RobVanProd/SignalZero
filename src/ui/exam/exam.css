@@ -442,3 +442,28 @@ details.x-whys summary{margin-top:0}
 .x-work p{font-size:15px;line-height:1.35;margin:5px 0}
 .x-work small,.x-work p.small{line-height:1.4;font-size:13px;color:var(--muted)}
 .x-work p.small{border-top:1px solid var(--rule2);padding-top:7px}
+
+/* A manual can stay open at a single section while the field desk is in use. */
+.x-guide{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center;scroll-margin-top:10px}
+.x-guide select{min-width:0;width:100%;flex:1 1 260px;min-height:40px;background:var(--panel);border:1.5px solid var(--rule2);padding:6px 8px;font:16px var(--sans)}
+.x-guide .btn,.x-step-end .btn{min-height:39px;white-space:normal;text-wrap:balance;overflow-wrap:anywhere}
+.x-guide select[hidden],.x-page>section[hidden],.x-foot[hidden],.x-contents.btn{display:none}
+.x-step-end:empty{display:none}
+.x-jump [aria-current=step]{color:var(--sodium);border-left:3px solid;padding-left:6px}
+.x-step-end .bn-actions{justify-content:space-between;gap:10px}
+.x-step-end .bn-actions .btn{flex:1 1 140px}
+.x-step-end .bn-actions .x-next-part{flex-grow:2}
+.x-recall,.x-apply:not(:empty){margin:22px 0 12px;border-top:1.5px solid var(--rule2);padding-top:15px;scroll-margin-top:14px}
+.x-recall .eyebrow,.x-apply .eyebrow{margin:0 0 8px;color:var(--sodium)}
+.x-recall .x-stem{font-size:17.5px;line-height:1.4}
+.x-recall .x-why{font-size:14px;line-height:1.4}
+.x-recall .x-again{margin-top:10px}
+.x-apply:not(:empty){padding:12px 14px;border:1.5px solid var(--ruled);background:var(--tint)}
+.x-apply .btn{max-width:100%}
+@media(max-width:900px){
+  .x-contents.btn{display:inline-flex}
+  .x-side .x-contents.btn{margin:0 0 12px}
+  .x-manual.show-contents .x-side{display:block;overflow:visible;border:0}
+  .x-manual.show-contents .x-mid{display:none}
+  .x-guide .btn{flex:1 1 auto}
+}

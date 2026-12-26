@@ -30,6 +30,7 @@ export class ExamScreen {
     // what a view may use; nothing else of the screen
     this.x = {
       host, bank, st: this.st, now: () => this.now(), lastPage: null, desk: this.desk,
+      rememberReading: (objective, section, oneSection) => { this.at.args = { objective, section, oneSection }; },
       show: (v, a) => this.show(v, a), play: id => this.leaveTo(() => host.play(id)), log: (t, d) => host.log(t, d), save: () => host.save(this.st),
       minutes: m => addMinutes(this.st, this.now(), Math.round(m * 10) / 10), sound: n => host.sound?.(n),
       ctx: { bank, go: id => this.show('manual', { objective: id }), play: id => this.leaveTo(() => host.play(id)), incident: id => host.incident(id) },
