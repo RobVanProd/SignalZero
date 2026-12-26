@@ -6,11 +6,17 @@ import { MISSIONS, cli, buildMissionStart, httpOk, enableFlows } from '../../src
 import { verifySite } from '../../src/field/remote.js';
 import { SURVEY } from '../../src/engine/wireless.js';
 import { sampleRadio } from '../../src/game/wlan.js';
+import { testVpn } from '../../src/game/tunnels.js';
 import { Campaign } from '../../src/game/campaign.js';
 import { saveFile } from '../../src/cli/index.js';
 
 // Verification steps a careful player would run after fixing each mission.
 const VERIFY = {
+  M36: (_, eng) => ['name','health','egress','guard'].forEach(key => testVpn(eng, key)),
+  M37: (_, eng) => ['health','egress','guard'].forEach(key => testVpn(eng, key)),
+  M38: (run, eng) => { testVpn(eng, 'branch'); run('DISPATCH-01', 'ping 10.43.10.50'); },
+  M39: (run, eng) => { run('DISPATCH-01', 'ping -f -l 1392 10.43.10.50', 'ping -f -l 1393 10.43.10.50'); testVpn(eng, 'upload'); },
+  M40: (_, eng) => ['egress','branch','cut'].forEach(key => testVpn(eng, key)),
   M21: run => run('GUEST-KIOSK', 'curl https://portal.example.net/'),
   M22: run => run('NURSE-STATION', 'curl https://clinic.ops.example/health'),
   M23: (run, eng) => eng.event({ type: 'view', what: 'cctv', live: eng.s.flowState.cams.metric.reach }),

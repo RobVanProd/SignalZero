@@ -1,5 +1,8 @@
 import { RESPONSES } from './response.js';
 import { AIRWAVES, ADAPTER } from './airwaves.js';
+import { DISTANCE, VPN_TESTS, TUNNEL_COMMANDS } from './long-distance.js';
+import { VPN, branchReadings, payloadCheck } from '../engine/vpn.js';
+import { pendingVpn } from '../game/tunnels.js';
 import { SURVEY, evaluateRadio } from '../engine/wireless.js';
 import { fieldMission } from '../field/index.js';
 import { HANDOVER } from './handover.js';
@@ -199,5 +202,32 @@ for (const item of AIRWAVES) {
     })),
     verify(kiosk, ADAPTER, 'Confirm the kiosk is connected. Compare the channel and link rate with the controller.', stops.length),
     verify(kiosk, portal, 'From the same kiosk, fetch the public page. Look for HTTP 200.', stops.length + 1),
+  ];
+}
+
+for (const t of DISTANCE) {
+  FIELD_NOTES[t.id] = t.prompt;
+  const live = ({ eng }) => {
+    const v = eng.s.vpn;
+    if (!v || pendingVpn(v)) return false;
+    if (t.phase === 0) return eng.s.flowState.oncall.ok;
+    if (t.phase === 1) return v.config.route === VPN.full && v.config.dns === VPN.dns;
+    if (t.phase === 2) return branchReadings(eng).site && v.config.returnNet === VPN.local;
+    return payloadCheck(v).ok && v.config.route === VPN.full && v.config.peer === VPN.annex && v.config.returnNet === VPN.local;
+  };
+  SHIFT_COACH[t.id] = [
+    ...(t.inspect ? [inspect('read-path', t.desk ? desk : edge, t.inspect, t.desk ? 'Try a larger echo' :
+      t.phase === 1 ? 'Read the remote handoff' : 'Read the installed routes', t.observation)] : []),
+    { id: 'policy', title: 'Check the tunnel profile', where: 'WALL', must: true,
+      how: 'Open M → Tunnels. ' + t.adjust + ' Apply the profile.', learned: t.why, done: live },
+    ...(t.lines ? [repair('routing', edge, t.lines.join(' · '), t.cliTitle, t.why, goal(t.phase === 1 ? 1 : 0))] : []),
+    ...t.tests.map((test, i) => TUNNEL_COMMANDS[test] ?
+      verify(desk, TUNNEL_COMMANDS[test], test === 'over' ?
+        'Confirm that the next byte exceeds the path limit. The expected result is a fragmentation warning.' :
+        'Run the echo test from dispatch after completing the repair.', i) :
+      { id: 'vpn-' + test, title: VPN_TESTS[test], proof: i, where: 'WALL', must: true, done: c => c.proof(i),
+        how: 'Open M → Tunnels. Press ' + VPN_TESTS[test] + '. ' +
+          (test === 'cut' ? 'This removes the carrier only on a copy and repeats the service checks.' :
+            'Read the returned path and result. Repeat the checks if you change a setting.'), learned: '' }),
   ];
 }

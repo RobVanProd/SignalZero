@@ -9,6 +9,7 @@ import { device, addPort, link } from '../engine/model.js';
 import { net, patchConnect, dhcpdConf, zoneFile, bnet, routerIds, BRANCH } from './district.js';
 import { RESPONSES, responseMission } from './response.js';
 import { AIRWAVES, wirelessMission } from './airwaves.js';
+import { DISTANCE, distanceMission } from './long-distance.js';
 import { HANDOVER } from './handover.js';
 import { cli, FAULTS } from './faults.js';
 export { cli };
@@ -766,6 +767,7 @@ export const MISSIONS = [
   ...HANDOVER.map(handoverMission),
   ...RESPONSES.map(responseMission),
   ...AIRWAVES.map(wirelessMission),
+  ...DISTANCE.map(distanceMission),
 ];
 
 export const ACTS = [
@@ -775,6 +777,7 @@ export const ACTS = [
   { id: 3, title: 'ACT III · HANDOVER', blurb: 'Eight calls before dawn. Compare symptoms, isolate the fault and verify the repair from each desk.' },
   { id: 4, title: 'ACT IV · MUTUAL AID', blurb: 'Ten linked calls. Work the network and the remote site, then prove both services.' },
   { id: 5, title: 'ACT V · AIRWAVES', blurb: 'Bring the lobby radio online, find clean spectrum and walk the building to measure both directions.' },
+  { id: 6, title: 'ACT VI · LONG DISTANCE', blurb: 'Bring a nurse online from home and keep two clinics connected through a carrier cut.' },
 ];
 
 /** Build the canonical start state for mission index i (earlier missions solved by reference). */

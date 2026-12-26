@@ -3,6 +3,7 @@
 import { fmtIp, fmtMask, parseIp, networkOf, broadcastOf, isApipa } from '../engine/ipv4.js';
 import { macWindows } from '../engine/model.js';
 import { band } from '../engine/wireless.js';
+import { carriesVPN, innerMtu } from '../engine/vpn.js';
 import { hostAddr } from '../engine/routing.js';
 import { dhcpClient, applyDhcpResult, dhcpRelease, resolveName, queryDns, reverseName, lastAsked, parseUrl, leaseTimes, resolveName6, lookupHost, asksAaaa } from '../engine/services.js';
 import { wallClock } from '../engine/engine.js';
@@ -141,7 +142,7 @@ function idleOptions(tool, opt, letters) {
 
 const PING_USAGE = ['Usage: ping [-t] [-a] [-n count] [-l size] [-f] [-i TTL] [-v TOS]', '            [-r count] [-s count] [[-j host-list] | [-k host-list]]', '            [-w timeout] [-R] [-S srcaddr] [-c compartment] [-p]', '            [-4] [-6] target_name'];
 const PING_MAX = 50; // more echoes than anyone reads
-const MTU = 1500; // every link here carries 1500-byte packets
+const MTU = 1500;
 
 function ping(eng, d, args) {
   const { opt, rest, bad, missing } = winOptions(args, { takes: 'nliwvrsSjkc', flags: 'taf46Rp' });
@@ -178,7 +179,12 @@ function ping(eng, d, args) {
   let last = null;
   let general = false;
   const oif = v6 && isLinkLocal6(ip) ? d.nic : undefined;
-  const tooBig = !!opt.f && !v6 && size + 28 > MTU; // 20 bytes of IPv4 header, 8 of ICMP
+  const df = !!opt.f && !v6;
+  // Inspect the actual forwarding path. The same command on the metro
+  // route has a different limit from a request crossing the site VPN.
+  const viaTunnel = df && eng.s.vpn?.site && carriesVPN(eng.probe({ from: d.id, dst: ip, proto: 'icmp', ...ttl, record: false }));
+  const limit = viaTunnel ? innerMtu(eng.s.vpn) : MTU;
+  const tooBig = df && size + 28 > limit; // 20 bytes of IPv4 header, 8 of ICMP
   for (let i = 0; i < count; i++) {
     if (tooBig) { L.push('Packet needs to be fragmented but DF set.'); lost++; continue; }
     const r = eng.probe({ from: d.id, dst: ip, proto: 'icmp', record: true, ...ttl, ...(oif ? { oif } : {}) });
@@ -206,13 +212,14 @@ function ping(eng, d, args) {
   if (rtts.length) L.push('Approximate round trip times in milli-seconds:', `    Minimum = ${Math.min(...rtts)}ms, Maximum = ${Math.max(...rtts)}ms, Average = ${Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length)}ms`);
   if (opt.t) L.push('Control-C', '^C', simNote('ping -t keeps sending until you press Ctrl+C. The simulator stopped it after 8 echoes, as if you had. Use -n N to choose the count.'));
   else if (Number(opt.n) > PING_MAX) L.push(simNote(`stopped after ${PING_MAX} echoes.`));
-  if (tooBig) L.push({ t: 'note', text: `trainer: -f forbids fragmentation, and ${size} bytes of data + 28 bytes of IP and ICMP headers do not fit in a ${MTU}-byte packet. The largest size that passes is ${MTU - 28}.` });
+  if (tooBig) L.push({ t: 'note', text: `trainer: -f forbids fragmentation, and ${size} bytes of data + 28 bytes of IP and ICMP headers do not fit in a ${limit}-byte packet. The largest size that fits is ${limit - 28}.` });
   if (recv > 0 && realReplies === 0) L.push({ t: 'note', text: 'trainer: Windows counts ICMP error replies as "Received". None of these were echo replies from the target.' });
   if (general) L.push({ t: 'note', text: `trainer: "General failure" = the PC could not even send (${last.reason === 'no-route' ? (v6 ? 'no IPv6 route: no default router learned from a Router Advertisement' : 'no route / no default gateway') : last.reason === 'media-disconnected' ? 'cable unplugged' : last.reason}).` });
   if (res.fromCache) L.push({ t: 'note', text: `trainer: ${res.name} came from this PC's DNS cache (TTL ${res.ttlLeft}s left), not a fresh query.` });
   if (opt.a && res.literal) L.push({ t: 'note', text: 'trainer: -a asks for the name that belongs to the address. No name is shown because this network has no reverse DNS records (PTR).' });
   L.push(...idleOptions('ping', opt, 'vrsSjkcRp'));
-  eng.event({ type: 'ping', host: d.id, target, ip, ok: realReplies > 0, sent: count, received: realReplies, ...(v6 ? { family: 6 } : {}) });
+  eng.event({ type: 'ping', host: d.id, target, ip, ok: realReplies > 0, sent: count, received: realReplies,
+    ...(df ? { df, size, limit, tooBig } : {}), ...(v6 ? { family: 6 } : {}) });
   return { lines: L, trace: last, code: recv ? 0 : 1 };
 }
 

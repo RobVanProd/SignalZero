@@ -666,7 +666,7 @@ export class App {
     } else if (st.type === 'patch') { this.overlayKind = 'patch'; this.patchWin.open(); }
     else if (st.type === 'map') {
       this.overlayKind = 'map';
-      const wall = this.eng.s.remote ? 'remote' : this.eng.s.wlan && !this.challenge ? 'wireless' : 'services';
+      const wall = this.eng.s.vpn ? 'tunnels' : this.eng.s.remote ? 'remote' : this.eng.s.wlan && !this.challenge ? 'wireless' : 'services';
       this.mapWin.open(st.id === 'WALL' ? wall : 'topology');
     }
     else if (st.type === 'phone') { this.overlayKind = 'dialog'; S.phoneDialog(this); }

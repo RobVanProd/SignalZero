@@ -6,6 +6,8 @@ import { MISSIONS, buildMissionStart, refreshFlows } from '../content/missions.j
 import { Engine } from '../engine/engine.js';
 import { restoreSite } from '../field/remote.js';
 import { restoreRadio } from './wlan.js';
+import { restoreVpn } from './tunnels.js';
+import { VPN } from '../engine/vpn.js';
 
 /**
  * A stored shift, ready to go on. One from an older version may lack devices that today's incidents need. Then the network
@@ -17,7 +19,10 @@ export function restoreShift({ s, camp, consoles = {} }) {
   const won = camp.phase === 'complete';
   const ticket = MISSIONS[camp.index]?.response;
   const air = MISSIONS[camp.index]?.wireless;
+  const vpn = MISSIONS[camp.index]?.vpn;
   const whole = Object.keys(buildDistrict().devices).every(id => s.devices[id]) &&
+    (!vpn || (s.vpn && s.devices[VPN.home] && s.devices[VPN.tunnel] && s.devices['HOME-RTR'] && s.links[VPN.client] &&
+      (vpn.phase < 2 || s.links[VPN.site]))) &&
     (won || !ticket || s.flows.some(f => f.id === ticket.via));
   const eng = whole ? new Engine(s) : buildMissionStart(buildDistrict, Engine, Math.min(camp.index + (won ? 1 : 0), MISSIONS.length - 1));
   eng.ensure();
@@ -26,6 +31,7 @@ export function restoreShift({ s, camp, consoles = {} }) {
   // controls while opening a report would require obsolete carrier data.
   if (whole && !won && (eng.s.remote || ticket)) restoreSite(eng, ticket, camp);
   if (whole && !won && air) restoreRadio(eng, air, camp);
+  if (whole && !won && vpn) restoreVpn(eng, vpn.phase, camp);
   // in a shift from before the address sheet was kept, the incidents that change it are closed already
   if (!eng.s.ipam) for (const r of camp.results ?? []) MISSIONS.find(m => m.id === r.id)?.file?.(eng);
   if (whole) return { eng, camp, consoles };
@@ -91,7 +97,7 @@ export class Campaign {
     if (phase === 'armed') return { status: 'armed', goals: [], constraints: [], evidence: [] };
     // Even a healthy change to the remote plant makes the previous
     // sign-off stale. Both observations belong to the deployed revision.
-    const revision = eng.s.remote?.active.changes ?? eng.s.wlan?.revision;
+    const revision = m.vpn ? eng.s.changeSeq : eng.s.remote?.active.changes ?? eng.s.wlan?.revision;
     if (revision !== undefined && revision !== this.st.revision) {
       this.st.okSince = null;
       this.st.revision = revision;

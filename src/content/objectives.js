@@ -17,7 +17,7 @@ export const OBJECTIVES = [
   { id: '3.2', domain: 3, title: 'Network monitoring technologies', coverage: 'partial', note: 'Read syslog and counters. Use a simulated SNMP manager, event collector and traffic scheduler.' },
   { id: '3.3', domain: 3, title: 'Disaster recovery concepts', coverage: 'partial', note: 'Choose recovery time and data loss targets. Rehearse restoration, DNS cutover, router loss and availability measurement.' },
   { id: '3.4', domain: 3, title: 'IPv4 and IPv6 network services (DHCP, DNS, NTP...)', coverage: 'core', note: 'Scopes, relay, leases, DNS zones and caching, AAAA, SLAAC. Field instruments add DHCPv6 and clock synchronization.' },
-  { id: '3.5', domain: 3, title: 'Network access and management methods', coverage: 'partial', note: 'Local consoles and SSH on shift. Compare VPN routes and fallback management paths on the field desk.' },
+  { id: '3.5', domain: 3, title: 'Network access and management methods', coverage: 'partial', note: 'Local consoles, SSH, remote access and managed site VPNs on shift. Compare management paths and fallback access at the field desk.' },
   { id: '4.1', domain: 4, title: 'Basic network security concepts', coverage: 'partial', note: 'Guest segmentation, managed device identity, network admission and least privilege.' },
   { id: '4.2', domain: 4, title: 'Types of attacks', coverage: 'partial', note: 'Identify indicators of rogue DHCP and conflicting replies in supplied lab evidence.' },
   { id: '4.3', domain: 4, title: 'Network security features, defense techniques and solutions', coverage: 'core', note: 'Preserve protections while restoring service. Practice access lists, DHCP snooping, BPDU guard and admission policy.' },

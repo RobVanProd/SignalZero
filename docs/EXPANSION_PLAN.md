@@ -1,6 +1,6 @@
 # Expansion plan: IPv6, dynamic routing, wireless, VPN (Act II)
 
-> This is the original Act II design. M11 and M12 ship in the district. Act III covers M13–M20 and Act IV covers M21–M30. Act V adds a working single-cell wireless controller, channel impairment and a walk survey to M31–M35. The [field instruments](FIELD_MISSIONS.md) also model roaming and VPN decisions. A complete multi-AP system and packet-level VPN remain future work. The original [playtest](QA_AND_NEXT_ITERATION.md) has no new learner results. See the [current curriculum](CURRICULUM.md).
+> This is the original Act II design. M11 and M12 ship in the district. Act III covers M13–M20 and Act IV covers M21–M30. Act V adds a working single-cell wireless controller, channel impairment and a walk survey to M31–M35. The [field instruments](FIELD_MISSIONS.md) also model roaming and VPN decisions. Act VI adds managed remote and site VPN handoffs with routed traffic, MTU tests and failover rehearsals in M36–M40. Full roaming and packet-level VPN negotiation remain outside this model. The original [playtest](QA_AND_NEXT_ITERATION.md) has no new learner results. See the [current curriculum](CURRICULUM.md).
 
 Shared contract for the four topic builds, so they merge cleanly. Each topic is built in its own worktree and merged here.
 

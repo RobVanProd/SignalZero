@@ -58,12 +58,13 @@ export function linkStatus(state, link) {
   const pa = da?.ports[link.a.port];
   const pb = db?.ports[link.b.port];
   if (!pa || !pb) return { up: false, reason: 'unknown endpoint' };
+  if (link.cut && link.media === 'vpn') return { up: false, reason: 'managed VPN down (check peer and public transport)', fault: 'vpn' };
   if (link.cut) return { up: false, reason: 'cable fault (open circuit)', fault: 'cut' };
   if (pa.kind !== pb.kind) {
     return { up: false, reason: `incompatible ports (${pa.kind} and ${pb.kind}); a console port does not carry Ethernet`, fault: 'incompatible' };
   }
   if (pa.kind === 'console') return { up: false, reason: 'two console ports: serial lines, no Ethernet and no link light', fault: 'incompatible' };
-  if (pa.media !== pb.media || (link.media !== pa.media && link.media !== 'wifi')) {
+  if (pa.media !== pb.media || (link.media !== pa.media && link.media !== 'wifi' && link.media !== 'vpn')) {
     return { up: false, reason: 'media mismatch', fault: 'media' };
   }
   if (da.powered === false || db.powered === false) return { up: false, reason: 'device powered off', fault: 'power' };

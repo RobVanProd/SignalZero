@@ -1,5 +1,6 @@
 // The network engine: one source of truth for every CLI, the 3D world, the HUD and mission checks.
 import { linkStatus } from './link.js';
+import { syncTunnels, tunnelFlow } from './vpn.js';
 import { applyStp, tickStp, detectStorms, flood, carries } from './switching.js';
 import { routeTable, l3Ifaces } from './routing.js';
 import { probe, sendPacket } from './trace.js';
@@ -495,7 +496,12 @@ export class Engine {
   /** opts.record false: the game checks a goal; the devices must not notice (see probe()). */
   evaluateFlows({ record = 'app' } = {}) {
     const s = this.s;
+    if (s.vpn) syncTunnels(this);
     for (const [n, f] of s.flows.entries()) {
+      if (f.kind === 'vpn') {
+        s.flowState[f.id] = { t: s.t, degraded: false, ...tunnelFlow(this, f, record) };
+        continue;
+      }
       // A remote site's exercise is measured at deployment. Its access
       // circuit is an ordinary service that we probe again on every pass.
       // A good remote report can never mask a failed local circuit.

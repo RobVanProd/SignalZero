@@ -37,12 +37,12 @@ export const RULES = {
 export const COURSE = [
   { title: 'How networks talk', objectives: ['1.1', '1.7', '1.4'], play: ['L01', 'M01'] },
   { title: 'What networks are made of', objectives: ['1.5', '1.2', '1.6', '2.4'], play: ['M23'] },
-  { title: 'Switches and routers', objectives: ['2.2', '2.1'], play: ['M04', 'M05', 'M06', 'M12', 'M14', 'M17', 'M19', 'M25'] },
-  { title: 'Addresses, names and time', objectives: ['3.4', '3.5'], play: ['M02', 'M03', 'M11', 'M15', 'M18'] },
+  { title: 'Switches and routers', objectives: ['2.2', '2.1'], play: ['M04', 'M05', 'M06', 'M12', 'M14', 'M17', 'M19', 'M25', 'M37'] },
+  { title: 'Addresses, names and time', objectives: ['3.4', '3.5'], play: ['M02', 'M03', 'M11', 'M15', 'M18', 'M36', 'M38'] },
   { title: 'Wireless', objectives: ['2.3'], play: ['M21', 'M31', 'M32', 'M33', 'M34', 'M35'] },
-  { title: 'Troubleshooting', objectives: ['5.1', '5.5', '5.2', '5.3', '5.4'], play: ['M07', 'M08', 'M09', 'M13', 'M16', 'M20', 'M24', 'shift'] },
+  { title: 'Troubleshooting', objectives: ['5.1', '5.5', '5.2', '5.3', '5.4'], play: ['M07', 'M08', 'M09', 'M13', 'M16', 'M20', 'M24', 'M39', 'shift'] },
   { title: 'Security', objectives: ['4.1', '4.2', '4.3'], play: ['M10', 'M22'] },
-  { title: 'Running the network', objectives: ['3.1', '3.2', '3.3'], play: ['M27', 'M29', 'M30'] },
+  { title: 'Running the network', objectives: ['3.1', '3.2', '3.3'], play: ['M27', 'M29', 'M30', 'M40'] },
   { title: 'Cloud and what is next', objectives: ['1.3', '1.8'], play: ['M26', 'M28'] },
 ];
 export const ORDER = COURSE.flatMap(c => c.objectives);

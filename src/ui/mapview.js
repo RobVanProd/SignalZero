@@ -1,5 +1,6 @@
 import { RemotePanel } from './remote.js';
 import { WirelessPanel } from './wireless.js';
+import { TunnelPanel } from './tunnels.js';
 // Network map window: live topology, IPAM documentation, service status, change log and quick travel.
 import { h, clear, overlay, tabBar } from './dom.js';
 import { icon } from './icons.js';
@@ -36,6 +37,11 @@ export function ipamRows(p, eng) {
     ...(eng.s.flows.some(f => f.id === 'branch') ? [{ what: 'Private WAN', subnet: `${BRANCH.wanNet}/30`, gw: '', notes: `EDGE-RTR Gi0/3 = ${BRANCH.edgeWan}, BRANCH-RTR Gi0/0 = ${BRANCH.branchWan}, over the carrier line` },
       { what: 'Remote login', subnet: '', gw: '', notes: `SSH to BRANCH-RTR and BRANCH-PC: ${LAB_LOGIN.user} / ${LAB_LOGIN.password}` }] : []),
     { what: 'Branch internet line', subnet: '198.51.100.8/30', gw: `${BRANCH.ispInet} (ISP)`, notes: `BRANCH-RTR Gi0/1 = ${BRANCH.inet}, PAT to the internet` },
+    ...(eng.s.vpn ? [
+      { what: 'On-call home LAN', subnet: '192.168.1.0/24', gw: '192.168.1.1', notes: 'ONCALL-WIFI is the home adapter. HOME-RTR translates to 203.0.113.200.' },
+      { what: 'Remote VPN pool', subnet: '10.42.200.0/24', gw: '10.42.200.1', notes: 'EDGE-RTR Gi0/5 = .1, ONCALL-VPN is the virtual adapter of the same laptop.' },
+      ...(eng.s.vpn.site ? [{ what: 'Standby VPN', subnet: '172.31.42.0/30', gw: '', notes: 'EDGE-RTR Gi0/4 = .1, BRANCH-RTR Gi0/3 = .2, managed handoffs.' }] : []),
+    ] : []),
     { what: 'CORE-SRV', subnet: net(p, 'clinic', 10), gw: '', notes: 'DHCP (isc-dhcp-server) + DNS (BIND), zone ops.example' },
     { what: 'CLINIC-APP', subnet: net(p, 'clinic', 20), gw: '', notes: 'clinic.ops.example (nginx, HTTPS)' },
     { what: 'CCTV-NVR', subnet: net(p, 'clinic', 30), gw: '', notes: 'RTSP ingest TCP 554' },
@@ -70,7 +76,7 @@ export class MapWindow {
     this.tabName = tab;
     this.body = h('div', { class: 'mapwrap' });
     this.scrolled = null;
-    const remote = app.eng.s.remote ? [['remote', 'Remote site']] : app.eng.s.wlan ? [['wireless', 'Wireless']] : [];
+    const remote = app.eng.s.vpn ? [['tunnels', 'Tunnels']] : app.eng.s.remote ? [['remote', 'Remote site']] : app.eng.s.wlan ? [['wireless', 'Wireless']] : [];
     this.tabs = tabBar([...remote, ['topology', 'Topology'], ['ipam', 'IPAM & docs'], ['services', 'Services'], ['changes', 'Change log'], ['travel', 'Quick travel']], k => this.show(k), 'Network views');
     this.side = h('div', { class: 'wside scroll' });
     const win = h('div', { class: 'window glass', role: 'dialog', 'aria-label': 'network map' },
@@ -84,8 +90,9 @@ export class MapWindow {
     this.tabName = k;
     this.app.coach?.noteOpen(`map:${k}`);
     this.tabs.select(k);
-    this.side.parentNode.classList.toggle('with-site', k === 'remote' || k === 'wireless');
-    this.panel = k === 'remote' ? new RemotePanel(this.app) : k === 'wireless' ? new WirelessPanel(this.app) : null;
+    const Panel = { remote: RemotePanel, wireless: WirelessPanel, tunnels: TunnelPanel }[k];
+    this.side.parentNode.classList.toggle('with-site', !!Panel);
+    this.panel = Panel ? new Panel(this.app) : null;
     clear(this.body);
     if (this.panel) this.body.append(this.panel.el);
     this.refresh();
@@ -127,7 +134,7 @@ export class MapWindow {
     for (const { l, off } of strands(Object.values(st.links).filter(l => on(l.a.dev) && on(l.b.dev)))) {
       const [a, b] = [st.devices[l.a.dev], st.devices[l.b.dev]];
       const ls = eng.linkStatus(l.id);
-      const cls = ['edge', !ls.up ? 'down' : '', storms.has(l.id) ? 'storm' : '', ls.mismatch ? 'mismatch' : '', l.media === 'wifi' ? 'wifi' : ''].join(' ');
+      const cls = ['edge', !ls.up ? 'down' : '', storms.has(l.id) ? 'storm' : '', ls.mismatch ? 'mismatch' : '', ['wifi', 'vpn'].includes(l.media) ? l.media : ''].join(' ');
       const [[ax, ay], [bx, by]] = [at(a), at(b)];
       const len = Math.hypot(bx - ax, by - ay) || 1;
       const [nx, ny] = [(-(by - ay) / len) * off, ((bx - ax) / len) * off];
@@ -150,6 +157,7 @@ export class MapWindow {
     const sample = (cls, text) => h('span', {}, s('svg', { viewBox: '0 0 34 12', width: 34, height: 12, 'aria-hidden': 'true' }, s('line', { class: `edge ${cls}`, x1: 1, y1: 6, x2: 33, y2: 6 }), ...(cls === 'down' ? [s('path', { class: 'cut', d: 'M12 11l5 -10m1 10l5 -10' })] : [])), text);
     return [h('div', { class: 'map-svg' }, svg), h('div', { class: 'legend' },
       sample('', 'link up'), sample('down', 'link down'), sample('storm', 'loop: frames circling'), sample('mismatch', 'duplex mismatch'), sample('wifi', 'Wi-Fi'),
+      st.vpn && sample('vpn', 'managed VPN'),
       h('span', {}, h('i'), 'a user here has a broken service'))];
   }
 
@@ -165,7 +173,8 @@ export class MapWindow {
     const eng = this.app.eng;
     return h('div', { class: 'capture scroll' },
       eng.s.remote && h('button', { class: 'btn small primary', onclick: () => this.show('remote') }, 'Open remote site'),
-      eng.s.wlan && h('button', { class: 'btn small primary', onclick: () => this.show('wireless') }, 'Wireless controller'),
+      eng.s.vpn && h('button', { class: 'btn small primary', onclick: () => this.show('tunnels') }, 'Open tunnels'),
+      !eng.s.vpn && eng.s.wlan && h('button', { class: 'btn small primary', onclick: () => this.show('wireless') }, 'Wireless controller'),
       h('div', { class: 'eyebrow' }, 'USER-FACING SERVICES (tested every 5 s by the simulator)'),
       h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Service', 'From', 'Status', 'Detail'].map(x => h('th', {}, x)))),
         h('tbody', {}, eng.s.flows.map(f => { const fs = eng.s.flowState[f.id] || {}; return h('tr', {}, h('td', {}, f.label), h('td', { class: 'mono' }, f.from), h('td', {}, h('span', { class: `pill ${!fs.ok ? 'bad' : fs.degraded ? 'warn' : 'ok'}` }, h('span', { class: 'dot' }), !fs.ok ? 'DOWN' : fs.degraded ? 'DEGRADED' : 'OK')), h('td', { class: 'mono' }, fs.detail || '')); }))));

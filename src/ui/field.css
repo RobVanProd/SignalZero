@@ -444,3 +444,40 @@
   .rt-night>div{display:block}
   .rt-night .fd-tag{margin-bottom:4px}
 }
+
+/* Act VI. Local forwarding decisions and packet budget sit next to the
+   unapplied profile. Installed routes and sign-off always use live data. */
+.vpn-preview,.vpn-checks{background:var(--bg);border:1px solid var(--rule);padding:13px;margin-top:14px}
+.vpn .fd-sub{margin-top:7px;line-height:1.4}
+.vpn .fd-tag{margin-bottom:6px}
+.vpn-line,.vpn-route{display:flex;gap:8px;align-items:center;margin:4px 0}
+.vpn-line>span:first-child{min-width:45px}
+.vpn-line b{min-width:43px;text-align:right;color:var(--data)}
+.vpn .vpn-wire{flex:1;border-top:1.5px dotted var(--data)}
+.vpn .vpn-wire.secure{border-top:4px double var(--phos)}
+.vpn .vpn-wire.secure+b{color:var(--phos)}
+.vpn-route{justify-content:space-between;flex-wrap:wrap}
+.vpn :is(.vpn-line,.vpn-route,.vpn-info,.vpn-math){font:500 13px/1.4 var(--mono)}
+.vpn samp{font-family:var(--mono);overflow-wrap:anywhere;white-space:pre-wrap}
+.vpn-route samp{color:var(--data)}
+.vpn-bytes{display:flex;position:relative;height:15px;background:var(--panel);margin:10px auto}
+.vpn-bytes .body{background:var(--data)}
+.vpn-bytes .header{background:var(--phos)}
+.vpn-bytes .envelope{background:repeating-linear-gradient(120deg,var(--sodium) 0 4px,transparent 4px 6px)}
+.vpn-bytes i{position:absolute;border-left:2px solid var(--fault);height:25px;top:-5px}
+.vpn-math{display:block;margin-bottom:4px}
+.vpn .miss,.vpn-reading.miss b{color:var(--fault)}
+.vpn-reading.pass b{color:var(--phos)}
+.vpn-reading{display:grid;grid-template-columns:minmax(148px,41%) 1fr;gap:8px 14px;align-items:center;border-top:1px solid var(--rule);padding-top:10px;margin-top:10px}
+.vpn-reading .btn{white-space:normal;line-height:1.35;min-height:36px}
+.vpn-info{min-width:0}
+.vpn-info b{display:block;color:var(--sodium)}
+.vpn-info samp:empty{display:none}
+.vpn-box>.fd-error{margin-top:12px}
+@media (max-width:540px) {
+  .vpn-reading{grid-template-columns:1fr}
+  .vpn-preview,.vpn-checks{padding:10px}
+  .vpn .vpn-line,.vpn .vpn-route{font-size:12px}
+  .vpn-line>span:first-child{min-width:35px}
+  .vpn-line b{min-width:35px}
+}

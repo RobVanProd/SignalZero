@@ -38,9 +38,11 @@ These columns are independent. An unguided ticket can come before a campaign inc
 
 ## Campaign incidents
 
-All 35 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
+All 40 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
 
 In Act V, **M → Wireless** controls the actual simulated access point. Compare the draft with the live status before applying a change. The receipt for M34 and M35 requires measurements from both physical stops, a fresh adapter reading and a successful guest portal request.
+
+In Act VI, **M → Tunnels** separates a draft route decision from the live test results. Ask where a private DNS request and a public video call should go before trying either. At the branch, compare the public endpoints, installed routes and application tests. A new change invalidates the earlier sign-off. The last incident runs a carrier outage rehearsal on a copy of the current network.
 
 | # | Incident | Fault | What a correct fix requires | N10-009 |
 |---|---|---|---|---|
@@ -79,6 +81,11 @@ In Act V, **M → Wireless** controls the actual simulated access point. Compare
 | M33 | The Widest Lane | Bonded channel takes in imaging traffic | Meet a payload budget on a narrower clear channel pair in 5 GHz | 2.3, 5.4, 5.5, 5.1 |
 | M34 | Hear Me Back | Weak coverage across the glass | Balance uplink and downlink with a street limit, then log two readings in the room | 2.3, 3.1, 5.4, 5.5, 5.1 |
 | M35 | On Air, Off Line | Changed spectrum and a disabled wired uplink | Restore Ethernet, retune the radio, repeat the walk and prove service from the kiosk | 1.1, 2.2, 2.3, 5.2, 5.4, 5.1 |
+| M36 | The House Call | Laptop resolves a private name on the public path | Route the private subnet to its resolver, keep home video and prove the management block | 3.5, 3.4, 5.3, 4.3, 5.1 |
+| M37 | The Wrong Exit | Supervised traffic has the wrong public source | Use a full tunnel and enable translation on the remote handoff | 3.5, 2.1, 1.7, 5.3, 5.1 |
+| M38 | Across the River | Failed metro line, incorrect public peer and return subnet | Restore the backup and test both private networks | 3.5, 2.1, 5.3, 5.5, 5.1 |
+| M39 | The Last Eighty Bytes | Small transfers succeed while a full image stalls | Size TCP data and verify the largest unfragmented echo plus the first failure | 1.1, 2.2, 5.4, 5.5, 5.1 |
+| M40 | The Relief Line | Standby outranks a healthy primary and exceeds its new budget | Restore route preference, full-tunnel exit and payload budget, then rehearse a cut | 2.1, 3.3, 3.5, 5.3, 5.4, 5.1 |
 
 ## Field missions
 

@@ -74,6 +74,14 @@ Airtime includes a 10% local load, same-channel competition and an estimate base
 
 Survey readings are taken at the player’s location within 1.6 m of a marked stop. The map shows estimates at 1 m intervals. A draft can preview the effect on coverage but cannot produce a measurement. A change to the deployed radio clears readings even if the replacement configuration also meets the contract. This teaching model omits individual radio frames, multipath, rate adaptation, real-world regulatory decisions and handoffs between live APs.
 
+## Managed VPN handoffs
+
+M36–M40 add a remote client and, from M38, a site-to-site standby. Two simulated adapter contexts represent one on-call laptop. Its selected prefix sends matching destinations through the virtual interface. The physical home interface always carries the public transport check. The two gateways also check reachability between their public addresses. A failed check brings down the corresponding logical link. The home LAN, address translation, input filter, DNS lookup, application connection, site routes and return traffic run through the district simulator. The provider supplies protection and peer identity. The model omits key exchange, authentication, packet encryption, real tunnels, per-packet encapsulation and outer path jitter.
+
+The teaching provider reserves 80 bytes on a 1500-byte circuit in M39 and 100 in M40. These budgets are specific to this service. A Windows IPv4 echo with the do-not-fragment flag (`ping -f -l`) adds 28 bytes of IPv4 and ICMP headers. The extra allowance is deducted only on a path through the site tunnel. The image service tests the configured maximum TCP data size with 40 bytes of IPv4 and TCP headers and a site minimum. This is a size check, without a full path MTU discovery or TCP retransmission model.
+
+The M40 rehearsal disconnects the two metro handoffs in a copy of the current network. It advances the simulated clock there, recomputes the selected routes and checks the branch file share, chart service, image upload and on-call laptop. Only the result is logged in the live district. Prior evidence expires on a new applied change or service regression.
+
 ## Known simplifications (do not teach these as fact)
 
 - DHCP: the server ignores option 82 contents; lease times come from dhcpd.conf (the camera scope uses 10 minutes so T1/T2 behaviour shows within a shift); T1/T2 retries follow a simplified back-off (half the remaining time, at least 60 s); there is no DHCPDECLINE / ARP conflict check.
@@ -89,7 +97,7 @@ Survey readings are taken at the player’s location within 1.6 m of a marked st
 - IOS CLI: more than 400 valid commands around the exam's topics that the image does not simulate (for example `show ip nat statistics`, `show etherchannel summary`) answer with a labelled "training image" note instead of output or an error. Their list and help texts are from memory and documentation, not from a device.
 - Loss, latency, jitter and MOS are illustrative, not derived from real queueing.
 - Hardware: the ports are those of the named models as far as they are copper: EDGE-RTR is a Cisco 3925E, BRANCH-RTR a 2911, the switches are WS-C3560G-24PS. The SFP slots are not simulated, so `show version` on a switch counts 24 Gigabit interfaces where the real one counts 28. Changing speed or duplex does not make the link flap. `interface Vlan` and `interface Loopback` are accepted and noted, but have no effect.
-- The packet engine omits VPN tunnels, NTP, SNMP/NetFlow, cloud infrastructure, link aggregation, first-hop redundancy, routing protocols other than OSPF and QoS queues. The field desk models selected decisions and effects separately. The [exam course](EXAM_COURSE.md) covers additional details.
+- The packet engine omits NTP, SNMP/NetFlow, cloud infrastructure, link aggregation, first-hop redundancy, routing protocols other than OSPF and QoS queues. The field desk models selected decisions and effects separately. The managed virtual handoffs in Act VI add logical interfaces beyond the physical ports of the named routers. The [exam course](EXAM_COURSE.md) covers additional details.
 
 ## Output wording sources
 

@@ -13,6 +13,7 @@ import { buildPaper, emptyExam } from '../../src/game/exam.js';
 import { RESPONSES } from '../../src/content/response.js';
 import { MISSIONS } from '../../src/content/missions.js';
 import { AIRWAVES, ADAPTER, PORTAL } from '../../src/content/airwaves.js';
+import { DISTANCE, TUNNEL_COMMANDS } from '../../src/content/long-distance.js';
 import { SURVEY } from '../../src/engine/wireless.js';
 import { lobbyCell, controlsFor, shiftRadio } from '../../src/game/wlan.js';
 import { fieldMission } from '../../src/field/index.js';
@@ -289,6 +290,150 @@ const GROUPS = {
       }), [false, 'M31', ['M20', ...RESPONSES.map(t => t.id)], []]);
     });
     await u.ctx.close();
+    return u.errors;
+  },
+
+  async tunnels(check) {
+    const u = await player();
+    const p = await u.tab();
+    const open = id => app(p, (_, dev) => window.__SZ__.open(dev), id);
+    const close = () => p.keyboard.press('Escape');
+    const panel = p.locator('.fd-live.vpn');
+    const deploy = panel.getByRole('button', { name: 'Apply profile' });
+    const action = key => panel.locator('[data-vpn-test="' + key + '"]');
+    const command = s => typed(p, '.cmdline input', s);
+    const map = async () => {
+      await p.keyboard.press('m');
+      await p.getByRole('tab', { name: 'Tunnels' }).click();
+      await panel.waitFor();
+    };
+    await check('Long Distance starts after a completed M35 save and keeps its results', async () => {
+      await app(p, a => {
+        a.replayMission(34);
+        a.clearDesk();
+        a.campaign.mission.reference(a.eng);
+        a.eng.advance(5);
+        const camp = { ...a.campaign.st, coach: {}, index: 34, done: true, phase: 'complete',
+          results: [{ id: 'M35', title: a.campaign.mission.title, hints: 0, simSeconds: 1, changes: 2, reputation: 500 }] };
+        localStorage.setItem('signalzero.save.v3', JSON.stringify({ v: 3, s: a.eng.s, camp, consoles: {} }));
+        a.showTitle();
+      });
+      assert.ok((await p.textContent('#title .stub')).includes('Incident 36 of ' + MISSIONS.length));
+      await p.click('text=Continue night shift');
+      await p.waitForSelector('.coachbrief');
+      assert.deepEqual(await app(p, a => [a.mission().id, a.campaign.st.results[0].id, a.lastEval.status]), ['M36', 'M35', 'open']);
+    });
+    for (const t of DISTANCE) await check(t.id + ' virtual handoffs, real console repairs and live proof', async () => {
+      await p.click('text=Start incident');
+      if (t.inspect) {
+        await open(t.desk ? 'DISPATCH-01' : 'EDGE-RTR');
+        if (!t.desk) await command('enable');
+        await command(t.inspect);
+        await close();
+      }
+      if (t.phase === 0) await map();
+      else await open('WALL');
+      await panel.waitFor();
+      assert.match(await panel.textContent(), new RegExp(t.id));
+      const choose = (key, value) => panel.locator('#vpn-' + key).selectOption(value);
+      const mss = panel.locator('#vpn-mss');
+      if (!t.phase) {
+        await action('name').click();
+        assert.match(await panel.textContent(), /NXDOMAIN/);
+        await choose('dns', '10.42.10.10');
+        assert.ok(await action('name').isDisabled());
+        await deploy.click();
+        await action('name').click();
+        assert.doesNotMatch(await panel.textContent(), /NXDOMAIN/);
+        assert.equal(await app(p, a => a.lastEval.status), 'open', 'DNS server alone is insufficient');
+        await choose('route', '10.42.10.0/24');
+        await app(p, a => a.save());
+        await p.reload();
+        await u.ready(p);
+        await p.click('text=Continue night shift');
+        await open('WALL');
+        assert.equal(await panel.locator('#vpn-route').inputValue(), '10.42.10.0/24');
+        assert.ok(await action('name').isDisabled());
+        assert.match(await panel.textContent(), /Unapplied draft restored/);
+      }
+      if (t.phase === 1 || t.phase === 4) await choose('route', '0.0.0.0/0');
+      if (t.phase === 2) {
+        await choose('peer', '198.51.100.10');
+        await deploy.click();
+        await action('branch').click();
+        assert.match(await panel.locator('.vpn-reading.miss .vpn-info').textContent(), /failed/);
+        await choose('returnNet', '10.42.10.0/24');
+      }
+      if (t.phase >= 3) {
+        await mss.fill('1500');
+        assert.ok(await deploy.isDisabled());
+        assert.match(await panel.locator('.fd-error').textContent(), /536/);
+        await mss.fill(t.phase === 3 ? '1380' : '1360');
+        assert.ok(await mss.evaluate(el => el === document.activeElement));
+        assert.match(await panel.locator('.vpn-math').textContent(), /1500 B/);
+      }
+      if (t.phase === 4) {
+        await still(p);
+        await p.screenshot({ path: path.join(root, 'tests/browser/out/tunnels.png') });
+        await panel.locator('.fd-incident-hints summary').click();
+        assert.deepEqual(await nameless(p, '.vpn'), []);
+        assert.deepEqual((await faint(p, '.vpn')).faint, []);
+        for (const [width, height] of [[360, 760], [1280, 720]]) {
+          await p.setViewportSize({ width, height });
+          await still(p);
+          assert.deepEqual(await covered(p, '.vpn button, .vpn select, .vpn input'), [], 'unreachable controls at ' + width);
+          assert.equal(await wide(p), 0);
+        }
+      }
+      await deploy.click();
+      if (t.lines) {
+        assert.equal(await app(p, a => a.lastEval.status), 'open', 'the profile cannot repair the router');
+        await close();
+        await open('EDGE-RTR');
+        for (const line of ['configure terminal', ...t.lines]) await command(line);
+        await close();
+        await map();
+      }
+      assert.equal(await app(p, a => a.lastEval.status), 'verify');
+      if (t.phase === 0) {
+        await action('name').click();
+        assert.match(await panel.textContent(), /Logged/);
+        const undo = panel.getByRole('button', { name: 'Roll back' });
+        await undo.click();
+        assert.equal(await app(p, a => a.lastEval.status), 'open');
+        await undo.click();
+        assert.doesNotMatch(await panel.textContent(), /Logged/);
+      }
+      if (t.phase === 4) {
+        assert.equal(await panel.locator('.vpn-route').filter({ hasText: 'AD 110' }).count(), 2);
+        await p.getByRole('tab', { name: 'Topology' }).click();
+        assert.equal(await p.locator('.map-svg .edge.vpn').count(), 2);
+        await p.locator('[data-dev="ONCALL-WIFI"]').click();
+        assert.match(await p.locator('.wside').textContent(), /home adapter/);
+        await p.getByRole('tab', { name: 'Services' }).click();
+        await p.getByRole('button', { name: 'Open tunnels' }).click();
+      }
+      let inPanel = true;
+      for (const test of t.tests) {
+        const line = TUNNEL_COMMANDS[test];
+        if (line && inPanel) { await close(); await open('DISPATCH-01'); inPanel = false; }
+        if (!line && !inPanel) { await close(); await map(); inPanel = true; }
+        if (line) await command(line);
+        else await action(test).click();
+      }
+      await p.waitForFunction(() => {
+        const a = window.__SZ__.app;
+        return a.overlayKind === 'scene' && performance.now() > a.scene.skippableAt;
+      });
+      await p.keyboard.press('Space');
+      await p.getByRole('button', { name: t.id === MISSIONS.at(-1).id ? 'Finish the shift' : 'Next incident' }).click();
+    });
+    await check('all five VPN incidents are saved after the shift', async () => {
+      assert.deepEqual(await app(p, () => {
+        const { camp } = JSON.parse(localStorage.getItem('signalzero.save.v3'));
+        return [camp.done, camp.results.map(r => r.id)];
+      }), [MISSIONS.at(-1).id === 'M40', ['M35', ...DISTANCE.map(t => t.id)]]);
+    });
     return u.errors;
   },
 

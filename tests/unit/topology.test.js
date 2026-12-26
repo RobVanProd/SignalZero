@@ -77,7 +77,7 @@ test('each frame encloses the devices that stand in it, and the table drawing st
 });
 
 test('the address sheet describes the network as it is meant to be, also in a Night Shift with other addresses', () => {
-  for (const from of ['M01', 'M12', 5, 77]) {
+  for (const from of ['M01', 'M12', 'M40', 5, 77]) {
     const eng = typeof from === 'string' ? buildMissionStart(buildDistrict, Engine, MISSIONS.findIndex(m => m.id === from)) : buildHealthy(randomParams(rngFrom(from)));
     const has = new Map(); // address -> device and port
     for (const d of Object.values(eng.s.devices)) {
