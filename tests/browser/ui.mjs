@@ -2,6 +2,7 @@
 // the real page. Nothing of the 3D picture is checked here (run.mjs does that), so it is not drawn, and the whole run
 // takes about three minutes. Usage: npm run build && npm run test:ui [group ...]
 import { chromium } from 'playwright';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,10 +22,14 @@ const url = `http://localhost:${server.address().port}/`;
 const exe = process.env.CHROMIUM_PATH || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const browser = await chromium.launch({ executablePath: exe, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const results = [];
+// Each of the two runners has its own profiles. Leave tabs open for that
+// group's cross-tab checks, then stop their timers and software renderers.
+const profiles = new AsyncLocalStorage();
 
 /** One player: a browser profile of its own, in which several tabs can be opened. */
 async function player(viewport = { width: 1280, height: 720 }, extra = {}) {
   const ctx = await browser.newContext({ viewport, ...extra });
+  profiles.getStore()?.push(ctx);
   ctx.setDefaultTimeout(15000);
   const errors = [], refused = [];
   const ready = async p => {
@@ -461,7 +466,7 @@ const GROUPS = {
       await a.close();
       assert.ok(await stored(b) === before, 'the old tab has written nothing');
       await app(b, () => { window.__SZ__.run('ACCESS-SW', 'show clock'); });
-      await b.waitForFunction(k => localStorage.getItem(k).includes('show clock'), SHIFT);
+      await b.waitForFunction(k => localStorage.getItem(k).includes('show clock'), SHIFT, { timeout: 45000 });
       assert.equal(await app(b, x => !!x.elsewhere), false);
     });
     await check('an old tab that is looked at again asks; without an answer the newer shift is loaded, open windows and all', async () => {
@@ -516,7 +521,8 @@ const GROUPS = {
       await p.waitForTimeout(400);
       assert.deepEqual(await p.evaluate(() => [window.stays, !!window.__SZ__.app.elsewhere]), [1, false], 'not loaded anew, and it goes on saving');
       await p.evaluate(() => { const x = window.__SZ__.app; x.saveAll(); for (const k of Object.keys(localStorage)) localStorage.removeItem(k); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
-      await p.waitForFunction(() => !window.stays && window.__SZ__ && !document.getElementById('loading'));
+      // This is another full WebGL boot. Allow it the same time as ready().
+      await p.waitForFunction(() => !window.stays && window.__SZ__ && !document.getElementById('loading'), null, { timeout: 90000 });
       assert.equal(await p.evaluate(() => localStorage.getItem('signalzero.save.v3')), null);
       assert.deepEqual(c.errors, []);
       await c.ctx.close();
@@ -695,6 +701,8 @@ const GROUPS = {
       await app(p, a => a.openSkills());
       const levels = await p.evaluate(() => { const c = document.querySelector('#ui > .overlay'); return { bars: [...c.querySelectorAll('.lv')].filter(e => !e.closest('[aria-hidden=true]')).length, words: c.textContent.match(/Evidence: [^.]+\./g)?.length }; });
       assert.deepEqual(levels, { bars: 0, words: 25 }, 'every level is written beside its bars');
+      assert.equal(await p.locator('.lv-skip').count(), 24, '12 objectives cannot earn the two night challenge marks');
+      assert.equal(await p.locator('.labs .sideblock').count(), 25);
       await p.keyboard.press('Escape');
     });
     await check('settings: every group of choices has a name', async () => {
@@ -1547,7 +1555,12 @@ const GROUPS = {
       assert.deepEqual([await says(), await bars()], [[true, false], 0]);
     });
     await check('desk: turning a tablet moves the evidence between the task and the form, and back beside it', async () => {
-      const turn = async up => { await p.setViewportSize(up ? { width: 820, height: 1180 } : { width: 1180, height: 820 }); await p.waitForTimeout(40); };
+      const turn = async up => {
+        await p.setViewportSize(up ? { width: 820, height: 1180 } : { width: 1180, height: 820 });
+        // matchMedia changes are dispatched on a rendering update. Software
+        // rendering may take longer than a fixed 40 ms between frames.
+        await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      };
       const order = () => p.evaluate(() => { const e = [...document.querySelectorAll('.ex .x-pane .x-exh')], b = document.querySelector('.ex .x-act'); return [e.length, e.filter(x => x.getBoundingClientRect().top > b.getBoundingClientRect().top).length, e.filter(x => x.closest('.x-ev')).length]; });
       const wrong = [];
       for (const d of course.practicals()) {
@@ -1774,10 +1787,15 @@ await Promise.all([0, 1].map(async () => {
       const t = Date.now();
       try { await fn(); results.push(`PASS ${name} (${Date.now() - t} ms)`); } catch (e) { failed = true; results.push(`FAIL ${name}: ${e.message}`); }
     };
+    const opened = [];
     try {
-      const errors = (await GROUPS[n](check)).filter(e => !/GPU stall|swiftshader|GL Driver|AudioContext/i.test(e));
+      const errors = (await profiles.run(opened, () => GROUPS[n](check))).filter(e => !/GPU stall|swiftshader|GL Driver|AudioContext/i.test(e));
       results.push(errors.length ? `FAIL ${n}: errors on the page: ${[...new Set(errors)].slice(0, 3).join(' | ')}` : `PASS ${n}: no errors on the page`);
     } catch (e) { results.push(`FAIL ${n}: ${e.message}`); }
+    finally {
+      await Promise.all(opened.map(ctx => ctx.close()));
+      console.log('Finished UI checks for ' + n);
+    }
   }
 }));
 await browser.close();

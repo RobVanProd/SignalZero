@@ -8,6 +8,10 @@ import { CLOUD } from './cloud.js';
 import { ACCESS } from './access.js';
 import { OPERATIONS } from './operations.js';
 import { RECOVERY } from './recovery.js';
+import { PACKETS } from './packets.js';
+import { DESIGN } from './design.js';
+import { SERVICES } from './services.js';
+import { PROTECTION } from './protection.js';
 
 const plan = [
   ['First contact', 'Trace a request from a wall jack to a working application.', FIRST_HOP],
@@ -18,6 +22,10 @@ const plan = [
   ['Trust and access', 'Restore the right access while keeping private services private.', ACCESS],
   ['Network operations', 'Read telemetry, test a theory and rehearse a safe rollout.', OPERATIONS],
   ['Disaster recovery', 'Lose a router or a whole site. Measure recovery from the user’s end.', RECOVERY],
+  ['Inside a packet', 'Follow a packet between links, test its size and deliver it to the right audience.', PACKETS],
+  ['Physical and logical design', 'Connect sites, racks and storage. Operate the network during a cut.', DESIGN],
+  ['Service delivery', 'Scale a booking service, connect two halls and audit the installed equipment.', SERVICES],
+  ['Protecting the district', 'Test access at the network edge, on managed radios and at the equipment room door.', PROTECTION],
 ];
 
 // Different technicians leave different amounts of the installation intact.

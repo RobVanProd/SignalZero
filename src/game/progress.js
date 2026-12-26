@@ -1,4 +1,5 @@
-// Skill evidence model. Per N10-009 objective, evidence climbs a ladder:
+// Skill evidence model. The record shows each kind independently. The
+// challenge scheduler uses a single level to prioritize practice:
 //   1 GUIDED     completed a campaign incident tagged with the objective (hints allowed)
 //   2 UNGUIDED   solved a randomised Night Shift challenge involving it, with no hints
 //   3 DELAYED    another unguided success at least 24 h after the first success on it
@@ -34,17 +35,18 @@ export function recordTransfer(p, objectiveId, note, now = Date.now()) {
   entry(p, objectiveId).transfer = { t: now, note: String(note || '').slice(0, 400), selfReported: true };
 }
 
+export function evidence(e) {
+  const guided = e?.guided || [], tickets = e?.unguided || [];
+  const first = [...guided, ...tickets].reduce((t, x) => Math.min(t, x.t), Infinity);
+  const clean = tickets.filter(x => x.unguided);
+  return { campaign: !!guided.length, unguided: !!clean.length,
+    delayed: clean.some(x => x.t - first >= DAY), transfer: !!e?.transfer };
+}
+
 export function level(e) {
-  if (!e) return 0;
-  const all = [...e.guided, ...e.unguided];
-  if (!all.length) return 0;
-  let lvl = e.guided.length ? 1 : 0;
-  const clean = e.unguided.filter(x => x.unguided);
-  if (clean.length) lvl = 2;
-  const first = Math.min(...all.map(x => x.t));
-  if (clean.some(x => x.t - first >= DAY)) lvl = 3;
-  if (lvl >= 3 && e.transfer) lvl = 4;
-  return lvl;
+  const s = evidence(e);
+  if (s.delayed) return s.transfer ? 4 : 3;
+  return s.unguided ? 2 : s.campaign ? 1 : 0;
 }
 
 export function lastSuccess(e) {
@@ -65,16 +67,29 @@ export function recommend(p, now = Date.now()) {
 }
 
 export const TRANSFER_LABS = {
-  '1.4': 'With Wireshark on a real PC, capture a DNS lookup and an HTTPS connection. Identify UDP 53 and the TCP three-way handshake to 443.',
-  '1.5': 'With a cable tester, test a known-good and a deliberately mis-terminated patch cord. On a Catalyst switch, run a TDR test on a port with nothing plugged in.',
-  '1.7': 'On paper, split 192.168.50.0/24 into subnets for 100, 50 and 20 hosts without overlap. Configure one on a real or emulated router and verify with show ip interface brief.',
-  '2.1': 'In Packet Tracer or GNS3, build two routers with a static default route; break the next hop and observe show ip route; add PAT and check show ip nat translations.',
-  '2.2': 'In Packet Tracer or GNS3, connect two switches with two links, disable spanning tree, watch the storm, then re-enable Rapid PVST+ and read show spanning-tree.',
-  '3.4': 'In a Linux VM, install isc-dhcp-server and bind9, serve one subnet and one zone, break the config on purpose and diagnose it from journalctl and named-checkzone.',
-  '4.3': 'On a lab router, write an extended ACL that blocks a guest subnet from private ranges but permits DNS and internet; prove both outcomes and read the match counters.',
-  '5.1': 'Write up a real outage you handled using: symptom, scope, hypothesis, test, change, verification, documentation.',
-  '5.2': 'On two lab switches, hard-set speed/duplex on one end only. Generate traffic and watch late collisions and CRC errors grow; then fix both ends.',
-  '5.3': 'On a home or lab network, separately prove name resolution, IP reachability, path and the application (nslookup, ping by IP, tracert, curl -v).',
-  '5.4': 'Run pathping (Windows) or mtr (Linux) to a remote host; explain where latency and loss first appear.',
-  '5.5': 'Use ipconfig /all, nslookup, tracert, arp -a and route print on your own PC and explain every line of output.',
+  '1.1': 'In a lab, follow a request from your workstation to a server across a router. Mark the frame, packet, transport segment and application data. Point to two fields that change at the router and two that stay the same.',
+  '1.2': 'Draw a path across a switch, router and firewall in a simulator. Use the device tables and a permitted request to explain where each forwarding or filtering decision happened.',
+  '1.3': 'On an isolated virtual network, put a service in a private subnet with a separate front end. Check that only the front end can reach the service. Record which responsibilities would move to a managed platform.',
+  '1.4': 'In a lab capture, find a DNS query over UDP and an HTTPS connection over TCP. Identify the client and server ports and the three messages that open the TCP connection.',
+  '1.5': 'Test two spare patch cords with a cable tester. Record both wire maps. Label the media, connectors and supported speeds at the two ends of a known working link.',
+  '1.6': 'In a simulator, draw and build a star, then add a redundant path. Remove one link in each design. Record which stations lose service and explain the difference.',
+  '1.7': 'Split 192.168.50.0/24 for 100, 50 and 20 hosts without overlap. Configure two of the networks on an emulated router. Verify local delivery, delivery across networks and the last usable address on each.',
+  '1.8': 'In a dual-stack lab, reach the same service by IPv4 and IPv6. Compare the two routing tables, address resolution and the default gateways. Confirm IPv4 still works after an IPv6 change.',
+  '2.1': 'Build two routers in a simulator. Add a default route, follow the path, then remove it and observe what still works. Restore the route and verify both directions.',
+  '2.2': 'Join two emulated switches with redundant links. Read the spanning-tree roles. Disconnect the forwarding link and record which port takes over and when traffic returns.',
+  '2.3': 'Use the signal and channel readings of your own test access point. Measure the same device at three marked spots. Change one radio setting, repeat the walk and explain what changed.',
+  '2.4': 'Use the equipment labels and manuals from a lab rack. Map each connection, total the power requirements and check the outlet and UPS ratings. Mark the airflow direction and any shared point of failure.',
+  '3.1': 'Document one small change on a practice switch. Save its original state, write a rollback plan, make the change and carry out the rollback. Check your diagram and notes against the restored ports.',
+  '3.2': 'On a virtual switch, record traffic counters with the lab idle and during a known file transfer. Match a simulated link outage to its log entry. Explain the difference between an event and a sampled counter.',
+  '3.3': 'Restore a disposable lab configuration from a dated backup. Time the recovery and compare its contents with the last good copy. State the downtime and lost work in minutes against your targets.',
+  '3.4': 'Renew an address on a test VM. Read the lease and its router and DNS options, look up a lab name and check the clock source. Explain which services would still work with a stale name record.',
+  '3.5': 'Connect to a lab device by its local console and by a permitted management connection. Remove the simulated management link and use the remaining path to restore it. Document the fallback.',
+  '4.1': 'In an isolated lab, compare a read-only account with an operator role. Check a permitted view, a refused change and the audit log. Identify where identity and permissions were checked.',
+  '4.2': 'Use a prepared defensive training log. Identify the first abnormal event and compare it with a known-good timeline. Write a benign alternative explanation and what evidence would distinguish the two.',
+  '4.3': 'On an emulated router, isolate a guest subnet from internal services while retaining its approved DNS and web access. Confirm both allowed and denied traffic with policy counters.',
+  '5.1': 'Work through a fault in a simulator with a partner. Have them report just the symptoms. Document the scope, theory, test, expected impact, rollback, fix and user verification before they reveal the cause.',
+  '5.2': 'Use a lab simulator to compare a working Ethernet link and a faulty link. Record speed, duplex, link state and changes in interface counters during a transfer. Repeat after the repair.',
+  '5.3': 'In a lab, check a service by address and by name. Compare the results with a name lookup, a route trace and an application request. Identify the first failing dependency and retest it after the fix.',
+  '5.4': 'Measure round-trip time and loss on your lab network while idle and under a controlled transfer. Compare the destination with intermediate hops. Check whether the delay continues to the destination.',
+  '5.5': 'On your own workstation, read the adapter settings, neighbor cache and route table. Predict the next hop for a chosen lab service, then verify it and record the command output that supports your conclusion.',
 };

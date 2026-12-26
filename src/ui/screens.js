@@ -10,7 +10,8 @@ import { cityLine } from '../exam/skyline.js';
 import { PLACE, DISTRICT_IDS, districtStates } from '../brand/halden.js';
 import { MISSIONS, ACTS } from '../content/missions.js';
 import { OBJECTIVES, DOMAINS } from '../content/objectives.js';
-import { level, recommend, TRANSFER_LABS } from '../game/progress.js';
+import { CHALLENGE_TOPICS } from '../content/challenges.js';
+import { evidence, recommend, TRANSFER_LABS } from '../game/progress.js';
 import { shiftMinutes } from '../game/playtest.js';
 import { LESSONS } from '../content/lessons.js';
 import { FIELD_NOTES } from '../content/shift-coach.js';
@@ -209,27 +210,44 @@ export function challengeDone(app, res) {
 export function skills(app) {
   const p = app.progress;
   const field = app.courseOn && fieldRecord(app.store);
-  const NAMES = ['none yet', 'guided', 'unguided', 'delayed recall', 'transfer'];
+  const labels = { campaign: 'campaign', unguided: 'unguided', delayed: 'delayed recall', transfer: 'self-reported lab' };
+  const marks = OBJECTIVES.map(o => evidence(p.objectives[o.id]));
   const rows = [];
   for (const dom of [1, 2, 3, 4, 5]) {
     rows.push(h('div', { class: 'dom' }, `Domain ${dom} · ${DOMAINS[dom].name} · ${DOMAINS[dom].weight}% of the exam`));
     for (const o of OBJECTIVES.filter(x => x.domain === dom)) {
-      const lv = level(p.objectives[o.id]);
-      const page = app.courseOn && h('button', { class: 'linkish', type: 'button', onclick: () => app.openExam('manual', { objective: o.id }) }, 'course page');
-      rows.push(h('div', { class: 'mono' }, o.id), h('div', { title: o.note || '' }, h('span', {}, o.title, h('span', { class: 'vh' }, `. Evidence: ${NAMES[lv]}.`)), h('span', {}, h('span', { class: `cov ${o.coverage}` }, o.coverage), page ? ' ' : null, page)));
-      for (let k = 1; k <= 4; k++) rows.push(h('div', { 'aria-hidden': 'true' }, h('div', { class: `lv ${lv >= k ? 'on' : ''}` })));
+      const entry = evidence(p.objectives[o.id]);
+      const eligible = CHALLENGE_TOPICS.has(o.id);
+      const recorded = Object.keys(labels).filter(k => entry[k]).map(k => labels[k]);
+      const page = field && h('button', { class: 'linkish', type: 'button', onclick: () => app.openField('plan-' + o.id),
+        'aria-label': 'Practice plan for ' + o.id }, 'practice');
+      const description = '. Evidence: ' + (recorded.join(', ') || 'none yet') + '.' +
+        (eligible ? '' : ' No randomized Night Shift ticket for this objective.');
+      rows.push(h('div', { class: 'mono' }, o.id), h('div', { class: 'lv-subject', title: o.note || '' },
+        h('span', {}, o.title, h('span', { class: 'vh' }, description)),
+        h('span', {}, h('span', { class: 'cov ' + o.coverage }, o.coverage), page ? ' ' : null, page)));
+      for (const key of Object.keys(labels)) {
+        const absent = !eligible && (key === 'unguided' || key === 'delayed') && !entry[key];
+        rows.push(h('div', { 'aria-hidden': 'true' }, absent
+          ? h('span', { class: 'lv-skip', title: 'No matching Night Shift ticket' }, '—')
+          : h('div', { class: 'lv' + (entry[key] ? ' on' : '') })));
+      }
     }
   }
   const close = () => { ov.remove(); app.afterMenu(); };
-  const shown = OBJECTIVES.filter(o => level(p.objectives[o.id]) > 0).length;
-  const card = sheet({ form: 'practice', width: 1000, eyebrow: 'On shift · mapped to Network+ N10-009 (unofficial)', title: 'Your practice record', info: [['With evidence', `${shown} / ${OBJECTIVES.length}`], ['Unguided', String(OBJECTIVES.filter(o => level(p.objectives[o.id]) > 1).length)]] }, [
-    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomized challenge with no hints. DELAYED: an unguided success at least a day after the first success of any kind. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', ' Core topics have repeated practice in the network. Partial topics cover selected skills.'),
-    field && h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => app.openField() }, 'Day shift · Field missions'), '  /  Separate record  ·  ', field.done, ' closed  ·  ', field.solo, ' solo  ·  ', field.retained, ' rechecked'),
-    h('div', { class: 'ladder' }, ['ID', 'Objective', 'Guided', 'Unguided', 'Delayed', 'Transfer'].map(x => h('div', { class: 'lh' }, x)), rows),
+  const card = sheet({ form: 'practice', width: 1000, eyebrow: 'On shift · mapped to Network+ N10-009 (unofficial)', title: 'Your practice record',
+    info: [['Campaign', marks.filter(m => m.campaign).length + ' / ' + marks.length],
+      ['Unguided', marks.filter(m => m.unguided).length + ' / ' + CHALLENGE_TOPICS.size]] }, [
+    h('p', { class: 'muted small' }, 'Campaign marks a solved incident. Unguided marks a randomized Night Shift ticket solved without hints. Delayed marks a hint-free ticket at least a day after your first success on that objective. Transfer is a lab you report yourself. Each column stands on its own.'),
+    h('p', { class: 'muted small' }, 'A dash (—) means there is no randomized night ticket for that objective. Core topics recur across the district. Partial topics cover selected skills. These marks record practice and cannot predict an exam score.'),
+    field && h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => app.openField() }, 'Day shift · Field missions'), '  /  Separate record  ·  ', field.done, ' closed  ·  ', field.solo, ' solo  ·  ', field.retained, ' rechecked  ·  ',
+      h('button', { class: 'linkish', type: 'button', onclick: () => app.openField('plan') }, 'Network+ practice plan')),
+    h('div', { class: 'ladder' }, ['ID', 'Objective', 'Campaign', 'Unguided', 'Delayed', 'Transfer'].map(x => h('div', { class: 'lh' }, x)), rows),
     h('h4', {}, 'Transfer labs (outside the game)'),
+    h('p', { class: 'muted small' }, 'Use an isolated lab or an emulator you control. Keep a note of what you predicted, what you measured and how you verified the result. The game cannot verify these reports.'),
     h('div', { class: 'labs' }, Object.entries(TRANSFER_LABS).map(([id, text]) => h('div', { class: 'sideblock' }, h('b', { class: 'mono' }, id), ' ', h('span', { class: 'muted' }, objTitle(id)), h('p', {}, text),
-      p.objectives[id]?.transfer ? h('span', { class: 'pill ok' }, icon('check', 13), 'Self-reported') : h('button', { class: 'btn small', onclick: async () => {
-        const note = await ask({ title: 'What did you do?', text: 'Briefly: the task, and on what gear. It is stored on this device only.', ok: 'Record it', input: 'e.g. two switches in Packet Tracer, watched the storm' });
+      p.objectives[id]?.transfer ? h('details', {}, h('summary', { class: 'pill ok' }, icon('check', 13), 'Self-reported · View note'), h('p', { class: 'lab-note' }, p.objectives[id].transfer.note)) : h('button', { class: 'btn small', onclick: async () => {
+        const note = await ask({ title: 'What did you do?', text: 'Describe the equipment, prediction and result. Leave out sensitive details. Your note stays on this device.', ok: 'Record it', input: 'e.g. backup port took over after the cut' });
         if (note) { app.reportTransfer(id, note); ov.remove(); skills(app); }
       } }, 'I did this outside the game')))),
   ], h('button', { class: 'btn', onclick: close }, 'Close'));

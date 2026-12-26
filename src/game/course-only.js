@@ -17,7 +17,7 @@ export function partName(id) {
 }
 
 /** Opens the course; `back` is called when it is left. */
-export function openCourseOnly(back) {
+export function openCourseOnly(back, at) {
   const store = new Store();
   let told = false;
   let kept = false; // the record has been stored
@@ -43,7 +43,7 @@ export function openCourseOnly(back) {
     exit: () => { removeEventListener('pagehide', keep); removeEventListener('storage', other); removeEventListener('pageshow', awake); back(); },
     tickets: (store.load(PROGRESS_KEY)?.challenges || []).filter(c => c.unguided).length,
     touch: matchMedia('(pointer: coarse)').matches, calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
-  });
+  }, at);
   addEventListener('pagehide', keep);
   addEventListener('storage', other);
   addEventListener('pageshow', awake);

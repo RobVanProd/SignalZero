@@ -12,6 +12,19 @@ function fail(title, msg, err, way) {
   clear(el).append(h('div', { class: 'ld err', role: 'alert' }, h('div', { class: 'eyebrow' }, 'SIGNAL//ZERO could not start'), h('h1', { class: 'fail' }, title), h('p', {}, msg), err ? h('pre', {}, String(err.stack || err.message || err)) : null, way));
 }
 
+/** A field desk entered without the room can still reach its course pages. */
+function fieldOnly(id, back, exitText) {
+  const store = new Store();
+  const open = where => new FieldDesk({
+    store, course: true, exitText,
+    exit(view, args) {
+      if (!view) return back();
+      openCourseOnly(() => open(args?.objective ? 'plan-' + args.objective : null), { view, args });
+    },
+  }, where);
+  open(id);
+}
+
 /** The exam course is text and drawings: it runs where the room does not. Not during a playtest, where it would be another test. */
 function courseInstead() {
   const params = new URLSearchParams(location.search);
@@ -20,7 +33,7 @@ function courseInstead() {
   const button = h('button', { class: 'btn primary', type: 'button', onclick: () => { el.hidden = true; openCourseOnly(() => { el.hidden = false; button.focus(); }); } }, 'Open the exam course');
   const desk = h('button', { class: 'btn', type: 'button', onclick: () => {
     el.hidden = true;
-    new FieldDesk({ store: new Store(), exit: () => { el.hidden = false; desk.focus(); } });
+    fieldOnly(null, () => { el.hidden = false; desk.focus(); });
   } }, 'Field missions');
   return h('div', { class: 'instead' }, h('p', {}, 'The course for the Network+ exam works without the room. Only the Night Shift tickets of its record have to be closed on another computer.'), button, ' ', desk);
 }
@@ -44,7 +57,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     params.delete('field');
     await fontsReady();
     document.getElementById('loading').remove();
-    new FieldDesk({ store: new Store(), exitText: 'Main game', exit: () => location.replace(url.href) }, id);
+    fieldOnly(id, () => location.replace(url.href), 'Main game');
     return;
   }
   if (!webgl2()) return fail('The room needs WebGL 2', 'The browser did not provide a WebGL 2 context. Use a current Chrome, Edge, Firefox or Safari, and check that hardware acceleration is switched on in its settings.', null, courseInstead());

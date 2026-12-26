@@ -2,12 +2,14 @@
 
 Open **Field missions** from the title screen or a paused shift. The field desk also runs without the 3D room. Add `?field` to the game URL for the board or `?field=F18` for the roaming walk test. Progress stays in this browser. Returning to the room restores the paused shift.
 
-1. **Start with working equipment.** Try the experiment on the order. Predict what should still work. Compare the changed readings to the original and restore the example.
+The **Network+ practice plan** (`?field=plan`) connects each of the 25 objectives to the relevant exercises, night incidents and course pages. Try `?field=plan-2.3` for wireless. An open job or due recheck takes priority. A missed question can suggest a related instrument. The plan distinguishes what the field missions cover from what you still need to study in the course.
+
+1. **Start with working equipment.** Open **How to read this** for definitions. Predict the result of two changes or choose **Show me**. Compare the actual readings to the original. Experiment freely and restore the example.
 2. **Take a guided job.** Read its site plan. Inspect the failed service, edit the settings and deploy. Check the new readings. If the change made things worse, roll back. Then verify from the user side.
 3. **Try a new site alone.** Settings that worked on the last order will fail at the new site. Requesting coaching makes the current attempt guided. The receipt shows the changes, their consequences and a related course practical.
 4. **Repeat later.** Return at least 24 hours after your first solo repair. Start a fresh solo assignment on different equipment where that first plan will fail. Recheck credit is recorded per mission.
 
-There are 40 different instruments with a worked installation and seven job variants apiece. Objective links cover selected parts of each topic. The field registry links to 205 of the course’s 416 study points. These links describe the teaching context, including background knowledge. They do not mean each point is independently assessed. A night incident in the last column uses the instrument as a live dependency.
+There are 60 different instruments with a worked installation and seven job variants apiece. Objective links cover selected parts of each topic. The field registry links to 286 of the course’s 416 study points. These links describe the teaching context, including background knowledge. They do not mean each point is independently assessed. A night incident in the last column uses the instrument as a live dependency.
 
 ## 01 · First contact
 
@@ -104,6 +106,54 @@ Lose a router or a whole site. Measure recovery from the user’s end.
 | F38 · The last cached address | Failover timeline | Set the TTL to 20 seconds only at failure. Compare the promotion time with the last cache refresh. Then apply the change a day earlier. | 3.3, 3.4, 3.2 | M29 |
 | F39 · One address, two routers | Gateway redundancy | Disable WAN tracking and cut the upstream link. East stays visible on the LAN. Restore tracking, then disable preemption and watch which router remains active after repair. | 2.1, 5.3, 3.3 | — |
 | F40 · The cost of being down | Reliability report | Replay the old incidents with a local spare. Which mean changes in the proposed period? Compare the cost with the cheaper remote option. | 3.3, 3.1, 3.2, 5.1 | — |
+
+## 09 · Inside a packet
+
+Follow a packet between links, test its size and deliver it to the right audience.
+
+| Job | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|
+| F41 · A new frame at every hop | Packet walk | Keep the router as the next hop but use its IP for the final destination. Then restore the server address, lower TTL and follow each frame. | 1.1, 1.2, 3.1, 5.5 | — |
+| F42 · Small messages get through | Tunnel size test | Set the advertised data size to the full tunnel MTU. Compare a small message with the largest upload. Subtract both headers and repeat. | 1.1, 1.4, 2.2, 5.2, 5.4 | — |
+| F43 · One feed for the concourse | Group delivery monitor | Switch to individual copies. Now broadcast the same program. Compare shared link load and the number of unrelated desks receiving video. | 1.4, 1.7, 5.4 | — |
+| F44 · The overnight mail run | Mail delivery trace | Leave the MX correct and change the PTR. Compare a message arriving from another server with an outgoing message subject to reverse checks. | 1.4, 3.4 | — |
+| F45 · Whose address is this? | Lease audit | Change the reserved device to the retired card. Then restore the binding and double the cart lease. Inspect the last arriving cart. | 1.7, 3.4, 5.3 | — |
+
+## 10 · Physical and logical design
+
+Connect sites, racks and storage. Operate the network during a cut.
+
+| Job | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|
+| F46 · When the hub goes dark | Metro circuit plan | Start with the star alone. Select Hub outage. Restore one link between clinics and trace who can still reach whom. Add the second link. | 1.6, 3.1, 3.3 | — |
+| F47 · Two spines above the hall | Fabric planner | Give Compute two links to one spine. Take each spine offline separately. Then restore diversity and compare the smallest rate with the combined demand. | 1.6, 3.1, 3.2, 5.4 | — |
+| F48 · One link on the drawing | Link aggregation drill | Set this switch to passive while its peer waits. Then form the bundle and try the cut with just one member. Compare the data path with the bundle state. | 2.2, 5.2, 5.4 | — |
+| F49 · Files and volumes | Storage path test | Point both paths through fabric A. Compare a normal database mount with the result of losing A. Change the file service port separately. | 1.2, 1.4, 1.5, 1.6, 3.3 | — |
+| F50 · The annex riser | Fiber distribution panel | Select a long-reach module for the short multimode run. Then restore both endpoints and try a different patch panel position. | 1.5, 2.4, 3.1, 5.2 | — |
+
+## 11 · Service delivery
+
+Scale a booking service, connect two halls and audit the installed equipment.
+
+| Job | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|
+| F51 · The morning rush | Hybrid cloud capacity | Keep the same ceiling but disable automatic scaling. Compare service during the surge with the cost after the rush. Then try the smallest private circuit. | 1.3, 4.1, 5.4 | — |
+| F52 · The departure board | Edge cache and anycast | Repeat the preferred edge in both slots. Check normal service, then withdraw that edge. Increase the cache lifetime and compare origin load with stale time. | 1.2, 1.4, 3.3, 5.4 | — |
+| F53 · The archive between halls | VXLAN mapping | Put the same VLAN number at both edges. Then restore the local mapping and lower the outer MTU. Compare small and full-size packets. | 1.1, 1.8, 1.3, 2.2, 5.3 | — |
+| F54 · A name from the old network | DNS64 and NAT64 | Change only the route to the translator. Look at the answer the client receives. Restore the route and suppress the native record instead. | 1.8, 3.4, 2.1 | — |
+| F55 · Last day of support | Lifecycle register | Replace an older device that still receives support. Compare the effect on compliance with the effect on the budget. Put the returned unit back on the books. | 3.1, 5.1 | — |
+
+## 12 · Protecting the district
+
+Test access at the network edge, on managed radios and at the equipment room door.
+
+| Job | Instrument | Try this on the working example | Objectives | Night shift |
+|---|---|---|---|---|
+| F56 · Read the temperature | Zone policy test | Allow new sessions from the collector to Control. Check whether the sensor reading changes. Then remove that permission and put a sensor in the controller VLAN. | 4.1, 4.3, 5.3 | — |
+| F57 · The replaced desk | Port security drill | Lower the limit below the combined phone and desktop count. Then restore the limit and compare a whole-port shutdown with restricting an extra address. | 4.3, 2.2, 5.2 | — |
+| F58 · A second sign-in | Radio inventory audit | Disable all managed wireless profiles. Compare authorized coverage with the state of the suspect jack. Restore them and keep the report. | 2.3, 4.1, 4.2, 5.1, 3.1 | — |
+| F59 · Three hours of access | Operator access policy | Remove the location check. Then restore it and extend access by just one hour. Compare the replayed sessions with the work order. | 4.1, 1.8 | — |
+| F60 · One badge short | Facilities event review | Use the badge timestamp directly on the camera. Then correct the time and try closing every door to entry. Check what happens to permitted work. | 2.4, 4.1, 4.2, 3.2, 5.1 | — |
 
 ## What the measurements mean
 

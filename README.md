@@ -32,6 +32,8 @@ Start with **Lesson 1** to see how a host chooses its next hop. Try **Field miss
 
 In **Mutual Aid**, the last ten incidents, **M → Remote site** opens a second instrument on the service wall. Deploy and test there, then check the local endpoint. Completed shifts from the 12- and 20-incident builds continue at the next call. Open the game in the same browser profile and origin to use the existing save.
 
+Use **Field missions → Network+ practice plan** to pick an objective, revisit a missed topic, see the related night calls or practice questions. Direct links such as `?field=plan-2.3` open an objective without loading the room.
+
 See the [curriculum](docs/CURRICULUM.md) and [field missions](docs/FIELD_MISSIONS.md) for the practice routes and limits. Mission totals alone cannot establish exam readiness.
 
 ## What the game is
@@ -39,12 +41,12 @@ See the [curriculum](docs/CURRICULUM.md) and [field missions](docs/FIELD_MISSION
 | Mode | What it trains |
 |---|---|
 | **Lesson 1: Next hop** (start here; a 2D bench, not the 3D world) | How a host decides where to send a packet: address and prefix length, ARP for the next hop, the default gateway, the return path. It shows a working network first, then guided use, a changed example, one fault, and an unguided case. See [`docs/apprenticeship/`](docs/apprenticeship/). |
-| **Day shift · Field missions** | 40 interactive work orders. Try a working example, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
+| **Day shift · Field missions** | 60 interactive work orders across 12 chapters. Predict the result of 120 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (30 incidents, one persistent network, optional step-by-step coaching throughout) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. Act III pairs similar symptoms across eight handover calls covering port state, trunk tags, DNS, HTTPS, PAT, return routes, IPv6 neighbors and a two-fault finale. In Act IV, ten linked calls combine the district network with remote wireless, power, policy, monitoring and recovery work. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. |
 | **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 22, a trouble ticket that names symptoms only. The generator proves each challenge is solvable before handing it out. |
-| **Skill evidence** | Per N10-009 objective: guided → unguided → delayed (24 h or more later) → transfer (self-reported). |
+| **Skill evidence** | Separate campaign, unguided, delayed and self-reported lab evidence. The randomized night tickets exercise 13 objectives. A dash marks unavailable checks. |
 
 Design rules:
 

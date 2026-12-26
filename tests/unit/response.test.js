@@ -128,3 +128,11 @@ test('briefing examples use the same type of instrument as the remote job at a d
     used.add(primer.id);
   }
 });
+
+test('a finished shift report does not require reattaching a live site', () => {
+  const s = buildMissionStart(buildDistrict, Engine, 0).s;
+  const camp = { done: true, phase: 'complete', index: MISSIONS.length - 1, results: [{ id: 'M30' }] };
+  const report = restoreShift({ s, camp });
+  assert.deepEqual(report.camp.results, camp.results);
+  assert.equal(report.eng.s.remote, undefined);
+});

@@ -55,12 +55,28 @@ export function manual(x, { objective: id = null, section = null } = {}) {
   // still leads here later. The record is compared with the sections of today: an update may have renamed one.
   const parts = new Map([...pages.map(s => [page.querySelector(`#s-${s.id}`), s.id]), [foot.querySelector('.bn-actions'), '(end)']]);
   const seen = new Set(x.st.parts[id]);
-  const io = new IntersectionObserver(es => {
-    for (const e of es) if (e.isIntersecting) seen.add(parts.get(e.target));
+  function note(entries) {
     if (x.st.read[id]) return;
-    x.st.parts[id] = [...seen];
+    for (const e of entries) if (e.isIntersecting) seen.add(parts.get(e.target));
+    if (seen.size) x.st.parts[id] = [...seen];
     if ([...parts.values()].every(k => seen.has(k))) { delete x.st.parts[id]; done(); }
-  });
+  }
+  const io = new IntersectionObserver(note);
   for (const part of parts.keys()) io.observe(part);
-  return { el, title: `Manual ${id}`, scroll: mid, shown: () => { if (section) jump(section); }, leave: () => { io.disconnect(); if (x.st.parts[id]) x.save(); } };
+  function leave() {
+    // A quick jump to a different page can come before the observer's
+    // callback. Flush its queue and include only what is visible right now.
+    const entries = io.takeRecords();
+    io.disconnect();
+    const r = mid.getBoundingClientRect();
+    if (r.height > 0 && r.width > 0) for (const target of parts.keys()) {
+      const box = target.getBoundingClientRect();
+      if (box.height > 0 && box.top < Math.min(r.bottom, innerHeight) && box.bottom > Math.max(r.top, 0)) {
+        entries.push({ target, isIntersecting: true });
+      }
+    }
+    note(entries);
+    if (x.st.parts[id]) x.save();
+  }
+  return { el, title: `Manual ${id}`, scroll: mid, shown: () => { if (section) jump(section); }, leave };
 }

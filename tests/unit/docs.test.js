@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MISSIONS } from '../../src/content/missions.js';
+import { CHAPTERS, FIELD_MISSIONS } from '../../src/field/index.js';
+import { trialsFor } from '../../src/field/experiments.js';
 import { FAULTS } from '../../src/content/challenges.js';
 import { COACH } from '../../src/content/coach.js';
 import { OBJECTIVES } from '../../src/content/objectives.js';
@@ -32,6 +34,23 @@ test('the README counts what there is', () => {
   const pkg = JSON.parse(read('package.json'));
   for (const s of Object.keys(pkg.scripts)) assert.ok(t.includes(s === 'test' ? 'npm test' : `npm run ${s}`), `npm run ${s} is not in the README`);
   for (const d of fs.readdirSync(path.join(ROOT, 'src'), { withFileTypes: true }).filter(e => e.isDirectory())) assert.ok(t.includes(`src/${d.name}/ `), `src/${d.name} is not in the README's tree`);
+});
+
+test('the field guide lists every instrument, experiment, objective and linked response from the shipped registry', () => {
+  const t = read('docs/FIELD_MISSIONS.md'), summary = read('README.md');
+  const n = FIELD_MISSIONS.length;
+  const linked = new Set(FIELD_MISSIONS.flatMap(m => m.on)).size;
+  assert.ok(summary.includes(n + ' interactive work orders across ' + CHAPTERS.length + ' chapters'));
+  assert.ok(summary.includes(FIELD_MISSIONS.reduce((sum, m) => sum + trialsFor(m.id).length, 0) + ' changes on working equipment'));
+  assert.ok(t.includes(n + ' different instruments'));
+  assert.ok(t.includes(linked + ' of the course’s ' + POINTS.size + ' study points'));
+  assert.ok(read('docs/CURRICULUM.md').includes(linked + ' of the ' + POINTS.size + ' points'));
+  const entries = t.split('\n').filter(line => /^\| F\d\d ·/.test(line));
+  assert.equal(entries.length, n);
+  for (const [i, m] of FIELD_MISSIONS.entries()) {
+    const night = MISSIONS.find(t => t.response?.field === m.id)?.id || '—';
+    assert.deepEqual(entries[i].slice(2, -2).split(' | '), [m.id + ' · ' + m.title, m.tool, m.experiment, m.objectives.join(', '), night]);
+  }
 });
 
 test('the document about the course counts what there is and gives the bar as the code has it', () => {

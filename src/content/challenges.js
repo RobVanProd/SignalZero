@@ -13,6 +13,11 @@ import { saveAllConfigs } from '../cli/ios-show.js';
 import { FAULTS } from './faults.js';
 export { FAULTS };
 
+// Every randomized incident exercises the troubleshooting method. Other
+// objectives only earn a mark if a matching fault is actually in the ticket.
+const topics = faults => [...new Set([...faults.flatMap(f => f.objectives), '5.1'])];
+export const CHALLENGE_TOPICS = new Set(topics(FAULTS));
+
 export function rngFrom(seed) {
   let a = seed >>> 0;
   return () => {
@@ -172,7 +177,7 @@ export function generateChallenge(seed, opts = {}) {
       failing,
       ticket: failing.map(id => complaint(eng, id)),
       // 5.1, the method itself: a ticket gives symptoms only, and closing it takes a finding, a change and a proof
-      objectives: [...new Set([...chosen.flatMap(f => f.objectives), '5.1'])],
+      objectives: topics(chosen),
     };
   }
   throw new Error(`could not generate a verified challenge for seed ${seed}`);

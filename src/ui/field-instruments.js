@@ -4,6 +4,7 @@ import { h, clear } from './dom.js';
 import { paperMark, formName } from './forms.js';
 import { PLACE } from '../brand/halden.js';
 import { display, configure, healthy } from '../field/instruments.js';
+import { packetWalk, linkPlan } from './field-diagrams.js';
 
 export const button = (text, action, cls = '', attrs = {}) =>
   h('button', { type: 'button', class: 'btn ' + cls, onclick: action, ...attrs }, text);
@@ -16,6 +17,8 @@ export function grid(columns, rows) {
 }
 
 export function drawing(d) {
+  if (d.type === 'headers') return packetWalk(d);
+  if (d.type === 'links') return linkPlan(d);
   if (d.type === 'path') return h('ol', { class: 'fd-path' }, d.nodes.map(([label, reading, up]) =>
     h('li', { class: up ? 'pass' : 'miss' }, h('b', {}, up ? '✓ ' : '× ', label), h('span', {}, reading))));
   if (d.type === 'bars') return h('div', { class: 'fd-bars' }, d.rows.map(([name, value, limit]) =>

@@ -14,16 +14,22 @@ The game keeps three records.
 
 These records measure different things. The same technique can appear on the bench, in a campaign incident and on a course practical. Adding the counts would overstate the number of distinct skills.
 
-## Evidence ladder (per objective)
+## What to practice next
 
-| Level | Evidence | Where it comes from |
+On **Field missions → Network+ practice plan**, choose one of the five domains. Each objective lists a suggested next job, related night calls, review points and topics outside the field exercises. The plan reads existing records. Simply opening it grants no credit.
+
+The [60 field missions](FIELD_MISSIONS.md) draw on 286 of the 416 points in the course. A link means the point contributes to a lesson or activity. It does not establish independent mastery. A setting that repairs one work order will fail on the next version. A player can already know the right instrument from the job title, so follow these with tickets that give only symptoms.
+
+## Night shift evidence by objective
+
+| Column | Evidence | Where it comes from |
 |---|---|---|
-| 1 Guided | Solved a campaign incident tagged with the objective | Scripted incident, hints available, trainer notes on |
-| 2 Unguided | Solved a Night Shift challenge involving it with **zero hints** | Randomised addressing/VLANs, injected faults, no trainer notes |
-| 3 Delayed | An unguided success ≥ 24 h after the first success on the objective | Same, later |
-| 4 Transfer | Player reports doing the equivalent task on real or emulated gear | Self-reported only; the game cannot verify it |
+| Campaign | Solved a campaign incident tagged with the objective | Scripted incident, hints available, trainer notes on |
+| Unguided | Solved a Night Shift challenge involving it with **zero hints** | Randomised addressing/VLANs, injected faults, no trainer notes |
+| Delayed | An unguided success ≥ 24 h after the first success on the objective | Same, later |
+| Transfer | Player reports doing the equivalent task on real or emulated gear | Self-reported only; the game cannot verify it |
 
-A level is evidence of practice inside this simulator. It is not an exam-readiness score. Answers given in the Network+ course do not count here, and incidents do not count there.
+These columns are independent. An unguided ticket can come before a campaign incident. Only 13 objectives are available in randomized Night Shift tickets. A dash marks the others. The outside lab for each objective asks you to record what you observed on equipment or in a separate emulator. Your note stays on this device. No column predicts an exam score.
 
 ## Campaign incidents
 

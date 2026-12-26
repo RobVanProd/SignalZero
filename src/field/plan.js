@@ -1,0 +1,44 @@
+// Read-only crosswalk. A topic can occur on several orders. A closed order
+// never turns a question into a correct answer or signs a night ticket.
+import { bank } from '../exam/index.js';
+import { MISSIONS } from '../content/missions.js';
+import { DOMAINS } from '../content/objectives.js';
+import { EXAM_KEY, openRecord, standing } from '../game/exam.js';
+import { PROGRESS_KEY } from '../game/progress.js';
+import { fieldFor } from './index.js';
+
+const need = p => p.state === 'seen' ? 2 : p.state === 'fading' ? 1 : 0;
+const priority = s => s.active ? 0 : s.due ? 1 : s.done && !s.solo ? 2 : !s.solo ? 3 : !s.retained ? 4 : 5;
+const count = (items, key) => items.filter(it => it.status[key]).length;
+
+export function practicePlan(store, status, now = Date.now()) {
+  const st = openRecord(store.load(EXAM_KEY), bank, now);
+  const progress = store.load(PROGRESS_KEY);
+  const pages = standing(st, bank, now).map(o => {
+    const missions = MISSIONS.filter(m => m.objectives.includes(o.id)).map(m =>
+      ({ id: m.id, title: m.title, done: !!progress?.missions?.[m.id]?.completions }));
+    const jobs = fieldFor(o.id).map(m => {
+      const points = o.points.filter(p => m.on.includes(p.id));
+      return { m, points, status: status[m.id], review: points.filter(need).sort((a,b) => need(b) - need(a)) };
+    });
+    const outside = o.points.filter(p => !jobs.some(j => j.points.includes(p)));
+    const review = o.points.filter(need).sort((a,b) => need(b) - need(a));
+    // First finish existing work or a due recheck. Then use the learner’s
+    // missed points to select which new instrument would be most relevant.
+    const sorted = [...jobs].sort((a,b) => {
+      const x = priority(a.status), y = priority(b.status);
+      if (Math.min(x,y) <= 1) return x - y || (x ? a.status.time - b.status.time : b.status.time - a.status.time);
+      return (need(b.review[0] || {}) - need(a.review[0] || {})) || x - y || a.status.time - b.status.time;
+    });
+    const next = sorted[0];
+    const reason = next.status.active ? 'Resume an open order' : next.status.due ? 'Recheck on a changed site' :
+      next.review.length ? 'Practice a course point due for review' : !next.status.done ? 'Start with a working example' :
+        !next.status.solo ? 'Try a new site without coaching' : 'Practice on another site';
+    return { ...o, missions, jobs, next, reason, review, outside,
+      closed: count(jobs, 'done'), solo: count(jobs, 'solo'), due: count(jobs, 'due'), rechecked: count(jobs, 'retained') };
+  });
+  const domains = Object.entries(DOMAINS).map(([id, d]) => ({
+    ...d, id, pages: pages.filter(o => String(o.domain) === id),
+  }));
+  return { domains, pages };
+}

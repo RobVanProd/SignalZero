@@ -13,12 +13,16 @@ import { restoreSite } from '../field/remote.js';
  * begins again with the network, or it would stand at its last step in front of a fault nobody has looked at.
  */
 export function restoreShift({ s, camp, consoles = {} }) {
-  const whole = Object.keys(buildDistrict().devices).every(id => s.devices[id]);
   const won = camp.phase === 'complete';
+  const ticket = MISSIONS[camp.index]?.response;
+  const whole = Object.keys(buildDistrict().devices).every(id => s.devices[id]) &&
+    (won || !ticket || s.flows.some(f => f.id === ticket.via));
   const eng = whole ? new Engine(s) : buildMissionStart(buildDistrict, Engine, Math.min(camp.index + (won ? 1 : 0), MISSIONS.length - 1));
   eng.ensure();
   refreshFlows(eng);
-  if (whole && (eng.s.remote || MISSIONS[camp.index].response)) restoreSite(eng, MISSIONS[camp.index].response, camp);
+  // Completed shifts need only the saved result. Reconnecting live site
+  // controls while opening a report would require obsolete carrier data.
+  if (whole && !won && (eng.s.remote || ticket)) restoreSite(eng, ticket, camp);
   // in a shift from before the address sheet was kept, the incidents that change it are closed already
   if (!eng.s.ipam) for (const r of camp.results ?? []) MISSIONS.find(m => m.id === r.id)?.file?.(eng);
   if (whole) return { eng, camp, consoles };

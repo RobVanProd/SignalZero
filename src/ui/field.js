@@ -10,6 +10,7 @@ import { FieldRun, openFile, FIELD_KEY, statusOf, DAY } from '../field/run.js';
 import { display, configure, settings } from '../field/instruments.js';
 import { experimentCard } from './bench-experiments.js';
 import { fieldNotes } from './field-notes.js';
+import { trainingPlan } from './field-plan.js';
 
 const load = (store, m) => openFile(store.load(FIELD_KEY + m.id));
 const statuses = (store, now = Date.now()) => Object.fromEntries(FIELD_MISSIONS.map(m => [m.id, statusOf(load(store, m), now)]));
@@ -32,8 +33,9 @@ export class FieldDesk {
     this.store = host.store;
     this.volatile = new Map();
     this.root = h('div', { class: 'fd', 'aria-label': 'Day shift · Field missions' });
-    this.ov = overlay(this.root, { cls: 'fd-ov', dismissable: false, onClose: () => this.m ? this.board() : this.exit() });
-    this.open(fieldMission(id));
+    this.ov = overlay(this.root, { cls: 'fd-ov', dismissable: false, onClose: () => this.m || this.inPlan ? this.board() : this.exit() });
+    if (id === 'plan' || id?.startsWith('plan-')) this.plan(id.slice(5));
+    else this.open(fieldMission(id));
   }
 
   exit(view, args) {
@@ -63,7 +65,7 @@ export class FieldDesk {
   }
 
   page(body, keep = false) {
-    const back = this.m && button('← Board', () => this.board(), 'small ghost');
+    const back = (this.m || this.inPlan) && button('← Board', () => this.board(), 'small ghost');
     this.notice = h('div', { class: 'fd-notice', role: 'alert' }, this.warning || '');
     const top = h('header', { class: 'fd-head' },
       h('div', { class: 'fd-brand' }, lightMark(31), h('div', {}, h('b', {}, 'Day shift'), tag('Field missions'))),
@@ -76,10 +78,27 @@ export class FieldDesk {
     this.root.focus({ preventScroll: true });
   }
 
-  board() {
-    this.m = this.run = null;
+  statuses() {
     const st = statuses(this.store);
     for (const [k, file] of this.volatile) st[k.slice(FIELD_KEY.length)] = statusOf(file);
+    return st;
+  }
+
+  plan(id) {
+    this.m = this.run = null;
+    this.inPlan = true;
+    this.page(trainingPlan(this, this.statuses(), id));
+    if (id) {
+      const row = this.root.querySelector('.fp-row[open]');
+      row?.scrollIntoView({ block: 'nearest' });
+      row?.querySelector('summary').focus({ preventScroll: true });
+    }
+  }
+
+  board() {
+    this.m = this.run = null;
+    this.inPlan = false;
+    const st = this.statuses();
     const next = recommend(st), district = id => FIELD_MISSIONS.filter(m => m.district === id);
     const states = Object.fromEntries(DISTRICT_IDS.map(id => {
       const jobs = district(id);
@@ -89,7 +108,8 @@ export class FieldDesk {
     const intro = h('section', { class: 'slip canary holes fd-intro' }, letterhead('field'),
       h('div', { class: 'fd-introline' }, h('h2', {}, 'Field missions'), skyline(states)),
       h('p', {}, 'Start on a working network. Break one thing and watch what changes. Then take a work order at another site and prove the repair from the user’s end.'),
-      button(todo + '  /  ' + key + '  ·  ' + next.title + '  →', () => this.open(next, st[key].done), 'primary'));
+      buttons(button(todo + '  /  ' + key + '  ·  ' + next.title + '  →', () => this.open(next, st[key].done), 'primary'),
+        button('Network+ practice plan', () => this.plan())));
     const indicators = h('section', { class: 'glass fd-record', 'aria-label': 'Field progress' }, tag('Service record  /  This device'),
       h('div', { class: 'fd-numbers' }, [['done', 'Closed'], ['solo', 'Solo'], ['retained', 'Rechecked']].map(([k, label]) =>
         h('div', {}, h('b', {}, count(FIELD_MISSIONS, st, k)), h('span', {}, ' / ', FIELD_MISSIONS.length), h('div', {}, label)))),
@@ -108,7 +128,7 @@ export class FieldDesk {
           h('b', { class: 'mono' }, m.id), h('span', {}, h('strong', {}, m.title), h('small', {}, m.tool, '  /  ', DISTRICTS[m.district].place)),
           h('em', { class: s.active || s.due ? 'due' : '' }, state), h('b', { 'aria-hidden': 'true' }, '→'));
       }));
-      if (clicked && matchMedia('(max-width: 760px)').matches) list.scrollIntoView({ block: 'nearest' });
+      if (clicked && matchMedia('(max-width: 760px), (max-height: 669px)').matches) list.scrollIntoView({ block: 'nearest' });
     };
     CHAPTERS.forEach((ch, i) => rail.append(h('button', { type: 'button', onclick: () => fill(i, true) },
       h('span', {}, ch.no), ch.title, h('small', {}, count(ch.jobs, st, 'done'), '/', ch.jobs.length))));
@@ -118,6 +138,7 @@ export class FieldDesk {
 
   open(m, solo = false) {
     if (!m) return this.board();
+    this.inPlan = false;
     this.m = m;
     this.chapter = m.chapter;
     this.key = FIELD_KEY + m.id;

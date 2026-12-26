@@ -86,6 +86,22 @@ async function exercise() {
     }
     await p.locator('.fd-notes summary').click();
     assert.equal(await p.locator('.fd-readings .miss').count(), 0);
+    if (m.id === 'F41') {
+      const headers = p.locator('.fd-headers');
+      const addrs = await headers.locator('.fd-ip .fd-ends').textContent();
+      const first = await headers.locator(':scope > .fd-ends').textContent();
+      await btn(p, /Next hop/i, '.fd-walk').click();
+      assert.equal(await headers.locator('.fd-ip .fd-ends').textContent(), addrs);
+      assert.notEqual(await headers.locator(':scope > .fd-ends').textContent(), first);
+      assert.match(await headers.innerText(), /TTL 2/);
+    }
+    if (m.id === 'F46' || m.id === 'F47') {
+      await p.locator('.fd-network button').nth(1).click();
+      assert.ok(await p.locator('.fd-network line.cut').count());
+      assert.match(await p.locator('.fd-linkinfo').textContent(), /Cut/);
+      assert.ok(await p.locator('.fd-network line.live').count());
+      await layout(p, m.id + ' offline');
+    }
     const trials = trialsFor(m.id);
     for (const [k, prediction] of [/^yes$/i, /^show me$/i].entries()) {
       const t = experiment(m.make(0), trials[k]);
@@ -160,6 +176,12 @@ async function connections() {
   await p.goto(url + '?q=low');
   await p.waitForFunction(() => window.SZ && !document.getElementById('loading'), null, { timeout: 90000 });
   await p.evaluate(() => { window.SZ.world.frame = () => {}; });
+  await btn(p, /skill evidence/i, '#title').click();
+  await btn(p, /practice plan for 2\.3/i, '.ladder').click();
+  await p.locator('.fp-row[data-obj="2.3"][open]').waitFor();
+  await btn(p, /leave desk/i).click();
+  await p.locator('.ladder').waitFor();
+  await p.keyboard.press('Escape');
   await btn(p, /field missions/i, '#title').click();
   await p.locator('.fd-intro').waitFor();
   await p.keyboard.press('Escape');
@@ -202,10 +224,54 @@ async function flat() {
   await p.context().close();
   console.log('PASS WebGL-free missions, course and playtest isolation');
 }
+
+async function plan() {
+  const p = await browser.newPage({ viewport: laptop });
+  collect(p);
+  await p.goto(url + '?field');
+  await btn(p, /network\+ practice plan/i).click();
+  const domains = p.locator('.fp-domains button');
+  assert.equal(await domains.count(), 5);
+  const seen = new Set();
+  for (let i = 0; i < 5; ++i) {
+    await p.setViewportSize(i % 2 ? mobile : laptop);
+    await domains.nth(i).click();
+    const rows = p.locator('.fp-row');
+    for (let j = 0; j < await rows.count(); ++j) {
+      const row = rows.nth(j);
+      const id = await row.getAttribute('data-obj');
+      seen.add(id);
+      if (j) await row.locator(':scope > summary').click();
+      const first = await row.locator('button[data-order]').first().getAttribute('data-order');
+      assert.ok(FIELD_MISSIONS.find(item => item.id === first)?.objectives.includes(id), id);
+      await layout(p, 'plan ' + id);
+    }
+  }
+  assert.equal(seen.size, 25);
+  assert.deepEqual(await p.evaluate(() => Object.keys(localStorage)), []);
+  await p.setViewportSize(mobile);
+  await p.goto(url + '?field=plan-2.3');
+  const target = p.locator('.fp-row[data-obj="2.3"][open]');
+  await target.waitFor();
+  await target.getByRole('button', { name: /read 2\.3/i }).click();
+  await p.locator('.ex .x-page').waitFor();
+  assert.match(await p.locator('.ex .x-page').innerText(), /wireless/i);
+  await btn(p, /^exit$/i, '.ex-top').click();
+  await target.waitFor();
+  await target.locator('button[data-order]').first().click();
+  assert.match(await p.locator('.fd-location').textContent(), /F16/);
+  await p.goto(url + '?field=plan-2.3');
+  await target.getByRole('button', { name: /practice questions/i }).click();
+  await p.locator('.x-session .x-card').waitFor();
+  assert.equal(await p.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('signalzero.field.'))), false);
+  await p.context().close();
+  console.log('PASS all 25 objectives, saved links to workbench, course and practice');
+}
+
 try {
-  await exercise();
-  await flat();
-  await connections();
+  for (const test of [plan, exercise, flat, connections]) {
+    if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

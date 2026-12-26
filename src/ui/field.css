@@ -27,6 +27,9 @@
 .fd-letter span:last-child{margin-left:auto;color:var(--muted);font-size:10px}
 .fd .slip.holes{position:relative;padding:18px 22px 21px 45px}
 .fd-board{display:grid;grid-template-columns:minmax(265px,1fr) minmax(0,1.68fr);gap:20px;align-items:start}
+@media (min-width:761px) and (min-height:670px){
+  .fd-board>.fd-list{position:sticky;top:14px}
+}
 .fd-intro{grid-area:1/2;align-self:stretch}
 .fd-introline{justify-content:space-between}
 .fd-introline .sky{flex:0 1 40%;max-width:255px}
@@ -211,3 +214,78 @@
 .fd-octet b{border:1px solid var(--data)}
 .fd-octet .network{color:var(--bg);background:var(--data)}
 .fd-octet .host{color:var(--data)}
+
+/* The orange frame changes on every link. The blue packet stays inside it. */
+.fd-walk{padding:14px;background:var(--bg);border:1.5px solid var(--rule)}
+.fd-track{display:flex;margin-bottom:14px;width:100%;gap:8px;align-items:stretch}
+.fd-track>button,.fd-track>div{display:grid;justify-items:center;align-items:end;flex:1;position:relative;border:1px solid transparent;min-width:0;
+  font:600 11px/1.35 var(--mono);background:none;color:var(--paper2);padding:3px 0}
+.fd-track svg{width:100%;max-width:48px}
+.fd-track>button[aria-pressed=true],.fd-track>button:hover{border-color:var(--sodium);color:var(--sodium);background:var(--panel)}
+.fd-track>button:disabled,.fd-track .absent{color:var(--muted);opacity:.7}
+.fd-track>button.walked,.fd-track .arrived{color:var(--phos)}
+.fd-track>button:after{content:'→';position:absolute;top:25%;right:-11px;color:var(--muted)}
+.fd-track>button[aria-pressed=true]:after{color:var(--sodium)}
+.fd-headers,.fd-ip{border:1.5px solid var(--sodium);padding:12px 14px;background:var(--panel)}
+.fd-headers>.fd-tag{color:var(--sodium)}
+.fd-headers p{margin-top:8px;color:var(--paper2);font-size:14px}
+.fd-ends{display:flex;flex-wrap:wrap;gap:2px 10px;font:600 13px/1.65 var(--mono);color:var(--paper);margin-top:5px}
+.fd-ends b{color:var(--muted)}
+.fd-ip{border-color:var(--data);background:var(--bg);margin-top:9px}
+.fd-ip .fd-tag{display:flex;justify-content:space-between;color:var(--data)}
+.fd-walk .fd-buttons{justify-content:space-between;gap:5px}
+.fd-walk .fd-buttons>b{font:600 12px/1.4 var(--mono);text-align:center}
+@media(max-width:520px){
+  .fd-walk,.fd-headers,.fd-ip{padding:8px}
+  .fd-track svg{height:31px}
+  .fd-track>button,.fd-track>div{font-size:10px;text-align:center}
+  .fd-ends{font-size:12px}
+  .fd-walk .fd-buttons>b{order:-1;width:100%}
+}
+
+.fd-network{background:var(--dots) 0 0/12px 12px,var(--bg);border:1.5px solid var(--rule);padding:10px 12px}
+.fd-network .fd-buttons{margin:0 0 6px;justify-content:center}
+.fd-network .btn[aria-pressed=true]{background:var(--sodium);color:var(--bg);border-color:var(--sodium)}
+.fd-network svg{display:block;width:min(100%,475px);margin:auto}
+.fd-network svg .live{stroke:var(--phos)}
+.fd-network svg .cut{stroke:var(--fault)}
+.fd-network svg line.cut{stroke-dasharray:6 4}
+.fd-network svg rect{fill:var(--panel);stroke:var(--data)}
+.fd-network svg text{font:600 16px var(--mono);fill:var(--paper)}
+.fd-network .absent rect{stroke:var(--fault)}
+.fd-network .absent text,.fd-linkinfo .lost{fill:var(--fault);color:var(--fault)}
+.fd-linkinfo{font:400 12px/1.5 var(--mono);padding:10px 2px 0;border-top:1px solid var(--rule);overflow-wrap:anywhere}
+.fd-linkinfo b{font-weight:600}
+
+/* Day, night and course records on the same page with separate denominators. */
+.fp-layout{display:grid;grid-template-columns:minmax(285px,.9fr) minmax(0,1.5fr);gap:20px;align-items:start}
+.fp-left{display:grid;gap:16px}
+.fp-left h2{font-size:clamp(33px,3.3vw,46px)}
+.fp-left .fd-rail button{font-size:14px;text-transform:none;letter-spacing:normal}
+.fp-list .fd-led{padding:19px}
+.fd .fp-row{border-top:1px solid var(--rule2);margin:0}
+.fd .fp-row>summary{list-style:none;display:flex;align-items:center;gap:14px;padding:15px 18px;color:var(--paper);margin:0}
+.fd .fp-row>summary::-webkit-details-marker{display:none}
+.fp-row>summary:after{content:'+';color:var(--data);margin-left:auto;font:600 20px var(--mono)}
+.fd .fp-row[open]>summary{background:var(--panel2);border-left:4px solid var(--sodium);padding-left:14px}
+.fp-row[open]>summary:after{content:'−'}
+.fp-row .fp-num,.fp-due{color:var(--data);font:600 14px var(--mono)}
+.fp-due{color:var(--sodium);font-size:12px;text-transform:uppercase}
+.fp-name b{font-size:17px;display:block;font-weight:600}
+.fp-row small{font-size:14px;color:var(--muted);display:block;font-weight:400}
+.fp-inside{padding:15px 18px 19px 59px}
+.fp-inside>.fd-tag{color:var(--sodium)}
+.fp-inside .fd-buttons{margin-top:10px}
+.fp-inside li+li{margin-top:7px}
+.fp-inside ul{padding-left:17px}
+@media(max-width:760px){
+  .fp-layout{display:flex;flex-direction:column;align-items:stretch}
+  .fp-inside{padding:14px}
+  .fd .fp-row>summary{flex-wrap:wrap;gap:7px;padding:13px}
+  .fd .fp-row[open]>summary{padding-left:9px}
+  .fp-name{flex:1}
+  .fp-row .fp-num{font-size:13px}
+  .fp-row .fp-due{order:4;font-size:10px}
+  .fp-row small{font-size:13px}
+  .fp-domains button:last-child{grid-column:1/-1}
+}
