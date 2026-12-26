@@ -64,7 +64,7 @@ Both are part of the engine since the second act: addresses, SLAAC, neighbour di
 
 ## Practice services
 
-[Lessons 2 and 3](apprenticeship/SERVICE_LESSONS.md) reuse the two networks from Lesson 1 with two Windows clients and a Linux server. R1 exposes IOS Gigabit Ethernet interfaces. The DHCP exchange view follows the client segment. The router and service use the same relay, address allocation and lease logic as the district. The DNS exercise uses one zone and a Windows application cache. The bench assembles a view of selected packets and service events from the engine. The Linux comparisons for Lesson 1 do not cover these other operating systems or every step of these scenarios.
+[Lessons 2 and 3](apprenticeship/SERVICE_LESSONS.md) reuse the two networks from Lesson 1 with two Windows clients and a Linux server. R1 exposes IOS Gigabit Ethernet interfaces. The DHCP exchange view follows the client segment. The router and service use the same relay, address allocation and lease logic as the district. The DNS exercise uses one zone and a Windows application cache. The bench assembles a view of selected packets and service events from the engine. Lesson 4 inserts a /30 between two routers and follows the return path separately. Lesson 5 replaces SW1 with a managed switch and uses 802.1Q, routed subinterfaces and an extended inbound ACL. The frame viewer reads the tags on the shared link from the forwarding path. It lists the tag separately from the untagged frame text. The Linux comparisons for Lesson 1 do not cover these other operating systems or every step of these scenarios.
 
 ## Time
 

@@ -11,6 +11,7 @@ import { neighbors } from '../engine/neighbor.js';
 import { macLinux } from '../engine/model.js';
 import { prompt as promptOf } from '../cli/index.js';
 import { MISCONCEPTIONS, LESSONS } from '../content/lessons.js';
+import { FLOORS, TRANSIT } from '../content/network-bench.js';
 import { openEditor } from './editor.js';
 import { OBJECTIVES } from '../content/objectives.js';
 import { LessonRun } from '../game/lesson.js';
@@ -32,7 +33,17 @@ const TALL = {
   ports: [['▲ eth0', 52, -4, 'start'], ['▼ eth1', 52, 13, 'start']],
 };
 const phone = matchMedia('(max-width: 620px)');
-const plan = () => (phone.matches ? TALL : WIDE);
+const BRANCH = {
+  ...WIDE, view: [848,344], near: [3,3,278,338], far: [567,3,278,338],
+  at: { ...WIDE.at, SW1: [219,172], R1: [323,172], R2: [525,172], SW2: [629,172], SRV: [754,172] },
+  transit: [424,123,'middle'],
+};
+const BRANCH_TALL = {
+  ...TALL, view: [392,512], far: [3,330,386,179],
+  at: { ...TALL.at, R2: [196,300], SW2: [196,364], SRV: [196,432] },
+  transit: [135,266,'end'],
+};
+const plan = service => service === 'routes' ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
 const HOSTS = ['PC-A', 'PC-B', 'SRV'];
 const SPEEDS = [0.25, 0.5, 1];
 
@@ -48,7 +59,7 @@ export class BenchScreen {
     this.app = app;
     this.lesson = lesson;
     this.run = new LessonRun(lesson, { log: (t, d) => app.telemetry.log(t, d), seed: opts.seed ?? Math.floor(Math.random() * 1000), resume: opts.resume, startAt: opts.startAt, transferFault: opts.transferFault });
-    this.consoles = lesson.service === 'leases' ? [...HOSTS, 'R1'] : HOSTS;
+    this.consoles = [...HOSTS, ...({ leases: ['R1'], routes: ['R1','R2'], floors: ['SW1','R1'] }[lesson.service] || [])];
     this.dev = this.run.step?.focus || this.run.step?.commands?.[0]?.dev || 'PC-A';
     this.frameIdx = 0;
     this.playing = false;
@@ -56,6 +67,8 @@ export class BenchScreen {
     this.tab = 'lesson';
     this.build();
     this.renderAll();
+    this.onResize = () => this.renderDiagram();
+    phone.addEventListener('change', this.onResize);
     // the bench runs in real time, so ARP entries age (REACHABLE -> STALE) while you watch
     this.clock = setInterval(() => { this.run.eng.advance(1); this.renderDiagram(); }, 1000);
   }
@@ -74,7 +87,7 @@ export class BenchScreen {
       h('button', { class: 'bn-label accel', onclick: () => this.scope('time') }, 'ACCELERATED TIME'),
       h('button', { class: 'bn-label tut', onclick: () => this.scope('tutorial') }, 'TUTORIAL VIEW'));
     this.tabs = h('div', { class: 'bn-tabs' }, ['lesson', 'network', 'console'].map(t => h('button', { class: 'bn-tab', 'data-tab': t, onclick: () => this.setTab(t) }, t.toUpperCase())));
-    this.root = h('div', { class: 'bench' + (L.service ? ' bn-service' : ''), role: 'dialog', 'aria-label': `${L.code} ${L.title}` },
+    this.root = h('div', { class: 'bench' + (L.service ? ' bn-service bn-' + L.service : ''), role: 'dialog', 'aria-label': `${L.code} ${L.title}` },
       h('div', { class: 'bn-top' },
         lightMark(30), h('div', {}, h('div', { class: 'eyebrow' }, L.code), h('div', { class: 'bn-title' }, L.title, h('span', {}, L.subtitle))),
         this.progress, labels,
@@ -262,7 +275,11 @@ export class BenchScreen {
       const card = sheet({ form: 'scope', eyebrow: 'APPRENTICESHIP', title: 'How the practice network works' }, [
         h('h4', {}, 'A local simulation'),
         h('p', {}, 'The two Windows desks and Ubuntu server use the same network and service models as the district. Each console supports a subset of commands. No command can contact a real system.'),
-        h('p', {}, this.lesson.service === 'leases' ?
+        h('p', {}, this.lesson.service === 'routes' ?
+          'Two simulated IOS routers connect the clinic to its branch over a /30 Ethernet link. A trace illustrates each hop. Timeouts are shortened. A real router may filter a trace or rate-limit ICMP.' :
+          this.lesson.service === 'floors' ?
+          'The IOS access switch sends tags on the trunk. The exchange viewer shows each frame once per routed hop, with the 802.1Q tag listed separately for the trunk. The visitor service requirements apply to this clinic only.' :
+          this.lesson.service === 'leases' ?
           'The router console uses IOS syntax. The DHCP view follows the messages on the client LAN. It summarizes the relay’s separate exchange with the server. The server log records the address of that relay.' :
           'DNS uses a single authoritative server and a Windows cache. The TTL is in seconds. A higher SOA serial tells secondary servers about edits. This practice site has no secondaries. HTTPS checks the name and service without performing real encryption.'),
         h('h4', { class: which === 'time' ? 'hl' : '' }, 'Accelerated time'),
@@ -339,11 +356,14 @@ export class BenchScreen {
     const held = this.svg.contains(document.activeElement) ? document.activeElement.dataset.dev : null;
     const svg = clear(this.svg);
     const v = this.run.v;
-    const { view, near, far, at } = plan();
+    const { view, near, far, at, transit } = plan(this.lesson.service);
     svg.setAttribute('viewBox', `0 0 ${view.join(' ')}`);
     svg.classList.toggle('tall', phone.matches);
-    for (const [[x, y, width, height], net, cls] of [[near, v.lan, ''], [far, v.far, 'far']])
-      svg.append(s('rect', { x, y, width, height, class: `bn-netbox ${cls}` }), s('text', { x: x + 10, y: y + 20, class: 'bn-netlabel' }, `${net.net}/${net.len}`));
+    const floors = this.lesson.service === 'floors' && FLOORS[eng.s.bench];
+    const left = floors ? 'Staff VLAN ' + floors.staff + '  /  Visitors ' + floors.guest : v.lan.net + '/' + v.lan.len;
+    for (const [[x, y, width, height], label, cls] of [[near, left, ''], [far, v.far.net + '/' + v.far.len, 'far']])
+      svg.append(s('rect', { x, y, width, height, class: `bn-netbox ${cls}` }), s('text', { x: x + 10, y: y + 20, class: 'bn-netlabel' }, label));
+    if (transit) svg.append(s('text', { x: transit[0], y: transit[1], 'text-anchor': transit[2], class: 'bn-netlabel' }, TRANSIT[eng.s.bench].cidr));
     this.linkEls = {};
     for (const l of Object.values(eng.s.links)) {
       const a = at[l.a.dev];
@@ -362,27 +382,37 @@ export class BenchScreen {
 
   drawDevices(layer) {
     const eng = this.run.eng;
-    const { at, arp, ports } = plan();
+    const { at, arp, ports } = plan(this.lesson.service);
     this.hosts = {};
+    this.portLabels = [];
     for (const [id, [x, y]] of Object.entries(at)) {
       const d = eng.s.devices[id];
       const g = s('g', { class: `bn-dev ${d.kind}`, transform: `translate(${x},${y})`, 'data-dev': id });
-      if (d.kind === 'host') {
+      if (this.consoles.includes(id)) {
         for (const [k, v] of [['tabindex', 0], ['role', 'button'], ['aria-label', `Open the console of ${id}`]]) g.setAttribute(k, v);
+        const openConsole = () => { this.dev = id; this.setTab('console'); this.renderTerm(); if (!this.app.touch) this.input.focus(); };
+        g.addEventListener('click', openConsole);
+        g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openConsole(); } });
+      }
+      if (d.kind === 'host') {
         const ad = s('text', { x: 0, y: 6, class: 'ad' });
         const gw = s('text', { x: 0, y: 23 });
         const [ax, ay, step, anchor] = arp[id];
         const nb = [0, 1, 2].map(k => s('text', { x: ax, y: ay + k * step, 'text-anchor': anchor }));
         g.append(s('rect', { x: -HOST[0] / 2, y: -HOST[1] / 2, width: HOST[0], height: HOST[1] }), s('text', { x: 0, y: -12, class: 'nm' }, id), ad, gw, ...nb);
         this.hosts[id] = { ad, gw, nb };
-        const openConsole = () => { this.dev = id; this.setTab('console'); this.renderTerm(); if (!this.app.touch) this.input.focus(); };
-        g.addEventListener('click', openConsole);
-        g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openConsole(); } });
       } else if (d.kind === 'router') {
-        g.append(s('rect', { x: -42, y: -25, width: 84, height: 50 }), s('text', { x: 0, y: -2, class: 'nm' }, 'R1'), s('text', { x: 0, y: 14, class: 'ad' }, 'router'));
-        Object.keys(d.ports).slice(0, 2).forEach((p, k) => {
-          const [label, px, py, anchor] = ports[k];
-          g.append(s('text', { x: px, y: py, 'text-anchor': anchor, class: 'ad pt' }, `${label[0]} ${p} ${fmtIp(d.ports[p].ip.addr)}`));
+        g.append(s('rect', { x: -42, y: -25, width: 84, height: 50 }), s('text', { x: 0, y: -2, class: 'nm' }, id), s('text', { x: 0, y: 14, class: 'ad' }, 'router'));
+        const floors = this.lesson.service === 'floors';
+        const ifaces = floors ? [...Object.values(d.subifs), d.ports['Gi0/1']] : Object.values(d.ports).slice(0, 2);
+        ifaces.forEach((p, k) => {
+          const [label, px, py, anchor] = ports[p.vlan ? 0 : Math.min(k,1)];
+          const y = floors ? (phone.matches ? -16 : 46) + 16 * k : py;
+          const compact = phone.matches && this.lesson.service;
+          const name = compact ? p.name.replace('Gi', 'G') : label[0] + ' ' + p.name;
+          const text = s('text', { x: compact ? 47 : px, y, 'text-anchor': anchor, class: 'ad pt' });
+          this.portLabels.push({ text, name, id, port: p.name, planned: p.ip?.addr });
+          g.append(text);
         });
       } else {
         g.append(s('rect', { x: -32, y: -16, width: 64, height: 32 }), s('text', { x: 0, y: 5, class: 'nm sm' }, id));
@@ -397,6 +427,11 @@ export class BenchScreen {
     // troubleshooting steps show documentation only: gateways and ARP tables are evidence for the console
     const docs = this.run.step?.diagram === 'docs';
     const write = (el, cls, text) => { el.setAttribute('class', cls); if (el.textContent !== text) el.textContent = text; };
+    for (const { text, name, id, port, planned } of this.portLabels) {
+      const d = eng.s.devices[id];
+      const addr = docs ? planned : (d.ports[port] || d.subifs?.[port])?.ip?.addr;
+      write(text, 'ad pt', name + ' ' + (addr == null ? 'unassigned' : fmtIp(addr)));
+    }
     for (const [id, { ad, gw, nb }] of Object.entries(this.hosts)) {
       const d = eng.s.devices[id];
       const a = hostAddr(eng, d);
@@ -434,6 +469,9 @@ export class BenchScreen {
     this.frameRows.forEach((row, i) => {
       const cur = i === this.frameIdx;
       row.classList.toggle('cur', cur);
+      const head = row.querySelector('.bn-fhead');
+      head.setAttribute('aria-expanded', String(cur));
+      head.tabIndex = cur ? 0 : -1;
       const detail = row.querySelector('.bn-fdetail');
       if (!cur) detail?.remove();
       else if (!detail) { const f = lf.frames[i]; row.append(h('div', { class: 'bn-fdetail' }, h('p', {}, this.explain(f)), f.line ? h('div', { class: 'mono bn-fline' }, f.line) : null, this.fields(f))); }
@@ -446,15 +484,24 @@ export class BenchScreen {
     this.frameRows = [];
     const box = clear(this.frameList);
     if (!lf) { box.append(h('p', { class: 'muted small' }, this.lesson.service ?
-      'Use a console to request a lease or contact a service. Select a message to follow the exchange.' :
+      'Use a console to send a ping, request a lease or contact a service. Select a message to follow the exchange.' :
       'Run a command that sends packets (ping) and every frame it caused appears here, step by step.')); return; }
     if (!lf.frames.length) { box.append(h('p', { class: 'bn-fnote' }, 'No frames. Nothing was sent.')); return; }
     const list = h('ol', { class: 'bn-flist scroll' });
     let laterShown = false;
     lf.frames.forEach((f, i) => {
       if (f.delayed && !laterShown) { laterShown = true; list.append(h('li', { class: 'bn-later' }, 'About 5 seconds later')); }
+      const move = e => {
+        const k = { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: lf.frames.length - 1 }[e.key];
+        if (k === undefined) return;
+        e.preventDefault();
+        this.pause();
+        this.show(k);
+        this.frameRows[this.frameIdx].querySelector('.bn-fhead').focus();
+      };
       const row = h('li', { class: `bn-frow ${f.note ? 'note' : f.kind}`, onclick: () => { this.pause(); this.show(i); } },
-        h('div', { class: 'bn-fhead' }, h('span', { class: 'bn-fn' }, f.note ? '•' : String(i + 1)), h('b', {}, this.frameTitle(f))));
+        h('button', { type: 'button', class: 'bn-fhead', onkeydown: move, onfocus: () => this.pause() },
+          h('span', { class: 'bn-fn' }, f.note ? '•' : String(i + 1)), h('b', {}, this.frameTitle(f))));
       this.frameRows.push(row);
       list.append(row);
     });
@@ -465,7 +512,7 @@ export class BenchScreen {
 
   owner(mac) {
     if (mac === 'ffffffffffff') return 'broadcast';
-    for (const d of Object.values(this.run.eng.s.devices)) for (const p of Object.values(d.ports)) if (p.mac === mac) return d.kind === 'router' ? `R1 ${p.name}` : d.id;
+    for (const d of Object.values(this.run.eng.s.devices)) for (const p of Object.values(d.ports)) if (p.mac === mac) return d.kind === 'router' ? `${d.id} ${p.name}` : d.id;
     return '?';
   }
 
@@ -493,13 +540,19 @@ export class BenchScreen {
     switch (f.kind) {
       case 'arp-request':
         if (!f.bcast) return `${f.from} still has ${fmtIp(f.nh)} in its table but has not had it confirmed lately, so it checks with a request sent straight to the cached MAC (unicast). ${f.to[0]} answers. Not every ARP request is a broadcast.`;
+        if (!f.seg) return `${f.from} broadcasts on the transit cable to learn the MAC for ${fmtIp(f.nh)}. Only its router neighbor is on that link.`;
+        if (this.lesson.service === 'floors') return `${f.from} asks for the MAC of ${fmtIp(f.nh)}. ${f.seg} floods this ARP request only within its broadcast domain.` +
+          (f.trunk ? ` On the trunk the frame carries VLAN tag ${f.trunk}. The desk cable is untagged.` : '');
         return `${f.from} needs the MAC address of ${fmtIp(f.nh)}, its next hop. It asks everyone on its network: the destination MAC ff:ff:ff:ff:ff:ff is broadcast, so ${f.seg || 'the switch'} floods the frame out of every other port. Every device reads it; only the owner of ${fmtIp(f.nh)} answers.${f.tries > 1 ? ` Try ${f.try} of ${f.tries}, one second apart on a real network.` : ''}`;
       case 'arp-reply': return `${f.from} answers "${fmtIp(f.nh)} is at ${macLinux(f.replyMac)}" in a unicast frame to ${f.to[0]} only.${f.learned ? ` ${f.from} also stored ${f.to[0]}'s IP and MAC, taken from the request.` : ''}${f.proxy ? ' (Proxy ARP: the router answered for an address behind it.)' : ''}`;
       case 'ip': {
         const p = f.pkt;
-        const via = f.to[0] && eng.s.devices[f.to[0]]?.kind === 'router' && p.dst !== this.ipOf(f.to[0]) ? ` The IP destination is ${fmtIp(p.dst)}, but the frame is addressed to ${f.to[0]}'s MAC: ${f.to[0]} is the next hop.` : '';
+        const via = f.to[0] && eng.s.devices[f.to[0]]?.kind === 'router' && !this.ownsIp(f.to[0], p.dst) ? ` The IP destination is ${fmtIp(p.dst)}, but the frame is addressed to ${f.to[0]}'s MAC: ${f.to[0]} is the next hop.` : '';
         const routed = f.router ? ` ${f.from} is a router: it received this packet on its other interface, found the route for ${fmtIp(p.dst)}, lowered the TTL to ${p.ttl} and built a new frame from its own MAC.` : '';
-        return `IP ${fmtIp(p.src)} → ${fmtIp(p.dst)}, TTL ${p.ttl}. The switch forwards it by MAC address to one port.${via}${routed}${f.cached ? ` No ARP first: ${f.from} already had the MAC in its table.` : ''}`;
+        const link = !f.seg ? 'The routers share a direct Ethernet link.' : f.trunk ?
+          `On the shared uplink the 802.1Q tag identifies VLAN ${f.trunk}. The PC sends and receives untagged frames.` :
+          'The switch forwards it by MAC address to one port.';
+        return `IP ${fmtIp(p.src)} → ${fmtIp(p.dst)}, TTL ${p.ttl}. ${link}${via}${routed}${f.cached ? ` No ARP first: ${f.from} already had the MAC in its table.` : ''}`;
       }
       case 'arp-failed': return `Nobody owns ${fmtIp(f.nh)}, so ${f.from}'s three requests went unanswered (about 3 s on a real network). ${f.from} marks the entry FAILED and reports "From ${fmtIp(f.srcIp)} … Destination Host Unreachable": the message comes from ${f.from} itself.`;
       case 'arp-queued': return `This echo was queued behind the same ARP attempt, so it failed with it.`;
@@ -512,15 +565,16 @@ export class BenchScreen {
     }
   }
 
-  ipOf(dev) {
+  ownsIp(dev, ip) {
     const d = this.run.eng.s.devices[dev];
-    return d.kind === 'host' ? hostAddr(this.run.eng, d).addr : null;
+    return [...Object.values(d.ports), ...Object.values(d.subifs || {})].some(p => p.ip?.addr === ip);
   }
 
   fields(f) {
     if (!f.line || f.kind === 'dhcp') return null;
     const src = f.kind === 'arp-reply' ? f.replyMac : f.srcMac;
     const rows = [['Ethernet destination', `${macLinux(f.dst)} (${this.owner(f.dst)})`], ['Ethernet source', `${macLinux(src)} (${this.owner(src)})`]];
+    if (f.trunk) rows.push(['802.1Q on trunk', 'VLAN ' + f.trunk]);
     if (f.kind === 'ip') rows.push(['IP source → destination', `${fmtIp(f.pkt.src)} → ${fmtIp(f.pkt.dst)}`], ['TTL', String(f.pkt.ttl)]);
     else rows.push(['ARP', f.kind === 'arp-request' ? `who has ${fmtIp(f.nh)}? tell ${fmtIp(f.srcIp)}` : `${fmtIp(f.nh)} is at ${macLinux(f.replyMac)}`]);
     return h('table', { class: 'bn-fields' }, h('tbody', {}, rows.map(([k, v2]) => h('tr', {}, h('td', {}, k), h('td', { class: 'mono' }, v2)))));
@@ -564,7 +618,7 @@ export class BenchScreen {
     for (const el of Object.values(this.linkEls || {})) el.classList.remove('lit', 'bc');
     if (!this.pktLayer) return;
     clear(this.pktLayer);
-    const { at } = plan();
+    const { at } = plan(this.lesson.service);
     if (!f || f.note || !f.links) {
       if (f && (f.at || f.from) && at[f.at || f.from]) {
         const [x, y] = at[f.at || f.from];
@@ -573,10 +627,11 @@ export class BenchScreen {
       return;
     }
     for (const id of f.links) this.linkEls[id]?.classList.add('lit', f.bcast ? 'bc' : 'uc');
-    const sw = at[f.seg] || null;
     const from = at[f.from];
     const tos = (f.to || []).map(t => at[t]).filter(Boolean);
-    if (!from || !sw) return;
+    if (!from || (!at[f.seg] && !tos.length)) return;
+    // The two routers share a wire. Keep the same timing as a switched hop.
+    const sw = at[f.seg] || from.map((x, i) => (x + tos[0][i]) / 2);
     const cls = f.kind === 'ip' ? 'ip' : 'arp';
     const dots = tos.map(() => s('circle', { r: 7, class: `bn-pkt ${cls}` }));
     const lead = s('circle', { r: 7, class: `bn-pkt ${cls}` });
@@ -602,7 +657,7 @@ export class BenchScreen {
     const os = this.run.eng.s.devices[this.dev].os;
     if (!c.lines.length) c.lines.push({ t: 'note', sim: true, text: this.dev + ' · ' + ({
       windows: 'Windows command prompt. Type help for commands.',
-      ios: 'IOS router. Type ? to see commands at this prompt.',
+      ios: 'IOS ' + this.run.eng.s.devices[this.dev].kind + '. Type ? to see commands at this prompt.',
       linux: 'Ubuntu 24.04, logged in as root. Type help to see supported commands.',
     })[os] });
     if (this.termDev !== this.dev) this.buildTerm(c);
@@ -704,6 +759,7 @@ export class BenchScreen {
 
   dispose() {
     this.editor?.remove();
+    phone.removeEventListener('change', this.onResize);
     clearInterval(this.clock);
     this.pause();
     cancelAnimationFrame(this.raf);

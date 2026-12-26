@@ -40,12 +40,31 @@ export function serviceFrames(eng, probes, events) {
   if (lease) return dhcpFrames(lease);
   const frames = framesFor(eng, probes);
   for (const f of frames) {
-    const req = probes[f.seq - 1]?.req;
+    const { req, r } = probes[f.seq - 1] || {};
+    const icmp = { 'ttl-exceeded': 'Time Exceeded', 'net-unreachable': 'Network Unreachable',
+      'host-unreachable': 'Host Unreachable', 'port-unreachable': 'Port Unreachable' }[r?.kind];
+    if (f.kind === 'ip' && f.dir === 'reply' && icmp) f.label = 'ICMP ' + icmp + ' · ' + f.from + ' → ' + f.to[0];
+    if (f.kind === 'reply-home' && icmp) {
+      f.label = 'ICMP ' + icmp + ' reached ' + f.at;
+      f.detail = icmp === 'Time Exceeded' ?
+        'The probe ran out of TTL at a router. Its ICMP message identifies one hop. A trace can now try a larger TTL.' :
+        'An ICMP error came back from ' + r.fwd.at + '. The original request did not reach its destination.';
+    }
+    if (f.kind === 'dropped' && /no route to/.test(f.reason)) {
+      f.label = (f.dir === 'reply' ? 'Reply' : 'Request') + ' stopped at ' + f.at;
+      f.detail = f.at + ' has ' + f.reason + '. Read its active table for a matching route in this direction.';
+    }
+    if (f.kind === 'dropped' && /denied .* by ACL/.test(f.reason)) {
+      f.label = 'Filtered at ' + f.at;
+      f.detail = 'Packet ' + f.reason + '. Compare the protocol and port to the rules, starting at the top.';
+    }
+    if (f.kind === 'arp-failed') f.detail = 'No ARP reply for ' + fmtIp(f.nh) +
+      ' reached ' + f.from + '. Check the address and which devices share that broadcast domain.';
     if (!req || req.proto === 'icmp') continue;
     const label = req.dport === 53 ? 'DNS' : req.dport === 443 ? 'HTTPS connection' : req.proto.toUpperCase();
-    if (f.kind === 'ip') f.label = label + ' · ' + f.from + ' → ' + f.to[0];
+    if (f.kind === 'ip' && !f.label) f.label = label + ' · ' + f.from + ' → ' + f.to[0];
     if (f.kind === 'delivered') f.detail = 'The packet reached ' + f.at + '. The service still has to accept it and send a useful reply.';
-    if (f.kind === 'reply-home') f.detail = 'A response reached ' + f.at + '. Read the console to tell a successful response from an error.';
+    if (f.kind === 'reply-home' && !icmp) f.detail = 'A response reached ' + f.at + '. Read the console to tell a successful response from an error.';
   }
   for (const e of events) {
     if (e.type === 'dns' && e.addr != null)

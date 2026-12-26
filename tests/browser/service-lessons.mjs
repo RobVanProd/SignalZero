@@ -8,7 +8,7 @@ import { LESSON_KEY, SAVE_KEY } from '../../src/game/store.js';
 import { PROGRESS_KEY } from '../../src/game/progress.js';
 
 const { A, P } = BENCH;
-const tab = async (p, name) => {
+export const tab = async (p, name) => {
   const t = p.locator('.bn-tab[data-tab="' + name + '"]');
   if (await t.isVisible()) await t.click();
 };
@@ -17,7 +17,7 @@ const checkFit = async (p, label) => {
     els.filter(e => e.scrollWidth > e.clientWidth + 2).map(e => [e.className, e.scrollWidth, e.clientWidth]));
   assert.deepEqual(bad, [], label);
 };
-const typed = async (p, device, ...lines) => {
+export const typed = async (p, device, ...lines) => {
   await tab(p, 'console');
   await p.locator('.bn-devtab').filter({ hasText: device }).click();
   const input = p.locator('.bn-term input');
@@ -64,14 +64,14 @@ async function closeTicket(p, lesson, step, fault) {
   }
 }
 
-export async function serviceLessons(p, url) {
+export async function runPair(p, url, pair, solve, inspect = async () => {}) {
   await p.goto(url + '?field=route');
   await p.locator('.rt-nav button').nth(2).click();
-  await p.locator('[data-lesson=L02]').click();
+  await p.locator('[data-lesson=' + pair[0].id + ']').click();
   const card = p.locator('.bn-card');
   const next = () => card.getByRole('button',{ name: /Continue/i }).click();
-  for (const lesson of [LEASE_LESSON,NAME_LESSON]) {
-    await p.setViewportSize(lesson === LEASE_LESSON ? { width: 1280, height: 720 } : { width: 360, height: 800 });
+  for (const lesson of pair) {
+    await p.setViewportSize(lesson === pair[0] ? { width: 1280, height: 720 } : { width: 360, height: 800 });
     await p.locator('.bn-service').waitFor();
     await p.locator('.bn-label.real').click();
     assert.match(await p.locator('.overlay .card').last().innerText(), /local simulation/i);
@@ -104,20 +104,21 @@ export async function serviceLessons(p, url) {
           }
           if (s.id === 'outage' && i === 0) assert.match(await p.locator('.bn-flist').innerText(),/ICMP · port unreachable/);
           if (s.id === 'memory' && i === 1) assert.match(await p.locator('.bn-flist').textContent(),/Cached address/);
+          await inspect(p,lesson,s,i);
           await tab(p,'lesson');
           if (await card.locator('.bn-stamp').count()) break;
         }
       } else {
-        if (s.id === 'fault') {
+        if (s.support === 'supported') {
           await card.getByRole('button',{ name: /Hint 1/i }).click();
-          if (lesson === NAME_LESSON) {
+          if (lesson === pair[1]) {
             await p.reload();
             await p.locator('.rt-nav button').nth(2).click();
-            await p.locator('[data-lesson=L03]').click();
+            await p.locator('[data-lesson=' + lesson.id + ']').click();
             assert.equal(await card.locator('.bn-hint').count(),1);
           }
         }
-        await closeTicket(p,lesson,s,s.id === 'transfer' ? fault : s.fresh.fault);
+        await solve(p,lesson,s,s.id === 'transfer' ? fault : s.fresh.fault);
         if (await p.locator('.bn-result-link').isVisible()) await p.locator('.bn-result-link').click();
         await tab(p, 'lesson');
       }
@@ -140,11 +141,15 @@ export async function serviceLessons(p, url) {
     assert.deepEqual(result.gaveUp,[]);
     assert.equal(result.hints,1);
     assert.equal(result.predictionsRight,result.predictions);
-    if (lesson === LEASE_LESSON) await card.getByRole('button', { name: /Next lesson/i }).click();
+    if (lesson === pair[0]) await card.getByRole('button', { name: /Next lesson/i }).click();
     else await card.getByRole('button', { name: /Back to the training route/i }).click();
   }
   await p.locator('.rt-nav').waitFor();
   assert.equal(await p.locator('.rt-nav button').nth(2).getAttribute('aria-pressed'),'true');
   assert.equal(await p.evaluate(k => localStorage.getItem(k),SAVE_KEY),null);
+}
+
+export async function serviceLessons(p, url) {
+  await runPair(p,url,[LEASE_LESSON,NAME_LESSON],closeTicket);
   console.log('PASS DHCP and DNS lessons, editor, practice, reload, final tickets and return to selected stage');
 }

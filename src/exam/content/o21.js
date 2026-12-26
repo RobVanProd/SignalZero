@@ -147,6 +147,7 @@ export default {
         'A route works in one direction only. For the reply to come back, the router on the other side needs a route to you.',
         { ask: 'A PC pings a server at another site and gets no reply. A capture shows that the requests arrive at the server. Which router do you look at?', a: 'The one at the server\'s site. The path to the server works. The replies get lost, most likely because that router has no route to the PC\'s network.' },
         { trap: 'Configured is not the same as used. A route enters the table only if the router can reach its next hop. If a wrong digit puts the next hop on a network that the router does not know, the default route is in `show running-config` but missing from `show ip route`.' },
+        { game: 'L04', text: 'Read both tables, fix a missing return route and test two desks on a second clinic network.' },
         { game: 'M04', text: 'Incident 04 is that wrong digit, and the clinic has no way out.' },
       ],
     },

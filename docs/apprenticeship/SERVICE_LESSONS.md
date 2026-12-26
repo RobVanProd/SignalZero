@@ -1,4 +1,4 @@
-# Practicing address assignment and name resolution
+# Practicing services, routing and switching
 
 Open **Practice lessons** on the title screen or **Field missions → Training route**. The latter also works without WebGL at `?field=route`. Begin with Next hop if local delivery, ARP or the default gateway is unfamiliar.
 
@@ -10,15 +10,19 @@ Leaving and returning starts the current step over. The saved record includes th
 |---|---|---|---|
 | L02 · The borrowed address | A fresh DHCP lease needs four messages. A normal renewal can use two. | A host with a current lease can keep working while a new client on the same LAN falls back to a link-local address. | M02, M07, M10 |
 | L03 · A name on the move | A direct DNS query and a successful health request answer different questions. | An application can keep trying a retired address even while a direct lookup returns the current one. | M03, M15, M16 |
+| L04 · The road back | PC-A can reach R1, and a trace shows which routers can respond. | A request reaches SRV. With no route back on R2, its reply never gets home. | M04, M12, M38, M40 |
+| L05 · Two desks, one cable | A switch adds a VLAN tag on a shared uplink. A visitor can use DNS on the server. | A separate VLAN still reaches records if the router permits it. A dead trunk can look like a working filter. | M05, M06, M14 |
 
 ## What the bench models
 
-PC-A and PC-B are Windows clients. R1 faces them on Gi0/0. Gi0/1 faces SRV, the Ubuntu server on the other network. The two bench plans change the subnet, gateway and server addresses. Lesson 2 uses DHCP and a relay. Lesson 3 uses fixed client settings, a single authoritative BIND zone, application caching and an HTTPS health endpoint.
+PC-A and PC-B are Windows clients. In Lessons 2 and 3, R1 faces them on Gi0/0. Gi0/1 faces SRV, the Ubuntu server on the other network. The two bench plans change the subnet, gateway and server addresses. Lesson 2 uses DHCP and a relay. Lesson 3 uses fixed client settings, a single authoritative BIND zone, application caching and an HTTPS health endpoint.
 
 - **L02** follows discovery, renewal, lease lifetime, APIPA, interface helpers and server logs. An edit in nano lets the player compare a failed startup with a service that starts and issues a lease. The final test requires a successful request on the affected client, usable settings, a working path for new leases and a fresh ping after the last change.
 - **L03** follows A records, TTLs, direct and cached lookups, zone edits, serial numbers and application status. A successful test at another path or on another desk cannot satisfy the health check. The live DNS publication must be correct even if a client can use a cached answer. A changed publication also needs a higher serial to meet the operating procedure.
+- **L04** adds R2 between R1 and the server LAN. Follow the /30 transit link and compare the configured route with the active table. On the new site, the other router owns the lower usable address. A route back to only PC-A misses PC-B. Prove coverage for the subnet, ping from both PCs and request the HTTPS endpoint from PC-A.
+- **L05** puts the desks in different VLANs. SW1 carries both on Gi0/4 to R1’s subinterfaces. Match the port list, allowed VLANs and forwarding status to the first applicable access rule. After any change, show a staff HTTP 200, guest DNS success and guest HTTPS failure at connection time. The evaluator checks both DNS transports and the live filter.
 
-The exchange view uses the simulator’s observations. DHCP shows the client side. The router relays to the server separately. TCP setup and application results are summarized. The DNS server has no secondary and a serial change alone cannot expire an existing client cache. Windows and IOS output have not been validated against physical machines. The Linux comparison in [Lesson 1](VALIDATION.md) has a narrower scope.
+The exchange view uses the simulator’s observations. DHCP shows the client side. The router relays to the server separately. TCP setup and application results are summarized. The trunk tag is listed separately from the untagged Ethernet text. Use the up and down arrows on a selected frame to step through the exchange. The DNS server has no secondary and a serial change alone cannot expire an existing client cache. Windows and IOS output have not been validated against physical machines. The Linux comparison in [Lesson 1](VALIDATION.md) has a narrower scope.
 
 ## A facilitator’s check for transfer
 
@@ -28,6 +32,8 @@ Use a separate browser profile for each participant. Tell the learner which serv
 |---|---|---|
 | DHCP | `?lesson=L02&start=transfer&fault=stopped` | `?lesson=L02&start=transfer&fault=no-helper` |
 | DNS | `?lesson=L03&start=transfer&fault=old-cache` | `?lesson=L03&start=transfer&fault=old-zone` |
+| Routing | `?lesson=L04&start=transfer&fault=bad-default` | `?lesson=L04&start=transfer&fault=small-return` |
+| Switching | `?lesson=L05&start=transfer&fault=wrong-floor` | `?lesson=L05&start=transfer&fault=detached` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

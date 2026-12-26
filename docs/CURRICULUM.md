@@ -8,6 +8,8 @@ Start with **Lesson 1**. Follow the frame to a local host and to the gateway. Wo
 
 Continue with [Lessons 2 and 3](apprenticeship/SERVICE_LESSONS.md) for DHCP and DNS. Follow a new lease through the relay. Compare cached and published answers during an application move. Both lessons let the learner edit a separate server and practice a fresh case without command suggestions.
 
+[Lessons 4 and 5](apprenticeship/SERVICE_LESSONS.md) add a branch router and a managed switch. Compare a missing return route with a bad default. Test the access VLAN, trunk and inbound policy without dropping allowed traffic. Each ends with a changed address plan and one of four undisclosed faults.
+
 The game keeps separate records.
 
 - **Night shift** tracks the campaign, randomized tickets and work you report doing outside the game.

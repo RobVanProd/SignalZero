@@ -168,6 +168,7 @@ export default {
         { term: 'DIST-SW-B#show interfaces trunk\n\nPort        Mode         Encapsulation  Status        Native vlan\nGi0/23      on           802.1q         trunking      {{1}}\n\nPort        Vlans allowed on trunk\nGi0/23      10,20,30,40-41\n\nPort        Vlans allowed and active in management domain\nGi0/23      10,20,30,40-41\n\nPort        Vlans in spanning tree forwarding state and not pruned\nGi0/23      10,20,30,40-41', title: 'DIST-SW-B', note: 'Three lists: allowed here, also in the database, also not blocked. The first list that a VLAN is missing from tells you why it does not get through.' },
         { ask: 'One end of a trunk has native VLAN 1, the other end 99. A frame from VLAN 1 crosses it. In which VLAN does it arrive?', a: 'In 99. It carries no tag, and the other switch puts it into its own native VLAN. Two networks that should be separate are now connected. Cisco switches notice it, report NATIVE_VLAN_MISMATCH and block both VLANs on this trunk.' },
         { trap: '`switchport trunk allowed vlan 50` replaces the whole list. With the word `add` in front of the number, VLAN 50 joins the others.' },
+        { game: 'L05', text: 'Follow the tag from a visitor desk to the router. Repair the trunk without losing staff access.' },
         { rule: 'Access port: one VLAN, no tag. Trunk: many VLANs, each with a tag, except the native one. The native VLAN must match at both ends.' },
       ],
     },

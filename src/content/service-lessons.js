@@ -4,21 +4,13 @@
 import { BENCH } from './bench.js';
 import { LEASE_FILE, ZONE_FILE, ZONE, leaseReady, published, webReady, healthUrl, serviceName } from './service-bench.js';
 import { parseIp } from '../engine/ipv4.js';
+import { line, pc, question, ladder, fresh, saw, echo } from './lesson-prompts.js';
 
 const { A, P } = BENCH;
-const line = (dev, text, ...words) => ({ dev, text, words });
-const pc = (text, ...words) => line('PC-A', text, ...words);
 const router = (text, ...words) => line('R1', text, ...words);
 const server = (text, ...words) => line('SRV', text, ...words);
-const question = (q, a, b, why, right = 0, misconception) => ({
-  q, options: [a, b].map((text, i) => ({ text, why, correct: i === right, misconception: i === right ? null : misconception })),
-});
-const ladder = (...parts) => parts.map((text, i) => ({ kind: ['concept','evidence','action'][i], text }));
-const fresh = (variant, fault, released) => ({ variant, fault, released });
-const saw = (c, type, host, test = () => true) => c.events.some(e => e.type === type && e.host === host && test(e));
 const read = dev => line(dev, 'ipconfig /all', ['ipconfig', 'List this PC’s network settings.'], ['/all', 'Include the DHCP server, lease times and DNS servers.']);
 const renew = pc('ipconfig /renew', ['/renew', 'Request an address if there is no lease, or extend a valid one.']);
-const echo = (dev, ip) => line(dev, 'ping -n 1 ' + ip, ['ping', 'Ask for an ICMP echo reply.'], ['-n 1', 'Send one request.'], [ip, 'Target address. No name lookup needed.']);
 const helper = router('show ip interface g0/0', ['show', 'Read the running state.'], ['ip interface', 'Include IP services such as relay.'], ['g0/0', 'The router port facing both PCs.']);
 const log = server('journalctl -u isc-dhcp-server -n 12', ['journalctl', 'Read system log messages.'], ['-u', 'Select the DHCP service.'], ['-n 12', 'Print its last twelve lines.']);
 const service = (verb, unit) => server('systemctl ' + verb + ' ' + unit, ['systemctl', 'Manage a system service on this computer.'],
@@ -62,7 +54,7 @@ export const SERVICE_REMEDIES = {
 
 export const LEASE_LESSON = {
   id: 'L02', code: 'APPRENTICESHIP · LESSON 2', service: 'leases', title: 'The borrowed address',
-  subtitle: 'DHCP, renewal and the relay', minutes: 25, prepares: ['M02','M07','M10'],
+  short: 'DHCP', subtitle: 'DHCP, renewal and the relay', minutes: 25, prepares: ['M02','M07','M10'],
   objectives: ['1.4','3.4','5.1','5.3','5.5'],
   objectiveNotes: { '1.4': 'DHCP over UDP 67 and 68', '3.4': 'Lease, scope, gateway, DNS options and relay',
     '5.1': 'Compare two causes for one symptom', '5.3': 'Address assignment and missing relay', '5.5': 'ipconfig, ping and show ip interface' },
@@ -206,7 +198,7 @@ const direct = name => server('dig @' + A.SRV + ' ' + name + ' A +short',
 
 export const NAME_LESSON = {
   id: 'L03', code: 'APPRENTICESHIP · LESSON 3', service: 'names', title: 'A name on the move',
-  subtitle: 'DNS publication, caching and HTTPS', minutes: 25, prepares: ['M03','M15','M16'],
+  short: 'DNS', subtitle: 'DNS publication, caching and HTTPS', minutes: 25, prepares: ['M03','M15','M16'],
   objectives: ['1.4','3.4','5.1','5.3','5.5'],
   objectiveNotes: { '1.4': 'DNS and HTTPS', '3.4': 'Authoritative DNS, A records, serials and caching',
     '5.1': 'Separate possible causes before changing a service', '5.3': 'DNS service and stale records', '5.5': 'nslookup, dig, ping and curl' },

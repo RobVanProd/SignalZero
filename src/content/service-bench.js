@@ -2,6 +2,7 @@
 // resolver, client and router code as the district. Each step can be rebuilt
 // from a clean network so a practice edit never leaks into the final case.
 import { BENCH, buildBench } from './bench.js';
+import { transitKit, floorKit } from './network-bench.js';
 import { parseIp as ip, fmtIp, fmtMask } from '../engine/ipv4.js';
 import { dhcpClient, applyDhcpResult, dhcpdStart, dhcpdStop, dhcpDryRun, namedLoad, serverAnswer, httpRequest } from '../engine/services.js';
 
@@ -78,6 +79,8 @@ export function serviceBench(kind, step, transfer) {
   else {
     const d = eng.s.devices;
     for (const id of ['PC-A', 'PC-B']) d[id].ipcfg.static.dns = [ip(v.SRV)];
+    if (kind === 'routes') transitKit(eng, v, fault);
+    if (kind === 'floors') floorKit(eng, v, fault);
     if (fault === 'old-cache') d['PC-A'].dnsCache[serviceName(v)] = { addr: ip(v['PC-B']), expires: eng.s.t + 7100 };
   }
   eng.changed('bench');

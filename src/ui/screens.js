@@ -80,7 +80,7 @@ export function titleScreen(app) {
       h('nav', { class: 'tt-menu', 'aria-label': 'Menu' },
         lead === 'begin' ? null : item(save ? 'New campaign' : 'Begin night shift', plural(MISSIONS.length, 'incident'), () => app.newCampaign()),
         lead === 'lesson' ? null : item('Lesson 1: Next hop', lesson || 'see it working first', openLesson, 'apprentice'),
-        course && item('Practice lessons', 'Next hop · DHCP · DNS', () => lessonList(app)),
+        course && item('Practice lessons', LESSONS.length + ' live console labs', () => lessonList(app)),
         field && item('Field missions', field.due ? field.due + ' rechecks due' : field.done ? field.done + ' closed · ' + field.solo + ' solo' : FIELD_MISSIONS.length + ' guided or solo', () => app.openField()),
         item('Incident replay', 'any solved incident', () => app.openMissionSelect()),
         item('Night Shift challenge', 'randomized, unguided', () => app.openChallengeSetup()),

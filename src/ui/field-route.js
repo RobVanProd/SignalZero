@@ -66,7 +66,7 @@ export function trainingRoute(desk, { stages, next, fresh, overdue }, requested)
       'Pick any step. Return after 24 hours for a different solo site. Night incidents and course records stay separate.'),
     (desk.host.room || desk.host.lessons) && h('aside', {}, tag('Practice lessons  /  Live consoles'),
       buttons(...LESSONS.map((L, i) => button((progress?.lessons?.[L.id] ? 'Replay' : 'Start') +
-        ' Lesson ' + (i + 1) + ' · ' + ['Next hop','DHCP','DNS'][i],
+        ' Lesson ' + (i + 1) + ' · ' + L.short,
         () => desk.exit('district', { id: L.id, stage: selected }), 'small', { 'data-lesson': L.id })))));
   select(stages[requested] ? Number(requested) : next.index);
   return h('div', { class: 'fp-layout rt-layout' }, h('div', { class: 'fp-left' }, intro, pick), list);
