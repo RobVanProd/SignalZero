@@ -1,6 +1,6 @@
 // Takes the pictures of the README and of docs/EXAM_COURSE.md from a build, so that they can be taken again whenever
 // the game changes.   npm run build && node scripts/screenshots.mjs [name …]
-// Names: title route intro field review lease clinic reading subnet survey window offers recovery noc console wireless
+// Names: title day-title route intro field review lease clinic reading subnet survey window offers recovery noc console wireless
 //        plant access station engineer debrief ticket-closed course mobile.
 // Another build: SZ_HTML=<file>, another folder: OUT=<dir>
 import { chromium } from 'playwright';
@@ -21,14 +21,19 @@ const exe = process.env.CHROMIUM_PATH || (fs.existsSync('/opt/pw-browsers/chromi
 const browser = await chromium.launch({ executablePath: exe, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
 /** A fresh page. phone: a phone's size and touch. exam: the state of a course. at: what the page takes for the present. */
-async function open({ phone, exam, at, query = '?q=high' } = {}) {
+async function open({ phone, exam, at, flat, query = '?q=high' } = {}) {
   const ctx = await browser.newContext(phone ? { viewport: { width: 412, height: 860 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1366, height: 800 }, deviceScaleFactor: 1.5 });
   const p = await ctx.newPage();
   p.setDefaultTimeout(60000);
+  if (flat) await p.addInitScript(()=>{
+    const get=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};
+  });
   if (at) await p.clock.setFixedTime(at);
   if (exam) await p.addInitScript(([k, v]) => localStorage.setItem(k, v), [EXAM_KEY, JSON.stringify(exam)]);
   await p.goto(`http://localhost:${server.address().port}/${query}`);
-  if (query.startsWith('?field')) await p.waitForSelector('.fd-inner');
+  if (flat) await p.waitForSelector('.day-home');
+  else if (query.startsWith('?field')) await p.waitForSelector('.fd-inner');
   else await p.waitForFunction(() => window.__SZ__ && !document.getElementById('loading'), null, { timeout: 120000 });
   await p.evaluate(() => document.fonts.ready);
   return p;
@@ -73,6 +78,7 @@ async function picture(p,name) {
 }
 
 const shots = {
+  async 'day-title'() { const p=await open({flat:true}); await still(p,'day-title'); return p; },
   async title() { const p = await open(); await p.waitForTimeout(6000); await still(p, 'title'); return p; },
   async route() {
     const p = await open({ query: '?field=route' });

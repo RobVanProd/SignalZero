@@ -19,7 +19,7 @@ npm install
 npm run build           # -> dist/signal-zero.html (single file, works offline)
 ```
 
-Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If your browser blocks local files, serve the folder (`npx serve dist`) and open the printed URL. The room needs WebGL 2; the field desk and exam course open without it. Three.js and the fonts are bundled, so no network access is needed at runtime. Progress is stored in the browser and nowhere else.
+Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If your browser blocks local files, serve the folder (`npx serve dist`) and open the printed URL. The room needs WebGL 2. Without it, the game opens at a [day shift title screen](docs/screenshots/day-title.jpg). You can still play all 15 console lessons, the field missions, dispatch and change reviews, and take the Network+ course. Three.js and the fonts are bundled, so no network access is needed at runtime. Progress is stored in the browser and nowhere else.
 
 - **Desktop:** click to capture the mouse, `WASD` move, `E` use, arrow keys turn the view and `Page Up` / `Page Down` tilt it without a mouse, `M` map / IPAM / quick travel, `H` field guide, `T` fast-forward time ×8 (for STP timers and DHCP renewals), `Esc` close / menu.
 - **Touch:** left stick to move, drag the right side to look, `USE` to open what you are looking at. Map and menu are in the bar at the top.

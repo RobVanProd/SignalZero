@@ -723,3 +723,31 @@
 .fd-undo-result .miss b{color:var(--red)}
 .fd-undo-result small{display:block;color:var(--sodium);font-size:15px}
 .fd-undo-result p{font-size:15px;color:var(--paper2);margin:4px 0}
+
+/* Start the apprenticeship directly on a device without the 3D room. */
+#loading.day{overflow:hidden auto;align-items:safe center;
+  background:radial-gradient(ellipse at 76% 6%,rgba(36,86,118,.45),transparent 70%),var(--dots) 0 0/13px 13px,var(--bg)}
+.day-home{width:min(100%,1260px);min-width:0;padding:clamp(20px,3.6vh,44px) clamp(18px,4vw,50px) 18px;display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(16px,3.4vh,48px)}
+#loading.day .logo{font-size:clamp(48px,min(15vw,22vh),204px);margin:clamp(18px,3vh,42px) 0 0}
+#loading.day .logo .a:before{animation:none}
+.day-lede{font:400 clamp(17px,1.65vw,24px)/1.38 var(--sans);max-width:56ch;margin:1.2em 0 0;text-wrap:pretty}
+.day-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(244px,.9fr);gap:clamp(18px,2.6vw,36px);align-items:end}
+.day-main>*{min-width:0}
+.day-main .tt-menu{grid-template-columns:minmax(0,1fr)}
+.day-main .tt-menu .btn{justify-content:space-between;border-bottom:1px solid var(--rule);min-height:43px;flex-wrap:wrap}
+.day-main .tt-menu .btn:last-child{border-bottom-color:transparent}
+.day-main .tt-menu small{display:inline;text-align:right}
+.day-main .stub .fh .org{text-align:left}
+#loading.day .title-foot{font-size:14px;max-width:none;line-height:1.5}
+#loading.day .fail{font:600 15px var(--sans);text-transform:none;color:var(--paper2);margin:0}
+@media(max-width:920px){
+  .day-home{gap:20px}
+  .day-main{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .day-main .tt-menu{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:670px){
+  .day-main{grid-template-columns:minmax(0,1fr);gap:12px}
+  .day-main .tt-menu{grid-template-columns:minmax(0,1fr)}
+  .day-main .tt-menu .btn{padding:9px 0}
+  .day-lede{max-width:48ch}
+}

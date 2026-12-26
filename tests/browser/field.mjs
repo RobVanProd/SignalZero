@@ -379,10 +379,37 @@ async function flat() {
     HTMLCanvasElement.prototype.getContext = function (type, ...args) { return type === 'webgl2' ? null : fn.call(this, type, ...args); };
   });
   await p.goto(url);
+  const home=p.locator('.day-home');
+  await home.waitFor();
+  for(const size of [laptop,{width:320,height:568},{width:844,height:390},mobile]){
+    await p.setViewportSize(size);
+    const bad=await home.evaluate(el=>[...el.querySelectorAll('section, nav, button, h1, header, footer')].filter(e=>{
+      const rect=e.getBoundingClientRect();
+      return rect.left<0 || rect.right>innerWidth+1 || (e.tagName==='BUTTON' && e.scrollWidth>e.clientWidth+1);
+    }).map(e=>e.className));
+    assert.deepEqual(bad,[]);
+  }
+  const day=id=>home.locator('[data-day="'+id+'"]');
+  await day('lesson').click();
+  await p.locator('.bn-tour').waitFor();
+  await btn(p,/exit lesson/i,'.bench').click();
+  await p.locator('.rt-route').waitFor();
+  await btn(p,/back to title/i).click();
+  assert.match(await day('lesson').innerText(),/resume/i);
+  await day('review').click();
+  await p.locator('.rv-panel').waitFor();
+  await btn(p,/back to title/i).click();
   await btn(p, /field missions/i, '#loading').click();
   await p.locator('.fd-intro').waitFor();
   await p.keyboard.press('Escape');
   await btn(p, /open the exam course/i, '#loading').click();
+  await btn(p,/manual/i,'.ex-nav').click();
+  await btn(p,/open the lesson/i,'.ex .x-game').first().click();
+  await p.locator('.bench').waitFor();
+  await btn(p,/exit lesson/i,'.bench').click();
+  await p.locator('.ex [data-view="manual"]').waitFor();
+  assert.match(await p.locator('.ex .x-view').innerText(),/seven OSI layers/i);
+  await btn(p,/record/i,'.ex-nav').click();
   await btn(p, /day shift.*field missions/i, '.ex').click();
   await btn(p, /back to course/i).click();
   await p.locator('.ex .x-record').waitFor();

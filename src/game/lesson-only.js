@@ -30,7 +30,7 @@ export function openLessonOnly(store, first, back) {
   const host = {
     settings: store.load(SETTINGS_KEY, {}), flat: true, back: { field: 'route' }, courseOn: true,
     telemetry: { log() {} }, touch: matchMedia('(pointer: coarse)').matches, calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    homeLabel: () => first.plan ? 'Back to the practice plan' : first.origin ? 'Back to ' + first.origin : 'Back to the training route',
+    homeLabel: () => first.course ? 'Back to the course' : first.plan ? 'Back to the practice plan' : first.origin ? 'Back to ' + first.origin : 'Back to the training route',
     openLesson(id, { restart = false, startAt } = {}) {
       const lesson = lessonById(id);
       const state = store.load(LESSON_KEY, {})[id];

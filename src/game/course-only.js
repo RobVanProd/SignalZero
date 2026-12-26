@@ -1,6 +1,8 @@
 // The exam course without the room around it, for browsers that cannot draw in 3D. The same course on the same record:
 // whoever opens the page later on a computer that can, goes on where they stopped.
-import { partName } from '../content/study-links.js';
+import { openLessonOnly } from './lesson-only.js';
+import { lessonById } from '../content/lessons.js';
+import { partName, partAction } from '../content/study-links.js';
 import { ask } from '../ui/dom.js';
 import { FieldDesk } from '../ui/field.js';
 import { ExamScreen } from '../ui/exam/screen.js';
@@ -21,6 +23,17 @@ export function openCourseOnly(back, at) {
   };
   const other = e => { if (e.key === EXAM_KEY || e.key === null) look(); };
   const awake = e => { if (e.persisted) look(); }; // the back button: the page was asleep and has heard nothing
+  const detach = () => {
+    removeEventListener('pagehide', keep);
+    removeEventListener('storage', other);
+    removeEventListener('pageshow', awake);
+  };
+  const play = id => {
+    const at = screen.at;
+    screen.dispose();
+    detach();
+    openLessonOnly(store, { id, course:true }, () => openCourseOnly(back, at));
+  };
   const screen = new ExamScreen({
     load: () => store.load(EXAM_KEY),
     save: st => {
@@ -29,10 +42,10 @@ export function openCourseOnly(back, at) {
       told = true;
       ask({ title: 'Nothing can be saved here', text: 'This browser does not let the page keep anything, or its storage is full. Everything works, but your record is lost when you close the page.', ok: 'Understood', cancel: null });
     },
-    log() {}, play() {},
+    log() {}, play,
     field: id => new FieldDesk({ store, exitText: 'Back to course', exit() {} }, id),
-    incident: id => { const name = partName(id); return name && { name, go: false }; },
-    exit: () => { removeEventListener('pagehide', keep); removeEventListener('storage', other); removeEventListener('pageshow', awake); back(); },
+    incident: id => { const name = partName(id); return name && { name, go: lessonById(id) ? partAction(id) : false }; },
+    exit: () => { detach(); back(); },
     tickets: (store.load(PROGRESS_KEY)?.challenges || []).filter(c => c.unguided).length,
     touch: matchMedia('(pointer: coarse)').matches, calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
   }, at);
