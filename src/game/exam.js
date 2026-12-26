@@ -41,7 +41,7 @@ export const COURSE = [
   { title: 'Addresses, names and time', objectives: ['3.4', '3.5'], play: ['L02', 'L03', 'L09', 'M02', 'M03', 'M11', 'M15', 'M18', 'M36', 'M38'] },
   { title: 'Wireless', objectives: ['2.3'], play: ['L11', 'M21', 'M31', 'M32', 'M33', 'M34', 'M35'] },
   { title: 'Troubleshooting', objectives: ['5.1', '5.5', '5.2', '5.3', '5.4'], play: ['L07', 'L15', 'M07', 'M08', 'M09', 'M13', 'M16', 'M20', 'L20', 'M24', 'M39', 'shift'] },
-  { title: 'Security', objectives: ['4.1', '4.2', '4.3'], play: ['L13', 'M10', 'M22', 'M51', 'M52', 'M53', 'M54', 'M55'] },
+  { title: 'Security', objectives: ['4.1', '4.2', '4.3'], play: ['L13', 'M10', 'M22', 'L21', 'M51', 'M52', 'M53', 'M54', 'M55'] },
   { title: 'Running the network', objectives: ['3.1', '3.2', '3.3'], play: ['L12', 'L19', 'M27', 'M29', 'M30', 'M40', 'M45', 'M46', 'M47', 'M48', 'M49', 'M50'] },
   { title: 'Cloud and what is next', objectives: ['1.3', '1.8'], play: ['L14', 'M26', 'M28', 'M56', 'M57', 'M58', 'M59', 'M60'] },
 ];

@@ -4,6 +4,7 @@ import { lightLab } from './light-lab.js';
 import { powerLab } from './power-lab.js';
 import { monitorLab } from './monitor-lab.js';
 import { qualityLab } from './quality-lab.js';
+import { identityLab } from './identity-lab.js';
 import { compareSockets } from '../content/translation-bench.js';
 
 const tag=t=>h('div',{class:'eyebrow'},t);
@@ -50,6 +51,7 @@ function portLedger(bench){
 }
 
 const instruments={
+  identity:['Access desk',identityLab],
   quality:['Call test',qualityLab],
   monitor:['Monitoring desk',monitorLab],
   power:['Transfer panel',powerLab],

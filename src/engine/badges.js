@@ -21,6 +21,15 @@ export const BUNDLES = {
   E:{name:'*.ops.example',issuer:'District CA'},
 };
 
+const district={staff:STAFF,nurse:NURSE,app:APP,core:CORE,name:CLINIC};
+export const accessSite=eng=>eng.s.badges?.site || district;
+export function certificates(eng){
+  if (!eng.s.badges?.site) return BUNDLES;
+  const {name}=accessSite(eng), wildcard='*.'+name.split('.').slice(1).join('.');
+  return Object.fromEntries(Object.entries(BUNDLES).map(([id,b])=>[id,{...b,
+    name:b.name===CLINIC?name:b.name==='*.ops.example'?wildcard:b.name}]));
+}
+
 export const validFactors = choice => ['key','badge'].includes(choice);
 export const covers = (scope,which) => scope === 'all' || scope === which;
 export function certificateProblem(cert,host) {
@@ -36,18 +45,19 @@ export function certificateProblem(cert,host) {
 // is insufficient if the application sent the wrong kind of message.
 export function radius(eng,record=false) {
   const cfg = eng.s.badges.config;
+  const {app,core}=accessSite(eng);
   const send = (port,want) => {
-    const r = eng.probe({from:APP,dst:eng.s.devices[CORE].ipcfg.static.addr,proto:'udp',sport:41000 + want,dport:port,record});
-    return port === want && r.kind === 'udp-reply' && r.fwd.at === CORE;
+    const r = eng.probe({from:app,dst:eng.s.devices[core].ipcfg.static.addr,proto:'udp',sport:41000 + want,dport:port,record});
+    return port === want && r.kind === 'udp-reply' && r.fwd.at === core;
   };
   const login = send(cfg.auth,1812);
   const account = login && send(cfg.acct,1813);
   return {login,account};
 }
 
-export function canEnter(cfg,client) {
-  if (client === STAFF) return validFactors(cfg.factors) && !covers(cfg.revoked,'current') && !covers(cfg.closed,'current');
-  return client === NURSE;
+export function canEnter(cfg,client,site=district) {
+  if (client === site.staff) return validFactors(cfg.factors) && !covers(cfg.revoked,'current') && !covers(cfg.closed,'current');
+  return client === site.nurse;
 }
 
 export function protectedRoute(eng,client,u,record) {
@@ -56,15 +66,16 @@ export function protectedRoute(eng,client,u,record) {
   const response = (status,message,logged=false) => ({
     status,body:JSON.stringify({result:message}),managed:true,logged,
   });
-  if (u.scheme !== 'https' || u.host !== CLINIC) return response(403,'Use the approved secure clinic name');
+  const site=accessSite(eng);
+  if (u.scheme !== 'https' || u.host !== site.name) return response(403,'Use the approved secure clinic name');
   const {config} = eng.s.badges;
   const {login,account} = radius(eng,record);
   if (!login) return response(503,'Identity service unavailable');
-  if (!canEnter(config,client)) return response(401,'Managed sign-in required');
-  const role = client === STAFF ? config.staff : config.nurse;
+  if (!canEnter(config,client,site)) return response(401,'Managed sign-in required');
+  const role = client === site.staff ? config.staff : config.nurse;
   const allowed = POLICY[action].includes(role);
   if (account && record === true) {
-    eng.journal(eng.s.devices[CORE],'freeradius',client + ' ' + u.path + ' · ' + (allowed ? 'granted' : 'denied') +
+    eng.journal(eng.s.devices[site.core],'freeradius',client + ' ' + u.path + ' · ' + (allowed ? 'granted' : 'denied') +
       ' · ' + ROLES[role] + ' · revision ' + eng.s.changeSeq);
   }
   return allowed ? response(200,action + ' allowed',account) : response(403,'Role does not permit ' + action,account);
@@ -74,14 +85,15 @@ export function badgeChecks(eng) {
   const {config:c,phase} = eng.s.badges;
   const {login,account} = radius(eng);
   const roles = c.staff === 'front' && c.nurse === 'ward';
-  const active = canEnter(c,STAFF);
+  const site=accessSite(eng);
+  const active = canEnter(c,site.staff,site);
   const lost = covers(c.revoked,'previous') && covers(c.closed,'previous');
   const extra = eng.s.devices['LOBBY-RADIO'];
   const slot = eng.s.links['lobby-extra']?.a.port;
   const isolated = !extra || (!!slot && !eng.s.devices['ACCESS-SW'].ports[slot].adminUp && !eng.linkStatus('lobby-extra').up);
   const air = !extra || extra.powered === false;
-  const cert = eng.s.devices[APP].services.nginx.sites[0].cert;
-  const error = certificateProblem(cert,CLINIC);
+  const cert = eng.s.devices[site.app].services.nginx.sites[0].cert;
+  const error = certificateProblem(cert,site.name);
   const detail = !login ? 'RADIUS authentication unavailable' : !account ? 'No accounting receipt' :
     !roles ? 'Role mismatch' : !active ? 'Check replacement sign-in' : !lost ? 'Missing kit still authorized' :
       phase >= 3 && (!isolated || !air) ? !isolated ? 'Unapproved uplink' : 'Unapproved radio still on air' :

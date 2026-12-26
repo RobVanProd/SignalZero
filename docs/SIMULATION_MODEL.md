@@ -94,6 +94,8 @@ Lesson 19 uses R1 and SRV as the management endpoints on a two-router network. T
 
 Lesson 20 models a softphone on a negotiating desk, a shaped archive group and two measured clinical demands. It uses the district’s estimated voice score and shared queue. Paused and active copies preserve the port settings. A 10-second comparison reports new CRC errors. The archive estimate assumes sustained rates, decimal file sizes including overhead, and proportional sharing above capacity.
 
+Lesson 21 adds a separate accounting host and two managed client sessions. SRV sends UDP requests to the RADIUS listener on AUTH for authentication and accounting. The permission matrix sends six simulated actions, including a publish check without a write. A credential scope and a session scope control the two fictional kits. Certificate validation uses name, trust and date flags. It is a functional model of access decisions and stores no real credential material.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

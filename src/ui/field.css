@@ -840,3 +840,14 @@
 @media(max-width:480px){
  .quality-lab .wp-block .fd-grid tr>*{padding:6px 4px;font-size:11px;overflow-wrap:normal}
 }
+.wp-decisions .pass{color:var(--phos)}
+.wp-decisions .miss{color:var(--fault)}
+.wp-decisions{margin:15px 0 20px}
+.badge-lab .fd-grid :is(td,th){overflow-wrap:anywhere}
+.badge-lab .fd-grid th[scope=row]{min-width:80px}
+.badge-lab .wp-block .fd-grid th[scope=row]{min-width:0}
+@media(max-width:460px){
+  .badge-lab .wp-decisions .fd-grid th[scope=row]{min-width:56px}
+  .badge-lab .fd-grid :is(th,td){font-size:12px;padding:8px 4px}
+  .badge-lab .wp-block .fd-grid :is(th,td){font-size:11px}
+}

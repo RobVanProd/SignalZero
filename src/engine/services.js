@@ -1,6 +1,6 @@
 // Application services: DHCP (server, relay, client), DNS (authoritative + forwarding, Windows cache), HTTP(S).
 import { flushNeigh } from './neighbor.js';
-import { APP, certificateProblem, protectedRoute } from './badges.js';
+import { accessSite, certificateProblem, protectedRoute } from './badges.js';
 import { intakeResponse } from './intake.js';
 import { BOARD, boardResponse } from './station-cloud.js';
 import { fmtIp, parseIp, inSubnet, isApipa } from './ipv4.js';
@@ -1002,7 +1002,7 @@ export function httpRequest(eng, client, url, opts = {}) {
       error:{code:60,msg:{name:'certificate name mismatch',expired:'certificate has expired',untrusted:'untrusted issuer'}[problem],
         certNames:names,problem} };
   }
-  const managed = server.id === APP && eng.s.badges && protectedRoute(eng,client.id,u,opts.record ?? true);
+  const managed = eng.s.badges && server.id === accessSite(eng).app && protectedRoute(eng,client.id,u,opts.record ?? true);
   const board = eng.s.cloud && site.station && u.host === BOARD && boardResponse(eng.s.cloud,server.id,u.path,win.sport);
   const intake = eng.s.continuity && server.id==='SRV' && u.path==='/intake' && intakeResponse(eng.s.continuity,win.sport);
   const route = intake || board || managed || site.routes?.[u.path] || site.routes?.['*'] || { status: 404, body: '<html><head><title>404 Not Found</title></head></html>', type: 'text/html' };

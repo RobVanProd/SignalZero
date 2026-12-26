@@ -31,6 +31,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L18 · Keep the line open | An energized phone may have no data path. A rack can start on battery without lasting long enough. | Read PoE and VLANs. Protect three devices and verify their services on mains and on a battery copy. | M23, M44, M45 |
 | L19 · What the board missed | A quiet board could mean a missing event, a bad measurement or low demand. | Match a time marker and severity series, test SNMP in both directions and calculate the actual outbound rate. | M27, M46, M47, M48, M50 |
 | L20 · Can you hear me now? | A shared queue and a duplex error can both damage speech. They behave differently when the upload pauses. | Measure new CRC errors and call quality in two trials. Preserve interactive capacity and a copy deadline. | M24, M25, M49 |
+| L21 · Who signed the rota? | A successful sign-in can coexist with missing accounting, an overly broad role or an active session from a missing kit. | Prove required grants and refusals. Retire a lost kit while preserving its replacement. | M22, M51, M52, M53, M55 |
 
 ## Repeating a final case
 
@@ -173,6 +174,12 @@ The first contract calls for 30 decimal GB in eight minutes. That is at least 50
 
 Compare two matched trials. Ask which errors appear in both, which increase only on the busy line and how old totals could still be visible after a good repair. Compare the file time and clinical group rates again after the calls pass.
 
+## Who signed the rota?
+
+The simulated gateway on SRV asks AUTH for a RADIUS decision and a separate accounting receipt. Compare an allowed /rota and a denied /rounds request from reception with the decisions in the FreeRADIUS journal. Keep the denial. A role permitting both desks to publish fails the review.
+
+Distinguish retiring a badge from ending its existing session. Require two distinct factor types on the replacement. Read the HTTPS error before changing a role. A trust, date or name failure can obscure a permissions error. The final site checks the full decision table, a verified request from each desk and a receipt on the current revision.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -198,6 +205,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Keep the line open | `?lesson=L18&start=transfer&fault=two` | `?lesson=L18&start=transfer&fault=pair` |
 | What the board missed | `?lesson=L19&start=transfer&fault=return-route` | `?lesson=L19&start=transfer&fault=both` |
 | Can you hear me now? | `?lesson=L20&start=transfer&fault=mismatch` | `?lesson=L20&start=transfer&fault=both` |
+| Who signed the rota? | `?lesson=L21&start=transfer&fault=silent` | `?lesson=L21&start=transfer&fault=review` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 
