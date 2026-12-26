@@ -1067,3 +1067,20 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
   .bn-log-body{max-height:none}
   .bn-log table,.bn-log summary{font-size:11px}
 }
+
+/* During the two introductory pings, the diagram itself is a set of choices. */
+.bn-orientation .nb,.bn-orientation .ad.pt{display:none}
+.bn-orientation .bn-link:not(.lit){stroke:var(--muted)}
+.bn-tour-strip,.bn-tour-map.btn,.bn-tour-console.btn{display:none}
+.bn-tour-choices{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}
+.bn-tour-choices .btn{min-height:43px}
+.bn-tour .chip{margin:4px 0 12px;max-width:100%;white-space:normal}
+.bn-tour-reading{display:grid;gap:4px;width:100%;margin:7px 0 13px;text-align:left;white-space:pre-wrap;border:1.5px solid var(--rule2);padding:8px 11px;font:600 13px/1.35 var(--mono);background:var(--panel2);color:var(--type)}
+.bn-tour-reading b{color:var(--phos);padding-bottom:3px}
+.bn-tour-reading:hover{border-color:var(--phos)}
+.bn-tour-skip{display:grid;gap:6px;border-top:1px dashed var(--rule2);padding-top:10px;margin-top:18px}
+@media(max-width:900px){
+  .bn-tour-map.btn,.bn-tour-console.btn{display:flex;width:100%}
+  .bn-tour-strip{display:flex;align-items:center;justify-content:space-between;padding:6px 9px;gap:8px;font-size:13px}
+  .bn-tour-strip .btn{padding:6px;flex-shrink:0}
+}

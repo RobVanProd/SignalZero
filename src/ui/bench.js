@@ -2,7 +2,7 @@
 // Everything shown is read from the one bench engine the lesson runtime owns (src/game/lesson.js): the diagram's
 // addresses, routes and ARP tables, the frames (derived from the probes the last command really sent) and the
 // step's completion (a live check of the network, re-checked before any "done" is shown).
-import { h, clear, overlay, ask, outLine, cmdLine, Transcript } from './dom.js';
+import { h, addChildren, clear, overlay, ask, outLine, cmdLine, Transcript } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, lightMark } from './forms.js';
 import { fmtIp, networkOf } from '../engine/ipv4.js';
@@ -16,6 +16,7 @@ import { MISCONCEPTIONS, LESSONS } from '../content/lessons.js';
 import { FLOORS, TRANSIT } from '../content/network-bench.js';
 import { PANELS } from '../content/copper-bench.js';
 import { roundReport, sitePlan, showProof } from './clinic-bench.js';
+import { FirstWatch } from './first-watch.js';
 import { RoutingClock } from './ospf-clock.js';
 import { addressPlan, addressSheet } from './subnet-sheet.js';
 import { PatchWindow } from './patch.js';
@@ -77,6 +78,7 @@ export class BenchScreen {
     this.playing = false;
     this.speed = 0.5;
     this.tab = 'lesson';
+    if (app.courseOn && lesson.id === 'L01' && this.run.step?.id === 'intro') this.tour = new FirstWatch(this);
     this.build();
     this.renderAll();
     this.onResize = () => this.renderDiagram();
@@ -116,7 +118,7 @@ export class BenchScreen {
       this.tabs, this.routing?.actions,
       h('div', { class: 'bn-body' },
         h('section', { class: 'bn-col bn-lesson sheet holes', 'data-pane': 'lesson' }, this.card),
-        h('section', { class: 'bn-col bn-net', 'data-pane': 'network' }, stacks, h('div', { class: 'bn-svgwrap' }, this.svg), this.routing?.net, this.frameBox),
+        h('section', { class: 'bn-col bn-net', 'data-pane': 'network' }, this.tour?.strip, stacks, h('div', { class: 'bn-svgwrap' }, this.svg), this.routing?.net, this.frameBox),
         h('section', { class: 'bn-col bn-con', 'data-pane': 'console' }, this.term)));
     this.ov = overlay(this.root, { dismissable: false, cls: 'bench-ov' });
     this.setTab('lesson');
@@ -158,6 +160,7 @@ export class BenchScreen {
     if (run.finished) return this.renderSummary(c);
     const st = run.step;
     this.proof = null;
+    if (this.tour && st.id === 'intro' && run.phase === 'read') return this.tour.render(c);
     const remedy = run.phase === 'next' ? run.pendingRemedy() : null;
     if (remedy) return this.renderRemedy(c, remedy);
     c.append(h('div', { class: 'eyebrow' }, `STEP ${run.st.i + 1} OF ${this.lesson.steps.length} · ${{ guided: 'GUIDED', supported: 'SUPPORTED PRACTICE', independent: 'ON YOUR OWN' }[st.support] || 'CONCEPT'}`), h('h2', {}, st.title));
@@ -260,7 +263,10 @@ export class BenchScreen {
   }
 
   commandList(st) {
-    return h('div', { class: 'bn-cmds' }, st.commands.map((cmd, i) => h('div', { class: 'bn-cmd' + (this.run.flags.tried?.includes(i) ? ' tried' : '') },
+    return h('div', { class: 'bn-cmds' },
+      this.app.courseOn && !this.run.st.completed.some(id => this.lesson.steps.find(step => step.id === id)?.commands?.length) &&
+        h('p', { class:'small' }, 'Choose a command to load it into the console. Press Run or Enter to send it.'),
+      st.commands.map((cmd, i) => h('div', { class: 'bn-cmd' + (this.run.flags.tried?.includes(i) ? ' tried' : '') },
       h('button', { class: 'chip go', title: `Put this in ${cmd.dev}'s console`, onclick: () => this.fill(cmd.dev, cmd.text) }, h('span', { class: 'muted' }, `${cmd.dev}  `), cmd.text),
       cmd.words?.length ? h('table', { class: 'bn-words' }, h('tbody', {}, cmd.words.map(([w, m]) => h('tr', {}, h('td', { class: 'mono' }, w), h('td', {}, m))))) : null)));
   }
@@ -288,7 +294,7 @@ export class BenchScreen {
 
   renderRemedy(c, m) {
     const r = MISCONCEPTIONS[m];
-    c.append(h('div', { class: 'eyebrow' }, 'A QUICK REFRESHER'), h('h2', {}, r.title), r.body.map(t => h('p', {}, t)),
+    addChildren(c, h('div', { class: 'eyebrow' }, 'A QUICK REFRESHER'), h('h2', {}, r.title), r.body.map(t => h('p', {}, t)),
       r.replay && this.run.lastFrames?.frames.length ? h('button', { class: 'btn small', onclick: () => { this.setTab('network'); this.play(0); } }, 'Replay the last frames with this in mind') : null,
       h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => { this.run.taught(m); if (this.run.phase === 'next') this.advance(); else this.renderCard(); } }, 'Got it', icon('go'))));
   }
@@ -304,7 +310,7 @@ export class BenchScreen {
       this.dispose();
       this.app.openLesson(L.id, { restart: true, startAt: 'transfer' });
     });
-    c.append(h('div', { class: 'eyebrow' }, 'LESSON COMPLETE'), h('h2', {}, L.title),
+    addChildren(c, h('div', { class: 'eyebrow' }, 'LESSON COMPLETE'), h('h2', {}, L.title),
       h('h4', {}, 'What you can now do'), h('ul', { class: 'clean' }, L.summary.map(t => h('li', {}, t))),
       h('h4', {}, 'Your run'), h('p', {}, `Predictions right: ${sum.predictionsRight} of ${sum.predictions} · hints used: ${sum.hints} · commands: ${sum.commands}${sum.gaveUp.length ? ' · used "show me" on the last case' : ''}`),
       h('p', { class: 'muted' }, `On the last ticket, ${L.cases?.[sum.transferFault] || { 'gateway-is-host': 'the default gateway pointed at another PC', 'no-return': 'the server had no route back' }[sum.transferFault]}.`),
@@ -428,8 +434,11 @@ export class BenchScreen {
    * would be lost with an element that is replaced under it. */
   renderDiagram() {
     const eng = this.run.eng;
-    const key = `${eng.s.bench}|${this.run.st.i}|${Object.keys(eng.s.links).join(',')}|${phone.matches}|${eng.s.approvedBlocks}|${this.showV6}`;
-    if (this.diagKey !== key || !this.devLayer) this.drawStatic(key);
+    const key = `${eng.s.bench}|${this.run.st.i}|${Object.keys(eng.s.links).join(',')}|${phone.matches}|${eng.s.approvedBlocks}|${this.showV6}|${this.tour?.stage}`;
+    if (this.diagKey !== key || !this.devLayer) {
+      this.drawStatic(key);
+      this.animate(this.tour?.picking ? null : this.run.lastFrames?.frames?.[this.frameIdx]);
+    }
     for (const l of Object.values(eng.s.links)) this.linkEls[l.id]?.classList.toggle('down', !eng.linkStatus(l.id).up);
     this.updateHosts();
   }
@@ -465,6 +474,7 @@ export class BenchScreen {
       this.linkEls[l.id] = el;
       svg.append(el);
     }
+    svg.classList.toggle('bn-orientation', !!this.tour);
     this.devLayer = s('g', { class: 'bn-devs' });
     this.pktLayer = s('g', { class: 'bn-pkts' });
     svg.append(this.devLayer, this.pktLayer);
@@ -480,9 +490,10 @@ export class BenchScreen {
     for (const [id, [x, y]] of Object.entries(at)) {
       const d = eng.s.devices[id];
       const g = s('g', { class: `bn-dev ${d.kind}`, transform: `translate(${x},${y})`, 'data-dev': id });
-      if (this.consoles.includes(id)) {
-        for (const [k, v] of [['tabindex', 0], ['role', 'button'], ['aria-label', `Open the console of ${id}`]]) g.setAttribute(k, v);
-        const openConsole = () => { this.dev = id; this.setTab('console'); this.renderTerm(); if (!this.app.touch) this.input.focus(); };
+      const picking = this.tour?.picking;
+      if (picking || this.consoles.includes(id)) {
+        for (const [k, v] of [['tabindex', 0], ['role', 'button'], ['aria-label', picking ? `Choose ${id}` : `Open the console of ${id}`]]) g.setAttribute(k, v);
+        const openConsole = picking ? () => this.tour.choose(id) : () => { this.dev = id; this.setTab('console'); this.renderTerm(); if (!this.app.touch) this.input.focus(); };
         g.addEventListener('click', openConsole);
         g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openConsole(); } });
       }
@@ -812,10 +823,11 @@ export class BenchScreen {
     } }) : null;
     this.resultLink = h('button', { class: 'bn-result-link btn small', type: 'button',
       onclick: () => { this.setTab('lesson'); this.card.focus(); } }, 'Verified  /  See the result →');
-    clear(this.term).append(
+    addChildren(clear(this.term),
       h('div', { class: 'bn-devtabs' }, this.consoles.map(id => h('button', { class: `bn-devtab ${id === this.dev ? 'on' : ''}`, 'aria-pressed': String(id === this.dev), onclick: () => { this.dev = id; this.renderTerm(); if (!this.app.touch) this.input.focus(); } }, id,
         h('small', {}, { linux: ' Ubuntu', ios: ' IOS', windows: ' Windows' }[this.run.eng.s.devices[id].os])))),
       (this.canPatch || this.proofLink) && h('div', { class: 'bn-tools' }, this.canPatch && this.panelButton(), this.proofLink),
+      this.tour?.consoleLink,
       this.resultLink,
       this.log.el,
       h('form', { class: 'cmdline', onsubmit: e => { e.preventDefault(); this.submit(); } }, this.promptEl, this.input, h('button', { class: 'btn small', type: 'submit' }, 'RUN ↵')));
@@ -869,6 +881,11 @@ export class BenchScreen {
     if (r.frames) { this.frameIdx = 0; this.renderFrames(); if (r.frames.length) this.play(0); } else if (run.lastFrames && /^\s*ping\b/.test(line)) this.renderFrames();
     this.renderTerm();
     this.renderDiagram();
+    if (this.tour) {
+      this.offer = null;
+      if (!this.tour.observe(this.dev, r) && !this.app.touch) this.input.focus();
+      return;
+    }
     if (r.editor && this.lesson.service) {
       // Only this run owns the practice files. The district may be paused
       // behind the lesson with a machine of its own in the same editor.

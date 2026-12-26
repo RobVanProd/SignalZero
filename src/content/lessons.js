@@ -52,7 +52,7 @@ export const MISCONCEPTIONS = {
   'switch-routes': {
     title: 'Switches forward frames; routers forward packets between networks',
     body: [
-      'A switch reads only the Ethernet header (MAC addresses). It never looks at the IP address and never decides that a packet "should go to the router".',
+      'SW1 chooses an outgoing port by the destination MAC address in the Ethernet header. Here PC-A decides when to send to the router. A switch configured for Layer 3 routing can also act as a router.',
       'A host that has no route for a destination does not send anything. Nothing reaches the switch, so the switch has nothing to forward.',
     ],
   },
@@ -156,13 +156,13 @@ export const LESSONS = [
         predict: {
           q: 'When you ping PC-B again now, will PC-A broadcast another ARP request?',
           options: [
-            { text: 'No: the MAC is still in its neighbor table', correct: true, why: 'The entry is REACHABLE, so PC-A sends the echo at once.' },
+            { text: 'No: the MAC is still in its neighbor table', correct: true, why: 'PC-A can use a known MAC at once. If the entry has gone STALE, PC-A can check it again after sending.' },
             { text: 'Yes: ARP happens before every packet', why: 'That would double the traffic; hosts cache ARP answers.' },
           ],
         },
         done: c => c.ran('PC-A', /^ip\s+(-4\s+)?n/) && c.pinged('PC-A', A['PC-B'], true, { after: 'neigh' }) && c.pinged('PC-A', A.nobody, false),
         learned: [
-          `"${A['PC-B']} dev eth0 lladdr 02:00:00:00:0a:12 REACHABLE": the MAC PC-A learned. The second ping sent no ARP at all.`,
+          `"${A['PC-B']} dev eth0 lladdr 02:00:00:00:0a:12 REACHABLE": the MAC PC-A learned. The second ping could start without a broadcast because the MAC was already known.`,
           'PC-B learned too: the request carried PC-A\'s addresses, so PC-B stored PC-A without asking (try "ip neigh" on PC-B). A few seconds later PC-B double-checks with a unicast ARP request, sent straight to PC-A\'s MAC: not every ARP request is a broadcast. An entry goes STALE after roughly half a minute without confirmation and is checked again when it is next used.',
           `For ${A.nobody} nobody answered: PC-A sent three broadcast requests (one per second on a real network), gave up, and printed "From ${A['PC-A']} icmp_seq=1 Destination Host Unreachable". That message comes from PC-A's own address: PC-A itself is saying it could not find a MAC for its next hop. "ip neigh" now lists ${A.nobody} as FAILED.`,
         ],

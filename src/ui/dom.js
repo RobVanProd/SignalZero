@@ -10,6 +10,12 @@ export function h(tag, attrs = {}, ...children) {
     else if (v === true) el.setAttribute(k, '');
     else el.setAttribute(k, v);
   }
+  return addChildren(el, ...children);
+}
+
+// Native append stringifies null, false and arrays of elements. Treat a
+// conditional UI group the same when appending as when first building it.
+export function addChildren(el, ...children) {
   for (const c of children.flat(Infinity)) {
     if (c === null || c === undefined || c === false) continue;
     el.append(c instanceof Node ? c : document.createTextNode(String(c)));

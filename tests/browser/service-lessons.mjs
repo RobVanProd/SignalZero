@@ -139,6 +139,8 @@ export async function runLessons(p, url, lessons, solve, inspect = async () => {
         await next();
       }
     }
+    assert.deepEqual(await p.locator('.bn-card,.bn-term').evaluateAll(els => els.flatMap(el =>
+      [...el.childNodes].filter(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim()).map(n => n.textContent))), []);
     const result = await p.evaluate(([key,id]) => JSON.parse(localStorage.getItem(key)).lessons[id],[PROGRESS_KEY,lesson.id]);
     assert.equal(result.completed,lesson.steps.length);
     assert.deepEqual(result.gaveUp,[]);

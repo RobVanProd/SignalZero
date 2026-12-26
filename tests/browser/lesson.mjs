@@ -65,7 +65,11 @@ async function continueThrough(p) {
     await p.click('.bn-card button:has-text("Continue")');
   }
   // a refresher card can appear when a misconception was seen twice
-  while (await p.locator('.bn-card button:has-text("Got it")').count()) await p.click('.bn-card button:has-text("Got it")');
+  while (await p.locator('.bn-card button:has-text("Got it")').count()) {
+    assert.ok(await p.locator('.bn-card p').count(), 'the refresher contains real text');
+    assert.doesNotMatch(await p.textContent('.bn-card'), /\[object HTML|null|undefined/);
+    await p.click('.bn-card button:has-text("Got it")');
+  }
 }
 
 try {

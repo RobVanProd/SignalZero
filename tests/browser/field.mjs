@@ -12,6 +12,7 @@ import { DISPATCH_KEY } from '../../src/field/dispatch.js';
 import { settings } from '../../src/field/instruments.js';
 import { trialsFor, experiment } from '../../src/field/experiments.js';
 import { repairStep } from '../../src/field/walkthrough.js';
+import { firstWatch } from './first-watch.mjs';
 import { copperLesson } from './copper-lesson.mjs';
 import { clinicLesson } from './clinic-lesson.mjs';
 import { subnetLesson } from './subnet-lesson.mjs';
@@ -245,6 +246,16 @@ async function exercise() {
   assert.equal((await record(p, FIELD_MISSIONS[2])).active, null);
   console.log('PASS delayed recheck, invalid draft, coaching conversion, stale tab');
   await p.context().close();
+}
+
+async function welcome() {
+  for (const viewport of [laptop, mobile]) {
+    const p = await browser.newPage({ viewport });
+    collect(p);
+    await firstWatch(p, url);
+    await p.context().close();
+  }
+  console.log('PASS two live pings, diagram keyboard, packet comparison and clean start on laptop and phone');
 }
 
 async function connections() {
@@ -758,7 +769,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [offline, catalog, lessons, networks, copper, clinic, subnets, dual, ospf, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [offline, catalog, welcome, lessons, networks, copper, clinic, subnets, dual, ospf, plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);
