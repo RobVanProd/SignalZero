@@ -869,9 +869,37 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
 }
 
 .bn-warning{padding:7px 11px;background:var(--sodium);color:var(--night)}
-.lesson-list{display:grid;gap:10px}
-.lesson-list .mtile{width:100%}
+.ll-index,.ll-unit,.ll-card{min-width:0}
+.ll-filter{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:12px 0 6px}
+.ll-filter input,.ll-filter select{min-width:0;background:var(--panel);border:1.5px solid var(--rule2);padding:8px 9px;font:16px var(--sans)}
+.ll-filter input::placeholder{color:var(--muted)}
+.ll-status{font:600 12px/1.5 var(--mono);color:var(--data)}
+.lesson-list{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.ll-head{display:flex;gap:10px;justify-content:space-between;align-items:baseline;margin:13px 0 0;padding-top:10px;border-top:1.5px solid var(--rule2)}
+.ll-unit .ll-head h3{margin:0;font:900 25px/1 var(--display);text-transform:uppercase}
+.ll-head span{color:var(--sodium);font:600 14px var(--mono)}
+.ll-index .ll-unit p,.ll-index .ll-tip{font-size:16px;margin:6px 0 10px;line-height:1.32}
+.ll-index .ll-tip{margin:10px 0 0}
+.ll-labs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.ll-card{display:flex;flex-direction:column;gap:5px}
+.lesson-list .mtile{width:100%;flex:1}
 .lesson-list .mtile .s{font-size:15px}
+.ll-card .ll-repeat{justify-content:space-between;padding:6px 9px;white-space:normal;gap:4px}
+.ll-repeat small{font:600 11px var(--mono)}
+.ll-compact .ll-filter{grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.ll-compact .ll-filter input{grid-column:1/-1}
+.ll-compact .ll-head h3{font-size:20px}
+.ll-compact .ll-unit p,.ll-compact .ll-tip{font-size:15px;margin:5px 0 6px}
+.ll-compact .lesson-list{gap:3px}
+.ll-compact .ll-status{font-size:11px}
+@media(max-width:730px){
+  .ll-labs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:530px){
+  .ll-labs{grid-template-columns:minmax(0,1fr)}
+  .ll-filter{grid-template-columns:minmax(0,1fr) auto}
+  .ll-filter input{grid-column:1/-1}
+}
 
 /* The lesson uses the same connector, light and cord controls as Rack C. */
 .practice-patch.patch{width:min(560px,96vw)}

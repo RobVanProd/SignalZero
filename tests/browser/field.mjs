@@ -690,6 +690,14 @@ async function route() {
   await p.goto(url + '?field=route');
   const stages = p.locator('.rt-nav button');
   assert.equal(await stages.count(), 7);
+  const find = p.getByRole('searchbox', { name:'Find a console lesson' });
+  await find.fill('show ip nat translations');
+  assert.equal(await p.locator('.ll-index [data-lesson]').getAttribute('data-lesson'), 'L16');
+  assert.match(await p.locator('.ll-index h3').innerText(), /05/);
+  await find.press('Escape');
+  assert.equal(await p.locator('.ll-unit').count(), 6);
+  await p.locator('.rt-jump').click();
+  assert.ok(await p.locator('.rt-list h3').evaluate(el=>document.activeElement===el));
   const found = new Set();
   for (let i = 6; i >= 0; i--) {
     await stages.nth(i).click();

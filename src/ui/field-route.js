@@ -5,7 +5,7 @@ import { MISSIONS } from '../content/missions.js';
 import { LESSONS } from '../content/lessons.js';
 import { PROGRESS_KEY } from '../game/progress.js';
 import { LESSON_KEY } from '../game/store.js';
-import { lessonDue } from '../game/lesson.js';
+import { lessonLibrary } from './lesson-library.js';
 import { WORKSHOPS, workshopFor } from '../field/workshops.js';
 
 // A console walkthrough is optional, even for a first visit. A particular
@@ -45,29 +45,14 @@ function practice(desk, progress, stage) {
   if (!available(desk)) return null;
   const saved = desk.store.load(LESSON_KEY, {});
   const start = (id, startAt) => desk.exit('district', { id, stage: stage(), startAt });
-  const inProgress = l => saved[l.id]?.i < l.steps.length;
-  const labs = LESSONS.map((l, i) => {
-    const action = inProgress(l) ? 'Resume' : progress?.lessons?.[l.id] ? 'Replay' : 'Start';
-    const label = action + ' Lesson ' + (i + 1) + ' · ' + l.short;
-    return h('button', { type: 'button', class: 'btn small', 'aria-label': label, title: l.subtitle,
-      'data-lesson': l.id, onclick: () => start(l.id) },
-      h('span', {}, l.id.slice(1), ' · ', l.short), action !== 'Start' && h('small', {}, action));
-  });
-  const repeat = LESSONS.flatMap(l => {
-    const record = progress?.lessons?.[l.id];
-    if (!record || inProgress(l)) return [];
-    const name = l.id === 'L07' ? 'New clinic' : l.short;
-    const due = lessonDue(record);
-    const state=record.recheck?'Rechecked':due?'Recheck due':record.firstSolo?'Solo':'Try solo';
-    return h('button',{type:'button',class:'btn small'+(due?' primary':' ghost'),
-      'data-repeat':l.id,onclick:()=>start(l.id,'transfer')},
-      h('span',{},l.id.slice(1),' · ',name),h('small',{},state));
-  });
-  return h('aside', {}, tag('Practice lessons  /  Live consoles'),
-    h('div', { class: 'rt-labs' }, ...labs), repeat.length>0 && h('div',{class:'rt-repeat'},
-      tag('Final case only  /  New calls'),
-      h('p',{class:'fd-sub'},'Work without Show me and identify the cause. Recheck on a different plan at least 24 hours later.'),
-      h('div',{class:'rt-labs'},...repeat)));
+  return h('aside', {},
+    button('Jump to field jobs ↓', () => {
+      const list = desk.scroll.querySelector('.rt-list');
+      list.querySelector('h3').focus({ preventScroll: true });
+      list.scrollIntoView({ block:'start' });
+    }, 'small ghost rt-jump'),
+    tag('Practice lessons  /  Live consoles'),
+    lessonLibrary(saved, progress?.lessons, start, true));
 }
 
 export function nextTask(desk, step, cls = 'primary') {

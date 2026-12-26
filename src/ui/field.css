@@ -442,11 +442,14 @@
 .fd .rt-workshop .fd-tag{color:var(--data)}
 .fd .rt-workshop p{font-size:15px;line-height:1.34;margin:5px 0}
 .rt-labs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.ll-compact{container-type:inline-size}
+@container(max-width:249px){.rt-labs{grid-template-columns:minmax(0,1fr)}}
 .rt-labs .btn.small{display:flex;flex-direction:column;gap:2px;min-height:39px;padding:5px;font-size:13px;white-space:normal}
 .rt-labs .btn small{font:600 11px/1.2 var(--mono);letter-spacing:.05em}
-.rt-labs button:last-child:nth-child(odd){grid-column:1/-1}
-.rt-repeat{border-top:1px dashed var(--carbon);margin-top:14px;padding-top:12px}
-.rt-repeat .fd-sub{margin:6px 0 3px}
+.rt-labs .ll-card:last-child:nth-child(odd){grid-column:1/-1}
+.rt-labs .ll-card [data-lesson]{flex:1;text-align:center}
+.rt-labs .ll-repeat{text-align:center}
+.rt-route .rt-jump{display:none}
 .rt-route .rt-nav{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:16px}
 .rt-route .rt-nav button{display:grid;grid-template-columns:auto auto;align-content:start;justify-content:space-between;gap:5px;padding:10px 12px;font-size:15px}
 .rt-route .rt-nav button b{grid-column:1/-1;grid-row:2;font-weight:600;line-height:1.18;text-wrap:balance}
@@ -472,6 +475,7 @@
   .rt-route .rt-up{display:inline-flex;margin-bottom:10px}
 }
 @media(max-width:760px){
+  .rt-route .rt-jump{display:inline-flex;margin:0 0 10px}
   .rt-route .rt-nav{gap:4px;margin-bottom:0}
   .rt-route .rt-nav button{display:flex;justify-content:center;padding:6px 2px;min-height:42px}
   .rt-route .rt-nav button span{font-size:14px}

@@ -1817,6 +1817,13 @@ const GROUPS = {
     await check('practice lessons open on their own and return to the title', async () => {
       await p.locator('#title').getByText('Practice lessons').click();
       assert.deepEqual(await p.locator('.lesson-list button').evaluateAll(list => list.map(el => el.dataset.lesson)), LESSONS.map(l => l.id));
+      const find = p.getByRole('searchbox', { name:'Find a console lesson' });
+      await find.fill('M01');
+      assert.equal(await p.locator('.lesson-list button').getAttribute('data-lesson'), 'L06');
+      await find.fill('no-such-lesson');
+      assert.match(await p.locator('.ll-status').textContent(), /No matches/);
+      await find.press('Escape');
+      assert.equal(await p.locator('.lesson-list button').count(), LESSONS.length);
       await p.locator('[data-lesson=L03]').click();
       await p.locator('.bn-service').waitFor();
       assert.equal(await app(p, a => a.bench.lesson.id), 'L03');

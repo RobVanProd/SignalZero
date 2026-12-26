@@ -21,6 +21,12 @@ export async function checkRepeats(p,url) {
   await menu.waitFor();
   assert.equal(await menu.locator('[data-repeat]').count(),LESSONS.length);
   assert.match(await menu.locator('[data-repeat=L01]').innerText(),/recheck due/i);
+  const filter = menu.getByRole('combobox',{name:'Filter console lessons'});
+  await filter.selectOption('due');
+  assert.equal(await menu.locator('[data-repeat]').getAttribute('data-repeat'),'L01');
+  await filter.selectOption('solo');
+  assert.equal(await menu.locator('[data-repeat]').count(),LESSONS.length-1);
+  await filter.selectOption('all');
   for(const [width,height] of [[320,640],[767,470],[820,850],[1024,900],[1366,780]]){
     await p.setViewportSize({width,height});
     assert.deepEqual(await menu.locator('.rt-intro,.rt-nav,.rt-steps,.rt-labs,button').evaluateAll(els=>
