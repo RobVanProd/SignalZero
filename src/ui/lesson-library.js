@@ -37,11 +37,12 @@ export function lessonLibrary(saved, records, start, compact = false) {
       compact ? [h('span', {}, l.id.slice(1), ' · ', l.short), action !== 'Start' && h('small', {}, action)] :
         [h('span', { class: 'c' }, l.id, '  /  ', resume ? 'Resume step ' + (step+1) : action, '  ·  ~', l.minutes, ' min'),
           h('span', { class: 't' }, l.title), h('span', { class: 's' }, l.subtitle)]);
+    const repeatLabel = l.id === 'L07' ? 'New clinic' : 'Final case';
     const state = record?.recheck ? 'Rechecked' : due ? 'Recheck due' : record?.firstSolo ? 'Solo' : 'Try solo';
     return h('div', { class: 'll-card' }, open,
       repeat && h('button', { type: 'button', class: 'btn small ll-repeat' + (due ? ' primary' : ' ghost'),
-        'data-repeat': l.id, 'aria-label': 'Final case only · ' + l.id + ' · ' + l.short + ' · ' + state,
-        onclick: () => start(l.id, 'transfer') }, 'Final case', h('small', {}, state)));
+        'data-repeat': l.id, 'aria-label': repeatLabel + ' · ' + l.id + ' · ' + l.short + ' · ' + state,
+        onclick: () => start(l.id, 'transfer') }, repeatLabel, h('small', {}, state)));
   }
 
   function render() {
