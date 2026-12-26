@@ -3,6 +3,7 @@
 // Only named measurements belong here. Never dump files or console history.
 import { fmtIp } from '../engine/ipv4.js';
 import { fmtIp6 } from '../engine/ipv6.js';
+import { isPassive } from '../engine/ospf.js';
 import { fiberReport } from '../engine/plant.js';
 import { FACTORS, ROLES, SCOPES } from '../engine/badges.js';
 import { aceText } from '../cli/ios-show.js';
@@ -20,7 +21,7 @@ const ip=n=>Number.isInteger(n)?fmtIp(n):none;
 const ips=a=>a?.map(ip).join(', ') || none;
 const on=b=>b?'On':'Off';
 const entries=acl=>[...(acl?.entries || [])].sort((a,b)=>a.seq-b.seq);
-const routes=d=>d?.routes?.map(r=>ip(r.net)+'/'+r.len+' via '+(r.nh!=null?ip(r.nh):r.iface || r.out || 'interface')).join('\n') || none;
+const routes=rows=>rows?.map(r=>ip(r.net)+'/'+r.len+' via '+(r.nh!=null?ip(r.nh):r.iface || r.out || 'interface')).join('\n') || none;
 
 function network(s,put,id) {
   const {devices:d,bench}=s, {R1:r,R2:q,SW1:w,SRV:srv}=d;
@@ -32,7 +33,7 @@ function network(s,put,id) {
 
   if(id===1) {
     put('PC-A','Default gateway',ip(d['PC-A'].ipcfg.static.gw));
-    for(const host of ['PC-A','SRV']) put(host,'Specific routes',routes(d[host].ipcfg.static));
+    for(const host of ['PC-A','SRV']) put(host,'Specific routes',routes(d[host].ipcfg.static?.routes));
   }
   if(has(1,16)) put('SRV','Default gateway',ip(srv.ipcfg.static.gw));
 
@@ -57,8 +58,8 @@ function network(s,put,id) {
       put('PC-A','Cached address',ip(cached?.expires>s.t?cached.addr:null));
     }
   }
-  if(has(4,7,10,16,19,24)) put('R1','Static routes',routes(r));
-  if(has(4,7,17,19,24)) put('R2','Static routes',routes(q));
+  if(has(4,7,10,16,19,24)) put('R1','Static routes',routes(r.routes));
+  if(has(4,7,17,19,24)) put('R2','Static routes',routes(q?.routes));
 
   if(has(5,7,24)) {
     const trunk=id===5?'Gi0/4':panel.uplink;
@@ -90,8 +91,13 @@ function network(s,put,id) {
   if(id===10) {
     const timers=[wan,q.ports['Gi0/0']].map(p=>p.ospf?.hello??10);
     put('R1 / R2','Hello interval',timers.join(' s / ')+' s');
-    put('R1','Passive interfaces',r.ospf?.passive?.join(', '));
+    put('R1','Passive interfaces',r.ospf && ['Gi0/0','Gi0/1'].filter(name=>isPassive(r.ospf,name)).join(', '));
+    // R2 can include the LAN by network statement or directly on the port.
+    // Keep the cause separate from what R1 learned. A static route may still win.
     put('R2','OSPF network statements',q.ospf?.nets.map(n=>ip(n.addr)+' '+ip(n.wild)+' area '+n.area).join('\n'));
+    const area=q.ports['Gi0/1'].ospf?.area;
+    put('R2','Server LAN · Gi0/1 interface command',area && 'ip ospf '+area.pid+' area '+(area.text ?? area.area));
+    put('R1','Routes learned through OSPF',routes(s.ospf?.R1?.rib));
   }
   if(id===12) {
     put('R1','Live access list',r.vty.acl);

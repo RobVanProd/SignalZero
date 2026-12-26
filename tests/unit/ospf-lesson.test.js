@@ -5,6 +5,7 @@ import { OSPF_LESSON as L, ospfProof } from '../../src/content/ospf-lesson.js';
 import { ospfSample, serves } from '../../src/content/ospf-bench.js';
 import { ospfRepair, ospfTests } from '../ospf-repairs.mjs';
 import { TRANSIT } from '../../src/content/network-bench.js';
+import { caseDebrief, compareCase } from '../../src/content/case-readings.js';
 
 const doList = (run, [dev,...cmds]) => cmds.forEach(text => run.run(dev,text));
 const checkAll = run => ospfTests(run.v).forEach(cmds => doList(run,cmds));
@@ -95,6 +96,20 @@ for (const [n,site] of ['C','D'].entries()) for (const [i,fault] of L.faults.ent
     assert.ok(ospfProof(r.ctx()).every(row=>row.state==='stale'));
     checkAll(r);
     assert.ok(r.isDone());
+    const changed=compareCase(L,r.st.snapshot,r.eng.s);
+    assert.ok(changed.length);
+    const learned=changed.find(row=>row.label==='Routes learned through OSPF');
+    if (fault==='static') {
+      assert.equal(learned,undefined, 'removing a static route does not teach R1 a new prefix');
+    } else {
+      assert.equal(learned.before,'None');
+      assert.equal(learned.after,r.v.far.net+'/'+r.v.far.len+' via '+TRANSIT[site].r2);
+    }
+    if (fault==='missing') {
+      assert.deepEqual(changed.filter(row=>row.where==='R2'),[
+        {where:'R2',label:'Server LAN · Gi0/1 interface command',before:'None',after:'ip ospf 27 area 0'},
+      ]);
+    }
     for (const cmd of ['enable','configure terminal','router ospf 11','no passive-interface g0/0','end']) r.run('R1',cmd);
     r.elapse(60);
     checkAll(r);
@@ -109,8 +124,22 @@ for (const [n,site] of ['C','D'].entries()) for (const [i,fault] of L.faults.ent
     r.answerCheck(r.step.check.options.findIndex(o=>o.fault===fault));
     r.next();
     assert.ok(r.summary().diagnosisRight);
+    assert.deepEqual(caseDebrief(r).readings,changed);
     const next=L.draw(43,r.st);
     assert.notEqual(next.transferSite,site);
     assert.notEqual(next.transferFault,fault);
   });
 }
+
+test('OSPF handover shows a network statement when the player used one instead of an interface command',()=>{
+  const r=new LessonRun(L,{startAt:'transfer',seed:2,transferFault:'missing'});
+  const statement=r.v['R1-far']+' 0.0.0.0 area 0';
+  doList(r,['R2','enable','configure terminal','router ospf 27','network '+statement,'end']);
+  r.elapse(60);
+  checkAll(r);
+  assert.ok(r.finishTask());
+  const diff=compareCase(L,r.st.snapshot,r.eng.s);
+  assert.deepEqual(diff.map(d=>d.label),['OSPF network statements','Routes learned through OSPF']);
+  assert.ok(diff[0].after.split('\n').includes(statement));
+  assert.ok(!diff[0].before.includes(statement));
+});
