@@ -37,7 +37,7 @@ function envelope(n) {
               [1,pc,c.ip,'The local router receives the frame, reads the packet and forwards toward its IP destination. Address translation is off here.'],
               ...rows.filter(r=>r.present && r.ttl<c.ttl).map(r=>note(r.name,r.src,r.dst,c.ip+' · TTL '+r.ttl,
                 'This router has replaced the Ethernet header and reduced TTL by one. The two IP endpoints remain the same.')),
-              [2,'Last router',app,'A router discards a packet when forwarding would reduce its TTL to zero. A switch does not consume a hop.']],
+              [2,'Last router',app,'A router discards a packet when forwarding would reduce its TTL to zero. Layer 2 switching leaves the IP TTL alone.']],
             ['Hop budget',
               note('Count routers','Desk','Records',hops+' routers · 2 switches',
                 'TTL is a forwarding budget. In this exercise the route stays fixed.'),

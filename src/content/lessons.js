@@ -51,10 +51,10 @@ export const MISCONCEPTIONS = {
   ...CHANGE_REMEDIES, ...OFFERS_REMEDIES, ...RECOVERY_REMEDIES,
   ...SERVICE_REMEDIES, ...NETWORK_REMEDIES, ...COPPER_REMEDIES, ...SUBNET_REMEDIES, ...DUAL_REMEDIES, ...OSPF_REMEDIES, ...RADIO_REMEDIES,
   'arp-remote': {
-    title: 'ARP only works on your own network',
+    title: 'ARP finds the next hop on this link',
     body: [
-      'An ARP request is a broadcast, and broadcasts stop at the router: a router does not forward them. So a host can only learn the MAC addresses of devices on its own network.',
-      'To reach anything else, the host ARPs for its gateway (the router\'s address on the host\'s own network) and sends the frame there. The IP destination in the packet stays the far address the whole way.',
+      'When PC-A needs a new mapping, it broadcasts an ARP request. R1 keeps that broadcast on this LAN. Later PC-A can check a known mapping with a unicast request.',
+      'For a remote address PC-A first looks up a route. Here the route points to R1. PC-A finds the MAC of R1 and sends it the frame. The packet keeps the server’s IP destination.',
     ],
     replay: true,
   },
@@ -67,7 +67,7 @@ export const MISCONCEPTIONS = {
     replay: true,
   },
   'switch-routes': {
-    title: 'Switches forward frames; routers forward packets between networks',
+    title: 'Switching frames and routing packets',
     body: [
       'SW1 chooses an outgoing port by the destination MAC address in the Ethernet header. Here PC-A decides when to send to the router. A switch configured for Layer 3 routing can also act as a router.',
       'A host that has no route for a destination does not send anything. Nothing reaches the switch, so the switch has nothing to forward.',
@@ -83,8 +83,8 @@ export const MISCONCEPTIONS = {
   'error-means-remote': {
     title: 'Who is speaking in an error message?',
     body: [
-      '"From 192.168.10.11 … Destination Host Unreachable" comes from the sender\'s own address: the sending PC itself is reporting that ARP for its next hop got no answer. Nothing left the local network.',
-      'When a reply is lost on its way back, nobody reports anything: ping just shows no replies. Missing errors are evidence too.',
+      'Read the address after "From". Here 192.168.10.11 is PC-A’s own address. PC-A reported the failure. Check "ip neigh" for FAILED and look for unanswered ARP requests. A router can report an unreachable destination too.',
+      'Silence alone leaves several possibilities. A request can go missing, a host can ignore it or a reply can get lost. Look for the request at the server before deciding which route to check.',
     ],
   },
 };
@@ -150,15 +150,15 @@ export const LESSONS = [
           options: [
             { text: 'Yes: PC-B is on the same network, so PC-A delivers it directly', correct: true, why: 'Same-network delivery needs no gateway (RFC 1122, 3.3.1).' },
             { text: 'No: without a default gateway nothing can be reached', why: 'The gateway is only for destinations outside your network.', misconception: 'gateway-needed-locally' },
-            { text: 'Only after the switch learns PC-B\'s IP address', why: 'Switches never learn IP addresses; they learn MAC addresses from frames.', misconception: 'switch-routes' },
+            { text: 'Only after the switch learns PC-B\'s IP address', why: 'SW1 learns the source MAC of a frame and which port it came from. It can forward frames without knowing either IP address.', misconception: 'switch-routes' },
           ],
         },
         goal: 'Ping PC-B from PC-A, then open the frame view to watch what happened.',
         commands: [{ dev: 'PC-A', text: `ping -c 3 ${A['PC-B']}`, words: [word('ping', 'send ICMP echo requests and wait for echo replies'), word('-c 3', 'send 3 and stop (without -c, Linux ping runs until Ctrl+C)'), word(A['PC-B'], 'the destination: PC-B')] }],
         done: c => c.pinged('PC-A', A['PC-B'], true),
         learned: [
-          'Before the first echo, PC-A broadcast an ARP request: "who has 192.168.10.12? tell 192.168.10.11". The destination MAC ff:ff:ff:ff:ff:ff means everyone on this network, so SW1 flooded it out of every port. Only PC-B answered, with a unicast reply naming its MAC.',
-          'Then each echo request went in one frame, straight from PC-A\'s MAC to PC-B\'s MAC. The switch forwarded by MAC address only; it never read the IP addresses. "ttl=64": nothing routed it.',
+          'Before the first echo, PC-A broadcast an ARP request: "who has 192.168.10.12? tell 192.168.10.11". The destination MAC ff:ff:ff:ff:ff:ff means everyone on this network, so SW1 sent a copy out each other active port on this LAN. Only PC-B answered, with a unicast reply naming its MAC.',
+          'Then each echo request went in one frame, straight from PC-A\'s MAC to PC-B\'s MAC. SW1 used the destination MAC. PC-B started its reply with a time to live (TTL) of 64. PC-A saw all 64 left. A router would have reduced that number. Other systems can start at a different TTL.',
         ],
         objectives: ['1.1', '1.4', '5.5'],
       },
@@ -176,14 +176,14 @@ export const LESSONS = [
           q: 'When you ping PC-B again now, will PC-A broadcast another ARP request?',
           options: [
             { text: 'No: the MAC is still in its neighbor table', correct: true, why: 'PC-A can use a known MAC at once. If the entry has gone STALE, PC-A can check it again after sending.' },
-            { text: 'Yes: ARP happens before every packet', why: 'That would double the traffic; hosts cache ARP answers.' },
+            { text: 'Yes: ARP happens before every packet', why: 'PC-A keeps recent ARP answers and can reuse a known MAC for many packets.' },
           ],
         },
         done: c => c.ran('PC-A', /^ip\s+(-4\s+)?n/) && c.pinged('PC-A', A['PC-B'], true, { after: 'neigh' }) && c.pinged('PC-A', A.nobody, false),
         learned: [
           `"${A['PC-B']} dev eth0 lladdr 02:00:00:00:0a:12 REACHABLE": the MAC PC-A learned. The second ping could start without a broadcast because the MAC was already known.`,
           'PC-B learned too: the request carried PC-A\'s addresses, so PC-B stored PC-A without asking (try "ip neigh" on PC-B). A few seconds later PC-B double-checks with a unicast ARP request, sent straight to PC-A\'s MAC: not every ARP request is a broadcast. An entry goes STALE after roughly half a minute without confirmation and is checked again when it is next used.',
-          `For ${A.nobody} nobody answered: PC-A sent three broadcast requests (one per second on a real network), gave up, and printed "From ${A['PC-A']} icmp_seq=1 Destination Host Unreachable". That message comes from PC-A's own address: PC-A itself is saying it could not find a MAC for its next hop. "ip neigh" now lists ${A.nobody} as FAILED.`,
+          `For ${A.nobody} nobody answered: PC-A sent three broadcast requests (about one per second on this Linux setup), gave up, and printed "From ${A['PC-A']} icmp_seq=1 Destination Host Unreachable". That message comes from PC-A's own address: PC-A itself is saying it could not find a MAC for its next hop. "ip neigh" now lists ${A.nobody} as FAILED.`,
         ],
         check: { q: 'Where did PC-A\'s entry for 192.168.10.12 come from?', options: [{ text: 'PC-A broadcast an ARP request and PC-B replied', correct: true }, { text: 'The switch sent PC-A its MAC address table', misconception: 'switch-routes' }, { text: 'It was configured by hand' }] },
         objectives: ['1.4', '5.5'],
@@ -196,7 +196,7 @@ export const LESSONS = [
           options: [
             { text: `PC-A broadcasts an ARP request for ${A.SRV}`, why: 'PC-A only ARPs for addresses its routing table says are on its own link.', misconception: 'arp-remote' },
             { text: 'PC-A refuses at once: no route matches, so nothing is sent', correct: true, why: 'The kernel finds no route and returns "Network is unreachable" before any frame is built.' },
-            { text: 'The switch passes it to the router anyway', why: 'Nothing is sent, so the switch never sees it; and switches do not route.', misconception: 'switch-routes' },
+            { text: 'The switch passes it to the router anyway', why: 'PC-A checks its routes first. Without a match it sends nothing. SW1 has no frame to forward.', misconception: 'switch-routes' },
           ],
         },
         goal: 'Try it, then ask PC-A which route it would use.',
@@ -221,7 +221,7 @@ export const LESSONS = [
         predict: {
           q: `After the gateway is added, PC-A pings ${A.SRV}. Whose MAC address does PC-A ask for?`,
           options: [
-            { text: `The server's (${A.SRV})`, why: 'The server is on another network; PC-A can never ARP for it.', misconception: 'arp-remote' },
+            { text: `The server's (${A.SRV})`, why: 'With this prefix the server is remote. PC-A uses ARP for its local next hop. A wrong mask could make PC-A ask for the server here by mistake.', misconception: 'arp-remote' },
             { text: `R1's (${A['R1-lan']})`, correct: true, why: 'Off-network packets go to the gateway, so PC-A needs the gateway\'s MAC.' },
             { text: 'Nobody\'s: the router finds the server by itself', why: 'PC-A must still address the frame to R1\'s MAC, which it learns with ARP.' },
           ],
@@ -235,7 +235,7 @@ export const LESSONS = [
         learned: [
           `PC-A ARPed for ${A['R1-lan']}, not for the server, then sent the echo in a frame addressed to R1's MAC (02:00:00:00:0a:01) while the IP destination stayed ${A.SRV}.`,
           'R1 is a router, so it accepts the packet, looks up 192.168.20.0/24 (its eth1 network), lowers the TTL from 64 to 63 and sends a new frame from its own eth1 MAC, after ARPing for the server on that network. The reply comes back the same way: the server sends it to its own gateway, R1. "ttl=63" in the output is that one router hop.',
-          'Only a router does this. A PC that receives a packet for someone else\'s IP address discards it (IP forwarding is off on hosts), so a default gateway has to be a router.',
+          'The gateway must forward IP packets between networks. A router, a Layer 3 switch or a computer configured for routing can do this. The PCs here have IP forwarding turned off.',
         ],
         check: { q: `Run "ip neigh" on PC-A. Why is ${A.SRV} not in PC-A's neighbor table?`, options: [{ text: 'PC-A never sends frames to the server directly; it sends them to R1', correct: true }, { text: 'The server did not answer ARP', misconception: 'arp-remote' }, { text: 'The table only keeps one entry' }] },
         objectives: ['5.3', '1.1', '5.5'],
@@ -246,7 +246,7 @@ export const LESSONS = [
         predict: {
           q: 'If the server\'s default route is removed, what will PC-A\'s ping show?',
           options: [
-            { text: '"Destination Host Unreachable" lines', why: 'That message means the sender could not resolve its own next hop; PC-A\'s side is fine.', misconception: 'error-means-remote' },
+            { text: '"Destination Host Unreachable" lines', why: 'When PC-A reported this earlier, its ARP requests went unanswered. This time PC-A can reach R1. The missing route is at the server.', misconception: 'error-means-remote' },
             { text: '"Network is unreachable"', why: 'PC-A still has its route; it sends normally.' },
             { text: 'No replies and no error lines at all', correct: true, why: 'The request arrives, but the server cannot send the reply, and nothing reports that to PC-A.' },
           ],
@@ -260,8 +260,8 @@ export const LESSONS = [
         ],
         done: c => c.flag('sawNoReturn') && c.reaches('PC-A', 'SRV') && c.verified('PC-A', A.SRV),
         learned: [
-          '"2 packets transmitted, 0 received, 100% packet loss" and nothing else: the frame view shows the requests reaching the server, which then had no route for the reply. Silence, not an error, is what a missing return path looks like.',
-          'So "ping fails" never tells you which direction failed. Check both ends: the sender\'s route out, and the receiver\'s route back.',
+          '"2 packets transmitted, 0 received, 100% packet loss" tells us PC-A received no replies. The frame view adds a crucial fact. The requests reached the server. Restoring the server’s route brought the replies back.',
+          'A timeout by itself cannot locate the fault. Check the route out, look for the request at the destination and then check the route back. A filter could also block a ping.',
         ],
         objectives: ['5.3', '5.1'],
       },
@@ -287,7 +287,7 @@ export const LESSONS = [
           { kind: 'evidence', text: '"ip route" on PC-B shows what it has now. The diagram shows R1\'s address on each network.' },
           { kind: 'action', text: `On PC-B: ip route add default via ${P['R1-lan']}, then ping -c 2 ${P.SRV}.` },
         ],
-        learned: ['Same idea, different numbers: the gateway is always the router\'s address on your own network, and the prefix length decides what "your own network" is.'],
+        learned: ['The prefix puts PC-B in the .64–.127 block. Choose the router interface in that block so PC-B can reach its gateway directly.'],
         objectives: ['1.7', '5.3'],
       },
       {
@@ -297,12 +297,12 @@ export const LESSONS = [
         goal: 'Restore PC-A → server without breaking PC-A → PC-B, and verify with a ping.',
         done: c => c.reaches('PC-A', 'SRV') && c.reaches('PC-A', 'PC-B') && c.verified('PC-A', A.SRV),
         hints: [
-          { kind: 'concept', text: 'In "From 192.168.10.11 icmp_seq=1 Destination Host Unreachable", whose address is 192.168.10.11? The PC that prints that message is the one that could not find a MAC for its next hop.' },
+          { kind: 'concept', text: 'In "From 192.168.10.11 icmp_seq=1 Destination Host Unreachable", whose address is 192.168.10.11? That address identifies who reported the problem. What do its neighbor table and ARP requests show?' },
           { kind: 'evidence', text: 'Compare PC-A\'s default route ("ip route") with R1\'s address on the diagram. "ip neigh" shows which next hop PC-A tried and whether it answered (FAILED).' },
           { kind: 'action', text: `Point the default route at R1: ip route replace default via ${A['R1-lan']} (or delete the wrong route and add the right one), then ping the server again.` },
         ],
         learned: [
-          'Someone typed 192.168.10.254 as PC-A\'s gateway. That address is on the right network but nobody owns it, so ARP got no answer (FAILED) and PC-A itself reported Destination Host Unreachable. PC-B kept working because local traffic never uses the gateway.',
+          'Someone typed 192.168.10.254 as PC-A\'s gateway. That address is on the right network but nobody owns it, so ARP got no answer (FAILED) and PC-A itself reported Destination Host Unreachable. The connected route to PC-B still worked. It takes priority over the default route.',
         ],
         check: { q: 'What did "From 192.168.10.11 … Destination Host Unreachable" tell you?', options: [{ text: 'PC-A itself got no ARP answer for its next hop', correct: true }, { text: 'The server refused the ping', misconception: 'error-means-remote' }, { text: 'R1 had no route to the server', misconception: 'error-means-remote' }] },
         objectives: ['5.1', '5.3', '5.5'],
@@ -323,10 +323,10 @@ export const LESSONS = [
       },
     ],
     summary: [
-      'A host decides with its address and prefix length: same network → ARP for the destination and deliver directly; other network → use a route, usually the default gateway, and ARP for the gateway.',
-      'The IP destination stays the same end to end; the MAC addresses change at every router.',
-      'A gateway must be on the host\'s own network. Every reply needs a route back.',
-      'Evidence: "Network is unreachable" = no route, nothing sent; "From <own address> … Destination Host Unreachable" = ARP for the next hop failed; silence = lost somewhere further on, including on the way back.',
+      'Check the route first. For a directly connected destination, resolve its MAC with ARP. For a route via a gateway, resolve the gateway’s MAC.',
+      'R1 sends a new Ethernet frame with new MAC addresses. The IP destination stays the same here because R1 routes without translating it.',
+      'Choose a gateway the desk can reach directly. Every reply also needs a route back.',
+      'Here "Network is unreachable" came from a missing route. For "Destination Host Unreachable", identify the reporter and check its next hop. For silence, find where the requests and replies stopped.',
     ],
   },
   LEASE_LESSON, NAME_LESSON, ROUTE_LESSON, FLOOR_LESSON, COPPER_LESSON, CLINIC_LESSON, SUBNET_LESSON, DUAL_LESSON, OSPF_LESSON, RADIO_LESSON,
