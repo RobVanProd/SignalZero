@@ -1,7 +1,7 @@
 // Takes the pictures of the README and of docs/EXAM_COURSE.md from a build, so that they can be taken again whenever
 // the game changes.   npm run build && node scripts/screenshots.mjs [name …]
 // Names: title day-title route intro field review lease clinic reading subnet survey window offers recovery noc console wireless
-//        working-line plant access station engineer debrief ticket-closed course mobile.
+//        working-line packet translation quality tunnel commission plant access station engineer debrief ticket-closed course mobile.
 // Another build: SZ_HTML=<file>, another folder: OUT=<dir>
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -207,6 +207,39 @@ const shots = {
     await p.evaluate(()=>window.__SZ__.app.replayMission(0));
     for (const key of ['open','pass','next','fail']) await p.locator('[data-line='+key+']').click();
     return picture(p,'working-line');
+  },
+  async packet() {
+    const p = await open({query:'?q=low'});
+    await p.evaluate(()=>window.__SZ__.app.replayMission(12));
+    await p.getByText('Start incident').click();
+    await p.evaluate(()=>window.__SZ__.open('DISPATCH-01'));
+    await type(p,'curl https://backup.example.net/health');
+    await p.click('.tab:has-text("Packet capture")');
+    for(const step of ['open','next','next']) await p.locator('[data-packet-step='+step+']').click();
+    return picture(p,'packet');
+  },
+  async translation() {
+    const p = await lab('L16','narrow');
+    await p.locator('[data-tool=translation]').click();
+    await p.locator('[data-pat=pair]').click();
+    return picture(p,'translation');
+  },
+  async quality() {
+    const p = await lab('L20','both');
+    await p.locator('[data-tool=quality]').click();
+    for(const key of ['quiet','busy']) await p.locator('[data-pl='+key+']').click();
+    return picture(p,'quality');
+  },
+  async tunnel() {
+    const p = await lab('L23','large');
+    await p.locator('[data-tool=tunnel]').click();
+    await p.locator('[data-pl=trial]').click();
+    return picture(p,'tunnel');
+  },
+  async commission() {
+    const p = await lab('L24','name');
+    await p.locator('[data-tool=commission]').click();
+    return picture(p,'commission');
   },
   async plant() {
     const p=await wall(42);

@@ -3,6 +3,7 @@
 import { h, clear } from './dom.js';
 import { fmtAddr } from '../engine/ipv6.js';
 import { longIf } from '../engine/model.js';
+import { walkButton } from './packet-walk.js';
 
 function hostname(app, id) { return app.eng.s.devices[id]?.hostname || id; }
 
@@ -73,6 +74,10 @@ export function renderCapture(el, app, devId) {
   }
   const withNotes = app.trainerNotes;
   el.append(h('div', { class: 'eyebrow' }, 'LAST RECORDED COMMAND'), h('div', { class: 'mono', style: { margin: '4px 0 12px', fontSize: '14px' } }, cap.cmd));
+  if (app.courseOn && withNotes) {
+    const walk=walkButton(cap,devId);
+    if (walk) el.append(walk);
+  }
   if (cap.frames?.length) {
     el.append(h('table', { class: 'frames' }, h('thead', {}, h('tr', {}, ['No.', 'Time', 'Source', 'Destination', 'Protocol', 'Info'].map(x => h('th', {}, x)))),
       h('tbody', {}, cap.frames.map((f, i) => h('tr', {}, h('td', {}, i + 1), h('td', {}, (f.t - cap.frames[0].t + i * 0.0021).toFixed(6)), h('td', {}, f.src), h('td', {}, f.dst), h('td', {}, f.proto), h('td', {}, f.info))))));

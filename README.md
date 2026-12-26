@@ -68,6 +68,8 @@ Each coached night briefing offers an optional **radio check**. Choose what you 
 
 Choose **Compare a working line** on any of the 60 coached work orders. See a healthy reading, predict what the caller will see and try the test on a copy. After three checks, **Read the pattern** connects the results and suggests a measurement to take in the room. Use **Show me** to watch without guessing.
 
+At a night console, try `ping` or `curl`, then open **Packet capture → Follow the packet**. Step across each link and select a field to explain a change. **First stop** finds where a request or reply got stuck. For a DHCP renewal use **Follow the exchange**. Repeat the same command as your next capture on this device to compare findings. Playback pauses the shift and requires trainer notes. Independent challenges leave interpretation to you.
+
 A report starts with the measurements you used to close the call. The coach explains common near misses, such as measuring packet loss on a path that never crosses the repaired link. Use **Incident replay → Read reports** to review your most recent checks without changing your shift. Replaying an incident updates that report on your next successful repair.
 
 At the end of each of the 60 incidents, **Call from relief** changes one part of a copy of your network. Read the two original measurements and predict which checks still pass. Compare the new readings, or use **Show me** for an explanation. Your shift, hints and course record stay as they were.
@@ -154,6 +156,10 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 ![Management permissions before and after restart](docs/screenshots/window.jpg)
 ![A DHCP offer on the port mirror](docs/screenshots/offers.jpg)
 ![Availability and data loss after a regional outage](docs/screenshots/recovery.jpg)
+![Two clients sharing one public address](docs/screenshots/translation.jpg)
+![A call under load compared with a quiet call](docs/screenshots/quality.jpg)
+![Testing the payload limit in a private tunnel](docs/screenshots/tunnel.jpg)
+![Building a new clinic from a service order](docs/screenshots/commission.jpg)
 ![A worked example on the change review desk](docs/screenshots/review.jpg)
 
 </details>
@@ -165,6 +171,7 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 
 ![Comparing the caller’s uplink with a working line](docs/screenshots/working-line.jpg)
 ![Console](docs/screenshots/console.jpg)
+![A packet crossing the edge router and changing its source address](docs/screenshots/packet.jpg)
 ![Surveying wireless service in the lobby](docs/screenshots/wireless.jpg)
 ![Optical link at the Rack C handoff](docs/screenshots/plant.jpg)
 ![Reviewing clinic permissions with two managed identities](docs/screenshots/access.jpg)

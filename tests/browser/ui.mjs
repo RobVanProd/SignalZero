@@ -951,6 +951,84 @@ const GROUPS = {
     return u.errors;
   },
 
+  async packet(check) {
+    const u=await player(), p=await u.tab();
+    const select=key=>p.locator('[data-packet-step="'+key+'"]');
+    const step=async key=>select(key).click();
+    const start=async(i,id)=>{
+      await app(p,(a,i)=>{a.worked=false;a.quitToTitle();a.replayMission(i-1);},i);
+      await p.getByText('Start incident').click();
+      await app(p,(a,id)=>window.__SZ__.open(id),id);
+    };
+    const capture=async cmd=>{
+      await typed(p,'.cmdline input',cmd);
+      await p.click('.tab:has-text("Packet capture")');
+      await step('open');
+    };
+    await check('walk a recorded link and its return, explain changed fields and repeat without touching the clock',async()=>{
+      await start(13,'DISPATCH-01');
+      const cmd='curl https://backup.example.net/health';
+      await capture(cmd);
+      await p.waitForFunction(()=>window.__SZ__.app.still);
+      assert.equal(await moves(p,200),0);
+      const before=await app(p,a=>[a.eng.s.eventSeq,a.eng.s.changeSeq,a.eng.s.t]);
+      await step('next');
+      assert.match(await p.textContent('.pw-view h3'),/VLAN tag/);
+      assert.equal(await p.locator('.pw-headers .changed').count(),1);
+      await step('next');
+      assert.match(await p.textContent('[data-compare="Source IP"]'),/10\.42\.10\.100 → 198\.51\.100\.2/);
+      await p.click('[data-compare="TTL"]');
+      assert.match(await p.textContent('.pw-note'),/Time to Live/);
+      assert.deepEqual(await nameless(p,'.pw-card'),[]);
+      await step('Reply');
+      assert.match(await p.textContent('.pw-view h3'),/separate reply/);
+      await step('findings');
+      assert.match(await p.textContent('.pw-findings'),/SYN\/ACK/);
+      assert.deepEqual(await app(p,a=>[a.eng.s.eventSeq,a.eng.s.changeSeq,a.eng.s.t]),before);
+      await p.keyboard.press('Escape');
+      assert.equal(await select('open').evaluate(el=>el===document.activeElement),true);
+      await p.click('.tab:has-text("Console")');
+      await capture(cmd);
+      await step('findings');
+      assert.equal(await p.locator('.pw-findings').count(),2);
+      await step('close');
+      await p.keyboard.press('Escape');
+    });
+    await check('a phone can trace a missing reply, a DHCP discovery and an IPv6 packet',async()=>{
+      await p.setViewportSize({width:320,height:568});
+      const fit=async()=>{
+        assert.ok(await p.locator('.pw-card').evaluate(c=>[...c.children].every(b=>b.clientWidth+1>=b.scrollWidth)
+          && c.getBoundingClientRect().bottom<=innerHeight+1));
+      };
+      await start(18,'STAFF-LAPTOP');
+      await capture('curl https://clinic.ops.example/health');
+      await step('stop');
+      assert.match(await p.textContent('.pw-view'),/Reply.*10\.42\.10\.254/s);
+      await fit();
+      await step('findings');
+      await fit();
+      await step('close');await p.keyboard.press('Escape');
+      await start(2,'DISPATCH-01');
+      await capture('ipconfig /renew');
+      assert.match(await p.textContent('.pw-view'),/DHCP Discover/);
+      await fit();
+      await step('next');
+      assert.match(await p.textContent('.pw-view'),/No answer recorded/);
+      await step('close');await p.keyboard.press('Escape');
+      await start(13,'DISPATCH-01');
+      await capture('ping -6 backup6.example.net');
+      await p.click('[data-compare="Hop limit"]');
+      assert.match(await p.textContent('.pw-note'),/IPv6/);
+      await fit();
+      await p.setViewportSize({width:720,height:360});
+      await step('next');
+      await fit();
+      await app(p,a=>a.closeOverlay());
+      assert.equal(await p.locator('.pw-card').count(),0);
+    });
+    return u.errors;
+  },
+
   async lines(check) {
     const u=await player({width:320,height:568},{isMobile:true,hasTouch:true});
     const p=await u.tab();
@@ -1630,6 +1708,7 @@ const GROUPS = {
       await typed(p, '.cmdline input', 'ipconfig /renew');
       await p.click('.tab:has-text("Packet capture")');
       const said = await p.textContent('.capture');
+      assert.equal(await p.locator('.pw-start').count(),0,'challenge captures have no guided playback');
       assert.match(said, /The request went straight to 10\.[\d.]+, the server that gave out the lease\. That machine is up, but it refused the request\./);
       assert.match(said, /Port unreachable/);
       await p.keyboard.press('Escape');

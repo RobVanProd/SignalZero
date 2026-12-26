@@ -10,6 +10,7 @@ import { MISSIONS, enableFlows, buildMissionStart } from '../content/missions.js
 import { generateChallenge, ChallengeRun, healthReport } from '../content/challenges.js';
 import { Campaign, restoreShift } from './campaign.js';
 import { rehearse } from './relief.js';
+import { walkFindings } from './packet-walk.js';
 import { Coach } from './coach.js';
 import { execute, saveFile as cliSave, createSession } from '../cli/index.js';
 import { emptyProgress, recordMission, recordChallenge, recordTransfer, PROGRESS_KEY } from './progress.js';
@@ -570,7 +571,10 @@ export class App {
     const tips = this.coach.onCommand(devId, line, r);
     if (tips.length) r = { ...r, lines: [...(r.lines || []), ...tips.map(t => ({ ...t, coach: true }))] };
     if (r.trace || r.frames) {
-      this.captures[devId] = { cmd: line.trim(), probe: r.trace || null, frames: r.frames || null };
+      const prior = this.captures[devId];
+      const cmd = line.trim();
+      const previous = this.courseOn && this.trainerNotes && prior?.cmd===cmd ? walkFindings(prior) : null;
+      this.captures[devId] = { cmd, probe: r.trace || null, frames: r.frames || null, previous };
       if (r.trace) this.world.playProbe(eng, r.trace);
     }
     this.sound.key();
@@ -697,6 +701,7 @@ export class App {
 
   closeOverlay() {
     if (this.editorOpen) return;
+    document.querySelector('#ui > .packet-tutor')?.remove();
     this.term.close();
     this.patchWin.close();
     this.mapWin.close();
@@ -997,7 +1002,7 @@ export class App {
     const card = !!document.querySelector('#ui > .overlay');
     const covered = (!!this.overlayKind && this.overlayKind !== 'scene') || card;
     // The shift stands still behind the menu, and while a work order or a report is being read. Behind a console it goes on.
-    this.still = this.overlayKind === 'menu' || (card && (!this.overlayKind || !!document.querySelector('#ui > .duty-example')));
+    this.still = this.overlayKind === 'menu' || (card && (!this.overlayKind || !!document.querySelector('#ui > .duty-example, #ui > .packet-tutor')));
     if (away) { /* nothing moves */ } else if (this.mode === 'title') this.attract(now / 1000);
     else this.play(dt, covered, now);
     // The lesson and the course hide the whole view, so nothing is drawn. Behind a window the view is a backdrop:
