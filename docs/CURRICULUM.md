@@ -44,6 +44,12 @@ The [105 field missions](FIELD_MISSIONS.md) use 414 of the 416 points in the cou
 
 The mapping describes opportunities to practice. Some points occur in both roles, and an order can involve many points at once. A repair earns a single work order receipt. Repeat it on a changed site, then try a dispatch call where the symptoms could fit several instruments.
 
+### Checking your progress
+
+Each objective links to available console lessons, field orders, three-instrument dispatch calls, course practicals, night incidents and targeted Night Shift assignments. From the plan, choose a course practical and check your work. Exit the course to return to that objective. A practical counts as held after two unaided scores of at least 90% separated by 20 hours. Field rechecks require another site and at least 24 hours since the first solo closure.
+
+Choose **Save a practice record → Download CSV** to compare snapshots between sessions. Each row gives the linked and completed activities, field rechecks due, delayed night evidence, self-reported outside practice and the suggested field job. An activity can appear under several objectives, so adding those counts would double count work. Exporting a snapshot changes no record. The file contains no commands, personal notes, exercise answers or saved network. It cannot restore a save.
+
 ## Night shift evidence by objective
 
 | Column | Evidence | Where it comes from |

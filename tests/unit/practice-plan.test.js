@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { practicePlan } from '../../src/field/plan.js';
+import { practiceCSV } from '../../src/field/record.js';
+import { recordJob } from '../../src/game/exam.js';
 import { FIELD_MISSIONS } from '../../src/field/index.js';
 import { EXAM_KEY, emptyExam, record } from '../../src/game/exam.js';
 import { PROGRESS_KEY } from '../../src/game/progress.js';
@@ -67,4 +69,49 @@ test('a missed topic changes the recommendation without granting credit for the 
   assert.equal(page('2.3').next.m.id, 'F20');
   assert.equal(page('2.3').n.held, 0);
   assert.equal(page('2.3').solo, 1);
+});
+
+test('practice snapshots link every lesson, call and course practical without adding progress',()=>{
+  const {data,view}=setUp();
+  const initial = JSON.stringify(data);
+  const {pages} = view();
+  assert.equal(new Set(pages.flatMap(o=>o.lessons.map(l=>l.id))).size,10);
+  assert.equal(new Set(pages.flatMap(o=>o.calls.map(c=>c.id))).size,35);
+  assert.equal(new Set(pages.flatMap(o=>o.practicals.map(p=>p.id))).size,47);
+  for(const o of pages) {
+    assert.ok(o.practicals.length && o.calls.length);
+    for(const call of o.calls)
+      assert.ok(call.stations.some(s=>o.jobs.some(j=>j.m.id===s.field)));
+  }
+  const csv = practiceCSV(pages);
+  assert.equal(csv.trim().split('\r\n').length,26);
+  assert.equal(JSON.stringify(data),initial);
+});
+
+test('progress record keeps separate evidence, escapes titles and exports no free text',()=>{
+  const {data,status,view,page}=setUp();
+  const progress=data[PROGRESS_KEY];
+  const yesterday=now-24*3600000;
+  const privateText='=a_private_note_with_a_command';
+  progress.missions.M31={completions:3,latest:{receipt:[privateText]}};
+  progress.lessons={L01:{transferExplained:privateText}};
+  progress.objectives={'2.3':{guided:[{t:yesterday,src:'M31'}],unguided:[{t:now,unguided:true}],transfer:{note:privateText}}};
+  status.F16={time:now,solo:true,done:true,due:true};
+  const task=page('2.3').practicals[0];
+  for(const when of [yesterday,now]) recordJob(data[EXAM_KEY],task.id,{seed:2,score:1,aided:false,now:when,secs:15});
+  const {pages}=view();
+  const o=pages.find(o=>o.id==='2.3');
+  assert.ok(o.night.delayed && o.night.unguided && o.night.transfer);
+  assert.equal(o.practicals[0].state,'held');
+  assert.equal(o.n.held,0);
+  assert.equal(o.solo,1);
+  assert.equal(o.rechecked,0);
+  assert.equal(o.due,1);
+  const csv=practiceCSV(pages);
+  assert.ok(!csv.includes(privateText));
+  assert.ok(!csv.includes(String(now)));
+  const row=csv.split('\r\n').find(s=>s.startsWith('"2.3",'));
+  assert.ok(row.includes('"Yes","Yes","Yes","F16"'));
+  assert.ok(!row.includes('undefined'));
+  assert.match(practiceCSV([{...o,title:'A "test", title'}]),/"A ""test"", title"/);
 });

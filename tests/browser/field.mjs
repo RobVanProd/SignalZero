@@ -275,6 +275,10 @@ async function connections() {
   await btn(p, /network\+ practice plan/i).click();
   await p.locator('[data-domain="3"]').click();
   const page = p.locator('[data-obj="3.1"]');
+  await page.locator('.fp-course summary').click();
+  await page.locator('[data-practical]').first().click();
+  await btn(p,/check my work/i,'.ex').waitFor();
+  await btn(p,/^exit$/i,'.ex-top').click();
   await page.locator('.fp-night summary').click();
   await page.locator('[data-night="3.1"]').click();
   assert.equal(await p.locator('#shift-topic').inputValue(),'3.1');
@@ -635,9 +639,17 @@ async function plan() {
   collect(p);
   await p.goto(url + '?field');
   await btn(p, /network\+ practice plan/i).click();
+  await p.locator('.fp-download summary').click();
+  const download = p.waitForEvent('download',{timeout:9000});
+  await p.locator('[data-download=practice]').click();
+  const file = await download;
+  assert.match(file.suggestedFilename(),/^signal-zero-practice-.*\.csv$/);
+  const csv = fs.readFileSync(await file.path(),'utf8');
+  assert.equal(csv.trim().split('\r\n').length,26);
+  assert.match(csv,/Hint-free night ticket/);
   const domains = p.locator('.fp-domains button');
   assert.equal(await domains.count(), 5);
-  const seen = new Set();
+  const seen = new Set(), practicals = new Set();
   for (let i = 0; i < 5; ++i) {
     await p.setViewportSize(i % 2 ? mobile : laptop);
     await domains.nth(i).click();
@@ -653,14 +665,28 @@ async function plan() {
       for (const group of await row.locator('.fp-points').all()) await group.locator('summary').click();
       const applied = await row.locator('.fp-points').first().locator('[data-point]').evaluateAll(els => els.map(e => e.dataset.point));
       assert.deepEqual(new Set(applied), new Set(FIELD_MISSIONS.flatMap(m => m.applied.filter(k => k.startsWith(id + '.')))));
+      for(const details of await row.locator('.fp-course,.fp-labs,.fp-calls').all())
+        await details.locator('summary').click();
+      for(const item of await row.locator('[data-practical]').all()) practicals.add(await item.getAttribute('data-practical'));
       await layout(p, 'plan ' + id);
     }
   }
   assert.equal(seen.size, 25);
+  assert.equal(practicals.size,47);
   assert.deepEqual(await p.evaluate(() => Object.keys(localStorage)), []);
   await p.setViewportSize(mobile);
   await p.goto(url + '?field=plan-2.3');
   const target = p.locator('.fp-row[data-obj="2.3"][open]');
+  await target.waitFor();
+  await target.locator('.fp-course summary').click();
+  await target.locator('button[data-practical]').first().click();
+  await btn(p,/check my work/i,'.ex').waitFor();
+  await btn(p,/^exit$/i,'.ex-top').click();
+  await target.waitFor();
+  await target.locator('.fp-calls summary').click();
+  await target.locator('[data-call]').first().click();
+  await p.locator('.dp-idle').waitFor();
+  await p.keyboard.press('Escape');
   await target.waitFor();
   await target.getByRole('button', { name: /read 2\.3/i }).click();
   await p.locator('.ex .x-page').waitFor();
@@ -669,6 +695,13 @@ async function plan() {
   await target.waitFor();
   await target.locator('button[data-order]').first().click();
   assert.match(await p.locator('.fd-location').textContent(), /F16/);
+  await p.keyboard.press('Escape');
+  await target.waitFor();
+  await p.goto(url+'?field=plan-1.1');
+  await p.locator('.fp-row[open] .fp-labs summary').click();
+  await p.locator('.fp-row[open] [data-lab=L01]').click();
+  await btn(p,/exit lesson/i,'.bench').click();
+  await p.locator('.fp-row[data-obj="1.1"][open]').waitFor();
   await p.goto(url + '?field=plan-2.3');
   await target.getByRole('button', { name: /practice questions/i }).click();
   await p.locator('.x-session .x-card').waitFor();

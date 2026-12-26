@@ -242,7 +242,7 @@ export class App {
     this.back = null;
     this.showTitle();
     if (page?.field) this.openField(page.field);
-    else if (page) this.openExam(page.view, page.args);
+    else if (page) this.openExam(page.view, page.args, page.plan);
   }
 
   homeLabel() {
@@ -797,11 +797,11 @@ export class App {
           return this.openChallengeSetup(args.topic);
         }
         if (room && view === 'district') {
-          this.back = { field: args.origin ? args : 'route-' + (args.stage + 1) };
+          this.back = { field: args.plan ? 'plan-' + args.plan : args.origin ? args : 'route-' + (args.stage + 1) };
           if (lessonById(args.id)) return this.openLesson(args.id, { startAt: args.startAt });
           return this.replayMission(MISSIONS.findIndex(m => m.id === args.id));
         }
-        if (view) return this.openExam(view, args);
+        if (view) return this.openExam(view, args, args?.plan);
         if (this.exam) return;
         this.sound.setBed(this.mode === 'title' ? 0.55 : 1);
         if (this.mode === 'title' && !document.querySelector('#ui > .overlay')) this.showTitle();
@@ -812,7 +812,7 @@ export class App {
 
   // ---------------------------------------------------------------- the exam course (a screen of its own)
   /** Open the course at a page. It lies over the title or over a paused incident, and leaving it goes back there. */
-  openExam(view, args) {
+  openExam(view, args, plan) {
     if (!this.courseOn || this.exam) return;
     document.exitPointerLock?.();
     this.world.controls.enabled = false;
@@ -820,6 +820,7 @@ export class App {
     this.sound.setBed(0);
     this.telemetry.log('exam-open', { from: this.mode, view: view || 'record' });
     this.exam = new ExamScreen(this.examHost(), { view, args });
+    this.exam.plan = plan;
   }
 
   /** The course on the title screen: what is held and what has come back. Null where the course is left out. */
@@ -851,9 +852,12 @@ export class App {
   }
 
   leaveExam() {
+    const plan = this.exam?.plan;
     this.exam = null;
     this.saveProgress();
-    if (this.mode === 'title') { this.showTitle(); return; }
+    if (this.mode === 'title') this.showTitle();
+    if (plan) return this.openField('plan-' + plan);
+    if (this.mode === 'title') return;
     this.sound.setBed(1);
     if (!document.querySelector('#ui > .overlay')) this.afterMenu();
     this.comeBack();
@@ -861,7 +865,7 @@ export class App {
 
   /** An incident, the lesson or a ticket, opened from a page of the course. Afterwards that page is open again. */
   playFromCourse(id) {
-    const page = this.exam.at;
+    const page = { ...this.exam.at, plan:this.exam.plan };
     this.exam.dispose();
     this.exam = null;
     this.back = page;

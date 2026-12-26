@@ -44,6 +44,7 @@ export class FieldDesk {
   }
 
   back() {
+    if (this.fromPlan) return this.plan(this.fromPlan);
     if (this.fromRoute != null) return this.route(this.fromRoute);
     if (this.search?.last && this.dispatch?.current) return this.board();
     if (this.dispatch?.current) return this.dispatch.roster();
@@ -87,7 +88,7 @@ export class FieldDesk {
 
   page(body, keep = false) {
     const back = (this.m || this.inPlan || this.dispatch || this.inRoute) &&
-      button(this.fromRoute != null ? '← Route' : this.search?.last ? '← Results' :
+      button(this.fromPlan ? '← Plan' : this.fromRoute != null ? '← Route' : this.search?.last ? '← Results' :
         this.dispatch?.current ? '← Calls' : '← Board', () => this.back(), 'small ghost');
     this.notice = h('div', { class: 'fd-notice', role: 'alert' }, this.warning || '');
     const top = h('header', { class: 'fd-head' },
@@ -108,9 +109,10 @@ export class FieldDesk {
   }
 
   plan(id) {
-    this.m = this.run = null;
+    this.m = this.run = this.dispatch = this.fromPlan = this.fromRoute = null;
     this.inPlan = true;
-    this.page(trainingPlan(this, this.statuses(), id));
+    this.inRoute = false;
+    this.page(trainingPlan(this, this.statuses(), id, callRecords(this)));
     if (id) {
       const row = this.root.querySelector('.fp-row[open]');
       row?.scrollIntoView({ block: 'nearest' });
@@ -129,6 +131,7 @@ export class FieldDesk {
 
   take(t) {
     this.inRoute = false;
+    this.fromPlan = null;
     this.fromRoute = t.index;
     if (t.call) return this.calls(t.call);
     this.open(t.job, t.solo);
@@ -139,7 +142,7 @@ export class FieldDesk {
   }
 
   board() {
-    this.m = this.run = this.dispatch = this.fromRoute = null;
+    this.m = this.run = this.dispatch = this.fromRoute = this.fromPlan = null;
     this.inPlan = this.inRoute = false;
     const st = this.statuses();
     const records = callRecords(this), { next } = itinerary(st, records);

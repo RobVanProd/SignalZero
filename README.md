@@ -66,7 +66,7 @@ In **First Train** (M56–M60), open **M → Cloud**. Bring the departures board
 
 Completed shifts from the 12-, 20-, 30-, 35-, 40-, 45-, 50- and 55-incident builds continue at the next call. Open the game in the same browser profile and origin to use the existing save.
 
-Use **Field missions → Network+ practice plan** to pick an objective, revisit a missed topic, see the related night calls or practice questions. Direct links such as `?field=plan-2.3` open an objective without loading the room.
+Use **Field missions → Network+ practice plan** to pick an objective. Revisit a missed point, open a course practical, take a dispatch call or draw a night ticket. **Save a practice record → Download CSV** gives you a row for each of the 25 objectives. It leaves out your answers, notes and commands. Direct links such as `?field=plan-2.3` open an objective without loading the room.
 
 See the [curriculum](docs/CURRICULUM.md), [field missions](docs/FIELD_MISSIONS.md) and [study point spreadsheet](docs/FIELD_CROSSWALK.csv) for the practice routes and limits. Field decisions and readings use 414 study points. Two points provide background. Mission totals alone cannot establish exam readiness.
 
