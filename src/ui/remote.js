@@ -3,6 +3,7 @@
 import { h, clear } from './dom.js';
 import { button, deploymentPanel, facts, tag, letterhead } from './field-instruments.js';
 import { remoteRun, deploySite, verifySite } from '../field/remote.js';
+import { fieldNotes } from './field-notes.js';
 
 export class RemotePanel {
   constructor(app) {
@@ -54,12 +55,16 @@ export class RemotePanel {
     const ticket = h('article', { class: 'fd-ticket slip canary holes' }, letterhead('field'),
       tag(order.id + '  /  Live incident  ·  ' + order.label), h('h2', {}, run.spec.title),
       h('p', {}, job.ticket), facts(job.facts),
-      coached && h('aside', {}, tag('Coach'), job.lesson || run.spec.lesson),
-      h('details', {}, h('summary', {}, 'Incident hints'),
+      coached && h('aside', {}, tag('Coach'), job.lesson || run.spec.lesson, fieldNotes(run.spec)),
+      h('details', { class: 'fd-incident-hints' }, h('summary', {}, 'Incident hints'),
         hints.text && h('p', { style: { whiteSpace: 'pre-line' } }, hints.text),
-        hints.next && button(hints.label, () => { app.useHint(); this.paint(); this.pane.querySelector('details').open = true; }, 'small')));
+        hints.next && button(hints.label, () => { app.useHint(); this.paint(); this.pane.querySelector('.fd-incident-hints').open = true; }, 'small')));
     const instrument = deploymentPanel({ run, live, save, act, message, coached, tips: coached, remote: true });
     const top = this.pane.scrollTop;
+    for (const previous of this.pane.querySelectorAll('details[open]')) {
+      const current = ticket.querySelector('.' + previous.className);
+      if (current) current.open = true;
+    }
     const focused = this.el.contains(document.activeElement);
     clear(this.pane).append(h('div', { class: 'fd-inner fd-desk' }, ticket, instrument));
     this.pane.scrollTop = top;

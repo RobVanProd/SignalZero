@@ -202,7 +202,7 @@ const GROUPS = {
         await p.getByRole('tab', { name: 'Remote site' }).click();
         await still(p);
         await p.screenshot({ path: path.join(root, 'tests/browser/out/remote.png') });
-        await site.locator('summary').click();
+        await site.locator('.fd-incident-hints summary').click();
         assert.deepEqual(await nameless(p, '.fd-live'), []);
         assert.deepEqual((await faint(p, '.fd-live')).faint, []);
         for (const [width, height] of [[380, 760], [1280, 720]]) {

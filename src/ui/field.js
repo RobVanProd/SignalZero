@@ -8,6 +8,8 @@ import { objective } from '../exam/syllabus.js';
 import { CHAPTERS, FIELD_MISSIONS, fieldMission } from '../field/index.js';
 import { FieldRun, openFile, FIELD_KEY, statusOf, DAY } from '../field/run.js';
 import { display, configure, settings } from '../field/instruments.js';
+import { experimentCard } from './bench-experiments.js';
+import { fieldNotes } from './field-notes.js';
 
 const load = (store, m) => openFile(store.load(FIELD_KEY + m.id));
 const statuses = (store, now = Date.now()) => Object.fromEntries(FIELD_MISSIONS.map(m => [m.id, statusOf(load(store, m), now)]));
@@ -143,36 +145,38 @@ export class FieldDesk {
     this.run = null;
     const working = settings(job, 'ref'), original = job.read(working);
     const draft = { ...working };
+    const trials = experimentCard(m, job, (config, report) => reset(config || working, report));
     const ticket = this.ticket('01  /  Working example', m.lesson,
-      h('aside', {}, tag('Try it'), m.experiment),
+      fieldNotes(m),
+      trials.el,
       h('details', {}, h('summary', {}, 'Example site plan'), h('p', {}, job.ticket), facts(job.facts)),
-      h('p', { class: 'fd-sub' }, 'Changes here are instant and safe. The work order uses different equipment or targets.'),
+      h('p', { class: 'fd-sub' }, 'Run a prediction or edit any setting. Nothing here is scored. Your work order will use a different site.'),
       buttons(button(active ? 'Resume work order →' : 'Take guided job →', () => this.start(false), 'primary'),
         !active && button('Go solo', () => this.start(true))),
       !active && this.file.firstSolo && h('small', {}, this.whenDue()));
     const out = h('div', { class: 'fd-out' });
     const form = h('div', {});
-    const update = () => {
+    const update = report => {
       const { config, errors } = configure(job, draft);
-      ctl.show(errors);
+      ctl.show(errors, working, 'Example');
       if (Object.keys(errors).length) {
         clear(out).append(h('p', { class: 'fd-error', role: 'status' }, 'Complete the highlighted settings to run the example.'));
         return;
       }
-      const report = job.read(config);
-      clear(out).append(monitor(report, original, true, true));
+      clear(out).append(monitor(report || job.read(config), original, true, true));
     };
     let ctl;
-    const reset = ref => {
-      Object.assign(draft, settings(job, ref));
-      ctl = controls(job, draft, (id, v) => { draft[id] = v; update(); }, true);
+    const reset = (config, report) => {
+      Object.assign(draft, config);
+      ctl = controls(job, draft, (id, v) => { draft[id] = v; trials.manual(); update(); }, true);
       clear(form).append(ctl.el);
-      update();
+      update(report);
     };
-    reset('ref');
+    reset(working, original);
     const instrument = h('section', { class: 'glass fd-instrument' },
       this.meterHead('Example · Live'), form,
-      buttons(button('Introduce fault', () => reset('start'), 'small'), button('Restore example', () => reset('ref'), 'small')), out);
+      buttons(button('Introduce fault', () => { trials.manual(); reset(settings(job)); }, 'small'),
+        button('Restore example', () => { trials.restart(); reset(working, original); }, 'small')), out);
     this.page(h('div', { class: 'fd-desk' }, ticket, instrument));
   }
 
@@ -203,6 +207,7 @@ export class FieldDesk {
     const wrong = live.tests.find(t => !t.ok);
     const coach = s.assisted ? h('aside', {}, tag('Coach  /  ' + m.tool),
       h('p', {}, job.lesson || m.lesson),
+      fieldNotes(m),
       h('b', {}, wrong ? 'Check ' + wrong.label.toLowerCase() + '. ' : 'All services respond. '),
       wrong ? wrong.tip : 'Verify from the user side to sign off.',
       s.hint >= 1 && wrong && h('div', { class: 'fd-hints' }, live.tests.filter(t => !t.ok && t !== wrong).map(t =>
@@ -227,7 +232,9 @@ export class FieldDesk {
         r.changed ? 'Deployed revision ' + s.changes + '. Compare the readings below and verify service.' : 'These settings are already live.');
     };
     const instrument = deploymentPanel({ run, live, message, save: () => this.save(), act, coached: s.assisted, tips: s.assisted && s.hint > 0 });
+    const expanded = keep && this.root.querySelector('.fd-notes')?.open;
     this.page(h('div', { class: 'fd-desk' }, ticket, instrument), keep);
+    if (expanded && coach.querySelector('.fd-notes')) coach.querySelector('.fd-notes').open = true;
   }
 
   closure(initial, report) {

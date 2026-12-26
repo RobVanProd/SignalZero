@@ -9,6 +9,8 @@ import { MISSIONS } from '../../src/content/missions.js';
 import { FIELD_MISSIONS, CHAPTERS, fieldMission, fieldFor, primerFor } from '../../src/field/index.js';
 import { configure, settings, healthy, validate, number, prefix, v6prefix } from '../../src/field/instruments.js';
 import { DAY, FieldRun, newFile, openFile, nextSite, SITE_COUNT, statusOf, validPlan } from '../../src/field/run.js';
+import { trialsFor, experiment } from '../../src/field/experiments.js';
+import { notesFor } from '../../src/field/notes.js';
 
 const load = file => openFile(JSON.parse(JSON.stringify(file)));
 const ref = job => settings(job, 'ref');
@@ -35,6 +37,27 @@ test('field routes link to real course points and practicals without changing th
     assert.ok(DISTRICTS[m.district] && bank.practical(m.practical), m.id);
     for (const key of m.on) assert.ok(POINTS.has(key), key);
     assert.ok(m.lesson.length && m.experiment.length && m.takeaway.length, m.id);
+    const { text, terms } = notesFor(m.id);
+    assert.ok(text && terms.length && terms.every(t => t?.a && t.m && t.t), m.id + ' incomplete notes');
+  }
+});
+
+test('each worked example contrasts a failure with a surviving check, using valid inputs and live measurements', () => {
+  for (const m of FIELD_MISSIONS) {
+    const trials = trialsFor(m.id);
+    const job = m.make(0), original = ref(job);
+    assert.equal(trials.length, 2, m.id);
+    const observations = trials.map(t => experiment(job, t));
+    for (const { config, report, question, observed, why } of observations) {
+      assert.match(question, /\?$/, m.id);
+      assert.ok(why && observed.label && observed.reading, m.id);
+      assert.deepEqual(configure(job, config), { config, errors: {} }, m.id);
+      assert.deepEqual(report, job.read(config), m.id);
+      assert.ok(!healthy(report), 'No fault introduced on ' + m.id);
+      assert.deepEqual(ref(job), original, m.id);
+    }
+    assert.notEqual(observations[0].observed.ok, observations[1].observed.ok, m.id);
+    assert.notDeepEqual(observations[0].config, observations[1].config, m.id);
   }
 });
 

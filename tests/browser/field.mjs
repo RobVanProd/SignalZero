@@ -7,6 +7,7 @@ import http from 'node:http';
 import { FIELD_MISSIONS } from '../../src/field/index.js';
 import { FIELD_KEY, DAY, validPlan } from '../../src/field/run.js';
 import { settings } from '../../src/field/instruments.js';
+import { trialsFor, experiment } from '../../src/field/experiments.js';
 
 const html = fs.readFileSync(process.env.SZ_HTML || new URL('../../dist/signal-zero.html', import.meta.url));
 const server = http.createServer((_, res) => {
@@ -71,8 +72,34 @@ async function exercise() {
     await p.locator('[data-field=' + m.id + ']').click();
     await p.locator('.fd-monitor').waitFor();
     await layout(p, m.id + ' example');
+    await p.locator('.fd-notes summary').click();
+    await layout(p, m.id + ' notes');
+    assert.ok(await p.locator('.fd-notes dd').count());
+    if (m.id === 'F02') {
+      const ruler = p.locator('.fd-ruler');
+      assert.match(await ruler.innerText(), /62 usable/);
+      await ruler.locator('select').selectOption('29');
+      await ruler.locator('input').press('End');
+      assert.match(await ruler.innerText(), /255\/29.*Broadcast/);
+      assert.match(await ruler.innerText(), /6 usable/);
+      assert.equal(await p.locator('#fd-bits').inputValue(), '26');
+    }
+    await p.locator('.fd-notes summary').click();
     assert.equal(await p.locator('.fd-readings .miss').count(), 0);
+    const trials = trialsFor(m.id);
+    for (const [k, prediction] of [/^yes$/i, /^show me$/i].entries()) {
+      const t = experiment(m.make(0), trials[k]);
+      await btn(p, prediction, '.fd-trial').click();
+      assert.equal(await p.locator('.fd-trial samp').innerText(), t.observed.reading);
+      const text = await p.locator('.fd-trial').textContent();
+      assert.ok(text.includes(t.why) && text.includes(t.observed.label), m.id);
+      assert.ok(text.includes(k ? 'Observed' : t.observed.ok ? 'As predicted' : 'Different result'));
+      for (const id of Object.keys(trials[k][0])) assert.equal(await p.locator('#fd-' + id).inputValue(), String(t.config[id]));
+      await layout(p, m.id + ' prediction ' + k);
+      if (!k) await btn(p, /compare another/i).click();
+    }
     await btn(p, /introduce fault/i).click();
+    assert.equal(await p.locator('.fd-trial samp').count(), 0);
     assert.ok(await p.locator('.fd-readings .miss').count());
     await btn(p, /restore example/i).click();
     assert.equal(await record(p, m), null);
@@ -80,6 +107,7 @@ async function exercise() {
     await solve(p, m, false);
     await p.setViewportSize(i % 2 ? laptop : mobile);
     await btn(p, /new solo site/i).click();
+    assert.equal(await p.locator('.fd-notes,.fd-trial').count(), 0);
     assert.equal(await btn(p, /explain all faults|back to example/i).count(), 0);
     await solve(p, m, true);
     await p.keyboard.press('Escape');

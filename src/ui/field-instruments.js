@@ -68,7 +68,7 @@ export function controls(job, draft, change, assisted) {
   });
   return {
     el: h('div', { class: 'fd-settings' }, items.map(item => item.wrap)),
-    show(errors, live) {
+    show(errors, live, baseline = 'In service') {
       for (const { el, f, error, wrap } of items) {
         clear(error).append(errors[f.id] || '');
         el.setAttribute('aria-invalid', String(!!errors[f.id]));
@@ -78,7 +78,7 @@ export function controls(job, draft, change, assisted) {
         if (!pending) tag?.remove();
         else {
           if (!tag) wrap.append(tag = h('small', { class: 'fd-current' }));
-          tag.textContent = 'In service · ' + display(f, live[f.id]);
+          tag.textContent = baseline + ' · ' + display(f, live[f.id]);
         }
       }
     },
