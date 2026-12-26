@@ -20,13 +20,16 @@ export function managementLines(conf) {
     ...conf.hosts.map(n => 'logging host ' + fmtIp(n)), 'logging trap ' + LEVELS[conf.level]];
 }
 
-const edge = eng => eng.s.devices[EDGE];
-const onlyCore = list => list.length === 1 && list[0] === SERVER;
+const district={edge:EDGE,core:CORE,server:SERVER,router:ROUTER,link:'wan',port:'Gi0/0'};
+export const managementSite=eng=>eng.s.ops?.site || district;
+const edge = eng => eng.s.devices[managementSite(eng).edge];
+const onlyCore = (eng,list) => list.length === 1 && list[0] === managementSite(eng).server;
 const udp = (eng, from, dst, sport, dport) =>
   eng.probe({from,dst,sport,dport,proto:'udp',record:false}).kind === 'udp-reply';
 const delivered = (eng, port) => {
-  const p = eng.send({from:EDGE,dst:SERVER,sport:port === 514 ? 514 : 50321,dport:port,proto:'udp',record:false});
-  return p.outcome === 'delivered' && p.at === CORE && p.service === 'udp-open';
+  const {edge,core,server}=managementSite(eng);
+  const p = eng.send({from:edge,dst:server,sport:port === 514 ? 514 : 50321,dport:port,proto:'udp',record:false});
+  return p.outcome === 'delivered' && p.at === core && p.service === 'udp-open';
 };
 
 // Convergence and loss of synchronization are accelerated. A receiver
@@ -34,21 +37,22 @@ const delivered = (eng, port) => {
 export function clockReport(eng, dev = edge(eng)) {
   const conf = dev.ops;
   if (!conf) return { synced:false, offset:0, ok:false };
-  const synced = conf.servers.includes(SERVER) && udp(eng,dev.id,SERVER,123,123);
-  return { synced, offset:synced ? 0 : conf.skew, ok:synced && onlyCore(conf.servers) };
+  const {server}=managementSite(eng);
+  const synced = conf.servers.includes(server) && udp(eng,dev.id,server,123,123);
+  return { synced, offset:synced ? 0 : conf.skew, ok:synced && onlyCore(eng,conf.servers) };
 }
 
 export function logReport(eng) {
   const { hosts,level } = edge(eng).ops;
-  const reached = hosts.includes(SERVER) && delivered(eng,514);
-  return { reached,level,ok:reached && level === 5 && onlyCore(hosts) };
+  const reached = hosts.includes(managementSite(eng).server) && delivered(eng,514);
+  return { reached,level,ok:reached && level === 5 && onlyCore(eng,hosts) };
 }
 
 export function logEvent(eng, dev, code, msg) {
   const { synced,offset } = clockReport(eng,dev);
   const local = (synced ? '' : '*') + eng.stamp(eng.s.t + offset) + ': ' + code + ': ' + msg;
   const priority = Number(/-(\d)-/.exec(code)?.[1]);
-  if (priority <= dev.ops.level && logReport(eng).reached) eng.journal(eng.s.devices[CORE],'rsyslog',dev.hostname + ' ' + local);
+  if (priority <= dev.ops.level && logReport(eng).reached) eng.journal(eng.s.devices[managementSite(eng).core],'rsyslog',dev.hostname + ' ' + local);
   return local;
 }
 
@@ -58,7 +62,7 @@ export function logEvent(eng, dev, code, msg) {
 export function traffic(ops) {
   const rows = [
     { id:'B', from:'10.42.20.0/24', to:'Staff cloud', dst:'TCP 443', demand:120 },
-    { id:'K', from:'CORE-SRV', to:'2001:db8:203::20', dst:'TCP 443', demand:ops.phase === 3 ? 880 : 600 },
+    { id:'K', from:'CORE-SRV', to:'2001:db8:203::20', dst:'TCP 443', demand:ops.archiveRate ?? (ops.phase === 3 ? 880 : 600) },
     { id:'R', from:'10.42.10.0/24', to:'Radiology', dst:'TCP 443', demand:80 },
   ].map(r => {
     const rate = ops.shaper === r.id ? Math.min(r.demand,ops.ceiling) : r.demand;
@@ -98,15 +102,19 @@ export function advanceWanCounters(p,ops,dt) {
 
 export function pollReport(eng) {
   const ops = eng.s.ops;
-  const answered = udp(eng,CORE,ROUTER,50322,ops.port) && ops.port === AGENT;
+  const site=managementSite(eng);
+  const answered = udp(eng,site.core,site.router,50322,ops.port) && ops.port === AGENT;
   const traps = delivered(eng,TRAPS);
   const incoming = ops.counter === 'ifHCInOctets';
   const small = ops.counter === 'ifOutOctets';
-  const p = edge(eng).ports['Gi0/0'];
+  const p = edge(eng).ports[site.port];
   const copy = { counters:{...p.counters}, load:{...p.load}, outLoad:{...p.outLoad} };
   const key = incoming ? 'inOctets' : 'outOctets';
   const start = Math.floor(copy.counters[key]);
-  const up = eng.linkStatus('wan').up;
+  // API counters are whole octets. Start the synthetic interval from
+  // the number the manager could actually have observed.
+  copy.counters[key] = start;
+  const up = eng.linkStatus(site.link).up;
   if (up) advanceWanCounters(copy,ops,POLL);
   const end = Math.floor(copy.counters[key]);
   const rate = Math.round((end-start) * 8 / POLL / 1e6);

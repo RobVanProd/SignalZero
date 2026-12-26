@@ -1,7 +1,7 @@
 // The network engine: one source of truth for every CLI, the 3D world, the HUD and mission checks.
 import { linkStatus } from './link.js';
 import { batteryReport } from './plant.js';
-import { EDGE, opsFlow, logEvent, traffic, advanceWanCounters } from './operations.js';
+import { managementSite, opsFlow, logEvent, traffic, advanceWanCounters } from './operations.js';
 import { badgeChecks, CLINIC, STAFF, ROTA } from './badges.js';
 import { servicePlan,TIMETABLE } from './station-cloud.js';
 import { syncTunnels, tunnelFlow } from './vpn.js';
@@ -154,7 +154,7 @@ export class Engine {
     let jitter = 0.02;
     if (ls.mismatch) { loss += 0.06; latency += 4; jitter += 18; }
     if (ls.cell) { loss += ls.cell.loss; latency += ls.cell.delay; jitter += ls.cell.jitter; }
-    if (linkId === 'wan' && this.s.ops?.phase === 3) {
+    if (this.s.ops?.phase === 3 && linkId === managementSite(this).link) {
       const { excess } = traffic(this.s.ops);
       // A shared FIFO builds a queue when offered load exceeds the circuit.
       latency += Math.min(100,excess);
@@ -368,7 +368,7 @@ export class Engine {
       for (const [side, dup] of [['a', ls.duplexA], ['b', ls.duplexB]]) {
         const end = l[side];
         const p = s.devices[end.dev].ports[end.port];
-        if (l.id === 'wan' && end.dev === EDGE && s.ops?.phase >= 2 && ls.up) {
+        if (s.ops?.phase >= 2 && l.id === managementSite(this).link && end.dev === managementSite(this).edge && ls.up) {
           advanceWanCounters(p,s.ops,dt);
           continue;
         }

@@ -90,6 +90,8 @@ Lesson 17 shares the district’s managed converters, optical loss model and ide
 
 Lesson 18 uses the shared class allowance, W and VA ratings, and emergency supply model. The rehearsal cuts power to unprotected equipment on a separate engine copy. It checks a SIP datagram reply, the RTSP control port and a door controller echo. These are reachability checks. No media stream, physical lock, battery discharge curve or mechanical transfer delay is simulated.
 
+Lesson 19 uses R1 and SRV as the management endpoints on a two-router network. The same engine checks clock packets, log delivery, SNMP sampling and trap delivery as in the district. Counter sampling copies a 60-second interval at constant load without advancing live time. The read-only identity is preconfigured. Both 32-bit wrap and a working monitor with a failed client return route are possible.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

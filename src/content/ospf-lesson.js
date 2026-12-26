@@ -95,7 +95,7 @@ export const OSPF_REMEDIES = {
 export const OSPF_LESSON = {
   id:'L10', code:'APPRENTICESHIP · LESSON 10', service:'ospf', title:'After the hello', clock:ospfClock,
   short:'OSPF', subtitle:'Follow a route from neighbor discovery to the table', minutes:30,
-  prepares:['M12','M40'], objectives:['2.1','5.3','5.5'],
+  prepares:['M12','M25','M40'], objectives:['2.1','5.3','5.5'],
   objectiveNotes:{'2.1':'OSPF, convergence and administrative distance','5.3':'Distinguish a missing route from a preferred wrong route','5.5':'Interface, neighbor and route readings'},
   faults:Object.keys(OSPF_CALLS), cases:OSPF_CALLS, draw:rotateCase(['C','D'],OSPF_CALLS), makeTransfer,
   plan:site => {

@@ -2,6 +2,7 @@
 import { h,clear,overlay } from './dom.js';
 import { lightLab } from './light-lab.js';
 import { powerLab } from './power-lab.js';
+import { monitorLab } from './monitor-lab.js';
 import { compareSockets } from '../content/translation-bench.js';
 
 const tag=t=>h('div',{class:'eyebrow'},t);
@@ -48,6 +49,7 @@ function portLedger(bench){
 }
 
 const instruments={
+  monitor:['Monitoring desk',monitorLab],
   power:['Transfer panel',powerLab],
   light:['Light meter',lightLab],
   translation:['Port ledger',portLedger],

@@ -68,7 +68,7 @@ const POWER_TALL = {
     PHONE:[64,208],REC:[328,186],DOOR:[328,238]},
 };
 const plan = service => service==='power' ? (phone.matches?POWER_TALL:POWER) :
-  ['routes','clinic','ospf','translation','light'].includes(service) ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
+  ['routes','clinic','ospf','translation','light','monitor'].includes(service) ? (phone.matches ? BRANCH_TALL : BRANCH) : (phone.matches ? TALL : WIDE);
 const HOSTS = ['PC-A', 'PC-B', 'SRV'];
 const SPEEDS = [0.25, 0.5, 1];
 

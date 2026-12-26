@@ -206,6 +206,14 @@ export function interpret(command,output) {
       'Active describes the state reported by the service manager.','Loaded means users can reach the service.',
       'Loaded means a unit definition exists. Look for active (running), inactive or failed on the Active line. Even a running service needs a listening socket and a working path.','TCP UDP');
   if (/^journalctl\b/.test(cmd)) {
+    if (has(/-- No entries --/))
+      return read('An empty journal',/-- No entries --/,
+        'There are no matching records in this view.','No events occurred anywhere.',
+        'Check the selected unit, time window and source. Generate a known event. Trace its path from the source buffer to the collector before trusting the absence of a record.','NTP UDP');
+    if (has(/%SYS-\d-TEST:/))
+      return read('Received events',/%SYS-\d-TEST:/,
+        'These marker IDs appear in the receiving journal.','Every source event must have arrived.',
+        'The collector and source can have different timestamps. Match a unique ID and its severity number on both sides. Look for missing levels as well as unexpected ones.','NTP UDP');
     if(has(/DHCP(?:DISCOVER|OFFER|REQUEST|ACK|NAK)/))
       return read('Server side of a lease',/DHCP(?:DISCOVER|OFFER|REQUEST|ACK|NAK)/,
         'The log tells us which messages the server handled.','The log proves the client installed the new settings.',
@@ -255,6 +263,22 @@ export function interpret(command,output) {
     return read('Switch link state',/Port\s+Name\s+Status|^(?:Gi|Fa|Te)\S*.*\s(?:connected|notconnect|disabled|err-disabled)\s/i,
       'Status describes the local port and link.','Connected proves end-to-end service.',
       'Disabled means administratively down. Notconnect means no active link. Connected still leaves the VLAN, negotiated settings, addresses and service untested.','NIC VLAN');
+  if (has(/5 minute output rate [1-9]\d{8,} bits\/sec/))
+    return read('Interface load',/line protocol is |5 minute (?:input|output) rate|packets (?:input|output)/,
+      'This router reports an average in bits per second.','The number is a byte counter that resets every five minutes.',
+      'Check the direction. An octet counter is cumulative. To compare it with this average, measure its change over a known interval and convert octets to bits.','SNMP');
+  if (has(/Clock is (?:un)?synchronized/))
+    return read('Router clock',/Clock is (?:un)?synchronized|clock offset is/,
+      'The clock reports its synchronization state.','Matching timestamps alone prove that both devices use the approved server.',
+      'Read the reference address and stratum. A free-running clock can reverse the apparent order of events on two devices.','NTP');
+  if (has(/address\s+ref clock\s+st/))
+    return read('Configured time sources',/ref clock|^[ *]~|sys.peer/,
+      'The star marks the selected peer.','A configured peer always answers.',
+      'A tilde marks configuration. Compare reach and the selected peer with the approved address, then test a new event.','NTP');
+  if (has(/Trap logging: level/))
+    return read('Logging policy',/Trap logging: level|Logging to |%SYS-\d-TEST/,
+      'The router can keep events that it does not forward.','Every event in the local buffer reached the collector.',
+      'Lower severity numbers have higher priority. Check the threshold and destination here, then find the same marker in the server journal.','UDP');
   if (has(/Neighbor ID\s+Pri\s+State/))
     return read('Routing neighbors',/Neighbor ID\s+Pri|^\d+\.\d+\.\d+\.\d+\s+\d+\s+/,
       'The table reports OSPF neighbor states.','FULL proves all desired routes are installed.',

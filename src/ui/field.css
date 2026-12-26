@@ -809,3 +809,20 @@
 @media(max-width:480px){
   .wp-content .fd-grid th,.wp-content .fd-grid td{padding:7px;font-size:12px}
 }
+.wp-settings{margin:14px 0;padding:13px;border:1px solid var(--rule2);background:var(--panel2)}
+.wp-settings .fd-current{color:var(--sodium);font-size:14px;margin:0}
+.wp-lab .fd-grid{margin-bottom:14px}
+.wp-block{margin-top:18px;padding-top:16px;border-top:1px solid var(--rule2)}
+.wp-lab .wp-block .eyebrow{margin-bottom:8px}
+.wp-lab .op-levels{margin:10px 0}
+.wp-lab .op-levels div{font-size:13px}
+.wp-content button+.fd-current{flex:1 0 115px}
+@media(max-width:520px){
+  .wp-settings .fd-settings{grid-template-columns:minmax(0,1fr)}
+  .wp-content input,.wp-content select{font-size:16px}
+}
+.monitor-lab .fd-grid th[scope=row]{white-space:nowrap}
+.monitor-lab .fd-grid td{overflow-wrap:normal;word-break:normal}
+@media(max-width:390px){
+  .monitor-lab .fd-grid :is(th,td){padding-inline:5px}
+}

@@ -20,7 +20,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L07 · Opening rounds | Staff and visitors resolve the same name but only staff open the page. | Two faults can produce a single symptom. Keep testing after the first repair. | M20, M30 |
 | L08 · Room to grow | The last mask octet fixes the block size and valid boundaries inside a /24. | One additional prefix bit on R1 takes the upper half of the desk range out of its return table. | M08 |
 | L09 · One name, two paths | A client can use a link-local router to reach a global destination. | A client can learn a default router and still lack a usable global address. | M11, M19, M60 |
-| L10 · After the hello | OSPF neighbors can have different local process IDs. | Even at FULL, a remote route can still be pending, absent or less preferred than a static route. | M12, M40 |
+| L10 · After the hello | OSPF neighbors can have different local process IDs. | Even at FULL, a remote route can still be pending, absent or less preferred than a static route. | M12, M25, M40 |
 | L11 · Both sides of the air | A high physical rate can coexist with poor throughput. | Test both directions of the link and compare a wired client before changing the AP. | M31–M35 |
 | L12 · Keys for the morning | A working application and a working management session prove different things. | Move administration to another source. Rehearse a rollback and check for a saved file that still grants the old permissions. | M12, M50, M52 |
 | L13 · Who answered first? | A client can hear several issuers. It accepts one lease. | Compare the client side with a filtered port, match the selected issuer to its switch port, and verify both users after inspecting replies. | M10, M54 |
@@ -29,6 +29,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L16 · Two desks, one address | One public address can stand for several private clients if their return traffic can be distinguished. | Match two source sockets, check the coverage of the overload rule and catch a lost reply beyond the edge. | M17, M18, M26, M37, M57 |
 | L17 · A little light to spare | Signal, reserve and application delivery are three different checks. | Measure a bidirectional path, correct a duplex patch and trace a weak connector. | M41, M42, M43 |
 | L18 · Keep the line open | An energized phone may have no data path. A rack can start on battery without lasting long enough. | Read PoE and VLANs. Protect three devices and verify their services on mains and on a battery copy. | M23, M44, M45 |
+| L19 · What the board missed | A quiet board could mean a missing event, a bad measurement or low demand. | Match a time marker and severity series, test SNMP in both directions and calculate the actual outbound rate. | M27, M46, M47, M48, M50 |
 
 ## Repeating a final case
 
@@ -159,6 +160,12 @@ Ask the player to trace each load to the outlet keeping it alive. The phone draw
 
 At 111 W a 60 Wh budget gives 32 full minutes. With a 22 W display that drops to 27 minutes. A separate printer exercise exceeds both startup limits. The transfer test isolates changes to a copy. Ask which failures remained on the live side and which appeared only during transfer. Repeat with a new switchport map and one or two causes.
 
+## What the board missed
+
+Use the R1 buffer and the SRV journal to match a single sequence of event IDs. Have the learner predict which severities should survive forwarding. A free-running clock can send a valid event with a misleading timestamp. The monitor can be healthy when clients have no way back.
+
+Compare the 32-bit and high-capacity output counts over one simulated minute. Calculate a rate as the octet difference × 8 ÷ 60 ÷ 1,000,000. Alert at 85% of 900 Mb/s. Check notifications and queries independently. A new series requires a new journal reading and a fresh poll requires its own calculation.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -182,6 +189,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Two desks, one address | `?lesson=L16&start=transfer&fault=inside` | `?lesson=L16&start=transfer&fault=gateway` |
 | A little light to spare | `?lesson=L17&start=transfer&fault=dust` | `?lesson=L17&start=transfer&fault=return-route` |
 | Keep the line open | `?lesson=L18&start=transfer&fault=two` | `?lesson=L18&start=transfer&fault=pair` |
+| What the board missed | `?lesson=L19&start=transfer&fault=return-route` | `?lesson=L19&start=transfer&fault=both` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

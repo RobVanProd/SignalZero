@@ -6,7 +6,7 @@ import { l3Ifaces, describeAddr, hostAddr, lookup } from '../engine/routing.js';
 import { wallClock, BASE_LOAD } from '../engine/engine.js';
 import { natRows } from '../engine/nat.js';
 import { INLINE as POE, inlineClass } from '../engine/plant.js';
-import { LEVELS, SERVER, managementLines, clockReport } from '../engine/operations.js';
+import { LEVELS, managementSite, managementLines, clockReport } from '../engine/operations.js';
 import { interfaceConfig6, routesConfig6, aclsConfig6 } from './ios-show6.js'; // ---- ipv6
 import { ospfInterfaceLines, routerOspfConfig, lineConfig, ospfRouteText, ospfRouteEntry, ifBwMtu } from './ios-ospf.js'; // ---- ospf (Act II)
 
@@ -516,12 +516,13 @@ export function showClock(eng,d) {
 export function showNtp(eng,d,assoc) {
   if (!d.ops?.servers.length) return ['%NTP is not enabled.'];
   const { synced } = clockReport(eng,d);
+  const {server}=managementSite(eng);
   if (!assoc) return synced ?
-    ['Clock is synchronized, stratum 3, reference is ' + fmtIp(SERVER), 'clock offset is 0.0000 msec'] :
+    ['Clock is synchronized, stratum 3, reference is ' + fmtIp(server), 'clock offset is 0.0000 msec'] :
     ['Clock is unsynchronized, stratum 16, no reference clock'];
   return ['     address          ref clock       st  when  poll reach',
     ...d.ops.servers.map(ip => {
-      const current = synced && ip === SERVER;
+      const current = synced && ip === server;
       return (current ? '*~' : ' ~') + '   ' + pad(fmtIp(ip),17) +
         (current ? '192.0.2.30       2    0    64   377' : '.INIT.          16    -    64     0');
     }), ' * sys.peer, ~ configured'];
