@@ -11,7 +11,10 @@ export class Sound {
 
   /** Create the audio graph on the first user gesture. */
   ensure() {
-    if (this.ctx) { if (this.ctx.state === 'suspended' && !this.asleep) this.ctx.resume(); return this.ctx; }
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended' && !this.asleep) this.playback(true);
+      return this.ctx;
+    }
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -62,8 +65,29 @@ export class Sound {
   setBed(level) { if (level === this.bedLevel) return; this.bedLevel = level; this.applyBed(0.8); }
   applyBed(slow) { if (this.ctx) this.bed.gain.setTargetAtTime(this.bedLevel, this.ctx.currentTime, slow); }
 
+  // A suspended context may wait for user activation or an audio device.
+  // Avoid accumulating a pending promise for every keystroke. A new gesture
+  // may still wake a context that was first asked to resume in the background.
+  async playback(on) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') return;
+    const active = on && !!globalThis.navigator?.userActivation?.isActive;
+    if (this.pending?.on === on && (!active || this.pending.active)) return;
+    const request = this.pending = { on, active };
+    try {
+      if (on) await ctx.resume();
+      else await ctx.suspend();
+    } catch (err) {
+      // Firefox can reject outstanding resumes as the page navigates away.
+      // An autoplay refusal can be retried on the next gesture.
+      if (!['InvalidStateError','NotAllowedError'].includes(err?.name)) console.warn('Audio playback unavailable', err);
+    } finally {
+      if (this.pending === request) this.pending = null;
+    }
+  }
+
   /** No hum from a tab nobody is looking at. */
-  sleep(on) { this.asleep = on; if (this.ctx) { if (on) this.ctx.suspend(); else this.ctx.resume(); } }
+  sleep(on) { this.asleep = on; this.playback(!on); }
 
   /** 0..1: fans spin up during storms and outages, and the chord drifts out of tune. Measured: at 1 they still leave room for the signals below. */
   setStress(s) {
