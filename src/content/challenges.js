@@ -167,7 +167,11 @@ export function generateChallenge(seed, opts = {}) {
       const f = pick(rng, DUTY_FAULTS.includes(chosen[0]) ? second : weighted);
       if (!chosen.includes(f)) chosen.push(f);
     }
-    // a service is stopped last: the other fault may restart it on its way in, and the ticket would name a fault that is not there
+    // Reloading the DHCP scope starts a stopped daemon. A client can
+    // still lack its lease briefly, which looks like an independent
+    // failure in a flow check even though that daemon is running again.
+    if (chosen.some(f => f.id==='dhcp-stopped') && chosen.some(f => f.id==='dhcp-bad-router')) continue;
+    // Stop a service last so other setup changes cannot restart it.
     chosen.sort((a, b) => a.id.endsWith('-stopped') - b.id.endsWith('-stopped'));
     const eng = new Engine(JSON.parse(JSON.stringify(snapshot)));
     eng.ensure();
@@ -225,6 +229,10 @@ export class ChallengeRun {
     this.okSince = null;
     this.evBefore = null;
     this.hints = 0;
+    this.walked = false;
+    // Only the generated district. Never replay a player's commands or
+    // advance the district used to attribute a loss while time passes.
+    this.arrival = JSON.stringify(this.eng.s);
     this.startT = this.eng.s.t;
     this.done = false;
     // the same network without anybody touching it: it tells what fails by itself while time passes
@@ -274,9 +282,18 @@ export class ChallengeRun {
     return { status: 'won', health: h, result: this.result };
   }
 
+  get methodHints() { return this.hints - Number(this.walked); }
+
+  useWalkthrough() {
+    if (this.done || this.walked) return false;
+    this.walked = true;
+    this.hints++;
+    return true;
+  }
+
   hint() {
     this.hints++;
-    const f = ALL_FAULTS.find(x => x.id === this.ch.faults[(this.hints - 1) % this.ch.faults.length].id);
+    const f = ALL_FAULTS.find(x => x.id === this.ch.faults[(this.methodHints - 1) % this.ch.faults.length].id);
     return f.hint || HINTS[f.objectives[0]] || 'Start where the user is: reproduce the symptom, then test one layer at a time.';
   }
 }

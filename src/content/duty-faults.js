@@ -242,3 +242,15 @@ export function additionalService(eng) {
 export function specialistReport(eng,id) {
   if (['management','optical','reserve','cloud','badges'].includes(id)) return caseFor(eng)?.complaint;
 }
+
+// Campaign repair notes that also apply to a fresh site. The phone can
+// also lack a data path here and the spare AP moves between jacks.
+export function dutyAdvice(id) {
+  const entry = byId[id];
+  if (!entry) return '';
+  if (id === 'optic-loss') return 'Cross the pair if necessary. Trace from Rack C, then ask the crew to isolate and clean the 30 m connection. Measure and trace again.';
+  if (id === 'handset') return 'Restore both data and automatic power negotiation. Check for 7 W delivered and a live port before placing a call.';
+  if (id === 'spare-radio') return 'Match the crew’s uplink MAC to the switch table first. After isolating that port, request collection of ST-19 on the Access desk. Repeat the survey and guest check.';
+  if (id === management) return 'Use the local console. Save the approved transport, then use the training login from IPAM & docs for a new session.';
+  return units[entry.key].orders[entry.phase].adjust;
+}

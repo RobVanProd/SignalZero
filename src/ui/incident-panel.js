@@ -1,5 +1,6 @@
 // A field ticket at the 3D service wall. The campaign, the coach and the
 // sign-off rows all read evidence from the same live engine revision.
+import { engineerButton } from './challenge-help.js';
 import { h, clear } from './dom.js';
 import { button, buttons, tag, letterhead, facts } from './field-instruments.js';
 
@@ -44,7 +45,7 @@ export class IncidentPanel {
       h('h2',{},t.title), h('p',{},t.task), facts(this.facts()), this.guide,
       app.coach.active && h('details',{},h('summary',{},'How to read this'),h('p',{},t.why),h('p',{},t.tryIt)),
       h('details',{class:'fd-incident-hints'},h('summary',{},'Incident hints'),hint.text && h('p',{},hint.text),
-        hint.next && button(hint.label,() => { app.useHint(); this.paint(); },'small',{'data-pl':'hint'})));
+        hint.next && button(hint.label,() => { app.useHint(); this.paint(); },'small',{'data-pl':'hint'}),engineerButton(app)));
   }
 
   paint(message = '') {

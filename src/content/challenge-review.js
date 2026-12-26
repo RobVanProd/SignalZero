@@ -1,4 +1,4 @@
-// Only shown after closure. Describe what distinguishes this failure
+// Shown after closure or on explicit walkthrough request. Distinguish this failure
 // from the next similar-looking call. Don't assume which fix was used.
 export const REVIEWS = {
   'optic-fit': ['F61', 'A converter can drop its copper port when the fiber side loses light. Check both module specifications against the run before touching the router configuration.'],

@@ -29,6 +29,7 @@ export const FORMS = {
   field: ['HMN-27', 'Field order'],
   fieldDone: ['HMN-28', 'Service receipt'],
   subnet: ['HMN-29', 'Address sheet'],
+  engineer: ['HMN-30', 'Repair walkthrough'],
 };
 export const formName = key => `Form ${FORMS[key][0]} · ${FORMS[key][1]}`;
 

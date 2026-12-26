@@ -1095,3 +1095,31 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
 .shift-choice p{margin:6px 0 0;line-height:1.35}
 .card .form:has(.shift-topic){grid-template-columns:minmax(92px,140px) minmax(0,1fr)}
 @media(max-width:600px){.card .form:has(.shift-topic){grid-template-columns:minmax(0,1fr)}}
+
+/* HMN-30 · duty engineer's example. Terminal excerpts wrap even on a small screen. */
+.de-top,.de-top nav{display:flex;align-items:center;gap:10px}
+.de-top{justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;border-bottom:1px dashed var(--rule2);padding-bottom:10px}
+.de-top p{flex:1 1 250px;margin:0}
+.de-top [aria-pressed=true]{color:var(--act-ink);background:var(--act);border-color:var(--act)}
+.de-question{font-size:17px;font-weight:600}
+.de-test,.de-pair b,.de-repair b{overflow-wrap:anywhere;font:600 13px var(--mono)}
+.de-test{color:var(--rust);margin:9px 0 7px}
+.de-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.de-pair>div,.de-repair>div{background:var(--night);color:var(--lamp);padding:12px}
+.de-pair b,.de-repair b{color:var(--amber)}
+.de-pair>div+div b{color:var(--green)}
+.de-pair>.btn{align-self:center;justify-self:center}
+.de-notes h3{font:900 24px/1.2 var(--display);margin-top:14px;text-transform:uppercase}
+.de-notes details{border-top:1px solid var(--rule2)}
+.de-notes summary{cursor:pointer;padding:10px 0;font-weight:600}
+.de-notes .linkish{font-size:14px;margin:8px 0}
+.de-repair>div{margin:6px 0}
+.de-repair>div p{color:var(--lamp)}
+.duty-example samp{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 var(--mono);margin-top:6px}
+.de-safe{margin-right:auto;font-size:13px}
+.fd-incident-hints [data-engineer],.wside [data-engineer]{display:block;margin-top:8px}
+@media(max-width:640px){
+  .de-pair{grid-template-columns:minmax(0,1fr)}
+  .de-pair>.btn{justify-self:start}
+  .duty-example .ft{flex-wrap:wrap;gap:5px}
+}

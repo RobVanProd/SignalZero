@@ -1,6 +1,7 @@
 // Menus and cards: title, work order, incident report, record of practice, archive, Night Shift, field guide,
 // settings, about, pause, and the in-world dialogs (phone, CCTV, rogue device).
 // Forms (sheet) carry what people wrote; panels (glass) are the game's own controls and what devices say.
+import { engineerButton } from './challenge-help.js';
 import { h, clear, overlay, ask, fmtDuration, segments } from './dom.js';
 import { icon } from './icons.js';
 import { receipt,caseNotes,relief } from './report.js';
@@ -306,6 +307,7 @@ export function challengeDone(app, res) {
         h('p', {}, reason), app.courseOn && h('button', { class: 'linkish', type: 'button', onclick: () => app.openField(id) },
           'Try it at the bench · ' + fieldMission(id).tool));
     }),
+    engineerButton(app),
     h('h4', {}, 'Verified after repair'),
     h('ul', { class: 'clean mono small' }, app.challenge.evidence().map(e => h('li', {}, '✓ ' + e.label))),
     h('p', { class: 'muted' }, r.unguided ? 'Counts as unguided evidence for these objectives. An unguided success at least 24 hours after your first success on an objective, guided or not, counts as delayed recall.' : 'Hints were used, so this does not count as unguided evidence.'),
@@ -471,6 +473,7 @@ export function pauseMenu(app) {
     h('div', { class: 'hd' }, h('div', { class: 'eyebrow' }, 'Paused'), h('h2', {}, app.modeLabel())),
     h('div', { class: 'bd' }, h('div', { class: 'menu' },
       h('button', { class: 'btn primary', onclick: close }, 'Resume'),
+      engineerButton(app,'btn'),
       app.mission() ? h('button', { class: 'btn', onclick: go(() => app.showBriefingAgain()) }, 'Incident briefing') : null,
       app.courseOn && h('button', { class: 'btn', onclick: () => app.openField() }, 'Field missions'),
       h('button', { class: 'btn', onclick: go(() => guide(app)) }, 'Field guide'),

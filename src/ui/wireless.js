@@ -1,5 +1,6 @@
 // The service wall and the player's portable receiver share one lobby
 // controller. A preview cannot change traffic or produce a walk sample.
+import { engineerButton } from './challenge-help.js';
 import { h, clear } from './dom.js';
 import { button, buttons, tag, letterhead, facts, grid } from './field-instruments.js';
 import { occupiedBands, heatMap } from './radio-survey.js';
@@ -121,7 +122,7 @@ export class WirelessPanel {
         h('details', {}, h('summary', {}, 'How to read this'), h('p', {}, step.why))),
       h('details', { class: 'fd-incident-hints', open: oldHints }, h('summary', {}, 'Incident hints'),
         hints.text && h('p', { style: { whiteSpace: 'pre-line' } }, hints.text),
-        hints.next && button(hints.label, () => { app.useHint(); this.paint(); }, 'small')));
+        hints.next && button(hints.label, () => { app.useHint(); this.paint(); }, 'small'), engineerButton(app)));
     const fields = controlsFor(cell).map(([id, label, values]) => {
       const input = h('select', { id: 'wl-' + id, onchange: () => {
         cell.draft[id] = values[input.selectedIndex];

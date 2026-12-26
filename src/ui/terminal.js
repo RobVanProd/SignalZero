@@ -1,5 +1,6 @@
 // Device console window: a real-feeling shell (history, Tab completion, IOS "?" help), a packet-capture tab,
 // field notes, and a sidebar with the live mission checklist, quick commands and hints.
+import { engineerButton } from './challenge-help.js';
 import { h, clear, overlay, tabBar, outLine, cmdLine, Transcript, focusSoon } from './dom.js';
 import { icon } from './icons.js';
 import { tick } from './hud.js';
@@ -210,6 +211,8 @@ export class TerminalWindow {
       // the new button gets the focus of the old one; described by the hint, it reads it out
       side.append(h('h5', {}, 'STUCK?'), h('button', { class: 'btn small hintbtn', 'aria-describedby': hint.text ? 'hint-text' : null, onclick: () => { app.useHint(); this.renderSide(); this.side.querySelector('.hintbtn')?.focus(); } }, hint.next ? hint.label : 'All hints shown'));
       if (hint.text) side.append(h('div', { class: 'hintbox slip', id: 'hint-text' }, hint.text));
+      const help = engineerButton(app);
+      if (help) side.append(help);
     }
   }
 

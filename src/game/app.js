@@ -537,7 +537,7 @@ export class App {
 
   currentHint() {
     if (this.challenge) { // one for each fault; after that they would only come round again
-      const { hints, ch } = this.challenge;
+      const { methodHints:hints, ch } = this.challenge;
       return { next: hints < ch.faults.length ? hints + 1 : null, label: hints ? 'Show another hint' : 'Show a hint (the ticket then no longer counts as unguided)', text: this.challengeHint || '' };
     }
     const m = this.campaign.mission;
@@ -991,7 +991,7 @@ export class App {
     const card = !!document.querySelector('#ui > .overlay');
     const covered = (!!this.overlayKind && this.overlayKind !== 'scene') || card;
     // The shift stands still behind the menu, and while a work order or a report is being read. Behind a console it goes on.
-    this.still = this.overlayKind === 'menu' || (card && !this.overlayKind);
+    this.still = this.overlayKind === 'menu' || (card && (!this.overlayKind || !!document.querySelector('#ui > .duty-example')));
     if (away) { /* nothing moves */ } else if (this.mode === 'title') this.attract(now / 1000);
     else this.play(dt, covered, now);
     // The lesson and the course hide the whole view, so nothing is drawn. Behind a window the view is a backdrop:

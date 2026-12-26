@@ -3,6 +3,7 @@
 // Usage: node scripts/night-check.mjs [number-of-plans] [first-seed]
 import assert from 'node:assert/strict';
 import { generateChallenge, ALL_FAULTS, ChallengeRun, healthReport } from '../src/content/challenges.js';
+import { walkthrough } from '../src/game/challenge-help.js';
 import { observe, measurements, repair } from '../tests/duty-repairs.mjs';
 
 const plans = Number(process.argv[2] || 2);
@@ -27,6 +28,14 @@ for (let plan=0;plan<plans;plan++) {
       assert.ok(ch.ticket.length && ch.ticket.every(t=>t && typeof t==='string'));
       combinations.add(ch.faults.map(f=>f.id).sort().join(' / '));
       assert.equal(run.evaluate().status,'open');
+      const start = JSON.stringify(eng.s);
+      for (const [i,f] of ch.faults.entries()) {
+        const w = walkthrough(run,i);
+        assert.ok(w.before && w.after && w.before!==w.after,'Indistinct readings for '+f.id);
+        assert.ok(w.instructions.length || w.adjustment,'Missing example for '+f.id);
+        assert.doesNotMatch(JSON.stringify(w),/invalid input|undefined|\*{8}|\bNaN\b/i);
+      }
+      assert.ok(start===JSON.stringify(eng.s),'A walkthrough changed the live ticket');
       for(const f of ch.faults) repair(eng,f);
       eng.advance(4);
       assert.equal(run.evaluate().status,'verify');
