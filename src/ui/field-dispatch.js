@@ -9,13 +9,13 @@ import { FIELD_KEY, openFile } from '../field/run.js';
 import { display } from '../field/instruments.js';
 
 const load = (desk, key) => desk.volatile.get(key) || desk.store.load(key);
-const entries = desk => CALLS.map(c => openDispatch(load(desk, DISPATCH_KEY + c.id)));
+export const callRecords = desk => Object.fromEntries(CALLS.map(c => [c.id, openDispatch(load(desk, DISPATCH_KEY + c.id))]));
 const count = (files, k) => files.filter(f => f[k]).length;
 const code = i => String.fromCharCode(65 + i);
 const stationName = (p, i) => code(i) + '  /  ' + p.label;
 
-export function dispatchLabel(desk) {
-  const files = entries(desk);
+export function dispatchLabel(records) {
+  const files = Object.values(records);
   const active = count(files, 'active'), done = count(files, 'completed');
   return 'Dispatch calls  ·  ' + (active ? active + ' open' : done ? done + ' / ' + CALLS.length + ' closed' : 'Find the fault  →');
 }
@@ -28,7 +28,8 @@ export class DispatchScreen {
 
   roster() {
     this.current = null;
-    const files = entries(this.desk);
+    this.desk.fromRoute = null;
+    const files = Object.values(callRecords(this.desk));
     const closed = count(files, 'completed'), resumed = count(files, 'active');
     const attempts = files.reduce((n, f) => n + f.completed, 0);
     const supported = files.reduce((n, f) => n + f.supported, 0);
@@ -185,8 +186,9 @@ export class DispatchScreen {
         lead?.cited && h('p', {}, h('b', {}, lead.cited.label), '  ·  ', lead.cited.reading),
         h('p', {}, last.first ? 'Your first observation showed a real failure. Check the other readings below to see what stayed healthy.' :
           'That reading alone did not support a repair. Compare the failures with the measurements that stayed within limits.')),
-      buttons(button('New assignment →', () => this.open(d.call, true), 'primary'),
-        next && button('Next · ' + next.id, () => this.open(next)), button('All calls', () => this.roster(), 'ghost')),
+      this.desk.afterCall(),
+      buttons(button('New assignment →', () => this.open(d.call, true), this.desk.fromRoute == null ? 'primary' : ''),
+        next && this.desk.fromRoute == null && button('Next · ' + next.id, () => this.open(next)), button('All calls', () => this.roster(), 'ghost')),
       h('p', { class: 'fd-sub' }, 'A new assignment changes the affected stations and the site plans. Choose the number of faulty stations from All calls.'),
       h('div', { class: 'fd-keys' }, last.checks, ' callbacks  ·  ', last.leads.length, ' readings flagged  ·  ', d.file.completed, ' closed'));
     const record = h('section', { class: 'glass fd-instrument dp-report' }, tag('Incident record  /  Local checks'), h('h3', {}, 'What changed'));

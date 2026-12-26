@@ -9,6 +9,23 @@ The **Network+ practice plan** (`?field=plan`) connects each of the 25 objective
 3. **Try a new site alone.** Settings that worked on the last order will fail at the new site. Requesting coaching makes the current attempt guided. The receipt shows the changes, their consequences and a related course practical.
 4. **Repeat later.** Return at least 24 hours after your first solo repair. Start a fresh solo assignment on different equipment where that first plan will fail. Recheck credit is recorded per mission.
 
+## Training route
+
+Open **Training route** from the board. A direct link such as `?field=route-3` selects a stage. Follow the recommended step to alternate between new skills, solo repairs and calls that require three instruments. The next step comes from your saved orders, so you can move between the route and the subject chapters. Every step is available immediately.
+
+For 3D practice, enter the route through **Field missions** on the title screen. **Night shift practice** lists related incidents on a separate copy of the district. Finishing or leaving the incident returns here. Your ongoing campaign keeps its own save.
+
+| Stage | What to practice | Suggested order |
+|---|---|---|
+| 1 · Open the clinic | Get a desk online. Follow the request through its cable, address, lease and name to an application. Then check the rest of the building. | F01 → F02 → F03 → F04 → F05 → F12 → D01 → F06 → F45 → D15 → F50 → F15 → D16 → F17 → F19 → D02 → F67 → F75 → F68 → D24 |
+| 2 · Connect the floors | Carry several services on a shared network. Test who can connect, which route wins, how a spare takes over and what the equipment reports. | F07 → F08 → F09 → F39 → D09 → F11 → F31 → F32 → D14 → F61 → F62 → F63 → D21 → F14 → F16 → F43 → D04 → F28 → F57 → D03 |
+| 3 · Keep a call alive | Trace a voice or video call from the handset to the far side of town. Isolate radio, transport, load and packet size problems. | F41 → F10 → F54 → D18 → F66 → F69 → F72 → D23 → F18 → F33 → F25 → D05 → F13 → F27 → F42 → D06 → F64 → F65 → F74 → D22 |
+| 4 · Run the archive | Link the buildings and scale a public service. Follow the data all the way into storage and test what survives a failure. | F70 → F76 → F77 → D25 → F46 → F47 → F53 → D17 → F48 → F49 → F23 → D07 → F21 → F44 → F52 → D20 → F22 → F51 → F38 → D08 |
+| 5 · Protect the district | Decide who should have access and prove everyone else stays out. Preserve the evidence when reports disagree. | F26 → F24 → F30 → D10 → F20 → F56 → F60 → D13 → F29 → F35 → F58 → D11 → F73 → F84 → F89 → D27 → F86 → F87 → F88 → D30 |
+| 6 · Lead the handover | Plan recovery, rehearse changes and make trade-offs with incomplete information. Leave a service another engineer can operate. | F36 → F37 → F40 → D12 → F55 → F59 → F34 → D19 → F71 → F78 → F79 → D26 → F80 → F81 → F82 → D28 → F83 → F85 → F90 → D29 |
+
+## Chapters
+
 There are 90 different instruments with a worked installation and seven job variants apiece. Field decisions and readings use 355 of the course’s 416 study points. The other 61 provide background. See the [point-by-point crosswalk](FIELD_CROSSWALK.csv). A work order can use several concepts at once and cannot grade each one independently. The night column identifies live remote installations in the campaign.
 
 ## 01 · First contact

@@ -378,7 +378,7 @@ export function pauseMenu(app) {
       h('button', { class: 'btn', onclick: go(() => skills(app)) }, 'Skill evidence'),
       app.courseOn ? h('button', { class: 'btn', onclick: go(() => app.openExam('manual')) }, 'Look something up in the manual') : null,
       h('button', { class: 'btn', onclick: go(() => settingsCard(app)) }, 'Settings'),
-      h('button', { class: 'btn ghost', onclick: go(() => app.quitToTitle()) }, app.mode === 'campaign' ? (app.elsewhere ? 'Quit to title (nothing is saved here)' : 'Save & quit to title') : `${app.mode === 'challenge' ? 'Give up the ticket' : 'Leave the incident'}, back to the ${app.back ? 'course' : 'title'}`))));
+      h('button', { class: 'btn ghost', onclick: go(() => app.quitToTitle()) }, app.mode === 'campaign' ? (app.elsewhere ? 'Quit to title (nothing is saved here)' : 'Save & quit to title') : `${app.mode === 'challenge' ? 'Give up the ticket' : 'Leave the incident'}, back to the ${app.back?.field ? 'training route' : app.back ? 'course' : 'title'}`))));
   const ov = overlay(card, { onClose: close });
   return ov;
 }

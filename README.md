@@ -28,6 +28,8 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 
 ## A first session
 
+For a guided sequence, go from Lesson 1 to **Field missions → Training route**. Six stages weave the 90 field missions together with their 30 dispatch calls. After a guided repair the route suggests a new site solo. A call follows practice on all three of its instruments. From the title screen you can also open **Night shift practice** on the route to work in a separate copy of the district. For the route without 3D, use `?field=route`.
+
 Start with **Lesson 1** to see how a host chooses its next hop. Try **Field missions → F01** at a working patch panel. Change one lead and see which outlets still work. On the guided job, use the coach’s setting links to work one check at a time. Rehearse your draft on a copy before deployment. Repair a different site, then use **New solo site** to prove you can read unfamiliar labels. In the room, take the first night incident. **M** opens the map and **H** opens the field guide. Each briefing offers a separate practice bench.
 
 In **Mutual Aid** (M21–M30), **M → Remote site** opens a second instrument on the service wall. Deploy and test there, then check the local endpoint.

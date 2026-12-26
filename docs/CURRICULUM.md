@@ -17,6 +17,8 @@ These records measure different things. The same technique can appear on the ben
 
 ## What to practice next
 
+For a continuous sequence, choose **Field missions → Training route**. The six stages put each dispatch call after its three instruments. [See the full order](FIELD_MISSIONS.md#training-route). A saved draft takes priority, then a due recheck, then new work. The route offers the next new step even with reviews pending. Replaying a suggested night incident uses an independent copy of the city. A win records the same guided evidence as other incident replays.
+
 On **Field missions → Network+ practice plan**, choose one of the five domains. Each objective lists a suggested next job, related night calls, review points and two kinds of topic links. The plan reads existing records. Simply opening it grants no credit.
 
 The [90 field missions](FIELD_MISSIONS.md) use 355 of the 416 points in the course in a decision or measurement. The remaining 61 provide background. See the [per-topic spreadsheet](FIELD_CROSSWALK.csv). For instance, F66 asks you to trace a desk through switch records. You use ARP information there. Typing the client command to inspect its ARP cache is a separate skill. Use the night shift or the course for more practice with commands.

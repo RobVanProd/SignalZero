@@ -249,6 +249,17 @@ async function connections() {
   await p.keyboard.press('Escape');
   await btn(p, /field missions/i, '#title').click();
   await p.locator('.fd-intro').waitFor();
+  await btn(p, /training route/i).click();
+  await btn(p, /start lesson 1/i).click();
+  await btn(p, /exit lesson/i, '.bench').click();
+  await p.locator('.rt-night summary').click();
+  await p.locator('[data-room=M01]').click();
+  await btn(p, /start incident/i, '.overlay').click();
+  await p.keyboard.press('Escape');
+  await btn(p, /back to the training route/i, '.overlay').click();
+  await p.locator('.rt-layout').waitFor();
+  assert.equal(await p.evaluate(() => localStorage.getItem('signalzero.save.v3')), null);
+  await p.keyboard.press('Escape');
   await p.keyboard.press('Escape');
   await btn(p, /begin night shift/i, '#title').click();
   await p.locator('.pages button').filter({ hasText: 'Follow the cord' }).click();
@@ -288,6 +299,65 @@ async function flat() {
   assert.equal(await p.locator('.fd').count(), 0);
   await p.context().close();
   console.log('PASS WebGL-free missions, course and playtest isolation');
+}
+
+async function route() {
+  const p = await browser.newPage({ viewport: mobile });
+  collect(p);
+  await p.goto(url + '?field=route');
+  const stages = p.locator('.rt-nav button');
+  assert.equal(await stages.count(), 6);
+  const found = new Set();
+  for (let i = 5; i >= 0; i--) {
+    await stages.nth(i).click();
+    const items = await p.locator('[data-route]').evaluateAll(els => els.map(e => e.dataset.route));
+    assert.equal(items.length, 20);
+    items.forEach(id => found.add(id));
+    await p.locator('.rt-night summary').click();
+    assert.equal(await p.locator('.rt-night button').count(), 0, 'no room in field-only mode');
+    await layout(p, 'stage ' + i);
+  }
+  assert.equal(found.size, 120);
+  assert.deepEqual(await p.evaluate(() => Object.keys(localStorage)), []);
+  for (const id of ['F01','F02','F03','F04','F05','F12']) {
+    await p.locator('[data-take=' + id + ']').click();
+    const m = fieldMission(id);
+    if (id === 'F01') {
+      await btn(p, /take guided/i).click();
+      await solve(p, m, false);
+      await p.reload();
+      await p.locator('[data-take=F01]').click();
+    } else await btn(p, /go solo/i).click();
+    await solve(p, m, true);
+  }
+  await p.locator('[data-take=D01]').click();
+  await p.locator('.dp-idle').waitFor();
+  const d = CALLS[0];
+  const s = await p.evaluate(key => JSON.parse(localStorage.getItem(key)).active, DISPATCH_KEY + d.id);
+  await p.keyboard.press('Escape');
+  await p.locator('.rt-layout [data-take=D01]').click();
+  for (const [i, station] of d.stations.entries()) {
+    if (!(s.mask & (1 << i))) continue;
+    const job = fieldMission(station.field).make(s.slots[i].n);
+    await p.locator('[data-probe="' + i + '"]').click();
+    const missed = job.read(settings(job)).tests.findIndex(t => !t.ok);
+    await p.locator('[data-reading="' + missed + '"]').click();
+    for (const f of job.fields) {
+      const input = p.locator('#fd-' + f.id);
+      if (f.options) await input.selectOption(String(f.ref));
+      else await input.fill(String(f.ref));
+    }
+    await btn(p, /^deploy settings$/i).click();
+    await btn(p, /^test site$/i).click();
+  }
+  await btn(p, /call back.*verify all/i).click();
+  await p.locator('.dp-done [data-take=F06]').click();
+  await p.locator('#fd-net0').waitFor();
+  await p.keyboard.press('Escape');
+  assert.match(await p.locator('.rt-list .fd-led').innerText(), /6 solo.*1 calls? closed/i);
+  assert.equal(await p.evaluate(() => localStorage.getItem('signalzero.exam.v1')), null);
+  await p.context().close();
+  console.log('PASS route from example to solo, mixed call and onward after a reload');
 }
 
 async function signals() {
@@ -507,7 +577,7 @@ async function dispatch() {
 }
 
 try {
-  for (const test of [plan, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
+  for (const test of [plan, route, signals, instruments, walkthrough, exercise, dispatch, flat, connections]) {
     if (process.argv.length === 2 || process.argv.slice(2).includes(test.name)) await test();
   }
   assert.deepEqual(errors, []);

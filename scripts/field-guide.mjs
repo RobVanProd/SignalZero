@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { CALLS } from '../src/field/calls.js';
 import { CHAPTERS, FIELD_MISSIONS } from '../src/field/index.js';
+import { ROUTE } from '../src/field/route.js';
 import { POINTS, objective } from '../src/exam/syllabus.js';
 import { MISSIONS } from '../src/content/missions.js';
 
@@ -36,6 +37,12 @@ export function fieldGuide() {
   line('2. **Take a guided job.** Read its site plan. Inspect the failed service and follow the coach to a setting. Try a draft on a copy, then deploy. Some settings need to change together to keep a service running. If a reading gets worse, roll back. Then verify from the user side.');
   line('3. **Try a new site alone.** Settings that worked on the last order will fail at the new site. Requesting coaching makes the current attempt guided. The receipt shows the changes, their consequences and a related course practical.');
   line('4. **Repeat later.** Return at least 24 hours after your first solo repair. Start a fresh solo assignment on different equipment where that first plan will fail. Recheck credit is recorded per mission.\n');
+  line('## Training route\n');
+  line('Open **Training route** from the board. A direct link such as `?field=route-3` selects a stage. Follow the recommended step to alternate between new skills, solo repairs and calls that require three instruments. The next step comes from your saved orders, so you can move between the route and the subject chapters. Every step is available immediately.\n');
+  line('For 3D practice, enter the route through **Field missions** on the title screen. **Night shift practice** lists related incidents on a separate copy of the district. Finishing or leaving the incident returns here. Your ongoing campaign keeps its own save.\n');
+  line('| Stage | What to practice | Suggested order |\n|---|---|---|');
+  for (const s of ROUTE) line('| ' + (s.index + 1) + ' · ' + s.name + ' | ' + s.goal + ' | ' + s.steps.map(t => t.id).join(' → ') + ' |');
+  line('\n## Chapters\n');
   line('There are ' + FIELD_MISSIONS.length + ' different instruments with a worked installation and seven job variants apiece. Field decisions and readings use ' +
     trials.size + ' of the course’s ' + POINTS.size + ' study points. The other ' + (POINTS.size - trials.size) +
     ' provide background. See the [point-by-point crosswalk](FIELD_CROSSWALK.csv). A work order can use several concepts at once and cannot grade each one independently. The night column identifies live remote installations in the campaign.\n');

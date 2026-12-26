@@ -216,6 +216,8 @@ export class BenchScreen {
       h('h4', {}, 'Network+ N10-009 objectives practiced'), h('table', { class: 'table' }, h('tbody', {}, L.objectives.map(id => h('tr', {}, h('td', { class: 'mono' }, id), h('td', {}, OBJECTIVES.find(o => o.id === id)?.title || ''), h('td', { class: 'muted' }, L.objectiveNotes[id] || ''))))),
       h('p', { class: 'muted' }, `This is what incidents ${L.prepares.join(', ')} assume you know. A DHCP lease, for example, hands a host exactly the settings you worked with here: address, prefix length and default gateway.`),
       h('p', { class: 'muted small' }, 'Playtest: your predictions, answers and hints are in the local playtest log (Settings → Playtest log → Export JSON).'),
+      this.app.courseOn && !this.app.back && h('div', { class: 'bn-actions' },
+        h('button', { class: 'btn', onclick: () => { this.app.back = { field: 'route' }; this.exit(); } }, 'Continue on the training route')),
       h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', onclick: () => this.exit() }, this.app.back ? this.app.homeLabel() : 'Back to the title screen')));
     this.app.recordLesson?.(L.id, sum);
   }

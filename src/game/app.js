@@ -234,15 +234,16 @@ export class App {
 
   hideTitle() { this.titleEl?.remove(); this.titleEl = null; }
 
-  /** Where a replay, a ticket or the lesson leads when it is over: the title, or the page of the course it came from. */
+  /** Return to the original course page, training route or title. */
   goHome() {
     const page = this.back;
     this.back = null;
     this.showTitle();
-    if (page) this.openExam(page.view, page.args);
+    if (page?.field) this.openField(page.field);
+    else if (page) this.openExam(page.view, page.args);
   }
 
-  homeLabel() { return this.back ? 'Back to the course' : 'Title screen'; }
+  homeLabel() { return this.back?.field ? 'Back to the training route' : this.back ? 'Back to the course' : 'Title screen'; }
 
   /** Every incident begins at normal speed, with nothing chosen on the map. */
   freshStart() {
@@ -760,11 +761,17 @@ export class App {
     document.exitPointerLock?.();
     this.world.controls.enabled = false;
     this.sound.setBed(0);
+    const room = this.mode === 'title' && !this.exam && !document.querySelector('#ui > .overlay');
     this.fieldDesk = new FieldDesk({
-      store: this.store, course: !this.exam,
+      store: this.store, course: !this.exam, room,
       exitText: this.exam ? 'Back to course' : this.mode === 'title' ? 'Leave desk' : 'Back to shift',
       exit: (view, args) => {
         this.fieldDesk = null;
+        if (room && view === 'district') {
+          this.back = { field: 'route-' + (args.stage + 1) };
+          if (args.id === 'L01') return this.openLesson(args.id);
+          return this.replayMission(MISSIONS.findIndex(m => m.id === args.id));
+        }
         if (view) return this.openExam(view, args);
         if (this.exam) return;
         this.sound.setBed(this.mode === 'title' ? 0.55 : 1);
