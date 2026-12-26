@@ -2276,8 +2276,22 @@ const GROUPS = {
       await p.waitForTimeout(250);
       assert.deepEqual(await read(), [], 'found by a search and jumped to');
       await p.evaluate(() => window.__SZ__.exam().show('manual', { objective: '2.4' }));
-      const max = await p.evaluate(() => { const m = document.querySelector('.ex .x-mid'); return m.scrollHeight - m.clientHeight; });
-      for (let last = -1; await top() < max - 1; ) { assert.ok(await top() > last, 'PageDown moves the page'); last = await top(); await p.keyboard.press('PageDown'); await p.waitForFunction(t => document.querySelector('.ex .x-mid').scrollTop > t, last); await p.waitForTimeout(120); }
+      // A smooth scroll can reach the bottom between two reads of scrollTop.
+      // Wait for the native scroll to settle before deciding on another key.
+      const max = await p.evaluate(() => {
+        const m = document.querySelector('.ex .x-mid');
+        window.manualStops = 0;
+        m.addEventListener('scrollend', () => window.manualStops++);
+        return m.scrollHeight - m.clientHeight;
+      });
+      let last = await top();
+      for (let n = 1; last < max - 1; n++) {
+        await p.keyboard.press('PageDown');
+        await p.waitForFunction(n => window.manualStops >= n, n);
+        const next = await top();
+        assert.ok(next > last, 'PageDown moves the page');
+        last = next;
+      }
       await p.waitForFunction(() => window.__SZ__.exam().st.read['2.4']);
       assert.deepEqual(await read(), ['2.4']);
       await p.evaluate(() => { const e = window.__SZ__.exam(); e.st.read = {}; e.keep(); e.show('record'); });
