@@ -1219,3 +1219,66 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
  .pm-panel .hd,.pm-panel .bd,.pm-panel .ft{padding:7px 14px}
  .pm-panel h2{font-size:26px}
 }
+
+/* Clinic / provider outage rehearsal */
+.rd-panel{width:min(1100px,96vw)}
+.rd-panel .rd-goal{color:var(--paper);margin:0 0 14px}
+.rd-layout{display:grid;grid-template-columns:minmax(246px,1fr) minmax(335px,1.32fr) minmax(246px,1fr);gap:24px;align-items:start}
+.rd-layout section{min-width:0}
+.rd-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.rd-fields label,.rd-fields>div{display:grid;gap:3px;min-width:0}
+.rd-fields select,.rd-fields samp{width:100%;font:14px var(--mono);padding:7px 6px;min-height:38px;border:1px solid var(--rule2);color:var(--paper);background:var(--bg)}
+.rd-fields samp{display:flex;align-items:center;border-style:dashed;color:var(--data);overflow-wrap:anywhere}
+.rd-price{display:block;font:14px/1.3 var(--mono);margin-top:15px;color:var(--phos)}
+.rd-price.over{color:var(--fault)}
+.rd-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.rd-rates{margin-top:14px;line-height:1.35}
+.rd-rates summary{color:var(--data);cursor:pointer}
+.rd-targets,.rd-message{font:13px/1.5 var(--mono);margin:10px 0;color:var(--sodium)}
+.rd-message{color:var(--paper)}
+.rd-test{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid var(--rule2)}
+.rd-test .btn{min-height:36px;letter-spacing:.02em}
+.rd-test samp{font:13px/1.5 var(--mono);overflow-wrap:anywhere;color:var(--data)}
+.rd-test.old samp{color:var(--muted)}
+.rd-test.current .btn{color:var(--data);border-color:var(--data)}
+.rd-report,.rd-map{background:var(--bg);padding:13px 14px}
+.rd-report{border-left:3px solid var(--data);line-height:1.4}
+.rd-report .rd-compare{color:var(--muted);font-size:14px}
+.rd-report p:last-child{margin-bottom:0}
+.rd-times{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 8px;font:12px/1.3 var(--mono);color:var(--data)}
+.rd-timeline,.rd-bar{display:flex;height:9px;position:relative;gap:2px;margin:12px 0 8px;background:var(--panel2)}
+.rd-bar i,.rd-timeline i{background:var(--data)}
+.rd-timeline i:first-child{background:var(--sodium)}
+.rd-timeline i:last-child{background:var(--phos)}
+.rd-bar span{height:16px;width:3px;position:absolute;top:-3px;transform:translateX(-100%);background:var(--sodium)}
+.rd-map{margin-top:10px;background-image:var(--dots);background-size:8px 8px;text-align:center}
+.rd-front,.rd-zone,.rd-catalog{font:600 14px var(--sans);color:var(--paper);border:1px solid var(--rule2);padding:10px 6px;background:var(--panel)}
+.rd-front small,.rd-catalog small,.rd-zone samp{display:block;color:var(--data);font:12px/1.5 var(--mono);margin-top:4px}
+.rd-fork{position:relative;margin:20px auto 0;width:53%;height:15px;border:solid var(--data);border-width:1px 1px 0}
+.rd-fork:before{position:absolute;bottom:100%;left:50%;height:21px;content:"";border-left:1px solid var(--data)}
+.rd-lanes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rd-zone div{display:flex;justify-content:center;gap:3px;flex-wrap:wrap;margin:10px auto;min-height:16px}
+.rd-zone i{display:block;width:12px;height:16px;background:var(--data);font:600 13px/14px var(--mono);color:var(--bg)}
+.rd-zone i.warming{background:var(--sodium)}
+.rd-zone.off i{background:var(--fault)}
+.rd-catalog{margin-top:14px;border-style:dashed}
+.rd-map .off{border-color:var(--fault);color:var(--fault)}
+.rd-map .up{border-color:var(--phos);color:var(--phos)}
+.rd-flow p{line-height:1.4}
+@media(max-width:980px){
+ .rd-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+ .rd-flow{max-width:410px}
+ .rd-test{grid-template-columns:100px minmax(0,1fr)}
+}
+@media(max-width:710px){
+ .rd-layout{grid-template-columns:minmax(0,1fr);gap:20px}
+ .rd-fields{gap:6px 8px}
+ .rd-fields select,.rd-fields samp{font-size:13px}
+ .rd-panel .hd,.rd-panel .bd,.rd-panel .ft{padding:10px 12px}
+ .rd-test{gap:8px}
+ .rd-times{font-size:11px}
+}
+@media(max-height:550px){
+ .rd-panel .hd,.rd-panel .bd,.rd-panel .ft{padding:7px 12px}
+ .rd-panel h2{font-size:26px}
+}

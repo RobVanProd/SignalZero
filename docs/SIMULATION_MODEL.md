@@ -80,6 +80,8 @@ Lesson 12 uses the IOS local console and the same simulated TCP 22 path and VTY 
 
 Lesson 13 mirrors one new DHCP discovery from PC-A at a time on a dedicated simulated switch. Ingress copies precede snooping. Egress copies at the client include only delivered replies. A preconfigured second issuer runs on PC-B. The client accepts the first reachable offer in deterministic order. Actual clients can choose differently. The panel keeps six exchanges and displays selected decoded fields. It omits timing, retransmission, full packet data, unrelated traffic and monitor port configuration. The activation of the extra issuer is confined to the lesson.
 
+Lesson 14 follows a Windows client's normal DNS, TCP and HTTPS path to SRV. A logical provider model behind the proxy handles intake. Target selection uses the same source-port allocation as the station. Worker capacity, link to the internal catalog, copy schedule, costs and activation times are deterministic. A starting worker stays in that state for the exercise. Each outage runs on an independent copy with both client caches and the current configuration. The regional rehearsal uses a steady proxy address, a successful copy at each interval and a failure just before the next copy. It tests both desks after switching. It omits write conflicts, replica lag and failback. The separate M60 district drill switches DNS answers and includes cache expiry.
+
 ## Time
 
 The engine has a simulated clock (`advance(dt)`): STP timers, DHCP lease timers (T1 renewal, T2 rebinding, expiry) for every leased host and camera, Windows APIPA retries every 300 s, interface counters, syslog for storms, CDP and PVID inconsistency. The game runs it in real time; `T` fast-forwards ×8.

@@ -22,6 +22,7 @@ Use **Exit lesson** to put the current job down. Return in the same browser to c
 | L11 · Both sides of the air | A high physical rate can coexist with poor throughput. | Test both directions of the link and compare a wired client before changing the AP. | M31–M35 |
 | L12 · Keys for the morning | A working application and a working management session prove different things. | Move administration to another source. Rehearse a rollback and check for a saved file that still grants the old permissions. | M12, M50, M52 |
 | L13 · Who answered first? | A client can hear several issuers. It accepts one lease. | Compare the client side with a filtered port, match the selected issuer to its switch port, and verify both users after inspecting replies. | M10, M54 |
+| L14 · The last good copy | A proxy can work when its application is unavailable. | Sweep the eligible workers. Rehearse each zone outage and check the time to restore the service and the age of the records. | M29, M56, M59, M60 |
 
 ## Repeating a final case
 
@@ -118,6 +119,14 @@ In a reply, option 54 identifies the server. Compare it with option 3, the defau
 
 The final sites vary the ports, VLAN and addressing. Some switches admit too many offers. Others stop the correct reply, insert relay information this router refuses or feed a router without a helper. Test after the last change. Capture a complete exchange on the client port and inspect the ACK. Confirm the unwanted offer was stopped and verify a named application from both desks.
 
+## The last good copy
+
+Open `/health` and `/intake` at the same hostname. Compare the response bodies as well as the status line. The proxy on SRV can answer its own health check. The second request needs a working application worker. The provider is bringing one additional worker online in East. A probe that accepts the starting process too soon can send a real request to it. Even a successful application response only proves that request.
+
+In **Recovery drill**, compare the client path and the internal path to the catalog. Try both worker probes. Test each active zone on its own. Count the workers in the *surviving* zone. In this model each can handle 90 requests per second. Use **Costs and activation times** to plan the reserve. A regional failure occurs at 10:00 just before a copy. The load balancer can return an HTTP 503 during the interruption. Compare the timestamp that comes back from the reserve with the failure time.
+
+The two independent sites rotate through eight causes. Problems can affect readiness, the internal route, available capacity on either side, standby activation, the age of the data, cost or the proxy service. The orders have different peak rates, recovery objectives and budgets. A valid alternative plan can pass. All four rehearsals and both desk requests must use the current installation.
+
 ## A facilitator’s check for transfer
 
 Use a separate browser profile for each participant. Tell the learner which service should work, then let them choose what to measure. Keep notes on any missing controls or unclear instructions. The following direct links select a specific final case, restart that lesson and omit the rest of the course. Keep the fault parameter out of view while the learner works.
@@ -136,6 +145,7 @@ Use a separate browser profile for each participant. Tell the learner which serv
 | Wireless | `?lesson=L11&start=transfer&fault=overlap` | `?lesson=L11&start=transfer&fault=dns-off` |
 | Change control | `?lesson=L12&start=transfer&fault=both-desks` | `?lesson=L12&start=transfer&fault=boot-only` |
 | Monitoring and DHCP inspection | `?lesson=L13&start=transfer&fault=trusted` | `?lesson=L13&start=transfer&fault=option` |
+| Availability and recovery | `?lesson=L14&start=transfer&fault=probe` | `?lesson=L14&start=transfer&fault=interval` |
 
 Alternate the order for half of the group. On each case, record whether the learner asked for help. Before showing the multiple-choice explanation, let them answer in their own words. Give one point for each observable part.
 

@@ -8,6 +8,7 @@ import { subnetKit } from './subnet-plans.js';
 import { dualKit, V6_FLOORS } from './dual-bench.js';
 import { radioKit } from './radio-bench.js';
 import { changeKit } from './change-bench.js';
+import { recoveryKit } from './recovery-bench.js';
 import { offersKit } from './offers-bench.js';
 import { ospfKit } from './ospf-bench.js';
 import { CLINIC_CASES, REHEARSALS } from './clinic-cases.js';
@@ -119,6 +120,7 @@ export function serviceBench(kind, step, transfer) {
     if (kind === 'dual') dualKit(eng, fault);
     if (kind === 'ospf') ospfKit(eng,v,fault);
     if (kind === 'radio') radioKit(eng,fault);
+    if (kind === 'recovery') recoveryKit(eng,fault,'https://'+serviceName(v)+'/intake');
     if (kind === 'change') changeKit(eng,v,fault,healthUrl(v));
     if (fault === 'old-cache') d['PC-A'].dnsCache[serviceName(v)] = { addr: ip(v['PC-B']), expires: eng.s.t + 7100 };
   }

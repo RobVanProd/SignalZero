@@ -1,6 +1,7 @@
 // Application services: DHCP (server, relay, client), DNS (authoritative + forwarding, Windows cache), HTTP(S).
 import { flushNeigh } from './neighbor.js';
 import { APP, certificateProblem, protectedRoute } from './badges.js';
+import { intakeResponse } from './intake.js';
 import { BOARD, boardResponse } from './station-cloud.js';
 import { fmtIp, parseIp, inSubnet, isApipa } from './ipv4.js';
 import { parseDhcpd, dhcpdRefusal, subnetOptions, isAuthoritative, networkKey } from './parsers/dhcpd.js';
@@ -1003,10 +1004,12 @@ export function httpRequest(eng, client, url, opts = {}) {
   }
   const managed = server.id === APP && eng.s.badges && protectedRoute(eng,client.id,u,opts.record ?? true);
   const board = eng.s.cloud && site.station && u.host === BOARD && boardResponse(eng.s.cloud,server.id,u.path,win.sport);
-  const route = board || managed || site.routes?.[u.path] || site.routes?.['*'] || { status: 404, body: '<html><head><title>404 Not Found</title></head></html>', type: 'text/html' };
+  const intake = eng.s.continuity && server.id==='SRV' && u.path==='/intake' && intakeResponse(eng.s.continuity,win.sport);
+  const route = intake || board || managed || site.routes?.[u.path] || site.routes?.['*'] || { status: 404, body: '<html><head><title>404 Not Found</title></head></html>', type: 'text/html' };
   const status = route.status;
   const r = { ...base, stage: 'http', ok: status >= 200 && status < 400, status, body: route.body, type: route.type || 'application/json', server, site, rttMs: p.rttMs };
   if (managed) r.access = {logged:managed.logged};
   if (board) r.board = board.board;
+  if (intake) r.intake = intake.intake;
   return r;
 }

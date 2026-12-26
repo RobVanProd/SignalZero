@@ -412,10 +412,14 @@ export class LessonRun {
   save(view) {
     this.keepTime();
     const state = clone(this.st);
-    if (this.finished) {
+    // Fresh steps have a deterministic starting point (including the
+    // saved site and fault). Recreate it on entry instead of storing a
+    // second network. Continuing steps need the player's own checkpoint.
+    if (this.finished || (view && this.step.fresh)) {
       delete state.snapshot;
       delete state.snapshotStep;
-    } else if (view && this.step.kind === 'task' && this.phase !== 'predict') {
+    }
+    if (!this.finished && view && this.step.kind === 'task' && this.phase !== 'predict') {
       const consoles = {};
       for (const [dev,c] of Object.entries(this.consoles)) {
         consoles[dev] = { sess:c.sess, lines:c.lines.slice(-75), hist:c.hist.slice(-24) };

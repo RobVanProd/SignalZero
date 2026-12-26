@@ -86,6 +86,17 @@ export function servicePlan(site) {
   return {ok:true,detail:live.capacity+' requests/s · board ready'};
 }
 
+// Both the clinic bench and station use the same stable assignment. A
+// sweep can cover every eligible slot with consecutive source ports.
+export function workerFor(p,sport) {
+  if (!p.picked) return;
+  let slot = sport % p.picked;
+  for (const lane of p.lanes) {
+    if (slot<lane.picked) return {zone:lane.zone,index:slot,ready:slot<lane.serving};
+    slot-=lane.picked;
+  }
+}
+
 export function boardResponse(site,region,path,sport) {
   const response = (status,body) => ({status,board:{region,zone:body.zone},body:JSON.stringify({region:GATES[region].name,...body})});
   const failed = reason => response(503,{reason});
@@ -95,15 +106,8 @@ export function boardResponse(site,region,path,sport) {
   if (path==='/health') return response(200,{front:'ready'});
   if (path!=='/departures') return response(404,{reason:'Use /departures'});
   if (!p.picked) return failed('No targets passed the probe');
-  // A stable slot per source port. A single successful request can hide
-  // a bad member, so the ticket also tests every eligible target.
-  let slot = sport % p.picked;
-  let lane;
-  for (const z of p.lanes) {
-    if (slot<z.picked) { lane=z; break; }
-    slot-=z.picked;
-  }
-  if (!lane || slot>=lane.serving) return failed('Target not ready');
+  const lane = workerFor(p,sport);
+  if (!lane?.ready) return failed('Target not ready');
   if (p.capacity<p.peak) return failed('Peak demand exceeds capacity');
   return response(200,{zone:lane.zone,departures:DEPARTURES});
 }

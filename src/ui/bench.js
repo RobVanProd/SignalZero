@@ -20,6 +20,7 @@ import { FirstWatch } from './first-watch.js';
 import { radioLab } from './radio-lab.js';
 import { changeWindow } from './change-window.js';
 import { portMirror } from './port-mirror.js';
+import { recoveryLab } from './recovery-lab.js';
 import { RoutingClock } from './ospf-clock.js';
 import { addressPlan, addressSheet } from './subnet-sheet.js';
 import { PatchWindow } from './patch.js';
@@ -235,6 +236,12 @@ export class BenchScreen {
           this.worksheet=portMirror(this);
         },
       },'Port mirror'));
+      if (this.lesson.service==='recovery') c.append(h('button',{
+        type:'button',class:'btn small bn-window bn-drill',onclick:()=>{
+          this.pause();
+          this.worksheet=recoveryLab(this);
+        },
+      },'Recovery drill'));
       if (st.proof) {
         this.proof = h('section', { class: 'bn-proof', tabindex: -1, 'aria-live': 'polite' });
         c.append(this.proof);
@@ -390,6 +397,17 @@ export class BenchScreen {
     ov = overlay(card, { onClose: () => ov.remove(), dismissable: false });
   }
 
+  closeWorksheet() {
+    this.worksheet?.remove();
+    this.worksheet=null;
+    if (this.run.finishTask()) this.after();
+    else {
+      this.renderDiagram();
+      showProof(this.run,this.proof,this.proofLink);
+      this.remember();
+    }
+  }
+
   scope(which) {
     let ov;
     if (this.lesson.service) {
@@ -401,6 +419,8 @@ export class BenchScreen {
           'Both address families share the links. DNS queries use IPv4. R1 sends its first Router Advertisement immediately. The simulator assumes addresses are unique and summarizes Neighbor Discovery for each hop. An address view changes diagram labels only. The console and exchange always show the protocol actually used.' :
           this.lesson.service === 'offers' ?
           'The switch analyzer is restricted to one simulated DHCP discovery from PC-A. Ingress monitoring happens before the snooping filter. The modeled client takes the first reachable offer. Real switches can mirror at different points and client selection policies vary. No real traffic is captured.' :
+          this.lesson.service === 'recovery' ?
+          'The desks connect to an HTTPS proxy on SRV. The provider network behind it uses logical routes, fixed worker capacities and one starting worker. Each drill rehearses the current plan on a copy. Recovery uses fixed activation times, successful scheduled copies and a stable client address. The lab omits replication lag and traffic already in progress.' :
           this.lesson.service === 'change' ?
           'The R1 tab represents an independent local console. Desk calls stop before authentication. The startup rehearsal applies the saved VTY lines on a copy and checks the rest of the router configuration for drift. It does not simulate a full restart, session persistence or a real management protocol handshake.' :
           this.lesson.service === 'radio' ?

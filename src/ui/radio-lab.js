@@ -15,16 +15,7 @@ const reading = (r,desk) => {
 
 export function radioLab(bench) {
   const run = bench.run, eng = run.eng, cell = eng.s.wlan;
-  const close = () => {
-    ov.remove();
-    bench.worksheet=null;
-    if (run.finishTask()) bench.after();
-    else {
-      bench.renderDiagram();
-      bench.renderTerm();
-      bench.remember();
-    }
-  };
+  const close=()=>bench.closeWorksheet();
   let position=0;
   const selected = new Map();
   const apply = button('Apply','apply',()=>{

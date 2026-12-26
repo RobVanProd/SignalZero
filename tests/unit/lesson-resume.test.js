@@ -110,5 +110,29 @@ test('all lesson cases fit side by side, old and mismatched working copies fall 
     r.next();
     assert.equal(r.save({}).snapshot,undefined);
   }
-  assert.ok(JSON.stringify(saves).length < 500000,'ten in-progress cases fit in half a million characters');
+  assert.ok(JSON.stringify(saves).length < 500000,'all in-progress cases fit in half a million characters');
+});
+
+test('a fresh step reconstitutes the same rollback point from its plan after a live save',()=>{
+  for (const l of LESSONS) for (const s of l.steps.filter(s=>s.fresh)) {
+    const r=new LessonRun(l,{seed:11,startAt:s.id});
+    const file=r.save({});
+    assert.equal(file.snapshot,undefined);
+    const next=new LessonRun(l,{resume:JSON.parse(JSON.stringify(file))});
+    assert.deepEqual(next.st.snapshot,r.st.snapshot,l.id+' / '+s.id);
+  }
+});
+
+test('a continuing task keeps the actual configuration of the preceding step for reset',()=>{
+  const r=new LessonRun(CLINIC_LESSON,{startAt:'compare'});
+  for (const cmd of ['enable','conf t','int gi0/0','description operator checkpoint','end']) r.run('R1',cmd);
+  r.next();
+  assert.equal(r.step.id,'first');
+  const checkpoint=r.st.snapshot;
+  assert.equal(checkpoint.devices.R1.ports['Gi0/0'].description,'operator checkpoint');
+  r.run('PC-A','ping '+r.v.SRV);
+  const resumed=reload(r);
+  assert.deepEqual(resumed.st.snapshot,checkpoint);
+  resumed.reset();
+  assert.deepEqual(resumed.eng.snapshot(),checkpoint);
 });

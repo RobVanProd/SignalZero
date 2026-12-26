@@ -18,15 +18,7 @@ const pair=(name,value)=>[h('dt',{},name),h('dd',{},value)];
 
 export function portMirror(bench) {
   const run=bench.run, eng=run.eng, m=eng.s.mirror;
-  const close=()=>{
-    ov.remove();
-    bench.worksheet=null;
-    if (run.finishTask()) bench.after();
-    else {
-      bench.renderDiagram();
-      bench.remember();
-    }
-  };
+  const close=()=>bench.closeWorksheet();
   const back=control('Back to lesson','back',close,'primary');
   const upgrade=()=>{back.textContent=run.isDone()?'See result →':'Back to lesson';bench.remember();};
   const options=Object.values(eng.s.devices.SW1.ports).map(p=>[p.name,p.name+'  ·  '+(p.description||'Spare')]);

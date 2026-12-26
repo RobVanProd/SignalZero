@@ -75,11 +75,11 @@ test('practice snapshots link every lesson, call and course practical without ad
   const {data,view}=setUp();
   const initial = JSON.stringify(data);
   const {pages} = view();
-  assert.equal(new Set(pages.flatMap(o=>o.lessons.map(l=>l.id))).size,13);
+  assert.equal(new Set(pages.flatMap(o=>o.lessons.map(l=>l.id))).size,14);
   assert.equal(new Set(pages.flatMap(o=>o.calls.map(c=>c.id))).size,35);
   assert.equal(new Set(pages.flatMap(o=>o.practicals.map(p=>p.id))).size,47);
   for(const o of pages) {
-    assert.ok(o.practicals.length && o.calls.length);
+    assert.ok(o.practicals.length && o.calls.length && o.lessons.length, o.id);
     for(const call of o.calls)
       assert.ok(call.stations.some(s=>o.jobs.some(j=>j.m.id===s.field)));
   }

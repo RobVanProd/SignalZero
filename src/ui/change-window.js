@@ -15,16 +15,7 @@ export function changeWindow(bench) {
   const result=h('div',{class:'cw-report'});
   const backup=h('div',{class:'cw-backup'});
   const message=h('p',{class:'cw-response',role:'status'});
-  const close=()=>{
-    ov.remove();
-    bench.worksheet=null;
-    if (run.finishTask()) bench.after();
-    else {
-      bench.renderDiagram();
-      bench.renderTerm();
-      bench.remember();
-    }
-  };
+  const close=()=>bench.closeWorksheet();
   const finish=button('Back to lesson','back',close,'primary');
   const measure=action=>{
     const e=measureWindow(eng,action);
