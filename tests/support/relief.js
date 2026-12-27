@@ -303,7 +303,7 @@ export function reliefMountAudit(){
     addEventListener(name,action){this.events[name]=action;}
     fire(name,params){insist(this.events[name],'Missing '+name+' handler');this.events[name](params);}
   }
-  const run=(mode='standalone',raw=null,noDisk=false,target='')=>{
+  const run=(mode='standalone',raw=null,noDisk=false,target='',book=null)=>{
     const root=new Node(),head=new Node(),html=new Node();
     root.innerHTML=reliefRoot();
     const el=root.querySelector('[data-work]');
@@ -311,6 +311,7 @@ export function reliefMountAudit(){
     if(target)html.setAttribute('data-relief-open',target);
     const document={getElementById:id=>id==='sz-relief'?root:null,documentElement:html,createElement:t=>new Node(t),head};
     const win=new Node();
+    if(book)win.frameElement={szReliefBook:book};
     const disk={saved:JSON.stringify(raw),edits:0};
     win.localStorage={getItem(){if(noDisk)throw Error();return disk.saved;},setItem(key,text){if(noDisk)throw Error();disk.saved=text;disk.edits++;}};
     const calls=[];
@@ -404,6 +405,15 @@ export function reliefMountAudit(){
   off.field(0,'0','input');off.field(1,'27','input');off.click('deploy');
   const z=run('joined',JSON.parse(off.disk.saved));
   insist(z.show('Prove the repair')&&z.show('Revision')===false&&z.show('revision 1'),'Local save recovery');
+  const book={temporary:true,data:null,read(){return this.data;},write(text){this.data=text;}};
+  const closed=run('joined',null,true,'R01-guide',book);
+  closed.click('measure',0);
+  insist(JSON.parse(book.data)[2].seen[0]===0&&!closed.disk.edits,'Field frame failed to use the tab record');
+  const reopened=run('joined',null,true,'R01-guide',book);
+  insist(reopened.show('Mark a fault')&&reopened.root.querySelector('[data-save]').textContent.includes('Save progress'),'Readings or warning lost when reopening');
+  reopened.click('problem',0);
+  closed.click('problem',0);
+  insist(closed.root.querySelector('[data-save]').textContent.includes('another window'),'Late frame overwrote new progress');
   const fail=run('standalone',null,true);
   fail.click('measure',0);
   insist(fail.root.querySelector('[data-save]').textContent.includes('this window'),'Missing storage warning');
@@ -434,11 +444,16 @@ export function reliefInstallAudit(base='<!doctype html><html><head><title>SIGNA
     let observer;
     const hooks={};
     const doc={addEventListener:(k,fn)=>{hooks[k]=fn;},body:new Sim('body'),getElementById:id=>new Sim(id),createElement:n=>new Sim(n),querySelector:n=>n===menu?q:null};
+    const disk={value:'old',full:false};
+    doc.defaultView={localStorage:{
+      getItem:key=>{must(key==='signalzero.relief.v1','Unexpected read');return disk.value;},
+      setItem:(key,value)=>{if(disk.full)throw Error('Full');must(key==='signalzero.relief.v1','Unexpected write');disk.value=value;},
+    }};
     let q=new Sim('nav');
     class Watch {constructor(update){observer=update;}observe(){}}
     class Query {constructor(s){this.query=s;}has(word){return this.query.split('&').includes(word);}}
     new Function('document','location','MutationObserver','URLSearchParams',host)(doc,{search:path},Watch,Query);
-    if(path==='lesson'||path==='playtest'){must(!observer&&!q.children.length,'Attached during '+path);return;}
+    if(path==='lesson'||path==='playtest'){must(!observer&&!q.children.length&&!doc.szReliefBook,'Attached during '+path);return;}
     observer([{addedNodes:[{}]}]);
     if(menu){
       must(q.children.length===1,'Launcher count');
@@ -446,6 +461,17 @@ export function reliefInstallAudit(base='<!doctype html><html><head><title>SIGNA
     }
     const d=doc.body.children[0];
     must(d?.open&&d.children[1]?.srcdoc===frame,'Wrong game copy');
+    const book=doc.szReliefBook;
+    must(book===d.children[1].szReliefBook&&book.read()==='old','Progress at title differs from frame');
+    book.write('first');
+    must(!book.temporary&&disk.value==='first','Persistent storage unavailable');
+    disk.full=true;
+    book.write('second');
+    must(book.temporary&&book.read()==='second'&&disk.value==='first','Full disk did not retain tab progress');
+    disk.full=false;
+    disk.value='another tab';
+    book.write('third');
+    must(book.read()==='third'&&disk.value==='another tab','Temporary field record overwrote a newer save');
     d.children[0].children[0].handlers.click();
     must(!d.isConnected&&!d.open,'Menu did not return');
     if(menu){
@@ -456,6 +482,7 @@ export function reliefInstallAudit(base='<!doctype html><html><head><title>SIGNA
       send('R01\" onload=\"oops');must(!accepted,'Unexpected order crossed the frame');
       send('R25');const chosen=doc.body.children.at(-1);
       must(accepted&&chosen.children[1].srcdoc.includes('data-relief-open="R25-solo"'),'Missed direct order');
+      must(chosen.children[1].szReliefBook.read()==='third','Temporary record lost on return');
       chosen.children[0].children[0].handlers.click();must(returned,'Did not return to the route');
       q=new Sim('nav');
       observer([{addedNodes:[{}]}]);must(q.children.length===1,'Lost launcher after title redraw');

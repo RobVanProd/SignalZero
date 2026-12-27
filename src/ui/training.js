@@ -8,7 +8,9 @@ import { routeProgress, suggestTopic, trainingSummary, trainingReceipt } from '.
 function readField() {
   let receipts = null, warning = '';
   try {
-    receipts = JSON.parse(window.localStorage.getItem('signalzero.relief.v1') || 'null');
+    const book = document.szReliefBook;
+    receipts = JSON.parse((book ? book.read() : window.localStorage.getItem('signalzero.relief.v1')) || 'null');
+    if (book?.temporary) warning = 'Field progress is temporary. In Relief shift, save a progress file before closing or reloading this tab.';
     if (receipts !== null && (!Array.isArray(receipts) || receipts[0] !== 1 || !receipts[1] || typeof receipts[1] !== 'object')) {
       throw Error('Invalid receipt book');
     }
@@ -44,7 +46,7 @@ export function incidentPractice(app, mission) {
     const receipt = trainingReceipt(order, app.progress, receipts);
     const state = receipt?.later ? 'Repeated independently after a day.' : receipt?.first ? 'Independent repair on file.' :
       receipt?.closed ? 'Repaired. Try another layout solo.' : 'Return to this report whenever you like. Your shift stays paused.';
-    note.textContent = warning || state;
+    note.textContent = warning ? state + ' ' + warning : state;
     review.hidden = !receipt?.closed;
   }
   refresh();

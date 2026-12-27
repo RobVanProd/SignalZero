@@ -71,11 +71,25 @@ try {
   }
   const p = await browser.newPage();
   p.on('pageerror', err => errors.push(String(err)));
+  // Simulate an offline browser which permits the campaign save but blocks field storage.
+  await p.addInitScript(() => {
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === 'signalzero.relief.v1') throw new DOMException('Storage blocked', 'SecurityError');
+      return get.call(this, key);
+    };
+  });
   await p.goto(at('signal-zero.html'));
   const launch = p.locator('[data-relief-launch]:visible').first();
   await launch.click();
   const relief = p.frameLocator('dialog[aria-label="Relief shift"] iframe');
   await relief.getByRole('heading', {name:'Two green lights'}).waitFor();
+  await relief.getByText(/Progress is kept in this window only/).waitFor();
+  await relief.locator('button[data-do="measure"][data-v="0"]:visible').first().click();
+  await relief.getByRole('button', { name: 'Mark a fault' }).waitFor();
+  await p.getByRole('button', {name:/Return to SIGNAL/}).click();
+  await launch.click();
+  await relief.getByRole('button', { name: 'Mark a fault' }).waitFor();
   await p.getByRole('button', {name:/Return to SIGNAL/}).click();
   await launch.waitFor();
   assert.equal(await p.locator('dialog[aria-label="Relief shift"]').count(), 0);

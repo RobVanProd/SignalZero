@@ -6,6 +6,7 @@ export function reliefStyles(){
 #sz-relief {--rz-dim:color-mix(in srgb,var(--foreground) 78%,var(--background)); --rz-print:color-mix(in srgb,var(--viz-series-1) 9%,var(--background)); --rz-ink:var(--foreground);--rz-line:color-mix(in srgb,var(--foreground) 20%,var(--background)); --rz-mono:ui-monospace,"Cascadia Code",Consolas,monospace; --rz-note:color-mix(in srgb,var(--purple) 35%,var(--foreground));overflow-wrap:anywhere;min-width:0}
 #sz-relief .rz-stack,#sz-relief [data-work] {display:grid;grid-template-columns:minmax(0,1fr);gap:.78em;min-width:0}
 #sz-relief [data-work]{gap:1em}
+#sz-relief [data-save]:not(:empty){padding:.75em 1em;background:var(--rz-print);border-inline-start:4px solid var(--orange);color:var(--rz-ink)}
 #sz-relief .rz-stack:empty,#sz-relief [data-warning]:empty,#sz-relief [data-delta]:empty{display:none}
 #sz-relief .rz-city{display:grid;grid-template-columns:minmax(0,1fr);gap:.3em}
 #sz-relief .rz-city svg{display:block;width:100%;max-height:100px}

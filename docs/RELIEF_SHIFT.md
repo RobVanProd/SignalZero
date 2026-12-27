@@ -82,7 +82,7 @@ Earlier progress files retain the original district lamps for R01–R50. Closing
 - **Delayed** requires another independent attempt begun at least 24 hours after the first independent close. The site must differ and the original settings must fail there.
 - Leaving after a first measurement records an unfinished attempt. The CSV keeps the first unfinished attempt, first close, latest close and counts, plus the open order if it has a reading. A missing closure is meaningful in a trial. The log is local and editable, so it is unsuitable for proctored assessment.
 
-Progress belongs to this browser and the `signalzero.relief.v1` key. Browsers can isolate local files from each other or block storage. **Progress files** saves and restores a JSON backup including the current notes. The CSV excludes free text. Importing a backup replaces this track’s local record. It does not write the campaign or course saves. Use separate browser profiles for separate learners.
+Progress belongs to this browser and the `signalzero.relief.v1` key. Browsers can isolate local files from each other or block storage. In the combined game, if storage is full or blocked, you can still leave and reopen a field order during the same visit. The title screen and the workbench share the temporary record. Before reloading or closing the tab, choose **Progress files → Save progress**. Restore the JSON backup in the same menu to carry forward the results and your current notes. The CSV excludes free text. Importing a backup replaces this track’s local record. It does not write the campaign or course saves. Use separate browser profiles for separate learners.
 
 ## Checking transfer
 

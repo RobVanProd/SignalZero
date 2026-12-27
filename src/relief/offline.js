@@ -35,11 +35,17 @@ import { PLACE } from '../brand/halden.js';
 
 export function reliefMount(root,joined=false) {
   const engine=reliefEngine(), key='signalzero.relief.v1';
+  const book=joined?window.frameElement?.szReliefBook:null;
   const el=root.querySelector('[data-work]'),status=root.querySelector('[data-save]');
   const warn=str=>{status.textContent=str;};
-  const cant='Progress is kept in this window only. Save a progress file before you close it.';
+  const cant='Progress is kept in this window only. Choose Progress files → Save progress before closing or reloading.';
+  const read=()=>JSON.parse((book?book.read():window.localStorage.getItem(key))||'null');
   const local=()=>{
-    try {return JSON.parse(window.localStorage.getItem(key)||'null');}
+    try {
+      const value=read();
+      if(book?.temporary)warn(cant);
+      return value;
+    }
     catch{warn(cant);return null;}
   };
   const saved=local();
@@ -52,12 +58,12 @@ export function reliefMount(root,joined=false) {
     if(latest===serialized)return;
     try{
       // A stale tab must never silently replace work saved on another shift.
-      const prior=JSON.parse(window.localStorage.getItem(key)||'null');
-      if(latest!==null&&JSON.stringify(prior)!==latest){
+      if(latest!==null&&JSON.stringify(read())!==latest){
         warn('Progress changed in another window. Save a progress file here or return to the newer copy.');return;
       }
-      window.localStorage.setItem(key,serialized);
-      latest=serialized;warn('');
+      if(book)book.write(serialized);
+      else window.localStorage.setItem(key,serialized);
+      latest=serialized;warn(book?.temporary?cant:'');
     }catch{warn(cant);}
   }
   const edited=save;
@@ -159,6 +165,27 @@ export function reliefHost(documentText){
   const params=new URLSearchParams(location.search);
   if(params.has('playtest')||params.has('lesson'))return;
   const marker='data-relief-launch';
+  // A srcdoc frame can have different storage permissions from the downloaded game.
+  // Use the game's origin, and keep a private copy for this tab if saving fails.
+  // A reload or reset discards the temporary copy. Never copy it back automatically.
+  const book={
+    temporary:false,latest:null,
+    read(){
+      if(!this.temporary){
+        try{ this.latest=document.defaultView.localStorage.getItem('signalzero.relief.v1'); }
+        catch{this.temporary=true;}
+      }
+      return this.latest;
+    },
+    write(raw){
+      if(!this.temporary){
+        try{document.defaultView.localStorage.setItem('signalzero.relief.v1',raw);}
+        catch{this.temporary=true;}
+      }
+      this.latest=raw;
+    },
+  };
+  document.szReliefBook=book;
   let onScreen=false;
   function launch(source,request=null){
     if(onScreen)return;
@@ -169,6 +196,7 @@ export function reliefHost(documentText){
     bar.style.cssText='height:54px;display:flex;align-items:center;padding:0 1em;border-bottom:1px solid var(--rule2)';
     exit.type='button';exit.className='btn ghost';exit.textContent='← Return to SIGNAL//ZERO';
     exit.style.cssText='pointer-events:auto;min-height:44px;color:var(--paper)';
+    frame.szReliefBook=book;
     frame.setAttribute('title','Relief shift work orders');
     frame.style.cssText='display:block;width:100%;height:calc(100% - 54px);border:0;pointer-events:auto';
     // Only an order number and the two established play modes can cross into the iframe.
@@ -288,8 +316,8 @@ export function reliefFiles(root,get,replace,joined) {
 
 export function reliefRoot(){
   return `<div id="sz-relief">
-  <div data-work>Preparing the ticket hall…</div>
   <div class="rz-sub" data-save role="status"></div>
+  <div data-work>Preparing the ticket hall…</div>
   <div data-files class="rz-files"></div>
 </div>`;
 }
