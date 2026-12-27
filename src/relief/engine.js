@@ -10,12 +10,27 @@ import { remote } from './sites/remote.js';
 import { dispatch } from './sites/dispatch.js';
 import { recovery } from './sites/recovery.js';
 
+import { junction } from './sites/junction.js';
+import { paging } from './sites/paging.js';
+import { airfield } from './sites/airfield.js';
+import { crossing } from './sites/crossing.js';
+import { plant } from './sites/plant.js';
+import { hosting } from './sites/hosting.js';
+import { rollout } from './sites/rollout.js';
+import { observer } from './sites/observer.js';
+import { clockroom } from './sites/clockroom.js';
+import { registry } from './sites/registry.js';
+import { foundry } from './sites/foundry.js';
+import { witness } from './sites/witness.js';
+import { continuity } from './sites/continuity.js';
+import { opening } from './sites/opening.js';
+
 export function district(n) {
-  return [patchbay,concourse,riser,v6ward,radio,fabric,quay,remote,dispatch,recovery][n];
+  return [patchbay,concourse,riser,v6ward,radio,fabric,quay,remote,dispatch,recovery,junction,paging,airfield,crossing,plant,hosting,rollout,observer,clockroom,registry,foundry,witness,continuity,opening][n];
 }
 
 export function reliefEngine() {
-  const count=50, variants=12, interval=24*3600000;
+  const count=120, variants=12, interval=24*3600000;
   const code=i=>'R'+String(i+1).padStart(2,'0');
   const circuits=[
     ['Patch leads','Cable register','Phone VLAN','Link bundle'],
@@ -27,7 +42,21 @@ export function reliefEngine() {
     ['Allocation','Private path','Access group','Return ACL'],
     ['Remote pool','Split tunnel','Jump host','Audit log'],
     ['Console','SNMP','Flow rates','WAN policy'],
-    ['Event clock','Restore chain','Readiness','Cutover']
+    ['Event clock','Restore chain','Readiness','Cutover'],
+    ["Virtual gateway","Routed VLAN","Route source","Spanning tree"],
+    ["Phone boot","Audience","Server selection","Carrier policy"],
+    ["Channel plan","Antenna","Roaming","Control plane"],
+    ["Carrier","Field network","Noise","Jumbo path"],
+    ["Distribution","Power","Environment","Rack plan"],
+    ["Virtual edge","Data boundary","Service model","Elastic pool"],
+    ["First boot","Inventory","Version history","Maintenance"],
+    ["Mirror","Telemetry","Outage budget","Discovery"],
+    ["Local overrides","Zone trust","Resolver transport","Time source"],
+    ["Trust chain","Access decision","Key rotation","Data handling"],
+    ["Device groups","Admission","Web policy","Screened subnet"],
+    ["Neighbor records","Name integrity","Path evidence","Decoys"],
+    ["Risk review","Handling alerts","Privacy","Tabletop"],
+    ["Subnet plan","Power and ports","Application path","Cutover"]
   ];
   const checkIndex=(i,max)=>Number.isInteger(i)&&i>=0&&i<max;
   const option=(f,x)=>f.choices?f.choices.includes(x):Number.isInteger(x)&&x>=f.lo&&x<=f.hi;
@@ -36,7 +65,7 @@ export function reliefEngine() {
     const group=i%5, mixed=group===4, sector=Math.floor(i/5);
     const site=district(sector)(n), labels=circuits[sector];
     const pairs=[[0,1],[1,3],[0,2,3],[0,3],[1,2],[0,1,2],[2,3],[0,2],[1,2,3],[0,1,3],[1,2],[0,3]];
-    const faults=mixed?pairs[(n+sector*5)%pairs.length]:[group];
+    const faults=mixed&&site.commission?[0,1,2,3]:mixed?pairs[(n+sector*5)%pairs.length]:[group];
     const work=site.work, title=mixed?site.order:work[group].title;
     const skills=[...new Set((mixed?work:[work[group]]).flatMap(w=>w.skills))].sort();
     const all=work.flatMap((w,g)=>w.controls.map(f=>({...f,g})));
@@ -82,7 +111,7 @@ export function reliefEngine() {
     const order=Array.from({length:variants},(_,j)=>(previous<0?j:(previous+5+j)%variants));
     const changed=m=>!carried||(!wouldWork(m,carried.values)&&m.n!==previous);
     const later=m=>!due||(!wouldWork(m,first.values)&&m.n!==first.n);
-    const altered=m=>!m.mixed || previous<0 || prepare(i,previous).faults.join()!==m.faults.join();
+    const altered=m=>m.site.commission||!m.mixed || previous<0 || prepare(i,previous).faults.join()!==m.faults.join();
     for (const strict of [true,false]) {
       for(const n of order) {
         const m=prepare(i,n);
@@ -98,9 +127,10 @@ export function reliefEngine() {
   }
   const same=(x,y)=>Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&x.every((v,j)=>v===y[j]);
   const dirty=s=>!same(s.live,s.draft);
-  const flagged=(m,s)=>new Set(s.flags.map(k=>m.tests[k]?.g)).size;
+  const faultGroups=(m,s)=>new Set(s.flags.filter(k=>!m.mixed||!m.tests[k]?.aggregate).map(k=>m.tests[k]?.g));
+  const flagged=(m,s)=>faultGroups(m,s).size;
   const related=(m,s)=>m.tests.filter(t=>t.g===m.group&&!s.safe.includes(t.k)&&!s.flags.includes(t.k));
-  const enough=(m,s)=>flagged(m,s)>=(m.mixed?2:1)&&s.safe.length>0&&(m.mixed||!related(m,s).length);
+  const enough=(m,s)=>flagged(m,s)>=(m.mixed?(m.site.commission?4:2):1)&&s.safe.length>0&&(m.mixed||!related(m,s).length);
   const need=(m,s)=>[...new Set([...m.proof,...s.safe,...s.flags,...(s.applied?m.tests.filter(t=>!m.read(s.live,t.k).ok).map(t=>t.k):[])])];
   const untested=(m,s)=>need(m,s).filter(k=>!s.post.includes(k));
   const bad=(m,s)=>s.post.filter(k=>!m.read(s.live,k).ok);
@@ -110,7 +140,7 @@ export function reliefEngine() {
         const left=related(m,s);
         if(left.length)return (left.find(t=>t.k===m.lead.k)||left[0]).k;
       }
-      const groups=new Set(s.flags.map(k=>m.tests[k].g));
+      const groups=faultGroups(m,s);
       const untraced=m.broken.find(t=>m.faults.includes(t.g)&&!groups.has(t.g));
       if(untraced)return untraced.k;
       if(!s.safe.length)return m.steady.k;
@@ -192,7 +222,7 @@ export function reliefEngine() {
     s.phase='forecast';s.question=ask(m,s.live);return true;
   }
   function evidence(m,s,plan=s.live){
-    const marked=new Set(s.flags.map(k=>m.tests[k].g));
+    const marked=faultGroups(m,s);
     const changed=m.all.flatMap((f,j)=>m.start[j]!==plan[j]?[j]:[]);
     const blind=[...new Set(changed.map(j=>m.all[j].g))].filter(g=>!marked.has(g));
     return {changed,blind};

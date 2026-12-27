@@ -157,7 +157,7 @@ export function reliefController(e,received,clock=()=>Date.now()) {
       case 'example':if(s.coach)v.showHelp=!v.showHelp;break;
       case 'prepare':
         if(e.editPlan(m,s)){v.copy=null;v.reveal=false;v.focus='change';}
-        else note('Classify the readings for this repair, or two different faults on a mixed call. Protect at least one working service.',true);
+        else note(m.mixed&&m.site.commission?'Mark a fault on each system and preserve a working control. The combined platform test alone cannot identify a cause.':'Classify the readings for this repair, or two different faults on a mixed call. Protect at least one working service.',true);
         break;
       case 'back':if(e.backToPanel(s)){v.copy=null;v.focus='survey';}break;
       case 'discard':if(e.discard(s)){v.copy=null;note('Draft cleared. The live site stayed as it was.');}break;

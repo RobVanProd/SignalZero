@@ -25,7 +25,7 @@ export function v6ward(n) {
     ['Cart',`VLAN ${vlan}`,'R1','Clinic DNS'],
     [
     job('Who gives the cart a router?','1.8 3.4 5.3','A technician assumes that receiving an address also gives the cart its default route. Check both against the plan.',
-      'IPv6 router advertisements (RAs) carry a default-router lifetime independently of address configuration. A router can announce a prefix without offering itself as a default. The autonomous flag allows the usual Ethernet client to make its own address from a /64.',
+      'IPv6 router advertisements (RAs) carry a default-router lifetime independently of address configuration. A router can announce a prefix without offering itself as a default. With stateless address autoconfiguration (SLAAC), the autonomous flag lets this Ethernet client form its own address from a /64.',
       `Read the prefix at R1 before looking at the switch. A managed cart must receive its address from the server. Multiply the interval by two and by three to find the accepted lifetime range.`,
       [num('len','Announced prefix length',64,n%3===0?60:64,48,80,'bits'),choose('flag','Autonomous flag',slaac?'On':'Off',n%3===1?(slaac?'On':'Off'):slaac?'Off':'On',['On','Off']),num('life','Router lifetime',reserve*2+10,n%3===2?reserve*2+10:n%3===1?reserve:0,0,900,'s')],
       [meter('Router advertisement','R1 · inspect prefix option',`Announce /64 · ${slaac?'allow autonomous addresses':'server addresses only'}`,c=>

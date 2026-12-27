@@ -47,6 +47,7 @@ export function reliefSketch(m,g,fields) {
   const box=(title,markup)=>`<div class="rz-drawing">${tag(title)}${markup}</div>`;
   const span=(name,low,high,scale,caption,i)=>`<div class="rz-bar">${esc(name)} <b>${esc(caption)}</b><div class="rz-track"><i style="margin-left:${100*low/scale}%;width:${Math.max(0,100*(Math.min(high,scale)-low)/scale)}%;background:var(--viz-series-${i})"></i></div></div>`;
   const signal=(title,list)=>box(title,flow(list));
+  if(m.work[g].sketch)return m.work[g].sketch(c,{signal,box,flow,bar,span});
   if(m.sector===0&&g===0) {
     const fixed=['01','02','03','04'][(m.n+3)%4];
     const outs=m.all[0].choices.slice().sort(),a=outs.indexOf(c.records),b=outs.indexOf(c.guest);
@@ -101,17 +102,21 @@ export function reliefSkyline({m,log}){
   const {esc}=reliefMarkup();
   // West to east, using the same seven districts as Halden's main skyline.
   const city=[
-    ['Data Quay',[5],48,128,54],['City Clinic',[3],193,104,42],['Ward B',[2],323,94,63],
-    ['Central Station',[0,1,9],434,181,40],['The Watch',[6,7],630,99,61],
-    ['Dispatch',[4],761,79,36],['Branch clinic',[8],865,111,48]
+    ['Data Quay',[5,15,16],48,128,54],['City Clinic',[3,18,19],193,104,42],['Ward B',[2,14,20],323,94,63],
+    ['Central Station',[0,1,9,10,23],434,181,40],['The Watch',[6,7,17,21],630,99,61],
+    ['Dispatch',[4,11,12],761,79,36],['Branch clinic',[8,13,22],865,111,48]
   ];
   const blue='var(--viz-series-1)',lamp='var(--orange)',night='var(--background)';
   const closed=i=>!!log[i*5+4]?.count;
   const area=city.find(r=>r[1].includes(m.sector));
-  const complete=city.filter(r=>r[1].every(closed));
+  // Keep the original district lamps earned by an earlier save. The new areas add a roof light.
+  const lit=list=>list.filter(i=>i<10).every(closed);
+  const covered=list=>list.some(i=>i>=10)&&list.filter(i=>i>=10).every(closed);
+  const complete=city.filter(r=>lit(r[1]));
+  const extended=city.filter(r=>covered(r[1]));
   const stars=Array.from({length:36},(_,i)=>`<circle cx="${i*191%998}" cy="${(i*31+7)%57}" r="1" fill="${blue}" opacity=".4"/>`).join('');
   const huts=city.map(([name,list,x,w,h],i)=>{
-    const live=list.every(closed),color=live?lamp:blue,center=w/2;
+    const live=lit(list),color=live?lamp:blue,center=w/2;
     const roof=[
       '<path d="M9 0v-16h21v16M39 0v-12h22v12M70 0v-16h21v16M100 0v-12h18v12"/>',
       '<path d="M36 0v-30h32V0M52-24v18M43-15h18"/>',
@@ -127,11 +132,13 @@ export function reliefSkyline({m,log}){
       const region=list[col%list.length],lit=closed(region)||log[region*5+row%4]?.count;
       return `<rect x="${7+col*16}" y="${6+row*11}" width="10" height="5" opacity="${lit?1:.25}" fill="${lit?lamp:blue}"/>`;
     }).join('');
-    return `<g transform="translate(${x} ${92-h})"><g fill="${night}" stroke="${color}" stroke-width="2">${roof}<rect width="${w}" height="${h}"/></g>${panes}</g>`+
+    const beacon=covered(list)?`<circle cx="${center}" cy="-5" r="5" fill="${lamp}" stroke="${night}" stroke-width="1.5"/>`:'';
+    return `<g transform="translate(${x} ${92-h})"><g fill="${night}" stroke="${color}" stroke-width="2">${roof}<rect width="${w}" height="${h}"/></g>${panes}${beacon}</g>`+
       (list.includes(m.sector)?`<path d="M${x+1} 100h${w-2}" stroke="${color}" stroke-width="4"/>`:'');
   }).join('');
-  const label=complete.length?'Restored · '+complete.map(r=>r[0]).join(', '):'Close the mixed calls in each district to light it.';
+  const label=[complete.length?'Restored · '+complete.map(r=>r[0]).join(', '):'Close the first ten mixed calls to light districts.',
+    extended.length?'Roof lights · '+extended.map(r=>r[0]).join(', '):'Later mixed calls switch on roof lights.'].join('   /   ');
   return `<div class="rz-city"><svg role="img" aria-label="${esc(label)}" viewBox="0 0 1000 106">${stars}<path d="M0 93H1000" stroke="${blue}"/>${huts}</svg>`+
-    `<div class="rz-micro">${esc(area[0])}   /   ${complete.length} of 7 districts lit</div>`+
+    `<div class="rz-micro">${esc(area[0])}   /   ${complete.length} of 7 districts lit   /   ${extended.length} of 7 roof lights</div>`+
     `<div class="rz-sub">${esc(label)}</div></div>`;
 }

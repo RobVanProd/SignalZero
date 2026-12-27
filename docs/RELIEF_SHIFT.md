@@ -8,7 +8,7 @@ A green link light tells you that a cable has a link. Can you prove which networ
 
 The original 12 campaign incidents teach a sequence of repairs on a connected network. The course has a much wider scope. A player might remember the correct cable or repeat a command without understanding which reading rules out another cause. This track changes the plant, the failed measurements and the conditions that must survive the repair.
 
-The count is **50 work orders**. Each has 12 site plans. Those 600 combinations reuse ten equipment models. An objective tag links a task to a topic for study. It does not establish mastery of every bullet under that objective. See [the per-order crosswalk](RELIEF_ORDERS.csv). Existing campaign and course completion rules are unchanged.
+There are **96 focused work orders and 24 mixed calls** in 24 work areas. The 120 orders each have 12 site plans. Those 1,440 combinations reuse the same equipment models within an area. The final call requires evidence on four systems. An objective tag links a task to a topic for study. It does not establish mastery of every bullet under that objective. See [the per-order crosswalk](RELIEF_ORDERS.csv). Existing campaign and course completion rules are unchanged.
 
 | Orders | Work area | Instruments and systems | Mixed call |
 | --- | --- | --- | --- |
@@ -22,6 +22,20 @@ The count is **50 work orders**. Each has 12 site plans. Those 600 combinations 
 | R36–R40 | Outside maintenance | Remote pool, Split tunnel, Jump host, Audit log | The contractor’s hour |
 | R41–R45 | Reach it during an outage | Console, SNMP, Flow rates, WAN policy | The line that calls for help |
 | R46–R50 | The first train | Event clock, Restore chain, Readiness, Cutover | The departure board |
+| R51–R55 | When a router disappears | Virtual gateway, Routed VLAN, Route source, Spanning tree | Pull the primary feed |
+| R56–R60 | Move the right conversation | Phone boot, Audience, Server selection, Carrier policy | All stations stand by |
+| R61–R65 | Bring up the roof radios | Channel plan, Antenna, Roaming, Control plane | The crew changes floors |
+| R66–R70 | Restore the mobile unit | Carrier, Field network, Noise, Jumbo path | The mobile ward |
+| R71–R75 | Commission the wiring room | Distribution, Power, Environment, Rack plan | The room inspection |
+| R76–R80 | Open a cloud clinic | Virtual edge, Data boundary, Service model, Elastic pool | A second shift at the quay |
+| R81–R85 | Stage a controlled rollout | First boot, Inventory, Version history, Maintenance | No surprises at first boot |
+| R86–R90 | Read the monitoring desk | Mirror, Telemetry, Outage budget, Discovery | When the dashboard went quiet |
+| R91–R95 | Reconcile names and clocks | Local overrides, Zone trust, Resolver transport, Time source | The wrong ward at noon |
+| R96–R100 | Protect the appointment desk | Trust chain, Access decision, Key rotation, Data handling | First patient of the day |
+| R101–R105 | Fence off the plant network | Device groups, Admission, Web policy, Screened subnet | An open day at the plant |
+| R106–R110 | Reconcile suspicious reports | Neighbor records, Name integrity, Path evidence, Decoys | Two versions of the same night |
+| R111–R115 | Rehearse the response plan | Risk review, Handling alerts, Privacy, Tabletop | The walk-through before opening |
+| R116–R120 | Open the east concourse | Subnet plan, Power and ports, Application path, Cutover | The first train home |
 
 ## First shift
 
@@ -29,7 +43,16 @@ The count is **50 work orders**. Each has 12 site plans. Those 600 combinations 
 2. Choose **Plan the repair**. Work on a draft. Use **Try the draft on a copy** to see the effect of one change. The test copy cannot satisfy the real work order. **Show one working plan** is available when you are stuck.
 3. Apply to the simulated site. Take fresh readings on the changed service, required dependencies and the protected controls. A failed change can be revised or rolled back. Every deployment invalidates older proof.
 4. Predict what would happen if the crew put one or more settings back. A copy runs that experiment. Compare actual before and after readings. Predicting incorrectly leaves a repaired service intact and records a practice attempt.
-5. Try the order **Solo** at a changed site. Then try the area’s fifth order. A mixed call contains two or three faults. A downstream failure can have an upstream cause. Check the whole path before deploying.
+5. Try the order **Solo** at a changed site. Then try the area’s fifth order. The first 23 mixed calls have faults on two or three systems. In R120 all four need attention. A downstream failure can have an upstream cause. Check the whole path before deploying.
+
+## Two ways to practice
+
+- **Follow a service** through one area. For example, R91 compares local and authoritative name lookups. R92 checks the validity of a signed release. R93 routes a client to an approved encrypted resolver. R94 lines up event clocks. Take R95 solo to find the combination of problems in a different clinic.
+- **Follow a concept** from the title screen. Open Training route, choose the objective and expand More practice. Pick a skill by its description. Choose Guided for a demonstration or Solo for an unfamiliar site. Extra work can be repeated without affecting your assigned three tasks.
+
+In **R120**, the platform rehearsal reports whether the whole system works. Find a direct failed reading in each of the four systems and protect a working control. The combined result alone cannot open the change panel. Test the address plan, ports and power, application and release conditions after deploying. An unexpected guest permission still fails even if a ticket sale succeeds.
+
+Earlier progress files retain the original district lamps for R01–R50. Closing the later mixed calls in a district adds a roof light. A lamp records service restoration. Independent attempts and later checks are counted separately.
 
 ## What the board records
 
@@ -52,7 +75,7 @@ The software checks test model behavior. No study of new learners or subsequent 
 ## Model and build notes
 
 - These are local simulations with bounded controls. No packets reach real networks. The meter outputs are calculated from the current settings. The model does not implement a complete vendor operating system.
-- Read the limits on each work order. The camera power values are switch-side figures. Cooling uses an explicit rack estimate. The 2.4 GHz plan uses channels 1–11. MTU and MSS examples use the stated headers. Provider reservations, ACL windows, time offsets and care-site policies are scenario assumptions.
+- Read the limits on each work order. The camera power values are switch-side figures. Cooling uses an explicit rack estimate. The 2.4 GHz plan uses channels 1–11. MTU and MSS examples use the stated headers. Provider reservations, ACL windows, wireless permits, time offsets and clinic policies are scenario assumptions. Never use an exercise to authorize a live production, safety or compliance decision.
 - `npm ci` and `npm run build` generate both HTML files. Run `npm test` for the full suite or `node --test tests/unit/relief.test.js` for this track. `node tests/browser/relief.mjs` uses Playwright Chromium after `npx playwright install chromium`. Restart the development watcher after editing the workbench modules.
 - The sites in `src/relief/sites/` own the device fields, checks, explanations and incident variations. The engine evaluates actual observations, maintains a rollback state and selects changed sites. The controller and views keep live readings, drafts and rehearsal copies separate.
 - The offline builder includes only the runtime functions in `reliefProgram`. It writes the assembled workbench into the combined file as an isolated document. The browser attachment leaves playtest routes alone. There are no external scripts or fonts in the standalone track.

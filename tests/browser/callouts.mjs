@@ -11,6 +11,14 @@ async function smokeCallDesk(page) {
   await page.getByRole('button', {name: /Training route/}).click();
   const picker = page.getByRole('combobox', { name: 'Network+ objective' });
   assert.equal(await picker.locator('option').count(), 25);
+  await picker.selectOption('5.1');
+  await page.locator('summary').filter({hasText:'More practice for 5.1'}).click();
+  await page.locator('[data-more="R120-Guided"]').click();
+  const finalCall = page.frameLocator('dialog[aria-label="Relief shift"] iframe');
+  await finalCall.getByRole('heading', {name:'The first train home'}).waitFor();
+  await page.getByRole('button', {name:/Return to SIGNAL/}).click();
+  assert.equal(await picker.inputValue(), '5.1');
+  await picker.selectOption('1.1');
   await page.locator('[data-training="R01"]').click();
   const desk = page.frameLocator('dialog[aria-label="Relief shift"] iframe');
   await desk.getByRole('heading', { name: 'Two green lights' }).waitFor();

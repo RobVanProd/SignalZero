@@ -8,13 +8,13 @@ The original exam course has 47 practical exercises. Their declared point lists 
 
 ## Choose what to do next
 
-From the title screen, open **Training route** and pick an objective. The first tile supplies coaching, the second starts a solo assignment and the third opens the matching course practical. The menu also lets you revisit either task with or without help. The three checks are an assignment record. The exam course keeps its own bar and its own evidence.
+From the title screen, open **Training route** and pick an objective. The first tile supplies coaching, the second starts a solo assignment and the third opens the matching course practical. The menu also lets you revisit either task with or without help. **More practice** names a concrete skill for each extra case, with a choice of Guided or Solo. All 120 field orders, 48 room cases and 47 course practicals are available through these topic menus. The three checks are an assignment record. The exam course keeps its own bar and its own evidence.
 
-Start with **Lesson 1** if the player does not yet know how to read an address and mask. Play the first campaign incidents with the coach. For each row below, take the first file with support, work the second without it and then try the listed practical in the Network+ course. Some rows reinforce different parts of an objective. The later call is not a substitute for a repeat of the initial skill. Use a changed layout for that repeat.
+Start with **Lesson 1** if the player does not yet know how to read an address and mask. Play the first campaign incidents with the coach. For each row below, take the first file with support, work the second without it and then try the listed practical in the Network+ course. Some rows reinforce different parts of an objective. To repeat the initial skill, return to its file and choose a changed layout.
 
 - **M** is the persistent room campaign. Open Incident replay for completed work.
 - **C** is the [Call desk](CALL_DESK.md). It has 22 single-fault files, 20 doubles and six triples.
-- **R** is [Relief shift](RELIEF_SHIFT.md). It has 40 focused work orders and ten mixed calls.
+- **R** is [Relief shift](RELIEF_SHIFT.md). It has 96 focused work orders and 24 mixed calls.
 - **Course** means the practical under the matching objective in the Network+ course.
 
 | Objective | Guided → solo | What to demonstrate | Further work | Course practical |
@@ -45,10 +45,16 @@ Start with **Lesson 1** if the player does not yet know how to read an address a
 | 5.4 Performance issues | R44 → C47 | Choose a path by delay, jitter and loss, then prove that a repaired call sounds clear. | Distinguish congestion, high latency and wireless contention on new traces. | One complaint, four measurements |
 | 5.5 Tools and commands | C10 → C28 | Use name lookups and routing output to isolate two different stale entries. | Choose an appropriate instrument when the familiar console is unavailable. | Six tickets without their tools |
 
+## Where to find a particular skill
+
+The [point index](POINT_PRACTICE.csv) lists all 416 entries in this game’s syllabus, including its extra encapsulation point. The course column uses the practical exercises’ own point lists. The next column lists related focused work in R51–R119, where a topic can be part of a meter, an example, a policy or an explanation. The last two columns identify selected older cases and what to look for there. Blank cells indicate no link of that kind. A single reference does not assess an entire skill.
+
+Of the 148 course points without an original practical tag, 139 have a link to a new focused order. Nine more have related opportunities in the earlier workbench, campaign or Call desk. For instance, R44 makes the player select a viable path across different carriers, while C05 requires a duplex repair through the room console. Use this index to identify what still needs a separate lab or instructor check.
+
 ## How to check learning
 
 Give a learner an unseen mixed call. Before any change, have them demonstrate one failed and one working path and predict what their change will affect. Record the first instrument, each hint, damage to a working path, whether the affected user recovered and whether the learner stopped. Ask them to produce a short handover with the cause and the evidence.
 
 After 48–72 hours, give the player a different layout and a similar symptom with a different cause. Ask them to distinguish the two. Use a separately authored practical or supervised equipment lab to test transfer. The mock exams complement this with breadth, vocabulary and timing. No human trial of this expansion or exam pass-rate study has been completed.
 
-The [case index](CALLOUTS.csv), [work order index](RELIEF_ORDERS.csv) and [coverage table](PRACTICE_COVERAGE.csv) are for assignment and review. They can reveal the cause of an incident. Objective tags count appearances and overlap. They are not a grade.
+The [case index](CALLOUTS.csv), [work order index](RELIEF_ORDERS.csv) and [coverage table](PRACTICE_COVERAGE.csv) are for assignment and review. They can reveal the cause of an incident. Objective tags count appearances and overlap. A tag alone carries no grade.

@@ -124,6 +124,1381 @@ function fieldTools(seed) {
   return {pick,rotated,num,choose,meter,job,show,yes,time,range,pct,station};
 }
 
+function siteLab(n) {
+  const { pick, rotated, num, choose, meter, show, station } = fieldTools(n);
+  const read = (title, method, target, measure) => meter(title, method, target, data => show(...measure(data)));
+  // A change affects one control or several. Each site defines the reference values, measured outputs
+  // and acceptance limits. The engine can accept any set of values that passes those limits.
+  function plan(place, topic, site, order, brief, route, parts) {
+    const work = parts.map((p, g) => {
+      const start = (n + 2 * g) % (p.fields.length + 1);
+      const controls = p.fields.map(([id, name, normal, off, choices, hi, unit], j) => {
+        const changed = start === j || start === p.fields.length;
+        const initial = changed ? off : normal;
+        return Array.isArray(choices) ? choose(id, name, normal, initial, choices) :
+          num(id, name, normal, initial, choices, hi, unit);
+      });
+      const points = p.points.split(' ');
+      const skills = [...new Set(points.map(x => x.split('.').slice(0, 2).join('.')))].sort();
+      return { title: p.title, skills, points, caller: p.caller, idea: p.idea, walk: p.walk,
+        controls, checks: p.tests, sketch: p.sketch };
+    });
+    return station(place, topic, site, order, brief, parts.map(p => p.contract), route, work);
+  }
+  const next = (list, item, step = 1) => list[(list.indexOf(item) + step) % list.length];
+  return { pick, rotated, read, plan, next };
+}
+
+function junction(n) {
+  const { pick, rotated, read, plan } = siteLab(n);
+  const oct = 26 + n, vip = 5 + n, lead = 115 + n, need = lead - 100;
+  const vlan = 130 + n, mode = pick(['SVI','Subinterface']);
+  const sources = ['OSPF','Internal EIGRP','External EIGRP'];
+  const preferred = pick(sources), distance = { 'Internal EIGRP': 90, OSPF: 110, 'External EIGRP': 170 };
+  const peers = rotated(['Canal','Tower','Dock'], n + 1);
+  const uplinks = rotated(['U1','U2','U3'], n + 1);
+  const [first, spare, stub] = uplinks;
+  const primary = c => c.cost < 20 ? first : spare;
+  // At the branch the unwanted source is progressively withdrawn. Import the signed set, then compare distance.
+  const intended = preferred === 'External EIGRP' ? ['External EIGRP'] :
+    preferred === 'OSPF' ? ['OSPF','External EIGRP'] : sources;
+  const received = intended.length === 1 ? ['OSPF','External EIGRP'] : sources;
+  const winner = c => received.filter(s => s !== c.rejected).sort((a,b) => distance[a] - distance[b])[0];
+  const withdrawn = preferred === 'External EIGRP' ? 'OSPF' : preferred === 'OSPF' ? 'Internal EIGRP' : 'None';
+  const sourceOptions = ['None', ...sources];
+  const gateway = `10.90.${oct}.`;
+  return plan('Central Station','When a router disappears',`Concourse ${n+1} · VLAN ${vlan}`,
+    'Pull the primary feed','The duty lead wants to lose a router and a riser in separate drills. Keep a known path for each drill and preserve the approved carriers.',
+    ['Counter','Access pair','First hop','Two carriers'],[
+      {
+        title:'Keep the same gateway', points:'2.1.fhrp 2.1.vip 3.3.ap',
+        caller:'A test of the active router left ticket machines with a gateway that could no longer forward. Keep a stable address and move the active role.',
+        contract:`Router A is ${gateway}1, priority ${lead}. B is .2, priority 100. Shared address .${vip}. Higher priority wins. Preemption and upstream tracking are on. Make B win outright when A loses its upstream.`,
+        idea:'A first-hop redundancy protocol lets two routers present one virtual IP to clients. Losing the upstream can leave the active router’s LAN port up. Tracking must lower its priority far enough to hand over.',
+        walk:'Point clients at the virtual address. Subtract the tracking decrement from A’s priority. It must fall below 100, with no tie. Test with the carrier up and down.',
+        fields:[['gw','Client gateway · last octet',vip,1,1,254],['drop','Subtract on uplink loss',need+5,need-2,0,100]],
+        tests:[
+          read('Gateway owner','ARP and virtual address table',`Clients use ${gateway}${vip}`,c=>[c.gw===vip,
+            `${gateway}${c.gw} → ${c.gw===vip?'shared MAC':c.gw===1?'router A only':c.gw===2?'router B only':'no reply'}`,
+            'A physical address follows a machine. The virtual address follows the elected router.']),
+          read('Carrier cut','Withdraw A’s upstream','B wins without a tie',c=>[lead-c.drop<100,
+            `Normal A ${lead} / B 100\nCut A ${lead-c.drop} / B 100 · ${lead-c.drop<100?'B forwards':lead-c.drop===100?'tie, depends on address':'A still active'}`,
+            'A cable to the clients can stay up during an upstream outage. Compare priorities after the tracked failure.']),
+        ],
+        sketch:(c,{box,bar})=>box('Active priority after loss',bar('A',lead-c.drop,150,'points')+bar('B',100,150,'points',2)),
+      },
+      {
+        title:'A gateway for one tag', points:'2.1.subif 2.2.svi 2.2.dot1q 1.6.p2p',
+        caller:'A new counter has a gateway on paper but cannot reach another subnet. Terminate its tag on the device that owns layer 3.',
+        contract:`VLAN ${vlan} arrives tagged. ${mode==='SVI'?'The multilayer switch owns the gateway. Its VLAN is active with a forwarding port.':'The access switch has no layer 3 function. A point-to-point trunk runs to a router with one physical interface.'}`,
+        idea:'A switch virtual interface (SVI) routes for a VLAN on a multilayer switch. A router can divide a single trunk into tagged subinterfaces. The tag must agree at both ends.',
+        walk:'Read the ownership line. Give the IP interface to the device doing the routing. Compare the arriving tag with the interface’s VLAN.',
+        fields:[['layer','Gateway interface',mode,mode==='SVI'?'Subinterface':'SVI',['SVI','Subinterface','Untagged port']],['dot','VLAN at termination',vlan,vlan+1,1,4094]],
+        tests:[
+          read('Device budget','Port and license list','Routed interface supported',c=>[c.layer===mode,
+            `${mode==='SVI'?'Switch routing enabled · no external router':'L2 switch · one router trunk'}\nSelected ${c.layer}`,
+            'Choose the kind of routed interface this device can supply, then check the tag independently.']),
+          read('Arrival tag','802.1Q header and table','Frame maps to its intended network',c=>[c.dot===vlan,
+            `Incoming VID ${vlan} · gateway mapping ${c.dot}`, 'A tag identifies the broadcast domain. It is independent of the third octet.']),
+        ],
+      },
+      {
+        title:'Two route decisions', points:'2.1.bgp 2.1.eigrp 2.1.ospf 2.1.ad',
+        caller:'A retired source still advertises a clinic prefix. Choose the local route source and the preferred provider on a separate internet edge.',
+        contract:`Same /24 from ${received.join(' and ')}. ${withdrawn==='None'?'All sources approved.':withdrawn+' retired. Reject only its copy.'} At the BGP edge prefer ${peers[0]} for outbound traffic. Peers tie on weight. Set local preference 200 for one, others keep 100.`,
+        idea:'Compare administrative distance between routing sources for the same prefix on a Cisco router. Lower wins. Inside BGP, higher local preference wins when earlier decision factors tie. These are separate decisions.',
+        walk:'Withdraw only a retired source. Compare the remaining distances. At the border, give the signed provider the higher local preference and inspect the selected route.',
+        fields:[['rejected','Reject clinic route from',withdrawn,withdrawn==='None'?'Internal EIGRP':'None',sourceOptions],['lp','BGP peer with preference 200',peers[0],peers[1],['Canal','Tower','Dock']]],
+        tests:[
+          read('Clinic RIB','Candidate table · identical prefix','Only approved routes and correct winner',c=>[winner(c)===preferred&&c.rejected===withdrawn,
+            received.map(x=>`${x} · AD ${distance[x]} · ${x===c.rejected?'filtered':'eligible'}`).join('\n')+`\nInstalled ${winner(c)} · filter ${c.rejected}`,
+            'A valid backup must stay eligible. Internal EIGRP, OSPF and external EIGRP have different default distances.']),
+          read('Carrier choice','Separate BGP router · best path','Approved provider is best',c=>[c.lp===peers[0],
+            peers.map(id=>`${id} · local pref ${id===c.lp?200:100}`).join('\n')+`\nSelected ${c.lp}`,
+            'BGP compares paths here before the routing table compares competing routing sources.']),
+        ],
+      },
+      {
+        title:'A spare that can forward', points:'2.2.stp 5.3.roles 5.3.states 1.6.hybrid',
+        caller:'The new wing combines a star of desk links with redundant uplinks. Only one should forward at the access switch at a time.',
+        contract:`On a non-root access switch, ${first} must be the root port and ${spare} the alternate. ${stub} ends on a desk. ${spare} total root cost 20. Set the preferred total strictly lower. RSTP is enabled.`,
+        idea:'Rapid spanning tree separates a port’s role from its current state. The lowest-cost path to the root normally forwards. An alternate discards until it replaces the failed path.',
+        walk:'Trace the two routes to the root. Choose the spare that actually reaches it. Compare total costs and run a pull test. The model shows settled states.',
+        fields:[['cost',first+' total root cost',10+n%6,24+n,1,60],['alt','Secondary circuit to patch',spare,stub,['U1','U2','U3']]],
+        tests:[
+          read('Root port','RSTP costs · both candidate links','Preferred cost below 20',c=>[c.cost<20,
+            `${first} ${c.cost} · ${spare} 20\n${c.cost===20?'Tie, compare bridge IDs':primary(c)+' root / forwarding on intended pair'}`,
+            'The design requires an unambiguous cost winner. A tie can use a different tiebreaker.']),
+          read('Pull test','Lift the designated primary','Alternate becomes root / forwarding',c=>[c.alt===spare,
+            `${c.alt} · ${c.alt===stub?'desk edge, no BPDU':c.alt===first?'same circuit as primary':c.cost<20?'alternate / discarding → root / forwarding':'already lowest or tied → root / forwarding'}\nAfter cut · ${c.alt===spare?'root reachable':'no independent path'}`,
+            'A spare cable counts only if it reaches the root through another circuit. Check the settled state after the cut.']),
+        ],
+      },
+    ]);
+}
+
+function paging(n) {
+  const { pick, rotated, read, plan } = siteLab(n);
+  const colors = rotated(['Blue','Amber','Pump'],n), voice=120+n;
+  const steps = [['DHCP discover','UDP 68 → 67'],['DHCP offer','UDP 67 → 68'],['TFTP first read','UDP high → 69']];
+  const trace = pick(steps), wires=steps.map(a=>a[1]);
+  const legacy = pick([['10.6.4.21','A',8],['172.18.4.21','B',16],['192.168.4.21','C',24]]);
+  const group=`239.44.${n+1}.9`, unicast=legacy[0], reserved=`245.10.${n+1}.8`;
+  const dest=[group,unicast,reserved,'255.255.255.255'];
+  const routes = rotated(['Pier','Museum','Gate'],n), weights=[80,120,95], secure=n%2===0;
+  const signal=secure?'TLS over TCP 5061':'UDP 5060';
+  const screens=['IP 47','IP 50','IP 51','UDP 500'];
+  const kind=pick(['GRE carriage','ESP encrypted payload','AH integrity only','IKE initial exchange']);
+  const required=screens[['GRE carriage','ESP encrypted payload','AH integrity only','IKE initial exchange'].indexOf(kind)];
+  const source=180+n, ceiling=1380+n*8;
+  return plan('Dispatch','Move the right conversation',`Paging console ${n+2}`,
+    'All stations stand by','The shift needs desk phones, a group announcement and a routed site feed. Repair the delivery channels without sending each page to every desk.',
+    ['Handset','Provisioning','Paging server','Carrier edge'],[
+      {
+        title:'The boot trace',points:'1.4.dhcp 1.4.tftp 1.4.udp 1.4.broadcast 1.7.apipa',
+        caller:'A desk phone cannot finish its boot. Replay the address and provisioning exchange, then attach the correct voice network.',
+        contract:`The boot relay carries voice VLAN ${voice}. Test the missing ${trace[0]} exchange. Approved services are DHCP and a local read-only TFTP provisioning service. The relay supplies the boot server address.`,
+        idea:'A fresh DHCP client broadcasts from UDP 68 to server port 67. An offer goes back to client port 68. A TFTP client begins at UDP 69, then the server uses its chosen transfer port. This desk allows that return flow separately.',
+        walk:'Read the stopped packet and its direction. Restore only that exchange. A 169.254 address on the Windows test set means the normal lease was missing. Recheck the relay VLAN separately.',
+        fields:[['boot','Exchange allowed at the failed stage',trace[1],pick(wires,1),wires],['vid','Relay input VLAN',voice,voice+30,1,4094]],
+        tests:[
+          read('Boot capture','Replay at the policy boundary','Required packet crosses the filter',c=>[c.boot===trace[1],
+            `${trace[0]} · ${c.boot} allowed\n${c.boot===trace[1]?'Packet forwarded':trace===steps[2]?'Lease present, image request dropped':'Lease incomplete · test set falls back to 169.254.1.76'}`,
+            'A lease and an image transfer are separate steps. Inspect source and destination ports from the sender’s position.']),
+          read('Discovery reach','Broadcast from handset port','Relay sees the initial request',c=>[c.vid===voice,
+            `Destination 255.255.255.255 · VLAN ${voice}\nRelay listens on VLAN ${c.vid} · ${c.vid===voice?'one discovery':'no discovery'}`,
+            'The first broadcast stays in a single VLAN until a relay forwards it.']),
+        ],
+      },
+      {
+        title:'Only the subscribed desks',points:'1.4.unicast 1.4.multicast 1.4.broadcast 1.7.abc 1.7.d 1.7.e 1.7.loop',
+        caller:'One stream goes to a subscribed group. An older address register still needs a historical network boundary for one desk.',
+        contract:`Subscribers joined ${group}. ${unicast} is one operator, configured /24. Use the old class default only in the historical register. Class D is multicast, Class E is reserved. A diagnostic check to 127.0.0.1 stays on one host.`,
+        idea:'One unicast address reaches one host. A multicast group reaches its members. A local broadcast reaches the whole broadcast domain. Networks use explicit prefixes now. Class A, B and C default masks are historical.',
+        walk:'Use the registered 239 group. Compare the observed recipients with the list. For the old log only, use first octet 1–126 for /8, 128–191 for /16 or 192–223 for /24. Keep the live /24 unchanged.',
+        fields:[['page','Announcement destination',group,unicast,[...dest,'127.0.0.1']],['oldMask','Archive prefix length',legacy[2],legacy[2]===8?16:8,1,32]],
+        tests:[
+          read('Who heard it?','Four listeners and two bystanders','Exactly four group members',c=>[c.page===group,
+            `${c.page}\n`+(c.page===group?'4 members · 0 bystanders':c.page===unicast?'1 operator only':c.page===reserved?'Reserved · no delivery':c.page==='127.0.0.1'?'Local loopback only':'All 6 desks including two bystanders'),
+            '224.0.0.0/4 is the multicast block. 240.0.0.0/4 is the traditional Class E range with special exceptions including the limited broadcast.']),
+          read('Old register','Historical grouping, separate from live routes','Historical boundary reproduced',c=>[c.oldMask===legacy[2],
+            `${unicast} · archive /${c.oldMask} · ${2**(32-c.oldMask)} total addresses\nLive prefix stays /24`,
+            `The historical register uses Class ${legacy[1]}. Never infer a current interface mask from its first octet.`]),
+        ],
+      },
+      {
+        title:'Nearest by policy',points:'1.4.anycast 1.4.sip 1.4.tcp 1.4.udp 2.1.bgp',
+        caller:'A registration service shares an IP among three sites. Direct each new session to the contracted site, and use the carrier’s negotiated signaling transport.',
+        contract:`All three announce the same prefix. For this table the highest local preference wins. Raise ${routes[0]} to 150. The handset requires ${secure?'SIP over TLS':'legacy SIP over UDP'} on its standard port.`,
+        idea:'Anycast uses the same destination at multiple sites. Routing chooses one site for a given path. SIP sets up the call. Its signaling port is separate from the media stream.',
+        walk:'Compare the three local preferences and the destination of the registration. Select the site for new sessions. Use TCP 5061 with TLS, or UDP 5060 for this legacy profile.',
+        fields:[['target','Site to prefer',routes[0],routes[2],['Pier','Museum','Gate']],['sip','SIP registration',signal,secure?'UDP 5060':'TLS over TCP 5061',['UDP 5060','TLS over TCP 5061','UDP 5061']]],
+        tests:[
+          read('Route to one','Anycast registration address','Approved node selected',c=>[c.target===routes[0],
+            routes.map((site,j)=>`${site} · ${site===c.target?150:weights[j]}`).join('\n')+`\nOne registration arrives at ${c.target}`,
+            'Nearness here follows routing policy. It need not be the shortest physical distance.']),
+          read('Register','Signaling exchange only','Registrar accepts the stated profile',c=>[c.sip===signal,
+            `Client ${c.sip}\nRegistrar ${secure?'requires TLS':'expects a UDP datagram'} · ${c.sip===signal?'200 OK':'no compatible listener'}`,
+            'A successful registration shows that signaling worked. A separate test call is needed for audio quality.']),
+        ],
+      },
+      {
+        title:'Not every number is a port',points:'1.4.gre 1.4.ah 1.4.esp 1.4.ike 1.4.icmp',
+        caller:'The carrier is carrying several approved flows. A change copied a protocol number into the wrong part of the service sheet.',
+        contract:`Service ${source} on the ${colors[0]} feed uses ${kind}. Read the IP protocol field independently of UDP ports. No NAT traversal here. The carrier sent an ICMP fragmentation-needed message with next-hop MTU ${ceiling}. Use the largest unfragmented IPv4 echo data field. No IP options.`,
+        idea:'GRE is IP protocol 47. Native ESP uses 50 and can provide confidentiality. AH uses 51 for integrity and authentication. Initial IKE normally uses UDP 500. ICMP is its own protocol and can return delivery errors.',
+        walk:'Read the protocol or the UDP destination, then subtract 20 IPv4 and eight ICMP header bytes from the reported MTU. The replay uses pre-recorded headers only.',
+        fields:[['header','Data stream selector',required,pick(screens,1),screens],['feedback','IPv4 echo payload',ceiling-28,ceiling,32,1500,'bytes']],
+        tests:[
+          read('Header replay','Provider demultiplexer','Correct protocol or UDP exchange',c=>[c.header===required,
+            `${kind} · selected ${c.header}\n${c.header===required?'Handed to the intended handler':'No matching handler'}`,
+            'IP protocol numbers and transport ports have different meanings. GRE does not provide encryption by itself.']),
+          read('Error return','ICMP destination unreachable · DF set','Largest echo that fits',c=>[c.feedback+28===ceiling,
+            `Sent ${c.feedback} + 28 headers = ${c.feedback+28} bytes\n${c.feedback+28>ceiling?'ICMP type 3 code 4 · next MTU '+ceiling:'Reply · '+(ceiling-28-c.feedback)+' bytes unused'}`,
+            'DF forbids fragmentation. ICMP feedback identifies the limiting IP packet size, including the IP and ICMP headers.']),
+        ],
+      },
+    ]);
+}
+
+function airfield(n) {
+  const { pick, rotated, read, plan } = siteLab(n);
+  const blocks=[36,44,149,157], clear=blocks[n%4], width=pick([20,40,20]);
+  const df=52, allowed=[...blocks,df].map(String);
+  const bearing=30+20*n, floor=-92+n%3, p2p=n%2===0, pattern=p2p?'Panel':'Omni', tx=5+n%4;
+  const antennas=['Omni','Panel','Dish'];
+  const level=(c,degrees)=>{
+    const half={Omni:180,Panel:30,Dish:6}[c.pattern],gain={Omni:3,Panel:11,Dish:17}[c.pattern];
+    const delta=Math.abs((p2p?c.setting:0)-degrees)%360;
+    const angle=Math.min(delta,360-delta);
+    return (p2p?12:c.setting)+gain-(angle>half?30:0)-(p2p?88:tx+3-floor-20);
+  };
+  const names=rotated(['Halden-Staff','Hall-West','Visitor'],n);
+  const radios=rotated(['A4','C6','E8'],n+1);
+  const cell=s=>'02:11:00:00:03:'+s;
+  const limit=-68+n%8, controller=n%2===1, tag=40+n;
+  const aps=['Autonomous','Lightweight'];
+  return plan('Dispatch','Bring up the roof radios',`Radio permit ${90+n}`,
+    'The crew changes floors','Open the assigned channels, test both endpoints of the antenna pattern and carry a handset across the hall. Keep the visitor network separate.',
+    ['Controller','Access point','Air link','Handset'],[
+      {
+        title:'The radar notice',points:'2.3.width 2.3.reg 2.3.g5 2.3.overlap 1.5.wifi 3.1.survey 5.5.wifi',
+        caller:'The 5 GHz access point has to leave a DFS block. Fit the assigned channel into the remaining clear spectrum.',
+        contract:`This site’s permit lists five possible block starts. The survey marks only ${clear} and ${clear+4} clear. Use ${width} MHz as agreed with the neighboring floor. DFS channel 52 is under a radar hold. Keep DFS active.`,
+        idea:'A wider channel bonds adjacent 20 MHz slices. It may collide with neighbors even when its primary channel is clear. DFS is the 802.11h mechanism for detecting and avoiding radar where required.',
+        walk:'Read all occupied slices. A 40 MHz assignment from the lower primary also uses the next channel four numbers up. Use only the local approved plan. Regulations vary by location.',
+        fields:[['primary','Lowest 5 GHz channel',String(clear),String(df),allowed],['width','Channel width · MHz',String(width),'80',['20','40','80']]],
+        tests:[
+          read('Radar and occupancy','Survey · 802.11ac deployment','A cleared primary with no radar hold',c=>[Number(c.primary)===clear,
+            [...blocks,df].map(k=>`${k} · ${k===clear?'clear pair':k===df?'radar detected, do not use':'occupied'}${+c.primary===k?' ← primary':''}`).join('\n'),
+            'A radar hold rules out the affected channels even if no other access point appears there.']),
+          read('Bonded slices','Spectrum mask','Match the signed bandwidth',c=>[+c.width===width,
+            `${c.width} MHz · `+Array.from({length:+c.width/20},(_,j)=>+c.primary+4*j).join(' + ')+`\nAllocation ${width} MHz`,
+            'The radio’s configured width and its channel location are separate checks. Both must pass.']),
+        ],
+        sketch:(c,{box,bar})=>box('Channel width',bar('Allocated',width,80,'MHz')+bar('Bonded',+c.width,80,'MHz',2)),
+      },
+      {
+        title:'Aiming over the platforms',points:'2.3.antenna 2.3.p2p 2.3.infra 5.4.cover 5.4.wsig',
+        caller:p2p?'Aim the directional bridge. The remote receiver moves between two survey points in one narrow sector.':'The service desk needs coverage in all directions without a directional null.',
+        contract:`${p2p?`Receivers span ±30° from ${bearing}°. Need at least 8 dBi gain. Transmit power 12 dBm.`:`Clients surround the AP. Use the lowest transmit power that meets the target with an omni.`} Target SNR ≥ 20 dB. Site loss ${p2p?88:tx+3-floor-20} dB. The training pattern drops 30 dB outside the beam.`,
+        idea:'A directional antenna concentrates gain into a narrower angle. An omni covers clients around a mast. Signal-to-noise ratio is the received level minus the noise level, both in dBm.',
+        walk:'Check the service angles and compare half-width with required spread. The panel covers ±30°, the dish ±6°. Received level equals transmit power plus antenna gain minus losses. Check both extremes and keep power low enough to avoid unnecessary spill.',
+        fields:[['pattern','Antenna',pattern,'Dish',antennas],p2p?['setting','Antenna bearing',bearing,bearing+55,0,359,'°']:['setting','Transmit power',tx,tx-3,1,20,'dBm']],
+        tests:[
+          read('Beam pattern','Antenna data card','Cover the intended angular spread and gain',c=>[c.pattern===pattern,
+            `Omni 3 dBi · 360°\nPanel 11 dBi · 60°\nDish 17 dBi · 12°\nFitted ${c.pattern}`,
+            'A high peak gain cannot compensate for a receiver outside the beam.']),
+          read('Survey marks','Two extreme readings',p2p?'Both SNRs ≥20 dB':'Both SNRs ≥20 dB at minimum omni power',c=>{
+            const d=p2p?30:90, center=p2p?bearing:0, levels=[level(c,center-d),level(c,center+d)];
+            return [(p2p||c.setting===tx) && levels.every(db=>db-floor>=20),
+              `${p2p?`Bearing ${c.setting}° · survey ${bearing}°`:`Power ${c.setting} dBm · site loss ${tx+3-floor-20} dB`}\nNoise ${floor} dBm\n`+levels.map((db,j)=>`${j?'East':'West'} ${db} dBm · SNR ${db-floor} dB`).join('\n'),
+              'The omni has no preferred bearing in this model. The panel must face the sector. More power cannot widen a beam.'];
+          }),
+        ],
+      },
+      {
+        title:'The moving handset',points:'2.3.bssid 2.3.essid 2.3.steer 2.3.g24 2.3.g5 5.4.roam',
+        caller:'A handset leaves one radio cell and stops at the doorway. Carry the same authorized service into the next cell and steer only when 5 GHz can carry the call.',
+        contract:`Keep the shared service name ${names[0]} and identical authentication. Entry radio ${cell(radios[0])}. Neighbor radio ${cell(radios[1])}. The new cell must use its own BSSID. Measured 5 GHz levels are ${limit} and ${limit-3} dBm. Steer the stronger sample only.`,
+        idea:'A service name can span an extended service set. Each basic service set has its own BSSID. Steering encourages a client toward a band, but the client decides. The lab handset honors the request at or above your threshold.',
+        walk:'Match the shared name across cells. Identify radios by BSSID. Choose a cutoff no higher than the first measurement and higher than the second. More negative dBm means weaker.',
+        fields:[['ess','Service name on the neighbor',names[0],names[1],['Halden-Staff','Hall-West','Visitor']],['cut','Steer at or above',limit,limit-8,-85,-35,'dBm']],
+        tests:[
+          read('Roaming trace','Beacon comparison','Same authorized ESS and distinct BSSIDs',c=>[c.ess===names[0],
+            `${cell(radios[0])} · ${names[0]}\n${cell(radios[1])} · ${c.ess}\n${c.ess===names[0]?'Service continues':'Service name changed'}`,
+            'The two radio identifiers should differ. Copy the authorized service name and security profile across them.']),
+          read('Band decision','Two recorded survey points','First uses 5 GHz, second stays at 2.4 GHz',c=>[c.cut<=limit&&c.cut>limit-3,
+            [limit,limit-3].map(db=>`${db} dBm → ${db>=c.cut?'5 GHz':'2.4 GHz'}`).join('\n')+`\nRequest threshold ${c.cut} dBm`,
+            'The client must have a usable uplink in either band. A threshold alone cannot guarantee a real roam.']),
+        ],
+      },
+      {
+        title:'Who provisions this radio?',points:'2.3.aptype 2.3.infra 1.5.wifi 2.2.dot1q',
+        caller:'The replacement access point has power. Its advertised service still does not reach the staff network.',
+        contract:`${controller?'A wireless controller must adopt the access point and own its profile.':'There is no controller or cloud service. A local administrator must maintain the profile on the radio.'} Staff tag ${tag}. 802.11ax clients join the AP in infrastructure mode.`,
+        idea:'A lightweight AP depends on its controller for policy in this installation. An autonomous AP keeps the configuration locally. Client association and wired VLAN assignment need separate tests.',
+        walk:'Inspect which control path is available. Match the AP type to that path. Trace an associated client’s service into the uplink VLAN.',
+        fields:[['ap','Radio type',aps[+controller],aps[1-Number(controller)],aps],['map','Staff VLAN',tag,tag+1,1,4094]],
+        tests:[
+          read('Adoption state','Management profile','A supported manager owns the profile',c=>[c.ap===aps[+controller],
+            `${c.ap} · ${controller?'controller policy required':'local configuration only'}\n${c.ap===aps[+controller]?'Profile installed':'No approved profile'}`,
+            'The site’s management model determines where to change a profile.']),
+          read('Client bridge','Test station and wired capture','Staff traffic enters assigned VLAN',c=>[c.map===tag,
+            `Client associates · test frame has VLAN ${c.map}\nStaff service listens on ${tag}`,
+            'An association confirms the radio exchange. Forwarding into the intended service still needs a matching VLAN.']),
+        ],
+      },
+    ]);
+}
+
+function crossing(n) {
+  const { pick, read, plan, next } = siteLab(n);
+  const links=['Cellular','Satellite','Wi-Fi bridge'];
+  const path=pick(links), idx=links.indexOf(path);
+  const telemetry=8+n, video=12+n%4, cap=telemetry+video, reserve=cap+4;
+  const speeds=[idx===1?12:42,50,64], delays=[55,580,14];
+  const available=k=>k===path||k===(idx===0?links[1]:links[0]);
+  const link=k=>`${k} · ${available(k)?'up':k===links[0]?'no service':k===links[1]?'sky blocked':'mast offline'} · ${speeds[links.indexOf(k)]} Mb/s · ${delays[links.indexOf(k)]} ms`;
+  const modes=['Ad hoc','Infrastructure','Mesh','Point to point'];
+  const topo=pick(modes,1), request=[
+    'Two legacy stations must talk directly without an access point, bridge or relay.',
+    'Handsets must associate with one wired access point that forwards into the LAN.',
+    'Three roof nodes relay traffic for each other. Losing one backhaul hop must leave another path.',
+    'Two dedicated directional bridges join the clinic and one remote trailer.'
+  ];
+  const graph=['Station → peer','Handset → AP → LAN','Node A → B, alternate A → C → B','Bridge → bridge'];
+  const vlan=221+n;
+  const medium=['UTP','Shielded copper','Optical fiber'];
+  const tray=pick(medium,2), run=tray==='Optical fiber'?120+n:52+n;
+  const damaged=32+n, good=64+n*2, min=64;
+  const mtu=pick([9000,4000,1500,8000]), allowance=pick([18,22,26]);
+  const overhead=allowance===18?0:allowance===22?1:2;
+  return plan('Branch clinic','Restore the mobile unit',`Road team ${n+1}`,
+    'The mobile ward','Keep dispatch online, join the two work areas and deliver a full archive packet. Separate frame errors on copper from a size limit on the storage path.',
+    ['Road crew','Trailer network','Wired handoff','Archive'],[
+      {
+        title:'A carrier in the valley',points:'1.5.cell 1.5.sat 1.5.wifi 5.4.thru 5.4.lat 5.4.bottle',
+        caller:'Choose a usable uplink for the trailer and set a rate limit that passes the video and readings without using the dispatch reserve.',
+        contract:`Readings ${telemetry} Mb/s plus video ${video} Mb/s. Contract caps this trailer at ${reserve} Mb/s including 4 Mb/s reserved for dispatch. Set the combined readings and video limit to use the rest. Choose an available carrier that can carry the entire contract with round trip ≤ ${[80,650,30][idx]} ms.`,
+        idea:'A cellular connection needs coverage. Satellite needs an unobstructed path and can have a long round trip. A Wi-Fi bridge needs a reachable peer. Link speed alone says little about delay.',
+        walk:'Read status before comparing round trips. Add the two payload rates, then subtract the protected reserve from the contract cap. Compare the two results before setting the limiter.',
+        fields:[['carrier','Active bearer',path,next(links,path),links],['rate','Video and readings limit',cap,cap+4,1,80,'Mb/s']],
+        tests:[
+          read('Route survey','Carrier reports · rated throughput and measured delay','An available path within the delay budget',c=>[c.carrier===path,
+            links.map(k=>link(k)+(c.carrier===k?' ← selected':'')).join('\n')+`\nNeed ${reserve} Mb/s · delay ceiling ${[80,650,30][idx]} ms`,
+            'A lower published delay on an unreachable path is of no use. Rates shown here are observed site values.']),
+          read('Busy interval','Queue replay at the handoff','All payload passes and 4 Mb/s remains',c=>[c.rate===cap,
+            `Offered ${cap} Mb/s · limit ${c.rate}\nPayload held ${Math.max(0,cap-c.rate)} Mb/s\nGuaranteed headroom ${Math.max(0,reserve-c.rate)} Mb/s`,
+            'A queue limit that is too low holds readings. Too high, and the contract can no longer guarantee dispatch room.']),
+        ],
+        sketch:(c,{box,bar})=>box('Trailer shaper',bar('Payload demand',cap,reserve,'Mb/s')+bar('Allowance',c.rate,reserve,'Mb/s',2)),
+      },
+      {
+        title:'The trailer link',points:'2.3.mesh 2.3.adhoc 2.3.infra 2.3.p2p 1.6.hybrid 1.6.p2p 1.6.mesh',
+        caller:'Refit the temporary radio system to match the site drawing. Keep its handoff separate from the staff network.',
+        contract:`${request[modes.indexOf(topo)]} The capture gateway at the edge of this arrangement feeds a wired star. Its radio interface belongs in VLAN ${vlan}. The neighboring VLAN ${vlan+1} is staff only.`,
+        idea:'Ad hoc stations talk as peers. Infrastructure clients use an AP. Mesh nodes can relay over multiple paths. A point-to-point bridge joins two endpoints. Combining a radio segment with a wired star creates a hybrid design.',
+        walk:'Trace the devices in the request. Look for a client, a relay, or two dedicated ends. Follow the capture gateway into the wired star, then verify the tag on that separate connection.',
+        fields:[['radio','Field mode',topo,next(modes,topo),modes],['edge','Gateway handoff VLAN',vlan,vlan+1,1,4094]],
+        tests:[
+          read('Path replay','Field equipment simulator','Paths match the requested roles',c=>[c.radio===topo,
+            `${c.radio} · ${graph[modes.indexOf(c.radio)]}\nDemand · ${request[modes.indexOf(topo)]}`,
+            'Count the endpoints and identify who forwards frames between them.']),
+          read('Star handoff','Gateway test frame','Radio traffic reaches the field VLAN only',c=>[c.edge===vlan,
+            `Frame → VLAN ${c.edge} → ${c.edge===vlan?'field collector':c.edge===vlan+1?'staff network':'unknown network'}\nField port ${vlan}`,
+            'The gateway tags its wired handoff independently of the radio technology.']),
+        ],
+        sketch:(c,{signal})=>signal('Physical path',[['Radio',graph[modes.indexOf(c.radio)]],['Gateway','VLAN '+c.edge],['Switch','Wired star']]),
+      },
+      {
+        title:'Errors beside the generator',points:'5.2.shield 5.2.emi 5.2.runt 5.2.crc 5.5.shint 1.5.eth',
+        caller:'The generator is running. Select an approved cable assembly and set the analyzer to count short frames without losing legitimate traffic.',
+        contract:`Cable route ${run} m. ${tray==='UTP'?'Quiet office, RJ45 only. No bonding provision. Use the approved unshielded lead.':tray==='Shielded copper'?'High EMI, RJ45 only. Both ends support an approved bonded shield system.':'High EMI. Optical endpoints are fitted at both ends and copper is limited to 100 m.'} The analyzer counts frames from destination MAC through FCS. Set its minimum legal Ethernet frame size.`,
+        idea:'Electromagnetic interference can cause corrupted frames. A full shield installation needs suitable ends and bonding. Optical fiber is immune to electrical noise. A runt is shorter than 64 bytes including the frame check sequence, regardless of why it occurred.',
+        walk:'Check the port type and length before the noise level. Choose cable compatible with the site installation. Set the analyzer boundary so 63 bytes is short and 64 bytes is legal. An analyzer setting changes the report, never the wire.',
+        fields:[['wire','Replacement assembly',tray,next(medium,tray),medium],['minimum','Minimum accepted length',min,good+4,32,128,'B']],
+        tests:[
+          read('Generator cycle','Interface error deltas over 60 seconds','Link up, approved installation, zero CRC increments',c=>[c.wire===tray,
+            `${run} m · ${c.wire}\n`+(c.wire===tray?'Approved · up · Δ CRC 0':(c.wire==='UTP'&&tray==='Shielded copper')?`Up · Δ CRC ${12+n} when generator runs`:(c.wire==='Shielded copper'&&tray==='UTP')?'Shield installation lacks approved bonding':'No compatible link'),
+            'FCS errors count corrupted frames. Confirm the physical cause with a controlled comparison.']),
+          read('Runt counter','Known reference frames · includes FCS','Flag every frame under 64 B only',c=>[c.minimum===min,
+            `Lower bound ${c.minimum} B\n`+[damaged,63,64,good+8].map(x=>`${x} B · ${x<c.minimum?'runt':'accepted'}`).join('\n'),
+            'A 64 byte frame is legal. The preamble and interframe gap are outside this measurement.']),
+        ],
+      },
+      {
+        title:'The archive that stalls',points:'2.2.mtu 2.2.jumbo 5.2.giant 1.1.encap 5.4.loss',
+        caller:'Small packets work, but a storage copy stalls. Fit the required IP packet and the full Ethernet frame through the same path.',
+        contract:`All fixed IP hops support ${mtu} bytes. Use that full IP MTU on the sender. The transit switch counts from destination MAC through FCS including ${overhead} VLAN tag${overhead===1?'':'s'}. Program the smallest frame limit that passes full packets. The switch supports up to 10000 bytes.`,
+        idea:'An IP MTU counts the entire IP packet. Here Ethernet adds 14 header bytes and a 4 byte FCS. Each VLAN tag adds 4 more. Jumbo service requires sufficient capacity along the entire path.',
+        walk:'Set the sender to the fixed route limit. For the switch, add 18 bytes plus 4 for each tag. Watch the exact boundary with one packet at the limit and one just over it. Vendors count frame overhead differently.',
+        fields:[['ip','Sender IP MTU',mtu,mtu-100,576,9600,'B'],['frame','Switch maximum frame',mtu+allowance,mtu,576,10000,'B']],
+        tests:[
+          read('Path MTU','No-fragment IP test at sender','Match the limiting IP hop',c=>[c.ip===mtu,
+            `Sender ${c.ip} B · route ${mtu} B\nMaximum without fragmentation ${Math.min(c.ip,mtu)} B\n${c.ip>mtu?'Oversize at router':c.ip<mtu?'Local size cap':'Full IP size supported'}`,
+            'A no-fragment test exposes a lower IP limit even when a small echo succeeds.']),
+          read('Tagged frame test','Switch fixture · sends target IP size plus link overhead','Target passes and one byte larger drops',c=>[c.frame===mtu+allowance,
+            `Limit ${c.frame} B · ${overhead} tag(s)\n`+[mtu+allowance,mtu+allowance+1].map(x=>`${x} B → ${x>c.frame?'giant dropped':'forwarded'}`).join('\n'),
+            'A switch can count the packet as an oversize frame even when the IP limits agree.']),
+        ],
+        sketch:(c,{box,bar})=>box('Transit size',bar('Sender + overhead',c.ip+allowance,10000,'B')+bar('Port ceiling',c.frame,10000,'B',2)),
+      },
+    ]);
+}
+
+function plant(n) {
+  const { pick, rotated, next, read, plan } = siteLab(n);
+  const outlets=['B-14','B-16','B-18'], panels=rotated(['P07','P12','P23'],n+1);
+  const strand=rotated(['F02','F04','F08'],Math.floor(n/3));
+  const k=(n+Math.floor(n/3))%3, vlan=110+n, names=rotated(['Records','Nurses','Imaging'],n+2);
+  const map=outlets.map((jack,i)=>`${jack} → ${panels[i]} → ${names[i]} · tag ${vlan+i}`).join('\n');
+  const outletsP=['A','B','C'], outlet=pick(outletsP), load=180+n*10;
+  const spare=rotated([40,90,0],n), present=id=>900-load+(id===outlet?-50:30+spare[outletsP.indexOf(id)]);
+  const cabinets=['Rack 2','Rack 5','Rack 8'], active=pick(cabinets,Math.floor(n/3));
+  const inlet=20+n%5, rh=42+2*(n%6);
+  const ready=n%2===0, actions=['Release','Hold for facilities'];
+  const base=4+n, bottom=base+3, height=3;
+  const ports=['Front','Rear','Side'], face=pick(ports);
+  const rackRows=[`U1–${base+2} · live equipment`,`U${bottom}–${bottom+3} · free`,`U${bottom+4} · keep clear for airflow`,`U${bottom+5}–U24 · live equipment`];
+  return plan('Ward B','Commission the wiring room',`Floor ${n+2} · wing B`,
+    'The room inspection','Trace the ward outlet, secure the power feed and sign off the rack only when facilities and equipment limits permit it.',
+    ['Wall outlet','Floor IDF','Fiber riser','Main frame'],[
+      {
+        title:'Follow a bed number',points:'2.4.idf 2.4.mdf 2.4.patch 2.4.fdp 3.1.physlog 3.1.cablemap 3.1.layers',
+        caller:'A bed moved. Find its copper termination, match the right fiber handoff to the main room and put the port in the correct logical service.',
+        contract:`Work at outlet ${outlets[k]}. Its former department moves with it. Terminate on the documented patch port. The floor IDF uses riser ${strand[0]} at the MDF, cross-connected to ${strand[1]} on the floor. Map the access port using the old department record.`,
+        idea:'The floor’s intermediate distribution frame collects local runs. A fiber distribution panel organizes uplinks to the main distribution frame. A physical path is layer 1. The VLAN is layer 2. A routed gateway is layer 3.',
+        walk:'Trace the wall label across the cable map. Read the local end of the fiber pair. Match the service tag for the department, then check the gateway that would answer there.',
+        fields:[['patch','Patch panel',panels[k],panels[(k+1)%3],panels],['fiber','Local fiber pair',strand[1],strand[0],strand],['tag','Access VLAN',vlan+k,vlan+(k+1)%3,1,4094]],
+        tests:[
+          read('Copper tags','Patch panel register','Correct outlet and copper port',c=>[c.patch===panels[k],
+            `${map}\nRequest ${outlets[k]} · selected ${c.patch} reaches ${outlets[panels.indexOf(c.patch)]}`,
+            'The panel is passive. Changing a VLAN cannot reconnect a different wall jack.']),
+          read('Riser trace','Fiber distribution record','IDF pair terminates on the assigned MDF pair',c=>[c.fiber===strand[1],
+            `MDF ${strand[0]} → IDF ${strand[1]}\nLocal ${c.fiber} → ${c.fiber===strand[1]?'ward uplink':'unassigned pair'}`,
+            'Panel labels can differ between the two rooms. Check both ends of the documented path.']),
+          read('Service map','VLAN and gateway diagram','Assigned department reaches its gateway',c=>[c.tag===vlan+k,
+            `${map}\n${outlets[k]} needs ${names[k]}\nL2 tag ${c.tag} → L3 ${c.tag>=vlan&&c.tag<=vlan+2?`10.${n+1}.${c.tag}.1`:'no local interface'}`,
+            'An intact run can still reach the wrong gateway. Compare the logical service with the change record.']),
+        ],
+        sketch:(c,{signal})=>signal('Three records',[['Copper',c.patch],['Fiber',c.fiber],['VLAN',c.tag]]),
+      },
+      {
+        title:'Reserve for the new switch',points:'2.4.pdu 2.4.load 2.4.lock 4.1.locks 3.1.rackd',
+        caller:'Schedule the new switch on an approved feed and secure its actual enclosure. The maintenance aisle must stay accessible.',
+        contract:`Switch peak ${load} W. Each PDU has a 900 W operating ceiling after site derating. The switch mounts in ${active}. Only its cabinet lock is in scope. Use the virtual planning sheet. Facilities handles the physical installation.`,
+        idea:'A power distribution unit shares a feed across several loads. Sum peak demands against the local operating limit. A locked cabinet limits physical access to its equipment and ports.',
+        walk:'Compare the remaining watts on each PDU with the peak load. Check the cabinet number on the equipment record before applying the one available lock.',
+        fields:[['pdu','PDU for planned load',outlet,next(outletsP,outlet),outletsP],['lock','Secure enclosure',active,next(cabinets,active),cabinets]],
+        tests:[
+          read('Peak interval','PDU planning meter','Every planned total ≤ 900 W',c=>[present(c.pdu)+load<=900,
+            outletsP.map(id=>`${id} · ${present(id)} W + ${c.pdu===id?load:0} W = ${present(id)+(c.pdu===id?load:0)} W`).join('\n')+'\nOperating limit 900 W',
+            'Existing load consumes part of the feed before the new device starts.']),
+          read('Cabinet record','Asset and access log','Protect the assigned cabinet',c=>[c.lock===active,
+            `Switch → ${active}\n${cabinets.map(id=>id+' · '+(c.lock===id?'locked':'service access')).join('\n')}`,
+            'Locking an adjacent cabinet would still expose the target ports.']),
+        ],
+        sketch:(c,{bar,box})=>box('Watts per feed',outletsP.map((id,i)=>bar('PDU '+id,present(id)+(c.pdu===id?load:0),900,'W',1+i%2)).join('')),
+      },
+      {
+        title:'Before the room goes live',points:'2.4.humid 2.4.temp 2.4.fire 3.1.change',
+        caller:'Calibrate the two monitoring alerts against the room specification. Record whether the new rack may enter service after calibration.',
+        contract:`Room-specific intake test at ${inlet} °C and ${rh}% RH must pass. Raise an alert at the first whole unit above each of those figures. A current fire suppression inspection is mandatory for release. Facilities owns the life safety systems.`,
+        idea:'Network rooms track air temperature and relative humidity separately. A normal reading does not prove an alarm works. The inspection record is a separate release condition.',
+        walk:'Replay one normal and one high sample per sensor. Alerts trigger at or above your chosen threshold. Check the inspection status before recording a release or hold. This exercise changes monitoring only.',
+        fields:[['temp','Intake alert at',inlet+1,inlet+4,15,40,'°C'],['humidity','Humidity alert at',rh+1,rh-1,20,85,'% RH'],['permit','After both sensor tests',actions[+!ready],actions[+ready],actions]],
+        tests:[
+          read('Intake alarm','Two simulated temperatures','First quiet, second alerts',c=>[c.temp===inlet+1,
+            `Threshold ${c.temp} °C\n`+[inlet,inlet+1].map(v=>`${v} °C → ${v>=c.temp?'alert':'quiet'}`).join('\n'),
+            'Probe the exact boundary to catch a threshold that misses the first high sample.']),
+          read('Humidity alarm','Two simulated RH samples','First quiet, second alerts',c=>[c.humidity===rh+1,
+            `Threshold ${c.humidity}% RH\n`+[rh,rh+1].map(v=>`${v}% RH → ${v>=c.humidity?'alert':'quiet'}`).join('\n'),
+            'Relative humidity reports a percentage. It has its own approved range.']),
+          read('Release log','Facilities inspection register','Record the correct action assuming both sensors pass',c=>[c.permit===actions[+!ready],
+            `Fire suppression inspection · ${ready?'current':'overdue'}\nProposed after sensor tests · ${c.permit}`,
+            'Only authorized staff may clear a missing safety inspection. A hold is a successful handover when release is unsafe.']),
+        ],
+      },
+      {
+        title:'A three-unit gap',points:'2.4.rack 2.4.air 3.1.rackd 3.1.hw',
+        caller:'Place the enclosure and record its service access face without overlapping existing equipment or obstructing airflow.',
+        contract:`Plan a ${height}U enclosure in a 24U rack. Positions count upward. The manufacturer marks the ${face.toLowerCase()} panel for cable access. Keep the reserved air path clear. Record the lowest occupied unit and access face.`,
+        idea:'Rack drawings show vertical space in rack units. A 3U chassis occupies the first unit plus two more. Physical clearances and cable access also matter.',
+        walk:'Find a continuous run of three open units. Add two to the proposed starting number and check the top. Compare the access label with the panel named in the installation record.',
+        fields:[['mount','Lowest occupied U',bottom,bottom+2,1,22],['access','Cable access',face,next(ports,face),ports]],
+        tests:[
+          read('Rack overlay','Elevation drawing','Three free units with no obstruction',c=>[c.mount>=bottom&&c.mount<=bottom+1,
+            `${rackRows.join('\n')}\nProposed U${c.mount}–U${c.mount+2} · ${c.mount>=bottom&&c.mount<=bottom+1?'clear':c.mount<=bottom+4&&c.mount+2>=bottom+4?'air path blocked':'space conflict'}`,
+            'The first unit counts toward the chassis height. A gap left for airflow stays empty.']),
+          read('Clearance','Cabinet and equipment labels','Correct face exposed for service',c=>[c.access===face,
+            `Equipment connector panel · ${face}\nCabinet service opening · ${c.access}`,
+            'Plan service access at installation time so a cable change will not disturb neighboring systems.']),
+        ],
+        sketch:(c,{span,box})=>box('Elevation · U1 to U24',span('Open',bottom-1,bottom+3,24,'4U',1)+span('Proposed',c.mount-1,c.mount+2,24,`U${c.mount}–${c.mount+2}`,2)),
+      },
+    ]);
+}
+
+function hosting(n) {
+  const { pick, read, plan, next }=siteLab(n);
+  const edge=['Chassis','Virtual appliance','Hosted proxy'];
+  const vm=n%2===0, kind=vm?edge[1]:edge[0];
+  const through=vm?250:600, units=2+n%5, peak=through*(units-1)+50+n*8;
+  const locations=['Private','Public'], models=['Private','Public','Hybrid'];
+  const assignment=pick(models), db=assignment==='Public'?locations[1]:locations[0];
+  const portal=assignment==='Private'?locations[0]:locations[1];
+  const loan=11+n, session=5+n%4;
+  const menu=['SaaS','PaaS','IaaS'], delivery=pick(menu,2);
+  const work=['Subscribe to a finished scheduler. The clinic manages users, data and settings. No code or OS maintenance.',
+    'Publish our own scheduling code. The provider must patch both the runtime and operating system.',
+    'Install our licensed application on a custom operating system with a clinic-managed driver.'];
+  const duties=['Users and settings','App releases','Guest OS and app'];
+  const weekly=[1,3,7], index=menu.indexOf(delivery);
+  const demand=90+11*n, low=29+3*n, size=24+2*(n%3);
+  const few=Math.ceil(low/size), many=Math.ceil(demand/size), quota=many+3;
+  return plan('Data Quay','Open a cloud clinic',`Intake center ${304+n}`,
+    'A second shift at the quay','Seat the new clinic without touching its neighbor’s quota. Check the service boundary, responsibility for updates and resource use at both ends of the shift.',
+    ['Clinic edge','Web tier','Patient records','Worker pool'],[
+      {
+        title:'A home for the firewall',points:'1.2.virtual 1.2.firewall 1.3.nfv 1.3.scale 5.4.thru',
+        caller:'Decide where the branch firewall can run, then provision enough forwarding capacity for the busiest minute.',
+        contract:`${vm?'There is approved compute capacity and no spare rack. Security must run as software here.':'There is a fitted hardware bay and no authorized virtual host. Use local hardware.'} Peak ${peak} Mb/s. The dispatcher shares traffic evenly. Allocate the fewest whole units that carry the peak.`,
+        idea:'Network functions virtualization can put firewall software on general-purpose compute. A physical appliance needs a hardware slot. Hosting location and forwarding capacity are separate design choices.',
+        walk:'Check what the site can run. Divide peak throughput by the per-unit figure for that type, then round up. Retest the peak and try one fewer unit in the draft.',
+        fields:[['edge','Local enforcement',kind,vm?edge[0]:edge[1],edge],['units','Forwarding units',units,units-1,1,12]],
+        tests:[
+          read('Placement check','Rack and hypervisor inventory','Supported local firewall',c=>[c.edge===kind,
+            `Hardware bay ${vm?'full':'ready'} · VM host ${vm?'ready':'absent'}\nPlan ${c.edge}\nChassis 600 Mb/s · virtual instance 250 Mb/s · proxy handles web only`,
+            'A hosted web proxy alone cannot provide the required local network firewall.']),
+          read('Forwarding replay','Target platform · balanced traffic','Meet the peak with the minimum unit count',c=>[c.units*through>=peak&&(c.units-1)*through<peak,
+            `Target ${kind} · ${through} Mb/s each\n${c.units} units → ${c.units*through} Mb/s\nOne fewer → ${(c.units-1)*through} Mb/s\nPeak ${peak} Mb/s`,
+            'Fractional appliances cannot be deployed. Leave headroom if the design asks for it.']),
+        ],
+        sketch:(c,{box,bar})=>box('Target platform',bar('Peak',peak,through*7,'Mb/s')+bar('Provisioned',c.units*through,through*7,'Mb/s',2)),
+      },
+      {
+        title:'Where the records live',points:'1.3.public 1.3.private 1.3.hybrid 4.1.local',
+        caller:'Place the portal and database, then size the private interconnect only if requests must cross providers.',
+        contract:`The ${portal==='Public'?'shared provider runs the elastic portal':'dedicated clinic cloud runs the internal portal'}. ${db==='Private'?'Keep records on dedicated clinic infrastructure.':'The records service contract is with the shared provider.'} Across clouds, reserve ${loan} concurrent requests of ${session} Mb/s each. Inside one cloud release all interconnect bandwidth.`,
+        idea:'A private cloud serves a single organization. A public cloud offers services to customers on provider infrastructure. Integrating both forms a hybrid cloud. Public cloud placement alone gives no public access to records.',
+        walk:'Follow each service’s ownership requirement. Inspect the resulting path. If it crosses the cloud boundary, multiply the simultaneous flows by the rate of each. Otherwise a local route needs no interconnect reservation.',
+        fields:[['portal','Portal placement',portal,next(locations,portal),locations],['db','Records placement',db,next(locations,db),locations],['capacity','Interconnect reservation',assignment==='Hybrid'?loan*session:0,assignment==='Hybrid'?0:loan*session,0,200,'Mb/s']],
+        tests:[
+          read('Portal ownership','Service placement','Portal on contracted platform',c=>[c.portal===portal,
+            `${c.portal} cloud · portal\nContract · ${portal==='Public'?'shared provider':'dedicated clinic cloud'}`,
+            'A public-facing service can still have a private database. Follow the actual platform requirement.']),
+          read('Storage location','Data residency inventory','Records on contracted platform',c=>[c.db===db,
+            `${c.db} cloud · records\nContract · ${db==='Public'?'shared provider':'dedicated clinic cloud'}`,
+            'Check backup copies as well when applying a real residency policy.']),
+          read('Boundary load','Two-tier flow replay','Reserve exactly the cross-cloud load',c=>{
+            const crossed=c.db!==c.portal, requested=crossed?loan*session:0;
+            return [c.capacity===requested,`${crossed?'Hybrid':c.portal} · ${crossed?loan:0} crossings × ${session} Mb/s\nDemand ${requested} Mb/s · reservation ${c.capacity} Mb/s`,
+              'Moving one tier can introduce a new bottleneck. Recheck the boundary after both placements are settled.'];
+          }),
+        ],
+        sketch:(c,{signal})=>signal('Application path',[['Web',c.portal],['Link',c.portal===c.db?'Local':c.capacity+' Mb/s'],['Data',c.db]]),
+      },
+      {
+        title:'The unowned update',points:'1.3.saas 1.3.paas 1.3.iaas 3.1.patch 3.1.os',
+        caller:'The maintenance queue has an unassigned item. Match the purchase to the software team’s needs and book the correct support shift.',
+        contract:`${work[index]} In this contract a finished subscription takes 1 staff-hour per site, an app on a managed runtime takes 3 and a clinic-managed guest OS takes 7. Reserve exactly enough time for ${n+2} sites.`,
+        idea:'SaaS delivers an application. PaaS runs your code on a managed platform. IaaS lets you manage a guest operating system. Even a fully hosted application leaves account, data and configuration decisions to the customer.',
+        walk:'Find who must deploy code and patch the OS. Read the responsibility record for your purchase. Multiply the contracted local effort by the number of sites in scope.',
+        fields:[['model','Service purchase',delivery,next(menu,delivery),menu],['hours','Clinic shift',weekly[index]*(n+2),weekly[index]*(n+2)+2,0,100,'h']],
+        tests:[
+          read('Patch queue','Responsibility handoff','Customer controls exactly the required layers',c=>[c.model===delivery,
+            `${c.model} · customer handles ${duties[menu.indexOf(c.model)]} plus data\nOS patches → ${c.model==='IaaS'?'clinic':'provider'}\nApplication release → ${c.model==='SaaS'?'provider':'clinic'}\nRequest · ${work[index]}`,
+            'Confirm the contract for a specific product. These packages use the standard responsibility split.']),
+          read('Staff calendar','Signed scope · required package','No open hours or excess booking',c=>[c.hours===weekly[index]*(n+2),
+            `${n+2} sites · ${weekly[index]} h each\nBooked ${c.hours} h · balance ${c.hours-weekly[index]*(n+2)} h`,
+            'The work remaining with your team drives its maintenance calendar.']),
+        ],
+      },
+      {
+        title:'The burst that stayed all night',points:'1.3.scale 1.3.elastic 1.3.tenant 5.4.bottle',
+        caller:'Protect the neighboring tenant and let the clinic return unused workers after the evening peak.',
+        contract:`One worker handles ${size} visits per minute. Quiet ${low}, peak ${demand}. ${quota} shared workers, 3 promised to another tenant at all times. Set the smallest floor for quiet demand and the smallest ceiling for peak demand. The lab scales immediately.`,
+        idea:'Scalability is the ability to handle growth. Elasticity adds and releases resources as demand changes. On shared infrastructure an overgenerous ceiling can remove capacity guaranteed to a neighbor.',
+        walk:'Divide each demand by one worker’s capacity and round up separately. Compare the peak ceiling with the shared pool minus the other tenant’s guarantee. Verify that workers are released after the peak.',
+        fields:[['floor','Worker floor',few,few+2,0,14],['ceiling','Worker ceiling',many,many+2,1,14]],
+        tests:[
+          read('Quiet replay','Minimum capacity test','Enough for quiet demand with no idle worker',c=>[c.floor===few,
+            `Floor ${c.floor} × ${size} → ${c.floor*size} visits/min\nQuiet ${low} · one fewer would carry ${Math.max(0,c.floor-1)*size}`,
+            'A high floor keeps workers allocated long after the surge ends.']),
+          read('Tenant replay','Maximum allocation stress test','Peak fits while neighbor keeps 3 workers',c=>[c.ceiling*size>=demand&&quota-c.ceiling>=3,
+            `Peak ${demand} · capacity ${c.ceiling*size} visits/min\nShared pool ${quota} · maximum allocation ${c.ceiling}\nRemaining ${quota-c.ceiling} · protected 3`,
+            'Check guarantees under simultaneous demand. A neighboring tenant may claim its full reservation.']),
+        ],
+        sketch:(c,{box,bar})=>box('Worker reservation',bar('Quiet floor',c.floor,quota,'workers')+bar('Peak ceiling',c.ceiling,quota,'workers',2)+bar('Neighbor',3,quota,'workers')),
+      },
+    ]);
+}
+
+function rollout(n) {
+  const { pick, next, read, plan, rotated }=siteLab(n);
+  const serial=940+n, roles=['Desk','Transit','Storage'], place=pick(roles);
+  const ids=rotated(['Z17','Z24','Z38'],Math.floor(n/3)+1);
+  const profiles=roles.map((r,i)=>`${r} → ${ids[i]}`).join('\n');
+  const intent=31+n, groups=['North','West','South'], group=pick(groups,2);
+  const tier=pick(['Access','Spine','Border'],Math.floor(n/3));
+  const nodes=Array.from({length:6},(_,j)=>({name:`Q${10+n+j}`,area:j===0||j===3||j===4?group:next(groups,group),
+    layer:j===4?next(['Access','Spine','Border'],tier):tier,phase:j===3?'Hold':'Ready'}));
+  const selectors=['Area','Area + role','Role + ready','Area + ready','Area + role + ready'];
+  const apply=(s,d)=>(!s.startsWith('Area')||d.area===group)&&(!s.toLowerCase().includes('role')||d.layer===tier)&&(!s.includes('ready')||d.phase==='Ready');
+  const old=120+n, current=old+1, change='CH-'+(100+n);
+  const branches=['main','local copy','review/'+change,'review/CH-'+(99+n)];
+  const files=['Golden','Production backup','Vendor defaults'];
+  const code=60+n, newest=code+1;
+  const request=pick(['Patch','OS release']), programs=['Patch','OS release','Reinstall'];
+  const hours=request==='Patch'?8:23, total=2+n%4, parallel=1+n%2;
+  const minimum=hours*Math.ceil(total/parallel), window=minimum+5;
+  return plan('Data Quay','Stage a controlled rollout',`Change ${change}`,
+    'No surprises at first boot','Bring the replacement switch online under central policy. Limit the rollout to approved equipment. Leave a reviewable change, a recovery path and a feasible maintenance window.',
+    ['Asset register','Controller','Review branch','Production'],[
+      {
+        title:'An unclaimed switch',points:'1.8.sdn 1.8.ztp 1.8.policy 1.8.playbook 3.2.cfgmon',
+        caller:'The new switch can reach the controller. Bind the correct profile and restore the service intent on first boot.',
+        contract:`Serial ${serial} is a ${place} node. Select its enrollment profile from the controller catalog. The site template sets the service tag to 100 plus site number ${intent}. Central policy is authoritative.`,
+        idea:'Zero-touch provisioning uses an approved identity and template to configure a new device. Software-defined networking separates central control decisions from packet forwarding on devices. A local edit may disappear on reconciliation.',
+        walk:'Match the serial to its role and follow that role to a profile. Evaluate the template with the site number. Preview the next sync and confirm the tag in the simulated data plane.',
+        fields:[['profile','Enrollment profile',ids[roles.indexOf(place)],ids[(roles.indexOf(place)+1)%3],ids],['intent','Central service VLAN',100+intent,100+intent+1,1,4094]],
+        tests:[
+          read('Bootstrap replay','Serial and approved catalog','First boot resolves the registered role',c=>[c.profile===ids[roles.indexOf(place)],
+            `${serial} · ${place}\n${profiles}\nSelected ${c.profile} → ${roles[ids.indexOf(c.profile)]}`,
+            'A controller can be reachable even when its registration maps a device to the wrong template.']),
+          read('Reconciliation','Central policy and forwarding sample','No drift after controller sync',c=>[c.intent===100+intent,
+            `Site ${intent} · template 100 + site\nController pushes ${c.intent} · next observed tag ${c.intent}\nService expects ${100+intent}`,
+            'Check the resulting forwarding behavior after policy synchronization.']),
+        ],
+      },
+      {
+        title:'An extra switch in the run',points:'1.8.inventory 1.8.playbook 1.8.iac 3.2.cfgmon 3.1.change',
+        caller:'Generate the live rollout list from inventory. A switch on hold and an identical switch across town must both remain unchanged.',
+        contract:`Change ${change} covers ready ${tier} nodes in ${group} only. The reusable task renders a management VLAN by adding 20 to site code ${code}. Select the inventory filter and set the rendered line.`,
+        idea:'Dynamic inventory resolves device attributes at run time. A playbook applies reusable tasks. Limiting its scope prevents a correct template from changing the wrong systems.',
+        walk:'Read the area, role and status on every row. Compare the proposed run list with the approved scope. Render the template with this site’s value and check the diff before deployment.',
+        fields:[['selector','Target predicates',selectors[4],pick(selectors.slice(0,4)),selectors],['render','Management VLAN',code+20,code-1,1,4094]],
+        tests:[
+          read('Dry run','Live inventory and selected nodes','Only ready nodes in the approved area and role',c=>{
+            const list=nodes.filter(d=>apply(c.selector,d));
+            return [list.length===1&&list[0]===nodes[0],`${group} · ${tier} · Ready\n`+nodes.map(d=>`${list.includes(d)?'+':'–'} ${d.name} ${d.area} ${d.layer} ${d.phase}`).join('\n')+`\n+ means targeted · ${c.selector}`,
+              'A hold matters even when a device matches the site and role. Inspect the full set, including exclusions.'];
+          }),
+          read('Rendered change','Template output','Rendered tag equals site code plus 20',c=>[c.render===code+20,
+            `${nodes[0].name} · site code ${code}\nDesired expression 20 + site\nProposed management VLAN ${c.render}\nDrift ${c.render-(code+20)}`,
+            'A repeated run should leave a compliant device unchanged.']),
+        ],
+        sketch:(c,{box,bar})=>box('Scope',bar('Targeted',nodes.filter(d=>apply(c.selector,d)).length,nodes.length,'switches')+bar('Approved',1,nodes.length,'switch',2)),
+      },
+      {
+        title:'The late change',points:'1.8.vcs 1.8.repo 1.8.branch 1.8.conflict 3.1.prod 3.1.backup 3.1.golden 3.1.change',
+        caller:'Another operator updated the shared baseline. Keep that update, submit your own change for review, and save a way back to the site-specific production settings.',
+        contract:`Central repository main advanced from ${old} to ${current}. Reapply the proposed change on the current base. Only the central review branch named for ${change} is authorized. Preserve the running site override, VLAN ${code}, for rollback. The approved golden template uses ${newest}.`,
+        idea:'A central version history records shared work. A review branch isolates a proposal until approval. The golden template is a standard starting point. A backup records the actual production settings at a point in time.',
+        walk:'Compare your base with main to catch the late change. Match the review branch to the ticket. Replay the rollback candidate and check that the production override survives.',
+        fields:[['branch','Submission destination',branches[2],branches[n%2],branches],['base','Parent revision',current,old,1,500],['restore','Rollback source',files[1],files[0],files]],
+        tests:[
+          read('Change trail','Repository and approval log','Review branch in the central repository for this ticket',c=>[c.branch===branches[2],
+            `Ticket ${change} · destination ${c.branch}\n`+(c.branch==='main'?'Direct edit to production history':c.branch==='local copy'?'No central review':`Review for ${c.branch.slice(7)}`),
+            'A central branch keeps the proposal visible to reviewers without changing main.']),
+          read('Merge preview','Compare parent with current main','Include the newly approved change',c=>[c.base===current,
+            `Current main ${current} · selected parent ${c.base}\n${c.base<current?'Would omit approved revision':c.base>current?'Unknown revision':'Current base retained'}`,
+            'Reapply and review the diff on an up-to-date base. Revisions here are sequential labels.']),
+          read('Rollback replay','Isolated configuration restore','Actual production VLAN after rollback',c=>[c.restore===files[1],
+            `Production ${code} · golden ${newest}\n${c.restore} restores VLAN ${[newest,code,1][files.indexOf(c.restore)]}`,
+            'An approved exception can differ from the baseline. Test what the saved copy would restore.']),
+        ],
+      },
+      {
+        title:'Window before the ferry',points:'1.8.upgrade 3.1.lic 3.1.os 3.1.patch 3.1.change 3.1.sw',
+        caller:'Schedule the maintenance run. Keep a forwarding peer online, use licensed capacity and finish before the next ferry arrives.',
+        contract:`${request==='Patch'?'Only a maintenance fix on the current OS branch is approved.':'The required feature is available only in the next major operating system.'} ${total} nodes, each with a separate standby peer. ${parallel} concurrent licenses. Patch 8 min per batch, OS release 23 min. Book the shortest whole run within ${window} min. Each batch includes verification.`,
+        idea:'A patch corrects issues on a release. A major OS upgrade can change features and compatibility. A rolling deployment limits simultaneous interruption. License and redundancy constraints both limit batch size.',
+        walk:'Select the approved package. Start with the licensed concurrency, count full and partial batches, and multiply by time per batch. Test the last partial batch and protect the standby peers.',
+        fields:[['package','Update track',request,request==='Patch'?'OS release':'Patch',programs],['parallel','Nodes per batch',parallel,parallel+1,1,8],['book','Reserved time',minimum,window,1,160,'min']],
+        tests:[
+          read('Package manifest','Release notes','Approved change type only',c=>[c.package===request,
+            `${request==='Patch'?'Current branch fix only':'Next major feature required'}\n${c.package} → ${['maintenance fix','major version change','full replacement'][programs.indexOf(c.package)]}`,
+            'Use the approved change scope. A larger release brings additional testing and rollback needs.']),
+          read('License scheduler','Batch planner · target package','No excess licenses and all batches fit',c=>[c.parallel<=parallel&&Math.ceil(total/c.parallel)*hours<=window,
+            `Group size ${c.parallel} · concurrency entitlement ${parallel}\n${total} targets · ${Math.ceil(total/c.parallel)} batches × ${hours} min\nWindow ${window} min · standbys excluded`,
+            'Include a final partial group. The standby peers belong to a separate maintenance run.']),
+          read('Booking','Window calendar · authorized package and batch limit','Reserve the duration of the shortest compliant run',c=>[c.book===minimum,
+            `Approved capacity ${parallel} · ${total} targets · ${hours} min per batch\nAvailable ${window} min · reserved ${c.book} min`,
+            'Completing each verification is part of the scheduled work.']),
+        ],
+      },
+    ]);
+}
+
+function observer(n) {
+  const { pick, next, read, plan }=siteLab(n);
+  const ports=['Gi1/2','Gi1/6','Gi1/8','Gi1/11'], src=pick(ports), dst=next(ports,src,2);
+  const jobs=5+n, dirs=['Ingress','Egress','Both'], address=`192.0.2.${16+n}`;
+  const pcap=c=>{
+    const lines=[];
+    if(c.source===src){
+      if(c.dir!=='Egress')lines.push(`+0 ms · ${address} → service · request ${jobs}`);
+      if(c.dir!=='Ingress')lines.push(`+${44+n} ms · service → ${address} · reply ${jobs}`);
+    }else if(c.source!==dst)lines.push('Unrelated printer status');
+    return lines;
+  };
+  const labels=['Operator GUI','Read-only API','Configuration API'];
+  const automatic=n%2===0, owner=automatic?labels[1]:labels[0];
+  const threshold=60+n, baseline=threshold-6;
+  const hours=100+n*10, mins=hours*60;
+  const window=pick([5,10,20,25]), sla=(100-window/100).toFixed(2);
+  const budget=Math.floor(mins*window/10000), outage=Math.max(1,budget-1);
+  const stop=outage+2, offset=15+n, maintenance=3+n%3, allow=n%2===1;
+  const modes=['Scheduled','Ad hoc','Both'], inventory=pick(modes,Math.floor(n/3));
+  const recent=2+n, scan=25+n, serial=301+n;
+  return plan('The Watch','Read the monitoring desk',`Duty log ${n+1}`,
+    'When the dashboard went quiet','Prove that a reply reached the clinic, fix the dashboard, check the outage budget and reconcile the inventory using the approved observation feed.',
+    ['Access port','Collector','Alert desk','Service log'],[
+      {
+        title:'Half of a conversation',points:'3.2.mirror 3.2.pcap 3.2.traffic 5.5.analyzer',
+        caller:'The clinic reports a slow reply. Mirror the correct access port, collect a complete exchange and set a latency marker on the capture timeline.',
+        contract:`Authorized test station ${address} on ${src}. The monitor on ${dst} accepts mirrored traffic only. Observe both directions and mark the time in milliseconds from request ${jobs} to its reply. The original pair is in the timing ledger.`,
+        idea:'Port mirroring copies selected frames to a monitoring port. At a client-facing switch port, requests enter the switch and replies leave it. A one-way capture can make a healthy conversation look broken.',
+        walk:'Choose the source port where the station connects. Verify that both directions appear with the same request number. Subtract the request timestamp from the reply timestamp and place the marker.',
+        fields:[['source','Mirror source',src,dst,ports],['dir','Copied direction',dirs[2],dirs[n%2],dirs],['mark','Round-trip marker',44+n,39+n,0,200,'ms']],
+        tests:[
+          read('Source map','Collector inventory','Copy the clinic port to the monitor',c=>[c.source===src,
+            `Station ${address} · ${src}\nAnalyzer ${dst} · selected source ${c.source}\n${c.source===dst?'Cannot use monitor as source':c.source===src?'Clinic source':'Different client'}`,
+            'The destination is the instrument. Choose the endpoint port as the source.']),
+          read('Capture buffer','Mirrored frame extract','Both sides of one request in the buffer',c=>[pcap(c).length===2,
+            `Copy ${c.dir} from ${c.source} → ${dst}\n`+(pcap(c).join('\n')||'No frames'),
+            'Match the request number on the two lines before using their time difference.']),
+          read('Timing ledger','Independent fixture · ms since capture began','Place marker on measured round trip',c=>[c.mark===44+n,
+            `Pair ${jobs} · request ${121+n} ms · reply ${165+2*n} ms\nMarker at +${c.mark} ms`,
+            'One matched exchange gives one sample. Use many samples to characterize a service.']),
+        ],
+        sketch:(c,{signal})=>signal('Monitor path',[['Source',c.source],['Mirror',c.dir],['Buffer',pcap(c).length+' records']]),
+      },
+      {
+        title:'The operator and the poller',points:'3.2.api 3.5.gui 3.5.api 3.2.base 3.2.alert 3.2.perf',
+        caller:'Restore the monitoring workflow with the lowest necessary permission, then set the warning at the first sustained high sample.',
+        contract:`${automatic?'An unattended dashboard consumes a structured data feed. No write permission.':'An operator needs a one-time visual inspection using the approved read-only browser console.'} The link ran at ${baseline}% last week. Alert on three consecutive samples at least 6 percentage points above baseline.`,
+        idea:'An API provides structured data to software. A graphical interface is suited to an interactive check. A baseline gives context for a threshold. Requiring consecutive high readings suppresses isolated spikes.',
+        walk:'Choose the access path that fits the consumer and permissions. Add six percentage points to the baseline. Slide a three-sample window across the replay. A single spike should stay quiet.',
+        fields:[['feed','Monitoring access',owner,labels[2],labels],['alarm','Alert threshold',threshold,threshold-4,0,100,'%']],
+        tests:[
+          read('Consumer test','Management integration','Supported consumer and read-only privilege',c=>[c.feed===owner,
+            `${automatic?'Unattended dashboard':'Interactive browser'} requested\n${c.feed} · ${['read-only page','read-only structured feed','write access enabled'][labels.indexOf(c.feed)]}`,
+            'Use read access for observation. A configuration token grants more authority than the monitor needs.']),
+          read('Threshold replay','Three consecutive intervals','First alarm at sample 7',c=>{
+            const seq=[baseline,threshold+9,threshold-1,threshold-1,threshold,threshold+2,threshold+1];
+            const first=seq.findIndex((v,i)=>i>1&&seq.slice(i-2,i+1).every(x=>x>=c.alarm));
+            return [first===6,`Baseline ${baseline}% · samples ${seq.join(' ')} %\nThreshold ${c.alarm}% · ${first<0?'quiet':'first alert at sample '+(first+1)}`,
+              'A low threshold can page the desk before the actual incident. A high one can miss it entirely.'];
+          }),
+        ],
+        sketch:(c,{box,bar})=>box('Utilization',bar('Baseline',baseline,100,'%')+bar('Threshold',c.alarm,100,'%',2)),
+      },
+      {
+        title:'Counting an outage once',points:'3.1.sla 3.2.avail 3.2.alert 5.1.doc',
+        caller:'The same incident produced two alerts. Deduplicate the outage minutes and configure a whole-minute budget from the service agreement.',
+        contract:`Contract window ${hours} h, fixed denominator ${mins} minutes. Minimum availability ${sla}%. Count the union of unplanned downtime. The ${maintenance}-minute planned stop is separate and ${allow?'counts under this agreement':'excluded from downtime'}. Budget is the maximum whole minutes allowed.`,
+        idea:'Availability compares usable time with agreed service time. Two probes can see the same interruption. Charging both durations independently exaggerates downtime. The service agreement states how to handle maintenance.',
+        walk:'Subtract the target percent from 100, divide by 100 and multiply by the window minutes. Round down. Combine overlapping intervals from the earliest start to the latest end, then apply the maintenance rule.',
+        fields:[['budget','Allowed downtime',budget,budget+1,0,120,'min'],['billed','Reported downtime',stop+(allow?maintenance:0),stop+1+(allow?maintenance:0),0,120,'min']],
+        tests:[
+          read('Budget boundary','Contract simulator','Last whole minute that still meets the SLA',c=>[c.budget===budget,
+            `${mins} min · target ${sla}%\n`+[c.budget,c.budget+1].map(t=>`${t} min down → ${(100-100*t/mins).toFixed(5)}%`).join('\n'),
+            'Compare unrounded rates with the target. A rounded display can conceal a small breach.']),
+          read('Incident timeline','Two monitors · end time is exclusive','Count each unavailable minute once',c=>[c.billed===stop+(allow?maintenance:0),
+            `A ${offset}–${offset+outage} · B ${offset+outage-1}–${offset+stop} min\nSeparate planned ${maintenance} min · ${allow?'counted':'excluded'}\nFiled ${c.billed} min · ${(100-100*c.billed/mins).toFixed(4)}% available`,
+            'Intervals overlap by one minute. Agreement terms determine whether the scheduled stop belongs in the report.']),
+        ],
+        sketch:(c,{box,span})=>box('Outage overlap',span('Monitor A',0,outage,stop,`${outage} min`,1)+span('Monitor B',outage-1,stop,stop,'3 min',2)),
+      },
+      {
+        title:'The missing asset',points:'3.2.disc 3.1.hw 3.2.cfgmon 5.1.gather',
+        caller:'The asset list is stale after a board replacement. Reconcile the passive equipment feed and choose when the register is refreshed.',
+        contract:`Use only the existing inventory feed. ${inventory==='Scheduled'?'Nightly reconciliation is authorized. No one-off update.':inventory==='Ad hoc'?'Reconcile this change once now. No recurring task.':'Reconcile now and keep the nightly roster current.'} Match the active board using the most recent observation in minutes ago.`,
+        idea:'Scheduled discovery refreshes a baseline at regular intervals. An ad hoc reconciliation checks a specific change. A past observation can stay visible after a device has been replaced.',
+        walk:'Compare the time of each observation with the change record. Choose the active serial and confirm the next refresh matches the requested schedule.',
+        fields:[['sync','Refresh policy',inventory,next(modes,inventory),modes],['serial','Active board serial',serial,serial-1,100,999]],
+        tests:[
+          read('Refresh queue','Passive register policy','Only the approved runs',c=>[c.sync===inventory,
+            `Now ${c.sync!=='Scheduled'?'yes':'no'} · tonight ${c.sync!=='Ad hoc'?'yes':'no'}\nRequest · now ${inventory!=='Scheduled'?'yes':'no'} · tonight ${inventory!=='Ad hoc'?'yes':'no'}`,
+            'The passive inventory feed already exists. A one-time reconciliation does not maintain tomorrow’s register.']),
+          read('Replacement ledger','Approved asset observations','Newest post-change serial retained',c=>[c.serial===serial,
+            `${scan} min ago · board ${serial-1}\n${recent+3} min ago · replacement\n${recent} min ago · board ${serial}\nFiled ${c.serial}`,
+            'A smaller age indicates a more recent observation. Use timestamps to resolve stale inventory records.']),
+        ],
+      },
+    ]);
+}
+
+function clockroom(n) {
+  const { pick, next, read, plan, rotated }=siteLab(n);
+  const host='triage.clinic.example', serial=7020+n, published=`192.0.2.${31+n}`, stale=`192.0.2.${80+n}`;
+  const local=['Use DNS','Temporary entry','Old entry'], override=n%2===1, active=override?local[1]:local[0];
+  const temporary=`192.0.2.${180+n}`, expected=override?temporary:published;
+  const zone=rotated(['Copy A','Copy B','Copy C'],n);
+  const fresh=zone[0], today=11+n, copies={
+    [zone[0]]:[today-1,today+3,'trusted'],
+    [zone[1]]:[today-4,today-1,'trusted'],
+    [zone[2]]:[today-1,today+4,'unknown signer']
+  };
+  const labels=['Signed only','Permit unverified','Reject all'];
+  const transport=['DoH','DoT','Plain DNS'], web=n%2===0, choice=transport[+!web];
+  const endpoints=rotated(['Blue','Red','Green'],Math.floor(n/2));
+  const route=web?endpoints[0]:endpoints[1];
+  const modes=['NTP','NTP with NTS','PTP'], target=pick(modes);
+  const contracts=[
+    'Use the basic NTP-only clock on the isolated print test bench. No enhanced time service is installed.',
+    'Use authenticated NTP on the central log collector. The supported profile includes NTS.',
+    'Use hardware timestamping from the local precision grandmaster for sub-millisecond sampling. Only the PTP domain supports that target.'
+  ];
+  const faults=4+n, max=120+5*n;
+  return plan('City Clinic','Reconcile names and clocks',`Triage desk ${n+1}`,
+    'The wrong ward at noon','Restore the staff lookup, preserve validation for signed names, use the approved private resolver path and verify synchronized timestamps.',
+    ['Triage desk','Resolver','Authority','Time source'],[
+      {
+        title:'Only this desk is wrong',points:'3.4.hosts 3.4.prim 3.4.auth 3.4.a 5.5.nslookup',
+        caller:'The browser and the direct DNS query disagree. Reconcile the local lookup order and the copy served by the secondary.',
+        contract:`Primary ${host} → ${published} at serial ${serial}. A zone transfer may pull the current version or either archived copy. ${override?`This desk alone has an approved temporary mapping to ${temporary}. Leave shared DNS unchanged.`:'There is no local testing exception. Follow the shared DNS record on future changes too.'}`,
+        idea:'A hosts entry can override a DNS result for an application. A direct query to an authoritative server bypasses that local step. A secondary refreshes its copy of the zone from an approved source.',
+        walk:'Compare the local lookup policy with the exception record. Check the primary serial next to the secondary answer. Synchronize the secondary to the current release and test both lookup paths.',
+        fields:[['hosts','Local lookup',active,local[2],local],['copy','Zone copy to pull',String(serial),String(serial-1),[serial-2,serial-1,serial].map(String)]],
+        tests:[
+          read('Client lookup','App lookup with a known-current DNS response','Honor the local exception record',c=>[c.hosts===active,
+            `Hosts mode ${c.hosts} · ${host}\nCurrent DNS ${published}\nApplication ${[published,temporary,stale][local.indexOf(c.hosts)]} · needs ${expected}`,
+            'A healthy direct DNS lookup does not rule out a stale local entry.']),
+          read('Secondary answer','Direct A query and SOA serial','Secondary serves the current primary version',c=>[+c.copy===serial,
+            `Primary ${serial} · ${published}\nSecondary ${c.copy} · ${+c.copy===serial?published:stale}\n${host}`,
+            'Refresh the secondary from the correct source. A local hosts entry cannot repair other clients.']),
+        ],
+        sketch:(c,{signal})=>signal('Application resolution',[['Hosts',c.hosts],['Secondary',c.copy],['App',c.hosts===local[1]?temporary:c.hosts===local[0]&&+c.copy===serial?published:stale]]),
+      },
+      {
+        title:'Signed yesterday',points:'3.4.dnssec 3.4.auth 3.4.recur 4.1.cia',
+        caller:'Select the current trusted release for a zone that requires DNSSEC. Prove that valid names resolve while the negative control remains blocked.',
+        contract:`Trusted clock is day ${today}. Signed copies are valid from the start day up to but excluding the end day. Use an in-date copy with a trusted signer. This contracted zone accepts only validated answers.`,
+        idea:'DNSSEC lets a validating resolver check the origin and integrity of signed DNS data. Both the chain of trust and the signature time window matter. DNSSEC by itself leaves queries visible in transit.',
+        walk:'Compare each status line with the trusted day and signer. Test the resolver against a known valid response and a response already marked bogus. Preserve valid service while refusing bogus data.',
+        fields:[['zone','Approved release',fresh,zone[1+n%2],['Copy A','Copy B','Copy C']],['validation','Zone policy',labels[0],labels[1+n%2],labels]],
+        tests:[
+          read('Release log','Validation status from a trusted resolver','Active interval and trusted signer',c=>[c.zone===fresh,
+            `Today ${today}\n`+['Copy A','Copy B','Copy C'].map(id=>`${id===c.zone?'→ ':''}${id} · days ${copies[id][0]}–${copies[id][1]} · ${copies[id][2]}`).join('\n'),
+            'An expired signature needs an authorized, current release. Keep validation enabled.']),
+          read('Validation controls','Two supplied resolver verdicts','Secure passes and bogus is refused',c=>[c.validation===labels[0],
+            `Secure → ${c.validation===labels[2]?'refused':'served'}\nBogus → ${c.validation===labels[1]?'served':'refused'}`,
+            'Blocking every answer also breaks legitimate service. Check both outcomes.']),
+        ],
+      },
+      {
+        title:'Queries beyond the clinic',points:'3.4.doh 1.4.dns 1.4.https 4.1.transit',
+        caller:'Keep the approved resolver and protect client queries in transit. Fit the installed transport to the site’s outbound service profile.',
+        contract:`${web?'The clinic permits only HTTPS through its approved web gateway. Use DNS inside HTTPS over TCP in this lab.':'The clinic permits a dedicated DNS over TLS service on TCP 853. No web gateway.'} Use the matching approved resolver endpoint. Plain DNS on port 53 is outside the policy.`,
+        idea:'DoH carries DNS inside HTTPS. DoT carries DNS in a dedicated TLS session. These protect the client-to-resolver leg. The resolver still receives the question and must be trusted.',
+        walk:'Identify which transport the exit supports. Compare the port on each approved endpoint with the selected client profile. Verify both the policy and the handshake.',
+        fields:[['mode','Resolver transport',choice,transport[2],transport],['endpoint','Approved endpoint',route,endpoints[2],['Blue','Red','Green']]],
+        tests:[
+          read('Exit profile','Client service policy','Encrypted transport supported at this exit',c=>[c.mode===choice,
+            `${c.mode} → ${['HTTPS · TCP 443','TLS · TCP 853','plain · UDP 53'][transport.indexOf(c.mode)]}\nPermitted ${web?'HTTPS · TCP 443':'dedicated TLS · TCP 853'}`,
+            'A closed service port can stop resolution before any DNS data is returned.']),
+          read('Resolver directory','Endpoint and expected service','Endpoint matches the approved service',c=>[c.endpoint===route,
+            `${endpoints[0]} · HTTPS 443\n${endpoints[1]} · TLS 853\n${endpoints[2]} · plain 53\nNeeded ${web?'HTTPS 443':'TLS 853'} · selected ${c.endpoint}`,
+            'An encrypted transport also needs a resolver that supports it. A port number alone does not verify server identity.']),
+          read('Handshake replay','Client and selected endpoint','Approved path completes and receives an answer',c=>{
+            const match=transport.indexOf(c.mode)===endpoints.indexOf(c.endpoint);
+            return [match&&c.mode===choice,`${c.mode} → ${c.endpoint}\n${c.mode!==choice?'Blocked by exit policy':match?'Session authenticated · DNS reply':'Unsupported transport at endpoint'}`,
+              'The endpoint has to speak the same protocol that the client sends and the network allows.'];
+          }),
+        ],
+        sketch:(c,{signal})=>signal('Resolver path',[['Client',c.mode],['Exit',web?'HTTPS':'TLS 853'],['Resolver',c.endpoint]]),
+      },
+      {
+        title:'Put the events in order',points:'3.4.ntp 3.4.ptp 3.4.nts 1.4.ntp 3.2.syslog',
+        caller:'Select the time service the equipment supports and compensate for the measured clock error in a replay of the incident log.',
+        contract:`${contracts[modes.indexOf(target)]} A shared marker reached the reference log at ${max} ms and the device at ${max+faults} ms. Apply a signed correction to the replay only. The live clock is managed separately.`,
+        idea:'Network Time Protocol synchronizes common network clocks. Network Time Security authenticates NTP exchanges. Precision Time Protocol can use hardware timestamps on a suitable network for much tighter timing.',
+        walk:'Check whether the site needs ordinary synchronization, authenticated exchanges or a local precision grandmaster. Subtract the device timestamp from the reference timestamp and add that signed correction to its record.',
+        fields:[['clock','Synchronization profile',target,next(modes,target),modes],['delta','Replay adjustment',-faults,faults,-100,100,'ms']],
+        tests:[
+          read('Clock service','Supported timing profile','Meet equipment and trust requirements',c=>[c.clock===target,
+            `${c.clock} · ${['UDP 123 · normal service','authenticated NTP · NTS','precision domain · grandmaster'][modes.indexOf(c.clock)]}\n${contracts[modes.indexOf(target)]}`,
+            'Authentication and precision solve different problems. Select the supported service for this equipment.']),
+          read('Event alignment','Common timestamp marker','Corrected timestamps agree exactly in the replay',c=>[c.delta===-faults,
+            `Reference ${max} ms · device ${max+faults} ms\nCorrection ${c.delta} ms → ${max+faults+c.delta} ms\nResidual ${faults+c.delta} ms`,
+            'A clock ahead of the reference needs a negative correction in the replay. Preserve the original evidence.']),
+        ],
+      },
+    ]);
+}
+
+function registry(n) {
+  const { pick, rotated, read, plan, next }=siteLab(n);
+  const today=12+n, dns=`queue${15+n}.clinic.example`, old='legacy.clinic.example';
+  const certs=['Leaf H','Leaf J','Leaf P','Leaf U'], named=rotated(certs,n);
+  const ca=pick(['Ward CA','Civic CA','Port CA'],Math.floor(n/4));
+  const detail={
+    [named[0]]:[dns,ca,today+8],
+    [named[1]]:[dns,'Self-signed',today+4],
+    [named[2]]:[old,ca,today+9],
+    [named[3]]:[dns,ca,today-1]
+  };
+  const levels=['Read queue','Edit queue','Admin console','All apps'], right=pick(levels.slice(0,2));
+  const transport=['SSE','SASE','Direct'], wan=n%3===0;
+  const profiles=['SSO only','SSO + managed device','Allow by location'];
+  const packages=['Encrypted storage','Authenticated transport','Both','Neither'];
+  const newKey=31+n, oldKey=newKey-1, volumes=3+n%3, snapshots=2+Math.floor(n/4);
+  const center=['East','West','Harbor'], region=pick(center), keep=5+n;
+  const outputs=['Raw payment data','Token + minimal ID','Full profile','No receipt'];
+  return plan('City Clinic','Protect the appointment desk',`Registration desk ${n+1}`,
+    'First patient of the day','Establish trusted service, restrict access to the shift role, check stored and moving data and keep the receipt within the clinic’s handling rules.',
+    ['Staff device','Access service','Queue','Backup store'],[
+      {
+        title:'An identity at the service door',points:'4.1.pki 4.1.selfsig 4.1.transit',
+        caller:'Restore the appointment service on its approved name. Keep certificate checking enabled and confirm the served identity and issuing authority.',
+        contract:`Staff open ${dns}. Today is day ${today}. All start dates are in the past. Certificates expire at the start of the listed day. The approved trust catalog assigns ${ca} to this service. Clients reject unapproved self-signed leaves.`,
+        idea:'A certificate presents a service name and validity interval. Clients check the requested name, dates and a path to a trusted certificate authority. A self-signed certificate needs an explicit trust arrangement.',
+        walk:'Compare every leaf with the actual hostname and date first. Follow its issuer to the approved authority in the catalog. Test a valid staff connection and check that an unrelated identity stays untrusted.',
+        fields:[['leaf','Service certificate',named[0],named[1+n%3],certs],['authority','Managed trust profile',ca,next(['Ward CA','Civic CA','Port CA'],ca),['Ward CA','Civic CA','Port CA']]],
+        tests:[
+          read('Certificate inventory','Service identity and dates','Approved issuer, matching name and current leaf',c=>[c.leaf===named[0],
+            `${dns} · day ${today} · issuer ${ca}\n`+certs.map(id=>`${id===c.leaf?'→ ':''}${id} · ${detail[id][0]} · ${detail[id][1]} · expires ${detail[id][2]}`).join('\n'),
+            'An in-date certificate for a different service still fails the name check.']),
+          read('Trust store','Approved reference leaf and an unregistered self-signed control','Clinic chain accepted, unrelated identity refused',c=>[c.authority===ca,
+            `Approved ${ca} · active ${c.authority}\nReference leaf ${c.authority===ca?'trusted':'unknown issuer'}\nUnregistered self-signed control refused`,
+            'Configure only authorized trust anchors. A certificate warning calls for investigation.']),
+          read('Client connection','Full managed-client check','Valid session to the requested service',c=>{
+            const [name,issuer,end]=detail[c.leaf];
+            const status=name!==dns?'wrong name':today>=end?'expired':issuer!==c.authority?'issuer untrusted':issuer!==ca?'outside policy':'authenticated';
+            return [status==='authenticated',`${dns} · ${c.leaf} · ${c.authority}\nClient reports ${status}`,
+              'Evaluate the identity the client actually sees after the managed trust and service settings take effect.'];
+          }),
+        ],
+      },
+      {
+        title:'One shift, one application',points:'4.1.sso 1.8.zta 1.8.authz 1.8.least 1.8.sase 4.1.rbac',
+        caller:'Restore queue access for the duty worker. Check an unmanaged device and a request for the admin console as well.',
+        contract:`The duty role must ${right.toLowerCase()} and has no other assignment. Require the corporate single sign-on identity and a managed device for every session. ${wan?'The contract includes managed WAN connectivity with cloud security.':'Existing WAN links stay. Buy cloud security services only.'}`,
+        idea:'Single sign-on can supply identity to multiple applications. Zero trust still evaluates context and authorization. SSE supplies cloud security services. SASE combines these with network connectivity such as SD-WAN.',
+        walk:'Choose a gate that tests identity and device status. Grant the narrowest permission that satisfies the role. Compare managed and unmanaged attempts, then select the service package that matches the WAN contract.',
+        fields:[['gate','Access condition',profiles[1],profiles[n%2?0:2],profiles],['right','Role grant',right,levels[3],levels],['path','Service package',transport[+wan],transport[2],transport]],
+        tests:[
+          read('Session matrix','Three recorded requests from the clinic','Only a managed device with valid SSO passes',c=>[c.gate===profiles[1],
+            `Managed + SSO → allow\nPersonal + SSO → ${c.gate===profiles[1]?'deny':'allow'}\nManaged without SSO → ${c.gate===profiles[2]?'allow':'deny'}`,
+            'A trusted location alone cannot establish a user identity or current device posture.']),
+          read('Permission test','Authorized device · role simulation','Exactly the assigned permission set',c=>[c.right===right,
+            `Duty · ${right}\nGrant · ${c.right}\nRead ${c.right!==levels[2]?'yes':'no'} · edit ${[levels[1],levels[3]].includes(c.right)?'yes':'no'} · admin ${levels.indexOf(c.right)>=2?'yes':'no'}`,
+            'Editing includes reading here. Check excess access as well as missing access.']),
+          read('Access fabric','Service contract','Include security and exactly the requested WAN service',c=>[c.path===transport[+wan],
+            `Security ${c.path==='Direct'?'absent':'included'} · managed WAN ${c.path==='SASE'?'included':'absent'}\nNeed cloud security · WAN ${wan?'included':'already supplied'}`,
+            'Service packaging and application authorization are separate decisions.']),
+        ],
+      },
+      {
+        title:'The last old copy',points:'4.3.keys 4.1.rest 4.1.transit 3.3.valid',
+        caller:'Complete the managed key rotation plan. Protect the transfer, and demonstrate that older backups stay readable throughout the transition.',
+        contract:`New writes use managed key version ${newKey}. Protect the backup store and its transfer. ${volumes} volumes and ${snapshots} snapshots still depend on version ${oldKey}. Verify one migrated copy per dependency before retiring that version. The lab changes a plan only.`,
+        idea:'Transport protection covers a connection. Storage encryption protects saved data. Managed key rotation moves new writes first. Older copies still need access to the previous version until migration and restore checks succeed.',
+        walk:'Check both segments of the backup path. Assign the approved version for new writes. Count every volume and snapshot and simulate a restore for each before approving retirement.',
+        fields:[['protection','Backup protection',packages[2],packages[n%2],packages],['key','New write version',newKey,oldKey,1,100],['proof','Verified restores before retirement',volumes+snapshots,volumes,0,20]],
+        tests:[
+          read('Backup path','Storage and transfer policy','Both segments protected',c=>[c.protection===packages[2],
+            `Volume encryption ${[0,2].includes(packages.indexOf(c.protection))?'yes':'no'}\nAuthenticated encrypted transfer ${[1,2].includes(packages.indexOf(c.protection))?'yes':'no'}`,
+            'An encrypted disk does not establish a protected network connection.']),
+          read('New write receipt','Managed key inventory','Approved current version used for new writes',c=>[c.key===newKey,
+            `Managed version ${newKey} · previous ${oldKey}\nTest write ${c.key} · ${c.key===newKey?'current':c.key===oldKey?'previous':'not assigned'}`,
+            'The version number identifies a managed key. Key material stays in its manager.']),
+          read('Retirement rehearsal','One restore per migrated dependency','All old dependencies verified once',c=>[c.proof===volumes+snapshots,
+            `Version ${oldKey} · ${volumes} volumes + ${snapshots} snapshots\nRestore checks ${c.proof} · ${c.proof>volumes+snapshots?'more than inventory':Math.max(0,volumes+snapshots-c.proof)+' unverified'}`,
+            'A retirement plan needs a successful restore of all required records. This rehearsal never removes a key.']),
+        ],
+        sketch:(c,{box,bar})=>box('Migration record',bar('Dependencies',volumes+snapshots,10,'copies')+bar('Verified',c.proof,10,'copies',2)),
+      },
+      {
+        title:'A receipt can travel too far',points:'4.1.local 4.1.pci 4.1.gdpr 4.1.cia',
+        caller:'Design a payment confirmation that contains only the fields needed for reconciliation and keep the backup inside the approved region.',
+        contract:`The clinic’s approved handling plan calls for one payment token and the minimum appointment identifier. No card details or full personal profiles. Backup location ${region} only. Erase the working export after exactly ${keep} days. These are local instructions for this exercise.`,
+        idea:'PCI DSS concerns payment account data. GDPR includes principles such as minimizing personal data and limiting retention. Location requirements must come from the actual policy. A token can still link to a person.',
+        walk:'Compare fields leaving the payment service with reconciliation needs. Check where the backup lands and when the export expires. The privacy team sets the rules in this scenario.',
+        fields:[['out','Export schema',outputs[1],outputs[n%2?2:0],outputs],['region','Backup site',region,next(center,region),center],['ttl','Working retention',keep,keep+7,1,60,'days']],
+        tests:[
+          read('Field preview','Synthetic record · no live data','Token and minimal appointment ID only',c=>[c.out===outputs[1],
+            `Needed · token, appointment ID\nExport · ${['card details, appointment ID','token, appointment ID','token, appointment ID, profile','empty'][outputs.indexOf(c.out)]}`,
+            'A successful receipt needs enough information to reconcile the payment without copying unnecessary fields.']),
+          read('Replica route','Approved storage register','All copies remain in the required region',c=>[c.region===region,
+            `Required ${region} · primary ${region} → backup ${c.region}`,
+            'Check replicas and exports as well as the primary database.']),
+          read('Retention test','Policy clock','Keep through the approved period, then remove',c=>[c.ttl===keep,
+            `Approved ${keep} days · working export ${c.ttl} days\nAt day ${keep-1} ${c.ttl>keep-1?'present':'gone'} · day ${keep} ${c.ttl>keep?'present':'gone'}`,
+            'Following this work order is one control. It does not certify regulatory compliance.']),
+        ],
+      },
+    ]);
+}
+
+function foundry(n) {
+  const { pick, rotated, next, read, plan }=siteLab(n);
+  const roles=['Telemetry sensors','Plant control','Visitors','Personal staff phones'];
+  const services=['Telemetry gateway','Control broker','Internet only','Staff portal'];
+  const vlans=rotated(['110','120','130','140'],Math.floor(n/4));
+  const k=n%4, visible=roles.map((r,i)=>`${vlans[i]} · ${r} → ${services[i]}`).join('\n');
+  const methods=['Certificate 802.1X','MAC + restricted segment','Open admission'];
+  const legacy=n%2===0, method=methods[+legacy], port=3+n;
+  const labels=['02:40:00:01:20:A1','02:40:00:01:20:B3','02:40:00:01:20:D4'];
+  const legal=pick(labels,Math.floor(n/3)), policy=pick(['Maintenance','Intake','Archive']);
+  const domains=rotated(['work.example','schedule.example','stock.example'],n);
+  const types=['Documents','Executable files','Unapproved video'], reject=pick(types,Math.floor(n/3));
+  const tiers=['Screened subnet','Trusted LAN','Management LAN'];
+  const gate=4000+n, target=8400+n, source=['Web tier','Any host','Internet','No source'];
+  return plan('Ward B','Fence off the plant network',`Plant annex ${n+1}`,
+    'An open day at the plant','Bring the public status page online, keep visitors out of control systems, admit only approved equipment and preserve staff access to required content.',
+    ['Visitor','Web front end','Access policy','Plant broker'],[
+      {
+        title:'The four colored outlets',points:'4.1.iot 4.1.ot 4.1.guest 4.1.byod 4.3.acl 5.3.vlan',
+        caller:'Assign the new endpoint to its own zone and allow only the approved destination. A correct VLAN alone will not enforce the service policy.',
+        contract:`New endpoint · ${['an industrial temperature sensor that reports readings','an operations console for the supervised control process','a visitor’s tablet','a personal phone enrolled for staff use'][k]}. Consult the segmentation matrix. All other paths default to deny. Management stays out of reach.`,
+        idea:'IoT devices often send telemetry to one gateway. Operational technology includes industrial control and SCADA functions. Guests and staff-owned devices can have different entitlements. Segmentation separates the devices and policy controls what may cross.',
+        walk:'Identify the device’s role. Match it to the zone ID and destination in the matrix. Verify one allowed request and the refused control requests. Keep all work inside this simulator.',
+        fields:[['zone','Access VLAN',vlans[k],vlans[(k+1)%4],['110','120','130','140']],['allow','Only allowed service',services[k],services[(k+2)%4],services]],
+        tests:[
+          read('Segment matrix','Access switch record','Device class matches the assigned VLAN',c=>[c.zone===vlans[k],
+            `${visible}\nAssigned ${c.zone} → ${roles[vlans.indexOf(c.zone)]}`,
+            'A personal staff device is still outside the control network. Its enrollment policy determines the destination.']),
+          read('Reachability matrix','Application permissions for this port','Permit the approved service only',c=>[c.allow===services[k],
+            `${visible}\nRequired class ${roles[k]}\n`+services.map(s=>`${s} · ${c.allow===s?'permit':'deny'}`).join('\n')+'\nManagement · deny',
+            'A successful connection to one destination is insufficient. Check endpoints the client must never reach.']),
+        ],
+        sketch:(c,{signal})=>signal('Policy path',[['Endpoint',roles[k]],['VLAN',c.zone],['Permitted',c.allow]]),
+      },
+      {
+        title:'One old sensor',points:'4.3.macf 4.3.dot1x 4.3.portsec 4.3.trust 4.1.iot',
+        caller:'Reconcile the asset record and restore the strongest supported port policy. Block unrelated devices on the same jack.',
+        contract:`Port ${port}, installed address ${legal}. ${legacy?'The approved legacy sensor cannot use 802.1X. Its exception permits a MAC allowlist only inside the isolated sensor VLAN.':'The replacement supports certificate-based 802.1X. No exception on this port.'} Keep the physical inventory accurate for both device types.`,
+        idea:'802.1X can verify device credentials at admission. A MAC filter recognizes an address without proving the device’s identity. A legacy exception therefore requires isolation, limited reach and monitoring.',
+        walk:'Compare the equipment capability with the exception. Match the registered address exactly. Test the approved endpoint and an unrelated endpoint. For a legacy record keep its service scope restricted.',
+        fields:[['method','Admission method',method,methods[2],methods],['asset','Recorded hardware address',legal,next(labels,legal),labels]],
+        tests:[
+          read('Capability record','Managed enrollment register','Strongest supported method under this policy',c=>[c.method===method,
+            `Port ${port} · 802.1X ${legacy?'unsupported':'available'} · exception ${legacy?'isolated VLAN only':'none'}\nPlan ${c.method}`,
+            'A policy that all the devices fail cannot provide authorized service.']),
+          read('Asset match','Port and inventory comparison','The approved address is recorded',c=>[c.asset===legal,
+            `Installed ${legal}\nInventory ${c.asset}`,
+            'The equipment record supports operations. It never replaces a certificate when one is required.']),
+          read('Admission replay','Two fixed device records','Approved device online and unrelated device denied',c=>{
+            const allowed=c.method===methods[2]||c.method===methods[0]&&!legacy||c.method===methods[1]&&c.asset===legal;
+            const other=c.method===methods[2]||c.method===methods[1]&&c.asset===next(labels,legal);
+            return [allowed&&!other,`Approved ${allowed?'admitted':'blocked'} · unrelated ${other?'admitted':'blocked'}`,
+              'Confirm reach and isolation. The separate capability check still enforces the approved method.'];
+          }),
+        ],
+      },
+      {
+        title:'A safe download disappears',points:'4.3.url 4.3.content 1.2.proxy',
+        caller:'Repair the web gateway. Block a retired site, keep the current business site working, and refuse a prohibited file category even on an allowed site.',
+        contract:`${policy} uses ${domains[0]}. Retired host ${domains[1]} must be blocked. Block ${reject.toLowerCase()} at the managed content gateway. All other sites and classes in the fixture must stay available. The gateway receives trusted content labels.`,
+        idea:'A URL rule chooses a destination or path. A content rule evaluates the material returned. A trusted destination can still deliver a file that violates the local policy. Here the gateway already has authorized access to the labels.',
+        walk:'Apply each rule to one dimension. Test a permitted file on the working site and the same file on the retired site. Next, try the prohibited content class on the working site.',
+        fields:[['block','Blocked host',domains[1],domains[0],domains.slice().sort()],['class','Denied content',reject,next(types,reject),types]],
+        tests:[
+          read('Destination probe','Same permitted file across three hostnames','Only the retired host is denied',c=>[c.block===domains[1],
+            `Retired ${domains[1]}\n`+domains.map(host=>host+' → '+(host===c.block?'blocked':'available')).join('\n'),
+            'A destination rule should leave other business hosts reachable.']),
+          read('Content probe','Content rule replay after host check','Deny the prohibited class only',c=>[c.class===reject,
+            `Policy excludes ${reject}\n`+types.map(type=>type+' → '+(type===c.class?'blocked':'available')).join('\n'),
+            'Content classification is evaluated separately from the destination in this fixture.']),
+        ],
+      },
+      {
+        title:'A window onto the plant',points:'4.3.screened 4.3.acl 4.3.trust 1.2.firewall',
+        caller:'Publish the read-only status page. Restrict backend access to the web tier. A direct public connection to internal systems must fail.',
+        contract:`The public front end must sit between the Internet and internal zones in a separate subnet. Public entry uses approved TCP ${gate}. Only this web tier may request the status broker on TCP ${target}. No other transit is approved. Default deny remains on.`,
+        idea:'A screened subnet separates public services from the trusted network. A front-end rule controls entry. A second boundary should allow only the exact source and service needed behind that front end.',
+        walk:'Check the front-end placement and listener. Compare source restrictions with the backend port. Replay a status request, a direct external request and a request from a different zone.',
+        fields:[['tier','Front-end location',tiers[0],tiers[1+n%2],tiers],['entry','Public listener TCP',gate,gate+1,1,65535],['source','Broker rule source',source[0],source[1],source],['broker','Broker rule TCP',target,gate,1,65535]],
+        tests:[
+          read('Zone drawing','Front-end placement','Entry service separated from trusted and management systems',c=>[c.tier===tiers[0],
+            `Internet → ${c.tier} → internal boundary\n${c.tier===tiers[0]?'Dedicated public zone':'Sensitive zone exposed'}`,
+            'A public listener belongs in its dedicated zone under this design.']),
+          read('Listener test','Public entry replay','Service answers on the contracted port',c=>[c.entry===gate,
+            `TCP ${gate} → listener ${c.entry} · ${c.entry===gate?'accepted':'unavailable'}`,
+            'A working public listener proves only the front half of the path.']),
+          read('Broker policy','Three sources to the real backend port','Web tier passes, Internet and staff do not',c=>{
+            const from=['Web tier','Internet','Staff LAN'];
+            const permit=from.map(s=>c.broker===target&&(c.source==='Any host'||s===c.source));
+            return [permit[0]&&!permit[1]&&!permit[2],`Rule ${c.source} · TCP ${c.broker}\nBroker TCP ${target}\n`+from.map((s,i)=>`${s} → ${permit[i]?'permit':'deny'}`).join('\n'),
+              'A broad permit might restore the page while exposing the broker to other networks. Confirm the denials too.'];
+          }),
+        ],
+        sketch:(c,{signal})=>signal('Two boundaries',[['Entry','TCP '+c.entry],['Location',c.tier],['Source',c.source],['Broker','TCP '+c.broker]]),
+      },
+    ]);
+}
+
+function witness(n) {
+  const { pick, next, rotated, read, plan }=siteLab(n);
+  const macs=['02:2A:11:07:00:14','02:2A:11:07:00:36','02:2A:11:07:00:52'];
+  const known=pick(macs), event=next(macs,known), allowed=n%2===0;
+  const decisions=['Log handoff','Escalate mismatch','Ignore'];
+  const receipt=allowed?decisions[0]:decisions[1];
+  const serial=330+n, answer=`192.0.2.${30+n}`, local=`192.0.2.${130+n}`;
+  const recent=n%3===0, stale=n%3===1;
+  const reasons=['Approved update','Stale cache','Unverified reply'];
+  const signal=pick(reasons), code=482+n;
+  const target=401+n, session=target+9, normal=n%2===1;
+  const actions=['Accept approved path','Hold and escalate','Dismiss all warnings'];
+  const response=actions[+!normal], locations=rotated(['Central','North','Harbor']);
+  const scope=n%2===0, view=['Honeypot','Honeynet','Production'];
+  const paths=['Isolated collector','Public dashboard','Production control'];
+  const incident=101+n;
+  return plan('The Watch','Reconcile suspicious reports',`Evidence tray ${n+1}`,
+    'Two versions of the same night','Match each alert to the independent register. Keep legitimate changes working, refer unexplained observations for investigation and separate decoy alerts from public service incidents.',
+    ['Saved observations','Independent record','Triage','Duty officer'],[
+      {
+        title:'The neighbor changed at midnight',points:'4.2.arps 4.2.arpp 5.5.arp 2.1.fhrp 5.1.changed',
+        caller:'A recorded ARP entry for the gateway changed. Reconcile the approved device record with the handoff log before you dismiss or refer the report.',
+        contract:`Simulated gateway 192.0.2.1. The local failover design can move that address between two physical interfaces using their own MAC addresses. ${allowed?'A managed change was approved and completed.':'No handoff was approved.'} File the authorized active address and disposition. Do not modify any client cache.`,
+        idea:'ARP associates a local IPv4 address with a hardware address. An unexpected mapping can be a symptom of spoofing or cache poisoning. A documented failover can also change a mapping on this design. Some other redundancy protocols keep a virtual MAC stable.',
+        walk:'Check the before and after values against the independent controller record. File the authorized active address. Refer unexplained differences without declaring an attack on the strength of one observation.',
+        fields:[['approved','Authorized active MAC',allowed?event:known,macs.find(x=>x!==event&&x!==known),macs],['triage','Neighbor report',receipt,decisions[2],decisions]],
+        tests:[
+          read('Neighbor register','Saved ARP table and handoff record','Record the authorized active gateway',c=>[c.approved===(allowed?event:known),
+            `Before ${known}\nObserved ${event}\nController · ${allowed?'handoff completed to '+event:'original remains active'}\nFiled ${c.approved}`,
+            'Use the independent inventory to reconcile a disputed observation.']),
+          read('Handoff record','Change approval and alert disposition','Document a matched change or refer the discrepancy',c=>[c.triage===receipt,
+            `Observed ${event}\nApproved ${allowed?event:known}\nDecision ${c.triage}`,
+            'An unapproved change merits investigation. A matching, authorized handoff should stay in the record too.']),
+        ],
+      },
+      {
+        title:'A reply with no matching release',points:'4.2.dnss 4.2.dnsp 3.4.auth 3.4.dnssec 5.5.dig',
+        caller:'Reconcile an application name with the approved release and a saved resolver verdict. Distinguish a stale but documented answer from one with no trusted source.',
+        contract:`The current validated release for chart.clinic.example is ${serial} → ${answer}. Keep this address in the approved record. Use the signed release ledger and expiry time to classify observation ${code}. An unexplained result stays under review.`,
+        idea:'DNS spoofing concerns false responses. Cache poisoning concerns incorrect data that persists in a cache. One different answer alone proves neither. Authorized changes, cache lifetime and independent validation matter.',
+        walk:'Compare the saved answer with the current release. Check whether a differing address came from a signed prior release still within its cache lifetime. Escalate a bogus or unexplained reply. Record the current approved address.',
+        fields:[['record','Approved last octet',30+n,130+n,1,254],['dns','Finding',signal,next(reasons,signal),reasons]],
+        tests:[
+          read('Release ledger','Independent authoritative record','Approved address matches latest release',c=>[c.record===30+n,
+            `Release ${serial} · ${answer}\nFiled 192.0.2.${c.record}`,
+            'A directly observed answer is evidence. It does not replace the approved record.']),
+          read('Reply timeline','Saved validation and cache interval','Finding accounts for version, time and trust status',c=>[c.dns===signal,
+            `Report ${code} · saw ${recent?answer:local}\n`+(recent?`Secure · serial ${serial}`:stale?`Secure prior release ${serial-1} · ${local} · cached for 20 more seconds`:'Bogus verdict · no matching release')+`\nFinding ${c.dns}`,
+            'A still-cached prior release may look stale to an operator even while the cache entry remains valid.']),
+        ],
+      },
+      {
+        title:'An unfamiliar intermediary',points:'4.2.onpath 4.1.pki 5.1.gather 5.1.doc',
+        caller:'A clerk reports an unfamiliar route and a change of issuer. Correlate the correct session with the approved service record and route the report safely.',
+        contract:`Correlate the restored session at ${locations[0]}, reference time ${target} s. This sensor reads 9 seconds ahead. A managed intermediary is permitted only with a matching service record and trusted identity. Hold unverified sessions and retain evidence.`,
+        idea:'An on-path incident can affect traffic between two parties. A legitimate managed intermediary can also change the visible path. Compare independent identity and route records. An unexpected issuer calls for caution.',
+        walk:'Add the sensor offset to the reference time. Select the matching record. Compare the observed intermediary and the approved issuer. Continue only when both match. Leave all trust checks enabled.',
+        fields:[['time','Sensor timestamp',session,target,300,600,'s'],['action','Session decision',response,actions[2],actions]],
+        tests:[
+          read('Evidence join','Synchronized service and sensor logs','Correct site and timestamp attached',c=>[c.time===session,
+            `Reference ${locations[0]} ${target} s · sensor +9 s\n${locations[1]} ${target} s\n${locations[0]} ${session} s\nAttached ${c.time} s`,
+            'Correlate the same event. A nearby timestamp may belong to a different session.']),
+          read('Identity comparison','Approved service record · correlated session','Hold unknown paths and retain approved routes',c=>[c.action===response,
+            `Registered intermediary · ${locations[0]} gateway · Civic CA\nObserved · ${normal?locations[0]+' gateway · Civic CA':'unregistered path · issuer unknown'}\nDecision ${c.action}`,
+            'Investigate a mismatch before the user proceeds. More evidence is needed to identify the cause.']),
+        ],
+      },
+      {
+        title:'A decoy rang the desk',points:'4.1.pot 4.1.net 4.3.trust 3.2.alert',
+        caller:'Map the existing decoy alert to the correct monitoring group. Preserve the isolation boundary and forward its record to the private queue.',
+        contract:`Event ${incident} came from ${scope?'one isolated decoy host':'a network of three isolated decoys'}. The alert service accepts case IDs equal to the event number plus 500. Only the isolated collector is authorized. Production access remains closed.`,
+        idea:'A honeypot is a decoy resource. A honeynet is a network of decoys. Their alerts need context and separation from production. Activity on a decoy alone does not prove an outage of a real service.',
+        walk:'Read the registered scope and choose the corresponding monitoring group. Check the collector’s destination. Match the event to its private case number without forwarding the record into the production network.',
+        fields:[['scope','Monitoring group',view[+!scope],view[2],view],['sink','Alert destination',paths[0],paths[1+n%2],paths],['caseNo','Private case',incident+500,incident,1,999]],
+        tests:[
+          read('Asset scope','Existing decoy register','Monitoring group matches recorded scope',c=>[c.scope===view[+!scope],
+            `Decoy assets ${scope?1:3} · production assets 0\nGroup ${c.scope}`,
+            'One host and a network of decoys use different monitoring groups here.']),
+          read('Queue boundary','Alert route test','Notify only the isolated collector',c=>[c.sink===paths[0],
+            `Alert → ${c.sink}\n${c.sink===paths[0]?'Private queue reached':'Route crosses boundary'}`,
+            'Monitoring data belongs on the approved private path.']),
+          read('Ticket join','Private incident register','Event reaches its own case',c=>[c.caseNo===incident+500,
+            `Event ${incident} · offset +500\nFiled case ${c.caseNo} · references event ${c.caseNo-500}`,
+            'Linking the wrong case can hide the incident from the assigned team.']),
+        ],
+      },
+    ]);
+}
+
+function continuity(n) {
+  const { pick, next, read, plan, rotated }=siteLab(n);
+  const assets=['Records','Dispatch','Orders'], rank=rotated(assets,n);
+  const l=3+n%3, consequence=4+n%2;
+  const score=id=>id===rank[0]?[l,consequence]:id===rank[1]?[2,4]:[1,5];
+  const priority=['Confidentiality','Availability','Integrity'];
+  const harm=['disclosure of private files','loss of service','unapproved order changes'];
+  const decision=priority[assets.indexOf(rank[0])], main=l*consequence;
+  const reports=['Suspected exposure','Confirmed incident','Planned test'];
+  const findings=['A missing control is confirmed. No misuse appears in the preserved records.',
+    'An independent investigation confirms exploitation of the missing control and unauthorized use.',
+    'A signed exercise identifier matches the activity, timing and scope. There is no independent incident indication.'];
+  const unit=pick(reports,1), level=reports.indexOf(unit);
+  const ticket=731+n, expiry=15+n;
+  const disposal=['Locked destruction bin','Open recycling','Desk drawer'];
+  const screens=rotated(['Desk A','Desk B','Desk C'],n);
+  const forms=6+n, bins=2+n%3;
+  const allowed=25+n, delay=allowed-6, startup=10+n%3, lost=2+n%4;
+  const restored=n%3===1?allowed+3:allowed-2, age=n%3===2?lost+1:lost-1;
+  const pass=restored<=allowed&&age<=lost;
+  const records=['Discussion','Timed validation','Planned target'], actions=['Release','Remediate and retest'];
+  return plan('Branch clinic','Rehearse the response plan',`Safety review ${n+1}`,
+    'The walk-through before opening','Schedule the most important control, sort the incident report, protect the front desk and decide whether the recovery exercise permits opening.',
+    ['Risk board','Duty officer','Reception','Recovery team'],[
+      {
+        title:'One crew, three risks',points:'4.1.risk 4.1.vuln 4.1.threat 4.1.cia 5.1.plan',
+        caller:'Choose the first work order for the control team. Calculate its local priority score and record the primary service property at risk.',
+        contract:`Use the clinic’s ranking rule, likelihood × impact. Assign the only available crew to the largest score, record the initial score and set the primary protection objective. The planned control reduces that likelihood to 1. Reassess the remaining risks.`,
+        idea:'A threat could harm an asset. A vulnerability is a weakness it might take advantage of. Risk considers how likely the harm is and how severe it would be. Confidentiality protects access to information, integrity protects correctness and availability protects use of the service.',
+        walk:'Multiply the two ratings for each asset and compare products. Match the harm on the selected row to the primary objective. Check how much risk remains when its likelihood falls to 1.',
+        fields:[['crew','First work order',rank[0],rank[1],assets],['score','Initial score',main,l+consequence,1,25],['goal','Protection objective',decision,next(priority,decision),priority]],
+        tests:[
+          read('Risk register','Approved local ratings','Highest product receives the crew',c=>[c.crew===rank[0],
+            'Asset · likelihood × impact · harm\n'+assets.map((a,j)=>`${a} · ${score(a).join(' × ')} · ${harm[j]}${a===c.crew?' ← first':''}`).join('\n'),
+            'Use the documented scale for this clinic. Other organizations may assess risk differently.']),
+          read('Control benefit','Highest risk before and after','Record the original highest score',c=>[c.score===main,
+            `Highest pair ${l} × ${consequence} · filed ${c.score}\nAfter control 1 × ${consequence} · other work remains at 8 and 5`,
+            'A control lowers risk. Reassess the next priority after it takes effect.']),
+          read('Impact classification','Highest risk scenario','Primary objective fits the projected harm',c=>[c.goal===decision,
+            `Primary harm · ${harm[assets.indexOf(rank[0])]}\nObjective · ${c.goal}`,
+            'A loss of access, a change to information and unwanted disclosure call for different protection goals.']),
+        ],
+        sketch:(c,{box,bar})=>box('Projected scores after allocation',assets.map(a=>bar(a,(c.crew===a?1:score(a)[0])*score(a)[1],25,'points',c.crew===a?2:1)).join('')),
+      },
+      {
+        title:'A weakness or an incident?',points:'4.1.exploit 4.1.vuln 4.1.threat 5.1.gather 5.1.doc',
+        caller:'Route a saved report using the evidence already collected. Keep the original record and put the follow-up on the correct clock.',
+        contract:`Ticket ${ticket} arrived at minute ${expiry} of the exercise. Confirmed incidents require response in 5 minutes. A suspected exposure gets 30. A matched planned test is reviewed in 60. Set the latest permitted absolute minute. All three routes preserve evidence.`,
+        idea:'A weakness creates exposure. An exploit takes advantage of a weakness. The existence of a weakness alone does not establish that someone used it. Check independent findings and the exercise register before labeling an incident.',
+        walk:'Read the investigation finding. Choose the matching queue, then add that queue’s response interval to the arrival time. Compare the new deadline with the evidence record.',
+        fields:[['queue','Report category',unit,next(reports,unit),reports],['time','Due at exercise minute',expiry+[30,5,60][level],expiry,0,150]],
+        tests:[
+          read('Investigation finding','Signed safety report','Keep unconfirmed and confirmed events separate',c=>[c.queue===unit,
+            `${ticket} · ${findings[level]}\nFiled · ${c.queue}`,
+            'Use the facts in the investigation. Preserve the distinction between potential and observed harm.']),
+          read('Dispatch clock','Validated reporting rule','Correct deadline from the original arrival',c=>[c.time===expiry+[30,5,60][level],
+            `Arrival minute ${expiry} · reporting allowance ${[30,5,60][level]} min\nDue at minute ${c.time} · elapsed ${c.time-expiry} min`,
+            'A duration and an absolute time are different entries on the duty board.']),
+        ],
+      },
+      {
+        title:'The public sight line',points:'4.2.surf 4.2.dump 4.1.cia 4.1.locks',
+        caller:'Move the registration screen out of public view. Route expired paper through approved disposal and reserve enough sealed containers for this shift.',
+        contract:`No visitor in the queue or lobby may see the screen. The operator needs a clear view. All ${forms} paper packets are approved for secure destruction. Each locked container holds ${bins} packets. Request the fewest whole containers.`,
+        idea:'Shoulder surfing exposes information on a visible display. Discarded documents can expose the same data through dumpster diving. Limit sight lines and maintain secure custody until disposal.',
+        walk:'Read each desk’s visibility from both public positions and the operator’s chair. Follow the paper to an approved secure destination. Divide the packets by capacity and round up.',
+        fields:[['desk','Screen position',screens[0],screens[1+n%2],screens.slice().sort()],['bin','Disposal route',disposal[0],disposal[1+n%2],disposal],['containers','Containers',Math.ceil(forms/bins),Math.ceil(forms/bins)-1,0,20]],
+        tests:[
+          read('Floor plan','Recorded visibility test','Operator only',c=>[c.desk===screens[0],
+            `Operator sees all three\nQueue sees ${screens[1]} · lobby sees ${screens[2]}\nIn use ${c.desk}`,
+            'A position hidden from the queue may still be visible from the lobby.']),
+          read('Custody record','Paper workflow','Locked route to approved destruction',c=>[c.bin===disposal[0],
+            `${forms} packets → ${c.bin}\n`+['Sealed collection for destruction','Uncontrolled public stream','Still retained on site'][disposal.indexOf(c.bin)],
+            'The approved destruction process preserves custody even after the desk is cleared.']),
+          read('Collection load','Capacity check','All packets fit with no spare container',c=>[c.containers===Math.ceil(forms/bins),
+            `Packets ${forms} · ${bins} per container\nCapacity ${c.containers*bins} · one fewer ${Math.max(0,c.containers-1)*bins}`,
+            'A partially filled final container still requires a secure collection slot.']),
+        ],
+      },
+      {
+        title:'The first successful transaction',points:'3.3.tabletop 3.3.valid 3.3.rto 3.3.rpo 5.1.verify',
+        caller:'The tabletop looked good. Reconcile the hands-on recovery test before the team signs the release.',
+        contract:`Service must recover within ${allowed} minutes of disruption. At most ${lost} minutes of records may be lost. Use the measured service result, including validation, and keep the verified data age. Release only if both targets hold.`,
+        idea:'A tabletop exercise walks the team through decisions and responsibilities. A validation test runs the recovery and checks its result. RTO limits downtime. RPO limits the age of the last recoverable data at the time of disruption.',
+        walk:'Compare the discussion estimate with the timed log. Measure from disruption to the first successful end-to-end transaction. Compare the last good record with the disruption time and check both targets.',
+        fields:[['basis','Evidence for release',records[1],records[0],records],['rto','Measured recovery',restored,delay,0,80,'min'],['sign','Release decision',actions[+!pass],actions[+pass],actions]],
+        tests:[
+          read('Evidence register','Exercise artifacts','Use the completed practical test',c=>[c.basis===records[1],
+            `Discussion · team expects ${delay} min\nTimed validation · transactions recorded\nPlanned target · ${allowed} min\nAttached ${c.basis}`,
+            'An estimated recovery time is a planning input. Timed transactions show what actually worked.']),
+          read('Stopwatch','Validation timeline','Elapsed to first successful transaction',c=>[c.rto===restored,
+            `Outage minute ${startup} · server ready ${startup+restored-4} · transaction succeeds ${startup+restored}\nReported ${c.rto} min`,
+            'A running server can still have an unavailable application. Include verification time.']),
+          read('Release conditions','Time and data checks','Both limits met for release, otherwise schedule a retest',c=>[c.sign===actions[+!pass],
+            `Recovery ${restored} min · limit ${allowed}\nOutage at minute ${startup} · last record at ${startup-age}\nData age ${age} min · limit ${lost}\nDecision ${c.sign}`,
+            'A failed validation is useful evidence for a new plan. Repeat the test after remediation.']),
+        ],
+      },
+    ]);
+}
+
+function opening(n) {
+  const { pick, read, plan, next }=siteLab(n);
+  const prefix=pick([26,27,28]), size=2**(32-prefix), region=10+n;
+  const base=size*(Math.floor(n/3)%(256/size-1)), block=`10.44.${region}`, devices=size/2+1+n%4;
+  const network=base+size, last=network+size-3, gateway=network+1;
+  const radios=3+n%6, kiosks=4+n%4, spare=2, portNeed=radios+kiosks+spare+1;
+  const supply=12+n%4, power=radios*supply, reserve=20+n;
+  const front=`192.0.2.${80+n}`, old=`192.0.2.${60+n}`, right=443;
+  const hops=['Office','Service','Internet'], names=['desk','portal','status'], target=pick(names);
+  const clients=['Kiosk VLAN','Guest VLAN','All clients'];
+  const policies=['Portal only','Office subnet','All destinations','No destinations'];
+  const start=15+n, window=28+n, validate=4+n%2, back=8+n%3;
+  const deadline=start+window-back, canary=n%3;
+  const decisions=['Proceed','Roll back','Hold for more tests'];
+  const event=['Canary transaction passed and guest access was blocked.','Canary transaction failed. Guest access was blocked.','Canary passed. Guest isolation has not been tested.'][canary];
+  const usable=c=>2**(32-c.len)-2;
+  const checks=c=>[
+    c.len===prefix&&c.gw===gateway&&c.end===last,
+    c.ports>=portNeed&&c.ports<=portNeed+1&&c.power>=power+reserve&&c.power<=power+reserve+4,
+    c.dest===front&&c.path===hops[1]&&c.grant===policies[0]&&c.clients===clients[0],
+    c.stop===deadline&&c.vote===decisions[canary],
+  ];
+  const site=plan('Central Station','Open the east concourse',`Platform ${region}`,
+    'The first train home','Four teams left unfinished work. Trace all four systems, protect a working control and make one coordinated change. Test a ticket sale and a blocked guest request before handing over the platform.',
+    ['Kiosks','Access switch','Ticket service','Operations'],[
+      {
+        title:'Room for the next platform',points:'1.7.subnet 1.7.vlsm 1.7.cidr 3.1.ipam 3.4.scope 3.4.excl 5.3.pool',
+        caller:'Fit the new subnet after a reserved block in the station /24. Reserve the gateway and printer and give the rest to the kiosks.',
+        contract:`${block}.0/24. Reserved through .${network-1} inclusive. Need ${devices} usable addresses in total. Choose the smallest conventional subnet that fits, starting at .${network}. Gateway first usable, printer last usable. DHCP takes every address in between. Enter final octets only.`,
+        idea:'A /p IPv4 network leaves 32 − p host bits. Its size is two raised to that power. Ordinary client subnets reserve the network and broadcast addresses. A manually configured address inside a DHCP pool can cause a conflict.',
+        walk:'Compare /26, /27 and /28 blocks of 64, 32 and 16 addresses. Subtract two for usable space. Add one to the network for the gateway. Subtract two from broadcast for the last lease so the printer stays reserved.',
+        fields:[['len','IPv4 prefix length',prefix,prefix+1,25,29],['gw','Gateway last octet',gateway,network,0,255],['end','DHCP final octet',last,last+1,0,255]],
+        tests:[
+          read('Allocation register','Prefix and address demand','Aligned, smallest block with enough usable addresses',c=>[c.len===prefix,
+            `${block}.${network}/${c.len} · ${network%(usable(c)+2)?'misaligned':'aligned'}\nNeed ${devices} · usable ${usable(c)} · next smaller ${Math.floor((usable(c)+2)/2)-2}\nBlock ends at .${network+usable(c)+1}`,
+            'Choose the longest prefix that still fits the demand and starts on the right boundary.']),
+          read('Router reservation','Assigned network · first usable rule','Gateway after network address',c=>[c.gw===gateway,
+            `Network ${block}.${network}\nConfigured gateway ${block}.${c.gw}\nOffset ${c.gw-network}`,
+            'The first usable address is a site convention. The network address itself is reserved here.']),
+          read('Lease boundary','Planned block · final reservations','Lease ends immediately before the printer',c=>[c.end===last,
+            `Target broadcast .${last+2} · printer .${last+1}\nLeases .${network+2} through .${c.end}\n${c.end>=last+1?'Reservation overlaps':c.end<last?'Unused space before printer':'Adjacent with no overlap'}`,
+            'The broadcast address is one above the printer. Keep both outside the lease pool.']),
+        ],
+      },
+      {
+        title:'The last access switch',points:'2.4.load 2.2.speed 5.2.budget 5.5.shpower 5.1.obvious',
+        caller:'The access closet is live. Check the obvious first, then reserve enough ports and power for the opening shift without taking another crew’s allocation.',
+        contract:`${radios} access points at ${supply} W each, ${kiosks} locally powered kiosks, one dedicated uplink and ${spare} spare ports. Allow at most one extra port beyond that. Hold ${reserve} W extra for PoE growth. Shared budget permits up to 4 W beyond the required total.`,
+        idea:'A switch needs physical ports even for devices that draw no power from it. Power over Ethernet has a separate total budget. The uplink and reserved ports still occupy positions.',
+        walk:'Verify incoming power and the uplink first. Count each connected endpoint, the uplink and the spares. Multiply access point count by watts per point and add the power reserve.',
+        fields:[['ports','Assigned switch ports',portNeed,portNeed-1,1,48],['power','PoE allocation',power+reserve,power,1,250,'W']],
+        tests:[
+          read('Cabinet self-test','Independent supply and link indicators','Power present and uplink negotiated at 1 Gb/s',()=>[true,
+            'UPS output present · switch running\nFixed uplink · up at 1 Gb/s',
+            'The upstream connection and switch supply work. Keep them available as a control while commissioning the platform.']),
+          read('Port register','Patch sheet','All endpoints and spares fit with at most one extra',c=>[c.ports>=portNeed&&c.ports<=portNeed+1,
+            `${radios} APs + ${kiosks} kiosks + 1 uplink + ${spare} reserved\nAllocation ${c.ports} · margin ${c.ports-portNeed}`,
+            'A powered-off kiosk still needs its planned network port.']),
+          read('PoE headroom','Maximum simultaneous draw','Reserve the growth budget plus at most 4 W',c=>[c.power>=power+reserve&&c.power<=power+reserve+4,
+            `Draw ${radios} × ${supply} W · assigned ${c.power} W\nRemaining ${c.power-power} W · need ${reserve}–${reserve+4} W`,
+            'The local kiosk power supplies do not draw from this PoE allocation.']),
+        ],
+        sketch:(c,{bar,box})=>box('Switch power',bar('Radios',power,250,'W')+bar('Reserved total',c.power,250,'W',2)),
+      },
+      {
+        title:'A sale, end to end',points:'3.4.a 2.1.static 4.3.acl 5.3.table 5.1.verify 1.4.https',
+        caller:'Kiosks need one encrypted application. Repair name resolution, choose the correct next hop and limit access to the portal only.',
+        contract:`${target}.station.example moved from ${old} to ${front}. The Service router reaches 192.0.2.0/24. The Office router reaches internal staff networks only. Public Internet egress is prohibited. Allow the kiosk VLAN to reach only the portal on TCP ${right}. Keep guests outside the ticket service.`,
+        idea:'Name resolution supplies a destination. Routing chooses a path. Policy decides whether the connection is allowed. A successful lookup alone cannot prove that a ticket sale will work.',
+        walk:'Look up the name and compare it with the move record. Match the destination to the routed prefix. Select the narrowest permit. Test staff-only destinations from the kiosk, then test the portal from the guest network.',
+        fields:[['dest','Portal A record',front,old,[old,front,`192.0.2.${30+n}`]],['path','Next hop for portal',hops[1],next(hops,hops[1]),hops],['grant','Kiosk outbound rule',policies[0],pick(policies.slice(1)),policies],['clients','Portal admission',clients[0],clients[2],clients]],
+        tests:[
+          read('Name lookup','Kiosk resolver','Use the published service address',c=>[c.dest===front,
+            `Published ${front}\n${target}.station.example → ${c.dest}`,
+            'Test the address returned to the client that actually uses the application.']),
+          read('Forwarding decision','Known destination IP','Private path reaches the service router',c=>[c.path===hops[1],
+            `${front} → ${c.path}\nRoute table · Office 10.0.0.0/8 · Service 192.0.2.0/24 · Internet default prohibited`,
+            'Compare the destination with the advertised prefixes before relying on a default path.']),
+          read('Application boundary','Firewall policy fixture','Allow HTTPS to portal only and block staff paths',c=>[c.grant===policies[0],
+            `Rule ${c.grant}\nPortal HTTPS ${[0,2].includes(policies.indexOf(c.grant))?'allowed':'denied'} · staff ${[1,2].includes(policies.indexOf(c.grant))?'allowed':'denied'}`,
+            'An overbroad policy can let the sale succeed while exposing another service.']),
+          read('Guest isolation','Portal access list · two source networks','Kiosk admitted and guest denied',c=>[c.clients===clients[0],
+            `Portal accepts ${c.clients}\nKiosk request ${c.clients===clients[1]?'denied':'admitted'} · guest request ${c.clients===clients[0]?'denied':'admitted'}`,
+            'A service can be open in the intended direction and still admit the wrong users. Test one client from each network.']),
+        ],
+      },
+      {
+        title:'The rollback clock',points:'3.1.change 3.3.rto 3.3.valid 5.1.plan 5.1.verify 5.1.doc',
+        caller:'Rehearse the release before the next train. Reserve enough time to retreat if the test fails. Use the supplied canary outcome to set the gate.',
+        contract:`Window opens at minute ${start}, lasts ${window} min. A rollback takes ${back} min. Set the latest decision minute that leaves the full rollback time. Validation takes ${validate} min before a decision. A failed sale needs rollback. Missing isolation evidence requires a hold. Proceed only after both tests pass.`,
+        idea:'A canary is a small trial before a wider release. Reserve time to roll back before the service deadline. A missing test result is a reason to pause and obtain the evidence.',
+        walk:'Add the window duration to the opening time. Subtract the rollback duration. Check when validation must begin. Compare the recorded trial with both acceptance conditions.',
+        fields:[['stop','Latest decision minute',deadline,deadline+back,1,120],['vote','Rehearsal decision',decisions[canary],next(decisions,decisions[canary]),decisions]],
+        tests:[
+          read('Rollback margin','Maintenance timeline','Full rollback time at the last possible decision',c=>[c.stop===deadline,
+            `Window ${start}–${start+window} · decision ${c.stop}\nRollback finishes ${c.stop+back} · margin ${start+window-c.stop-back} min\nStart validation by ${c.stop-validate}`,
+            'The decision deadline precedes the end of the window. A zero margin here means the entire reserved rollback fits exactly.']),
+          read('Canary record','Saved trial from the last run','Apply the release policy to the supplied outcome',c=>[c.vote===decisions[canary],
+            `${event}\nRecorded action ${c.vote}`,
+            'A controlled rollback or a hold can be the correct outcome of a practice change.']),
+          read('Platform rehearsal','Isolated end-to-end test · independent of last run','Valid commissioning plan, sale succeeds and guest request denied',c=>{
+            const ok=checks(c);
+            const failed=['address plan','access capacity','service path','release plan'].filter((t,j)=>!ok[j]);
+            return [!failed.length,`Planning checks · ${failed.length?'review '+failed.join(', '):'passed'}\n`+
+              (ok.slice(0,3).every(Boolean)?'Test sale confirmed · guest denied':`Sale ${c.dest===front&&c.path===hops[1]&&[0,2].includes(policies.indexOf(c.grant))&&c.clients!==clients[1]&&ok[0]&&ok[1]?'confirmed':'blocked'} · guest ${c.clients!==clients[0]?'admitted':'denied'}`),
+              'The current plan runs in a simulator. Its result is separate from the previous canary record. Verify both service and isolation.'];
+          }),
+        ],
+        sketch:(c,{box,span})=>box('Time reserved',span('Validation',Math.max(0,c.stop-validate),c.stop,70,validate+' min',1)+span('Rollback',c.stop,c.stop+back,70,back+' min',2)),
+      },
+    ]);
+  site.work[3].checks[2].aggregate=true;
+  site.commission=true;
+  return site;
+}
+
 function concourse(n) {
   const {pick,num,meter,job,show,yes,station}=fieldTools(n);
   const pair=24+n*2, base=`10.64.${pair}.`, print=128+(n%4)*32, vendor=(print^32)+4;
@@ -249,7 +1624,7 @@ function riser(n) {
     ['Theatre','Fiber tray','Panel '+rack,'Recorder'],
     [
     job('A picture in one direction','1.5 2.4 5.2','The theatre link cannot hold a picture. Check the optics and measure light in both directions.',
-      'Duplex fiber uses separate strands for each direction. Subtract the path loss in decibels (dB) from launch power in dBm. Subtract receiver sensitivity from that result to find spare margin.',
+      'OS2 is single-mode fiber. OM4 is multimode. Match the optic and distance to the installed fiber. Duplex fiber uses separate strands for each direction. Subtract the path loss in decibels (dB) from launch power in dBm. Subtract receiver sensitivity from that result to find spare margin.',
       `Match the paired optics to the plant. Compare the losses for each path below. A transmitter at −2 dBm crossing 4 dB gives −6 dBm. With a −10 dBm receiver that leaves 4 dB.`,
       [choose('module','Optics at both ends',optic,n%3?optic:optic==='LR'?'SR':'LR',['SR','LR']),
        choose('pair','Fiber pair',pair,pick(['Blue','Green','Gold'],1),strands)],
@@ -320,7 +1695,7 @@ function v6ward(n) {
     ['Cart',`VLAN ${vlan}`,'R1','Clinic DNS'],
     [
     job('Who gives the cart a router?','1.8 3.4 5.3','A technician assumes that receiving an address also gives the cart its default route. Check both against the plan.',
-      'IPv6 router advertisements (RAs) carry a default-router lifetime independently of address configuration. A router can announce a prefix without offering itself as a default. The autonomous flag allows the usual Ethernet client to make its own address from a /64.',
+      'IPv6 router advertisements (RAs) carry a default-router lifetime independently of address configuration. A router can announce a prefix without offering itself as a default. With stateless address autoconfiguration (SLAAC), the autonomous flag lets this Ethernet client form its own address from a /64.',
       `Read the prefix at R1 before looking at the switch. A managed cart must receive its address from the server. Multiply the interval by two and by three to find the accepted lifetime range.`,
       [num('len','Announced prefix length',64,n%3===0?60:64,48,80,'bits'),choose('flag','Autonomous flag',slaac?'On':'Off',n%3===1?(slaac?'On':'Off'):slaac?'Off':'On',['On','Off']),num('life','Router lifetime',reserve*2+10,n%3===2?reserve*2+10:n%3===1?reserve:0,0,900,'s')],
       [meter('Router advertisement','R1 · inspect prefix option',`Announce /64 · ${slaac?'allow autonomous addresses':'server addresses only'}`,c=>
@@ -469,7 +1844,7 @@ function fabric(n) {
     [first,'IP fabric','VXLAN',last+' + '+standby],
     [
     job('Before the tunnel','1.6 1.8 2.1 5.3','The technician changed a tenant mapping. Even a small test between tunnel endpoints is silent.',
-      'The routed underlay carries the encapsulated frame between tunnel endpoints. An endpoint needs a return path as well. A local Ethernet segment can remain healthy even when the overlay is unreachable.',
+      'This data center interconnect (DCI) joins two sites. VXLAN carries an Ethernet frame inside routed IP traffic. The underlay needs to deliver packets between tunnel endpoints. An endpoint needs a return path as well. A local Ethernet segment can remain healthy even when the overlay is unreachable.',
       'Use the two routing tables. Either spine is a valid next hop here. Compare the forwarding direction with the return direction. A packet that arrives without a reply still causes a timeout.',
       [choose('out',first+' exit for '+there,spineA,n%2?appliance:spineB,ports),choose('back',last+' exit for '+here,spineB,pick([storage,unused,consolePort]),ports)],
       [meter('Outbound trace','Underlay · follow an echo request','Request arrives at '+there,c=>
@@ -629,7 +2004,7 @@ function dispatch(n) {
     [`Wiring · ${nodes[0]} port ${port} → edge console, ${nodes[1]} port ${port} → spare, ${nodes[2]} → storage. Only ${group} may operate the console.`,
      `Poll the 32-bit octet counter every ${length} s. No restart and at most one wrap per interval. Raise an alert above the routine sample and strictly below the busy sample. Use whole Mb/s. The octet register rolls over at 4,294,967,296. Uptime continues through the sample.`,
      `Link ${cap} Mb/s. Protect ${voice} Mb/s of calls and ${reserve} Mb/s of control traffic. Push ${amount} decimal MB of application data in 120 s. Ignore overhead on this lab circuit.`,
-     `Prefer ${primary} when healthy. One automatic alternate. For voice keep jitter ≤12 ms and loss ≤0.5%. A bad path can stay electrically up.`],
+     `Metro uses fiber, North uses fixed wireless and West uses cellular. Prefer ${primary} when healthy. One automatic alternate. For voice keep jitter ≤12 ms and loss ≤0.5%. A bad path can stay electrically up.`],
     ['Operator','Console server','Branch edge','Voice relay'],
     [
     job('No route to the router','1.2 3.5 4.1 4.3','The network team plans to take the uplink down. Check that the scheduled team can still reach the branch router from the console server.',
@@ -667,12 +2042,12 @@ function dispatch(n) {
           'The deadline refers to the actual file size. A barely audible call and an unfinished copy both need attention.');
       })]),
     job('A green light on a bad path','1.8 2.1 3.2 3.3 5.4','The path still answers a ping. Audio breaks up whenever the carrier queue fills.',
-      'A software-defined WAN can choose a path from measured performance. Reachability alone misses high jitter and loss. A service-level rule must also have a healthy alternate to select.',
+      'A software-defined WAN can apply one application policy across different kinds of links. Select by measured voice quality. Reachability alone misses high jitter and loss. A service-level rule must also have a healthy alternate to select.',
       'Start with the preferred carrier. Compare the variation in delay and the loss percentage on both alternates. Impair the active path without cutting its link.',
       [choose('uplink','Preferred path',primary,n%2?backup:primary,edges),choose('standby','Alternate path',backup,busy,edges),choose('sensor','Failover trigger','SLA','Link',['Link','SLA'])],
       [meter('Carrier matrix','WAN probes · latency / jitter / loss','Use the preferred carrier while healthy',c=>{
         const r=choosePath(c,false);
-        return show(r.route===primary && c.uplink===primary && r.ok,Object.entries(measurements).map(([p,[lat,j,l]])=>`${p} · ${lat} ms / ${j} ms / ${l}%`).join('\n')+`\nActive · ${r.route}`,
+        return show(r.route===primary && c.uplink===primary && r.ok,Object.entries(measurements).map(([p,[lat,j,l]])=>`${p} · ${{Metro:'fiber',North:'fixed wireless',West:'cellular'}[p]} · ${lat} ms / ${j} ms / ${l}%`).join('\n')+`\nActive · ${r.route}`,
           'Low average latency can coexist with high variation. This work order sets jitter and loss limits separately.');
       }),meter('Impair the link','SD-WAN drill · link stays up','Automatic change to a path within the voice limits',c=>{
         const r=choosePath(c,true);
@@ -778,11 +2153,11 @@ function recovery(n) {
 }
 
 function district(n) {
-  return [patchbay,concourse,riser,v6ward,radio,fabric,quay,remote,dispatch,recovery][n];
+  return [patchbay,concourse,riser,v6ward,radio,fabric,quay,remote,dispatch,recovery,junction,paging,airfield,crossing,plant,hosting,rollout,observer,clockroom,registry,foundry,witness,continuity,opening][n];
 }
 
 function reliefEngine() {
-  const count=50, variants=12, interval=24*3600000;
+  const count=120, variants=12, interval=24*3600000;
   const code=i=>'R'+String(i+1).padStart(2,'0');
   const circuits=[
     ['Patch leads','Cable register','Phone VLAN','Link bundle'],
@@ -794,7 +2169,21 @@ function reliefEngine() {
     ['Allocation','Private path','Access group','Return ACL'],
     ['Remote pool','Split tunnel','Jump host','Audit log'],
     ['Console','SNMP','Flow rates','WAN policy'],
-    ['Event clock','Restore chain','Readiness','Cutover']
+    ['Event clock','Restore chain','Readiness','Cutover'],
+    ["Virtual gateway","Routed VLAN","Route source","Spanning tree"],
+    ["Phone boot","Audience","Server selection","Carrier policy"],
+    ["Channel plan","Antenna","Roaming","Control plane"],
+    ["Carrier","Field network","Noise","Jumbo path"],
+    ["Distribution","Power","Environment","Rack plan"],
+    ["Virtual edge","Data boundary","Service model","Elastic pool"],
+    ["First boot","Inventory","Version history","Maintenance"],
+    ["Mirror","Telemetry","Outage budget","Discovery"],
+    ["Local overrides","Zone trust","Resolver transport","Time source"],
+    ["Trust chain","Access decision","Key rotation","Data handling"],
+    ["Device groups","Admission","Web policy","Screened subnet"],
+    ["Neighbor records","Name integrity","Path evidence","Decoys"],
+    ["Risk review","Handling alerts","Privacy","Tabletop"],
+    ["Subnet plan","Power and ports","Application path","Cutover"]
   ];
   const checkIndex=(i,max)=>Number.isInteger(i)&&i>=0&&i<max;
   const option=(f,x)=>f.choices?f.choices.includes(x):Number.isInteger(x)&&x>=f.lo&&x<=f.hi;
@@ -803,7 +2192,7 @@ function reliefEngine() {
     const group=i%5, mixed=group===4, sector=Math.floor(i/5);
     const site=district(sector)(n), labels=circuits[sector];
     const pairs=[[0,1],[1,3],[0,2,3],[0,3],[1,2],[0,1,2],[2,3],[0,2],[1,2,3],[0,1,3],[1,2],[0,3]];
-    const faults=mixed?pairs[(n+sector*5)%pairs.length]:[group];
+    const faults=mixed&&site.commission?[0,1,2,3]:mixed?pairs[(n+sector*5)%pairs.length]:[group];
     const work=site.work, title=mixed?site.order:work[group].title;
     const skills=[...new Set((mixed?work:[work[group]]).flatMap(w=>w.skills))].sort();
     const all=work.flatMap((w,g)=>w.controls.map(f=>({...f,g})));
@@ -849,7 +2238,7 @@ function reliefEngine() {
     const order=Array.from({length:variants},(_,j)=>(previous<0?j:(previous+5+j)%variants));
     const changed=m=>!carried||(!wouldWork(m,carried.values)&&m.n!==previous);
     const later=m=>!due||(!wouldWork(m,first.values)&&m.n!==first.n);
-    const altered=m=>!m.mixed || previous<0 || prepare(i,previous).faults.join()!==m.faults.join();
+    const altered=m=>m.site.commission||!m.mixed || previous<0 || prepare(i,previous).faults.join()!==m.faults.join();
     for (const strict of [true,false]) {
       for(const n of order) {
         const m=prepare(i,n);
@@ -865,9 +2254,10 @@ function reliefEngine() {
   }
   const same=(x,y)=>Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&x.every((v,j)=>v===y[j]);
   const dirty=s=>!same(s.live,s.draft);
-  const flagged=(m,s)=>new Set(s.flags.map(k=>m.tests[k]?.g)).size;
+  const faultGroups=(m,s)=>new Set(s.flags.filter(k=>!m.mixed||!m.tests[k]?.aggregate).map(k=>m.tests[k]?.g));
+  const flagged=(m,s)=>faultGroups(m,s).size;
   const related=(m,s)=>m.tests.filter(t=>t.g===m.group&&!s.safe.includes(t.k)&&!s.flags.includes(t.k));
-  const enough=(m,s)=>flagged(m,s)>=(m.mixed?2:1)&&s.safe.length>0&&(m.mixed||!related(m,s).length);
+  const enough=(m,s)=>flagged(m,s)>=(m.mixed?(m.site.commission?4:2):1)&&s.safe.length>0&&(m.mixed||!related(m,s).length);
   const need=(m,s)=>[...new Set([...m.proof,...s.safe,...s.flags,...(s.applied?m.tests.filter(t=>!m.read(s.live,t.k).ok).map(t=>t.k):[])])];
   const untested=(m,s)=>need(m,s).filter(k=>!s.post.includes(k));
   const bad=(m,s)=>s.post.filter(k=>!m.read(s.live,k).ok);
@@ -877,7 +2267,7 @@ function reliefEngine() {
         const left=related(m,s);
         if(left.length)return (left.find(t=>t.k===m.lead.k)||left[0]).k;
       }
-      const groups=new Set(s.flags.map(k=>m.tests[k].g));
+      const groups=faultGroups(m,s);
       const untraced=m.broken.find(t=>m.faults.includes(t.g)&&!groups.has(t.g));
       if(untraced)return untraced.k;
       if(!s.safe.length)return m.steady.k;
@@ -959,7 +2349,7 @@ function reliefEngine() {
     s.phase='forecast';s.question=ask(m,s.live);return true;
   }
   function evidence(m,s,plan=s.live){
-    const marked=new Set(s.flags.map(k=>m.tests[k].g));
+    const marked=faultGroups(m,s);
     const changed=m.all.flatMap((f,j)=>m.start[j]!==plan[j]?[j]:[]);
     const blind=[...new Set(changed.map(j=>m.all[j].g))].filter(g=>!marked.has(g));
     return {changed,blind};
@@ -1327,7 +2717,7 @@ function reliefController(e,received,clock=()=>Date.now()) {
       case 'example':if(s.coach)v.showHelp=!v.showHelp;break;
       case 'prepare':
         if(e.editPlan(m,s)){v.copy=null;v.reveal=false;v.focus='change';}
-        else note('Classify the readings for this repair, or two different faults on a mixed call. Protect at least one working service.',true);
+        else note(m.mixed&&m.site.commission?'Mark a fault on each system and preserve a working control. The combined platform test alone cannot identify a cause.':'Classify the readings for this repair, or two different faults on a mixed call. Protect at least one working service.',true);
         break;
       case 'back':if(e.backToPanel(s)){v.copy=null;v.focus='survey';}break;
       case 'discard':if(e.discard(s)){v.copy=null;note('Draft cleared. The live site stayed as it was.');}break;
@@ -1384,6 +2774,7 @@ function reliefSketch(m,g,fields) {
   const box=(title,markup)=>`<div class="rz-drawing">${tag(title)}${markup}</div>`;
   const span=(name,low,high,scale,caption,i)=>`<div class="rz-bar">${esc(name)} <b>${esc(caption)}</b><div class="rz-track"><i style="margin-left:${100*low/scale}%;width:${Math.max(0,100*(Math.min(high,scale)-low)/scale)}%;background:var(--viz-series-${i})"></i></div></div>`;
   const signal=(title,list)=>box(title,flow(list));
+  if(m.work[g].sketch)return m.work[g].sketch(c,{signal,box,flow,bar,span});
   if(m.sector===0&&g===0) {
     const fixed=['01','02','03','04'][(m.n+3)%4];
     const outs=m.all[0].choices.slice().sort(),a=outs.indexOf(c.records),b=outs.indexOf(c.guest);
@@ -1508,11 +2899,11 @@ function reliefRead(state){
   };
   const total=m.work[m.group]?.checks.length;
   const need=survey?(m.mixed?
-    `Systems with faults · ${e.flagged(m,s)} (minimum 2) · ${s.safe.length?'control recorded':'find one working control'}`:
+    `Systems with faults · ${e.flagged(m,s)} (minimum ${m.site.commission?4:2}) · ${s.safe.length?'control recorded':'find one working control'}`:
     `${total-e.related(m,s).length} of ${total} readings classified · ${s.safe.length?'control recorded':'find one working control'}`):
     `${proof.length-left.length} of ${proof.length} retested · ${bad.length} outside target`;
   const objective=survey?m.mixed?
-    'Find faults on at least two different systems. Tag one healthy reading as a control. Check for additional faults before you make a change.':
+    m.site.commission?'Mark one fault directly on each of the four systems. The combined platform test is a final check. Keep a working reading as a control.':'Find faults on at least two different systems. Tag one healthy reading as a control. Check for additional faults before you make a change.':
     'Classify the readings under “'+m.labels[m.group]+'”. Mark one working measurement as a control so you can prove it still works.':
     'Measure again on revision '+s.applied+'. A working service you protected must still pass.';
   const g=(waiting?t:m.tests[next])?.g??(m.mixed?0:m.group);
@@ -1669,7 +3060,7 @@ function reliefBoard(state){
     row(button('Keep working','resume','','primary'),button('Replace order','replace'),button('Stay on board','cancel','','ghost')),'rz-reading'):'';
   const dueNow=waiting.length?region('due',lead('Ready for a delayed check')+row(...waiting.slice(0,3).map(i=>button(e.code(i)+' solo','solo',i)))):'';
   const how=detail('How practice is recorded',
-    para('Each area has four individual repairs and one mixed call. On a mixed call two or three faults overlap. Investigate each symptom before you apply a change.')+
+    para('Each area has four individual repairs and one mixed call. On a mixed call two or three systems have faults. R120 requires direct evidence on all four systems. Investigate each symptom before you apply a change.')+
     para('Use Guided to learn an instrument. Try Solo at a new site when you can explain it. You can ask for help at any time before the rehearsal.')+
     para('An independent repair means a verified solo fix, correct classifications, one deployment, a fault reading for each system changed, no unnecessary edits and both predictions correct. A delayed pass is a second independent repair, begun at least 24 hours later on a site where the first settings fail.')+
     para('Leaving after your first reading records an unfinished attempt. All calls are open. Repair history is a practice record. It cannot predict a certification score.'),false,'how');
@@ -1698,17 +3089,21 @@ function reliefSkyline({m,log}){
   const {esc}=reliefMarkup();
   // West to east, using the same seven districts as Halden's main skyline.
   const city=[
-    ['Data Quay',[5],48,128,54],['City Clinic',[3],193,104,42],['Ward B',[2],323,94,63],
-    ['Central Station',[0,1,9],434,181,40],['The Watch',[6,7],630,99,61],
-    ['Dispatch',[4],761,79,36],['Branch clinic',[8],865,111,48]
+    ['Data Quay',[5,15,16],48,128,54],['City Clinic',[3,18,19],193,104,42],['Ward B',[2,14,20],323,94,63],
+    ['Central Station',[0,1,9,10,23],434,181,40],['The Watch',[6,7,17,21],630,99,61],
+    ['Dispatch',[4,11,12],761,79,36],['Branch clinic',[8,13,22],865,111,48]
   ];
   const blue='var(--viz-series-1)',lamp='var(--orange)',night='var(--background)';
   const closed=i=>!!log[i*5+4]?.count;
   const area=city.find(r=>r[1].includes(m.sector));
-  const complete=city.filter(r=>r[1].every(closed));
+  // Keep the original district lamps earned by an earlier save. The new areas add a roof light.
+  const lit=list=>list.filter(i=>i<10).every(closed);
+  const covered=list=>list.some(i=>i>=10)&&list.filter(i=>i>=10).every(closed);
+  const complete=city.filter(r=>lit(r[1]));
+  const extended=city.filter(r=>covered(r[1]));
   const stars=Array.from({length:36},(_,i)=>`<circle cx="${i*191%998}" cy="${(i*31+7)%57}" r="1" fill="${blue}" opacity=".4"/>`).join('');
   const huts=city.map(([name,list,x,w,h],i)=>{
-    const live=list.every(closed),color=live?lamp:blue,center=w/2;
+    const live=lit(list),color=live?lamp:blue,center=w/2;
     const roof=[
       '<path d="M9 0v-16h21v16M39 0v-12h22v12M70 0v-16h21v16M100 0v-12h18v12"/>',
       '<path d="M36 0v-30h32V0M52-24v18M43-15h18"/>',
@@ -1724,12 +3119,14 @@ function reliefSkyline({m,log}){
       const region=list[col%list.length],lit=closed(region)||log[region*5+row%4]?.count;
       return `<rect x="${7+col*16}" y="${6+row*11}" width="10" height="5" opacity="${lit?1:.25}" fill="${lit?lamp:blue}"/>`;
     }).join('');
-    return `<g transform="translate(${x} ${92-h})"><g fill="${night}" stroke="${color}" stroke-width="2">${roof}<rect width="${w}" height="${h}"/></g>${panes}</g>`+
+    const beacon=covered(list)?`<circle cx="${center}" cy="-5" r="5" fill="${lamp}" stroke="${night}" stroke-width="1.5"/>`:'';
+    return `<g transform="translate(${x} ${92-h})"><g fill="${night}" stroke="${color}" stroke-width="2">${roof}<rect width="${w}" height="${h}"/></g>${panes}${beacon}</g>`+
       (list.includes(m.sector)?`<path d="M${x+1} 100h${w-2}" stroke="${color}" stroke-width="4"/>`:'');
   }).join('');
-  const label=complete.length?'Restored · '+complete.map(r=>r[0]).join(', '):'Close the mixed calls in each district to light it.';
+  const label=[complete.length?'Restored · '+complete.map(r=>r[0]).join(', '):'Close the first ten mixed calls to light districts.',
+    extended.length?'Roof lights · '+extended.map(r=>r[0]).join(', '):'Later mixed calls switch on roof lights.'].join('   /   ');
   return `<div class="rz-city"><svg role="img" aria-label="${esc(label)}" viewBox="0 0 1000 106">${stars}<path d="M0 93H1000" stroke="${blue}"/>${huts}</svg>`+
-    `<div class="rz-micro">${esc(area[0])}   /   ${complete.length} of 7 districts lit</div>`+
+    `<div class="rz-micro">${esc(area[0])}   /   ${complete.length} of 7 districts lit   /   ${extended.length} of 7 roof lights</div>`+
     `<div class="rz-sub">${esc(label)}</div></div>`;
 }
 
@@ -1985,7 +3382,7 @@ function reliefHost(documentText){
     if(!menu||menu.querySelector('['+marker+']'))return;
     const b=document.createElement('button'),s=document.createElement('small');
     b.type='button';b.className='btn';b.setAttribute(marker,'');
-    b.append('Relief shift');s.textContent='50 practical calls';b.appendChild(s);
+    b.append('Relief shift');s.textContent='120 practical calls';b.appendChild(s);
     b.addEventListener('click',()=>launch(b));
     if(menu.lastElementChild&&menu.closest?.('#title'))menu.insertBefore(b,menu.lastElementChild);
     else menu.appendChild(b);
@@ -2123,6 +3520,21 @@ function reliefDelta({e,m,s}){
 function reliefProgram(){
   const parts=[
     fieldTools,
+    siteLab,
+    junction,
+    paging,
+    airfield,
+    crossing,
+    plant,
+    hosting,
+    rollout,
+    observer,
+    clockroom,
+    registry,
+    foundry,
+    witness,
+    continuity,
+    opening,
     concourse,
     riser,
     v6ward,

@@ -54,11 +54,11 @@ export function reliefRead(state){
   };
   const total=m.work[m.group]?.checks.length;
   const need=survey?(m.mixed?
-    `Systems with faults · ${e.flagged(m,s)} (minimum 2) · ${s.safe.length?'control recorded':'find one working control'}`:
+    `Systems with faults · ${e.flagged(m,s)} (minimum ${m.site.commission?4:2}) · ${s.safe.length?'control recorded':'find one working control'}`:
     `${total-e.related(m,s).length} of ${total} readings classified · ${s.safe.length?'control recorded':'find one working control'}`):
     `${proof.length-left.length} of ${proof.length} retested · ${bad.length} outside target`;
   const objective=survey?m.mixed?
-    'Find faults on at least two different systems. Tag one healthy reading as a control. Check for additional faults before you make a change.':
+    m.site.commission?'Mark one fault directly on each of the four systems. The combined platform test is a final check. Keep a working reading as a control.':'Find faults on at least two different systems. Tag one healthy reading as a control. Check for additional faults before you make a change.':
     'Classify the readings under “'+m.labels[m.group]+'”. Mark one working measurement as a control so you can prove it still works.':
     'Measure again on revision '+s.applied+'. A working service you protected must still pass.';
   const g=(waiting?t:m.tests[next])?.g??(m.mixed?0:m.group);
@@ -222,7 +222,7 @@ export function reliefBoard(state){
     row(button('Keep working','resume','','primary'),button('Replace order','replace'),button('Stay on board','cancel','','ghost')),'rz-reading'):'';
   const dueNow=waiting.length?region('due',lead('Ready for a delayed check')+row(...waiting.slice(0,3).map(i=>button(e.code(i)+' solo','solo',i)))):'';
   const how=detail('How practice is recorded',
-    para('Each area has four individual repairs and one mixed call. On a mixed call two or three faults overlap. Investigate each symptom before you apply a change.')+
+    para('Each area has four individual repairs and one mixed call. On a mixed call two or three systems have faults. R120 requires direct evidence on all four systems. Investigate each symptom before you apply a change.')+
     para('Use Guided to learn an instrument. Try Solo at a new site when you can explain it. You can ask for help at any time before the rehearsal.')+
     para('An independent repair means a verified solo fix, correct classifications, one deployment, a fault reading for each system changed, no unnecessary edits and both predictions correct. A delayed pass is a second independent repair, begun at least 24 hours later on a site where the first settings fail.')+
     para('Leaving after your first reading records an unfinished attempt. All calls are open. Repair history is a practice record. It cannot predict a certification score.'),false,'how');

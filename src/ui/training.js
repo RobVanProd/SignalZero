@@ -34,12 +34,12 @@ export function trainingRoute(app, request = null) {
     ov.remove();
     app.startChallenge({ seed, faults: call.faults.length, call, guided: !independent, topic: topic.id });
   }
-  const openStudy = manual => {
+  const openStudy = (manual, exercise = topic.practical) => {
     remember();
     ov.remove();
     app.returnTopic = topic.id;
     if (manual) app.openExam('manual', { objective: topic.id });
-    else app.openExam('practical', { id: topic.practical });
+    else app.openExam('practical', { id: exercise });
   };
   const picker = h('select', { 'aria-label': 'Network+ objective', style: { width: '100%', padding: '8px', font: 'inherit',
     background: 'var(--panel2)', color: 'var(--paper)', border: '1.5px solid var(--rule2)' },
@@ -53,6 +53,30 @@ export function trainingRoute(app, request = null) {
     type: 'button', class: 'mtile' + (done[n] ? ' done' : ''), 'data-training': file, onclick: start,
   }, h('span', { class: 'c' }, String(n + 1) + ' · ' + (done[n] ? 'ON FILE' : next === n ? 'NEXT' : 'OPEN')),
   h('span', { class: 't' }, title), h('span', { class: 's' }, instructions));
+  const labs = part.jobs.filter(j => j.id !== topic.practical);
+  const related = h('details', { style: { margin: '14px 0 0' } },
+    h('summary', { style: { cursor: 'pointer', fontWeight: 'bold' } },
+      'More practice for ' + topic.id + ' · ' + row.more.filter(r => r.closed).length + ' / ' + row.more.length + ' repaired'),
+    h('p', { class: 'small' }, 'Pick a skill to work on. A guided attempt still lets you retry solo at a different site. These files keep their own records.'),
+    row.more.map(item => {
+      const { id, task } = item;
+      const mixed = id.startsWith('R') && Number(id.slice(1)) % 5 === 0;
+      const buttons = [false, true].map(independent => {
+        const mode = independent ? 'Solo' : 'Guided';
+        return button(mode, () => launch(id, independent), 'small', {
+          'data-more': id + '-' + mode, 'aria-label': mode + ' · ' + id + ' · ' + task,
+        });
+      });
+      return h('div', { style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px',
+        padding: '10px 0', borderTop: '1px solid var(--rule2)' } },
+        h('div', { style: { flex: '1 1 260px', minWidth: 0 } },
+          h('strong', {}, id + ' · ' + task),
+          h('div', { class: 'muted small' }, (mixed ? 'Mixed call' : routeTitle(id)) + ' · ' + (item.closed ? status(item, false) : 'Open'))),
+        buttons);
+    }),
+    labs.length ? h('p', { class: 'small' }, 'Other practicals in the course') : null,
+    labs.map(j => button(j.title + (j.state === 'held' ? ' · Held' : j.state === 'once' ? ' · Passed once' : ''),
+      () => openStudy(false, j.id), 'small', { 'data-lab': j.id })));
   const counts = rows.filter(r => r.complete).length;
   const extra = row.complete ? rows.slice(index + 1).find(r => !r.complete) || rows.find(r => !r.complete) : null;
   const card = sheet({ form: 'practice', width: 920, eyebrow: 'Training route · Network+ ' + topic.id, title: topic.title,
@@ -71,7 +95,7 @@ export function trainingRoute(app, request = null) {
       button('Read ' + part.id, () => openStudy(true), 'small'),
       button('Retry ' + topic.focus + ' solo', () => launch(topic.focus, true), 'small'),
       button('Get help with ' + topic.solo, () => launch(topic.solo, false), 'small')),
-    note,
+    related, note,
   ], [
     button('Title screen', close),
     index > 0 ? button('Previous topic', () => change(rows[index - 1].topic.id)) : null,

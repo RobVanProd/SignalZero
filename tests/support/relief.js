@@ -256,7 +256,7 @@ export function reliefFlowAudit(e=reliefEngine(),start=0,end=e.count,plans=e.var
       click('solo',i);
       const next=ctl.state().m;
       insist(i===next.i&&n!==next.n&&!e.wouldWork(next,log[i].last.values),where+'old fix repeats');
-      click('measure',next.lead.k);click('board');click('area',m.sector===9?8:m.sector+1);click('area',m.sector);click('guide',i);
+      click('measure',next.lead.k);click('board');click('area',m.sector===e.count/5-1?m.sector-1:m.sector+1);click('area',m.sector);click('guide',i);
       insist(ctl.state().v.confirm,where+'abandon confirmation');
       click('replace');
       insist(ctl.state().unfinished[i][0]===1&&ctl.csv().includes('first unfinished'),where+'lost incomplete attempt');
@@ -563,8 +563,16 @@ export function reliefDiversityAudit(e=reliefEngine()){
   const enc=x=>encodeURIComponent(x).replace(/%[0-9A-F]{2}/g,'x').length;
   s.notes='現'.repeat(450);
   const pack=p.encode(s,log,true,9,drops);
-  const size=enc(JSON.stringify({modelContent:{order:e.code(s.i),phase:s.phase},privateContent:pack}));
+  const bytes=data=>enc(JSON.stringify({modelContent:{order:e.code(s.i),phase:s.phase},privateContent:data}));
+  // The original 50 orders also run inside the small private-content host. The expanded
+  // browser game uses local storage and rejects backup files larger than 200,000 bytes.
+  const original=map=>Object.fromEntries(Object.entries(map).filter(([k])=>Number(k)<50));
+  const old=p.encode(s,original(log),true,9,original(drops));
+  const legacySize=bytes(old),size=bytes(pack);
+  const loaded=p.decode(JSON.parse(JSON.stringify(old)));
+  if(legacySize>=16384||!loaded||loaded.invalid||Object.keys(loaded.log).length!==50||
+     Object.keys(loaded.open).length!==50||loaded.m.i!==49)throw Error('Original receipt restoration '+legacySize);
   const after=p.decode(JSON.parse(JSON.stringify(pack)));
-  if(size>=16384||!after||after.invalid||Object.keys(after.log).length!==e.count||Object.keys(after.open).length!==e.count)throw Error('State size or restoration '+size);
-  return {varied,mixed,inspections,replays,size,signature};
+  if(size>=100000||!after||after.invalid||Object.keys(after.log).length!==e.count||Object.keys(after.open).length!==e.count)throw Error('State size or restoration '+size);
+  return {varied,mixed,inspections,replays,size,legacySize,signature};
 }

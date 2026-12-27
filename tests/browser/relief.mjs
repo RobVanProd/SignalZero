@@ -41,6 +41,14 @@ try {
     await click('solo', 49);
     await p.getByRole('heading', {name:'The departure board'}).waitFor();
     await fits();
+    await click('board');
+    await p.locator('[data-area]').selectOption('23');
+    await click('guide', 119);
+    await p.getByRole('heading', {name:'The first train home'}).waitFor();
+    await p.getByText(/minimum 4/).first().waitFor();
+    await fits();
+    await p.reload();
+    await p.getByRole('heading', {name:'The first train home'}).waitFor();
     await ctx.close();
   }
   const p = await browser.newPage();

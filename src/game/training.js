@@ -18,8 +18,9 @@ export function routeProgress(course, progress, field, now = Date.now()) {
     const focus = receipt(topic.focus), solo = receipt(topic.solo);
     const done = [focus.closed, !!solo.first, job?.state === 'once' || job?.state === 'held'];
     const due = solo.first && now - solo.first >= 86400000 && !solo.later;
+    const more = topic.more.map(([id, task]) => ({ id, task, ...receipt(id) }));
     const next = done.indexOf(false);
-    return { topic, part, job, focus, solo, done, next, due: !!due, complete: next < 0 };
+    return { topic, part, job, focus, solo, more, done, next, due: !!due, complete: next < 0 };
   });
 }
 

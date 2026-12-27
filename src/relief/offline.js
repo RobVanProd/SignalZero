@@ -1,5 +1,5 @@
 // The same modules run in Node tests and as a self-contained browser game. Only functions in reliefProgram enter the offline copy.
-import { fieldTools } from './field.js';
+import { fieldTools, siteLab } from './field.js';
 import { patchbay } from './sites/patchbay.js';
 import { concourse } from './sites/concourse.js';
 import { riser } from './sites/riser.js';
@@ -10,6 +10,20 @@ import { quay } from './sites/quay.js';
 import { remote } from './sites/remote.js';
 import { dispatch } from './sites/dispatch.js';
 import { recovery } from './sites/recovery.js';
+import { junction } from './sites/junction.js';
+import { paging } from './sites/paging.js';
+import { airfield } from './sites/airfield.js';
+import { crossing } from './sites/crossing.js';
+import { plant } from './sites/plant.js';
+import { hosting } from './sites/hosting.js';
+import { rollout } from './sites/rollout.js';
+import { observer } from './sites/observer.js';
+import { clockroom } from './sites/clockroom.js';
+import { registry } from './sites/registry.js';
+import { foundry } from './sites/foundry.js';
+import { witness } from './sites/witness.js';
+import { continuity } from './sites/continuity.js';
+import { opening } from './sites/opening.js';
 import { district, reliefEngine } from './engine.js';
 import { reliefProgress, reliefController } from './progress.js';
 import { reliefMarkup, reliefFormat, reliefSketch, reliefSkyline } from './drawings.js';
@@ -173,7 +187,7 @@ export function reliefHost(documentText){
     if(!menu||menu.querySelector('['+marker+']'))return;
     const b=document.createElement('button'),s=document.createElement('small');
     b.type='button';b.className='btn';b.setAttribute(marker,'');
-    b.append('Relief shift');s.textContent='50 practical calls';b.appendChild(s);
+    b.append('Relief shift');s.textContent='120 practical calls';b.appendChild(s);
     b.addEventListener('click',()=>launch(b));
     if(menu.lastElementChild&&menu.closest?.('#title'))menu.insertBefore(b,menu.lastElementChild);
     else menu.appendChild(b);
@@ -304,6 +318,21 @@ ${reliefRoot()}
 export function reliefProgram(){
   const parts=[
     fieldTools,
+    siteLab,
+    junction,
+    paging,
+    airfield,
+    crossing,
+    plant,
+    hosting,
+    rollout,
+    observer,
+    clockroom,
+    registry,
+    foundry,
+    witness,
+    continuity,
+    opening,
     concourse,
     riser,
     v6ward,

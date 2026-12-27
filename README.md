@@ -11,8 +11,10 @@ A first-person network operations game, and a course for the CompTIA Network+ ex
 **New to networks?** Start with **Lesson 1**, then take the night shift. All twelve campaign incidents now have an optional coach. After an incident, close a similar call from a different network without help.
 
 - **[Call desk](docs/CALL_DESK.md)** has 48 additional room cases. Type changes in the device consoles, collect findings before editing and test each caller’s service after the last change.
-- **[Relief shift](docs/RELIEF_SHIFT.md)** has 50 hands-on work orders. In **Two green lights**, trace two connections and run a print job before moving any patch cords.
-- **Training route** on the title screen links all 25 N10-009 topics to a short lesson, a guided file, an independent assignment and a course practical. The [practice map](docs/PRACTICE_MAP.md) lists these assignments for instructors.
+- **[Relief shift](docs/RELIEF_SHIFT.md)** has 120 hands-on work orders. In **Two green lights**, trace two connections and run a print job before moving any patch cords.
+- **Training route** on the title screen links all 25 N10-009 topics to a short lesson, a guided file, an independent assignment and a course practical. Open **More practice** to pick extra skills by name. Across the topics, you can reach all 48 cases, 120 work orders and 47 practicals. The [practice map](docs/PRACTICE_MAP.md) lists these assignments for instructors.
+
+Try **R120 · The first train home** after practicing R116–R119. Diagnose all four systems, protect a working service, deploy one plan and verify a ticket sale and guest isolation.
 
 Open [the combined offline game](dist/signal-zero.html) or [just Relief shift](dist/relief-shift.html) using GitHub’s **Download raw file** button. Open the downloaded HTML in a browser. The separate workbench needs no installation, WebGL or network. See the [work orders and instructor guide](docs/RELIEF_SHIFT.md). The public site below follows the default branch.
 
@@ -42,7 +44,7 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (12 incidents, one persistent network, all 12 with a step-by-step coach) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. |
 | **Call desk** | 22 single faults, 20 pairs and six triple-fault cases in the room. Each comes with a guide, a solo mode and three site layouts. |
-| **Relief shift** | 40 focused work orders and ten mixed calls with live meters, a test copy, rollback and a handover. Works without WebGL. |
+| **Relief shift** | 96 focused work orders and 24 mixed calls with live meters, a test copy, rollback and a handover. Works without WebGL. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. |
 | **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 22, a trouble ticket that names symptoms only. The generator proves each challenge is solvable before handing it out. |
 | **Skill evidence** | Per N10-009 objective: guided → unguided → delayed (24 h or more later) → transfer (self-reported). |
@@ -72,7 +74,7 @@ src/engine/     deterministic network engine (no DOM): L1 negotiation, 802.1Q, P
                 ACLs, PAT, DHCP/DNS/HTTPS services, packet path tracing, simulated clock
 src/cli/        device shells: Cisco IOS-style (modes, abbreviations, ?, Tab), Windows cmd, Ubuntu shell, SSH between them
 src/content/    the district topology, 12 missions, 48 call files, challenge generator + fault library, coach, N10-009 map
-src/relief/     10 sites, 50 additional work orders, meters, walkthrough, practice records and offline launcher
+src/relief/     24 work areas, 120 additional work orders, meters, walkthrough, practice records and offline launcher
 src/exam/       the course: syllabus, 25 chapters, practical exercises, figures, question bank (no DOM)
 src/game/       campaign, challenge, lesson and course runtime, skill evidence, saves, playtest log, app controller, audio
 src/world/      Three.js world: rooms, racks, cables routed through trays, packet particles, holo table, city;

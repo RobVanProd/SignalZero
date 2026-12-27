@@ -25,7 +25,7 @@ export function fabric(n) {
     [first,'IP fabric','VXLAN',last+' + '+standby],
     [
     job('Before the tunnel','1.6 1.8 2.1 5.3','The technician changed a tenant mapping. Even a small test between tunnel endpoints is silent.',
-      'The routed underlay carries the encapsulated frame between tunnel endpoints. An endpoint needs a return path as well. A local Ethernet segment can remain healthy even when the overlay is unreachable.',
+      'This data center interconnect (DCI) joins two sites. VXLAN carries an Ethernet frame inside routed IP traffic. The underlay needs to deliver packets between tunnel endpoints. An endpoint needs a return path as well. A local Ethernet segment can remain healthy even when the overlay is unreachable.',
       'Use the two routing tables. Either spine is a valid next hop here. Compare the forwarding direction with the return direction. A packet that arrives without a reply still causes a timeout.',
       [choose('out',first+' exit for '+there,spineA,n%2?appliance:spineB,ports),choose('back',last+' exit for '+here,spineB,pick([storage,unused,consolePort]),ports)],
       [meter('Outbound trace','Underlay · follow an echo request','Request arrives at '+there,c=>

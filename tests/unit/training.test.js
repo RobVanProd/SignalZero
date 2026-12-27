@@ -12,10 +12,15 @@ test('Training route · every topic links to two real tasks and a course practic
   assert.deepEqual(TRAINING.map(t => t.id), SYLLABUS.map(t => t.id));
   assert.equal(new Set(TRAINING.map(t => t.solo)).size, TRAINING.length);
   const e = reliefEngine();
+  const linked = new Set();
   for (const topic of TRAINING) {
     assert.ok(topic.lesson && topic.ask.endsWith('?') && topic.focus !== topic.solo);
     assert.ok(bank.practicalsOf(topic.id).some(j => j.id === topic.practical));
-    for (const key of [topic.focus, topic.solo]) {
+    const paths = [topic.focus, topic.solo, ...topic.more.map(([key]) => key)];
+    assert.equal(paths.length, new Set(paths).size);
+    assert.ok(topic.more.length && topic.more.every(([key, task]) => key && task));
+    for (const key of paths) {
+      linked.add(key);
       if (key.startsWith('R')) {
         const m = e.prepare(Number(key.slice(1)) - 1, 0);
         assert.equal(e.code(m.i), key);
@@ -31,6 +36,8 @@ test('Training route · every topic links to two real tasks and a course practic
       }
     }
   }
+  for (let i = 0; i < e.count; i++) assert.ok(linked.has(e.code(i)));
+  for (const call of CALLS) assert.ok(linked.has(call.id));
 });
 
 test('Training route · a guided closure alone cannot finish a topic or supply course credit', () => {
@@ -40,6 +47,10 @@ test('Training route · a guided closure alone cannot finish a topic or supply c
   assert.equal(suggestTopic(list()).topic.id, '1.1');
   const focus = TRAINING[0].focus, solo = TRAINING[0].solo;
   const guided = [1, 1, 0, null, 0, null, null, 1, []];
+  const side = TRAINING[0].more[0][0];
+  field[1][Number(side.slice(1)) - 1] = guided;
+  assert.ok(list()[0].more[0].closed);
+  assert.deepEqual(list()[0].done, [false, false, false]);
   field[1][Number(focus.slice(1)) - 1] = guided;
   field[1][Number(solo.slice(1)) - 1] = guided;
   assert.deepEqual(list()[0].done, [true, false, false]);

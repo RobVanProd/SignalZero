@@ -31,7 +31,7 @@ export function dispatch(n) {
     [`Wiring · ${nodes[0]} port ${port} → edge console, ${nodes[1]} port ${port} → spare, ${nodes[2]} → storage. Only ${group} may operate the console.`,
      `Poll the 32-bit octet counter every ${length} s. No restart and at most one wrap per interval. Raise an alert above the routine sample and strictly below the busy sample. Use whole Mb/s. The octet register rolls over at 4,294,967,296. Uptime continues through the sample.`,
      `Link ${cap} Mb/s. Protect ${voice} Mb/s of calls and ${reserve} Mb/s of control traffic. Push ${amount} decimal MB of application data in 120 s. Ignore overhead on this lab circuit.`,
-     `Prefer ${primary} when healthy. One automatic alternate. For voice keep jitter ≤12 ms and loss ≤0.5%. A bad path can stay electrically up.`],
+     `Metro uses fiber, North uses fixed wireless and West uses cellular. Prefer ${primary} when healthy. One automatic alternate. For voice keep jitter ≤12 ms and loss ≤0.5%. A bad path can stay electrically up.`],
     ['Operator','Console server','Branch edge','Voice relay'],
     [
     job('No route to the router','1.2 3.5 4.1 4.3','The network team plans to take the uplink down. Check that the scheduled team can still reach the branch router from the console server.',
@@ -69,12 +69,12 @@ export function dispatch(n) {
           'The deadline refers to the actual file size. A barely audible call and an unfinished copy both need attention.');
       })]),
     job('A green light on a bad path','1.8 2.1 3.2 3.3 5.4','The path still answers a ping. Audio breaks up whenever the carrier queue fills.',
-      'A software-defined WAN can choose a path from measured performance. Reachability alone misses high jitter and loss. A service-level rule must also have a healthy alternate to select.',
+      'A software-defined WAN can apply one application policy across different kinds of links. Select by measured voice quality. Reachability alone misses high jitter and loss. A service-level rule must also have a healthy alternate to select.',
       'Start with the preferred carrier. Compare the variation in delay and the loss percentage on both alternates. Impair the active path without cutting its link.',
       [choose('uplink','Preferred path',primary,n%2?backup:primary,edges),choose('standby','Alternate path',backup,busy,edges),choose('sensor','Failover trigger','SLA','Link',['Link','SLA'])],
       [meter('Carrier matrix','WAN probes · latency / jitter / loss','Use the preferred carrier while healthy',c=>{
         const r=choosePath(c,false);
-        return show(r.route===primary && c.uplink===primary && r.ok,Object.entries(measurements).map(([p,[lat,j,l]])=>`${p} · ${lat} ms / ${j} ms / ${l}%`).join('\n')+`\nActive · ${r.route}`,
+        return show(r.route===primary && c.uplink===primary && r.ok,Object.entries(measurements).map(([p,[lat,j,l]])=>`${p} · ${{Metro:'fiber',North:'fixed wireless',West:'cellular'}[p]} · ${lat} ms / ${j} ms / ${l}%`).join('\n')+`\nActive · ${r.route}`,
           'Low average latency can coexist with high variation. This work order sets jitter and loss limits separately.');
       }),meter('Impair the link','SD-WAN drill · link stays up','Automatic change to a path within the voice limits',c=>{
         const r=choosePath(c,true);

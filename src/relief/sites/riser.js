@@ -30,7 +30,7 @@ export function riser(n) {
     ['Theatre','Fiber tray','Panel '+rack,'Recorder'],
     [
     job('A picture in one direction','1.5 2.4 5.2','The theatre link cannot hold a picture. Check the optics and measure light in both directions.',
-      'Duplex fiber uses separate strands for each direction. Subtract the path loss in decibels (dB) from launch power in dBm. Subtract receiver sensitivity from that result to find spare margin.',
+      'OS2 is single-mode fiber. OM4 is multimode. Match the optic and distance to the installed fiber. Duplex fiber uses separate strands for each direction. Subtract the path loss in decibels (dB) from launch power in dBm. Subtract receiver sensitivity from that result to find spare margin.',
       `Match the paired optics to the plant. Compare the losses for each path below. A transmitter at −2 dBm crossing 4 dB gives −6 dBm. With a −10 dBm receiver that leaves 4 dB.`,
       [choose('module','Optics at both ends',optic,n%3?optic:optic==='LR'?'SR':'LR',['SR','LR']),
        choose('pair','Fiber pair',pair,pick(['Blue','Green','Gold'],1),strands)],

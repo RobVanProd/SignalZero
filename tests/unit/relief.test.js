@@ -2,16 +2,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { reliefSkyline } from '../../src/relief/drawings.js';
+import { reliefEngine } from '../../src/relief/engine.js';
 import { reliefDocument } from '../../src/relief/offline.js';
 import { reliefAudit, reliefSaveAudit, reliefFlowAudit, reliefMeterAudit, reliefDiversityAudit,
   reliefMountAudit, reliefInstallAudit, reliefTransferAudit } from '../support/relief.js';
 
 test('Relief shift · all sites are repairable and reject shortcuts, stale readings and broken services', () => {
   const q = reliefAudit();
-  assert.equal(q.orders, 50);
-  assert.equal(q.focused, 40);
-  assert.equal(q.mixed, 10);
-  assert.equal(q.sites, 600);
+  assert.equal(q.orders, 120);
+  assert.equal(q.focused, 96);
+  assert.equal(q.mixed, 24);
+  assert.equal(q.sites, 1440);
   assert.equal(q.workingRepairs, q.sites);
   assert.equal(q.latePasses, q.sites);
   assert.ok(q.validAlternatives > 0);
@@ -21,35 +23,36 @@ test('Relief shift · all sites are repairable and reject shortcuts, stale readi
 
 test('Relief shift · meters distinguish a pass from a fail across perturbed configurations', () => {
   const q = reliefMeterAudit();
-  assert.ok(q.configurations > 20000 && q.captures > 150000);
+  assert.ok(q.configurations > 50000 && q.captures > 480000);
 });
 
 test('Relief shift · changing unmeasured systems or making gratuitous edits cannot earn solo credit', () => {
   const q = reliefTransferAudit();
-  assert.equal(q.old, 600);
+  assert.equal(q.old, 1440);
   assert.ok(q.blind > 0 && q.extra > 0);
   assert.equal(q.printer, 12);
 });
 
 test('Relief shift · alternate sites change which probes fail, including on mixed calls', () => {
   const q = reliefDiversityAudit();
-  assert.equal(q.varied, 40);
-  assert.equal(q.mixed, 10);
+  assert.equal(q.varied, 96);
+  assert.ok(q.legacySize < 16384 && q.size < 100000);
+  assert.equal(q.mixed, 24);
 });
 
 test('Relief shift · use only rendered actions, validate numeric edits and preserve unfinished attempts', () => {
   const q = reliefFlowAudit();
-  assert.equal(q.solved, 600);
-  assert.equal(q.solo, 300);
+  assert.equal(q.solved, 1440);
+  assert.equal(q.solo, 720);
   assert.equal(q.attempts, q.solved);
   assert.deepEqual(q.forecasts, ['00','01','10','11']);
 });
 
 test('Relief shift · restore all stages of an order and carry forward the evidence', () => {
   const q = reliefSaveAudit();
-  assert.equal(q.resumed, 750);
-  assert.equal(q.completed, 50);
-  assert.equal(q.csvRows, 100);
+  assert.equal(q.resumed, 1800);
+  assert.equal(q.completed, 120);
+  assert.equal(q.csvRows, 240);
 });
 
 test('Relief shift · offline event handlers handle an interrupted handover and a stale tab', () => {
@@ -66,4 +69,56 @@ test('Relief shift · integrate once, preserve both existing playtest routes and
   assert.ok(doc.includes('data-relief-app="standalone"'));
   assert.equal((doc.match(/<\/script>/g) || []).length, 1);
   assert.ok(!/\b(?:fetch|WebSocket|XMLHttpRequest)\s*\(/.test(doc));
+});
+
+test('Relief shift · station opening needs four direct findings, a control and a viable commissioning plan', () => {
+  const e = reliefEngine();
+  for (let n = 0; n < e.variants; n++) {
+    const m = e.prepare(119, n);
+    assert.equal(m.faults.length, 4);
+    const direct = m.tests.filter(t => !t.aggregate);
+    const all = m.tests.find(t => t.aggregate);
+    assert.ok(!m.read(m.start, all.k).ok && m.read(m.ref, all.k).ok);
+    for (let group = 0; group < 4; group++) {
+      const s = e.start(m, false, 50);
+      const collect = t => e.pin(m, s, t.k, e.inspect(m, s, t.k).ok);
+      // A downstream failure cannot stand in for checking the system that caused it.
+      assert.ok(collect(all));
+      for (const t of direct) if (t.g !== group || m.read(m.start, t.k).ok) assert.ok(collect(t));
+      assert.equal(e.flagged(m, s), 3);
+      assert.ok(!e.editPlan(m, s));
+      assert.ok(collect(direct.find(t => t.g === group && !m.read(m.start, t.k).ok)));
+      assert.ok(e.editPlan(m, s));
+      const damaged = m.ref.map((v, j) => m.all[j].g === group ? m.start[j] : v);
+      assert.ok(!m.read(damaged, all.k).ok);
+    }
+    const data = Object.fromEntries(m.all.map((f, j) => [f.id, m.ref[j]]));
+    assert.equal((data.gw - 1) % (2 ** (32 - data.len)), 0);
+    assert.ok(data.end + 2 <= 255);
+    assert.equal(data.end + 2, data.gw - 1 + 2 ** (32 - data.len) - 1);
+    // Include a different admissible power reserve and an extra allowed port.
+    data.power += 4;
+    data.ports++;
+    const alternative = m.all.map(f => data[f.id]);
+    assert.ok(m.check(alternative) && m.read(alternative, all.k).ok);
+    data.clients = 'All clients';
+    const permissive = m.all.map(f => data[f.id]);
+    assert.ok(!m.check(permissive) && !m.read(permissive, all.k).ok);
+    assert.ok(m.read(permissive, all.k).value.includes('Sale confirmed · guest admitted'));
+    data.clients = 'Kiosk VLAN';
+    data.power++;
+    assert.ok(!m.check(m.all.map(f => data[f.id])));
+  }
+});
+
+test('Relief shift · the original ten mixed calls keep their seven lamps when new sectors arrive', () => {
+  const e = reliefEngine(), log = {};
+  const view = i => reliefSkyline({m:e.prepare(i, 0), log});
+  for (let i = 4; i < 50; i += 5) log[i] = {count:1};
+  assert.ok(view(49).includes('7 of 7 districts lit') && view(49).includes('0 of 7 roof lights'));
+  for (let i = 54; i < e.count; i += 5) {
+    log[i] = {count:1};
+    assert.ok(view(i).includes('7 of 7 districts lit'));
+  }
+  assert.ok(view(119).includes('7 of 7 roof lights'));
 });
