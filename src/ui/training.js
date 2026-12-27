@@ -2,15 +2,50 @@ import { h, overlay } from './dom.js';
 import { sheet } from './forms.js';
 import { CALLS } from '../content/callouts.js';
 import { nextCallSite } from '../game/callouts.js';
-import { routeProgress, suggestTopic } from '../game/training.js';
+import { routeProgress, suggestTopic, trainingSummary } from '../game/training.js';
+
+function readTraining(app) {
+  let receipts = null, warning = '';
+  try {
+    receipts = JSON.parse(window.localStorage.getItem('signalzero.relief.v1') || 'null');
+    if (receipts !== null && (!Array.isArray(receipts) || receipts[0] !== 1 || !receipts[1] || typeof receipts[1] !== 'object')) {
+      throw Error('Invalid receipt book');
+    }
+  } catch {
+    receipts = null;
+    warning = 'Field records unavailable. These totals omit Relief shift. Save a progress file in Relief shift before leaving.';
+  }
+  const rows = routeProgress(app.courseInfo(), app.progress, receipts);
+  return { rows, warning, chosen: suggestTopic(rows, app.progress.trainingTopic) };
+}
+
+export function trainingOverview(app, open) {
+  if (!app.courseOn || app.mode !== 'title') return null;
+  const { rows, chosen, warning } = readTraining(app);
+  const totals = trainingSummary(rows);
+  const resume = chosen.due ? 'Repeat solo' : chosen.complete ? 'Review' : 'Practice';
+  return h('div', { class: 'sideblock', 'data-training-summary': true },
+    h('h4', {}, 'Training route · ' + totals.completed + ' / ' + rows.length + ' sets complete'),
+    h('p', {}, totals.closed + ' / ' + totals.total + ' files repaired · ' + totals.independent +
+      ' independently · ' + totals.delayed + ' repeated independently after a day'),
+    warning ? h('p', { class: 'small', role: 'status' }, warning) : null,
+    h('button', { type: 'button', class: 'btn primary small', 'data-resume-topic': chosen.topic.id,
+      onclick: () => open(chosen.topic.id) }, resume + ' · ' + chosen.topic.id + ' · ' + chosen.topic.title),
+    h('details', { style: { marginTop: '10px' } },
+      h('summary', { style: { cursor: 'pointer' } }, 'Practice by objective'),
+      h('p', { class: 'small' }, 'Each set includes a coached repair, a solo assignment and a course practical. A file can belong to several topics. The totals count each file once.'),
+      h('div', { class: 'mgrid' }, rows.map(row =>
+        h('button', { type: 'button', class: 'mtile' + (row.complete ? ' done' : ''),
+          'data-train-topic': row.topic.id, onclick: () => open(row.topic.id) },
+        h('span', { class: 'c' }, row.topic.id + (row.due ? ' · Repeat solo' : row.complete ? ' · Complete' : '')),
+        h('span', { class: 't' }, row.part.title),
+        h('span', { class: 's' }, row.done.filter(Boolean).length + '/3 tasks · ' +
+          row.more.filter(item => item.closed).length + '/' + row.more.length + ' extra files repaired'))))));
+}
 
 export function trainingRoute(app, request = null) {
   if (!app.courseOn || app.mode !== 'title') return;
-  let receipts = null, warning = '';
-  try { receipts = JSON.parse(window.localStorage.getItem('signalzero.relief.v1') || 'null'); }
-  catch { warning = 'Unable to read field progress here. Save a progress file in Relief shift before you leave.'; }
-  const rows = routeProgress(app.courseInfo(), app.progress, receipts);
-  const chosen = suggestTopic(rows, app.progress.trainingTopic);
+  const { rows, chosen, warning } = readTraining(app);
   const row = rows.find(r => r.topic.id === request) || chosen;
   const { topic, job, part, focus, solo, done, next } = row;
   const index = rows.indexOf(row);

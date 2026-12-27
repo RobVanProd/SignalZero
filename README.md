@@ -13,6 +13,7 @@ A first-person network operations game, and a course for the CompTIA Network+ ex
 - **[Call desk](docs/CALL_DESK.md)** has 48 additional room cases. Type changes in the device consoles, collect findings before editing and test each caller’s service after the last change.
 - **[Relief shift](docs/RELIEF_SHIFT.md)** has 120 hands-on work orders. Choose **Guided** and open the **Pocket guide** to try a smaller example first. In **Two green lights**, trace two connections and run a print job before moving patch cords. Later you can split a subnet, aim an antenna and capture both sides of a conversation.
 - **Training route** on the title screen links all 25 N10-009 topics to a short lesson, a guided file, an independent assignment and a course practical. Open **More practice** to pick extra skills by name. Across the topics, you can reach all 48 cases, 120 work orders and 47 practicals. The [practice map](docs/PRACTICE_MAP.md) lists these assignments for instructors.
+- **Skill evidence → Practice by objective** shows your progress across all 25 sets. Return to a topic or repeat a solo repair on a different layout after a day.
 
 Try **R120 · The first train home** after practicing R116–R119. Diagnose all four systems, protect a working service, deploy one plan and verify a ticket sale and guest isolation.
 

@@ -4,7 +4,7 @@
 import { h, clear, overlay, ask, fmtDuration, segments } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, stamp, skyline, lightMark, paperMark, formName } from './forms.js';
-import { trainingRoute } from './training.js';
+import { trainingRoute, trainingOverview } from './training.js';
 import { callDesk } from './callouts.js';
 import { cityLine } from '../exam/skyline.js';
 import { PLACE, DISTRICT_IDS, districtStates } from '../brand/halden.js';
@@ -215,8 +215,10 @@ export function skills(app) {
   }
   const close = () => { ov.remove(); app.afterMenu(); };
   const shown = OBJECTIVES.filter(o => level(p.objectives[o.id]) > 0).length;
-  const card = sheet({ form: 'practice', width: 1000, eyebrow: 'On shift · mapped to Network+ N10-009 (unofficial)', title: 'What you have shown, not what you have read', info: [['With evidence', `${shown} / ${OBJECTIVES.length}`], ['Unguided', String(OBJECTIVES.filter(o => level(p.objectives[o.id]) > 1).length)]] }, [
-    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomized challenge with no hints. DELAYED: an unguided success at least a day after the first success of any kind. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', app.courseOn ? ' "No incident" means that the shift does not cover it; the exam course does.' : ''),
+  const card = sheet({ form: 'practice', width: 1000, eyebrow: 'On shift · mapped to Network+ N10-009 (unofficial)', title: 'What you have shown, not what you have read', info: [['On shift', `${shown} / ${OBJECTIVES.length}`], ['Unguided', String(OBJECTIVES.filter(o => level(p.objectives[o.id]) > 1).length)]] }, [
+    trainingOverview(app, id => { close(); trainingRoute(app, id); }),
+    h('h4', {}, 'Campaign and Night Shift'),
+    h('p', { class: 'muted small' }, 'GUIDED: solved a campaign incident. UNGUIDED: solved a randomized challenge with no hints. DELAYED: an unguided success at least a day after the first success of any kind. TRANSFER: you report doing it on real or emulated gear (self-reported; the game cannot verify it). Levels are evidence of practice in this simulator, not a prediction of an exam score.', app.courseOn ? ' These coverage labels describe the night shift. Call desk and Relief shift practice is listed separately on the title screen under Skill evidence.' : ''),
     h('div', { class: 'ladder' }, ['ID', 'Objective', 'Guided', 'Unguided', 'Delayed', 'Transfer'].map(x => h('div', { class: 'lh' }, x)), rows),
     h('h4', {}, 'Transfer labs (outside the game)'),
     h('div', { class: 'labs' }, Object.entries(TRANSFER_LABS).map(([id, text]) => h('div', { class: 'sideblock' }, h('b', { class: 'mono' }, id), ' ', h('span', { class: 'muted' }, objTitle(id)), h('p', {}, text),

@@ -10,6 +10,8 @@ The original exam course has 47 practical exercises. Their declared point lists 
 
 From the title screen, open **Training route** and pick an objective. The first tile supplies coaching, the second starts a solo assignment and the third opens the matching course practical. The menu also lets you revisit either task with or without help. **More practice** names a concrete skill for each extra case, with a choice of Guided or Solo. All 120 field orders, 48 room cases and 47 course practicals are available through these topic menus. The three checks are an assignment record. The exam course keeps its own bar and its own evidence.
 
+On the title screen, open **Skill evidence → Practice by objective**. The top section combines Call desk and Relief shift progress. A file linked to several objectives counts once. Its first independent repair and its later unassisted repeat on a different layout are separate milestones. Select an objective to return to its three tasks. A set can be complete and still be due for a repeat. The lower section records the original campaign, Night Shift and self-reported work on other equipment.
+
 Start with **Lesson 1** if the player does not yet know how to read an address and mask. Play the first campaign incidents with the coach. For each row below, take the first file with support, work the second without it and then try the listed practical in the Network+ course. Some rows reinforce different parts of an objective. To repeat the initial skill, return to its file and choose a changed layout.
 
 - **M** is the persistent room campaign. Open Incident replay for completed work.

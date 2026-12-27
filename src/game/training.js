@@ -24,6 +24,24 @@ export function routeProgress(course, progress, field, now = Date.now()) {
   });
 }
 
+export function trainingSummary(rows) {
+  // One repair can be relevant to several objectives. Count the file just once.
+  const unique = new Map();
+  for (const row of rows) {
+    unique.set(row.topic.focus, row.focus);
+    unique.set(row.topic.solo, row.solo);
+    for (const item of row.more) unique.set(item.id, item);
+  }
+  const files = [...unique.values()];
+  return {
+    total: files.length,
+    closed: files.filter(r => r.closed).length,
+    independent: files.filter(r => r.first).length,
+    delayed: files.filter(r => r.later).length,
+    completed: rows.filter(r => r.complete).length,
+  };
+}
+
 export function suggestTopic(rows, pinned = '') {
   const opened = rows.find(r => r.topic.id === pinned);
   if (opened && !opened.complete) return opened;

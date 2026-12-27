@@ -8,6 +8,14 @@ async function smokeCallDesk(page) {
   const url = new URL('../../dist/signal-zero.html', import.meta.url).href;
   await page.goto(url);
   await page.locator('#title').waitFor({timeout: 60000});
+  await page.getByRole('button', {name: /Skill evidence/}).click();
+  const summary = page.locator('[data-training-summary]');
+  assert.match(await summary.innerText(), /0 \/ 168 files repaired/);
+  await summary.locator('summary').click();
+  assert.equal(await summary.locator('[data-train-topic]').count(), 25);
+  await summary.locator('[data-train-topic="1.3"]').click();
+  assert.equal(await page.getByRole('combobox', {name: 'Network+ objective'}).inputValue(), '1.3');
+  await page.getByRole('button', {name: 'Title screen', exact: true}).click();
   await page.getByRole('button', {name: /Training route/}).click();
   const picker = page.getByRole('combobox', { name: 'Network+ objective' });
   assert.equal(await picker.locator('option').count(), 25);

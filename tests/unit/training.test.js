@@ -5,7 +5,7 @@ import { CALLS } from '../../src/content/callouts.js';
 import { FAULTS } from '../../src/content/challenges.js';
 import { SYLLABUS } from '../../src/exam/syllabus.js';
 import { bank } from '../../src/exam/index.js';
-import { routeProgress, suggestTopic } from '../../src/game/training.js';
+import { routeProgress, suggestTopic, trainingSummary } from '../../src/game/training.js';
 import { reliefEngine } from '../../src/relief/engine.js';
 
 test('Training route · every topic links to two real tasks and a course practical on the same objective', () => {
@@ -69,4 +69,23 @@ test('Training route · a guided closure alone cannot finish a topic or supply c
   assert.deepEqual(changed.done, [true, true, false]);
   assert.equal(changed.job.state, 'new');
   assert.ok(!changed.due);
+});
+
+test('Skill evidence · a repair counts once even when several topics use it', () => {
+  const course = { all: TRAINING.map(t => ({ id: t.id, jobs: [{ id: t.practical, state: 'new' }] })) };
+  const p = { objectives: {}, callouts: { C01: { closed: 1, firstSolo: { at: 1 } } } };
+  const field = [1, {
+    0: [1, 1, 0, null, 0, null, null, 1, []],
+    4: [2, 0, 2, [1, 0, 1, []], 86400001, null, null, 1, []],
+  }];
+  const rows = routeProgress(course, p, field, 86400002);
+  const totals = trainingSummary(rows);
+  assert.deepEqual(totals, { total: 168, closed: 3, independent: 2, delayed: 1, completed: 0 });
+  assert.deepEqual(trainingSummary(rows.concat(rows)), totals);
+  assert.deepEqual(rows[0].done, [true, true, false]);
+  assert.deepEqual(p.objectives, {});
+  assert.equal(course.all[0].jobs[0].state, 'new');
+  const noField = trainingSummary(routeProgress(course, p, null));
+  assert.equal(noField.closed, 1);
+  assert.equal(noField.delayed, 0);
 });
