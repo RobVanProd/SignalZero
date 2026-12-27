@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TRAINING } from '../../src/content/training.js';
+import { CALLS } from '../../src/content/callouts.js';
+import { FAULTS } from '../../src/content/challenges.js';
+import { SYLLABUS } from '../../src/exam/syllabus.js';
+import { bank } from '../../src/exam/index.js';
+import { routeProgress, suggestTopic } from '../../src/game/training.js';
+import { reliefEngine } from '../../src/relief/engine.js';
+
+test('Training route · every topic links to two real tasks and a course practical on the same objective', () => {
+  assert.deepEqual(TRAINING.map(t => t.id), SYLLABUS.map(t => t.id));
+  assert.equal(new Set(TRAINING.map(t => t.solo)).size, TRAINING.length);
+  const e = reliefEngine();
+  for (const topic of TRAINING) {
+    assert.ok(topic.lesson && topic.ask.endsWith('?') && topic.focus !== topic.solo);
+    assert.ok(bank.practicalsOf(topic.id).some(j => j.id === topic.practical));
+    for (const key of [topic.focus, topic.solo]) {
+      if (key.startsWith('R')) {
+        const m = e.prepare(Number(key.slice(1)) - 1, 0);
+        assert.equal(e.code(m.i), key);
+        assert.ok(m.skills.includes(topic.id), key + ' has no link to ' + topic.id);
+      } else {
+        const call = CALLS.find(c => c.id === key);
+        const tags = new Set(['5.1']);
+        for (const id of call.faults) {
+          for (const tag of FAULTS.find(f => f.id === id).objectives) tags.add(tag);
+          if (id.startsWith('ospf-')) tags.add('3.5');
+        }
+        assert.ok(tags.has(topic.id), key + ' has no link to ' + topic.id);
+      }
+    }
+  }
+});
+
+test('Training route · a guided closure alone cannot finish a topic or supply course credit', () => {
+  const course = { all: TRAINING.map(t => ({ id: t.id, jobs: [{ id: t.practical, state: 'new' }] })) };
+  const now = 86400001, field = [1, {}], p = { callouts: {} };
+  const list = () => routeProgress(course, p, field, now);
+  assert.equal(suggestTopic(list()).topic.id, '1.1');
+  const focus = TRAINING[0].focus, solo = TRAINING[0].solo;
+  const guided = [1, 1, 0, null, 0, null, null, 1, []];
+  field[1][Number(focus.slice(1)) - 1] = guided;
+  field[1][Number(solo.slice(1)) - 1] = guided;
+  assert.deepEqual(list()[0].done, [true, false, false]);
+  field[1][Number(solo.slice(1)) - 1] = [1, 0, 1, [1, 0, 1, []], 0, null, null, 1, []];
+  assert.equal(list()[0].next, 2);
+  course.all[0].jobs[0].state = 'once';
+  assert.ok(list()[0].complete && list()[0].due);
+  assert.equal(suggestTopic(list(), '1.2').topic.id, '1.2');
+  assert.equal(suggestTopic(list()).topic.id, '1.1');
+  field[1][Number(solo.slice(1)) - 1][4] = now;
+  assert.equal(suggestTopic(list()).topic.id, '1.2');
+  const t = TRAINING.find(k => k.focus.startsWith('C') && k.solo.startsWith('C'));
+  p.callouts[t.focus] = { closed: 1 };
+  p.callouts[t.solo] = { closed: 1, firstSolo: { at: now } };
+  const changed = list().find(o => o.topic === t);
+  assert.deepEqual(changed.done, [true, true, false]);
+  assert.equal(changed.job.state, 'new');
+  assert.ok(!changed.due);
+});

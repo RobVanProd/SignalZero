@@ -303,11 +303,12 @@ export function reliefMountAudit(){
     addEventListener(name,action){this.events[name]=action;}
     fire(name,params){insist(this.events[name],'Missing '+name+' handler');this.events[name](params);}
   }
-  const run=(mode='standalone',raw=null,noDisk=false)=>{
+  const run=(mode='standalone',raw=null,noDisk=false,target='')=>{
     const root=new Node(),head=new Node(),html=new Node();
     root.innerHTML=reliefRoot();
     const el=root.querySelector('[data-work]');
     if(mode)html.setAttribute('data-relief-app',mode);
+    if(target)html.setAttribute('data-relief-open',target);
     const document={getElementById:id=>id==='sz-relief'?root:null,documentElement:html,createElement:t=>new Node(t),head};
     const win=new Node();
     const disk={saved:JSON.stringify(raw),edits:0};
@@ -325,6 +326,15 @@ export function reliefMountAudit(){
     const snapshot=()=>JSON.parse(disk.saved);
     return {click,field,action,el,root,win,disk,show,calls,head,snapshot};
   };
+  const dst=run('joined',null,false,'R25-solo');
+  insist(dst.snapshot()[2].i===24&&!dst.snapshot()[2].coach&&!dst.snapshot()[4],'Direct case did not open solo');
+  dst.click('measure',0);
+  const back=run('joined',dst.snapshot(),false,'R25-solo');
+  insist(back.snapshot()[2].seen[0]===0&&!back.snapshot()[4],'Direct case lost a live reading');
+  const swap=run('joined',back.snapshot(),false,'R03-guide');
+  insist(swap.show('Replace order')&&swap.snapshot()[2].i===24,'A direct case silently discarded open work');
+  swap.click('replace');
+  insist(swap.snapshot()[2].i===2&&swap.snapshot()[2].coach,'Confirmed order not opened guided');
   const p=run();
   insist(p.show('Two green lights')&&!p.disk.edits,'Initial load saved or missing');
   const {click,field,show,el,snapshot,action}=p;
@@ -392,7 +402,8 @@ export function reliefInstallAudit(base='<!doctype html><html><head><title>SIGNA
   }
   function check(path,menu){
     let observer;
-    const doc={body:new Sim('body'),getElementById:id=>new Sim(id),createElement:n=>new Sim(n),querySelector:n=>n===menu?q:null};
+    const hooks={};
+    const doc={addEventListener:(k,fn)=>{hooks[k]=fn;},body:new Sim('body'),getElementById:id=>new Sim(id),createElement:n=>new Sim(n),querySelector:n=>n===menu?q:null};
     let q=new Sim('nav');
     class Watch {constructor(update){observer=update;}observe(){}}
     class Query {constructor(s){this.query=s;}has(word){return this.query.split('&').includes(word);}}
@@ -409,6 +420,13 @@ export function reliefInstallAudit(base='<!doctype html><html><head><title>SIGNA
     must(!d.isConnected&&!d.open,'Menu did not return');
     if(menu){
       must(q.children[0].focused,'Keyboard focus lost at title');
+      let returned=false,accepted=false;
+      const order=hooks['sz-relief-order'];
+      const send=value=>order({detail:{order:value,mode:'solo',after:()=>{returned=true;}},preventDefault:()=>{accepted=true;}});
+      send('R01\" onload=\"oops');must(!accepted,'Unexpected order crossed the frame');
+      send('R25');const chosen=doc.body.children.at(-1);
+      must(accepted&&chosen.children[1].srcdoc.includes('data-relief-open="R25-solo"'),'Missed direct order');
+      chosen.children[0].children[0].handlers.click();must(returned,'Did not return to the route');
       q=new Sim('nav');
       observer([{addedNodes:[{}]}]);must(q.children.length===1,'Lost launcher after title redraw');
     }

@@ -15,7 +15,7 @@
 "3.2","Monitoring","19","12","3.2.pcap 3.2.api 3.2.mirror 3.2.disc 3.2.traffic 3.2.avail 3.2.cfgmon","snmp-plan log-desk","M06 M09","C04 C41","R14 R15 R39 R40 R42 R43 R44 R45 R46 R50"
 "3.3","Disaster recovery","11","9","3.3.tabletop 3.3.valid","dr-plan","","","R12 R15 R29 R30 R44 R45 R47 R48 R49 R50"
 "3.4","Network services: DHCP, DNS and time","25","17","3.4.slaac 3.4.dnssec 3.4.doh 3.4.prim 3.4.hosts 3.4.ntp 3.4.ptp 3.4.nts","dhcp-scope dns-zone lease-or-name","M02 M03 M07 M08 M10 M11","C06 C07 C08 C09 C10 C23 C25 C26 C27 C28 C36 C37 C41 C42 C43 C44 C45 C47","R07 R10 R16 R17 R18 R19 R20 R32 R35 R46 R48 R50"
-"3.5","Network access and management","10","8","3.5.ssh 3.5.gui","remote-access","M12","","R36 R37 R38 R39 R40 R41 R45"
+"3.5","Network access and management","10","8","3.5.ssh 3.5.gui","remote-access","M12","C19 C20 C21 C22 C28 C30 C31 C32 C33 C38 C42 C45 C47 C48","R36 R37 R38 R39 R40 R41 R45"
 "4.1","Security concepts","30","11","4.1.transit 4.1.rest 4.1.pki 4.1.selfsig 4.1.sso 4.1.pot 4.1.net 4.1.risk 4.1.vuln 4.1.exploit 4.1.threat 4.1.cia 4.1.local 4.1.pci 4.1.gdpr 4.1.iot 4.1.ot 4.1.guest 4.1.byod","access-design","M05","","R23 R25 R27 R30 R32 R33 R35 R38 R39 R40 R41 R45 R47 R49 R50"
 "4.2","Attacks","16","11","4.2.arps 4.2.dnss 4.2.onpath 4.2.dump 4.2.surf","evidence-desk","M10","","R17 R20 R24 R25"
 "4.3","Defenses","11","6","4.3.macf 4.3.keys 4.3.url 4.3.content 4.3.screened","acl-build guest-acl harden-switch","M05 M10","C15 C18 C26 C31 C35 C39 C40 C44 C46","R17 R20 R23 R24 R25 R27 R30 R33 R34 R35 R37 R38 R40 R41 R45"

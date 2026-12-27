@@ -8,6 +8,20 @@ async function smokeCallDesk(page) {
   const url = new URL('../../dist/signal-zero.html', import.meta.url).href;
   await page.goto(url);
   await page.locator('#title').waitFor({timeout: 60000});
+  await page.getByRole('button', {name: /Training route/}).click();
+  const picker = page.getByRole('combobox', { name: 'Network+ objective' });
+  assert.equal(await picker.locator('option').count(), 25);
+  await page.locator('[data-training="R01"]').click();
+  const desk = page.frameLocator('dialog[aria-label="Relief shift"] iframe');
+  await desk.getByRole('heading', { name: 'Two green lights' }).waitFor();
+  await desk.locator('[data-do="measure"][data-v="0"]').first().click();
+  await page.getByRole('button', { name: /Return to SIGNAL/ }).click();
+  await picker.selectOption('2.1');
+  await page.locator('[data-training="C21"]').click();
+  await page.locator('[data-take-call="C21"]').waitFor();
+  await page.getByRole('button', { name: 'Training route', exact: true }).click();
+  assert.equal(await picker.inputValue(), '2.1');
+  await page.getByRole('button', { name: 'Title screen', exact: true }).click();
   await page.getByRole('button', {name: /Call desk/}).click();
   await page.locator('[data-case="C01"]').click();
   await page.locator('[data-guided="yes"]').click();
@@ -51,6 +65,7 @@ async function smokeCallDesk(page) {
   await page.goto(url + '?playtest=1');
   await page.locator('#title').waitFor();
   assert.equal(await page.getByRole('button', {name: /Call desk/}).count(), 0);
+  assert.equal(await page.getByRole('button', {name: /Training route/}).count(), 0);
   assert.deepEqual(errors, []);
 }
 

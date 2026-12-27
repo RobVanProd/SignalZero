@@ -1,6 +1,7 @@
 // The call desk uses the same archive tiles, paper forms, consoles and city payoff as the campaign.
 import { h, overlay } from './dom.js';
 import { sheet } from './forms.js';
+import { trainingRoute } from './training.js';
 import { CALLS } from '../content/callouts.js';
 import { nextCallSite, recordCallout } from '../game/callouts.js';
 import { LAB_LOGIN } from '../cli/ssh.js';
@@ -92,7 +93,7 @@ function proofLine(step) {
 export function takeCallout(app) {
   const run = app.challenge, { ch, call, plan } = run;
   const list = lines => h('ul', { class: 'clean' }, lines.map(line => h('li', {}, line)));
-  const cancel = () => { ov.remove(); app.goHome(); callDesk(app, call); };
+  const cancel = () => { ov.remove(); app.goHome(); if (run.topic) trainingRoute(app, run.topic); else callDesk(app, call); };
   const accept = () => {
     ov.remove();
     const book = app.progress.callouts ||= {};
@@ -115,14 +116,14 @@ export function takeCallout(app) {
     h('h4', {}, 'Run after the last change'), list(plan.proofs.map(proofLine)),
     h('p', { class: 'small' }, 'Use IPAM on the map for this site’s addresses and VLANs. The checklist keeps your findings. Recheck earlier tests after any further change.'),
     remote ? h('p', { class: 'mono small' }, `Simulated SSH · ${LAB_LOGIN.user} / ${LAB_LOGIN.password} · BRANCH-RTR 172.16.42.2 from EDGE-RTR · BRANCH-PC 10.${ch.params.site + 1}.10.50 from DISPATCH-01`) : null,
-  ], [h('button', { class: 'btn', onclick: cancel }, 'Call desk'), h('button', { class: 'btn primary', 'data-take-call': call.id, onclick: accept }, 'Take the ticket')]);
+  ], [h('button', { class: 'btn', onclick: cancel }, run.topic ? 'Training route' : 'Call desk'), h('button', { class: 'btn primary', 'data-take-call': call.id, onclick: accept }, 'Take the ticket')]);
   const ov = overlay(card, { onClose: cancel, dismissable: false });
 }
 
 function callReport(app, result, row) {
   const run = app.challenge, { call, ch } = run;
   const again = () => { ov.remove(); app.goHome(); previewCall(app, call); };
-  const desk = () => { ov.remove(); app.goHome(); callDesk(app, call); };
+  const desk = () => { ov.remove(); app.goHome(); if (run.topic) trainingRoute(app, run.topic); else callDesk(app, call); };
   const home = () => { ov.remove(); app.goHome(); };
   const late = run.observations().filter(o => !o.early);
   const next = CALLS[CALLS.indexOf(call) + 1];
@@ -145,9 +146,9 @@ function callReport(app, result, row) {
     app.kept === false ? h('p', { role: 'status' }, 'Storage unavailable. This repair may be kept only in this window.') : null,
   ], [
     h('button', { class: 'btn', onclick: home }, 'Title screen'),
-    h('button', { class: 'btn', onclick: desk }, 'All calls'),
+    h('button', { class: 'btn', onclick: desk }, run.topic ? 'Training route' : 'All calls'),
     h('button', { class: 'btn' + (!next ? ' primary' : ''), onclick: again }, 'New layout'),
-    next ? h('button', { class: 'btn primary', onclick: () => { ov.remove(); app.goHome(); previewCall(app, next); } }, 'Next · ' + next.id) : null,
+    next && !run.topic ? h('button', { class: 'btn primary', onclick: () => { ov.remove(); app.goHome(); previewCall(app, next); } }, 'Next · ' + next.id) : null,
   ]);
   const ov = overlay(card, { onClose: desk, dismissable: false });
 }

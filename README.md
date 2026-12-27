@@ -12,7 +12,7 @@ A first-person network operations game, and a course for the CompTIA Network+ ex
 
 - **[Call desk](docs/CALL_DESK.md)** has 48 additional room cases. Type changes in the device consoles, collect findings before editing and test each caller’s service after the last change.
 - **[Relief shift](docs/RELIEF_SHIFT.md)** has 50 hands-on work orders. In **Two green lights**, trace two connections and run a print job before moving any patch cords.
-- Use the [Network+ practice map](docs/PRACTICE_MAP.md) to pick a guided file, a solo test and a course practical for each N10-009 objective.
+- **Training route** on the title screen links all 25 N10-009 topics to a short lesson, a guided file, an independent assignment and a course practical. The [practice map](docs/PRACTICE_MAP.md) lists these assignments for instructors.
 
 Open [the combined offline game](dist/signal-zero.html) or [just Relief shift](dist/relief-shift.html) using GitHub’s **Download raw file** button. Open the downloaded HTML in a browser. The separate workbench needs no installation, WebGL or network. See the [work orders and instructor guide](docs/RELIEF_SHIFT.md). The public site below follows the default branch.
 

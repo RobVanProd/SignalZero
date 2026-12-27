@@ -1,0 +1,30 @@
+import { TRAINING } from '../content/training.js';
+
+export function routeProgress(course, progress, field, now = Date.now()) {
+  // Read only a summary of each receipt. These signals choose assignments and award no exam points.
+  function receipt(id) {
+    if (id.startsWith('C')) {
+      const item = progress.callouts?.[id];
+      return { closed: !!item?.closed, first: item?.firstSolo?.at || 0, later: !!item?.later };
+    }
+    const row = field?.[0] === 1 && field[1]?.[Number(id.slice(1)) - 1];
+    if (!Array.isArray(row) || row.length !== 9 || !(row[0] > 0)) return { closed: false, first: 0, later: false };
+    const first = row[2] > 0 && Number.isSafeInteger(row[3]?.[2]) ? row[3][2] : 0;
+    return { closed: true, first, later: !!(first && row[4] >= first + 86400000) };
+  }
+  return TRAINING.map(topic => {
+    const part = course.all.find(o => o.id === topic.id);
+    const job = part?.jobs?.find(j => j.id === topic.practical);
+    const focus = receipt(topic.focus), solo = receipt(topic.solo);
+    const done = [focus.closed, !!solo.first, job?.state === 'once' || job?.state === 'held'];
+    const due = solo.first && now - solo.first >= 86400000 && !solo.later;
+    const next = done.indexOf(false);
+    return { topic, part, job, focus, solo, done, next, due: !!due, complete: next < 0 };
+  });
+}
+
+export function suggestTopic(rows, pinned = '') {
+  const opened = rows.find(r => r.topic.id === pinned);
+  if (opened && !opened.complete) return opened;
+  return rows.find(r => r.due) || rows.find(r => !r.complete) || opened || rows[0];
+}

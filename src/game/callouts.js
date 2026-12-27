@@ -42,8 +42,11 @@ function calloutGuards(ch) {
 }
 
 export class CalloutRun extends ChallengeRun {
-  constructor(ch, call, guided = false) {
+  constructor(ch, call, guided = false, topic = null) {
     super(ch);
+    this.topic = topic;
+    // Every branch proof uses in-band access to the branch PC from a local console.
+    if (call.faults.some(id => id.startsWith('ospf-')) && !ch.objectives.includes('3.5')) ch.objectives.push('3.5');
     if (!call.seeds.includes(ch.seed) || ch.faults.length !== call.faults.length) throw new Error('Layout does not match ' + call.id);
     this.call = call;
     this.guided = !!guided;

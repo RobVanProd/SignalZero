@@ -1,0 +1,84 @@
+import { h, overlay } from './dom.js';
+import { sheet } from './forms.js';
+import { CALLS } from '../content/callouts.js';
+import { nextCallSite } from '../game/callouts.js';
+import { routeProgress, suggestTopic } from '../game/training.js';
+
+export function trainingRoute(app, request = null) {
+  if (!app.courseOn || app.mode !== 'title') return;
+  let receipts = null, warning = '';
+  try { receipts = JSON.parse(window.localStorage.getItem('signalzero.relief.v1') || 'null'); }
+  catch { warning = 'Unable to read field progress here. Save a progress file in Relief shift before you leave.'; }
+  const rows = routeProgress(app.courseInfo(), app.progress, receipts);
+  const chosen = suggestTopic(rows, app.progress.trainingTopic);
+  const row = rows.find(r => r.topic.id === request) || chosen;
+  const { topic, job, part, focus, solo, done, next } = row;
+  const index = rows.indexOf(row);
+  const button = (name, fn, cls = '', attrs = {}) => h('button', { type: 'button', class: 'btn ' + cls, onclick: fn, ...attrs }, name);
+  const close = () => { ov.remove(); app.goHome(); };
+  const change = id => { ov.remove(); trainingRoute(app, id); };
+  const remember = () => { app.progress.trainingTopic = topic.id; app.saveProgress(); };
+  const note = h('p', { role: 'status', class: 'muted small' }, warning);
+  function launch(id, independent) {
+    remember();
+    if (id.startsWith('R')) {
+      const ev = new CustomEvent('sz-relief-order', {
+        cancelable: true,
+        detail: { order: id, mode: independent ? 'solo' : 'guide', after: () => change(topic.id) },
+      });
+      if (document.dispatchEvent(ev)) note.textContent = 'This copy lacks the field workbench. Open the combined game to start ' + id + '.';
+      return;
+    }
+    const call = CALLS.find(c => c.id === id);
+    const seed = nextCallSite(call, app.progress.callouts);
+    ov.remove();
+    app.startChallenge({ seed, faults: call.faults.length, call, guided: !independent, topic: topic.id });
+  }
+  const openStudy = manual => {
+    remember();
+    ov.remove();
+    app.returnTopic = topic.id;
+    if (manual) app.openExam('manual', { objective: topic.id });
+    else app.openExam('practical', { id: topic.practical });
+  };
+  const picker = h('select', { 'aria-label': 'Network+ objective', style: { width: '100%', padding: '8px', font: 'inherit',
+    background: 'var(--panel2)', color: 'var(--paper)', border: '1.5px solid var(--rule2)' },
+    onchange: e => change(e.target.value) },
+    rows.map(r => h('option', { value: r.topic.id, selected: r === row },
+      r.topic.id + ' · ' + r.part.title + (r.due ? ' · Due' : r.complete ? ' · Done' : ''))));
+  const routeTitle = id => id.startsWith('R') ? 'Relief shift' : 'Call desk';
+  const status = (r, test) => r.later ? 'Repeated on another day' : r.first ? 'Independent repair' :
+    r.closed ? (test ? 'Repaired · try independently' : 'Repaired') : (test ? 'No help · collect readings first' : 'Coach available');
+  const tile = (n, title, instructions, start, file) => h('button', {
+    type: 'button', class: 'mtile' + (done[n] ? ' done' : ''), 'data-training': file, onclick: start,
+  }, h('span', { class: 'c' }, String(n + 1) + ' · ' + (done[n] ? 'ON FILE' : next === n ? 'NEXT' : 'OPEN')),
+  h('span', { class: 't' }, title), h('span', { class: 's' }, instructions));
+  const counts = rows.filter(r => r.complete).length;
+  const extra = row.complete ? rows.slice(index + 1).find(r => !r.complete) || rows.find(r => !r.complete) : null;
+  const card = sheet({ form: 'practice', width: 920, eyebrow: 'Training route · Network+ ' + topic.id, title: topic.title,
+    info: [['Topic', (index + 1) + ' / ' + rows.length], ['Tasks here', done.filter(Boolean).length + ' / 3'], ['Sets done', counts + ' / ' + rows.length]] }, [
+    picker, h('p', {}, topic.lesson), h('p', {}, h('strong', {}, 'Before you change anything, think about this. '), topic.ask),
+    h('div', { class: 'mgrid' },
+      tile(0, 'Guided · ' + topic.focus, routeTitle(topic.focus) + ' · ' + status(focus, false),
+        () => launch(topic.focus, false), topic.focus),
+      tile(1, 'Solo · ' + topic.solo, routeTitle(topic.solo) + ' · ' + status(solo, true),
+        () => launch(topic.solo, true), topic.solo),
+      tile(2, 'Practical', job.title + ' · ' + ({ new: 'Try it', seen: 'Try fresh numbers', once: 'Passed once', held: 'Held' }[job.state] || 'Open'),
+        () => openStudy(false), topic.practical)),
+    h('p', { class: 'small' }, row.due ? 'A day has passed since your independent repair. Take the solo file again on a changed site.' :
+      'An independent repair and a course practical without help test different skills. Three ticks track this set only. The full course keeps its own exam record.'),
+    h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
+      button('Read ' + part.id, () => openStudy(true), 'small'),
+      button('Retry ' + topic.focus + ' solo', () => launch(topic.focus, true), 'small'),
+      button('Get help with ' + topic.solo, () => launch(topic.solo, false), 'small')),
+    note,
+  ], [
+    button('Title screen', close),
+    index > 0 ? button('Previous topic', () => change(rows[index - 1].topic.id)) : null,
+    extra ? button('Next open topic · ' + extra.topic.id, () => change(extra.topic.id), 'primary') :
+      index + 1 < rows.length ? button('Next topic', () => change(rows[index + 1].topic.id)) : null,
+    chosen !== row && !extra ? button('Recommended · ' + chosen.topic.id, () => change(chosen.topic.id), 'primary') : null,
+  ]);
+  app.hideTitle();
+  const ov = overlay(card, { onClose: close, dismissable: false });
+}

@@ -137,7 +137,7 @@ export function reliefHost(documentText){
   if(params.has('playtest')||params.has('lesson'))return;
   const marker='data-relief-launch';
   let onScreen=false;
-  function launch(source){
+  function launch(source,request=null){
     if(onScreen)return;
     const dialog=document.createElement('dialog'),frame=document.createElement('iframe');
     const bar=document.createElement('div'),exit=document.createElement('button');
@@ -148,7 +148,8 @@ export function reliefHost(documentText){
     exit.style.cssText='pointer-events:auto;min-height:44px;color:var(--paper)';
     frame.setAttribute('title','Relief shift work orders');
     frame.style.cssText='display:block;width:100%;height:calc(100% - 54px);border:0;pointer-events:auto';
-    frame.srcdoc=documentText;
+    // Only an order number and the two established play modes can cross into the iframe.
+    frame.srcdoc=request?documentText.replace('data-relief-app="joined"','data-relief-app="joined" data-relief-open="'+request.order+'-'+request.mode+'"'):documentText;
     bar.appendChild(exit);dialog.append(bar,frame);
     const leave=()=>{
       if(!onScreen)return;
@@ -156,6 +157,7 @@ export function reliefHost(documentText){
       if(dialog.open&&dialog.close)dialog.close();
       dialog.remove();
       if(source?.isConnected)source.focus();
+      request?.after?.();
     };
     exit.addEventListener('click',leave);
     dialog.addEventListener('cancel',event=>{event.preventDefault();leave();});
@@ -176,6 +178,12 @@ export function reliefHost(documentText){
     if(menu.lastElementChild&&menu.closest?.('#title'))menu.insertBefore(b,menu.lastElementChild);
     else menu.appendChild(b);
   }
+  document.addEventListener('sz-relief-order',event=>{
+    const request=event.detail;
+    if(onScreen||!/^R[0-9]{2,3}$/.test(request?.order)||!['guide','solo'].includes(request.mode))return;
+    event.preventDefault();
+    launch(document.activeElement,request);
+  });
   const watcher=new MutationObserver(changes=>{
     for(const item of changes)if(item.addedNodes.length){attach();break;}
   });
@@ -266,7 +274,17 @@ export function reliefRoot(){
 export function reliefStart(){
   const root=document.getElementById('sz-relief');
   const mode=document.documentElement.getAttribute('data-relief-app');
-  reliefMount(root,mode==='joined');
+  const desk=reliefMount(root,mode==='joined');
+  const request=/^R([0-9]{2,3})-(guide|solo)$/.exec(document.documentElement.getAttribute('data-relief-open')||'');
+  if(mode!=='joined'||!request)return;
+  const i=Number(request[1])-1,{e,s}=desk.state();
+  if(i<0||i>=e.count)return;
+  if(s.i===i&&s.phase!=='report'&&s.coach===(request[2]==='guide'))desk.step('resume');
+  else {
+    // Use the normal board confirmation when another order has unfinished work.
+    desk.step('board');
+    desk.step(request[2],i);
+  }
 }
 
 export function reliefDocument(joined=false){

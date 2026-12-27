@@ -8,6 +8,7 @@ import { Engine, wallClock } from '../engine/engine.js';
 import { buildDistrict, patchConnect, patchDisconnect, PATCH_PANEL } from '../content/district.js';
 import { MISSIONS, enableFlows, buildMissionStart } from '../content/missions.js';
 import { generateChallenge, ChallengeRun, healthReport } from '../content/challenges.js';
+import { trainingRoute } from '../ui/training.js';
 import { CalloutRun } from './callouts.js';
 import { takeCallout, showCallStatus } from '../ui/callouts.js';
 import { Campaign, restoreShift } from './campaign.js';
@@ -334,7 +335,7 @@ export class App {
     let ch;
     try {
       ch = generateChallenge(seed, opts);
-      this.challenge = opts?.call ? new CalloutRun(ch, opts.call, opts.guided) : new ChallengeRun(ch);
+      this.challenge = opts?.call ? new CalloutRun(ch, opts.call, opts.guided, opts.topic) : new ChallengeRun(ch);
     } catch (e) { console.error(e); this.goHome(); ask({ title: 'No ticket this time', text: 'The generator found no fault here that it could also repair. Try again: every attempt builds another network.', cancel: null }); return; }
     this.challengeHint = '';
     this.campaign = null;
@@ -796,7 +797,13 @@ export class App {
   leaveExam() {
     this.exam = null;
     this.saveProgress();
-    if (this.mode === 'title') { this.showTitle(); return; }
+    const topic = this.returnTopic;
+    this.returnTopic = null;
+    if (this.mode === 'title') {
+      this.showTitle();
+      if (topic) trainingRoute(this, topic);
+      return;
+    }
     this.sound.setBed(1);
     if (!document.querySelector('#ui > .overlay')) this.afterMenu();
     this.comeBack();

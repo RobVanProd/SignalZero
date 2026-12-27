@@ -4,6 +4,7 @@
 import { h, clear, overlay, ask, fmtDuration, segments } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, stamp, skyline, lightMark, paperMark, formName } from './forms.js';
+import { trainingRoute } from './training.js';
 import { callDesk } from './callouts.js';
 import { cityLine } from '../exam/skyline.js';
 import { PLACE, DISTRICT_IDS, districtStates } from '../brand/halden.js';
@@ -74,6 +75,7 @@ export function titleScreen(app) {
       h('nav', { class: 'tt-menu', 'aria-label': 'Menu' },
         lead === 'begin' ? null : item(save ? 'New campaign' : 'Begin night shift', plural(MISSIONS.length, 'incident'), () => app.newCampaign()),
         lead === 'lesson' ? null : item('Lesson 1: Next hop', lesson || 'see it working first', openLesson, 'apprentice'),
+        app.courseOn ? item('Training route', '25 Network+ topics', () => trainingRoute(app)) : null,
         item('Incident replay', 'any solved incident', () => app.openMissionSelect()),
         app.courseOn ? item('Call desk', '48 console cases', () => callDesk(app)) : null,
         item('Night Shift challenge', 'randomized, unguided', () => app.openChallengeSetup()),
