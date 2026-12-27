@@ -29,7 +29,7 @@ export function concourse(n) {
     const width=2**(24-c.prefix);
     return c.third%width===0 && octet>=c.third && octet<c.third+width;
   };
-  return station('Central Station','Addresses before opening',`Hall ${n+1} · ${base}0/24`,
+  const site=station('Central Station','Addresses before opening',`Hall ${n+1} · ${base}0/24`,
     'The first departure','Ticket desks, label printers and a partner office share the station. Fit the late desks without stealing an address or a route.',
     [`Ticket VLAN in ${base}0/25. Keep the reader at .${anchor}. Allow ${hosts} usable addresses including five reserved devices. Use the smallest traditional IPv4 subnet that fits.`,
      `Reserve the first five usable addresses. The router takes the first. Allow at least ${fresh} leases in this subnet. The other half of this /24 is already assigned.`,
@@ -95,4 +95,6 @@ export function concourse(n) {
           'One summary can repair two halls while drawing another customer into a dead end.');
       })])
     ]);
+  site.block={id:'bits',start:null,held:2,base};
+  return site;
 }

@@ -142,3 +142,117 @@ export function reliefSkyline({m,log}){
     `<div class="rz-micro">${esc(area[0])}   /   ${complete.length} of 7 districts lit   /   ${extended.length} of 7 roof lights</div>`+
     `<div class="rz-sub">${esc(label)}</div></div>`;
 }
+
+// Manipulable instruments are limited to the draft. Measurements stay read-only.
+export function reliefHands(m,g,fields,v,guided) {
+  const {esc,button,tag,lead,row,sub}=reliefFormat();
+  const c=Object.fromEntries(m.all.map((f,j)=>[f.id,fields[j]]));
+  const set=(id,value,label,pressed=null,disabled=false)=>{
+    const j=m.all.findIndex(f=>f.id===id&&f.g===g);
+    if(j<0)return '';
+    const f=m.all[j],off=disabled||(!f.choices&&(value<f.lo||value>f.hi));
+    const active=pressed===null?'':`aria-pressed="${pressed}"`;
+    const command=f.choices?'dial':'adjust',data=f.choices?f.choices.indexOf(value):value;
+    return button(label,command,j+'|'+data,'',off,active+` aria-label="${esc(f.name+' · '+label)}"`);
+  };
+  const live=(content)=>`<div role="status" class="rz-sub">${esc(content)}</div>`;
+  const panel=(title,content)=>`<div class="rz-drawing rz-hands" data-section="gear${g}">${tag(title)}${content}</div>`;
+  if(m.sector===0&&g===0){
+    const armed=v.cord===0||v.cord===1,ports=m.all[0].choices.slice().sort();
+    const point=j=>37.5+75*ports.indexOf(fields[j]);
+    const fixed=ports[(m.n+3)%4],a=fields[0],b=fields[1];
+    const name=j=>j===0?'Records':'Visitor';
+    const source=j=>button(name(j)+' · '+m.all[j].name.split(' ')[0],'cord',j,'',false,
+      `aria-pressed="${v.cord===j}" aria-label="${esc(name(j)+' cord, currently connected to port '+fields[j])}"`);
+    const wire=(j,x)=>`<path vector-effect="non-scaling-stroke" stroke-width="${v.cord===j?5:3}" stroke="var(--viz-series-${j+1})" fill="none" ${j?'stroke-dasharray="7 4"':''} d="M${x} 0 C${x} 52 ${point(j)} 28 ${point(j)} 80"/>`;
+    const state=p=>p===a&&p===b?'Two plugs':p===a?'Records':p===b?'Visitor':p===fixed?'Printer':'Empty';
+    const socket=p=>button(p,'socket',p,'',!armed,`aria-label="${esc((armed?'Connect '+name(v.cord)+' to ':'')+'port '+p+' · '+state(p))}"`);
+    const problem=a===b?'Two cords share a socket. Move one cord before deployment.':
+      a===fixed||b===fixed?'This draft disconnects the printer. Check its service before deploying.':'';
+    const tip=armed?name(v.cord)+' cord selected. Choose a port below.':'Choose a desk cord, then a port. The dashed cord belongs to the visitor.';
+    return panel('Patch the draft',live(tip)+`<div class="rz-leads" data-section="leads">${source(0)}${source(1)}</div>`+
+      `<svg class="rz-wires" role="img" aria-label="Records to port ${esc(a)}, visitor to port ${esc(b)}" viewBox="0 0 300 80" preserveAspectRatio="none">${wire(0,75)}${wire(1,225)}</svg>`+
+      `<div class="rz-sockets" data-section="sockets">${ports.map(p=>`<div>${socket(p)}<small>${esc(state(p))}</small></div>`).join('')}</div>`+
+      live(`Printer fixed on ${fixed}. Records → ${a}. Visitor → ${b}.`)+(problem?`<div class="rz-bad">${esc(problem)}</div>`:''));
+  }
+  if(g===0&&m.site.block){
+    const {id,start,held,base}=m.site.block;
+    const len=c[id],count=2**(32-len),mask=256-count;
+    const addr=start===null?c.start:start,top=addr+count-1,offset=addr%count;
+    const aligned=offset===0&&top<=255;
+    const bits=Array.from({length:8},(_,j)=>`<span class="rz-bit ${j<len-24?'net':'host'}">${j<len-24?'1':'0'}</span>`).join('');
+    const down=offset?addr-offset:addr-count,up=addr-offset+count;
+    const pick=start===null?row(set('start',down,'Previous boundary'),set('start',up,'Next boundary')):'';
+    const range=aligned?`${base}${addr}/${len}  ·  .${addr} through .${top}`:
+      `.${addr} is ${offset} past a /${len} boundary. Block starts repeat every ${count} addresses.`;
+    const note=guided&&aligned&&held===2?live(`Network .${addr}  ·  hosts .${addr+1}–.${top-1}  ·  broadcast .${top}`):'';
+    return panel('Size the subnet',row(set(id,len-1,'Merge to /'+(len-1)),set(id,len+1,'Split to /'+(len+1)))+
+      `<div class="rz-binary" role="img" aria-label="${esc('Final mask octet in binary '+mask.toString(2).padStart(8,'0'))}">${bits}</div>`+
+      live(`Mask 255.255.255.${mask}  ·  ${32-len} host bits  ·  ${count} addresses`)+
+      (guided?live(`${count} total − ${held} ${held===2?'network and broadcast':'provider reservations'} = ${count-held} usable`):'')+
+      lead(guided?range:`${base}${addr}/${len}`)+note+pick+sub('Ones are network bits. Zeros are host bits. Split halves the block and Merge doubles it. The starting address stays in place.'));
+  }
+  if(m.sector===4&&g===0){
+    const channels=m.site.neighbors;
+    const gap=Math.min(...channels.map(x=>Math.abs(x-c.ch)));
+    return panel('Tune the west radio',
+      `<div class="rz-dial">${Array.from({length:11},(_,j)=>set('ch',j+1,String(j+1),c.ch===j+1)).join('')}</div>`+
+      live(`West ${c.ch} · closest busy center ${gap*5} MHz away · ${gap} channel step${gap===1?'':'s'}`)+
+      sub('On this band, steps are 5 MHz apart. Each radio uses 20 MHz. The work order includes a guard band.'));
+  }
+  if(m.sector===14&&g===3){
+    const low=m.site.rack,keep=low+4,top=c.mount+2;
+    const unit=j=>{
+      const state=j===keep?'Air':j>=low&&j<keep?'Free':'Live';
+      const selected=j>=c.mount&&j<=top;
+      return `<div class="${state==='Free'?'open ':''}${selected?'placed':''}"><b>U${j}</b> ${state}${selected?' · new':''}</div>`;
+    };
+    const conflicts=Array.from({length:3},(_,j)=>c.mount+j).filter(u=>u<low||u>=keep);
+    return panel('Rack elevation · U24–13 and U12–1',
+      row(set('mount',c.mount+1,'Move up 1U'),set('mount',c.mount-1,'Move down 1U'))+
+      `<div class="rz-elevation">${Array.from({length:24},(_,j)=>unit(24-j)).join('')}</div>`+
+      live(`Chassis U${c.mount}–U${top}. `+(conflicts.length?'Conflict at '+conflicts.map(x=>'U'+x).join(', '):'Three free units.'))+
+      sub('Live equipment and the air path stay in place. Rows marked “new” belong to the draft.'));
+  }
+  if(g===1&&m.site.radioPlot){
+    const {bridge,center,noise,readPower}=m.site.radioPlot;
+    const aim=bridge?c.setting:0, radius=78, half={Omni:180,Panel:30,Dish:6}[c.pattern];
+    const xy=deg=>[Math.round(radius*Math.sin(deg*Math.PI/180)*10)/10,Math.round(-radius*Math.cos(deg*Math.PI/180)*10)/10];
+    const cone=c.pattern==='Omni'?'<circle r="78"/>':
+      `<path d="M0 0 L${xy(aim-half).join(' ')} A78 78 0 0 1 ${xy(aim+half).join(' ')} Z"/>`;
+    const pts=bridge?[center-30,center+30]:[-90,90];
+    const readings=pts.map(d=>readPower(c,d));
+    const points=pts.map((d,i)=>{
+      const [x,y]=xy(d);
+      return `<circle cx="${x}" cy="${y}" r="5" stroke="var(--background)" fill="var(--viz-series-${i+2})"/><text x="${x*.8}" y="${y*.8+3}" font-size="10">${i?'B':'A'}</text>`;
+    }).join('');
+    const caption=bridge?`Bearing ${aim}°. Target center ${center}°. Receiver spread 60°.`:`Transmit power ${c.setting} dBm. Clients surround the mast.`;
+    const adj=bridge?row(set('setting',(aim+355)%360,'Turn 5° left'),set('setting',(aim+5)%360,'Turn 5° right')):
+      row(set('setting',c.setting-1,'Lower by 1 dB'),set('setting',c.setting+1,'Raise by 1 dB'));
+    const results=readings.map((v,j)=>(j?'B':'A')+' · '+v+' dBm'+(guided?' · SNR '+(v-noise)+' dB':'')).join('   /   ');
+    return panel('Antenna pattern',row(...['Omni','Panel','Dish'].map(x=>set('pattern',x,x,x===c.pattern)))+
+      `<svg viewBox="-100 -106 200 202" class="rz-polar" role="img" aria-label="${esc(caption+' '+results)}">
+        <g stroke="var(--rz-line)" fill="none"><circle r="78"/><circle r="39"/><path d="M-86 0H86 M0 -86V86"/></g>
+        <g fill="var(--viz-series-1)" fill-opacity=".28" stroke="var(--viz-series-1)">${cone}</g>
+        <g fill="var(--foreground)" text-anchor="middle" font-family="monospace"><text y="-92" font-size="9">0°</text>${points}</g>
+        <circle r="4" fill="var(--foreground)"/>
+      </svg>`+live(caption)+adj+live(results)+sub('Noise '+noise+' dBm. Shaded sector shows beam width. Range is fixed in this model.'));
+  }
+  if(g===0&&m.site.capture){
+    const {records,ports,destination}=m.site.capture;
+    const lines=records(c);
+    return panel('Preview the mirror',sub('Pick the switch port to copy to '+destination+'. Direction is relative to the switch.')+
+      row(...ports.map(p=>set('source',p,p,p===c.source)))+
+      row(...['Ingress','Egress','Both'].map(d=>set('dir',d,d,d===c.dir)))+
+      '<div role="status"><pre class="rz-tape">'+esc(lines.join('\n')||'No frames')+'</pre></div>'+
+      row(set('mark',c.mark-1,'Marker −1 ms'),set('mark',c.mark+1,'Marker +1 ms'))+
+      live('Timeline marker at +'+c.mark+' ms'));
+  }
+  return '';
+}
+
+export function reliefTools(m,g,s,v){
+  const interactive=reliefHands(m,g,s.draft,v,s.coach);
+  if(m.sector===0&&g===0)return interactive;
+  return interactive+reliefSketch(m,g,s.draft);
+}

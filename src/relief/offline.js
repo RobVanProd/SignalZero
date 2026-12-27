@@ -26,7 +26,7 @@ import { continuity } from './sites/continuity.js';
 import { opening } from './sites/opening.js';
 import { district, reliefEngine } from './engine.js';
 import { reliefProgress, reliefController } from './progress.js';
-import { reliefMarkup, reliefFormat, reliefSketch, reliefSkyline } from './drawings.js';
+import { reliefMarkup, reliefFormat, reliefSketch, reliefHands, reliefTools, reliefSkyline } from './drawings.js';
 import { reliefTicket, reliefEvidenced, reliefRead, reliefChange, reliefBench, reliefDelta, reliefSign, reliefReport, reliefBoard, reliefView } from './views.js';
 import { reliefStyles } from './styles.js';
 import { UI } from '../brand/inks.js';
@@ -104,7 +104,7 @@ export function reliefMount(root,joined=false) {
     const hint=el.querySelector('[data-section="status"]');
     if(hint)hint.textContent='';
     el.querySelector('[data-delta]').innerHTML=ok?reliefDelta(state()):'';
-    for(const box of el.querySelectorAll('[data-sketch]'))box.innerHTML=invalid.size?'':reliefSketch(m,Number(box.dataset.sketch),s.draft);
+    for(const box of el.querySelectorAll('[data-sketch]'))box.innerHTML=invalid.size?'':reliefTools(m,Number(box.dataset.sketch),s,state().v);
     if(good)edited();
   }
   function step(doWhat,value){
@@ -113,12 +113,18 @@ export function reliefMount(root,joined=false) {
       el.querySelector('[aria-invalid="true"]')?.focus();
       return;
     }
+    // A stepper replaces its own markup. Keep keyboard focus on the same
+    // button position so repeated adjustments do not switch direction.
+    const adjustButtons=()=>Array.from(el.querySelectorAll('button[data-do="'+doWhat+'"]'));
+    const index=doWhat==='adjust'||doWhat==='dial'?adjustButtons().findIndex(b=>b.dataset.v===value):-1;
     const before=state(),oldPhase=before.s.phase;
     controller.act(doWhat,value);
     const {v,s,m}=state();
     let destination=v.focus||'';
     if(destination==='status'&&!v.notice)destination='';
     render(destination,before.s===s&&oldPhase===s.phase&&!['board','resume'].includes(doWhat));
+    const next=index<0?null:adjustButtons()[index];
+    if(next&&!next.disabled&&!next.closest('details:not([open])'))next.focus({preventScroll:true});
     save();
   }
   el.addEventListener('click',ev=>{
@@ -351,6 +357,8 @@ export function reliefProgram(){
     reliefController,
     reliefMarkup,
     reliefSketch,
+    reliefHands,
+    reliefTools,
     reliefFormat,
     reliefTicket,
     reliefEvidenced,

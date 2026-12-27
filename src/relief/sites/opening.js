@@ -114,5 +114,6 @@ export function opening(n) {
     ]);
   site.work[3].checks[2].aggregate=true;
   site.commission=true;
+  site.block={id:'len',start:network,held:2,base:block+'.'};
   return site;
 }

@@ -19,7 +19,7 @@ export function quay(n) {
   const internal=c=>c.view==='Private' && c.route===gateway;
   const worker=c=>(c.allow===lb||c.allow==='All') && c.port===service;
   const replies=c=>c.first<=low && c.last>=high;
-  return station('The Watch','Private cloud crossing',`${zone} landing · ${fqdn}`,
+  const site=station('The Watch','Private cloud crossing',`${zone} landing · ${fqdn}`,
     'One public door','Deliver public notices through a load balancer. The municipal feed behind it must stay on a private connection. A successful request is only half the test.',
     [`New worker VPC needs 50 interfaces. Use the smallest whole block in ${addr}0/24. Five addresses per subnet are reserved by this provider. Existing allocations · ${order.join(', ')}.`,
      `The private endpoint for ${fqdn} is ${privateIP}. It lives in ${peer} on ${gateway}. Public DNS returns ${publicIP}. Keep the office’s feed off the internet.`,
@@ -80,4 +80,6 @@ export function quay(n) {
           'An availability test cannot prove least privilege. The negative tests remain part of the order.');
       })])
     ]);
+  site.block={id:'len',start:null,held:5,base:addr};
+  return site;
 }

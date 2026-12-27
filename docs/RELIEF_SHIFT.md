@@ -45,6 +45,21 @@ There are **96 focused work orders and 24 mixed calls** in 24 work areas. The 12
 4. Predict what would happen if the crew put one or more settings back. A copy runs that experiment. Compare actual before and after readings. Predicting incorrectly leaves a repaired service intact and records a practice attempt. After a missed prediction on a mixed call, the handover links to the focused order for that system. Work through it, then return to the mixed call on another layout.
 5. Try the order **Solo** at a changed site. Then try the area’s fifth order. The first 23 mixed calls have faults on two or three systems. In R120 all four need attention. A downstream failure can have an upstream cause. Check the whole path before deploying.
 
+## Move the equipment
+
+The diagrams below work in **Plan the repair** by mouse, touch or keyboard. Each control edits the same draft as its labeled field. Changing either updates the other. The live site stays in its original state until you apply the draft.
+
+| Try | Hand action | Watch for |
+| --- | --- | --- |
+| R01 | Choose a desk cord, then a numbered switch port. | Trace the solid and dashed lines. A second plug in one port conflicts. Moving a cord onto the printer’s port displaces a working service. |
+| R06, R31, R116 | Split and merge a subnet. In the first two calls, step between aligned starts. | Count the zero bits in the last mask octet. Compare usable space after ordinary or provider reservations. |
+| R21 | Tune the west radio. | Compare the channel separation with two occupied neighbors. |
+| R62 | Select the antenna. Turn the bridge in five-degree steps or change transmit power on the local radio. | Compare both receiver readings, antenna width and the noise level. The shaded area shows a simplified beam. |
+| R74 | Move a chassis one unit at a time. | The occupied rows move together. Keep the existing equipment and air gap clear. |
+| R86 | Tap a source port, copy a direction and move the timing marker. | Find a complete request and reply. Monitor traffic is a simulated extract. |
+
+These controls also appear on the matching mixed calls. Confirm your work with new measurements after deployment.
+
 ## Two ways to practice
 
 - **Follow a service** through one area. For example, R91 compares local and authoritative name lookups. R92 checks the validity of a signed release. R93 routes a client to an approved encrypted resolver. R94 lines up event clocks. Take R95 solo to find the combination of problems in a different clinic.

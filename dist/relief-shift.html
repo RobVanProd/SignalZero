@@ -71,6 +71,24 @@ textarea{resize:vertical}
 #sz-relief .rz-patch{display:grid;gap:.35em}
 #sz-relief .rz-patch>div{padding:.47em .2em;text-align:center;background:color-mix(in srgb,var(--viz-series-1) 11%,var(--background));border-top:2px solid var(--viz-series-1);font: .93em/1.4 var(--rz-mono)}
 #sz-relief .rz-patch span{display:block;font-size:.88em}
+#sz-relief .rz-hands{border:1px solid var(--rz-line);padding:.75em;background:var(--rz-print);gap:.6em}
+#sz-relief .rz-hands .btn{white-space:normal;overflow-wrap:anywhere;min-height:44px;padding:.44em .42em}
+#sz-relief .rz-hands button[aria-pressed=true]{background:var(--foreground);color:var(--background);box-shadow:inset 0 -4px var(--orange)}
+#sz-relief .rz-leads,#sz-relief .rz-sockets,#sz-relief .rz-dial,#sz-relief .rz-binary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.32em;min-width:0}
+#sz-relief .rz-leads button:first-child{border-bottom:3px solid var(--viz-series-1)}
+#sz-relief .rz-leads button:last-child{border-bottom:3px dashed var(--viz-series-2)}
+#sz-relief .rz-sockets{grid-template-columns:repeat(4,minmax(0,1fr));font: .93em/1.35 var(--rz-mono);text-align:center}
+#sz-relief .rz-sockets .btn{width:100%;margin-bottom:.28em}
+#sz-relief .rz-dial{grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+#sz-relief .rz-binary{grid-template-columns:repeat(8,minmax(0,1fr));text-align:center;font:600 1em/2 var(--rz-mono)}
+#sz-relief .rz-bit.net{background:var(--foreground);color:var(--background)}
+#sz-relief .rz-bit.host{color:var(--foreground);border:1px dashed var(--rz-dim)}
+#sz-relief .rz-elevation{display:grid;grid-template-rows:repeat(12,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1px .6em;color:var(--rz-dim);font:.83em/1.4 var(--rz-mono)}
+#sz-relief .rz-elevation>div{background:var(--muted);padding:.15em .3em;border-inline-start:3px solid var(--rz-line)}
+#sz-relief .rz-elevation .open{border-color:var(--green);background:var(--background)}
+#sz-relief .rz-elevation .placed{color:var(--background);background:var(--foreground);border-color:var(--orange)}
+@media(max-width:500px){#sz-relief .rz-elevation{font-size:.73em;gap:1px .25em}#sz-relief .rz-hands{padding:.48em}}
+#sz-relief .rz-polar{width:min(100%,285px);height:auto;display:block;margin:0 auto}
 #sz-relief .rz-wires{display:block;width:100%;height:66px}
 #sz-relief .rz-evidence{padding:.78em 0;border-top:1px solid var(--rz-line)}
 #sz-relief details>summary{font-weight:500;padding:.38em 0}
@@ -338,7 +356,7 @@ function airfield(n) {
   const cell=s=>'02:11:00:00:03:'+s;
   const limit=-68+n%8, controller=n%2===1, tag=40+n;
   const aps=['Autonomous','Lightweight'];
-  return plan('Dispatch','Bring up the roof radios',`Radio permit ${90+n}`,
+  const site=plan('Dispatch','Bring up the roof radios',`Radio permit ${90+n}`,
     'The crew changes floors','Open the assigned channels, test both endpoints of the antenna pattern and carry a handset across the hall. Keep the visitor network separate.',
     ['Controller','Access point','Air link','Handset'],[
       {
@@ -410,6 +428,8 @@ function airfield(n) {
         ],
       },
     ]);
+  site.radioPlot={bridge:p2p,center:bearing,noise:floor,readPower:level};
+  return site;
 }
 
 function crossing(n) {
@@ -521,7 +541,7 @@ function plant(n) {
   const base=4+n, bottom=base+3, height=3;
   const ports=['Front','Rear','Side'], face=pick(ports);
   const rackRows=[`U1–${base+2} · live equipment`,`U${bottom}–${bottom+3} · free`,`U${bottom+4} · keep clear for airflow`,`U${bottom+5}–U24 · live equipment`];
-  return plan('Ward B','Commission the wiring room',`Floor ${n+2} · wing B`,
+  const site=plan('Ward B','Commission the wiring room',`Floor ${n+2} · wing B`,
     'The room inspection','Trace the ward outlet, secure the power feed and sign off the rack only when facilities and equipment limits permit it.',
     ['Wall outlet','Floor IDF','Fiber riser','Main frame'],[
       {
@@ -598,6 +618,8 @@ function plant(n) {
         sketch:(c,{span,box})=>box('Elevation · U1 to U24',span('Open',bottom-1,bottom+3,24,'4U',1)+span('Proposed',c.mount-1,c.mount+2,24,`U${c.mount}–${c.mount+2}`,2)),
       },
     ]);
+  site.rack=bottom;
+  return site;
 }
 
 function hosting(n) {
@@ -813,7 +835,7 @@ function observer(n) {
   const stop=outage+2, offset=15+n, maintenance=3+n%3, allow=n%2===1;
   const modes=['Scheduled','Ad hoc','Both'], inventory=pick(modes,Math.floor(n/3));
   const recent=2+n, scan=25+n, serial=301+n;
-  return plan('The Watch','Read the monitoring desk',`Duty log ${n+1}`,
+  const site=plan('The Watch','Read the monitoring desk',`Duty log ${n+1}`,
     'When the dashboard went quiet','Prove that a reply reached the clinic, fix the dashboard, check the outage budget and reconcile the inventory using the approved observation feed.',
     ['Access port','Collector','Alert desk','Service log'],[
       {
@@ -890,6 +912,8 @@ function observer(n) {
         ],
       },
     ]);
+  site.capture={records:pcap,ports,destination:dst};
+  return site;
 }
 
 function clockroom(n) {
@@ -1496,6 +1520,7 @@ function opening(n) {
     ]);
   site.work[3].checks[2].aggregate=true;
   site.commission=true;
+  site.block={id:'len',start:network,held:2,base:block+'.'};
   return site;
 }
 
@@ -1527,7 +1552,7 @@ function concourse(n) {
     const width=2**(24-c.prefix);
     return c.third%width===0 && octet>=c.third && octet<c.third+width;
   };
-  return station('Central Station','Addresses before opening',`Hall ${n+1} · ${base}0/24`,
+  const site=station('Central Station','Addresses before opening',`Hall ${n+1} · ${base}0/24`,
     'The first departure','Ticket desks, label printers and a partner office share the station. Fit the late desks without stealing an address or a route.',
     [`Ticket VLAN in ${base}0/25. Keep the reader at .${anchor}. Allow ${hosts} usable addresses including five reserved devices. Use the smallest traditional IPv4 subnet that fits.`,
      `Reserve the first five usable addresses. The router takes the first. Allow at least ${fresh} leases in this subnet. The other half of this /24 is already assigned.`,
@@ -1593,6 +1618,8 @@ function concourse(n) {
           'One summary can repair two halls while drawing another customer into a dead end.');
       })])
     ]);
+  site.block={id:'bits',start:null,held:2,base};
+  return site;
 }
 
 function riser(n) {
@@ -1760,7 +1787,7 @@ function radio(n) {
   const freq=ch=>2407+ch*5;
   const overlap=c=>occupied.filter(ch=>ch===c.ch);
   const trusted=c=>c.trust===ca && (c.server===realm||c.server==='Any');
-  return station('Dispatch tower','Hear both sides',`Talk group ${40+n} · ${aisle} corridor`,
+  const site=station('Dispatch tower','Hear both sides',`Talk group ${40+n} · ${aisle} corridor`,
     'A call at the doors','A dispatcher walks from the west radio to the east radio during a call. Protect both directions and keep the walkway open.',
     [`2.4 GHz · 20 MHz radios on channels 1–11. Keep five channel numbers from each busy neighbor. East is ${occupied[0]}, the hall is ${occupied[1]}.`,
      `At the handoff the east AP reads −63 dBm. Keep west within 5 dB of east and at least −67 dBm at the handset. Hear the handset at −70 dBm or better. At the pavement allow no more than −80 dBm.`,
@@ -1818,6 +1845,8 @@ function radio(n) {
           'Blocking every jack also takes down the dispatcher. Keep the approved traffic flowing.');
       })])
     ]);
+  site.neighbors=occupied;
+  return site;
 }
 
 function fabric(n) {
@@ -1911,7 +1940,7 @@ function quay(n) {
   const internal=c=>c.view==='Private' && c.route===gateway;
   const worker=c=>(c.allow===lb||c.allow==='All') && c.port===service;
   const replies=c=>c.first<=low && c.last>=high;
-  return station('The Watch','Private cloud crossing',`${zone} landing · ${fqdn}`,
+  const site=station('The Watch','Private cloud crossing',`${zone} landing · ${fqdn}`,
     'One public door','Deliver public notices through a load balancer. The municipal feed behind it must stay on a private connection. A successful request is only half the test.',
     [`New worker VPC needs 50 interfaces. Use the smallest whole block in ${addr}0/24. Five addresses per subnet are reserved by this provider. Existing allocations · ${order.join(', ')}.`,
      `The private endpoint for ${fqdn} is ${privateIP}. It lives in ${peer} on ${gateway}. Public DNS returns ${publicIP}. Keep the office’s feed off the internet.`,
@@ -1972,6 +2001,8 @@ function quay(n) {
           'An availability test cannot prove least privilege. The negative tests remain part of the order.');
       })])
     ]);
+  site.block={id:'len',start:null,held:5,base:addr};
+  return site;
 }
 
 function dispatch(n) {
@@ -2722,7 +2753,7 @@ function reliefController(e,received,clock=()=>Date.now()) {
   const progress=reliefProgress(e),a=progress.decode(received)||{};
   let m=a.m||e.prepare(0,0),s=a.s||e.start(m,true,clock()),log=a.log||{},unfinished=a.open||{};
   const v={board:!!a.board,section:a.section??0,notice:a.invalid?'Recovered the valid receipts. This unfinished case could not be restored.':'',
-    problem:false,confirm:null,showHelp:false,trace:null,experiment:false,copy:null,pred:a.pred||[null,null],reveal:false,focus:null};
+    problem:false,confirm:null,showHelp:false,cord:null,trace:null,experiment:false,copy:null,pred:a.pred||[null,null],reveal:false,focus:null};
   const note=(msg='',issue=false)=>{v.notice=msg;v.problem=issue;};
   function snapshot(){return progress.encode(s,log,v.board,v.section,unfinished,v.pred);}
   function hasWork(){return s.phase!=='report'&&(s.seen.length>0||s.applied||s.notes.trim()||e.dirty(s));}
@@ -2739,7 +2770,7 @@ function reliefController(e,received,clock=()=>Date.now()) {
     if(i===s.i&&hasWork()&&s.n===n&&!old)n=(n+5)%e.variants;
     m=e.prepare(i,n);
     s=e.start(m,!solo,Math.max(now,(old?.begin||0)+1));
-    Object.assign(v,{confirm:null,board:false,section:m.sector,showHelp:false,trace:null,experiment:false,copy:null,pred:[null,null],reveal:false,focus:'ticket'});
+    Object.assign(v,{confirm:null,board:false,section:m.sector,showHelp:false,cord:null,trace:null,experiment:false,copy:null,pred:[null,null],reveal:false,focus:'ticket'});
   }
   function act(action,value) {
     const k=Number(value);
@@ -2780,7 +2811,7 @@ function reliefController(e,received,clock=()=>Date.now()) {
       case 'aid':if(!s.coach&&e.assist(s))note('The coach is on. This attempt counts as guided.');break;
       case 'example':if(s.coach)v.showHelp=!v.showHelp;break;
       case 'prepare':
-        if(e.editPlan(m,s)){v.trace=null;v.copy=null;v.reveal=false;v.focus='change';}
+        if(e.editPlan(m,s)){v.cord=null;v.trace=null;v.copy=null;v.reveal=false;v.focus='change';}
         else note(m.mixed&&m.site.commission?'Mark a fault on each system and preserve a working control. The combined platform test alone cannot identify a cause.':'Classify the readings for this repair, or two different faults on a mixed call. Protect at least one working service.',true);
         break;
       case 'back':if(e.backToPanel(s)){v.copy=null;v.focus='survey';}break;
@@ -2789,6 +2820,25 @@ function reliefController(e,received,clock=()=>Date.now()) {
           v.copy=null;v.reveal=false;v.trace=e.trace(m,s);v.experiment=false;s.clues++;v.focus='trace';
         }
         break;
+      case 'cord':
+        if(s.phase==='change'&&m.sector===0&&m.edit.includes(m.all[k])&&(k===0||k===1)){
+          v.cord=v.cord===k?null:k;
+          v.focus=v.cord===null?'leads':'sockets';
+        }
+        break;
+      case 'socket':
+        if(s.phase==='change'&&m.sector===0&&(v.cord===0||v.cord===1)&&entry(v.cord,String(value))){
+          v.cord=null;v.focus='leads';
+        }
+        break;
+      case 'dial':case 'adjust':{
+        if(s.phase!=='change'||typeof value!=='string'||!/^\d+\|-?\d+$/.test(value))break;
+        const [index,raw]=value.split('|'),j=Number(index),field=m.all[j];
+        if(!field||!m.edit.includes(field)||!!field.choices!==(action==='dial'))break;
+        const data=field.choices?field.choices[Number(raw)]:raw;
+        if(data!==undefined&&entry(j,data))v.focus='gear'+field.g;
+        break;
+      }
       case 'trace':
         if(s.coach&&s.phase==='change'){
           v.trace=e.trace(m,s);
@@ -2806,7 +2856,7 @@ function reliefController(e,received,clock=()=>Date.now()) {
           e.inspect(m,s,k);v.copy=null;v.trace=null;v.focus='reading';
         }
         break;
-      case 'discard':if(e.discard(s)){v.trace=null;v.copy=null;note('Draft cleared. The live site stayed as it was.');}break;
+      case 'discard':if(e.discard(s)){v.cord=null;v.trace=null;v.copy=null;note('Draft cleared. The live site stayed as it was.');}break;
       case 'hint':if(s.coach&&s.phase==='change'){v.reveal=!v.reveal;if(v.reveal){s.clues++;v.focus='example';}}break;
       case 'try':if(s.coach&&s.phase==='change'&&m.tests[k]&&e.dirty(s)) {v.copy=k;v.focus='trial';}break;
       case 'deploy':
@@ -2827,7 +2877,7 @@ function reliefController(e,received,clock=()=>Date.now()) {
     if(!f.choices&&!/^-?\d+$/.test(String(raw).trim()))return false;
     const value=f.choices?raw:Number(raw);
     const set=e.setField(m,s,j,value);
-    v.trace=null;v.experiment=false;if(set){v.copy=null;note();}
+    v.cord=null;v.trace=null;v.experiment=false;if(set){v.copy=null;note();}
     return set;
   }
   const memo=value=>{s.notes=String(value).slice(0,450);};
@@ -2909,6 +2959,119 @@ function reliefSketch(m,g,fields) {
   if(m.sector===9&&g===2)return signal('Service gate',[['Pool',c.pool],['Probe',c.path],['Cache',c.wait+' s']]);
   if(m.sector===9&&g===3)return signal('Write authority',c.steps.split(' → ').map((x,j)=>['Step '+(j+1),x]));
   return signal(m.labels[g],m.all.flatMap((f,j)=>f.g===g?[[f.name,fields[j]+(f.unit?' '+f.unit:'')]]:[]));
+}
+
+function reliefHands(m,g,fields,v,guided) {
+  const {esc,button,tag,lead,row,sub}=reliefFormat();
+  const c=Object.fromEntries(m.all.map((f,j)=>[f.id,fields[j]]));
+  const set=(id,value,label,pressed=null,disabled=false)=>{
+    const j=m.all.findIndex(f=>f.id===id&&f.g===g);
+    if(j<0)return '';
+    const f=m.all[j],off=disabled||(!f.choices&&(value<f.lo||value>f.hi));
+    const active=pressed===null?'':`aria-pressed="${pressed}"`;
+    const command=f.choices?'dial':'adjust',data=f.choices?f.choices.indexOf(value):value;
+    return button(label,command,j+'|'+data,'',off,active+` aria-label="${esc(f.name+' · '+label)}"`);
+  };
+  const live=(content)=>`<div role="status" class="rz-sub">${esc(content)}</div>`;
+  const panel=(title,content)=>`<div class="rz-drawing rz-hands" data-section="gear${g}">${tag(title)}${content}</div>`;
+  if(m.sector===0&&g===0){
+    const armed=v.cord===0||v.cord===1,ports=m.all[0].choices.slice().sort();
+    const point=j=>37.5+75*ports.indexOf(fields[j]);
+    const fixed=ports[(m.n+3)%4],a=fields[0],b=fields[1];
+    const name=j=>j===0?'Records':'Visitor';
+    const source=j=>button(name(j)+' · '+m.all[j].name.split(' ')[0],'cord',j,'',false,
+      `aria-pressed="${v.cord===j}" aria-label="${esc(name(j)+' cord, currently connected to port '+fields[j])}"`);
+    const wire=(j,x)=>`<path vector-effect="non-scaling-stroke" stroke-width="${v.cord===j?5:3}" stroke="var(--viz-series-${j+1})" fill="none" ${j?'stroke-dasharray="7 4"':''} d="M${x} 0 C${x} 52 ${point(j)} 28 ${point(j)} 80"/>`;
+    const state=p=>p===a&&p===b?'Two plugs':p===a?'Records':p===b?'Visitor':p===fixed?'Printer':'Empty';
+    const socket=p=>button(p,'socket',p,'',!armed,`aria-label="${esc((armed?'Connect '+name(v.cord)+' to ':'')+'port '+p+' · '+state(p))}"`);
+    const problem=a===b?'Two cords share a socket. Move one cord before deployment.':
+      a===fixed||b===fixed?'This draft disconnects the printer. Check its service before deploying.':'';
+    const tip=armed?name(v.cord)+' cord selected. Choose a port below.':'Choose a desk cord, then a port. The dashed cord belongs to the visitor.';
+    return panel('Patch the draft',live(tip)+`<div class="rz-leads" data-section="leads">${source(0)}${source(1)}</div>`+
+      `<svg class="rz-wires" role="img" aria-label="Records to port ${esc(a)}, visitor to port ${esc(b)}" viewBox="0 0 300 80" preserveAspectRatio="none">${wire(0,75)}${wire(1,225)}</svg>`+
+      `<div class="rz-sockets" data-section="sockets">${ports.map(p=>`<div>${socket(p)}<small>${esc(state(p))}</small></div>`).join('')}</div>`+
+      live(`Printer fixed on ${fixed}. Records → ${a}. Visitor → ${b}.`)+(problem?`<div class="rz-bad">${esc(problem)}</div>`:''));
+  }
+  if(g===0&&m.site.block){
+    const {id,start,held,base}=m.site.block;
+    const len=c[id],count=2**(32-len),mask=256-count;
+    const addr=start===null?c.start:start,top=addr+count-1,offset=addr%count;
+    const aligned=offset===0&&top<=255;
+    const bits=Array.from({length:8},(_,j)=>`<span class="rz-bit ${j<len-24?'net':'host'}">${j<len-24?'1':'0'}</span>`).join('');
+    const down=offset?addr-offset:addr-count,up=addr-offset+count;
+    const pick=start===null?row(set('start',down,'Previous boundary'),set('start',up,'Next boundary')):'';
+    const range=aligned?`${base}${addr}/${len}  ·  .${addr} through .${top}`:
+      `.${addr} is ${offset} past a /${len} boundary. Block starts repeat every ${count} addresses.`;
+    const note=guided&&aligned&&held===2?live(`Network .${addr}  ·  hosts .${addr+1}–.${top-1}  ·  broadcast .${top}`):'';
+    return panel('Size the subnet',row(set(id,len-1,'Merge to /'+(len-1)),set(id,len+1,'Split to /'+(len+1)))+
+      `<div class="rz-binary" role="img" aria-label="${esc('Final mask octet in binary '+mask.toString(2).padStart(8,'0'))}">${bits}</div>`+
+      live(`Mask 255.255.255.${mask}  ·  ${32-len} host bits  ·  ${count} addresses`)+
+      (guided?live(`${count} total − ${held} ${held===2?'network and broadcast':'provider reservations'} = ${count-held} usable`):'')+
+      lead(guided?range:`${base}${addr}/${len}`)+note+pick+sub('Ones are network bits. Zeros are host bits. Split halves the block and Merge doubles it. The starting address stays in place.'));
+  }
+  if(m.sector===4&&g===0){
+    const channels=m.site.neighbors;
+    const gap=Math.min(...channels.map(x=>Math.abs(x-c.ch)));
+    return panel('Tune the west radio',
+      `<div class="rz-dial">${Array.from({length:11},(_,j)=>set('ch',j+1,String(j+1),c.ch===j+1)).join('')}</div>`+
+      live(`West ${c.ch} · closest busy center ${gap*5} MHz away · ${gap} channel step${gap===1?'':'s'}`)+
+      sub('On this band, steps are 5 MHz apart. Each radio uses 20 MHz. The work order includes a guard band.'));
+  }
+  if(m.sector===14&&g===3){
+    const low=m.site.rack,keep=low+4,top=c.mount+2;
+    const unit=j=>{
+      const state=j===keep?'Air':j>=low&&j<keep?'Free':'Live';
+      const selected=j>=c.mount&&j<=top;
+      return `<div class="${state==='Free'?'open ':''}${selected?'placed':''}"><b>U${j}</b> ${state}${selected?' · new':''}</div>`;
+    };
+    const conflicts=Array.from({length:3},(_,j)=>c.mount+j).filter(u=>u<low||u>=keep);
+    return panel('Rack elevation · U24–13 and U12–1',
+      row(set('mount',c.mount+1,'Move up 1U'),set('mount',c.mount-1,'Move down 1U'))+
+      `<div class="rz-elevation">${Array.from({length:24},(_,j)=>unit(24-j)).join('')}</div>`+
+      live(`Chassis U${c.mount}–U${top}. `+(conflicts.length?'Conflict at '+conflicts.map(x=>'U'+x).join(', '):'Three free units.'))+
+      sub('Live equipment and the air path stay in place. Rows marked “new” belong to the draft.'));
+  }
+  if(g===1&&m.site.radioPlot){
+    const {bridge,center,noise,readPower}=m.site.radioPlot;
+    const aim=bridge?c.setting:0, radius=78, half={Omni:180,Panel:30,Dish:6}[c.pattern];
+    const xy=deg=>[Math.round(radius*Math.sin(deg*Math.PI/180)*10)/10,Math.round(-radius*Math.cos(deg*Math.PI/180)*10)/10];
+    const cone=c.pattern==='Omni'?'<circle r="78"/>':
+      `<path d="M0 0 L${xy(aim-half).join(' ')} A78 78 0 0 1 ${xy(aim+half).join(' ')} Z"/>`;
+    const pts=bridge?[center-30,center+30]:[-90,90];
+    const readings=pts.map(d=>readPower(c,d));
+    const points=pts.map((d,i)=>{
+      const [x,y]=xy(d);
+      return `<circle cx="${x}" cy="${y}" r="5" stroke="var(--background)" fill="var(--viz-series-${i+2})"/><text x="${x*.8}" y="${y*.8+3}" font-size="10">${i?'B':'A'}</text>`;
+    }).join('');
+    const caption=bridge?`Bearing ${aim}°. Target center ${center}°. Receiver spread 60°.`:`Transmit power ${c.setting} dBm. Clients surround the mast.`;
+    const adj=bridge?row(set('setting',(aim+355)%360,'Turn 5° left'),set('setting',(aim+5)%360,'Turn 5° right')):
+      row(set('setting',c.setting-1,'Lower by 1 dB'),set('setting',c.setting+1,'Raise by 1 dB'));
+    const results=readings.map((v,j)=>(j?'B':'A')+' · '+v+' dBm'+(guided?' · SNR '+(v-noise)+' dB':'')).join('   /   ');
+    return panel('Antenna pattern',row(...['Omni','Panel','Dish'].map(x=>set('pattern',x,x,x===c.pattern)))+
+      `<svg viewBox="-100 -106 200 202" class="rz-polar" role="img" aria-label="${esc(caption+' '+results)}">
+        <g stroke="var(--rz-line)" fill="none"><circle r="78"/><circle r="39"/><path d="M-86 0H86 M0 -86V86"/></g>
+        <g fill="var(--viz-series-1)" fill-opacity=".28" stroke="var(--viz-series-1)">${cone}</g>
+        <g fill="var(--foreground)" text-anchor="middle" font-family="monospace"><text y="-92" font-size="9">0°</text>${points}</g>
+        <circle r="4" fill="var(--foreground)"/>
+      </svg>`+live(caption)+adj+live(results)+sub('Noise '+noise+' dBm. Shaded sector shows beam width. Range is fixed in this model.'));
+  }
+  if(g===0&&m.site.capture){
+    const {records,ports,destination}=m.site.capture;
+    const lines=records(c);
+    return panel('Preview the mirror',sub('Pick the switch port to copy to '+destination+'. Direction is relative to the switch.')+
+      row(...ports.map(p=>set('source',p,p,p===c.source)))+
+      row(...['Ingress','Egress','Both'].map(d=>set('dir',d,d,d===c.dir)))+
+      '<div role="status"><pre class="rz-tape">'+esc(lines.join('\n')||'No frames')+'</pre></div>'+
+      row(set('mark',c.mark-1,'Marker −1 ms'),set('mark',c.mark+1,'Marker +1 ms'))+
+      live('Timeline marker at +'+c.mark+' ms'));
+  }
+  return '';
+}
+
+function reliefTools(m,g,s,v){
+  const interactive=reliefHands(m,g,s.draft,v,s.coach);
+  if(m.sector===0&&g===0)return interactive;
+  return interactive+reliefSketch(m,g,s.draft);
 }
 
 function reliefFormat(){
@@ -3051,7 +3214,7 @@ function reliefChange(state){
     const show=!m.mixed||s.flags.some(k=>m.tests[k].g===g)||s.post.some(k=>m.tests[k].g===g&&!m.read(s.live,k).ok)||m.all.some((f,j)=>f.g===g&&s.draft[j]!==s.live[j]);
     const body=(m.mixed?para(m.site.contract[g]):'')+hint+(tape?detail('Measured values',tape,!m.mixed&&!s.applied,'tape'+g):'')+
       `<div class="viz-controls">${m.edit.filter(f=>f.g===g).map(input).join('')}</div>`+
-      `<div data-sketch="${g}">${reliefSketch(m,g,s.draft)}</div>`;
+      `<div data-sketch="${g}">${reliefTools(m,g,s,v)}</div>`;
     return m.mixed?detail(m.labels[g],body,show,'kit'+g):body;
   }).join('');
   const preview=()=>{
@@ -3299,6 +3462,24 @@ function reliefStyles(){
 #sz-relief .rz-patch{display:grid;gap:.35em}
 #sz-relief .rz-patch>div{padding:.47em .2em;text-align:center;background:color-mix(in srgb,var(--viz-series-1) 11%,var(--background));border-top:2px solid var(--viz-series-1);font: .93em/1.4 var(--rz-mono)}
 #sz-relief .rz-patch span{display:block;font-size:.88em}
+#sz-relief .rz-hands{border:1px solid var(--rz-line);padding:.75em;background:var(--rz-print);gap:.6em}
+#sz-relief .rz-hands .btn{white-space:normal;overflow-wrap:anywhere;min-height:44px;padding:.44em .42em}
+#sz-relief .rz-hands button[aria-pressed=true]{background:var(--foreground);color:var(--background);box-shadow:inset 0 -4px var(--orange)}
+#sz-relief .rz-leads,#sz-relief .rz-sockets,#sz-relief .rz-dial,#sz-relief .rz-binary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.32em;min-width:0}
+#sz-relief .rz-leads button:first-child{border-bottom:3px solid var(--viz-series-1)}
+#sz-relief .rz-leads button:last-child{border-bottom:3px dashed var(--viz-series-2)}
+#sz-relief .rz-sockets{grid-template-columns:repeat(4,minmax(0,1fr));font: .93em/1.35 var(--rz-mono);text-align:center}
+#sz-relief .rz-sockets .btn{width:100%;margin-bottom:.28em}
+#sz-relief .rz-dial{grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+#sz-relief .rz-binary{grid-template-columns:repeat(8,minmax(0,1fr));text-align:center;font:600 1em/2 var(--rz-mono)}
+#sz-relief .rz-bit.net{background:var(--foreground);color:var(--background)}
+#sz-relief .rz-bit.host{color:var(--foreground);border:1px dashed var(--rz-dim)}
+#sz-relief .rz-elevation{display:grid;grid-template-rows:repeat(12,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1px .6em;color:var(--rz-dim);font:.83em/1.4 var(--rz-mono)}
+#sz-relief .rz-elevation>div{background:var(--muted);padding:.15em .3em;border-inline-start:3px solid var(--rz-line)}
+#sz-relief .rz-elevation .open{border-color:var(--green);background:var(--background)}
+#sz-relief .rz-elevation .placed{color:var(--background);background:var(--foreground);border-color:var(--orange)}
+@media(max-width:500px){#sz-relief .rz-elevation{font-size:.73em;gap:1px .25em}#sz-relief .rz-hands{padding:.48em}}
+#sz-relief .rz-polar{width:min(100%,285px);height:auto;display:block;margin:0 auto}
 #sz-relief .rz-wires{display:block;width:100%;height:66px}
 #sz-relief .rz-evidence{padding:.78em 0;border-top:1px solid var(--rz-line)}
 #sz-relief details>summary{font-weight:500;padding:.38em 0}
@@ -3424,7 +3605,7 @@ function reliefMount(root,joined=false) {
     const hint=el.querySelector('[data-section="status"]');
     if(hint)hint.textContent='';
     el.querySelector('[data-delta]').innerHTML=ok?reliefDelta(state()):'';
-    for(const box of el.querySelectorAll('[data-sketch]'))box.innerHTML=invalid.size?'':reliefSketch(m,Number(box.dataset.sketch),s.draft);
+    for(const box of el.querySelectorAll('[data-sketch]'))box.innerHTML=invalid.size?'':reliefTools(m,Number(box.dataset.sketch),s,state().v);
     if(good)edited();
   }
   function step(doWhat,value){
@@ -3433,12 +3614,18 @@ function reliefMount(root,joined=false) {
       el.querySelector('[aria-invalid="true"]')?.focus();
       return;
     }
+    // A stepper replaces its own markup. Keep keyboard focus on the same
+    // button position so repeated adjustments do not switch direction.
+    const adjustButtons=()=>Array.from(el.querySelectorAll('button[data-do="'+doWhat+'"]'));
+    const index=doWhat==='adjust'||doWhat==='dial'?adjustButtons().findIndex(b=>b.dataset.v===value):-1;
     const before=state(),oldPhase=before.s.phase;
     controller.act(doWhat,value);
     const {v,s,m}=state();
     let destination=v.focus||'';
     if(destination==='status'&&!v.notice)destination='';
     render(destination,before.s===s&&oldPhase===s.phase&&!['board','resume'].includes(doWhat));
+    const next=index<0?null:adjustButtons()[index];
+    if(next&&!next.disabled&&!next.closest('details:not([open])'))next.focus({preventScroll:true});
     save();
   }
   el.addEventListener('click',ev=>{
@@ -3678,6 +3865,8 @@ function reliefProgram(){
     reliefController,
     reliefMarkup,
     reliefSketch,
+    reliefHands,
+    reliefTools,
     reliefFormat,
     reliefTicket,
     reliefEvidenced,

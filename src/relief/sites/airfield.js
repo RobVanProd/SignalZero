@@ -18,7 +18,7 @@ export function airfield(n) {
   const cell=s=>'02:11:00:00:03:'+s;
   const limit=-68+n%8, controller=n%2===1, tag=40+n;
   const aps=['Autonomous','Lightweight'];
-  return plan('Dispatch','Bring up the roof radios',`Radio permit ${90+n}`,
+  const site=plan('Dispatch','Bring up the roof radios',`Radio permit ${90+n}`,
     'The crew changes floors','Open the assigned channels, test both endpoints of the antenna pattern and carry a handset across the hall. Keep the visitor network separate.',
     ['Controller','Access point','Air link','Handset'],[
       {
@@ -90,4 +90,6 @@ export function airfield(n) {
         ],
       },
     ]);
+  site.radioPlot={bridge:p2p,center:bearing,noise:floor,readPower:level};
+  return site;
 }

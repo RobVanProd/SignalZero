@@ -45,6 +45,24 @@ export function reliefStyles(){
 #sz-relief .rz-patch{display:grid;gap:.35em}
 #sz-relief .rz-patch>div{padding:.47em .2em;text-align:center;background:color-mix(in srgb,var(--viz-series-1) 11%,var(--background));border-top:2px solid var(--viz-series-1);font: .93em/1.4 var(--rz-mono)}
 #sz-relief .rz-patch span{display:block;font-size:.88em}
+#sz-relief .rz-hands{border:1px solid var(--rz-line);padding:.75em;background:var(--rz-print);gap:.6em}
+#sz-relief .rz-hands .btn{white-space:normal;overflow-wrap:anywhere;min-height:44px;padding:.44em .42em}
+#sz-relief .rz-hands button[aria-pressed=true]{background:var(--foreground);color:var(--background);box-shadow:inset 0 -4px var(--orange)}
+#sz-relief .rz-leads,#sz-relief .rz-sockets,#sz-relief .rz-dial,#sz-relief .rz-binary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.32em;min-width:0}
+#sz-relief .rz-leads button:first-child{border-bottom:3px solid var(--viz-series-1)}
+#sz-relief .rz-leads button:last-child{border-bottom:3px dashed var(--viz-series-2)}
+#sz-relief .rz-sockets{grid-template-columns:repeat(4,minmax(0,1fr));font: .93em/1.35 var(--rz-mono);text-align:center}
+#sz-relief .rz-sockets .btn{width:100%;margin-bottom:.28em}
+#sz-relief .rz-dial{grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+#sz-relief .rz-binary{grid-template-columns:repeat(8,minmax(0,1fr));text-align:center;font:600 1em/2 var(--rz-mono)}
+#sz-relief .rz-bit.net{background:var(--foreground);color:var(--background)}
+#sz-relief .rz-bit.host{color:var(--foreground);border:1px dashed var(--rz-dim)}
+#sz-relief .rz-elevation{display:grid;grid-template-rows:repeat(12,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1px .6em;color:var(--rz-dim);font:.83em/1.4 var(--rz-mono)}
+#sz-relief .rz-elevation>div{background:var(--muted);padding:.15em .3em;border-inline-start:3px solid var(--rz-line)}
+#sz-relief .rz-elevation .open{border-color:var(--green);background:var(--background)}
+#sz-relief .rz-elevation .placed{color:var(--background);background:var(--foreground);border-color:var(--orange)}
+@media(max-width:500px){#sz-relief .rz-elevation{font-size:.73em;gap:1px .25em}#sz-relief .rz-hands{padding:.48em}}
+#sz-relief .rz-polar{width:min(100%,285px);height:auto;display:block;margin:0 auto}
 #sz-relief .rz-wires{display:block;width:100%;height:66px}
 #sz-relief .rz-evidence{padding:.78em 0;border-top:1px solid var(--rz-line)}
 #sz-relief details>summary{font-weight:500;padding:.38em 0}

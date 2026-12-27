@@ -15,7 +15,7 @@ export function plant(n) {
   const base=4+n, bottom=base+3, height=3;
   const ports=['Front','Rear','Side'], face=pick(ports);
   const rackRows=[`U1–${base+2} · live equipment`,`U${bottom}–${bottom+3} · free`,`U${bottom+4} · keep clear for airflow`,`U${bottom+5}–U24 · live equipment`];
-  return plan('Ward B','Commission the wiring room',`Floor ${n+2} · wing B`,
+  const site=plan('Ward B','Commission the wiring room',`Floor ${n+2} · wing B`,
     'The room inspection','Trace the ward outlet, secure the power feed and sign off the rack only when facilities and equipment limits permit it.',
     ['Wall outlet','Floor IDF','Fiber riser','Main frame'],[
       {
@@ -92,4 +92,6 @@ export function plant(n) {
         sketch:(c,{span,box})=>box('Elevation · U1 to U24',span('Open',bottom-1,bottom+3,24,'4U',1)+span('Proposed',c.mount-1,c.mount+2,24,`U${c.mount}–${c.mount+2}`,2)),
       },
     ]);
+  site.rack=bottom;
+  return site;
 }

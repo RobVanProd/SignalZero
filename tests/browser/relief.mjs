@@ -27,9 +27,13 @@ try {
     await click('demonstrate', 0);
     await p.getByText(/One experiment/).first().waitFor();
     await fits();
-    await p.locator('[data-field="0"]').selectOption('01');
+    await click('cord', 0);
+    await click('socket', '01');
+    assert.equal(await p.locator('[data-field="0"]').inputValue(), '01');
+    await p.getByText(/Two cords share a socket/).waitFor();
     await p.locator('[data-field="1"]').selectOption('02');
     assert.equal(await p.getByText(/One experiment/).count(), 0);
+    assert.equal(await p.getByText(/Two cords share a socket/).count(), 0);
     await click('trace');
     await p.getByText(/The copy passes/).first().waitFor();
     await fits();

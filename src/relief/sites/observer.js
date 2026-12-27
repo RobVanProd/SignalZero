@@ -22,7 +22,7 @@ export function observer(n) {
   const stop=outage+2, offset=15+n, maintenance=3+n%3, allow=n%2===1;
   const modes=['Scheduled','Ad hoc','Both'], inventory=pick(modes,Math.floor(n/3));
   const recent=2+n, scan=25+n, serial=301+n;
-  return plan('The Watch','Read the monitoring desk',`Duty log ${n+1}`,
+  const site=plan('The Watch','Read the monitoring desk',`Duty log ${n+1}`,
     'When the dashboard went quiet','Prove that a reply reached the clinic, fix the dashboard, check the outage budget and reconcile the inventory using the approved observation feed.',
     ['Access port','Collector','Alert desk','Service log'],[
       {
@@ -99,4 +99,6 @@ export function observer(n) {
         ],
       },
     ]);
+  site.capture={records:pcap,ports,destination:dst};
+  return site;
 }

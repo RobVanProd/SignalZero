@@ -1,5 +1,5 @@
 // Render the current stage. Measurement, editing and acceptance each have their own controls.
-import { reliefMarkup, reliefFormat, reliefSketch, reliefSkyline } from './drawings.js';
+import { reliefMarkup, reliefFormat, reliefSketch, reliefTools, reliefSkyline } from './drawings.js';
 import { PLACE } from '../brand/halden.js';
 
 export function reliefTicket({e,m,s,v}){
@@ -151,7 +151,7 @@ export function reliefChange(state){
     const show=!m.mixed||s.flags.some(k=>m.tests[k].g===g)||s.post.some(k=>m.tests[k].g===g&&!m.read(s.live,k).ok)||m.all.some((f,j)=>f.g===g&&s.draft[j]!==s.live[j]);
     const body=(m.mixed?para(m.site.contract[g]):'')+hint+(tape?detail('Measured values',tape,!m.mixed&&!s.applied,'tape'+g):'')+
       `<div class="viz-controls">${m.edit.filter(f=>f.g===g).map(input).join('')}</div>`+
-      `<div data-sketch="${g}">${reliefSketch(m,g,s.draft)}</div>`;
+      `<div data-sketch="${g}">${reliefTools(m,g,s,v)}</div>`;
     return m.mixed?detail(m.labels[g],body,show,'kit'+g):body;
   }).join('');
   const preview=()=>{

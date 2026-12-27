@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { reliefSkyline } from '../../src/relief/drawings.js';
 import { reliefEngine } from '../../src/relief/engine.js';
 import { reliefDocument } from '../../src/relief/offline.js';
-import { reliefTeachingAudit, reliefAudit, reliefSaveAudit, reliefFlowAudit, reliefMeterAudit, reliefDiversityAudit,
+import { reliefHandsAudit, reliefTeachingAudit, reliefAudit, reliefSaveAudit, reliefFlowAudit, reliefMeterAudit, reliefDiversityAudit,
   reliefMountAudit, reliefInstallAudit, reliefTransferAudit } from '../support/relief.js';
 
 test('Relief shift · all sites are repairable and reject shortcuts, stale readings and broken services', () => {
@@ -174,4 +174,12 @@ test('Relief shift · a missed mixed prediction links to the focused instrument 
     assert.ok(!drill.mixed && tip.reason.includes(goal.title));
     assert.ok(!e.independent(s));
   }
+});
+
+test('Relief shift · physical controls edit only the draft and survive a reload in either mode', () => {
+  const q = reliefHandsAudit();
+  assert.equal(q.layoutChecks, 16 * 12 * 2);
+  assert.equal(q.restored, q.layoutChecks);
+  assert.equal(q.placements, 2 * 12 * 2 * 2 * 4);
+  assert.ok(q.buttons > 1500 && q.blocks >= 800);
 });

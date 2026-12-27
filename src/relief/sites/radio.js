@@ -19,7 +19,7 @@ export function radio(n) {
   const freq=ch=>2407+ch*5;
   const overlap=c=>occupied.filter(ch=>ch===c.ch);
   const trusted=c=>c.trust===ca && (c.server===realm||c.server==='Any');
-  return station('Dispatch tower','Hear both sides',`Talk group ${40+n} · ${aisle} corridor`,
+  const site=station('Dispatch tower','Hear both sides',`Talk group ${40+n} · ${aisle} corridor`,
     'A call at the doors','A dispatcher walks from the west radio to the east radio during a call. Protect both directions and keep the walkway open.',
     [`2.4 GHz · 20 MHz radios on channels 1–11. Keep five channel numbers from each busy neighbor. East is ${occupied[0]}, the hall is ${occupied[1]}.`,
      `At the handoff the east AP reads −63 dBm. Keep west within 5 dB of east and at least −67 dBm at the handset. Hear the handset at −70 dBm or better. At the pavement allow no more than −80 dBm.`,
@@ -77,4 +77,6 @@ export function radio(n) {
           'Blocking every jack also takes down the dispatcher. Keep the approved traffic flowing.');
       })])
     ]);
+  site.neighbors=occupied;
+  return site;
 }

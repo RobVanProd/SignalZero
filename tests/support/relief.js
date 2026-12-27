@@ -326,6 +326,25 @@ export function reliefMountAudit(){
     const snapshot=()=>JSON.parse(disk.saved);
     return {click,field,action,el,root,win,disk,show,calls,head,snapshot};
   };
+  const mountPlan=i=>{
+    const engine=reliefEngine(),m=engine.prepare(i,0),s=engine.start(m,true,1000);
+    for(const t of m.tests)engine.pin(m,s,t.k,engine.inspect(m,s,t.k).ok);
+    engine.editPlan(m,s);
+    return run('standalone',reliefProgress(engine).encode(s,{},false,m.sector));
+  };
+  const wire=mountPlan(0);
+  wire.click('cord',0);wire.click('socket','01');
+  insist(wire.show('Two cords share a socket')&&wire.snapshot()[2].live[0]==='02','Patch collision missing');
+  wire.click('cord',1);wire.click('socket','02');
+  insist(!wire.show('Two cords share a socket')&&wire.snapshot()[2].draft[1]==='02','Patch collision stayed');
+  const split=mountPlan(5);
+  split.click('adjust','1|27');
+  insist(split.show('255.255.255.224')&&split.snapshot()[2].draft[1]===27&&split.snapshot()[2].live[1]===28,'Prefix canvas');
+  const dish=mountPlan(61);
+  dish.click('dial','2|0');
+  insist(dish.snapshot()[2].draft[2]==='Panel'&&dish.snapshot()[2].live[2]==='Dish','Antenna selector');
+  dish.click('adjust','3|80');
+  insist(dish.show('Bearing 80°')&&dish.snapshot()[2].draft[3]===80,'Antenna turn');
   const dst=run('joined',null,false,'R25-solo');
   insist(dst.snapshot()[2].i===24&&!dst.snapshot()[2].coach&&!dst.snapshot()[4],'Direct case did not open solo');
   dst.click('measure',0);
@@ -665,4 +684,96 @@ export function reliefTeachingAudit(e=reliefEngine()) {
     if(n===0)require(!reliefView(bare.state()).includes('data-do="trace"'),'solo can see example');
   }
   return {solved,experiments,observations,paired,partial,protectedChecks};
+}
+
+export function reliefHandsAudit(e=reliefEngine()) {
+  let placements=0,buttons=0,layoutChecks=0,blocks=0,restored=0,siteStarts=0;
+  const p=reliefProgress(e);
+  const expect=(ok,msg)=>{if(!ok)throw Error(msg);};
+  for(const i of [0,4,5,9,20,24,30,34,61,64,73,74,85,89,115,119]){
+    for(let n=0;n<e.variants;n++)for(const guided of [true,false]){
+      const base=e.prepare(i,n);
+      const s=e.start(base,guided,300);
+      const c=reliefController(e,p.encode(s,{},false,base.sector),()=>1000);
+      const d=c.state(),m=d.m,tag=e.code(i)+' site '+(n+1);
+      const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+      const html=()=>reliefView(d);
+      const call=(op,k)=>c.act(op,String(k));
+      const original=d.s.live.slice();
+      call('adjust','0|10');call('dial','0|1');call('cord',0);call('socket','04');
+      expect(same(d.s.draft,original)&&!html().includes('data-do="cord"'),tag+' editable outside draft');
+      for(const t of m.tests){
+        call('measure',t.k);
+        call(m.read(original,t.k).ok?'control':'problem',t.k);
+      }
+      c.act('prepare');
+      const screen=html();
+      const enabled=Array.from(screen.matchAll(/<button [^>]*data-do="(adjust|dial)" data-v="([^"]+)"([^>]*)>/g))
+        .filter(x=>!x[3].includes('disabled'));
+      expect(!/NaN|undefined|\[object Object\]|Infinity/.test(screen),tag+' missing figure');
+      if(m.sector===0){
+        expect(screen.includes('data-section="leads"')&&screen.includes('data-section="sockets"'),tag+' missing jack');
+        for(let j=0;j<2;j++)for(const dest of m.all[j].choices){
+          call('cord',j);
+          expect(d.v.cord===j,tag+' wrong cord');
+          call('socket',dest);
+          expect(d.s.draft[j]===dest&&d.v.cord===null&&html().includes('Printer fixed on'),tag+' cord lost');
+          placements++;
+        }
+        for(let j=0;j<2;j++){call('cord',j);call('socket',m.ref[j]);}
+        expect(m.read(d.s.draft,0).ok&&m.read(d.s.draft,1).ok&&m.read(d.s.draft,2).ok,tag+' cable controls cannot repair');
+      }else{
+        expect(enabled.length,tag+' no usable instruments');
+        for(const [,op,k] of enabled){
+          const [j,v]=k.split('|').map(Number);
+          const f=m.all[j];
+          expect(m.edit.includes(f),tag+' bad control');
+          const val=f.choices?f.choices[v]:v,copy=d.s.draft.slice();
+          copy[j]=val;
+          call(op,k);
+          expect(same(d.s.draft,copy)&&m.valid(copy),tag+' control '+k+' touched the wrong setting');
+          expect(!/NaN|undefined|\[object Object\]|Infinity/.test(html()),tag+' invalid display');
+          buttons++;
+        }
+      }
+      const old=d.s.draft.slice();
+      for(const k of ['999|1','0|-9999','0|5555555','0|1.2','0|NaN','-1|1','x','']){
+        call('adjust',k);call('dial',k);
+        expect(same(old,d.s.draft),tag+' accepted invalid control '+k);
+      }
+      if(m.site.block){
+        const spec=m.site.block,j=m.all.findIndex(f=>f.id===spec.id),f=m.all[j];
+        for(let len=f.lo;len<=f.hi;len++){
+          call('adjust',j+'|'+len);
+          const x=html(),size=2**(32-len);
+          expect(x.includes('255.255.255.'+(256-size))&&x.includes((32-len)+' host bits'),tag+' mask display');
+          expect(x.includes(' = '+(size-spec.held)+' usable')===guided,tag+' guided calculation scope');
+          blocks++;
+        }
+      }
+      if(m.site.capture){
+        const source=m.all.findIndex(f=>f.id==='source'),direction=m.all.findIndex(f=>f.id==='dir');
+        call('dial',source+'|'+m.all[source].choices.indexOf(m.ref[source]));
+        call('dial',direction+'|'+m.all[direction].choices.indexOf('Both'));
+        const capture=html();
+        expect(capture.includes('ms · service →')&&capture.includes('→ service · request'),tag+' missing reply');
+      }
+      if(m.site.radioPlot){
+        const j=m.all.findIndex(f=>f.id==='setting'),f=m.all[j];
+        for(const x of [f.lo,f.hi,f.normal]){
+          call('adjust',j+'|'+x);
+          expect(html().includes('class="rz-polar"')&&!html().includes('NaN'),tag+' antenna projection');
+        }
+      }
+      const valid=p.decode(JSON.parse(JSON.stringify(c.snapshot())));
+      expect(valid&&!valid.invalid&&same(valid.s.draft,d.s.draft)&&same(valid.s.live,original),tag+' failed to restore');
+      restored++;
+      expect(!d.s.applied&&!d.s.post.length&&!d.s.recorded&&same(d.s.live,original),tag+' instrument edited live data');
+      c.act('discard');
+      expect(same(d.s.draft,d.s.live),tag+' clear failed');
+      if(!m.mixed)siteStarts++;
+      layoutChecks++;
+    }
+  }
+  return {placements,buttons,layoutChecks,blocks,restored,siteStarts};
 }
