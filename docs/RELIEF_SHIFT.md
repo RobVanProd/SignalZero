@@ -39,11 +39,17 @@ There are **96 focused work orders and 24 mixed calls** in 24 work areas. The 12
 
 ## First shift
 
-1. Choose **Guided**. Read the signed requirements and the next instrument. Compare its reading with the target before marking a fault. A control is a reading that already meets its target. Protect it through the change.
+1. Choose **Guided**. Read the signed requirements and the next instrument. Open **Pocket guide** for a definition and a separate example. Make a prediction before opening **Check your reasoning**, then try the same idea on the caller’s equipment. Compare its reading with the target before marking a fault. A control is a reading that already meets its target. Protect it through the change.
 2. Choose **Plan the repair**. Work on a draft. Use **Try the draft on a copy** to see the effect of one change. The test copy cannot satisfy the real work order. If you get stuck, **Trace one reading** points to a specific control and the measurement it affects. **Run the example** tries a change on a separate copy and shows the result without filling in your draft. If the evidence is missing, the coach sends you back to the instrument. **Show one working plan** reveals a full example if needed.
 3. Apply to the simulated site. Take fresh readings on the changed service, required dependencies and the protected controls. Use **Trace a failed check** in guided mode to investigate a bad deployment. A failed change can be revised or rolled back. Every deployment invalidates older proof.
 4. Predict what would happen if the crew put one or more settings back. A copy runs that experiment. Compare actual before and after readings. Predicting incorrectly leaves a repaired service intact and records a practice attempt. After a missed prediction on a mixed call, the handover links to the focused order for that system. Work through it, then return to the mixed call on another layout.
 5. Try the order **Solo** at a changed site. Then try the area’s fifth order. The first 23 mixed calls have faults on two or three systems. In R120 all four need attention. A downstream failure can have an upstream cause. Check the whole path before deploying.
+
+## How to use the pocket guide
+
+There is a short worked example for each of the 96 focused systems. Mixed calls group the four examples from that area. Guided learners can open these during measurement, planning and verification. The guide stays closed to every player during the final prediction. Solo learners can review it at handover or switch to Guided earlier. Reading an example never classifies a reading or supplies live proof.
+
+For a first run, leave the full solution folded. Trace the visitor cable, compare the actual VLAN with the requirement, then find out why a label print belongs in the same repair. In the draft, try connecting both leads to one socket and observe the conflict. Resolve it and watch the label printer’s port before applying. After verification, explain which piece of evidence would change if one cord moved back.
 
 ## Move the equipment
 

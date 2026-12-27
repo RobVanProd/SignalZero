@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { reliefSkyline } from '../../src/relief/drawings.js';
+import { reliefExamples } from '../../src/relief/pocket.js';
+import { reliefView } from '../../src/relief/views.js';
+import { reliefMarkup, reliefSkyline } from '../../src/relief/drawings.js';
 import { reliefEngine } from '../../src/relief/engine.js';
 import { reliefDocument } from '../../src/relief/offline.js';
 import { reliefHandsAudit, reliefTeachingAudit, reliefAudit, reliefSaveAudit, reliefFlowAudit, reliefMeterAudit, reliefDiversityAudit,
@@ -182,4 +184,41 @@ test('Relief shift · physical controls edit only the draft and survive a reload
   assert.equal(q.restored, q.layoutChecks);
   assert.equal(q.placements, 2 * 12 * 2 * 2 * 4);
   assert.ok(q.buttons > 1500 && q.blocks >= 800);
+});
+
+test('Relief shift · a worked example for every system, unavailable during a solo attempt or a prediction', () => {
+  const e = reliefEngine(), seen = new Set(), terms = new Set();
+  for (let i = 0; i < e.count; i++) {
+    const m = e.prepare(i, 0), guide = reliefExamples(m.sector);
+    assert.equal(guide.length, 4);
+    const snapshot = s => ({ e, m, s, v: { pred:[null,null] }, log: {}, unfinished: {}, now:1000 });
+    const guided = e.start(m, true, 5), state = snapshot(guided);
+    const before = JSON.stringify(guided), html = reliefView(state);
+    assert.equal(before, JSON.stringify(guided));
+    const solo = e.start(m, false, 10);
+    const soloHtml = reliefView(snapshot(solo));
+    assert.ok(!soloHtml.includes('Pocket guide'));
+    for (const g of m.mixed ? [0,1,2,3] : [m.group]) {
+      const [term,concept,question,answer] = guide[g];
+      const {esc} = reliefMarkup();
+      assert.ok(term && concept && question.endsWith('?') && answer);
+      assert.ok(html.includes(esc(term)) && html.includes(esc(question)) && html.includes(esc(answer)));
+      assert.ok(!soloHtml.includes(esc(answer)));
+      seen.add(question);
+      terms.add(term);
+    }
+    for(const t of m.tests)e.pin(m,solo,t.k,e.inspect(m,solo,t.k).ok);
+    assert.ok(e.editPlan(m,solo));
+    assert.ok(!reliefView(snapshot(solo)).includes('Pocket guide'));
+    solo.draft=m.ref.slice();
+    e.deploy(m,solo);
+    for(const k of e.need(m,solo))e.inspect(m,solo,k);
+    assert.ok(e.challenge(m,solo));
+    assert.ok(!reliefView(snapshot({...solo,coach:true})).includes('Pocket guide'));
+    e.submit(m,solo,solo.question.answers);
+    assert.ok(reliefView(snapshot(solo)).includes('Pocket guide'));
+    assert.ok(e.independent(solo));
+  }
+  assert.equal(seen.size,96);
+  assert.equal(terms.size,96);
 });

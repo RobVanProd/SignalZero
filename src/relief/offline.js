@@ -27,7 +27,8 @@ import { opening } from './sites/opening.js';
 import { district, reliefEngine } from './engine.js';
 import { reliefProgress, reliefController } from './progress.js';
 import { reliefMarkup, reliefFormat, reliefSketch, reliefHands, reliefTools, reliefSkyline } from './drawings.js';
-import { reliefTicket, reliefEvidenced, reliefRead, reliefChange, reliefBench, reliefDelta, reliefSign, reliefReport, reliefBoard, reliefView } from './views.js';
+import { reliefExamples } from './pocket.js';
+import { reliefPocket, reliefTicket, reliefEvidenced, reliefRead, reliefChange, reliefBench, reliefDelta, reliefSign, reliefReport, reliefBoard, reliefView } from './views.js';
 import { reliefStyles } from './styles.js';
 import { UI } from '../brand/inks.js';
 import { PLACE } from '../brand/halden.js';
@@ -360,6 +361,8 @@ export function reliefProgram(){
     reliefHands,
     reliefTools,
     reliefFormat,
+    reliefExamples,
+    reliefPocket,
     reliefTicket,
     reliefEvidenced,
     reliefRead,

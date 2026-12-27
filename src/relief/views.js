@@ -1,5 +1,6 @@
 // Render the current stage. Measurement, editing and acceptance each have their own controls.
 import { reliefMarkup, reliefFormat, reliefSketch, reliefTools, reliefSkyline } from './drawings.js';
+import { reliefExamples } from './pocket.js';
 import { PLACE } from '../brand/halden.js';
 
 export function reliefTicket({e,m,s,v}){
@@ -17,6 +18,7 @@ export function reliefTicket({e,m,s,v}){
   const info=step===0||step===1;
   return region('ticket',banner+(info?ticket:head(m.title,1))+slips+
     (info&&!m.mixed?order:detail('Signed work order',(!info?para(m.face):'')+order,info&&m.mixed&&step===0&&!s.seen.length,'order'))+
+    (s.coach&&step<3?reliefPocket(m):'')+
     (!s.coach&&step<3?row(button('Ask for a walkthrough','aid','','ghost'),sub('Switches this attempt to guided.')):''));
 }
 
@@ -232,7 +234,7 @@ export function reliefReport(state){
     sub(`${s.applied} deployment${s.applied===1?'':'s'} · ${s.post.length} fresh checks · ${s.misses} classification errors`)+
     audit+(why?para(why):'')+(follow?para(follow):'')+practice+tasks+
     tag('The rehearsal changed only these settings')+changeList(m,s.live,q.clone,q.edits)+checks+tag('What you repaired')+changeList(m,m.start,s.live)+
-    key+reliefEvidenced(state,true)+notes+returnToArea+sub('Related N10-009 objectives · '+m.skills.join(' · ')));
+    key+reliefEvidenced(state,true)+reliefPocket(m)+notes+returnToArea+sub('Related N10-009 objectives · '+m.skills.join(' · ')));
 }
 
 export function reliefBoard(state){
@@ -284,4 +286,19 @@ export function reliefView(state){
     `<label class="form-label">What would rule out a second cause?<textarea class="form-control" rows="3" data-notes maxlength="450" placeholder="Record the reading and what it tells you.">${esc(s.notes)}</textarea></label>`+
     sub('Notes clear when you open another order. They stay out of the CSV.'),false,'notes'):'';
   return title+reliefTicket(state)+dir+steps[s.phase](state)+notes;
+}
+
+export function reliefPocket(m) {
+  const {tag,para,detail,sub}=reliefFormat();
+  const cards=reliefExamples(m.sector);
+  function entry(g) {
+    const [term,idea,question,answer]=cards[g];
+    const body=para(idea)+tag('Try it at another site')+para(question)+
+      detail('Check your reasoning',para(answer),false,'worked'+g);
+    const label=m.mixed?m.labels[g]+' · '+term:'Pocket guide · '+term;
+    return detail(label,body,false,'concept'+g);
+  }
+  if(!m.mixed)return entry(m.group);
+  return detail('Pocket guide · four systems',sub('Review one concept, predict the result and compare with a worked example.')+
+    m.work.map((w,g)=>entry(g)).join(''),false,'concepts');
 }

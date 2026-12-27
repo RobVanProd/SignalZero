@@ -18,6 +18,12 @@ try {
     await p.goto(at('relief-shift.html'));
     await p.getByRole('heading', {name:'Two green lights'}).waitFor();
     await fits();
+    const guide = p.locator('[data-fold="concept0"]');
+    await guide.locator('summary').first().click();
+    await guide.getByText('Check your reasoning').click();
+    await guide.getByText(/Trace it to the port assigned/).waitFor();
+    await fits();
+    await guide.locator('summary').first().click();
     for (const k of [0,1,2]) {
       await click('measure', k);
       await click(k === 2 ? 'control' : 'problem', k);
@@ -51,6 +57,7 @@ try {
     await p.locator('[data-area]').selectOption('9');
     await click('solo', 49);
     await p.getByRole('heading', {name:'The departure board'}).waitFor();
+    assert.equal(await p.getByText(/Pocket guide/).count(),0);
     await fits();
     await click('board');
     await p.locator('[data-area]').selectOption('23');
