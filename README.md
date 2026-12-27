@@ -8,6 +8,10 @@ A first-person network operations game, and a course for the CompTIA Network+ ex
 
 ## Play
 
+**On this branch** choose **Relief shift** on the title screen for 50 more hands-on work orders. Start with **Two green lights**. Measure the two desk connections and try a print job before moving cables. Repeat at another site without the walkthrough, then take a mixed call.
+
+Open [the combined offline game](dist/signal-zero.html) or [just Relief shift](dist/relief-shift.html) using GitHub’s **Download raw file** button. Open the downloaded HTML in a browser. The separate workbench needs no installation, WebGL or network. See the [work orders and instructor guide](docs/RELIEF_SHIFT.md). The public site below follows the default branch.
+
 **[Play SIGNAL//ZERO live](https://robvanprod.github.io/SignalZero/)**: no download or installation required.
 
 GitHub Pages automatically tests, builds and deploys the latest source when changes are pushed to the default branch (`ccr-4b891939-1lgafn`). The deployment can also be started manually from the repository's **Actions → Deploy game to GitHub Pages** workflow.
@@ -62,6 +66,7 @@ src/engine/     deterministic network engine (no DOM): L1 negotiation, 802.1Q, P
                 ACLs, PAT, DHCP/DNS/HTTPS services, packet path tracing, simulated clock
 src/cli/        device shells: Cisco IOS-style (modes, abbreviations, ?, Tab), Windows cmd, Ubuntu shell, SSH between them
 src/content/    the district topology, 12 missions, challenge generator + fault library, coach, N10-009 map
+src/relief/     10 sites, 50 additional work orders, meters, walkthrough, practice records and offline launcher
 src/exam/       the course: syllabus, 25 chapters, practical exercises, figures, question bank (no DOM)
 src/game/       campaign, challenge, lesson and course runtime, skill evidence, saves, playtest log, app controller, audio
 src/world/      Three.js world: rooms, racks, cables routed through trays, packet particles, holo table, city;
@@ -88,7 +93,7 @@ node scripts/playtest-report.mjs roster.json    # score exported playtest logs a
 
 ## Honest status
 
-- **Learning: not yet tested with learners.** Nothing here shows that players enjoy it, learn from it, or transfer skills. The next decision gates are the Lesson 1 playtest ([`docs/apprenticeship/PLAYTEST.md`](docs/apprenticeship/PLAYTEST.md)) and the campaign playtest ([`docs/QA_AND_NEXT_ITERATION.md`](docs/QA_AND_NEXT_ITERATION.md)); no further lessons or incidents until they have passed.
+- **Learning: not yet tested with learners.** Nothing here shows that players enjoy it, learn from it, or transfer skills. The next decision gates are the Lesson 1 playtest ([`docs/apprenticeship/PLAYTEST.md`](docs/apprenticeship/PLAYTEST.md)) and the campaign playtest ([`docs/QA_AND_NEXT_ITERATION.md`](docs/QA_AND_NEXT_ITERATION.md)). Relief shift is an additional practice track with a [separate transfer check](docs/RELIEF_SHIFT.md#checking-transfer).
 - **Exam: nobody has yet sat it after this course.** The course covers every point of the published objectives, and it has its own bar for "ready". Whether people who reach that bar pass the real exam is an open question with a test attached ([`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md)). Until then, treat the bar as a study aid and check yourself with an independent practice test.
 - **Simulation, missions, generator and course:** covered by automated tests ([`docs/QA_AND_NEXT_ITERATION.md`](docs/QA_AND_NEXT_ITERATION.md)).
 - **Realism:** the server consoles print the same as the real Ubuntu tools on all 210 recorded commands; in Lesson 1, 110 of 111 commands and all 10 frame captures match real Linux kernels ([`docs/apprenticeship/VALIDATION.md`](docs/apprenticeship/VALIDATION.md)). Cisco IOS and Windows output has not been compared with real devices ([`docs/SIMULATION_MODEL.md`](docs/SIMULATION_MODEL.md)).

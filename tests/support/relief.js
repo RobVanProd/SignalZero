@@ -1,0 +1,552 @@
+// Deterministic test players. These are software checks, not learner trials.
+import { reliefEngine } from '../../src/relief/engine.js';
+import { reliefProgress, reliefController } from '../../src/relief/progress.js';
+import { reliefMarkup } from '../../src/relief/drawings.js';
+import { reliefView } from '../../src/relief/views.js';
+import { reliefInstall, reliefRoot, reliefDocument, reliefProgram } from '../../src/relief/offline.js';
+
+export function reliefAudit(e=reliefEngine()) {
+  const results={orders:0,sites:0,focused:0,mixed:0,evidenceChecks:0,badStarts:0,workingRepairs:0,latePasses:0,priorPlanRejected:0,sideEffects:0,validAlternatives:0,cleanRecords:0,rollback:0,confidentGuess:0,headings:{}};
+  const insist=(v,where)=>{if(!v)throw Error(where);};
+  const get=(m,s)=>{
+    // Look at the readings and classify observations before editing.
+    for(const t of m.tests){
+      const r=e.inspect(m,s,t.k);
+      insist(typeof r.ok==='boolean'&&r.note&&r.value&&!/undefined|NaN|\[object Object\]/.test(r.value),'Unreadable meter '+t.title);
+      insist(e.pin(m,s,t.k,r.ok),'Could not classify '+t.title);
+    }
+    insist(e.editPlan(m,s),'Missing lead');
+  };
+  const fix=(m,s,values=m.ref)=>{
+    for(const f of m.edit) {
+      const j=m.all.indexOf(f);
+      insist(e.setField(m,s,j,values[j]),'Rejected setting '+f.name);
+    }
+    insist(e.deploy(m,s),'Valid plan failed to deploy');
+  };
+  const retest=(m,s)=>{
+    for(const k of e.need(m,s)){
+      insist(!e.challenge(m,s),'Passed before running '+m.tests[k].title);
+      insist(e.inspect(m,s,k).ok,'Proof failed '+m.tests[k].title);
+    }
+    insist(e.challenge(m,s),'No rehearsal');
+    return e.ask(m,s.live);
+  };
+  function success(m,time,log,careful=true) {
+    const s=e.start(m,false,time);
+    if(!careful){
+      const first=e.inspect(m,s,0);
+      insist(!e.pin(m,s,0,!first.ok)&&s.misses===1,'Wrong judgment accepted');
+    }
+    get(m,s);fix(m,s);
+    const q=retest(m,s),snapshot=JSON.stringify(s.live);
+    insist(!e.record(m,s,log,time+200),'Credit before answering');
+    insist(!m.read(q.clone,q.anchor).ok&&!e.same(q.clone,s.live),'No meaningful reversal');
+    const choice=q.keys.map(k=>m.read(q.clone,k).ok);
+    if(!careful)choice[0]=!choice[0];
+    insist(e.submit(m,s,choice)&&JSON.stringify(s.live)===snapshot,'Damaged live settings');
+    insist(e.record(m,s,log,time+300)&&e.independent(s)===careful,'Record does not distinguish help or error');
+    insist(!e.submit(m,s,q.answers)&&!e.record(m,s,log,time+310),'Receipt replay');
+    return s;
+  }
+  for(let i=0;i<e.count;i++){
+    results.orders++;
+    if(i%5===4)results.mixed++;else results.focused++;
+    for(let n=0;n<e.variants;n++){
+      const m=e.prepare(i,n),where=e.code(i)+' plan '+(n+1);
+      try{
+        const {start,tests,all,ref}=m;
+        results.sites++;
+        if(!m.mixed&&!n)for(const obj of m.skills)(results.headings[obj]??=[]).push(e.code(i));
+        insist(m.valid(start)&&m.valid(ref)&&m.check(ref)&&!m.check(start),'Initial/reference state');
+        insist(new Set(all.map(f=>f.id)).size===all.length,'Duplicate control');
+        insist(m.steady&&m.lead&&(!m.mixed||new Set(m.broken.map(t=>t.g)).size>=2),'No comparison');
+        for(const g of m.faults)insist(m.broken.some(t=>t.g===g),'Hidden correction for '+g);
+        for(const t of tests){
+          for(const c of [start,ref]){
+            const a=m.read(c,t.k), b=m.read(c,t.k);
+            insist(JSON.stringify(a)===JSON.stringify(b)&&a.value&&a.note&&typeof a.ok==='boolean'&&!/undefined|NaN|\[object Object\]/.test(a.value+a.note),'Inconsistent measure');
+            results.evidenceChecks++;
+          }
+        }
+        // The visitor looks around, selects nothing, and tries to sign off.
+        const look=e.start(m,true,2);
+        for(const t of tests)e.inspect(m,look,t.k);
+        insist(!e.editPlan(m,look)&&!e.deploy(m,look)&&!e.challenge(m,look)&&!e.record(m,look,{}),'Looking earned credit');
+        for(const f of m.edit)insist(!e.setField(m,look,all.indexOf(f),f.normal),'Edited before investigation');
+        results.badStarts++;
+        const copy=e.start(m,false,3);get(m,copy);
+        insist(!e.deploy(m,copy),'Deployed unchanged state');
+        insist(!e.setField(m,copy,0,undefined)&&!e.setField(m,copy,-1,4),'Undefined or missing field accepted');
+        for(const f of m.edit) {const j=all.indexOf(f);e.setField(m,copy,j,f.normal);}
+        insist(e.dirty(copy)&&!e.challenge(m,copy)&&!e.record(m,copy,{})&&e.same(copy.live,start),'Draft earned credit');
+        insist(e.backToPanel(copy)&&e.editPlan(m,copy)&&e.discard(copy)&&e.same(copy.draft,start),'Discard failed');
+        fix(m,copy);
+        for(const k of e.need(m,copy))e.inspect(m,copy,k);
+        insist(e.ready(m,copy),'Proof incomplete');
+        insist(e.rollback(m,copy)&&!copy.post.length&&!e.ready(m,copy)&&e.same(copy.live,start),'Rollback credited stale readings');
+        results.rollback++;
+        // Partial repairs and neighboring settings probe collateral failures.
+        const change=e.start(m,true,4);
+        get(m,change);fix(m,change);
+        const q=e.ask(m,ref);
+        for(const k of e.need(m,change))e.inspect(m,change,k);
+        insist(e.editPlan(m,change),'Could not revise');
+        fix(m,change,q.clone);
+        insist(!change.post.length&&!e.challenge(m,change),'Reused proof');
+        for(const t of tests)e.inspect(m,change,t.k);
+        insist(!e.challenge(m,change)&&!e.record(m,change,{}),'Accepted regression');
+        results.sideEffects++;
+        let alternate;
+        for(const f of m.edit) {
+          const j=all.indexOf(f);
+          const opts=f.choices||[f.normal-1,f.normal+1,f.lo,f.hi,f.normal-10,f.normal+10];
+          for(const v of opts)if(v!==f.normal&&e.option(f,v)){
+            const plan=ref.slice();plan[j]=v;
+            if(m.check(plan)&&!alternate)alternate=plan;
+          }
+        }
+        if(alternate){
+          const alt=e.start(m,false,3);get(m,alt);fix(m,alt,alternate);
+          const seen=retest(m,alt);
+          insist(e.submit(m,alt,seen.answers)&&e.record(m,alt,{},7),'Valid alternative rejected');
+          results.validAlternatives++;
+        }
+        const guessed={};
+        success(m,5,guessed,false);
+        insist(!guessed[i].first,'Guess counted as independent');results.confidentGuess++;
+        const log={};success(m,1000,log);
+        insist(log[i].first.n===n&&!log[i].later,'First counted as later');results.workingRepairs++;
+        const early=e.prepare(i,e.chooseSite(i,log,1000+e.interval));
+        insist(early.n!==n&&!e.wouldWork(early,log[i].first.values),'Old settings still pass');
+        results.priorPlanRejected++;
+        success(early,log[i].first.at+e.interval-1,log);
+        insist(!log[i].later,'Early attempt counted as delayed');
+        const time=log[i].first.at+2*e.interval;
+        const next=e.prepare(i,e.chooseSite(i,log,time));
+        insist(next.n!==n&&next.n!==early.n&&!e.wouldWork(next,log[i].first.values)&&!e.wouldWork(next,log[i].last.values),'No independent change after two visits');
+        success(next,time,log);insist(log[i].later&&log[i].solo===3,'Lost delayed pass');
+        results.latePasses++;results.cleanRecords++;
+      }catch(err){throw Error(where+' · '+err.message);}
+    }
+  }
+  return results;
+}
+
+export function reliefSaveAudit(e=reliefEngine()) {
+  const p=reliefProgress(e), assert=(v,msg)=>{if(!v) throw Error(msg)};
+  const log={};let resumed=0, largest=0;
+  function play(i,n,at,coach,trial) {
+    let m=e.prepare(i,n), s=e.start(m,coach,at);
+    function check(){
+      const raw=JSON.stringify(p.encode(s,log,false,m.sector));
+      largest=Math.max(largest,raw.length);
+      // Full log checks are expensive. One order suffices for the active ticket.
+      const state=p.decode(JSON.parse(JSON.stringify(p.encode(s,log[i]?{[i]:log[i]}:{},false,m.sector))));
+      assert(state&&!state.invalid&&state.s.phase===s.phase&&e.same(state.s.live,s.live)&&e.same(state.s.post,s.post),'Resume at '+i+'/'+n+'/'+s.phase);
+      s=state.s;m=state.m;resumed++;
+    }
+    for(const t of m.tests){e.inspect(m,s,t.k);e.pin(m,s,t.k,m.read(m.start,t.k).ok);}
+    check();assert(e.editPlan(m,s),'open');s.draft=[...m.ref];check();
+    assert(e.deploy(m,s),'deploy');e.inspect(m,s,m.lead.k);check();
+    for(const k of e.need(m,s))e.inspect(m,s,k);
+    assert(e.challenge(m,s),'challenge');check();
+    assert(e.submit(m,s,s.question.answers),'submit');assert(e.record(m,s,log,at+1200000),'record');check();
+    assert(!!log[i].first===!coach,'Coach incorrectly credited');
+    if(trial)assert(log[i].later,'Lost recheck');
+  }
+  let time=1798400000013;
+  for(let i=0;i<e.count;i++){
+    for(let k=0;k<3;k++)play(i,e.chooseSite(i,log,time+k*2*e.interval),time+k*2*e.interval,k===0,k===2);
+  }
+  const m=e.prepare(49,11),s=e.start(m,false,time);
+  s.notes='A'.repeat(450);
+  const x=p.encode(s,log,true,9),str=JSON.stringify(x);
+  const full=p.decode(JSON.parse(str));
+  assert(!full.invalid&&Object.keys(full.log).length===e.count&&Object.values(full.log).every(r=>r.later),'Full log');
+  const round=p.csv(log);
+  assert(p.csv(full.log)===round&&round.split('\r\n').length===1+e.count*2,'CSV');
+  const broken=JSON.parse(str);broken[2].phase='report';
+  assert(p.decode(broken).invalid,'Bad phase accepted');
+  broken[2].phase='survey';broken[2].flags=[14];assert(p.decode(broken).invalid,'Forged observation accepted');
+  const corrupt=JSON.parse(str);corrupt[1][0][8]=['wrong'];
+  assert(Object.keys(p.decode(corrupt).log).length===e.count-1,'Receipt recovery');
+  return {resumed,completed:Object.keys(full.log).length,max:Math.max(str.length,largest),csvRows:round.split('\r\n').length-1};
+}
+
+export function reliefFlowAudit(e=reliefEngine(),start=0,end=e.count,plans=e.variants){
+  let draws=0,solved=0,interactions=0,judgments=0,attempts=0,changeTests=0,solo=0,forecasts=new Set();
+  const insist=(v,msg)=>{if(!v)throw Error(msg);};
+  const p=reliefProgress(e);
+  for(let i=start;i<end;i++){
+    for(let n=0;n<plans;n++){
+      let m=e.prepare(i,n),guided=(n+i)%2===0;
+      const ctl=reliefController(e,p.encode(e.start(m,guided,2000),{},false,m.sector),()=>5000);
+      m=ctl.state().m;
+      const {s,v,log}=ctl.state();
+      const where=e.code(i)+' plan '+(n+1)+' ';
+      const html=()=>{
+        const out=reliefView(ctl.state());
+        insist(!/undefined|NaN|\[object Object\]|Infinity|<script/.test(out),where+'unnamed value');
+        insist(out.includes('data-section="ticket"')||v.board,where+'no ticket');
+        draws++;
+        return out;
+      };
+      function click(action,key=''){
+        const doc=html();
+        const buttons=doc.match(/<button\b[^>]*>/g)||[];
+        const allowed=buttons.find(t=>t.includes('data-do="'+action+'"')&&t.includes('data-v="'+key+'"')&&!t.includes(' disabled'));
+        insist(allowed,where+s.phase+' no enabled '+action+' / '+key);
+        ctl.act(action,String(key));interactions++;
+      }
+      function inspect(k){
+        click('measure',k);
+        const r=m.read(s.live,k);
+        insist(html().includes(reliefMarkup().esc(r.value)),where+'reading unavailable');
+        if(s.phase==='survey'){
+          click(r.ok?'control':'problem',k);
+          judgments++;
+        }
+      }
+      const okay=k=>s.flags.includes(k)||s.safe.includes(k);
+      let guard=0;
+      while(e.suggested(m,s)!=null){
+        const next=e.suggested(m,s);
+        insist(Number.isInteger(next)&&!okay(next)&&guard++<m.tests.length,where+'blocked investigation');
+        inspect(next);
+      }
+      click('prepare');
+      for(const f of m.edit){
+        const j=m.all.indexOf(f),current=html();
+        insist(current.includes('data-field="'+j+'"'),where+'input '+f.name);
+        if(f.choices)insist(current.includes('value="'+reliefMarkup().esc(f.normal)+'"'),where+'missing choice');
+        if(!f.choices){
+          const x=s.draft[j];
+          for(const raw of ['', '3.1',String(f.hi+1),String(f.lo-1),'0e2','123xyz']){
+            insist(!ctl.entry(j,raw)&&x===s.draft[j],where+'invalid entry');
+            changeTests++;
+          }
+        }
+        insist(ctl.entry(j,String(m.ref[j])),where+'field edit '+f.name);
+      }
+      if(guided){
+        click('try',m.lead.k);
+        insist(v.copy===m.lead.k&&e.same(s.live,m.start)&&!s.post.length,where+'trial edited site');
+      }
+      click('deploy');
+      insist(s.phase==='verify',where+'deployment');
+      while(e.untested(m,s).length)inspect(e.untested(m,s)[0]);
+      click('sign');
+      const {keys,answers,clone}=s.question;
+      const unanswered=html();
+      insist(!unanswered.includes('data-do="hint"')&&!unanswered.includes('data-do="try"'),where+'rehearsal assistance');
+      answers.forEach((a,j)=>{
+        const k=2*j+Number(a);
+        click('judge',k);
+        insist(html().includes('aria-pressed="true" data-choice="'+k+'"'),where+'choice missing');
+      });
+      forecasts.add(answers.map(Number).join(''));
+      click('submit');
+      insist(s.phase==='report'&&s.question.match&&s.recorded&&!!log[i]&&e.independent(s)===!guided,where+'receipt');
+      const receipt=html();
+      for(const k of keys)insist(receipt.includes(reliefMarkup().esc(m.read(clone,k).value)),where+'no explanation');
+      insist(!s.coach===!!log[i].first,where+'assistance credit');
+      solved++;
+      if(!s.coach)solo++;
+      click('solo',i);
+      const next=ctl.state().m;
+      insist(i===next.i&&n!==next.n&&!e.wouldWork(next,log[i].last.values),where+'old fix repeats');
+      click('measure',next.lead.k);click('board');click('area',m.sector===9?8:m.sector+1);click('area',m.sector);click('guide',i);
+      insist(ctl.state().v.confirm,where+'abandon confirmation');
+      click('replace');
+      insist(ctl.state().unfinished[i][0]===1&&ctl.csv().includes('first unfinished'),where+'lost incomplete attempt');
+      attempts++;
+    }
+  }
+  return {solved,solo,draws,interactions,judgments,changeTests,attempts,forecasts:[...forecasts].sort()};
+}
+
+export function reliefMountAudit(){
+  const script=reliefProgram();
+  const insist=(v,m)=>{if(!v)throw Error(m);};
+  const props=s=>s.replace(/-([a-z])/g,(_,k)=>k.toUpperCase());
+  class Node {
+    constructor(tag='div',attrs=''){
+      this.tagName=tag.toUpperCase();this.attrs={};this.dataset={};this.events={};this.elements=[];this.children=[];
+      this.disabled=/\sdisabled(\s|>)/.test(attrs+' ');this.open=/\sopen(\s|>)/.test(attrs+' ');
+      for(const x of attrs.matchAll(/\s([\w-]+)(?:="([^"]*)")?/g))this.setAttribute(x[1],x[2]||'');
+    }
+    setAttribute(k,v){this.attrs[k]=v;if(k.startsWith('data-'))this.dataset[props(k.slice(5))]=v;}
+    getAttribute(k){return this.attrs[k]??null;}
+    hasAttribute(k){return k in this.attrs;}
+    matches(q){
+      const tag=q.match(/^[a-z]+/)?.[0];
+      if(tag&&tag.toUpperCase()!==this.tagName)return false;
+      if(q.includes(':not(:disabled)')&&this.disabled)return false;
+      for(const x of q.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)){
+        if(!this.hasAttribute(x[1])||x[2]!==undefined&&this.getAttribute(x[1])!==x[2])return false;
+      }
+      return true;
+    }
+    querySelectorAll(q){return this.elements.filter(k=>q.split(',').some(x=>k.matches(x)));}
+    querySelector(q){return this.querySelectorAll(q)[0]||null;}
+    closest(q){return this.matches(q)?this:null;}
+    append(...els){this.children.push(...els);}
+    appendChild(el){this.append(el);}
+    focus(){this.focused=true;}
+    scrollIntoView(){this.scrolled=true;}
+    set innerHTML(html){
+      this.html=html;
+      this.elements=Array.from(html.matchAll(/<([a-z0-9]+)\b([^>]*?)>/gi),x=>new Node(x[1],x[2]));
+    }
+    get innerHTML(){return this.html;}
+    addEventListener(name,action){this.events[name]=action;}
+    fire(name,params){insist(this.events[name],'Missing '+name+' handler');this.events[name](params);}
+  }
+  const run=(mode='standalone',raw=null,noDisk=false)=>{
+    const root=new Node(),head=new Node(),html=new Node();
+    root.innerHTML=reliefRoot();
+    const el=root.querySelector('[data-work]');
+    if(mode)html.setAttribute('data-relief-app',mode);
+    const document={getElementById:id=>id==='sz-relief'?root:null,documentElement:html,createElement:t=>new Node(t),head};
+    const win=new Node();
+    const disk={saved:JSON.stringify(raw),edits:0};
+    win.localStorage={getItem(){if(noDisk)throw Error();return disk.saved;},setItem(key,text){if(noDisk)throw Error();disk.saved=text;disk.edits++;}};
+    const calls=[];
+    const action=(q,name,raw)=>{
+      const node=el.querySelector(q);insist(node&&!node.disabled,'No '+q);
+      if(raw!=null)node.value=String(raw);
+      el.fire(name,{target:node});calls.push(q);
+    };
+    const click=(name,k='')=>action(`button[data-do="${name}"][data-v="${k}"]`,'click');
+    const field=(j,val,type='change')=>action(`[data-field="${j}"]`,type,val);
+    new Function('document','window',script)(document,win);
+    const show=txt=>el.innerHTML.includes(txt);
+    const snapshot=()=>JSON.parse(disk.saved);
+    return {click,field,action,el,root,win,disk,show,calls,head,snapshot};
+  };
+  const p=run();
+  insist(p.show('Two green lights')&&!p.disk.edits,'Initial load saved or missing');
+  const {click,field,show,el,snapshot,action}=p;
+  const take=(k,pass=false)=>{click('measure',k);click(pass?'control':'problem',k);};
+  take(0);take(1);take(2,true);click('prepare');
+  insist(show('Plan the repair'),'Plan missing');
+  field(0,'01');field(1,'02');
+  insist(!el.querySelector('[data-do="deploy"]').disabled,'Good patch blocked');
+  action('[data-notes]','input','Learn <tag> & "measure" before </textarea>');
+  click('try',0);
+  insist(show('Learn &lt;tag&gt;')&&!show('</textarea></textarea>'),'Unescaped notes');
+  click('deploy');click('measure',0);click('measure',1);click('measure',2);click('sign');
+  const cut=snapshot();
+  const q=reliefProgress(reliefEngine()).decode(cut).s.question;
+  click('judge',Number(q.answers[0]));
+  const half=snapshot();
+  const restore=run('standalone',half);
+  insist(restore.show('aria-pressed="true"')&&!restore.disk.edits,'Interrupted prediction');
+  restore.click('judge',2+Number(q.answers[1]));restore.click('submit');
+  insist(restore.show('Both predictions held'),'Receipt not restored');
+  const finish=restore.snapshot();
+  insist(finish[2].phase==='report','Did not persist after reloading a prediction');
+  const previous=p.disk.edits;
+  p.disk.saved=JSON.stringify(finish);click('judge',3);
+  insist(p.disk.edits===previous&&p.root.querySelector('[data-save]').textContent.includes('another window'),'Stale tab overwrote the current record');
+  const off=run('standalone',finish);
+  insist(off.show('Site restored')&&!off.disk.edits,'Bad standalone initialization');
+  off.click('board');off.action('[data-area]','change',1);off.click('guide',5);
+  const e=reliefEngine(),m=e.prepare(5,0),s=e.start(m);
+  while(!e.enough(m,s)){
+    const k=e.suggested(m,s),yes=e.inspect(m,s,k).ok;
+    e.pin(m,s,k,yes);off.click('measure',k);off.click(yes?'control':'problem',k);
+  }
+  off.click('prepare');
+  off.field(0,'','input');
+  insist(off.el.querySelector('[data-do="deploy"]').disabled&&off.el.querySelector('[data-warning]').textContent,'Empty input accepted');
+  off.field(0,'0','input');off.field(1,'27','input');off.click('deploy');
+  const z=run('joined',JSON.parse(off.disk.saved));
+  insist(z.show('Prove the repair')&&z.show('Revision')===false&&z.show('revision 1'),'Local save recovery');
+  const fail=run('standalone',null,true);
+  fail.click('measure',0);
+  insist(fail.root.querySelector('[data-save]').textContent.includes('this window'),'Missing storage warning');
+  return {interactions:p.calls.length+restore.calls.length+off.calls.length,localWrites:p.disk.edits+off.disk.edits+restore.disk.edits,conflictHandled:true,rehearsalRestore:true,noteEscaping:true};
+}
+
+export function reliefInstallAudit(base='<!doctype html><html><head><title>SIGNAL//ZERO: Night Shift</title></head><body><div id="ui"></div><div id="loading"></div><script>const test="İ";<'+'/script></body></html>'){
+  const must=(v,m)=>{if(!v)throw Error(m);};
+  const frame=reliefDocument(true),build=reliefInstall(base,frame);
+  const start='<script data-sz-relief="1">',end='<'+'/script>\n';
+  const a=build.lastIndexOf(start),b=build.indexOf(end,a);
+  must(a>0&&b>a&&build.slice(0,a)+build.slice(b+end.length)===base,'Changed original game bytes');
+  const host=build.slice(a+start.length,b);
+  must(!host.toLowerCase().includes('</script>'),'Inlined tag ended its parent script');
+  class Sim {
+    constructor(name){this.tagName=name;this.style={};this.attrs={};this.handlers={};this.children=[];this.isConnected=true;}
+    setAttribute(name,v){this.attrs[name]=v;}
+    addEventListener(name,fn){this.handlers[name]=fn;}
+    appendChild(child){this.children.push(child);}
+    append(...list){this.children.push(...list);}
+    querySelector(){return this.children.find(x=>x?.attrs&&'data-relief-launch' in x.attrs);}
+    focus(){this.focused=true;}
+    showModal(){this.open=true;}
+    close(){this.open=false;}
+    remove(){this.isConnected=false;}
+  }
+  function check(path,menu){
+    let observer;
+    const doc={body:new Sim('body'),getElementById:id=>new Sim(id),createElement:n=>new Sim(n),querySelector:n=>n===menu?q:null};
+    let q=new Sim('nav');
+    class Watch {constructor(update){observer=update;}observe(){}}
+    class Query {constructor(s){this.query=s;}has(word){return this.query.split('&').includes(word);}}
+    new Function('document','location','MutationObserver','URLSearchParams',host)(doc,{search:path},Watch,Query);
+    if(path==='lesson'||path==='playtest'){must(!observer&&!q.children.length,'Attached during '+path);return;}
+    observer([{addedNodes:[{}]}]);
+    if(menu){
+      must(q.children.length===1,'Launcher count');
+      q.children[0].handlers.click();
+    }
+    const d=doc.body.children[0];
+    must(d?.open&&d.children[1]?.srcdoc===frame,'Wrong game copy');
+    d.children[0].children[0].handlers.click();
+    must(!d.isConnected&&!d.open,'Menu did not return');
+    if(menu){
+      must(q.children[0].focused,'Keyboard focus lost at title');
+      q=new Sim('nav');
+      observer([{addedNodes:[{}]}]);must(q.children.length===1,'Lost launcher after title redraw');
+    }
+  }
+  check('','#title .tt-menu');check('','#loading .instead');check('relief',null);check('playtest','#title .tt-menu');check('lesson','#title .tt-menu');
+  let rejected=0;
+  for(const value of [build,'<html>','',base.slice(0,base.lastIndexOf('</body>')),base.replace(/<title>/i,'<title>Other ')]) {
+    try{reliefInstall(value,frame);}catch{rejected++;}
+  }
+  must(rejected===5,'Accepted unrelated, incomplete or repeated install');
+  return {templateLength:base.length,originalPreserved:true,launcherCases:5,invalidRejected:rejected,documentLength:frame.length};
+}
+
+export function reliefMeterAudit(e=reliefEngine()){
+  let configurations=0,captures=0;
+  for(let i=0;i<e.count;i++)for(let n=0;n<e.variants;n++){
+    const m=e.prepare(i,n);
+    const store=m.tests.map(()=>new Map());
+    function test(a) {
+      configurations++;
+      for(const t of m.tests){
+        const r=m.read(a,t.k),last=store[t.k].get(r.value);
+        captures++;
+        if(last!==undefined&&last!==r.ok)throw Error(e.code(i)+' '+(n+1)+' identical reading graded differently '+t.title);
+        if(/\b(?:NaN|undefined|Infinity)\b|\[object Object\]/.test(r.value+r.note))throw Error('Missing instrument data '+t.title);
+        store[t.k].set(r.value,r.ok);
+      }
+    }
+    for(const base of [m.start,m.ref]){
+      test(base);
+      for(const f of m.edit){
+        const j=m.all.indexOf(f);
+        const options=f.choices||[f.lo,f.hi,f.normal-1,f.normal+1,f.normal+3,f.normal-3,f.broken,f.normal,0,1,2,-1,12,255,127,32];
+        for(const v of new Set(options)){
+          if(!e.option(f,v)||base[j]===v)continue;
+          const a=base.slice();a[j]=v;test(a);
+        }
+      }
+    }
+  }
+  return {configurations,captures};
+}
+
+export function reliefTransferAudit(e=reliefEngine()){
+  let extra=0,blind=0,old=0,observed=0,unrelated=0,short=0,controls=0;
+  const must=(v,msg)=>{if(!v)throw Error(msg);};
+  for(let i=0;i<e.count;i++)for(let n=0;n<e.variants;n++){
+    const m=e.prepare(i,n),id=e.code(i)+' / '+n;
+    function repair(plan,trace=()=>true){
+      const s=e.start(m,false,100);
+      for(const t of m.tests)if(trace(t)){
+        const r=e.inspect(m,s,t.k);
+        e.pin(m,s,t.k,r.ok);
+      }
+      if(!e.editPlan(m,s))return;
+      s.draft=plan.slice();
+      must(e.deploy(m,s),id+' deployment failed');
+      for(const k of e.need(m,s))e.inspect(m,s,k);
+      if(!e.ready(m,s))return;
+      must(e.challenge(m,s)&&e.submit(m,s,s.question.answers),id+' confirmation');
+      return s;
+    }
+    const clean=repair(m.ref);
+    must(clean&&e.independent(clean),id+' sample edits a working control');
+    const log={};e.record(m,clean,log,200);
+    const next=e.prepare(i,e.chooseSite(i,log,300));
+    must(!e.wouldWork(next,m.dial(m.ref)),id+' copied settings');old++;
+    if(m.faults.length===3){
+      const skipped=m.faults[2],attempt=repair(m.ref,t=>t.g!==skipped);
+      if(attempt){
+        must(!e.independent(attempt)&&attempt.question.review.blind.includes(skipped),id+' blind edit earned credit');blind++;
+      }
+    }
+    let seenExtra=false;
+    for(const f of m.edit){
+      const j=m.all.indexOf(f);
+      if(seenExtra||m.ref[j]!==m.start[j])continue;
+      const opts=f.choices||[f.lo,f.hi,f.normal-1,f.normal+1];
+      for(const x of opts){
+        const plan=m.ref.slice();
+        if(!e.option(f,x)||plan[j]===x)continue;
+        plan[j]=x;
+        if(!m.check(plan))continue;
+        const unneeded=repair(plan);
+        must(unneeded&&!e.independent(unneeded)&&unneeded.question.review.extra.includes(j),id+' excess change credited');
+        seenExtra=true;extra++;break;
+      }
+    }
+    const q=clean.question;
+    const compare=new Set(q.keys);
+    must(compare.size===2&&!m.check(q.clone)&&!m.read(q.clone,q.anchor).ok,id+' rehearsal too easy');
+    if(q.answers[0]===q.answers[1])short++;
+    if(!compare.has(q.anchor))unrelated++;
+    if(!m.mixed&&m.group===0&&m.sector===0){
+      const delta=m.ref.slice();delta[0]=['01','02','03','04'][(n+3)%4];
+      const label=m.tests.find(t=>t.title==='Print a label');
+      must(!m.read(delta,label.k).ok&&m.read(m.start,label.k).ok&&!m.check(delta),'Displaced printer still passing');
+      controls++;
+    }
+    observed++;
+  }
+  return {observed,old,blind,extra,matchingOutcomes:short,extraRehearsalEvidence:unrelated,printer:controls};
+}
+
+export function reliefDiversityAudit(e=reliefEngine()){
+  const signature=[],log={},drops={};
+  let varied=0,mixed=0,inspections=0,replays=0;
+  for(let i=0;i<e.count;i++){
+    const patterns=new Set(),set=new Set();
+    for(let n=0;n<e.variants;n++){
+      const m=e.prepare(i,n),keys=m.broken.filter(t=>m.mixed||t.g===m.group).map(t=>t.title);
+      patterns.add(keys.join('|'));set.add(JSON.stringify(m.dial(m.ref)));
+      if(m.tests.length!==e.lastTest(i)+1)throw Error('Inconsistent data '+e.code(i));
+      const s=e.start(m,false,1798401000000+e.interval*n*2);
+      const need=new Set();
+      while(e.suggested(m,s)!=null){
+        const k=e.suggested(m,s);
+        if(need.has(k)||!e.pin(m,s,k,e.inspect(m,s,k).ok))throw Error('Suggestion failed');
+        need.add(k);inspections++;
+      }
+      if(!e.editPlan(m,s))throw Error('No repair after suggestion');
+      s.draft=m.ref.slice();e.deploy(m,s);
+      for(const k of e.need(m,s))e.inspect(m,s,k);
+      if(!e.challenge(m,s)||!e.submit(m,s,s.question.answers)||!e.independent(s))throw Error('Missed handover');
+      if(!e.record(m,s,log,s.begin+300000))throw Error('Receipt failed');
+      drops[i]=[2,n,s.begin,0,s.firstRead,2,2,1];
+      replays++;
+    }
+    if(patterns.size<(i%5===4?8:2)||set.size<3)throw Error('Insufficient variety '+e.code(i));
+    if(i%5===4)mixed++;else varied++;
+    signature.push({order:e.code(i),distinctReadings:patterns.size,distinctPlans:set.size});
+  }
+  const p=reliefProgress(e),s=e.start(e.prepare(49,11),false);
+  const enc=x=>encodeURIComponent(x).replace(/%[0-9A-F]{2}/g,'x').length;
+  s.notes='現'.repeat(450);
+  const pack=p.encode(s,log,true,9,drops);
+  const size=enc(JSON.stringify({modelContent:{order:e.code(s.i),phase:s.phase},privateContent:pack}));
+  const after=p.decode(JSON.parse(JSON.stringify(pack)));
+  if(size>=16384||!after||after.invalid||Object.keys(after.log).length!==e.count||Object.keys(after.open).length!==e.count)throw Error('State size or restoration '+size);
+  return {varied,mixed,inspections,replays,size,signature};
+}

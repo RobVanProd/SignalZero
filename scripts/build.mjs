@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { isMain } from './lib/main.mjs';
 import { cssInks, INKS } from '../src/brand/inks.js';
 import { faviconHref } from '../src/brand/mark.js';
+import { reliefDocument, reliefInstall } from '../src/relief/offline.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const watch = process.argv.includes('--watch');
@@ -47,12 +48,16 @@ async function build() {
     define: { 'process.env.NODE_ENV': '"production"', __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   });
   const js = res.outputFiles[0].text;
-  // The inks and the mark have one source, src/brand. (--watch does not re-read those two modules: restart it.)
+  // The inks, mark and relief workbench are Node imports. Restart the watcher after editing those modules.
   const css = pageStyles();
   let html = readFileSync(join(root, 'src/index.html'), 'utf8');
   html = html.replace('__INK__', INKS.ink).replace('__FAVICON__', () => faviconHref())
     .replace('/*__STYLES__*/', () => css).replace('/*__SCRIPT__*/', () => js.replace(/<\/script/gi, '<\\/script'));
   mkdirSync(join(root, 'dist'), { recursive: true });
+  // Readable, unminified workbench functions run in an isolated document.
+  // Keep the same file playable by itself or through the game's title menu.
+  html = reliefInstall(html, reliefDocument(true));
+  writeFileSync(join(root, 'dist/relief-shift.html'), reliefDocument());
   writeFileSync(join(root, 'dist/signal-zero.html'), html);
   console.log(`Built dist/signal-zero.html  ${(html.length / 1024).toFixed(0)} KB  in ${Date.now() - t0} ms`);
 }

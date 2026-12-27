@@ -2,10 +2,12 @@
 
 What the shift trains, incident by incident. Builds on the v0.2 plan in [`prototype/v0.2/NETWORK_PLUS_CURRICULUM_PLAN.md`](../prototype/v0.2/NETWORK_PLUS_CURRICULUM_PLAN.md). Objective titles are paraphrased from CompTIA's published N10-009 objectives. Unofficial.
 
-The game has two halves, and they are kept apart on purpose.
+The game keeps separate practice records for the shift, the course and the relief crew.
 
 - **The shift** (Lesson 1, incidents, Night Shift challenges): practice on a simulated network. It covers part of the exam, in depth. This document describes it.
 - **The Network+ course:** all 25 objectives of the exam, as manual pages, questions, practical exercises and mock exams. [`EXAM_COURSE.md`](EXAM_COURSE.md) describes it, with its own record and its own test.
+
+- **[Relief shift](RELIEF_SHIFT.md)** adds 40 focused repairs and 10 mixed calls. A receipt records a verified repair, a prediction about a changed setting and whether the player solved the order at a different site later. These receipts leave the existing exam and campaign rules unchanged.
 
 ## Evidence ladder (per objective)
 

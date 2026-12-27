@@ -1,0 +1,2151 @@
+<!doctype html>
+<html lang="en" data-relief-app="standalone">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIGNAL//ZERO · Relief shift</title>
+<style>
+:root{color-scheme:dark;--background:#07101c;--foreground:#f0e6cf;--muted:#112840;--card:#0b1b2c;--border:#466f91;--orange:#ffa53b;--red:#ff5a72;--green:#3dffb4;--purple:#b9adff;--viz-series-1:#5cc8ff;--viz-series-2:#ffa53b;--viz-series-3:#b9adff}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--background);color:var(--foreground);font:16px/1.5 "IBM Plex Sans Condensed","Segoe UI",system-ui,sans-serif}
+body,h1,h2,h3,p{margin:0}
+body{border-top:4px solid var(--orange)}
+h1,h2,h3{font-family:"Arial Narrow","Segoe UI",system-ui,sans-serif;font-weight:700;letter-spacing:-.025em;line-height:1.16}
+h1{font-size:clamp(1.55em,5vw,2.15em)}h2{font-size:1.32em}h3{font-size:1.08em}
+button,input,textarea,select{font:inherit;color:inherit;min-width:0;max-width:100%}
+button,summary,select{cursor:pointer}
+.btn{font-weight:600;line-height:1.25;border-radius:4px;min-height:44px;padding:.52em .87em;background:var(--muted);border:1px solid var(--border);white-space:normal;overflow-wrap:anywhere}
+.btn-primary,.btn[aria-pressed="true"]{background:var(--orange);color:#07101c;border-color:var(--orange)}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--viz-series-1)}
+.btn:not(:disabled):hover{border-color:var(--viz-series-1);box-shadow:0 0 0 1px var(--viz-series-1)}
+:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+.btn:disabled{opacity:.6;cursor:default}
+.form-label{display:flex;flex-direction:column;min-width:0;gap:.32em}
+.form-select,.form-control{width:100%;background:var(--card);border:1px solid var(--border);padding:.5em .55em;border-radius:3px;font-family:var(--rz-mono);min-height:44px}
+textarea{resize:vertical}
+.viz-row{display:flex;align-items:center;flex-wrap:wrap;gap:.55em}
+.viz-controls{display:grid;gap:.85em;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}
+.viz-controls .form-label{justify-content:end}
+#sz-relief{max-width:860px;margin:0 auto;padding:1em clamp(.8em,4vw,2em) 4em}
+#sz-relief .rz-city{display:grid;gap:.3em;color:var(--orange)}
+#sz-relief .rz-city svg{width:100%;max-height:92px}
+#sz-relief .rz-files{border-top:1px solid var(--rz-line);margin-top:1.5em;padding-top:.55em}
+
+#sz-relief {--rz-dim:color-mix(in srgb,var(--foreground) 78%,var(--background)); --rz-print:color-mix(in srgb,var(--viz-series-1) 9%,var(--background)); --rz-ink:var(--foreground);--rz-line:color-mix(in srgb,var(--foreground) 20%,var(--background)); --rz-mono:ui-monospace,"Cascadia Code",Consolas,monospace; --rz-note:color-mix(in srgb,var(--purple) 35%,var(--foreground));overflow-wrap:anywhere;min-width:0}
+#sz-relief .rz-stack,#sz-relief [data-work] {display:grid;grid-template-columns:minmax(0,1fr);gap:.78em;min-width:0}
+#sz-relief [data-work]{gap:1em}
+#sz-relief .rz-stack:empty,#sz-relief [data-warning]:empty,#sz-relief [data-delta]:empty{display:none}
+#sz-relief .rz-city{display:grid;grid-template-columns:minmax(0,1fr);gap:.3em}
+#sz-relief .rz-city svg{display:block;width:100%;max-height:100px}
+#sz-relief .rz-mast,#sz-relief .rz-job{display:flex;flex-wrap:wrap;gap:.8em 1.2em;align-items:center;justify-content:space-between}
+#sz-relief .rz-mast{padding-block:.55em;border-bottom:1px solid var(--rz-line)}
+#sz-relief .rz-mark{font:700 1.1em/1 var(--rz-mono);letter-spacing:.015em}
+#sz-relief .rz-mark span,#sz-relief .rz-label{color:color-mix(in srgb,var(--orange) 50%,var(--foreground))}
+#sz-relief .rz-job{padding:.95em 0;border-top:1px solid var(--rz-line)}
+#sz-relief .rz-job .rz-stack{gap:.25em;flex:1 1 230px}
+#sz-relief .rz-ticket{background:var(--rz-print);color:var(--rz-ink);padding:1em 1.15em;border-inline-start:4px solid var(--orange);gap:.42em}
+#sz-relief .rz-ticket .rz-micro,#sz-relief .rz-ticket .rz-route{color:inherit;opacity:.88}
+#sz-relief .rz-micro,#sz-relief .rz-route,#sz-relief .rz-token{font:.81em/1.4 var(--rz-mono);font-variant-numeric:tabular-nums}
+#sz-relief .rz-micro{text-transform:uppercase;letter-spacing:.055em;font-weight:600}
+#sz-relief .rz-route{display:flex;flex-wrap:wrap;gap:.3em .7em}
+#sz-relief .rz-token{color:var(--rz-dim);padding:.18em .4em;background:var(--muted);border-radius:.28em}
+#sz-relief .rz-stages{display:flex;flex-wrap:wrap;gap:.37em}
+#sz-relief .rz-stages>div{font:.78em/1.3 var(--rz-mono);flex:1 0 auto;text-align:center;border-top:3px solid var(--rz-line);padding:.4em .15em 0;color:var(--rz-dim)}
+#sz-relief .rz-stages>div[aria-current]{border-color:var(--orange);font-weight:600;color:var(--foreground)}
+#sz-relief .rz-stages>div.rz-past{border-color:var(--green)}
+#sz-relief .rz-good,#sz-relief .rz-bad{font-weight:600}
+#sz-relief .rz-good{color:color-mix(in srgb,var(--green) 57%,var(--foreground))}
+#sz-relief .rz-bad,#sz-relief [data-warning]{color:color-mix(in srgb,var(--red) 58%,var(--foreground))}
+#sz-relief .rz-sub{font-size:.91em;color:var(--rz-dim)}
+#sz-relief .rz-key{font-weight:600}
+#sz-relief .rz-coach,#sz-relief .rz-alert,#sz-relief .rz-reading{padding:.8em 1em;background:color-mix(in srgb,var(--viz-series-1) 7%,var(--background));border-inline-start:3px solid var(--viz-series-1)}
+#sz-relief .rz-coach{border-color:var(--purple);background:color-mix(in srgb,var(--purple) 6%,var(--background));color:var(--rz-note)}
+#sz-relief .rz-alert{border-color:var(--green)}
+#sz-relief .rz-caution{border-color:var(--red)}
+#sz-relief .rz-tape{background:color-mix(in srgb,var(--viz-series-1) 6%,var(--background));font:.92em/1.55 var(--rz-mono);color:var(--foreground);padding:.8em;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
+#sz-relief .rz-pair,#sz-relief .rz-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:.65em}
+#sz-relief .rz-flow{grid-template-columns:repeat(auto-fit,minmax(min(100%,122px),1fr))}
+#sz-relief .rz-hop{background:color-mix(in srgb,var(--viz-series-1) 8%,var(--background));border-top:2px solid var(--viz-series-1);padding:.6em}
+#sz-relief .rz-drawing{display:grid;grid-template-columns:minmax(0,1fr);gap:.35em}
+#sz-relief .rz-bar{font-size:.9em;font-variant-numeric:tabular-nums}
+#sz-relief .rz-track{background:var(--muted);height:.65em;margin-top:.23em}
+#sz-relief .rz-track i{display:block;height:100%}
+#sz-relief .rz-patch{display:grid;gap:.35em}
+#sz-relief .rz-patch>div{padding:.47em .2em;text-align:center;background:color-mix(in srgb,var(--viz-series-1) 11%,var(--background));border-top:2px solid var(--viz-series-1);font: .93em/1.4 var(--rz-mono)}
+#sz-relief .rz-patch span{display:block;font-size:.88em}
+#sz-relief .rz-wires{display:block;width:100%;height:66px}
+#sz-relief .rz-evidence{padding:.78em 0;border-top:1px solid var(--rz-line)}
+#sz-relief details>summary{font-weight:500;padding:.38em 0}
+#sz-relief details[open]>summary{margin-bottom:.5em}
+#sz-relief fieldset{min-width:0;margin:0;padding:1em;border:1px solid var(--rz-line)}
+#sz-relief legend{font-weight:600;padding:0 .3em}
+#sz-relief [data-section]{scroll-margin-top:1em}
+
+@media (pointer:coarse){#sz-relief summary{min-height:44px}}
+
+#sz-relief{--rz-print:#efe5cd;--rz-ink:#14202b;--rz-line:#466f91;--rz-dim:#9ab3c1;--rz-note:#b9adff}
+#sz-relief .rz-mark span,#sz-relief .rz-label{color:var(--orange)}
+#sz-relief .rz-mark{letter-spacing:-.045em;font-size:1.32em}
+#sz-relief .rz-mast{padding-top:0}
+#sz-relief .rz-ticket{border-inline-start-width:6px;box-shadow:inset 0 -4px #cdbf9d}
+#sz-relief .rz-ticket .rz-micro{color:#1f4a66;opacity:1}
+#sz-relief .rz-tape{color:#5cc8ff;background:#0b1b2c}
+#sz-relief .rz-coach{color:#b9adff}
+#sz-relief .rz-key{color:#f0e6cf}
+#sz-relief .rz-good{color:#3dffb4}
+#sz-relief .rz-bad,#sz-relief [data-warning]{color:#ff5a72}
+#sz-relief .rz-job h3{font-size:1.18em}
+@media(max-width:420px){#sz-relief .rz-mast .rz-sub{order:3;width:100%}#sz-relief .rz-mast{gap:.25em}#sz-relief .rz-stages>div{font-size:.7em}.btn{padding:.5em .66em}}
+</style></head>
+<body>
+<div id="sz-relief">
+  <div data-work>Preparing the ticket hall…</div>
+  <div class="rz-sub" data-save role="status"></div>
+  <div data-files class="rz-files"></div>
+</div>
+<noscript>Enable JavaScript to operate the simulated instruments.</noscript>
+<script>(function(){
+"use strict";
+const PLACE={"city":"Halden","org":"Halden Municipal Networks","room":"Network Operations · District 04","shift":"Night shift"}, UI={"bg":"#07101c","panel":"#0b1b2c","panel2":"#112840","rule":"#1f3e57","rule2":"#466f91","paper":"#f0e6cf","paper2":"#cdc5b1","muted":"#9ab3c1","dim":"#7d99a9","sodium":"#ffa53b","phos":"#3dffb4","fault":"#ff5a72","data":"#5cc8ff","violet":"#b9adff","stock":"#efe5cd","stock2":"#e3d7ba","canary":"#f3d98c","canary2":"#ebce7a","pink":"#f5cdc2","pink2":"#eebcae","type":"#14202b","type2":"#44525c","carbon":"#1f4a66","stampOk":"#0b6b4c","stampBad":"#a81531","rust":"#8a4300","pencilInk":"#4d3a94","ruled":"#75694d","crease":"#cdbf9d"};
+function fieldTools(seed) {
+  const pick = (a, plus=0) => a[(seed+plus)%a.length];
+  const rotated = (a,k=seed) => a.slice(k%a.length).concat(a.slice(0,k%a.length));
+  const num = (id,name,normal,broken,lo,hi,unit='') => ({id,name,normal,broken,lo,hi,unit});
+  const choose = (id,name,normal,broken,choices) => ({id,name,normal,broken,choices:rotated(choices,seed*3+id.length)});
+  const meter = (title,method,target,read) => ({title,method,target,read});
+  const job = (title,skills,caller,idea,walk,controls,checks) => ({title,skills:skills.split(' '),caller,idea,walk,controls,checks});
+  const show = (ok,value,note,path=[]) => ({ok:!!ok,value:String(value),note,path});
+  const yes = (v,a,b) => v?a:b;
+  const time = seconds => {
+    const t=(seconds%86400+86400)%86400;
+    return [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(n=>String(n).padStart(2,'0')).join(':');
+  };
+  const range = (lo,hi) => Array.from({length:hi-lo+1},(_,i)=>lo+i);
+  const pct = x => Math.round(x*1000)/10+'%';
+  const station = (place,topic,site,order,brief,contract,route,work) => ({place,topic,site,order,brief,contract,route,work});
+  return {pick,rotated,num,choose,meter,job,show,yes,time,range,pct,station};
+}
+
+function concourse(n) {
+  const {pick,num,meter,job,show,yes,station}=fieldTools(n);
+  const pair=24+n*2, base=`10.64.${pair}.`, print=128+(n%4)*32, vendor=(print^32)+4;
+  const hosts=pick([21,43,10,38,24,9]), size=2**Math.ceil(Math.log2(hosts+2));
+  const first=(Math.floor(n/2)*size) % 128, bits=32-Math.log2(size), anchor=first+3;
+  const fresh=hosts-5, edge=first+1, queue=print+22, label=print+4, printerGW=print+1;
+  const area = c=>{
+    const width=2**(32-c.bits), end=c.start+width-1;
+    const aligned=c.start%width===0 && end<256;
+    return {width,end,aligned,inside:aligned && c.start<anchor && anchor<end && end<128};
+  };
+  const pool = c=>{
+    const count=c.hi-c.lo+1;
+    const room=c.lo>=first+6 && c.hi<first+size-1 && count>=fresh;
+    return {count,room};
+  };
+  const arp = (c,to)=>{
+    const width=2**(32-c.mask);
+    const direct=Math.floor(queue/width)===Math.floor(to/width);
+    const peer=direct?to:c.via;
+    const local=Math.floor(queue/width)===Math.floor(peer/width);
+    const ok=local && (to===label ? direct : !direct && c.via===printerGW);
+    return {ok,peer,direct,local};
+  };
+  const aggregate = (c,octet)=>{
+    const width=2**(24-c.prefix);
+    return c.third%width===0 && octet>=c.third && octet<c.third+width;
+  };
+  return station('Central Station','Addresses before opening',`Hall ${n+1} · ${base}0/24`,
+    'The first departure','Ticket desks, label printers and a partner office share the station. Fit the late desks without stealing an address or a route.',
+    [`Ticket VLAN in ${base}0/25. Keep the reader at .${anchor}. Allow ${hosts} usable addresses including five reserved devices. Use the smallest traditional IPv4 subnet that fits.`,
+     `Reserve the first five usable addresses. The router takes the first. Allow at least ${fresh} leases in this subnet. The other half of this /24 is already assigned.`,
+     `Print desk .${queue}, labeler .${label} and router .${printerGW} are together on ${base}${print}/27. The partner at .${vendor} needs that router.`,
+     `Return two whole /24s through the station using one summary. They are 10.64.${pair}.0 and 10.64.${pair+1}.0. Keep both adjacent /24s on the existing default.`],
+    ['Turnstile','Access switch','Hall router','Depot'],
+    [
+    job('Room for the late shift','1.7 3.1 5.3','The fitters left a subnet on the plan. Will the last desk get a usable address?',
+      'A /27 leaves five host bits. That makes 32 addresses. Subtract the network and broadcast addresses to get 30 for devices. Blocks of 32 start on multiples of 32.',
+      'Start with the device count plus two. Round up to a power of two. Find which block of that size contains the reader. For example .70 is in the block starting .64 at /27.',
+      [num('start',`Network ${base}`,first,n%3===1?first:first+1,0,255,'last octet'),num('bits','Prefix length',bits,bits+1,24,30,'bits')],
+      [meter('Address span','IPAM · calculate subnet',`Smallest block for ${hosts} hosts including .${anchor}`,c=>{
+        const a=area(c);
+        return show(a.inside && a.width===size,`${base}${c.start}/${c.bits}\n${a.width-2} usable · ${a.aligned?'.'+(c.start+1)+' to .'+(a.end-1):'boundary rejected'}\nReader .${anchor} ${!a.aligned?'needs an aligned block':a.inside?'fits':'outside allowed space'}`,
+          !a.aligned?`Blocks of ${a.width} start at multiples of ${a.width}.` : !a.inside?'Keep the reader strictly between network and broadcast, below .128.':a.width-2<hosts?'The size must account for both reserved endpoints.':a.width>size?'The next smaller block also fits. Save room for the next floor.':'The reader stays at its documented address.');
+      }),
+      meter('Neighboring floor','IPAM · reserve print half','No address claimed at or above .128',c=>{
+        const a=area(c);
+        return show(a.aligned && a.end<128,a.aligned?`Broadcast ${base}${a.end}\nPrint half .128–.255 · ${a.end<128?'free of overlap':'collision'}`:'No valid boundary for this allocation.',
+          'The broadcast is the last number in the block. Another network can start only after it.');
+      })]),
+    job('No lease for the spare','1.7 3.4 5.3','The front row signs in. The late tills need leases too.',
+      'A DHCP scope is the set of addresses a server can lease. A lease also carries a router option. A good address by itself only gets a desk onto its own network.',
+      'Count both ends of the pool. On this sheet the network number is .'+first+'. Set aside the next five addresses, then count to the last usable host. Give each client the address of the router.',
+      [num('lo','Pool begins',first+6,first+pick([4,6,1,6]),1,254,'last octet'),num('hi','Pool ends',first+5+fresh,first+(n%4===1?5:4)+fresh,1,254,'last octet'),num('dhcpGW','DHCP router option',edge,edge+(n%4===1?1:0),1,254,'last octet')],
+      [meter('Lease rush','DHCP server · simulate simultaneous offers',`At least ${fresh} leases outside the five reservations`,c=>{
+        const p=pool(c);
+        return show(p.room,`Pool .${c.lo}–.${c.hi} · ${Math.max(p.count,0)} addresses\nFixed .${first+1}–.${first+5} · broadcast .${first+size-1}\n${c.lo<=first+5?'Starts in protected space':c.hi>=first+size-1?'Extends into broadcast or beyond':p.count<fresh?'Too few addresses for the late tills':'Endpoints within the lease area'}`,
+          'The first desk to get an offer may work while a later one collides with a fixed device.');
+      }),
+      meter('Walk-up sale','Test client · renew and open remote till','A fresh lease reaches the depot via its router',c=>{
+        const a=area(c), p=pool(c), ready=p.room && a.inside && c.start===first && a.width===size;
+        return show(ready && c.dhcpGW===edge,`Leased ${p.room?base+c.lo:'no safe lease'}\nOption 3 · ${base}${c.dhcpGW} · router .${edge}\n${!ready?'Address plan mismatch':c.dhcpGW===edge?'Depot HTTP 200':'Next hop does not forward'}`,
+          'An offer uses the server scope. Delivery to the depot also depends on the deployed subnet and router option.');
+      }),meter('Reserved pair','IPAM · lease exclusion audit','Keep the router and clock off the lease list',c=>{
+        const pinned=[edge,edge+1];
+        const safe=v=>v<c.lo||v>c.hi;
+        return show(pinned.every(safe),pinned.map((x,j)=>(j?'Clock':'Router')+' .'+x+' · '+(safe(x)?'excluded':'in pool')).join('\n'),
+          'A new lease should never claim the router or time source. A pool can start above these two and still collide with one of the other three fixed devices.');
+      })]),
+    job('The printer next door','1.1 1.7 5.3 5.5','The print desk cannot finish a partner job. Compare a local delivery with a delivery through the router.',
+      'The host mask decides which destinations are on-link. Address Resolution Protocol (ARP) finds a local link address. For a distant destination the desk needs the router’s link address.',
+      'A /27 divides this last octet into ranges of 32. Compare the desk, the labeler and the partner. Watch which IP the desk asks for in each ARP capture.',
+      [num('mask','Print desk prefix',27,n%2?26:28,24,30,'bits'),num('via','Print desk gateway',printerGW,printerGW+(n%2),1,254,'last octet')],
+      [[label,'Local labeler',`Direct ARP for .${label}`],[vendor,'Partner print',`Send via .${printerGW}`]].map(([to,title,target])=>
+        meter(title,`Print desk · capture ping ${base}${to}`,target,c=>{
+          const a=arp(c,to);
+          return show(a.ok,`From .${queue}/${c.mask} to .${to}\n${!a.local?'Gateway off-link':'ARP who has '+base+a.peer+'?'}\n${a.ok?'Correct first hop':a.direct?'No reply from this LAN':'Wrong or unreachable next hop'}`,
+            'The desk must reach the labeler directly and use its documented router for the partner. A very short prefix puts both on-link.');
+        }))),
+    job('A summary with a hole','1.7 2.1 5.3','A single station route must bring customers back without diverting the neighboring depots.',
+      'A shorter prefix covers more addresses. Summarizing two consecutive /24s into one prefix only works when the first block starts on the correct boundary.',
+      `A /22 begins at a third octet divisible by four. A /23 begins on an even third octet. Check both wanted /24s and the first addresses on either side.`,
+      [num('third','Summary network · 10.64.x.0',pair,pair-(n%2)*2,0,255,'third octet'),num('prefix','Summary prefix',23,n%2?22:24,20,24,'bits')],
+      [meter('Return sweep','Depot router · path selection',`Route both ${pair} and ${pair+1} through the hall`,c=>{
+        const paths=[pair,pair+1].map(t=>aggregate(c,t));
+        return show(paths.every(Boolean),[pair,pair+1].map((t,i)=>`10.64.${t}.0/24 → ${paths[i]?'hall':'default'}`).join('\n')+(c.third%(2**(24-c.prefix))?'\nUnaligned route rejected':''),
+          'The station route is more specific than the default wherever it matches. Check the far end of the allocation.');
+      }),
+      meter('Adjacent depots','Depot router · negative test','Both neighbors keep the default route',c=>{
+        const out=[pair-1,pair+2];
+        return show(out.every(t=>!aggregate(c,t)),out.map(t=>`10.64.${t}.0/24 → ${aggregate(c,t)?'hall':'default'}`).join('\n'),
+          'One summary can repair two halls while drawing another customer into a dead end.');
+      })])
+    ]);
+}
+
+function riser(n) {
+  const {pick,rotated,num,choose,meter,job,show,station}=fieldTools(n);
+  const rack='B'+(11+n), media=pick(['OS2','OM4']), span=media==='OM4'?170+n*10:1200+n*175;
+  const optic=media==='OS2'?'LR':'SR', light=media==='OS2'?-1:-2, sensitivity=media==='OS2'?-14.4:-9.9;
+  const pair=pick(['Blue','Green','Gold']), strands=rotated(['Blue','Green','Gold'],n*5+1);
+  const losses=Object.fromEntries(strands.map((s,i)=>[s,s===pair?[2.8+n*.1,3.4+n*.15]:[3.2,Math.abs(sensitivity)+1+i]]));
+  const opticReading=(c,end)=>{
+    const loss=losses[c.pair][end], tx=light-end*.5, rx=tx-loss, margin=rx-sensitivity;
+    const ok=c.module===optic;
+    return {ok:ok&&margin>=2,value:ok?`TX ${tx.toFixed(1)} dBm − ${loss.toFixed(1)} dB\nRX ${rx.toFixed(1)} dBm · reserve ${margin.toFixed(1)} dB`:`No supported link · ${c.module} on ${media}`};
+  };
+  const ducts=['Stairs','Yard','Canal','Roof'], common=pick(ducts), backup=pick(ducts,2);
+  const routes=rotated(['Violet','Grey','Red'],n), routeData={[routes[0]]:[common,14],[routes[1]]:[backup,23+n],[routes[2]]:[pick(ducts,1),65+n]};
+  const feeds=['A','B','C'], feed=pick(feeds), other=pick(feeds,1), cams=3+n%3, fixed=62+2*n;
+  const demand=fixed+cams*18;
+  const power=c=>({draw:f=>demand+(c.feed===f?60:0),burst:c.class==='at'?30:15.4});
+  const rating=f=>demand+(f===other?80:f===feed?40:25);
+  const cabinet=650+30*n, air=pick([19,21,23]), need=Math.ceil(cabinet/(.57*(34-air))/10)*10;
+  const exhaust=(c,down)=>air+cabinet/(.57*c.speed*(down?1:2))+(c.panels==='Gap'?5:0);
+  const cost=c=>2*(c.speed/100)**3;
+  return station('Ward B','Protect the last run',`Equipment room ${rack}`,
+    'The night electrician','The theatre link must keep its picture during maintenance. Check both directions and each failure domain separately.',
+    [`Paired 10 Gb/s optics. Plant ${media} · ${span} m. Use SR for OM4 up to 400 m or LR for OS2 up to 10 km here. The fitted receiver needs ${sensitivity} dBm plus 2 dB reserve. Rated transmit power for this plant is ${light} dBm to the recorder and ${light-.5} dBm back. Record both strands.`,
+     `The primary uses the ${common} duct. One spare run may cost up to 40 credits. Route survey · `+Object.entries(routeData).map(([k,[d,cost]])=>`${k} via ${d} (${cost})`).join(' · ')+'.',
+     `Three panels each carry ${fixed} W plus ${cams} cameras at 18 W each. Ratings · ${feeds.map(f=>f+' '+rating(f)+' W').join(' / ')}. Add one 60 W recorder. Each camera needs 24 W at the switch port to start. Limits here are 15.4 W on 802.3af and 30 W on 802.3at. Start one at a time.`,
+     `Heat load ${cabinet} W. Two equal fans, room ${air} °C. Exhaust limit 34 °C even on one fan. Airflow in cubic feet per minute (CFM). Exhaust in °C equals room temperature + watts ÷ (0.57 × total CFM). An open slot adds 5 °C. Fan energy index may not exceed ${(2*((need+5)/100)**3).toFixed(2)}.`],
+    ['Theatre','Fiber tray','Panel '+rack,'Recorder'],
+    [
+    job('A picture in one direction','1.5 2.4 5.2','The theatre link cannot hold a picture. Check the optics and measure light in both directions.',
+      'Duplex fiber uses separate strands for each direction. Subtract the path loss in decibels (dB) from launch power in dBm. Subtract receiver sensitivity from that result to find spare margin.',
+      `Match the paired optics to the plant. Compare the losses for each path below. A transmitter at −2 dBm crossing 4 dB gives −6 dBm. With a −10 dBm receiver that leaves 4 dB.`,
+      [choose('module','Optics at both ends',optic,n%3?optic:optic==='LR'?'SR':'LR',['SR','LR']),
+       choose('pair','Fiber pair',pair,pick(['Blue','Green','Gold'],1),strands)],
+      ['Theatre to recorder','Recorder to theatre'].map((name,i)=>meter(name,'Optical power meter · '+(i?'theatre':'recorder'),`RX at least ${(sensitivity+2).toFixed(1)} dBm`,c=>{
+        const r=opticReading(c,i);
+        return show(r.ok,`${media} · ${span} m · 10GBASE-${c.module}\n${r.value}\nSurvey in dB · ${strands.map(s=>s+' '+losses[s][i].toFixed(1)).join(' / ')}`,
+          'One good receiver says nothing about the return strand. This meter uses the measured path loss, including connectors.');
+      }))),
+    job('Two lines through one wall','1.6 2.4 3.3','Both links are up. A contractor is about to cut through one duct.',
+      'Two logical routes can share one physical failure. Separate ducts remove that shared risk. A physical route survey and a cable label answer different questions.',
+      `Read the primary duct, then cross off any spare that shares it. Check the work order limit on the remaining routes. Pull each duct once in the rehearsal.`,
+      [choose('spare','Spare cable route',routes[1],n%2?routes[0]:routes[2],routes)],
+      [meter('Tray inspection','Route register · trace labels','Install a spare costing at most 40 credits',c=>{
+        const [duct,fee]=routeData[c.spare];
+        return show(fee<=40,`Primary → ${common}\n${c.spare} → ${duct} · ${fee} credits`, 'Cable names alone do not show whether two paths share a duct.');
+      }),meter('Duct cut','Isolated drill · cut each duct once','At least one route left after every single cut',c=>{
+        const spare=routeData[c.spare][0], tests=ducts.map(d=>[d,Number(common!==d)+Number(spare!==d)]);
+        return show(tests.every(([,live])=>live>0),tests.map(([d,live])=>`${d} out · ${live} routes left`).join('\n'),'The test applies one cut at a time and restores it before the next cut. It checks physical diversity only.');
+      })]),
+    job('A dark camera bank','2.4 3.1 5.2','Power returns. The switch is running but the picture wall stays dark.',
+      'An Ethernet port can have a working data path and still lack power. Check the per-port Power over Ethernet (PoE) allowance separately from the combined panel rating.',
+      `Compare 24 W with each port limit. Then calculate each panel’s continuous load. Each one already carries ${fixed} + ${cams} × 18 W before the recorder.`,
+      [choose('class','Camera port setting','at',n%2?'af':'at',['af','at']),choose('feed','Recorder panel',other,feed,feeds)],
+      [meter('Camera start','PSE port log · all cameras, one at a time','Every port can supply a 24 W start',c=>{
+        const w=power(c).burst;
+        return show(w>=24,`802.3${c.class} · ${w} W per port at switch\n24 W request · ${w>=24?'power granted':'power denied'}`,
+          'The switch is the power sourcing equipment (PSE). The stated demand includes cable loss. Compare power on the same side.');
+      }),meter('Load test','Panel meters · continuous draw','All three panels stay within their ratings',c=>{
+        const w=power(c);
+        return show(feeds.every(f=>w.draw(f)<=rating(f)),feeds.map(f=>f+' · '+w.draw(f)+' of '+rating(f)+' W').join('\n'),'Separate the recorder from the panel with less spare capacity. The port setting controls startup, not the steady camera load.');
+      })]),
+    job('When a fan stops','2.4 3.2 5.4','Both fans spin now. One has to come out for a bearing change.',
+      'Every watt of electrical heat needs an exit. Blank panels limit hot air returning to the rack inlet. More airflow cools the rack but costs energy.',
+      `Use the rack estimate ${air} + ${cabinet} ÷ (0.57 × total CFM). An empty slot adds 5 °C. Round airflow up to a multiple of 10, then compare the energy index.`,
+      [num('speed','Airflow per fan',need,need-20,20,250,'CFM'),choose('panels','Spare rack units','Blanked','Gap',['Blanked','Gap'])],
+      [meter('Fan controller','Normal duty · two fans',`Exhaust ≤34 °C and energy ≤${(2*((need+5)/100)**3).toFixed(2)} at steps of 10 CFM`,c=>{
+        const t=exhaust(c,false), energy=cost(c);
+        return show(c.speed%10===0 && t<=34 && energy<=Number((2*((need+5)/100)**3).toFixed(2)),`Total ${2*c.speed} CFM · ${t.toFixed(2)} °C\nEnergy 2 × (${c.speed}/100)³ = ${energy.toFixed(3)}\n${c.speed%10?'Controller rejects this step':'Step accepted'}`,
+          'Each fan has the same setting. The energy index for these linked fans grows with the cube of their speed.');
+      }),meter('Fan removal','Maintenance drill · one fan isolated','Exhaust stays at or below 34 °C',c=>{
+        const t=exhaust(c,true);
+        return show(t<=34,`${c.speed} CFM · return air adds ${c.panels==='Gap'?5:0} °C\nExhaust ${t.toFixed(2)} °C`,'Only the remaining fan moves air during maintenance. Seal a gap before increasing speed.');
+      })])
+    ]);
+}
+
+function v6ward(n) {
+  const {pick,rotated,num,choose,meter,job,show,station}=fieldTools(n);
+  const vlan=140+n*7, prefix=`2001:db8:${vlan}:20`, zone=pick(['blue','green','gold','lime']), name=`rx-${n+1}.clinic.example`;
+  const ports=['Gi0/1','Gi0/2','Gi0/3','Gi0/4'], [router,cart,sign,phone]=rotated(ports,n);
+  const slaac=n%2===0, reserve=45+n*5, maxAge=reserve*3;
+  const mode=slaac?'Other only':'Managed', endpoint=pick([12,24,37,52,68,79]), old=pick([12,24,37,52,68,79],1);
+  const address=val=>`2001:db8:77:9::${val}`;
+  const client=slaac?'Stateless kiosks':'Managed carts';
+  const ttl=pick([60,90,120]);
+  const v6=c=>c.len===64 && c.flag===(slaac?'On':'Off');
+  const validTime=c=>c.life>=reserve*2 && c.life<=maxAge;
+  const relay=c=>c.vlan===vlan && c.mode===mode;
+  const guarded=c=>c.guard===router;
+  const lookup=(c,elapsed)=>elapsed<c.cache?old:c.record;
+  const live=c=>v6(c)&&validTime(c)&&relay(c)&&guarded(c);
+  return station('City Clinic','The IPv6 admission cart',`Wing ${zone} · VLAN ${vlan}`,
+    'The ward opens','A cold cart needs an address, a router and a working prescription lookup. Old carts can hide three different faults.',
+    [`${prefix}::/64 on VLAN ${vlan}. ${client} ${slaac?'form their own addresses from the prefix. Ask DHCPv6 only for DNS options.':'must use a DHCPv6 address. Disable autonomous address creation.'}`,
+     `R1 advertises every ${reserve} s. Keep the default for two to three intervals, even if one announcement is missed. Inventory · ${router} R1, ${cart} cart, ${sign} sign, ${phone} phone.`,
+     `Permit router advertisements only from R1. Relay DHCPv6 using the client VLAN. The server checks both link and client type. Test at the relay with the recorded client request.`,
+     `The new clinic host is ${address(endpoint)}. The old one ends in ::${old}. Our resolver last cached the old AAAA record before cutover. Complete the change by +${ttl} s. New answers must be cached at least 30 s.`],
+    ['Cart',`VLAN ${vlan}`,'R1','Clinic DNS'],
+    [
+    job('Who gives the cart a router?','1.8 3.4 5.3','A technician assumes that receiving an address also gives the cart its default route. Check both against the plan.',
+      'IPv6 router advertisements (RAs) carry a default-router lifetime independently of address configuration. A router can announce a prefix without offering itself as a default. The autonomous flag allows the usual Ethernet client to make its own address from a /64.',
+      `Read the prefix at R1 before looking at the switch. A managed cart must receive its address from the server. Multiply the interval by two and by three to find the accepted lifetime range.`,
+      [num('len','Announced prefix length',64,n%3===0?60:64,48,80,'bits'),choose('flag','Autonomous flag',slaac?'On':'Off',n%3===1?(slaac?'On':'Off'):slaac?'Off':'On',['On','Off']),num('life','Router lifetime',reserve*2+10,n%3===2?reserve*2+10:n%3===1?reserve:0,0,900,'s')],
+      [meter('Router advertisement','R1 · inspect prefix option',`Announce /64 · ${slaac?'allow autonomous addresses':'server addresses only'}`,c=>
+        show(v6(c),`${prefix}::/${c.len} · A ${c.flag}\nSelf-addressing ${c.flag==='Off'?'disabled':c.len===64?'available':'unusable on this Ethernet client'}`,
+        'The prefix and the A flag describe how the host can form an address. A default route is a separate decision.')),
+       meter('Missed announcement','Test host beside R1 · skip the next RA',`Default remains valid for ${2*reserve}–${maxAge} s`,c=>
+        show(validTime(c),`Lifetime ${c.life} s · interval ${reserve} s\nT+${2*reserve-1} · ${c.life>=reserve*2?'default via fe80::1':'no default'}\nRetires by ${maxAge} s · ${c.life<=maxAge?'yes':'no'}`,
+          'A zero lifetime removes this router as a default. A very long lifetime keeps stale paths after a move.'))]),
+    job('The second announcement','4.2 4.3 3.4','A retired sign was left in router mode. Protect the floor against wrong announcements and keep the real router reachable.',
+      'RA Guard is an ingress policy. Authorize the switch port facing the actual router. A client port should still receive a legitimate advertisement forwarded out to it.',
+      `Use the inventory to identify R1’s cable. Replay recorded announcements on each ingress in the isolated test. Blocking everything would also suppress the real default.`,
+      [choose('guard','Authorized RA ingress',router,pick([sign,'All','None']),ports.concat(['All','None']))],
+      [meter('Trusted source','RA Guard · replay R1 frame',`R1 enters on ${router} and reaches the carts`,c=>
+        show(c.guard==='All'||guarded(c),`${router} · fe80::1 → ff02::1\n${c.guard==='All'||guarded(c)?'Delivered to '+cart:'Dropped at ingress'}`,
+          'The router enters the switch at one port. Ordinary hosts see that frame on the way out of their own ports.')),
+       meter('Access port replay','Switch · replay an RA at each user jack','No access port may announce itself as a router',c=>{
+         const hosts=[cart,sign,phone],allowed=hosts.filter(p=>p===c.guard||c.guard==='All');
+         return show(!allowed.length,hosts.map(p=>`${p} · ${allowed.includes(p)?'admitted':'blocked'}`).join('\n'),
+           'Filtering the one offending sign leaves the same risk on the next desk. Limit which ports can introduce router advertisements.');
+       })]),
+    job('An address without a name','1.8 3.4 5.5','At the relay, one client asks for settings and another expects an address. Only this wing’s documented mode is supported.',
+      'Managed (M) asks these clients to obtain an address from DHCPv6. Other (O) without M requests extra settings such as DNS. In either case the relay identifies the client link for the server.',
+      `Choose the mode from the equipment plan. Trace the request from UDP 546 at the client to 547 at the server. Compare the relay link with the signed VLAN.`,
+      [choose('mode','M / O policy',mode,n%3===1?mode:n%2?'Other only':'Managed',['Neither','Other only','Managed']),num('vlan','Relay client VLAN',vlan,vlan+(n%3===2?0:1),1,4094)],
+      [meter('Cold client','Client replay · observe selected exchange',slaac?'Information-request for DNS only':'Solicit for an address and DNS',c=>
+        show(c.mode===mode,`M ${Number(c.mode==='Managed')} · O ${Number(c.mode!=='Neither')}\n${c.mode==='Neither'?'No DHCPv6 request':c.mode==='Managed'?'Solicit · IA_NA and DNS':'Information-request · DNS'}`,
+          'IA_NA is the request for a non-temporary address. This client uses the documented RA flags.')),
+       meter('Relay log','Inject recorded DHCPv6 request at relay',`DNS and correct address policy for ${vlan}`,c=>
+        show(relay(c),`Client UDP 546 → 547 · relay link VLAN ${c.vlan}\n${c.vlan!==vlan?'No matching scope':c.mode!==mode?'Client policy mismatch':(slaac?'DNS only':'Address and DNS')+' · Reply'}\nRouter option · none`,
+          'A DHCPv6 response does not supply this cart’s IPv6 default gateway. Inspect the router advertisement for that.'))]),
+    job('Yesterday’s prescription server','1.4 3.4 5.3','A newly imaged cart and a cart that was already on the floor must agree by the end of the move.',
+      'DNS publishes an AAAA record for IPv6. A cache can keep a previously valid address until its time to live (TTL) elapses. Editing a new record cannot shorten a TTL that was already issued.',
+      `Set the last group of the new address. On this rehearsal copy you can go back before the cutover. Set the old TTL there and run the move again. A fresh cart uses the published record immediately.`,
+      [num('record','AAAA suffix · digits as printed',endpoint,n%3===1?endpoint:old,1,99),num('cache','Planned TTL before and after move',ttl,n%3===2?ttl:ttl*3,0,900,'s')],
+      [meter('Authoritative zone',`DNS · ${name} AAAA`,`${address(endpoint)} · TTL at least 30 s`,c=>
+        show(c.record===endpoint&&c.cache>=30,`${name}\nAAAA ${address(c.record)} · TTL ${c.cache} s`,
+          'Use the published value as a control. A cached response can still be different.')),
+       meter('Cutover rehearsal',`Cart · HTTPS by name at +${ttl} s`,'Both carts reach the current clinic application',c=>{
+         const answer=lookup(c,ttl);
+         return show(live(c)&&answer===endpoint&&c.record===endpoint,
+           `Cold answer ::${c.record} · warm answer ::${answer}\n${!live(c)?'Network prerequisites failed':answer!==endpoint||c.record!==endpoint?'One or more carts reach the retired address':'Both carts · HTTP 200'}`,
+           'The clients use independent caches. This test also needs the approved RA source, lifetime and relay.');
+       })])
+    ]);
+}
+
+function radio(n) {
+  const {pick,rotated,num,choose,meter,job,show,station}=fieldTools(n);
+  const good=pick([1,6,11]), occupied=[1,6,11].filter(x=>x!==good), clutter=(n*2)%5;
+  const aisle=pick(['Lift','Mural','Booth'],1), order=rotated(['Lift','Mural','Booth'],n+1);
+  const power=12+clutter, rxEast= -63, paths={[order[0]]:[75+clutter,94+clutter],[order[1]]:[89+clutter,98+clutter],[order[2]]:[72+clutter,83+clutter]};
+  const walk=c=>{
+    const [loss,street]=paths[c.mount];
+    return {down:c.watts-loss,up:11-loss,outside:c.watts-street,gap:Math.abs(c.watts-loss-rxEast)};
+  };
+  const servers=['ops.city.example','radio.city.example','voice.city.example'], realm=pick(servers,2);
+  const issuers=['HMN-North','HMN-South','HMN-Depot'], ca=pick(issuers,1), alt=pick(servers);
+  const portLabels=['F3','F5','F7','F9'], [rogue,west,east,desk]=rotated(portLabels,n*3+1);
+  const prefix=`02:40:${(24+n).toString(16)}:09:`;
+  const records=Object.fromEntries(portLabels.map((p,i)=>[p,prefix+'5'+i+':'+(22+n)]));
+  const same='HMN-Call', normal=[west,east,desk], isolated=c=>c.close===rogue;
+  const freq=ch=>2407+ch*5;
+  const overlap=c=>occupied.filter(ch=>ch===c.ch);
+  const trusted=c=>c.trust===ca && (c.server===realm||c.server==='Any');
+  return station('Dispatch tower','Hear both sides',`Talk group ${40+n} · ${aisle} corridor`,
+    'A call at the doors','A dispatcher walks from the west radio to the east radio during a call. Protect both directions and keep the walkway open.',
+    [`2.4 GHz · 20 MHz radios on channels 1–11. Keep five channel numbers from each busy neighbor. East is ${occupied[0]}, the hall is ${occupied[1]}.`,
+     `At the handoff the east AP reads −63 dBm. Keep west within 5 dB of east and at least −67 dBm at the handset. Hear the handset at −70 dBm or better. At the pavement allow no more than −80 dBm.`,
+     `Approved authentication server ${realm} · issuer ${ca}. Match both. The peer ${alt} has a valid certificate from the same authority but has no approval here.`,
+     `Inventory · west ${west}, east ${east}, dispatcher ${desk}. Match the radio identifier to the switch log. Disconnect the extra managed jack only. Public radios nearby are outside this network.`],
+    ['Handset','West AP','Access switch','Call desk'],
+    [
+    job('Five numbers apart','2.3 5.4 5.5','At rush hour the new west cell and two neighboring cells compete for airtime.',
+      'Channel numbers are 5 MHz apart here. A 20 MHz radio uses a band on both sides of the center frequency. This site adds separation for the channel edges. Two radios using exactly the same channel also share airtime.',
+      'Draw the three centers at 1, 6 and 11. Put the two busy cells on that line first. Compare the nearest separation in MHz, including both neighbors.',
+      [num('ch','West channel',good,n%2?occupied[0]:occupied[0]===11?10:occupied[0]+1,1,11)],
+      [meter('Spectrum walk','Spectrum analyzer · three cells at 20 MHz','At least 25 MHz between the west center and each neighbor',c=>{
+        const distances=occupied.map(k=>Math.abs(freq(k)-freq(c.ch)));
+        return show(distances.every(d=>d>=25),`West ${freq(c.ch)} MHz\n`+occupied.map((k,i)=>`Ch ${k} · ${freq(k)} MHz · gap ${distances[i]}`).join('\n'),
+          'The nearest channel number is insufficient. Check separation from both cells, including the one across the hall.');
+      }),meter('Rush hour','Airtime recorder · simultaneous calls','West shares no congested channel with either neighbor',c=>{
+        const near=overlap(c);
+        return show(!near.length,`West · ch ${c.ch}\n`+occupied.map(ch=>`Ch ${ch} · ${ch===c.ch?'same busy channel':'different channel'}`).join('\n'),
+          'Using a different channel removes this co-channel conflict. Adjacent channels can still overlap. Read the separation on the spectrum analyzer too.');
+      })]),
+    job('The handset speaks softly','2.3 5.4','The handset hears the access point. The dispatcher loses the answer at the doors.',
+      'Signal at the receiver equals transmit level minus path loss. A louder access point (AP) helps a handset hear it. Only the handset transmits the reply. Moving an AP can help both directions.',
+      'Subtract each route loss from the handset’s fixed 11 dBm. Choose a mounting point with enough reply signal, then set the AP output for the overlap and the pavement limit.',
+      [choose('mount','AP mounting point',aisle,order[1],order),num('watts','AP transmit level',power,21,4,23,'dBm')],
+      [meter('Walk the seam','Two-way survey · handset transmits at 11 dBm','West ≥ −67 · reply ≥ −70 · difference to east ≤ 5 dB',c=>{
+        const w=walk(c);
+        return show(w.down>=-67 && w.up>=-70 && w.gap<=5,`West ${w.down} dBm · reply ${w.up} dBm\nEast ${rxEast} dBm · gap ${w.gap} dB\nLoss to seam · `+order.map(k=>k+' '+paths[k][0]).join(' / ')+' dB',
+          'A more negative level is weaker. Compare the reply separately, then check the difference between the two APs.');
+      }),meter('Street survey','RF meter · outside the entrance','West at or below −80 dBm outside',c=>
+        show(walk(c).outside<=-80,`${walk(c).outside} dBm on pavement\nLoss to street · `+order.map(k=>k+' '+paths[k][1]).join(' / ')+' dB',
+          'Meeting the outside signal limit is a building requirement. Access control still needs authentication.'))]),
+    job('Who answered the radio?','2.3 4.1 4.3','A managed handset must reach the right authentication server and reject an unrelated server with a valid certificate.',
+      'During enterprise Wi-Fi authentication a client checks the certificate chain and the server identity. Trusting an issuer alone can allow another valid server with a different name.',
+      'Read the approved issuer and full server name. Test the real service and the recorded alternate service. Denying both connections leaves the phones offline.',
+      [choose('trust','Managed trust profile',ca,pick(issuers,n%2?0:1),issuers),choose('server','Allowed server name',realm,'Any',['Any',...servers])],
+      [meter('Handset association','EAP-TLS client · approved test cell','Client accepts the approved server',c=>
+        show(trusted(c),`${ca} · ${realm}\n${trusted(c)?'Server accepted':'Peer validation failed'}`,
+          'The handset already has its own valid identity. This check isolates how it validates the server.')),
+       meter('Name mismatch','Offline replay · other valid service','Client refuses the other service before joining',c=>{
+         const admitted=c.trust===ca && (c.server==='Any'||c.server===alt);
+         return show(!admitted,`${ca} · ${alt}\n${admitted?'Server accepted':'Identity refused'}`,
+           'A rule for the exact approved name distinguishes the two services even when both chain to the same authority.');
+       })]),
+    job('One more radio than ordered','3.1 4.2 4.3 5.5','A walk log captured four signals near the call desk. The incident notes say someone tried to isolate a jack. Check which services are still active.',
+      'The SSID is a network name. The BSSID identifies an individual radio. Use the on-site asset log to connect that identifier to a known wired switch port. A nearby transmitter may belong to somebody else.',
+      'Match each radio on the survey to the port register. Leave the two approved APs and the call desk online. This rack records the radio identifier and the wired port together.',
+      [choose('close','Isolate access jack',rogue,pick(['None',desk,'All']),['None',...portLabels,'All'])],
+      [meter('Radio walk','Controller reconciliation · unknown assets','No unapproved transmitter attached to a live city port',c=>{
+        const off=isolated(c)||c.close==='All';
+        return show(off,`Survey before isolation\n${same} · ${records[west]}\n${same} · ${records[east]}\n${same} · ${records[rogue]} · ${off?'isolated':'unregistered and live'}\nCafe · ${prefix}fe:12 · off site`,
+          'Correlate the radio identifier with the port register before changing anything. The café does not appear on the local wiring sheet.');
+      }),meter('Wiring register','Asset survey · approved radios and dispatcher','Two approved APs and the call desk remain up',c=>{
+        const off=p=>c.close===p||c.close==='All';
+        return show(normal.every(p=>!off(p)),portLabels.map(p=>`${p} · ${p===desk?'dispatcher':records[p]} · ${off(p)?'off':'on'}`).join('\n'),
+          'Blocking every jack also takes down the dispatcher. Keep the approved traffic flowing.');
+      })])
+    ]);
+}
+
+function fabric(n) {
+  const {pick,rotated,num,choose,meter,job,show,station}=fieldTools(n);
+  const tail=40+n, here='192.0.2.'+tail, there='198.51.100.'+(10+n);
+  const ports=['Et1','Et2','Et3','Et4','Et5','Et6'];
+  const [spineA,spineB,appliance,storage,unused,consolePort]=rotated(ports,n);
+  const directions={[spineA]:'spine A',[spineB]:'spine B',[appliance]:'local appliance',[storage]:'local disk shelf',[unused]:'no carrier',[consolePort]:'console server'};
+  const reaches=p=>p===spineA||p===spineB;
+  const local=110+n, far=240+2*n, other=777, id=25000+13*n, second=id+1;
+  const tagged=n%2===1, extra=50+(tagged?4:0), both=1500+n%4*20, fast=both+70;
+  const mss=both-extra-40, rev=pick([33,42,58,61])+n, leaves=rotated(['Q1','Q2','Q3'],n);
+  const [first,last,standby]=leaves;
+  const path=c=>reaches(c.out)&&reaches(c.back);
+  const carries=c=>c.vni===id && c.vlan===far;
+  const mssFit=c=>c.mss+extra+40;
+  const synced=c=>c.generation===rev&&(c.target==='Pair'||c.target===standby);
+  return station('Data Quay','Inside the fabric',`Pod ${tail} · rack row Q`,
+    'An archive crosses the river','A clinic archive moves to a second rack. Its local VLAN can change on the way. The tenant and the data must survive a leaf restart.',
+    [`Tunnel endpoints ${here} and ${there}. Both spines reach the opposite endpoint. The two directions can take different spines. Leaf map · ${ports.map(p=>p+' '+directions[p]).join(' / ')}.`,
+     `At ${first}, VLAN ${local} belongs to VXLAN identifier ${id}. At ${last}, the archive is on local VLAN ${far}. Tenant records ${other} and ${second} belong to payroll and must stay separate.`,
+     `Inner IPv4 and TCP use 20 bytes each. Add 14 Ethernet, ${tagged?'4 inner tag, ':''}8 VXLAN, 8 UDP and 20 outer IPv4 bytes. Primary IP MTU ${fast}. Detour IP MTU ${both}. No fragmentation. Maximize payload for both paths.`,
+     `Controller release ${rev} is signed. ${first} stays at the source. The far pair is ${last} (current) and ${standby} (standby). Reconcile the pair or only the standby. Verify the standby before accepting.`],
+    [first,'IP fabric','VXLAN',last+' + '+standby],
+    [
+    job('Before the tunnel','1.6 1.8 2.1 5.3','The technician changed a tenant mapping. Even a small test between tunnel endpoints is silent.',
+      'The routed underlay carries the encapsulated frame between tunnel endpoints. An endpoint needs a return path as well. A local Ethernet segment can remain healthy even when the overlay is unreachable.',
+      'Use the two routing tables. Either spine is a valid next hop here. Compare the forwarding direction with the return direction. A packet that arrives without a reply still causes a timeout.',
+      [choose('out',first+' exit for '+there,spineA,n%2?appliance:spineB,ports),choose('back',last+' exit for '+here,spineB,pick([storage,unused,consolePort]),ports)],
+      [meter('Outbound trace','Underlay · follow an echo request','Request arrives at '+there,c=>
+        show(reaches(c.out),`${here} → ${c.out} · ${directions[c.out]}\n${reaches(c.out)?'Spine → '+there:'No path to '+there}`,
+          'A one-way trace checks the request only. No tenant frame is involved yet.')),
+       meter('Endpoint echo','Underlay · echo reply trace','Return to '+here,c=>
+        show(path(c),`${there} → ${c.back} → ${reaches(c.back)?here:directions[c.back]}\nRound trip · ${path(c)?'reply':'timeout'}`,
+          'An asymmetric pair of routes can work. Both must lead to the correct endpoint.'))]),
+    job('Same tenant, different color','1.8 2.2 4.1 4.3','A frame in one room should emerge on a different local VLAN at the annex. Payroll shares the rack.',
+      'A local VLAN number only has meaning on its own switching domain. The virtual network identifier (VNI) carries the tenant identity between VXLAN tunnel endpoints.',
+      `At the annex, bind the destination archive’s local VLAN to the source’s VNI. Replay one archive frame and one payroll frame offline. Watch for both loss and leaks.`,
+      [num('vlan',last+' local attachment VLAN',far,n%3===0?other:local,1,4094),num('vni','Tunnel identifier',id,n%3===2?second:id,1,16777215)],
+      [meter('Archive replay','Annex decapsulator · archive frame',`VNI ${id} exits on VLAN ${far}`,c=>
+        show(carries(c),`Source VLAN ${local} → VNI ${id}\n${c.vni===id?'Forward to local VLAN '+c.vlan:'No matching archive attachment'}`,
+          'VLAN IDs may differ at each end. VXLAN carries the shared tenant identifier between them.')),
+       meter('Tenant barrier','Annex decapsulator · isolation test','No archive/payroll overlap in either direction',c=>{
+         const leak=c.vni===second||c.vlan===other;
+         return show(!leak,`Reserved VLAN ${other} / VNI ${second}\nProposed VLAN ${c.vlan} / VNI ${c.vni}\n${leak?'Conflicting attachment':'No overlap'}`,
+           'A distinct tenant owns both the reserved VLAN and VNI. Uniqueness alone still cannot prove the archive works.');
+       })]),
+    job('The detour drops large writes','1.1 1.8 5.4 5.5','Small files cross both spines. Check the largest segment the archive can send on either path without a drop or wasted space.',
+      'The underlay IP maximum transmission unit (MTU) includes the encapsulation. TCP maximum segment size (MSS) counts only application data. A frame needs room for both its inner headers and its outer wrapper.',
+      'Start at the smaller underlay MTU. Subtract the overlay and inner Ethernet overhead, then the inner IP and TCP headers. Account for the tag only when it appears in this pod.',
+      [num('mss','Inner TCP segment limit',mss,pick([fast-extra-40,fast-extra-24,mss-30]),1000,1600,'bytes')],
+      [meter('Primary write','Encoder · full TCP segment',`No fragmentation at MTU ${fast}`,c=>
+        show(mssFit(c)<=fast,`Payload ${c.mss} + TCP/IP 40 + wrapper ${extra}\nOuter packet ${mssFit(c)} B · path ${fast} B`,
+          'No extra outer Ethernet header belongs in an outer IP MTU. The inner Ethernet header is part of the encapsulated data.')),
+       meter('Detour write','Fail a spine · write again',`Use all ${both} bytes without crossing the detour limit`,c=>
+        show(mssFit(c)===both,`Outer packet ${mssFit(c)} B · detour ${both} B\n${mssFit(c)>both?'Dropped with DF set':(both-mssFit(c))+' B unused'}`,
+          'Lower values may pass traffic. This signed order also asks for the largest payload that survives a detour.'))]),
+    job('The spare missed a release','1.8 3.1 3.3 5.1','The dashboard lists the intended version. The spare leaf is still using an earlier policy.',
+      'A controller stores desired state. Hardware forwards using applied state. Reading the version at just the controller cannot prove a redundant device will behave the same way.',
+      `Find the stale leaf. Stage the signed policy on that leaf or on the approved pair, then drain ${last} in the test and run an actual archive write.`,
+      [num('generation','Signed release to apply',rev,n%3===1?rev:rev-1,1,99),choose('target','Reconcile on',standby,n%3===2?standby:last,[last,standby,'Pair'])],
+      [meter('Compare applied policy','Read device revisions after reconciliation',`Both destinations at signed release ${rev}`,c=>{
+        const v=c.generation===rev, backup=synced(c);
+        return show(backup,`Controller v${rev} · ${v?'signed':'revision refused'}\n${last} v${rev} · ${standby} v${backup?rev:rev-1}`,
+          'The controller keeps a previous revision when it cannot apply the requested release.');
+      }),meter('Drain the active leaf','Traffic drill · owner change','A full archive write reaches the standby on the detour',c=>{
+        const steps=[path(c),carries(c),mssFit(c)<=both,synced(c)],stop=steps.indexOf(false);
+        return show(stop<0,`Active ${last} drained · standby ${standby}\n`+(stop<0?'Archive accepted':`Stop at ${['underlay','tenant binding','packet size','standby policy'][stop]}`),
+          'Check the whole path after reconciling. A valid controller record cannot carry traffic.');
+      }),meter('Release manifest','Change log · compare package with approved revision',`Use approved release ${rev}`,c=>
+        show(c.generation===rev,`Approved · ${rev}\nPackage requested · ${c.generation}`,
+          'A valid package can still be sent to the wrong device. Compare the approval first, then read which leaf actually received the change.'))])
+    ]);
+}
+
+function quay(n) {
+  const {pick,rotated,num,choose,meter,job,show,station}=fieldTools(n);
+  const addr=`10.48.${n+20}.`, free=(n%4)*64, split=rotated([0,64,128,192],n+1);
+  const zone=pick(['West','East','South']),lb='edge-'+(20+n),admin='ops-'+(n+9),service=pick([8443,443,9443,7443]);
+  const word=pick(['audit','feed','status','notices']), fqdn=word+'.quay.example';
+  const publicIP=`203.0.113.${40+n}`, privateIP=`172.20.${n+2}.9`;
+  const low=49152+n*32,high=low+15, gateway=pick(['Link A','Link B','Link C']);
+  const peer=`172.20.${n+2}.0/24`,paths=['Link A','Link B','Link C'];
+  const order=[`${addr}${split[0]}/26 storage`,`${addr}${split[1]}/26 office`,`${addr}${split[2]}/26 partner`];
+  const segment=c=>{
+    const width=2**(32-c.len);
+    const valid=c.start%width===0 && c.start+width<=256;
+    const busy=split.slice(0,3).filter(x=>c.start<x+64 && c.start+width>x);
+    return {width,valid,busy,route:valid && !busy.length && width===64};
+  };
+  const internal=c=>c.view==='Private' && c.route===gateway;
+  const worker=c=>(c.allow===lb||c.allow==='All') && c.port===service;
+  const replies=c=>c.first<=low && c.last>=high;
+  return station('The Watch','Private cloud crossing',`${zone} landing · ${fqdn}`,
+    'One public door','Deliver public notices through a load balancer. The municipal feed behind it must stay on a private connection. A successful request is only half the test.',
+    [`New worker VPC needs 50 interfaces. Use the smallest whole block in ${addr}0/24. Five addresses per subnet are reserved by this provider. Existing allocations · ${order.join(', ')}.`,
+     `The private endpoint for ${fqdn} is ${privateIP}. It lives in ${peer} on ${gateway}. Public DNS returns ${publicIP}. Keep the office’s feed off the internet.`,
+     `Allow only the load balancer group ${lb} to initiate TCP to workers on ${service}. The operations group ${admin} has its own management path. The stateful group tracks replies.`,
+     `A separate stateless subnet filter must let worker replies reach exactly the balancer’s source ports ${low}–${high}. Traffic outside that window is reserved for other services.`],
+    ['Office','Private link','Balancer','Worker VPC'],
+    [
+    job('A collision in the cloud','1.3 1.7 3.1','The provider rejects a peer connection. Two local networks look usable when inspected one at a time.',
+      'A virtual private cloud (VPC) has its own address plan. Direct peering here requires non-overlapping routes. This provider reserves five addresses per subnet, including network and broadcast.',
+      'Use 50 plus five addresses, then find the smallest power of two. Mark the occupied blocks before choosing the start. The partner prefix matters even when it is not locally attached.',
+      [num('start','Worker subnet start',free,split[0],0,255,'last octet'),num('len','Subnet prefix',26,n%2?26:27,24,29,'bits')],
+      [meter('Provider capacity','Subnet calculator · allocation request','Smallest aligned subnet for 50 interfaces',c=>{
+        const s=segment(c);
+        return show(s.valid&&s.width===64,`${addr}${c.start}/${c.len} · ${s.valid?'aligned':'boundary rejected'}\n${s.width} total − 5 reserved = ${s.width-5} interfaces`,
+          'Use this provider’s reservation policy. Count each reserved address once.');
+      }),meter('Peering preflight','Route comparison · all joined networks','No overlap with office, partner or storage',c=>{
+        const s=segment(c);
+        return show(s.valid&&!s.busy.length,`Requested .${c.start} through .${c.start+s.width-1}\n`+(s.busy.length?'Conflicts with '+s.busy.map(k=>order[split.indexOf(k)]).join(' and '):s.valid?'No intersections':'Unaligned prefix'),
+          'A seemingly free local prefix can already be in use on the other side of a peer.');
+      })]),
+    job('The public shortcut','1.3 2.1 3.4 4.1','The office has a private connection. Check the reply its resolver returns and the route the browser actually takes.',
+      'Split-horizon DNS can answer one name differently for internal and external clients. A private response also needs a route to its address. A successful public response can violate the signed path.',
+      `Resolve the feed from the office. Compare the answer with the private endpoint, then trace the matching route. Keep the public listener available to the public.`,
+      [choose('view','Office DNS view','Private',n%2?'Private':'Public',['Private','Public']),choose('route',peer+' next hop',gateway,pick(paths,1),paths.concat('NAT'))],
+      [meter('Two DNS views','Look up '+fqdn,'Private result inside, public result outside',c=>
+        show(c.view==='Private',`Office · ${c.view==='Private'?privateIP:publicIP}\nStreet · ${publicIP}`,
+          'A split view changes the address returned to the office. It does not create the route.')),
+       meter('Trace the feed','Office HTTPS · inspect egress','Reach the private endpoint without a public hop',c=>
+        show(internal(c),c.view==='Public'?`Default → NAT → ${publicIP}\nHTTP 200 · public egress`:`${peer} → ${c.route}\n${internal(c)?'Private endpoint · HTTP 200':'No path to endpoint'}`,
+        'Use the observed next hop, even when an HTTP request returned 200.'))]),
+    job('A wide worker rule','1.3 1.4 4.1 4.3','The service must accept a connection through the load balancer and refuse the same request from a management desk.',
+      'A stateful security group can refer to another group as a source. Once it admits a connection it tracks the return traffic. A group containing every source grants more access than a listener needs.',
+      'Match the approved group and the worker’s destination port. Inject a single request at the group boundary from each source. The management desk should remain unable to start this connection.',
+      [choose('allow','Inbound source group',lb,n%2?'All':admin,[admin,lb,'All','None']),num('port','Worker TCP port',service,n%3?service:80,1,65535)],
+      [meter('Approved request','Security group · SYN from '+lb,`Admit the new TCP ${service} connection`,c=>
+        show(worker(c),`${lb} → worker:${service}\n${worker(c)?'Admitted · reply state created':'Dropped · no state'}`,
+          'The balancer opens a new backend connection. Check the source the worker sees.')),
+       meter('Other source','Security group · replay from '+admin,'No application rule for management hosts',c=>{
+         const wide=c.allow==='All'||c.allow===admin;
+         return show(!wide,`${admin} → worker:${c.port}\n${wide?'Rule admits an extra source':'No matching allow'}`,
+           'The authorization check applies even when nothing happens to be listening at that instant.');
+       }),meter('Unassigned worker','Policy simulation · unrelated group','No new session from an unrelated group',c=>
+          show(c.allow!=='All',`sandbox → worker:${c.port}\n${c.allow==='All'?'New session allowed':'No matching allow'}`,
+            'A broader rule can admit the load balancer while admitting unrelated workers. Check a source that is neither the balancer nor the administrator.'))]),
+    job('The first request works','1.3 1.4 4.3 5.3','The first backend connection works after a restart. Check how the return filter handles all later sockets and the two adjacent ports.',
+      'A stateless network access list evaluates each packet independently. The client’s temporary source port becomes the reply destination. The server’s listening port is now the reply source.',
+      `Read the first and last approved client ports. Configure the inclusive destination interval for replies. Check the ports immediately outside both ends and then run the entire path.`,
+      [num('first','Reply destination from',low,n%2?low:low-4,1,65535),num('last','Reply destination through',high,n%2?low+3:high+4,1,65535)],
+      [meter('Socket sweep','Stateless filter · all 16 sockets plus boundaries','All 16 replies admitted and both neighbors denied',c=>{
+        const count=Math.max(0,Math.min(c.last,high)-Math.max(c.first,low)+1);
+        const extra=Math.max(0,c.last-c.first+1-count);
+        return show(count===16&&!extra,`Request ${lb}:${low} → worker:${service}\nReply worker:${service} → ${lb}:${low}\n${count}/16 pass · ${extra} extra ports open`,
+          'The filter does not remember a matching inbound request. A connection that works once is an incomplete sample.');
+      }),meter('Full publication','Office test · rotate worker connections','Every notice delivered through the private path',c=>{
+        const gates=[segment(c).route,internal(c),worker(c),replies(c)];
+        const i=gates.indexOf(false);
+        return show(i<0,i<0?'16 of 16 notices · private path · HTTP 200':'First stop · '+['worker allocation','office route or DNS','worker group','reply interval'][i],
+          'An availability test cannot prove least privilege. The negative tests remain part of the order.');
+      })])
+    ]);
+}
+
+function dispatch(n) {
+  const {pick,rotated,num,choose,meter,job,show,time,station}=fieldTools(n);
+  const nodes=rotated(['CS-1','CS-2','CS-3'],n), port=4+n, edges=rotated(['Metro','North','West'],n+1);
+  const group=pick(['Shift A','Shift B','Shift C']), role=pick(['Shift A','Shift B','Shift C'],1);
+  const cap=100+n*10, voice=pick([18,23,28]), reserve=12+n%4;
+  const low=30+2*n, high=low+12, length=20+n, start=2**32-32000000-n*1000;
+  const end=rate=>(start+rate*125000*length)%2**32;
+  const records=[[`172.21.${n}.10`,voice,'call relay'],[`172.21.${n}.19`,cap-voice,'archive'],[`172.21.${n}.30`,reserve,'control']];
+  const [primary,backup,busy]=edges;
+  const measurements={[primary]:[21,4,0.1],[backup]:[44,8,0.3],[busy]:[17,29,1.4]};
+  const load=c=>records.map(([host,mb,type])=>[host,c.shape===host?Math.min(mb,c.rate):mb,type]);
+  const calc=c=>{
+    const [talk,copy,ops]=load(c).map(r=>r[1]);
+    const sum=talk+copy+ops;
+    return {sum,talk,copy,ops,ok:sum<=cap&&talk===voice&&ops===reserve};
+  };
+  const choosePath=(c,degraded)=>{
+    const stats=degraded?[28,39,2.3]:measurements[c.uplink];
+    const fail=c.sensor==='SLA' && (stats[1]>12||stats[2]>.5);
+    const route=fail?c.standby:c.uplink;
+    const sample=fail&&route!==c.uplink?measurements[route]:stats;
+    return {route,sample,ok:sample[1]<=12 && sample[2]<=.5};
+  };
+  const ctr=(rate,c)=>c.counter==='Octets'?rate:Math.round(rate*125000/800);
+  const goal=cap-voice-reserve-6, amount=goal*15;
+  return station('Branch clinic','Reach it during an outage',`Remote hub ${12+n} · ${cap} Mb/s`,
+    'The line that calls for help','Maintenance takes down the production link. Keep an independent way in, detect congestion and preserve calls during an impairment.',
+    [`Wiring · ${nodes[0]} port ${port} → edge console, ${nodes[1]} port ${port} → spare, ${nodes[2]} → storage. Only ${group} may operate the console.`,
+     `Poll the 32-bit octet counter every ${length} s. No restart and at most one wrap per interval. Raise an alert above the routine sample and strictly below the busy sample. Use whole Mb/s. The octet register rolls over at 4,294,967,296. Uptime continues through the sample.`,
+     `Link ${cap} Mb/s. Protect ${voice} Mb/s of calls and ${reserve} Mb/s of control traffic. Push ${amount} decimal MB of application data in 120 s. Ignore overhead on this lab circuit.`,
+     `Prefer ${primary} when healthy. One automatic alternate. For voice keep jitter ≤12 ms and loss ≤0.5%. A bad path can stay electrically up.`],
+    ['Operator','Console server','Branch edge','Voice relay'],
+    [
+    job('No route to the router','1.2 3.5 4.1 4.3','The network team plans to take the uplink down. Check that the scheduled team can still reach the branch router from the console server.',
+      'In-band management travels over the production network. A separate console server reached on its own circuit gives an out-of-band path even when production routing is unavailable.',
+      `Match the hardware label to the console port. Select the authorized operator group. Check the management path with the production link disconnected and verify a different shift cannot connect.`,
+      [choose('access','Access path',nodes[0],n%2?nodes[1]:'In band',nodes.concat(['In band'])),num('line','Serial port',port,port-1,1,24),choose('role','Approved operator',group,n%2?'All':group,[group,role,'All','None'])],
+      [meter('Disconnect production','Isolated rehearsal · open edge console',`Authorized ${group} sees BR-${12+n}#`,c=>{
+        const seen=c.access==='In band'?'No route':c.access!==nodes[0]?'Wrong device':c.line!==port?'Silent jack':![group,'All'].includes(c.role)?'Access refused':`BR-${12+n}#`;
+        return show(seen.endsWith('#'),`Production down · ${c.access} / ${c.line}\n${seen}`,
+          'A router can have a bad IP configuration and still have a working serial console. Trace the cable and the independent access path.');
+      }),meter('Access log','Policy rehearsal · other shift','Only the scheduled group has console rights',c=>
+        show(c.role===group,`${group} · ${[group,'All'].includes(c.role)?'allowed':'denied'}\n${role} · ${[role,'All'].includes(c.role)?'allowed':'denied'}`,
+          'Restrict management access just as carefully on the out-of-band network.'))]),
+    job('A counter goes backward','1.4 3.2 5.4 5.5','The evening chart shows a negative rate, then an enormous alarm. The interface never restarted.',
+      'A finite counter wraps back to zero. For a single 32-bit wrap add 4,294,967,296 to the later value before subtracting. One octet is eight bits. A packet counter alone gives no byte rate.',
+      `Compute (corrected end − start) × 8 ÷ ${length} ÷ 1,000,000 for each row. Place the alarm strictly between the rates. Inspect uptime before applying the wrap correction.`,
+      [choose('counter','Source object','Octets',n%2?'Octets':'Packets',['Octets','Packets']),num('trip','Threshold',low+6,n%2?low-2:high+20,1,500,'Mb/s')],
+      [[low,'Routine sample'],[high,'Busy sample']].map(([rate,label],i)=>meter(label,'SNMP · paired readings',i?'Rate strictly above threshold':'Rate strictly below threshold',c=>{
+        const oct=c.counter==='Octets',e=oct?end(rate):20000+ctr(rate,c)*length;
+        return show(oct&&(i?rate>c.trip:rate<c.trip),
+          `${c.counter} · uptime 5100 → ${5100+length} s\n00:00:00 · ${oct?start:20000}\n${time(length)} · ${e}${oct?'':`\nPaired octet samples · ${start} → ${end(rate)}`}\nThreshold ${c.trip} Mb/s · ${!oct?'unit mismatch':rate>c.trip?'above':rate===c.trip?'equal':'below'}`,
+          `With the octet object the increase is ${rate*125000*length} bytes over ${length} s. Device restarts require a new baseline.`);
+      }))),
+    job('The midnight copy','3.2 5.4 5.5','The overnight file must finish without starving the phones or the control channel. Measure both the link load and the copy time.',
+      'Flow records identify who transfers the bytes. A traffic shaper can limit one source while leaving the other two alone. A file deadline sets the lowest acceptable rate for that source.',
+      `Find the archive in the flow table. Divide ${amount} MB × 8 by 120 s. That gives the minimum rate in Mb/s. Subtract the protected traffic from link capacity to find the maximum.`,
+      [choose('shape','Shaped source',records[1][0],records[n%3===1?1:n%2?2:0][0],records.map(r=>r[0])),num('rate','Shaper ceiling',goal+3,n%3===1?goal-10:cap,1,300,'Mb/s')],
+      [meter('Busy minute','Flow dashboard · offered and shaped rates',`≤${cap} Mb/s with calls and control traffic intact`,c=>{
+        const r=calc(c);
+        return show(r.ok,load(c).map(([ip,rate,what],i)=>`${ip} ${what} · ${records[i][1]} → ${rate}`).join('\n')+`\nTotal ${r.sum} Mb/s · ${Math.max(0,r.sum-cap)} over capacity`,
+          'Shape the bulk sender. A link at the target rate still fails the order when it starves the call relay.');
+      }),meter('Archive deadline','Shaper · time at configured ceiling','At most 120 s when the protected flows fit',c=>{
+        const r=calc(c),t=amount*8/r.copy;
+        return show(r.ok&&t<=120,`Archive ${r.copy} Mb/s · best case ${t.toFixed(1)} s\n${r.ok?'Reserved traffic fits':'No reliable completion time under overload'}`,
+          'The deadline refers to the actual file size. A barely audible call and an unfinished copy both need attention.');
+      })]),
+    job('A green light on a bad path','1.8 2.1 3.2 3.3 5.4','The path still answers a ping. Audio breaks up whenever the carrier queue fills.',
+      'A software-defined WAN can choose a path from measured performance. Reachability alone misses high jitter and loss. A service-level rule must also have a healthy alternate to select.',
+      'Start with the preferred carrier. Compare the variation in delay and the loss percentage on both alternates. Impair the active path without cutting its link.',
+      [choose('uplink','Preferred path',primary,n%2?backup:primary,edges),choose('standby','Alternate path',backup,busy,edges),choose('sensor','Failover trigger','SLA','Link',['Link','SLA'])],
+      [meter('Carrier matrix','WAN probes · latency / jitter / loss','Use the preferred carrier while healthy',c=>{
+        const r=choosePath(c,false);
+        return show(r.route===primary && c.uplink===primary && r.ok,Object.entries(measurements).map(([p,[lat,j,l]])=>`${p} · ${lat} ms / ${j} ms / ${l}%`).join('\n')+`\nActive · ${r.route}`,
+          'Low average latency can coexist with high variation. This work order sets jitter and loss limits separately.');
+      }),meter('Impair the link','SD-WAN drill · link stays up','Automatic change to a path within the voice limits',c=>{
+        const r=choosePath(c,true);
+        return show(r.ok&&r.route!==c.uplink,`${c.uplink} up · 39 ms jitter · 2.3% loss\nSelected ${r.route} · ${r.sample[1]} ms jitter · ${r.sample[2]}% loss`,
+          'An electrical failure trigger never fires in this drill. A quality threshold tests the voice requirement itself.');
+      })])
+    ]);
+}
+
+function recovery(n) {
+  const {pick,rotated,num,choose,meter,job,show,time,station}=fieldTools(n);
+  const outage=5*3600+60*(5+n), off=(n%2?1:-1)*(45+5*n), drift=(n%3?1:-1)*(15+8*n);
+  const rpo=pick([120,180,240]), base=780+n*100, radius=2+n%3;
+  const snaps=rotated(['A','B','C'],n*2+1), last=base+radius;
+  const source={
+    [snaps[0]]:{age:60*(radius+1),ok:true,tip:base,limit:radius},
+    [snaps[1]]:{age:60,ok:false,tip:last,limit:0},
+    [snaps[2]]:{age:60*(radius+4),ok:true,tip:base-3,limit:1}
+  };
+  const restore=c=>{
+    const s=source[c.image],count=Math.min(s.limit,c.logs);
+    return {good:s.ok&&c.logs<=s.limit,age:s.age-60*count,tip:s.tip+count,next:s.limit};
+  };
+  const warm=50+n*3, probe=20+(n%4)*5, limit=warm+probe+60;
+  const plan=pick(['Pool 2','Pool 3','Pool 4']), pair=pick(['Pool 2','Pool 3','Pool 4'],1);
+  const firstReply=c=>Math.max(warm+probe,c.wait)+10;
+  const dates=c=>{
+    const set=restore(c);
+    return set.good&&set.tip===last&&set.age<=rpo;
+  };
+  const approved=c=>c.pool===plan && c.path==='Ready';
+  const sequence=['Fence → promote → publish','Promote → fence → publish','Fence → publish → promote','Publish → promote → fence'];
+  const mark=pick([15,18,21,24,28])+n;
+  return station(PLACE.org,'The first train',`Control room · exercise ${n+1}`,
+    'The departure board','A regional failure freezes the morning departure list. Reconstruct the event, restore its last committed row and prove a safe cutover before the room opens.',
+    [`Reference clock UTC. Alarm ${time(outage)}. Correct both recorded clocks using the simultaneous test pulse. The final confirmed row is ${last}.`,
+     `Each log segment contains one minute and advances one row. Replay only a continuous verified chain. Recovery point objective (RPO) ≤${rpo} s. All confirmed rows must survive.`,
+     `Standby ${plan} has the replica. Warm-up ${warm} s and a ${probe} s readiness interval run in sequence. DNS caches expire in parallel. Allow 10 s after both. Recovery time objective (RTO) ≤${limit} s. Keep TTL ≥30 s.`,
+     `Signed rollback revision ${mark}. Fence the previous writer before promoting a single standby. Publish only after promotion. Test the rollback on an isolated clone.`],
+    ['Clock source','Journal',plan,'Board'],
+    [
+    job('Which event happened first?','3.1 3.2 3.4 5.1','Two event logs put the outage in doubt. Check the order of events and the actual UTC times against the reference pulse.',
+      'A timestamp without a common reference can reverse the apparent order of events. Compare each device clock against the same known pulse. Apply a correction to the historical copy, keeping the original evidence intact.',
+      'If a clock reads 30 seconds later than a reference pulse, add −30 seconds when analyzing that log. Compare the corrected events after aligning both sources.',
+      [num('edge','Edge correction',-off,n%3===1?-off+15:0,-180,180,'s'),num('replica','Replica correction',-drift,n%3===1?-drift+15:n%2?0:-drift,-180,180,'s')],
+      [meter('Pulse pair','Time service · simultaneous pulse','Both corrected pulses agree with UTC exactly',c=>{
+        const t=outage-90;
+        return show(c.edge===-off&&c.replica===-drift,`Reference ${time(t)}\nEdge ${time(t+off)} → ${time(t+off+c.edge)}\nReplica ${time(t+drift)} → ${time(t+drift+c.replica)}`,
+          'Adjust copied timestamps by the difference between reference and device. The original log stays available.');
+      }),meter('Event timeline','Collector · normalized log copy','Replica stop followed by the edge alarm 12 seconds later',c=>{
+        const r=outage-12+drift+c.replica,e=outage+off+c.edge;
+        return show(e-r===12,`Replication paused ${time(r)} UTC\nEdge alarm ${time(e)} UTC\nAlarm minus pause · ${e-r} s`,
+          'Two clocks can agree with each other and still both be wrong against the reference. Keep the UTC pulse as a control.');
+      })]),
+    job('A gap in the journal','3.1 3.3 4.1 5.1','The newest snapshot is present. The restore log shows its integrity check failed.',
+      'RPO limits how much recent data can be missing. A recent file is useful only if it is verified and the required log chain is intact. A stricter signed transaction target can rule out an otherwise acceptable RPO.',
+      `Subtract the image’s row from ${last}. Compare that result with the consecutive log count. Each applied segment advances the recovery point by 60 seconds.`,
+      [choose('image','Restore image',snaps[0],n%2?snaps[1]:snaps[2],['A','B','C']),num('logs','Segments to replay',radius,0,0,9)],
+      [meter('Restore catalog','Backup system · select a viable chain',`Verified source and consecutive log segments only`,c=>{
+        const s=restore(c);
+        return show(s.good,['A','B','C'].map(id=>{const v=source[id];return `${id} · ${time(outage-v.age)} · row ${v.tip} · ${v.ok?'verified':'invalid'} · ${v.limit} logs`;}).join('\n')+`\n${s.good?'Chain available':'Source refused or segment missing'}`,
+          'Skip damaged copies. Replaying past a missing log leaves an unverifiable restore.');
+      }),meter('Read last row','Restore copy · compare with dispatcher receipt',`Row ${last} and no more than ${rpo} s lost`,c=>{
+        const s=restore(c);
+        return show(dates(c),s.good?`Restored ${time(outage-s.age)} · row ${s.tip}\nOutage ${time(outage)} · gap ${s.age} s`:'No verified restore to inspect',
+          'Measure from the final recovered data time to the incident. That interval excludes the time spent recovering.');
+      })]),
+    job('The false green light','1.2 1.3 3.3 3.4 5.4','A port opens instantly on a cold standby. Verify how long a client with a cached address waits for a real answer.',
+      'A listening socket proves a process is accepting connections. A readiness request can also verify dependencies. The restore and cached DNS wait run in parallel, so the slower branch determines recovery time.',
+      `Target the pool holding the replica. Select the check that waits for application readiness. Compare the longer of warm-up plus check time and cache time with the first-reply deadline, allowing the last 10 seconds.`,
+      [choose('pool','Standby target',plan,n%3===1?plan:n%2?pair:plan,['Pool 2','Pool 3','Pool 4']),choose('path','Health check','Ready',n%3===1?'Ready':'TCP',['TCP','Ready']),num('wait','Planned DNS TTL',60,limit+40,1,600,'s')],
+      [meter('Cold start','Proxy · run both probes','Route only after replica readiness on the intended pool',c=>
+        show(approved(c),`TCP accepts at +2 s\n${c.pool} /ready · ${c.pool===plan?'200 at +'+(warm+probe)+' s':'503 · no copy'}\nSelected ${c.path}`,
+          'An open socket can produce a false positive. Only the readiness endpoint tests the service dependency.')),
+       meter('Release drill','Cached client · time first usable reply',`RTO ≤${limit} s · TTL ≥30 s`,c=>{
+        const reply=firstReply(c);
+        return show(approved(c)&&c.wait>=30&&reply<=limit,
+          `Ready path ${warm} + ${probe} s · cached path ${c.wait} s\n${approved(c)?'First accepted reply +'+reply+' s':'Readiness not established'}`,
+          'This drill starts with the replica staged. The two waits overlap. A small TTL may meet RTO but breach the specified minimum.');
+       })]),
+    job('Only one writer','3.1 3.3 4.1 5.1','The former owner can still take writes while promotion is pending. The public must never see two active owners.',
+      'Fencing prevents the previous writer from accepting new transactions. Promotion grants write authority. Publishing exposes the new owner to clients. The order also needs a tested way to return to the last signed configuration.',
+      `Read the authority log between each action. Preserve the signed revision for rollback. On the rehearsal copy test the last confirmed row against the new owner after takeover.`,
+      [choose('steps','Cutover sequence',sequence[0],n%4===1?sequence[0]:sequence[1+n%3],sequence),num('rollback','Rollback revision',mark,n%4===2?mark:mark+1,1,99)],
+      [meter('Writer audit','Isolated drill · track authority and publication','No dual writer or premature publication',c=>{
+        let old=true,next=false,safe=true;
+        const report=c.steps.split(' → ').map(token=>{
+          switch(token.toLowerCase()){
+            case 'fence':old=false;break;
+            case 'promote':next=true;break;
+            case 'publish':if(!next||old)safe=false;break;
+          }
+          if(old&&next)safe=false;
+          return token+' · '+Number(Number(old)+Number(next))+' active'+(safe?'':' · unsafe');
+        });
+        return show(safe&&!old&&next,report.join('\n'),'A short write pause is allowed. Two authorities or publishing an unready target are unsafe even when the final state looks right.');
+      }),meter('Return a copy','Rehearse rollback and read the public board',`Signed revision ${mark} restores · row ${last} remains available`,c=>{
+        const r=restore(c), service=dates(c)&&approved(c)&&firstReply(c)<=limit;
+        return show(c.rollback===mark&&service,`Revision ${c.rollback} · ${c.rollback===mark?'accepted':'unsigned'}\nClone check · ${service?'board row '+r.tip:'restored service unavailable'}`,
+          'A configuration rollback and a data restore are different operations. Verify the restored data independently.');
+      })])
+    ]);
+}
+
+function district(n) {
+  return [patchbay,concourse,riser,v6ward,radio,fabric,quay,remote,dispatch,recovery][n];
+}
+
+function reliefEngine() {
+  const count=50, variants=12, interval=24*3600000;
+  const code=i=>'R'+String(i+1).padStart(2,'0');
+  const circuits=[
+    ['Patch leads','Cable register','Phone VLAN','Link bundle'],
+    ['Address plan','Lease desk','ARP capture','Return route'],
+    ['Fiber','Ducts','PoE','Cooling'],
+    ['RA source','RA Guard','Relay','Resolver'],
+    ['Spectrum','Survey','802.1X','Inventory'],
+    ['Underlay','Tenant','Packet size','Controller'],
+    ['Allocation','Private path','Access group','Return ACL'],
+    ['Remote pool','Split tunnel','Jump host','Audit log'],
+    ['Console','SNMP','Flow rates','WAN policy'],
+    ['Event clock','Restore chain','Readiness','Cutover']
+  ];
+  const checkIndex=(i,max)=>Number.isInteger(i)&&i>=0&&i<max;
+  const option=(f,x)=>f.choices?f.choices.includes(x):Number.isInteger(x)&&x>=f.lo&&x<=f.hi;
+  const prepare=(i,n)=>{
+    if(!checkIndex(i,count)||!checkIndex(n,variants)) throw Error('This work order or site is unavailable.');
+    const group=i%5, mixed=group===4, sector=Math.floor(i/5);
+    const site=district(sector)(n), labels=circuits[sector];
+    const pairs=[[0,1],[1,3],[0,2,3],[0,3],[1,2],[0,1,2],[2,3],[0,2],[1,2,3],[0,1,3],[1,2],[0,3]];
+    const faults=mixed?pairs[(n+sector*5)%pairs.length]:[group];
+    const work=site.work, title=mixed?site.order:work[group].title;
+    const skills=[...new Set((mixed?work:[work[group]]).flatMap(w=>w.skills))].sort();
+    const all=work.flatMap((w,g)=>w.controls.map(f=>({...f,g})));
+    const edit=all.filter(f=>mixed||f.g===group);
+    const tests=work.flatMap((w,g)=>w.checks.map(t=>({...t,g}))).map((t,k)=>({...t,k}));
+    const ref=all.map(f=>f.normal);
+    const start=all.map(f=>faults.includes(f.g)?f.broken:f.normal);
+    const at=fields=>Object.fromEntries(all.map((f,j)=>[f.id,fields[j]]));
+    const valid=fields=>Array.isArray(fields)&&all.length===fields.length&&all.every((f,j)=>
+      option(f,fields[j])&&(mixed||f.g===group||fields[j]===f.normal));
+    const read=(fields,k)=>tests[k].read(at(fields));
+    const check=fields=>valid(fields)&&tests.every(t=>read(fields,t.k).ok);
+    // Preserve every starting value that the order can already accept.
+    // This is a demonstration plan. Passes are always judged by the meters.
+    for(const f of edit){
+      const j=all.indexOf(f);
+      if(ref[j]===start[j])continue;
+      const candidate=ref.slice();candidate[j]=start[j];
+      if(check(candidate))ref[j]=start[j];
+    }
+    const proof=tests.filter(t=>mixed||t.g===group||!read(start,t.k).ok).map(t=>t.k);
+    const broken=tests.filter(t=>!read(start,t.k).ok);
+    const lead=broken.find(t=>faults.includes(t.g))||broken[0];
+    const steady=tests.find(t=>t.g===lead.g&&read(start,t.k).ok)||tests.find(t=>read(start,t.k).ok);
+    const dial=c=>edit.map(f=>c[all.indexOf(f)]);
+    const restore=vals=>all.map(f=>edit.includes(f)?vals[edit.indexOf(f)]:f.normal);
+    const face=mixed?site.brief:work[group].caller;
+    return {i,n,group,sector,site,work,labels,mixed,title,skills,faults,all,edit,tests,ref,start,valid,read,check,proof,broken,lead,steady,dial,restore,face};
+  };
+  const bounds=[];
+  const lastTest=i=>{
+    const sector=Math.floor(i/5);
+    if(bounds[sector]===undefined)bounds[sector]=prepare(i,0).tests.length-1;
+    return bounds[sector];
+  };
+  // Use the actual last settings for the new exercise, including alternative repairs.
+  const wouldWork=(m,dial)=>Array.isArray(dial)&&dial.length===m.edit.length&&m.check(m.restore(dial));
+  function chooseSite(i,log={},now=Date.now()) {
+    const past=log[i]||{}, first=past.first;
+    const carried=past.last||null;
+    const due=first && now-first.at>=interval && !past.later;
+    const previous=carried?.n??-1;
+    const order=Array.from({length:variants},(_,j)=>(previous<0?j:(previous+5+j)%variants));
+    const changed=m=>!carried||(!wouldWork(m,carried.values)&&m.n!==previous);
+    const later=m=>!due||(!wouldWork(m,first.values)&&m.n!==first.n);
+    const altered=m=>!m.mixed || previous<0 || prepare(i,previous).faults.join()!==m.faults.join();
+    for (const strict of [true,false]) {
+      for(const n of order) {
+        const m=prepare(i,n);
+        if(changed(m)&&later(m)&&(!strict||altered(m)))return n;
+      }
+    }
+    return order.find(n=>changed(prepare(i,n)))??order[0];
+  }
+  function start(m,coach=true,time=Date.now()) {
+    return {i:m.i,n:m.n,begin:time,coach,phase:'survey',live:[...m.start],draft:[...m.start],
+      seen:[],flags:[],safe:[],post:[],misses:0,applied:0,undo:null,clues:0,
+      selected:coach?m.lead.k:null,firstRead:null,question:null,recorded:false,notes:''};
+  }
+  const same=(x,y)=>Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&x.every((v,j)=>v===y[j]);
+  const dirty=s=>!same(s.live,s.draft);
+  const flagged=(m,s)=>new Set(s.flags.map(k=>m.tests[k]?.g)).size;
+  const related=(m,s)=>m.tests.filter(t=>t.g===m.group&&!s.safe.includes(t.k)&&!s.flags.includes(t.k));
+  const enough=(m,s)=>flagged(m,s)>=(m.mixed?2:1)&&s.safe.length>0&&(m.mixed||!related(m,s).length);
+  const need=(m,s)=>[...new Set([...m.proof,...s.safe,...s.flags,...(s.applied?m.tests.filter(t=>!m.read(s.live,t.k).ok).map(t=>t.k):[])])];
+  const untested=(m,s)=>need(m,s).filter(k=>!s.post.includes(k));
+  const bad=(m,s)=>s.post.filter(k=>!m.read(s.live,k).ok);
+  const suggested=(m,s)=>{
+    if(s.phase==='survey'){
+      if(!m.mixed){
+        const left=related(m,s);
+        if(left.length)return (left.find(t=>t.k===m.lead.k)||left[0]).k;
+      }
+      const groups=new Set(s.flags.map(k=>m.tests[k].g));
+      const untraced=m.broken.find(t=>m.faults.includes(t.g)&&!groups.has(t.g));
+      if(untraced)return untraced.k;
+      if(!s.safe.length)return m.steady.k;
+    }
+    if(s.phase==='verify')return untested(m,s)[0];
+    return null;
+  };
+  const put=(list,k)=>{ if (!list.includes(k)) list.push(k); };
+  function inspect(m,s,k) {
+    if(!checkIndex(k,m.tests.length)||!['survey','verify'].includes(s.phase))return false;
+    s.selected=k;
+    if(s.phase==='survey') {
+      if(s.firstRead===null)s.firstRead=k;
+      put(s.seen,k);
+    } else put(s.post,k);
+    return m.read(s.live,k);
+  }
+  function pin(m,s,k,good) {
+    if(s.phase!=='survey'||!s.seen.includes(k)||typeof good!=='boolean'||s.flags.includes(k)||s.safe.includes(k))return false;
+    if(m.read(s.live,k).ok!==good){s.misses++;return false;}
+    put(good?s.safe:s.flags,k);
+    return true;
+  }
+  function editPlan(m,s) {
+    if(!['survey','verify'].includes(s.phase)||!enough(m,s))return false;
+    s.phase='change';
+    return true;
+  }
+  function setField(m,s,j,val) {
+    const f=m.all[j];
+    if(s.phase!=='change'||!f||!m.edit.includes(f)||!option(f,val))return false;
+    s.draft[j]=val;
+    return true;
+  }
+  function backToPanel(s) {
+    if(s.phase!=='change')return false;
+    s.phase=s.applied?'verify':'survey';
+    return true;
+  }
+  function discard(s) {
+    if(s.phase!=='change')return false;
+    s.draft=[...s.live];return true;
+  }
+  function deploy(m,s) {
+    if(s.phase!=='change'||!enough(m,s)||!dirty(s)||!m.valid(s.draft))return false;
+    s.undo=[...s.live];
+    s.live=[...s.draft];s.applied++;s.post=[];s.selected=null;s.phase='verify';return true;
+  }
+  function rollback(m,s) {
+    if(s.phase!=='verify'||!s.undo||!m.valid(s.undo)||dirty(s))return false;
+    s.live=[...s.undo];s.draft=[...s.live];s.undo=null;s.applied++;s.post=[];s.selected=null;
+    return true;
+  }
+  // A teaching experiment must genuinely change a reading. Some valid repairs
+  // have redundant settings, so search single reversions before trying a group.
+  function ask(m,live) {
+    let deltas=m.all.flatMap((f,j)=>live[j]!==m.start[j]?[j]:[]);
+    const spin=(a,k)=>a.slice(k%a.length).concat(a.slice(0,k%a.length));
+    const singles=spin(deltas,m.i+m.n).map(j=>[j]);
+    for(const edits of [...singles,deltas]){
+      const clone=live.slice();
+      for(const j of edits)clone[j]=m.start[j];
+      const direct=m.tests.filter(t=>edits.some(j=>m.all[j].g===t.g));
+      const exposed=direct.concat(m.tests.filter(t=>!direct.includes(t)));
+      const fail=exposed.filter(t=>!m.read(clone,t.k).ok);
+      const keep=exposed.filter(t=>m.read(clone,t.k).ok);
+      if(!fail.length||!keep.length)continue;
+      const second=fail.length>1&&(m.i+2*m.n)%4===1?fail[1]:keep[(m.i+m.n)%keep.length];
+      const twoControls=(m.n*5+m.i)%7===0 && keep.length>=2 && m.i!==0;
+      const keys=twoControls?[keep[0].k,keep[1].k]:[fail[0].k,second.k];
+      if((m.n*3+m.i)%5<2)keys.reverse();
+      return {edits,keys,anchor:fail[0].k,answers:keys.map(k=>m.read(clone,k).ok),clone};
+    }
+    throw Error('The rehearsal needs a changed reading.');
+  }
+  const ready=(m,s)=>s.phase==='verify'&&s.applied>0&&enough(m,s)&&!dirty(s)&&!untested(m,s).length&&m.check(s.live);
+  function challenge(m,s) {
+    if(!ready(m,s))return false;
+    s.phase='forecast';s.question=ask(m,s.live);return true;
+  }
+  function evidence(m,s,plan=s.live){
+    const marked=new Set(s.flags.map(k=>m.tests[k].g));
+    const changed=m.all.flatMap((f,j)=>m.start[j]!==plan[j]?[j]:[]);
+    const blind=[...new Set(changed.map(j=>m.all[j].g))].filter(g=>!marked.has(g));
+    return {changed,blind};
+  }
+  function review(m,s){
+    const {changed,blind}=evidence(m,s);
+    const extra=changed.filter(j=>{
+      const without=s.live.slice();without[j]=m.start[j];
+      return m.check(without);
+    });
+    return {changed,blind,extra};
+  }
+  function submit(m,s,answers) {
+    if(s.phase!=='forecast'||!Array.isArray(answers)||answers.length!==2||![0,1].every(j=>typeof answers[j]==='boolean'))return false;
+    const q=ask(m,s.live);
+    s.question={...q,choice:answers.slice(),match:same(q.answers,answers),review:review(m,s)};
+    s.phase='report';
+    return true;
+  }
+  function assist(s) {
+    if(!['survey','change','verify'].includes(s.phase))return false;
+    s.coach=true;s.clues++;return true;
+  }
+  const independent=s=>s.phase==='report'&&!s.coach&&!s.clues&&!s.misses&&s.applied===1&&s.question?.match===true&&!s.question.review.blind.length&&!s.question.review.extra.length;
+  function record(m,s,log,now=Date.now()) {
+    if(s.phase!=='report'||s.recorded||!s.question?.choice||!m.check(s.live)||!enough(m,s)||untested(m,s).length||dirty(s)||!s.applied)return false;
+    const r=log[m.i]||{}, prev=r.last;
+    if(prev?.begin===s.begin&&prev?.n===s.n)return false;
+    const clean=independent(s);
+    const stamp={n:m.n,values:m.dial(s.live),begin:s.begin,at:now};
+    const issues={blind:s.question.review.blind.length,extra:s.question.review.extra.length};
+    const attempt={...stamp,...issues,clean,coached:s.coach,forecast:s.question.match,tries:s.applied,judgments:s.misses,lead:s.firstRead};
+    if(!r.opening)r.opening={n:m.n,at:now,...issues,clean,coached:s.coach,forecast:s.question.match,tries:s.applied,judgments:s.misses,lead:s.firstRead};
+    r.count=(r.count||0)+1;
+    r.last=attempt;
+    if(clean) {
+      r.solo=(r.solo||0)+1;
+      if(!r.first)r.first=stamp;
+      else if(!r.later&&s.begin-r.first.at>=interval&&r.first.n!==m.n&&!wouldWork(m,r.first.values))r.later=now;
+    }
+    if(s.coach)r.guided=(r.guided||0)+1;
+    log[m.i]=r;
+    s.recorded=true;
+    return true;
+  }
+  return {count,variants,interval,code,prepare,lastTest,chooseSite,wouldWork,start,same,dirty,flagged,related,enough,need,untested,bad,suggested,
+    inspect,pin,editPlan,setField,backToPanel,discard,deploy,rollback,ask,ready,challenge,evidence,review,submit,assist,independent,record,option};
+}
+
+function patchbay(n) {
+  const {pick,rotated,num,choose,meter,job,show,station}=fieldTools(n);
+  const ports=rotated(['01','02','03','04'],n);
+  const [clinical,publicPort,spare,printer]=ports, a=11+n,b=44+n, patient=`P${11+n}`,key=`P${31+n}`;
+  const mode=p=>p===clinical?'records · VLAN '+a:p===publicPort?'visitor · VLAN '+b:p===spare?'spare · isolated':'labels · occupied';
+  const jacks=ports.slice().sort();
+  const wired=c=>c.records!==c.guest;
+  const [recordPlug,visitorPlug]=pick([[publicPort,clinical],[publicPort,spare],[clinical,spare],[spare,publicPort],[spare,clinical]]);
+  const cabinet=pick(['North','West','South']),runs=rotated(['A','B','C','D'],n+2);
+  const routes={[runs[0]]:[73+n,'6A','1–8 straight'],[runs[1]]:[76,'6A','pair 4–5 open'],[runs[2]]:[68,'5e','1–8 straight'],[runs[3]]:[92,'6A','1–8 straight']};
+  const voice=a+100, desk=a+10, tag=190+n, alias=200+n;
+  const states=rotated(['active','passive'],n), peer=states[0], trunk=pick(['e3','e4','e5']);
+  const options=['e3','e4','e5'], slots=options.filter(x=>x!==trunk);
+  const pair=c=>c.bundle!=='off' && (peer==='active'||c.bundle==='active') && c.member!==trunk;
+  return station('Central Station','Patch the ticket hall',`Cabinet ${cabinet} · desk ${11+n}`,
+    'The arrivals queue','The ticket hall reopens after a refit. Check the two desks, recorder, phone and secondary link. Leave working connections intact.',
+    [`Desk jack ${patient} belongs on records VLAN ${a}. Visitor jack ${key} belongs on VLAN ${b}. A panel socket connects the wall jack to whichever switch port you choose. Each port takes one plug. Keep the label printer on port ${printer}.`,
+     `The recorder needs certified 10GBASE-T. Use Cat 6A, all four pairs intact. Permanent link ≤90 m and whole channel ≤100 m. Two 5 m patch leads are already fitted.`,
+     `The phone bridges an untagged PC on VLAN ${desk}. The phone must learn voice VLAN ${voice} via LLDP-MED and send tagged audio. The data and voice networks are separate.`,
+     `Only ${slots.join(' and ')} reach the same aggregation partner. ${trunk} goes to another rack. Peer mode ${peer}. Both links must carry service VLAN ${tag}. Keep VLAN ${alias} local.`],
+    ['Wall jack','Patch panel','Access switch','Counter'],
+    [
+    job('Two green lights','1.1 1.5 2.2 5.2 5.5',(n%5?'The two link lights are green. A desk cannot reach its own service.':'Both link lights are green. The visitor kiosk reports an internal address.')+' Follow the two cords and put each desk on the right network.',
+      'A patch panel joins two ends of a cable. The switch decides which local network a device joins. A virtual LAN (VLAN) separates traffic on shared equipment. A green light only proves a physical link.',
+      `Trace the jack on each desk. Compare the VLAN number with the work order. Read the port labels from the service strip. Run a test print before moving the plugs. Check all three services after the repair.`,
+      [choose('records',patient+' · records to port',clinical,recordPlug,jacks),choose('guest',key+' · visitor to port',publicPort,visitorPlug,jacks)],
+      [meter('Follow the visitor','Cable tracer · '+key,`Visitor on VLAN ${b} alone`,c=>
+        show(wired(c)&&c.guest===publicPort,`${key} → port ${c.guest}\n${wired(c)?'Link up · '+mode(c.guest):'Two plugs assigned to one port'}\n`+jacks.map(p=>`${p} · ${mode(p)}`).join('\n'),
+          `The visitor needs VLAN ${b}. ${c.guest===publicPort?'That port is assigned to visitors.':'Port '+c.guest+' is assigned to '+mode(c.guest)+'.'} Green means the cable has a link. Check where it leads.`)),
+       meter('Follow the records desk','Cable tracer · '+patient,`Records desk on VLAN ${a} alone`,c=>
+        show(wired(c)&&c.records===clinical,`${patient} → port ${c.records}\n${wired(c)?'Link up · '+mode(c.records):'Both plugs cannot share a port'}\n`+jacks.map(p=>`${p} · ${mode(p)}`).join('\n'),
+          `The records desk needs VLAN ${a}. The cable goes to port ${c.records} · ${mode(c.records)}. A spare can have a physical link and no access to records.`)),
+       meter('Print a label','Sample job · ticket printer','The label printer stays online on port '+printer,c=>{
+         const displaced=[c.records,c.guest].includes(printer);
+         return show(!displaced,`Port ${printer} · ${displaced?'printer displaced by a desk cord':'printer connected'}\nTest page · ${displaced?'queue stalled':'one label delivered'}`,
+           'The label printer is your control. A cable can fix one user and unplug another. Compare this print job before and after moving the cords.');
+       })]),
+    job('A short run on paper','1.5 2.4 5.2 5.5','A new recorder must keep every pair and stay inside the signed cable limits.',
+      'A wire map checks continuity and pair order. A length estimate by time-domain reflectometry (TDR) answers a different question. A short cable can still be missing a pair. The permanent link excludes the patch cords.',
+      'Compare all four cable tags, then add the patch cords. An open pair disqualifies the run, even when the other pairs reach the recorder.',
+      [choose('run','Recorder cable run',runs[0],runs[1+n%3],['A','B','C','D'])],
+      [meter('Wire map','Certification register · scan rack tags','Cat 6A and all eight conductors mapped straight',c=>{
+        const [,cat,wire]=routes[c.run];
+        return show(cat==='6A'&&wire==='1–8 straight',Object.keys(routes).sort().map(k=>`${k} · Cat ${routes[k][1]} · ${routes[k][2]}`).join('\n')+`\nPatched · ${c.run}`,
+          'Read the cable category from the register. Continuity by itself is insufficient for certification.');
+      }),meter('Channel length','TDR and installed patch leads','Permanent ≤90 m · total ≤100 m',c=>{
+        const l=routes[c.run][0];
+        return show(l<=90&&l+10<=100,`Run ${c.run} · permanent ${l} m\nChannel ${l} + 5 + 5 = ${l+10} m\nSurvey · `+Object.keys(routes).sort().map(k=>`${k} ${routes[k][0]} m`).join(' / '),
+          'The channel includes both patch cords. Use the installed survey lengths for runs with a damaged pair.');
+      })]),
+    job('Two devices, one socket','1.1 1.4 2.2 5.3','Staff plug a PC into the back of a phone. Check whether calls and workstation traffic really have separate networks.',
+      'The PC sends ordinary untagged Ethernet. The switch classifies it on an access VLAN. A phone can learn a separate voice VLAN using a neighbor announcement and tag its own frames.',
+      `Assign the PC’s network to untagged frames. Advertise the phone’s voice network. Compare a captured voice frame with a PC frame before signing off.`,
+      [num('data','Access VLAN',desk,n%2?desk:voice,1,4094),num('voice','Voice VLAN',voice,desk,1,4094),choose('lldp','LLDP-MED policy','Send',n%2?'Off':'Send',['Send','Off'])],
+      [meter('PC frame','Mirrored ingress · workstation','Untagged frames enter VLAN '+desk,c=>
+        show(c.data===desk,`PC → phone → switch\n802.1Q tag absent · classified ${c.data}`,
+          'The phone bridges this frame. The switch’s untagged VLAN determines its broadcast domain.')),
+       meter('Call frame','Power cycle phone · capture first audio packet',`Tagged VLAN ${voice} separate from PC`,c=>{
+        const on=c.lldp==='Send';
+        return show(on&&c.voice===voice&&c.voice!==c.data,`Voice policy · ${on?'VLAN '+c.voice:'no announcement'}\nPhone · ${on?'tag '+c.voice:'untagged on '+c.data}\nPC · access VLAN ${c.data}`,
+          'Without a voice policy this model’s phone falls back to the untagged network. Check both traces.');
+      })]),
+    job('A pair that never forms','1.6 2.2 5.2 5.4','The new link has carrier. During a maintenance cut the counters lose the board anyway.',
+      'Link Aggregation Control Protocol (LACP) combines compatible links to the same partner. Passive mode waits for negotiation. At least one end must be active. A bundle can form and still omit a needed VLAN.',
+      `The first member is already wired to ${slots[0]}. Use the other port with the same partner. Read the peer mode and test with the first member removed. Carry only the service VLAN.`,
+      [choose('member','Add second member',slots[1],n%4===2?slots[1]:trunk,options),choose('bundle','LACP local mode','active',n%2?'off':'passive',['active','passive','off']),num('tag','Only permitted VLAN',tag,n%4?alias:tag,1,4094)],
+      [meter('Partner check','Switch · LACP neighbors','Two distinct members on one negotiated bundle',c=>{
+        const up=pair(c)&&c.member!==slots[0];
+        return show(up,`First ${slots[0]} / candidate ${c.member}\nPeer ${peer} · local ${c.bundle}\n${up?'2 members collecting':c.member===trunk?'Partner mismatch':c.member===slots[0]?'Repeated port':'No negotiation'}`,
+          'Both passive ends wait forever. Two active ends also work. Each member needs the same logical partner.');
+      }),meter('Pull the first link','Failover rehearsal · service and local VLAN',`VLAN ${tag} survives and ${alias} stays local`,c=>{
+        const up=pair(c)&&c.member!==slots[0];
+        return show(up&&c.tag===tag,`${slots[0]} isolated · ${up?c.member+' forwarding':'no alternate member'}\nAllowed VLAN ${c.tag} · local VLAN ${alias} ${c.tag===alias?'exposed':'excluded'}`,
+          'Testing normal operation alone misses a miswired spare. Check traffic isolation after the cut.');
+      })])
+    ]);
+}
+
+function remote(n) {
+  const {pick,rotated,num,choose,meter,job,show,time,station}=fieldTools(n);
+  const third=60+2*n, ip='10.91.'+third+'.', service=n%4*64;
+  const desk=service+9, relay=service+48, camera=(service^64)+9;
+  const pool=rotated(['Amber','Pearl','Jade','Indigo'],n);
+  const ranges={ [pool[0]]:[`172.22.${third}.0`,27,'free'],[pool[1]]:[`172.22.${third+1}.0`,28,'free'],
+    [pool[2]]:[`192.168.${n+1}.0`,24,'remote home'],[pool[3]]:[`172.24.${third}.0`,25,'ward LAN']};
+  const count=17+n,auth=pick(['Gateway A','Gateway B','Gateway C']);
+  const permitted=pick(['Jump 1','Jump 2','Jump 3'],2),from=540+n*15,until=from+45;
+  const source=pick(['Reader','Auditor','Operator']), privileges={Reader:['status'],Auditor:['status','journal'],Operator:['status','journal','change']};
+  const required={Reader:'inspect status only',Auditor:'read status and journal',Operator:'read status and journal and apply a change'}[source];
+  const tunnel=(c,to)=>{
+    const step=2**(32-c.mask);
+    return c.net%step===0&&to>=c.net&&to<c.net+step;
+  };
+  const access=(c,jump,t,managed)=>managed&&t>=c.from&&t<c.to&&(c.jump===jump||c.jump==='All');
+  const concentrators=['Gateway A','Gateway B','Gateway C'];
+  const hosts=['Jump 1','Jump 2','Jump 3'];
+  const session=c=>ranges[c.pool][2]==='free'&&2**(32-ranges[c.pool][1])-3>=count&&c.gateway===auth;
+  const task=privileges[source];
+  return station('Service annex','Outside maintenance',`Service window ${n+1} · NOC annex`,
+    'The contractor’s hour','External support has one maintenance window. Prepare remote access, minimize the network it reaches and preserve the audit trail.',
+    [`${count} concurrent VPN clients. Reserve the network, broadcast and one gateway address. Exclude ranges overlapping a home or ward LAN. Directory maps this team to ${auth}.`,
+     `One private route for ${ip}${service}/26. Reach ${ip}${desk} and ${ip}${relay} over the VPN. Keep adjacent camera .${camera} outside. The untrusted camera network already has a local route of last resort.`,
+     `Use a managed workstation through ${permitted} only. Allow ${time(from*60).slice(0,5)}–${time(until*60).slice(0,5)} UTC, including the start and excluding the end. The controller stores minutes after midnight.`,
+     `The contractor must ${required}. Grant only those commands. Record every allowed and denied command centrally. The management channel is already protected.`],
+    ['Contractor','VPN gateway','Jump host','Service desk'],
+    [
+    job('Connected twice','1.7 3.5 5.3','The remote team needs simultaneous access. Verify who can connect and whether replies take an unambiguous route.',
+      'Remote-access VPN clients need unique addresses. A VPN pool overlapping another local route can send replies to the wrong interface. Check address capacity and address ownership separately.',
+      'For each prefix subtract its length from 32 to find the host bits. Raise two to that power, then remove the three reserved addresses. Check the home and ward reservations before selecting a pool.',
+      [choose('pool','Client lease pool',pool[0],n%2?pool[1]:pool[2],pool),choose('gateway','Concentrator',auth,pick(concentrators,1),concentrators)],
+      [meter('Lease board','VPN register · parallel logins',`At least ${count} concurrent leases`,c=>{
+        const cap=2**(32-ranges[c.pool][1])-3;
+        return show(cap>=count,Object.keys(ranges).sort().map(k=>`${k} · ${ranges[k][0]}/${ranges[k][1]} · ${ranges[k][2]}`).join('\n')+`\n${c.pool} · ${cap} usable for clients`,
+          'Large private address space is not automatically available. Another network may own the same addresses.');
+      }),meter('Join the gateway','Managed test client · establish and return','Team gateway accepts an unambiguous return path',c=>
+        show(c.gateway===auth&&ranges[c.pool][2]==='free',`${c.gateway} · ${c.gateway===auth?'team assigned':'no team mapping'}\nPool ${c.pool} · ${ranges[c.pool][2]}`,
+          'An accepted connection can still have ambiguous routing. Look at the pool alongside the concentrator.'))]),
+    job('A tunnel too wide','2.1 3.5 4.3 5.3','Support needs the desk and relay inside the tunnel. The camera beside them must stay local.',
+      'A split tunnel uses routes to select which packets enter the tunnel. Here the single explicit destination prefix is preferred over a local default. Shorter prefixes cover a wider range.',
+      'For a /26 the network begins on a multiple of 64. Trace an address close to the top of the block as well as the bottom. Check both boundaries for unwanted coverage.',
+      [num('net','Tunnel destination start',service,service&128,0,255,'last octet'),num('mask','Tunnel prefix',26,n%2?25:24,24,30,'bits')],
+      [meter('Remote probes','Route lookup · both services',`Both .${desk} and .${relay} use the tunnel`,c=>
+        show(tunnel(c,desk)&&tunnel(c,relay),[desk,relay].map(t=>`${ip}${t} → ${tunnel(c,t)?'VPN':'local default'}`).join('\n')+
+          (c.net%(2**(32-c.mask))?'\nRoute rejected · not aligned':''),
+          'One responding desk cannot establish reachability for the entire assigned network.')),
+       meter('Local camera','Route lookup · neighboring networks','No address outside the approved /26 uses the tunnel',c=>{
+         const extra=Array.from({length:256},(_,x)=>x).filter(x=>tunnel(c,x)&&(x<service||x>=service+64));
+         return show(!extra.length,`${ip}${camera} → ${tunnel(c,camera)?'VPN':'local default'}\n${extra.length} addresses outside contract enter tunnel`,
+           'Use both the allowed services and an excluded destination to verify a split tunnel.');
+       })]),
+    job('Forty-five minutes','3.5 4.1 4.3','A third party needs a bounded session through an approved intermediate machine.',
+      'A jump host concentrates management access on an audited path. Restricting its identity and the maintenance window removes two ways an approved account might be used outside its scope.',
+      'Convert each time to minutes by multiplying the hour by 60 and adding the minutes. Try the approved path at both edges and an unapproved path in the middle.',
+      [choose('jump','Accepted source',permitted,n%3===1?permitted:'All',[...hosts,'All','None']),num('from','Start after midnight',from,n%3===2?from:from-30,0,1439,'min'),num('to','End after midnight',until,n%3===2?until:n%2?until+15:until-10,1,1440,'min')],
+      [meter('Boundary replay','Managed client · four timestamps','Only the two inside samples are admitted',c=>{
+        const ts=[from-1,from,until-1,until],ok=ts.map(t=>access(c,permitted,t,true));
+        return show(!ok[0]&&ok[1]&&ok[2]&&!ok[3],ts.map((t,j)=>`${time(t*60)} · ${ok[j]?'accepted':'denied'}`).join('\n'),
+          'The first instant is inside the window. The closing time must already be outside.');
+      }),meter('Source replay','Policy clone · inspect jump hosts',`Only a managed client through ${permitted} passes`,c=>{
+        const t=from+23;
+        return show(hosts.every(h=>access(c,h,t,true)===(h===permitted)),hosts.map(h=>h+' · '+(access(c,h,t,true)?'accepted':'denied')).join('\n')+'\nUnmanaged · denied',
+          'The posture check is in place. Restrict the management source too.');
+      })]),
+    job('A receipt for each action','1.4 3.2 3.5 4.1','The support desk has a session recording. The central command log still cannot account for every operation.',
+      'Authentication identifies the user. Authorization decides which operations are permitted. Accounting creates a record of what happened. A login record alone cannot answer which commands ran.',
+      'Use the role matrix to find the smallest set that performs the assignment. Send both successful and denied command decisions to the accounting collector, then run the full remote path.',
+      [choose('role','Command role',source,n%4===1?source:pick(['Reader','Auditor','Operator'],1),Object.keys(privileges)),
+       choose('log','Central accounting','All commands',pick(['Login only','Allowed only']),['Login only','Allowed only','All commands'])],
+      [meter('Authorization matrix','Policy engine · compare effective operations','Grant exactly the contracted operations',c=>
+        show(task.every(k=>privileges[c.role].includes(k))&&task.length===privileges[c.role].length,
+          Object.keys(privileges).map(r=>`${r} · ${privileges[r].join(', ')}`).join('\n')+`\nAssigned · ${c.role}`,
+          'An extra privileged operation violates the assignment even if the contractor never uses it.')),
+       meter('End-to-end journal','Remote session · inspect four synthetic decisions','Central log has all four decisions including denials',c=>{
+         const active=session(c)&&tunnel(c,desk)&&tunnel(c,relay)&&access(c,permitted,from,true);
+         const lines=active?['status','journal','change','admin'].filter(k=>c.log==='All commands'||(c.log==='Allowed only'&&privileges[c.role].includes(k))):[];
+         return show(lines.length===4,active?`${lines.length}/4 logged\n`+lines.map(k=>k+' · '+(privileges[c.role].includes(k)?'allowed':'denied')).join('\n'):'No session through the assigned path',
+           'A denied administrative operation is deliberately included. Its refusal belongs in the accounting record too.');
+       })])
+    ]);
+}
+
+function reliefProgress(e) {
+  const validInt=(x,max)=>Number.isSafeInteger(x)&&x>=0&&x<=max;
+  const safeTime=x=>validInt(x,8640000000000000);
+  const stamp = t=>t?[t.n,t.begin,t.at,t.values]:null;
+  const attempt = t=>t?[t.n,t.at,+t.clean,+t.coached,+t.forecast,t.tries,t.judgments,t.lead,t.blind||0,t.extra||0]:null;
+  const logEntry=r=>[r.count,r.guided||0,r.solo||0,stamp(r.first),r.later||0,attempt(r.opening),attempt(r.last),r.last?.begin,r.last?.values];
+  const readAttempt=a=>({n:a[0],at:a[1],clean:!!a[2],coached:!!a[3],forecast:!!a[4],tries:a[5],judgments:a[6],lead:a[7],blind:a[8]||0,extra:a[9]||0});
+  function unpackLog(raw) {
+    const log={};
+    if(!raw||typeof raw!=='object')return log;
+    for(let i=0;i<e.count;i++){
+      const r=raw[i];if(!Array.isArray(r)||r.length!==9)continue;
+      try{
+        const [count,guided,solo,f,later,op,la,begin,values]=r;
+        const okay=t=>Array.isArray(t)&&t.length===10&&validInt(t[8],4)&&validInt(t[9],20)&&validInt(t[0],e.variants-1)&&safeTime(t[1])&&
+          [2,3,4].every(j=>validInt(t[j],1))&&validInt(t[5],100000)&&validInt(t[6],100000)&&validInt(t[7],e.lastTest(i));
+        const good=(n,v)=>e.wouldWork(e.prepare(i,n),v);
+        if(!okay(op)||!okay(la)||!safeTime(begin)||!safeTime(later)||!validInt(count,100000)||!count||!validInt(guided,count)||!validInt(solo,count-guided)||!good(la[0],values))continue;
+        const entry={count,guided,solo,opening:readAttempt(op),last:{...readAttempt(la),begin,values}};
+        if(solo){
+          if(!Array.isArray(f)||!safeTime(f[1])||!safeTime(f[2])||!good(f[0],f[3]))continue;
+          entry.first={n:f[0],begin:f[1],at:f[2],values:f[3]};
+          if(later>=f[2]+e.interval && solo>1)entry.later=later;
+        }
+        log[i]=entry;
+      }catch{ /* An invalid receipt must not hide other valid work. */ }
+    }
+    return log;
+  }
+  function pullOut(raw){
+    const out={};
+    for(let i=0;i<e.count;i++){
+      const t=raw?.[i];
+      if(!Array.isArray(t)||t.length!==8||!validInt(t[0],100000)||!t[0]||!validInt(t[1],e.variants-1)||!safeTime(t[2])||!validInt(t[3],1)||!validInt(t[4],e.lastTest(i))||!validInt(t[5],100000)||!validInt(t[6],100000)||!validInt(t[7],3))continue;
+      out[i]=t.slice();
+    }
+    return out;
+  }
+  function encode(s,log,board,section,open={},pred=null) {
+    const packed=Object.fromEntries(Object.entries(log).map(([i,r])=>[i,logEntry(r)]));
+    const {question,...work}=s;
+    return [1,packed,work,question?.choice||null,!!board,section,open,s.phase==='forecast'?pred:null];
+  }
+  function decode(raw) {
+    if(!Array.isArray(raw)||raw[0]!==1)return null;
+    const log=unpackLog(raw[1]),open=pullOut(raw[6]);
+    const fallback=()=>({log,open,m:e.prepare(0,0),s:e.start(e.prepare(0,0)),board:true,section:0,invalid:true});
+    try {
+      const s=raw[2],m=e.prepare(s.i,s.n);
+      if(!s||!safeTime(s.begin)||!['survey','change','verify','forecast','report'].includes(s.phase))return fallback();
+      if(!m.valid(s.live)||!m.valid(s.draft)||s.undo!==null&&!m.valid(s.undo))return fallback();
+      for(const k of ['applied','clues','misses'])if(!validInt(s[k],100000))return fallback();
+      if(typeof s.coach!=='boolean'||typeof s.recorded!=='boolean'||typeof s.notes!=='string'||s.notes.length>450)return fallback();
+      for(const list of [s.flags,s.safe,s.seen,s.post]){
+        if(!Array.isArray(list)||list.length!==new Set(list).size||!list.every(j=>validInt(j,m.tests.length-1)))return fallback();
+      }
+      if(s.firstRead!==(s.seen[0]??null)||!(s.selected===null||validInt(s.selected,m.tests.length-1)))return fallback();
+      if(s.flags.some(k=>!s.seen.includes(k)||m.read(m.start,k).ok)||s.safe.some(k=>!s.seen.includes(k)||!m.read(m.start,k).ok))return fallback();
+      if(s.phase!=='survey'&&!e.enough(m,s))return fallback();
+      if(!s.applied&&(!e.same(m.start,s.live)||s.post.length||s.undo))return fallback();
+      if(s.phase==='survey'&&s.applied||s.phase==='verify'&&!s.applied)return fallback();
+      if(s.phase==='report'&&!s.recorded||s.phase!=='report'&&s.recorded)return fallback();
+      if(s.phase==='forecast'||s.phase==='report'){
+        const done=s.phase==='report';
+        s.phase='verify';
+        if(!e.challenge(m,s)||(done&&(!e.submit(m,s,raw[3])||log[s.i]?.last?.begin!==s.begin)))return fallback();
+      }
+      const pred=s.phase==='forecast'&&Array.isArray(raw[7])&&raw[7].length===2&&raw[7].every(x=>x===null||typeof x==='boolean')?raw[7].slice():[null,null];
+      return {m,s,log,open,pred,board:!!raw[4],section:validInt(raw[5],e.count/5-1)?raw[5]:m.sector};
+    }catch{return fallback();}
+  }
+  function csv(log,open={},s=null) {
+    const head=['order','work_area','exercise','record','site','UTC','used_coach','first_probe','classification_errors','deployments','forecast_correct','independent','first_independent_UTC','delayed_UTC','total_closed','total_left_open','last_stage','unmeasured_systems','unneeded_settings'];
+    const rows=[head];
+    const iso=t=>t?new Date(t).toISOString():'';
+    for(let i=0;i<e.count;i++){
+      const r=log[i],o=open[i];
+      function incomplete(kind,stamp){
+        const [,n,at,coached,lead,misses,tries,stage]=stamp;
+        const m=e.prepare(i,n);
+        rows.push([e.code(i),m.site.topic,m.title,kind,n+1,iso(at),coached,m.tests[lead].title,misses,tries,'','','','',r?.count||0,o?.[0]||0,['measure','change','verify','predict'][stage],'','']);
+      }
+      if(o)incomplete('first unfinished',o);
+      if(s?.i===i&&s.phase!=='report'&&s.firstRead!==null)incomplete('in progress',[1,s.n,s.begin,+s.coach,s.firstRead,s.misses,s.applied,['survey','change','verify','forecast'].indexOf(s.phase)]);
+      if(!r)continue;
+      for(const [kind,a] of [['first close',r.opening],['latest close',r.last]]) {
+        if(r.count===1&&kind==='latest close')continue;
+        const m=e.prepare(i,a.n);
+        rows.push([e.code(i),m.site.topic,m.title,kind,a.n+1,iso(a.at),+a.coached,m.tests[a.lead]?.title||'',a.judgments,a.tries,+a.forecast,+a.clean,iso(r.first?.at),iso(r.later),r.count,o?.[0]||0,'handover',a.blind||0,a.extra||0]);
+      }
+    }
+    return rows.map(row=>row.map(col=>'"'+String(col).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  }
+  return {encode,decode,csv};
+}
+
+function reliefController(e,received,clock=()=>Date.now()) {
+  const progress=reliefProgress(e),a=progress.decode(received)||{};
+  let m=a.m||e.prepare(0,0),s=a.s||e.start(m,true,clock()),log=a.log||{},unfinished=a.open||{};
+  const v={board:!!a.board,section:a.section??0,notice:a.invalid?'Recovered the valid receipts. This unfinished case could not be restored.':'',
+    problem:false,confirm:null,showHelp:false,copy:null,pred:a.pred||[null,null],reveal:false,focus:null};
+  const note=(msg='',issue=false)=>{v.notice=msg;v.problem=issue;};
+  function snapshot(){return progress.encode(s,log,v.board,v.section,unfinished,v.pred);}
+  function hasWork(){return s.phase!=='report'&&(s.seen.length>0||s.applied||s.notes.trim()||e.dirty(s));}
+  function open(i,solo,approved=false) {
+    if(!Number.isInteger(i)||i<0||i>=e.count)return;
+    if(hasWork()&&!approved){v.confirm={i,solo};return;}
+    const now=clock(),old=log[i]?.last;
+    if(approved&&s.firstRead!==null&&s.phase!=='report') {
+      if(unfinished[s.i])unfinished[s.i][0]++;
+      else unfinished[s.i]=[1,s.n,s.begin,+s.coach,s.firstRead,s.misses,s.applied,['survey','change','verify','forecast'].indexOf(s.phase)];
+    }
+    let n=e.chooseSite(i,log,now);
+    if(!old&&solo)n=(Math.floor(now/1000)+i*7+1)%e.variants;
+    if(i===s.i&&hasWork()&&s.n===n&&!old)n=(n+5)%e.variants;
+    m=e.prepare(i,n);
+    s=e.start(m,!solo,Math.max(now,(old?.begin||0)+1));
+    Object.assign(v,{confirm:null,board:false,section:m.sector,showHelp:false,copy:null,pred:[null,null],reveal:false,focus:'ticket'});
+  }
+  function act(action,value) {
+    const k=Number(value);
+    note();v.focus='status';
+    switch(action){
+      case 'board':v.board=true;v.section=m.sector;v.confirm=null;v.focus='board';break;
+      case 'resume':v.board=false;v.confirm=null;v.focus='ticket';break;
+      case 'area':if(Number.isInteger(k)&&k>=0&&k<e.count/5){v.section=k;v.confirm=null;v.focus='area';}break;
+      case 'guide':case 'solo':open(k,action==='solo');if(v.confirm)v.focus='confirmation';break;
+      case 'cancel':v.confirm=null;v.focus='board';break;
+      case 'replace':if(v.confirm)open(v.confirm.i,v.confirm.solo,true);break;
+      case 'mystery':{
+        const ids=Array.from({length:e.count/5},(_,i)=>5*i+4).filter(i=>i!==s.i);
+        ids.sort((i,j)=>(log[i]?.solo||0)-(log[j]?.solo||0)||(log[i]?.count||0)-(log[j]?.count||0));
+        const pool=ids.filter(i=>(log[i]?.count||0)===(log[ids[0]]?.count||0)&&(log[i]?.solo||0)===(log[ids[0]]?.solo||0));
+        open(pool[Math.floor(clock()/1000)%pool.length],true);if(v.confirm)v.focus='confirmation';break;
+      }
+      case 'measure': {
+        const r=e.inspect(m,s,k);
+        if(r) {v.showHelp=false;v.focus='reading';}
+        break;
+      }
+      case 'problem':case 'control':{
+        if(s.phase!=='survey'||!s.seen.includes(k))break;
+        const marked=e.pin(m,s,k,action==='control');
+        if(!marked) {
+          note('Check the target again. '+(s.coach?m.read(s.live,k).note:'Compare the measured values with the order. You can try again.'),true);
+        } else {
+          const r=m.read(s.live,k);
+          note((r.ok?'Control saved. ':'Fault marked. ')+(s.coach?r.note:''));
+          v.showHelp=false;
+          s.selected=null;
+        }
+        break;
+      }
+      case 'aid':if(!s.coach&&e.assist(s))note('The coach is on. This attempt counts as guided.');break;
+      case 'example':if(s.coach)v.showHelp=!v.showHelp;break;
+      case 'prepare':
+        if(e.editPlan(m,s)){v.copy=null;v.reveal=false;v.focus='change';}
+        else note('Classify the readings for this repair, or two different faults on a mixed call. Protect at least one working service.',true);
+        break;
+      case 'back':if(e.backToPanel(s)){v.copy=null;v.focus='survey';}break;
+      case 'discard':if(e.discard(s)){v.copy=null;note('Draft cleared. The live site stayed as it was.');}break;
+      case 'hint':if(s.coach&&s.phase==='change'){v.reveal=!v.reveal;if(v.reveal){s.clues++;v.focus='example';}}break;
+      case 'try':if(s.coach&&s.phase==='change'&&m.tests[k]&&e.dirty(s)) {v.copy=k;v.focus='trial';}break;
+      case 'deploy':
+        if(e.deploy(m,s)){note('Revision '+s.applied+' is live on the simulation. Collect new readings before you sign.');v.focus='survey';v.copy=null;v.reveal=false;}
+        else note('Change and validate a setting before applying it.',true);break;
+      case 'revert':if(e.rollback(m,s)){note('Previous settings restored. Rerun the relevant checks.');v.focus='survey';}break;
+      case 'sign':
+        if(e.challenge(m,s)){v.pred=[null,null];v.focus='forecast';}
+        else note('Test every required measurement on the current revision. The live site must meet the whole order.',true);break;
+      case 'judge':if(s.phase==='forecast'&&[0,1,2,3].includes(k)) {v.pred[Math.floor(k/2)]=!!(k%2);v.focus='choice'+k;}break;
+      case 'submit':
+        if(e.submit(m,s,v.pred)){e.record(m,s,log,clock());v.focus='receipt';}
+        else note('Make both predictions before running the rehearsal.',true);break;
+    }
+  }
+  function entry(j,raw) {
+    const f=m.all[j];if(!f)return false;
+    if(!f.choices&&!/^-?\d+$/.test(String(raw).trim()))return false;
+    const value=f.choices?raw:Number(raw);
+    const set=e.setField(m,s,j,value);
+    if(set){v.copy=null;note();}
+    return set;
+  }
+  const memo=value=>{s.notes=String(value).slice(0,450);};
+  const state=()=>({e,m,s,v,log,unfinished,now:clock()});
+  return {state,entry,act,memo,snapshot,csv:()=>progress.csv(log,unfinished,s)};
+}
+
+function reliefMarkup(){
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const badge=text=>`<span class="rz-token">${esc(text)}</span>`;
+  const button=(name,doWhat,value='',type='',disabled=false,attr='')=>
+    `<button type="button" class="btn${type?' btn-'+type:''}" data-do="${doWhat}" data-v="${esc(value)}"${disabled?' disabled':''} ${attr}>${esc(name)}</button>`;
+  const stack=(...a)=>`<div class="rz-stack">${a.filter(Boolean).join('')}</div>`;
+  const row=(...a)=>`<div class="viz-row">${a.filter(Boolean).join('')}</div>`;
+  const tag=(text,extra='')=>`<div class="rz-micro ${extra}">${esc(text)}</div>`;
+  const lead=text=>`<div class="rz-key">${esc(text)}</div>`;
+  const para=text=>`<p>${esc(text)}</p>`;
+  const chip=(text,ok)=>`<span class="rz-${ok?'good':'bad'}">${esc(text)}</span>`;
+  const detail=(title,body,open=false,name='')=>`<details ${open?'open':''} ${name?'data-fold="'+name+'"':''}><summary>${esc(title)}</summary><div class="rz-stack">${body}</div></details>`;
+  const pre=s=>`<pre class="rz-tape">${esc(s)}</pre>`;
+  const pad=k=>String(k).padStart(2,'0');
+  return {esc,badge,button,stack,row,tag,lead,para,chip,detail,pre,pad};
+}
+
+function reliefSketch(m,g,fields) {
+  const {esc,tag}=reliefMarkup();
+  const c=Object.fromEntries(m.all.map((f,j)=>[f.id,fields[j]]));
+  const flow=parts=>`<div class="rz-flow">${parts.map(([a,b],j)=>`<div class="rz-hop">${tag((j?'→ ':'')+a)}<b>${esc(b)}</b></div>`).join('')}</div>`;
+  const bar=(nm,val,max,unit,series=1)=>`<div class="rz-bar"><div>${esc(nm)} <b>${esc(val+' '+unit)}</b></div><div class="rz-track"><i style="width:${Math.max(0,Math.min(100,val*100/max))}%;background:var(--viz-series-${series})"></i></div></div>`;
+  const box=(title,markup)=>`<div class="rz-drawing">${tag(title)}${markup}</div>`;
+  const span=(name,low,high,scale,caption,i)=>`<div class="rz-bar">${esc(name)} <b>${esc(caption)}</b><div class="rz-track"><i style="margin-left:${100*low/scale}%;width:${Math.max(0,100*(Math.min(high,scale)-low)/scale)}%;background:var(--viz-series-${i})"></i></div></div>`;
+  const signal=(title,list)=>box(title,flow(list));
+  if(m.sector===0&&g===0) {
+    const fixed=['01','02','03','04'][(m.n+3)%4];
+    const outs=m.all[0].choices.slice().sort(),a=outs.indexOf(c.records),b=outs.indexOf(c.guest);
+    const row=(xs,k)=>`<div class="rz-patch" style="grid-template-columns:repeat(${xs.length},minmax(0,1fr))">${xs.map((x,j)=>`<div><b>${esc(x)}</b><span>${esc(k[j])}</span></div>`).join('')}</div>`;
+    const wire=(x,t,idx)=>`<g stroke="var(--viz-series-${idx})" fill="none" stroke-width="3"><path vector-effect="non-scaling-stroke" d="M${x} 0 C${x} 56 ${t} 24 ${t} 80" ${idx===2?'stroke-dasharray="7 4"':''}/></g>`;
+    return box('Patch panel  /  wall to switch',row([m.all[0].name.split(' ')[0],m.all[1].name.split(' ')[0]],['Records','Visitors'])+
+      `<svg class="rz-wires" role="img" aria-label="Records on ${esc(c.records)}, visitor on ${esc(c.guest)}" viewBox="0 0 300 80" preserveAspectRatio="none">${wire(75,37.5+75*a,1)}${wire(225,37.5+75*b,2)}</svg>`+
+      row(outs.map(x=>'Port '+x),outs.map((p,j)=>p===fixed?(a===j||b===j?'Printer out':'Printer'):a===j&&b===j?'Two plugs':a===j?'Records':b===j?'Visitors':'Empty')));
+  }
+  if(m.sector===0&&g===2)return signal('Ingress classification',[['Device','PC'],['Untagged','VLAN '+c.data],['Phone',c.lldp==='Send'?'Tag '+c.voice:'Untagged']]);
+  if(m.sector===0&&g===3)return signal('Forwarding group',[['Member',c.member],['LACP',c.bundle],['Permit','VLAN '+c.tag]]);
+  if(m.sector===1&&g<=1){
+    const wide=2**(32-c.bits),end=c.start+wide-1;
+    return box('Address space  /  0–255',span('Subnet',c.start,end+1,256,'.'+c.start+'–.'+end,1)+span('Lease pool',c.lo,c.hi+1,256,'.'+c.lo+'–.'+c.hi,2)+span('Already assigned',128,256,256,'.128–.255',3));
+  }
+  if(m.sector===1&&g===2)return signal('First hop',[['Desk','/'+c.mask],['Gateway','.'+c.via],['Target','Label or partner']]);
+  if(m.sector===1&&g===3)return signal('Return path',[['Prefix','10.64.'+c.third+'.0/'+c.prefix],['Width',2**(24-c.prefix)+' × /24']]);
+  if(m.sector===2&&g===0)return signal('Fiber circuit',[['Rack',c.module],['Pair',c.pair],['Carrier',c.module]]);
+  if(m.sector===2&&g===2)return signal('Power feeds',[['Switch','802.3'+c.class],['Cameras','18 W each'],['Recorder','Panel '+c.feed]]);
+  if(m.sector===2&&g===3)return box('Rack airflow',bar('Both fans',2*c.speed,500,'CFM')+bar('One remaining',c.speed,500,'CFM',2));
+  if(m.sector===3&&g<3)return signal('Configuration at the floor',[['RA','/'+c.len+' · A '+c.flag],['Allowed',c.guard],['DHCPv6',c.mode],['Relay','VLAN '+c.vlan]]);
+  if(m.sector===3&&g===3)return signal('Zone rehearsal',[['Old TTL',c.cache+' s'],['Cutover','T+0'],['New host','::'+c.record]]);
+  if(m.sector===4&&g===0){
+    const channels=[1,6,11].filter(x=>x!==[1,6,11][m.n%3]);
+    return box('Channel centers  /  2.4 GHz',[c.ch,...channels].map((k,j)=>span(['West','East','Hall'][j],k-1,k+3,14,`Ch ${k} · ${2407+5*k} MHz`,1+j)).join(''));
+  }
+  if(m.sector===4&&g===1)return signal('Air link',[['Access point',c.mount],['Downlink',c.watts+' dBm TX'],['Reply','11 dBm TX']]);
+  if(m.sector===4&&g===2)return signal('Trust profile',[['Issuer',c.trust],['Peer',c.server]]);
+  if(m.sector===5&&g===0)return signal('Two directions',[['Source',c.out+' out'],['Peer',c.back+' back']]);
+  if(m.sector===5&&g===1)return signal('Decapsulation',[['Outer','UDP 4789'],['VXLAN','VNI '+c.vni],['Local','VLAN '+c.vlan]]);
+  if(m.sector===5&&g===2){
+    const extra=50+4*(m.n%2);
+    return box('Bytes on each path',bar('TCP data',c.mss,1700,'B')+bar('Encapsulated',c.mss+40+extra,1700,'B',2));
+  }
+  if(m.sector===6&&g===0)return box('Subnet request',span('Worker VPC',c.start,c.start+2**(32-c.len),256,'.'+c.start+'/'+c.len,1));
+  if(m.sector===6&&g===1)return signal('Office view',[['DNS',c.view],['Route',c.view==='Public'?'Default':c.route]]);
+  if(m.sector===6&&g>=2)return signal('Backend session',[['Source group',c.allow],['TCP listener',c.port],['Reply ports',c.first+'–'+c.last]]);
+  if(m.sector===7&&g===2)return box('Maintenance clock',span('UTC minutes',c.from,c.to,1440,c.from+'–'+c.to,1));
+  if(m.sector===7&&g!==1)return signal('Remote service',[['VPN',c.gateway],['Source',c.jump],['Role',c.role]]);
+  if(m.sector===7&&g===1)return box('Tunnel coverage',span('Destination',c.net,c.net+2**(32-c.mask),256,'.'+c.net+'/'+c.mask,1));
+  if(m.sector===8&&g===0)return signal('Management path',[['Team',c.role],['Via',c.access],['Jack',c.line]]);
+  if(m.sector===8&&g===2)return signal('Rate policy',[['Source',c.shape],['Ceiling',c.rate+' Mb/s']]);
+  if(m.sector===8&&g===3)return signal('WAN voice policy',[['Preferred',c.uplink],['Probe',c.sensor],['Alternate',c.standby]]);
+  if(m.sector===9&&g===0)return signal('Log normalization',[['Edge',c.edge+' s'],['Replica',c.replica+' s']]);
+  if(m.sector===9&&g===1)return signal('Replay chain',[['Source','Copy '+c.image],['Apply',c.logs+' segments']]);
+  if(m.sector===9&&g===2)return signal('Service gate',[['Pool',c.pool],['Probe',c.path],['Cache',c.wait+' s']]);
+  if(m.sector===9&&g===3)return signal('Write authority',c.steps.split(' → ').map((x,j)=>['Step '+(j+1),x]));
+  return signal(m.labels[g],m.all.flatMap((f,j)=>f.g===g?[[f.name,fields[j]+(f.unit?' '+f.unit:'')]]:[]));
+}
+
+function reliefFormat(){
+  const {esc,button,tag,para,stack,lead,pre,row,chip,detail,pad,badge}=reliefMarkup();
+  const names=['Measure','Change','Verify','Predict','Handover'];
+  const phase=s=>['survey','change','verify','forecast','report'].indexOf(s.phase);
+  const head=(name,level=2)=>`<h${level}>${esc(name)}</h${level}>`;
+  const region=(id,body,extra='')=>`<section data-section="${id}" class="rz-stack ${extra}">${body}</section>`;
+  const value=(field,v)=>v+(field.unit?' '+field.unit:'');
+  const pair=(left,right)=>`<div class="rz-pair"><div class="rz-stack">${left}</div><div class="rz-stack">${right}</div></div>`;
+  const strip=(m,g)=>tag(m.labels[g],'rz-label')+para(m.site.contract[g]);
+  const changeList=(m,a,b,indices=m.all.map((f,j)=>j))=>pre(indices.filter(j=>a[j]!==b[j]).map(j=>{
+    const f=m.all[j];return f.name+'   '+value(f,a[j])+' → '+value(f,b[j]);
+  }).join('\n')||'No changes.');
+  const comparison=(m,t,before,after,prior='Before',later='After')=>pair(tag(prior)+pre(m.read(before,t.k).value),tag(later)+pre(m.read(after,t.k).value));
+  const note=(txt,issue=false)=>txt?`<div class="rz-alert ${issue?'rz-caution':''}" ${issue?'role="alert"':'role="status"'}>${esc(txt)}</div>`:'';
+  const result=(r,t)=>row(chip(r.ok?'✓ Meets target':'× Outside target',r.ok),lead(t.title))+para('Target · '+t.target);
+  const area=(m,s)=>m.mixed?[...new Set(s.flags.map(k=>m.tests[k].g))]:[m.group];
+  const sub=(t)=>`<div class="rz-sub">${esc(t)}</div>`;
+  const ids=a=>Array.from(new Set(a));
+  const picked=(s,k)=>s.flags.includes(k)||s.safe.includes(k);
+  return {esc,button,tag,para,stack,lead,pre,row,chip,detail,pad,badge,names,phase,head,region,value,pair,strip,changeList,comparison,note,result,area,sub,ids,picked};
+}
+
+function reliefTicket({e,m,s,v}){
+  const {esc,button,tag,para,lead,row,detail,pad,badge,names,phase,head,region,strip,sub,ids}=reliefFormat();
+  const step=phase(s);
+  const primary=m.mixed?[0,1,2,3]:ids([m.group,...({5:[1],6:[0],15:[1],16:[2],17:[0],46:[0]}[m.i]||[])]);
+  const full=[0,1,2,3].filter(g=>!primary.includes(g));
+  const facts=g=>`<div>${strip(m,g)}</div>`;
+  const path=m.site.route.map((x,j)=>`<span>${esc((j?'→ ':'')+x)}</span>`).join(' ');
+  const order=primary.map(facts).join('')+(full.length?detail('Other services at this site',full.map(facts).join(''),false,'services'):'');
+  const slips=`<div class="rz-stages" aria-label="Repair sequence">${names.map((x,i)=>`<div class="${i<step?'rz-past':''}"${i===step?' aria-current="step"':''}>${esc(i<step?'✓ ':i+1+' ')}${esc(x)}</div>`).join('')}</div>`;
+  const ticket=`<div class="rz-ticket rz-stack">${tag(m.site.place+'   /   '+m.site.site)}
+    ${head(m.title,1)}${para(m.face)}<div class="rz-route">${path}</div></div>`;
+  const banner=row(badge(e.code(m.i)+' / '+pad(m.n+1)),badge(m.mixed?'Mixed call':'Focused repair'),badge(s.coach?'Guided':'Solo'));
+  const info=step===0||step===1;
+  return region('ticket',banner+(info?ticket:head(m.title,1))+slips+
+    (info&&!m.mixed?order:detail('Signed work order',(!info?para(m.face):'')+order,info&&m.mixed&&step===0&&!s.seen.length,'order'))+
+    (!s.coach&&step<3?row(button('Ask for a walkthrough','aid','','ghost'),sub('Switches this attempt to guided.')):''));
+}
+
+function reliefEvidenced({m,s},showAll=false){
+  const {row,lead,pre,para,chip,detail,tag,comparison,sub,ids}=reliefFormat();
+  const ix=ids([...s.seen,...s.post]);
+  if(!ix.length)return '';
+  const tape=ix.map(k=>{
+    const t=m.tests[k],known=s.seen.includes(k),post=s.post.includes(k);
+    const current=post&&m.read(s.live,k);
+    return `<div class="rz-evidence">${row(lead(t.title),
+      s.flags.includes(k)?chip('Fault',false):s.safe.includes(k)?chip('Control',true):known?sub('Unclassified'):'',
+      post?chip(current.ok?'Now meets target':'Now outside target',current.ok):'')}${sub(t.target)}`+
+      (post&&known?comparison(m,t,m.start,s.live):tag(post?'Revision '+s.applied:'Intake')+pre(m.read(post?s.live:m.start,k).value))+
+      (post&&showAll?para(current.note):'')+'</div>';
+  }).join('');
+  return detail((showAll?'Handover readings':'Field notebook')+' · '+ix.length,tape,false,'notebook');
+}
+
+function reliefRead(state){
+  const {m,s,v,e}=state;
+  const {button,tag,lead,row,para,detail,pre,chip,head,region,picked,result,sub}=reliefFormat();
+  const survey=s.phase==='survey',done=survey?e.enough(m,s):e.ready(m,s);
+  const k=s.selected,t=m.tests[k];
+  const measured=t&&(survey?s.seen:s.post).includes(k);
+  const waiting=survey&&measured&&!picked(s,k);
+  const next=s.coach&&!waiting?e.suggested(m,s):null;
+  const proof=e.need(m,s),left=e.untested(m,s),bad=e.bad(m,s);
+  const byGroup=g=>m.work[g];
+  const action=(idx,type='',suffix='')=>{
+    const tt=m.tests[idx];
+    const flag=survey?(s.flags.includes(idx)?'× ':s.safe.includes(idx)?'✓ ':s.seen.includes(idx)?'· ':''):
+      s.post.includes(idx)?(m.read(s.live,idx).ok?'✓ ':'× '):'';
+    return button(flag+tt.title+suffix,'measure',idx,type,false,'aria-label="'+reliefMarkup().esc('Measure '+tt.title)+'"');
+  };
+  const total=m.work[m.group]?.checks.length;
+  const need=survey?(m.mixed?
+    `Systems with faults · ${e.flagged(m,s)} (minimum 2) · ${s.safe.length?'control recorded':'find one working control'}`:
+    `${total-e.related(m,s).length} of ${total} readings classified · ${s.safe.length?'control recorded':'find one working control'}`):
+    `${proof.length-left.length} of ${proof.length} retested · ${bad.length} outside target`;
+  const objective=survey?m.mixed?
+    'Find faults on at least two different systems. Tag one healthy reading as a control. Check for additional faults before you make a change.':
+    'Classify the readings under “'+m.labels[m.group]+'”. Mark one working measurement as a control so you can prove it still works.':
+    'Measure again on revision '+s.applied+'. A working service you protected must still pass.';
+  const g=(waiting?t:m.tests[next])?.g??(m.mixed?0:m.group);
+  const help=s.coach&&survey&&(!done||next!=null)?`<div class="rz-coach rz-stack">${tag('On the line  /  '+m.labels[g])}
+    ${para(byGroup(g).idea)}
+    ${detail('Walk me through it',para(byGroup(g).walk),false,'walk'+g)}</div>`:'';
+  let reading='';
+  if(measured){
+    const r=m.read(s.live,k);
+    const why=survey?(picked(s,k)?row(chip(r.ok?'Control saved':'Fault marked',r.ok))+(s.coach?para(r.note):''):
+      row(button('Mark a fault','problem',k),button('Keep as control','control',k))+
+      (s.coach?detail('How to compare',para('Read the target alongside the instrument. If this reading meets it, keep it as a control. A failed requirement is a fault.')+para(r.note),false,'compare'+k):'')):
+      row(chip(r.ok?'✓ Meets target':'× Outside target',r.ok))+(s.coach||!r.ok?para(r.note):'');
+    reading=region('reading',tag(t.method)+head(t.title,3)+lead('Target · '+t.target)+pre(r.value)+why+
+      detail('See this connection',reliefSketch(m,t.g,s.live)+para(m.site.contract[t.g]),false,'connection'+t.g)+
+      (!survey&&s.seen.includes(k)?detail('Before the repair',pre(m.read(m.start,k).value)):''),
+      'rz-reading');
+  }
+  let shortcut='';
+  if(next!=null){
+    const n=m.tests[next];
+    shortcut=region('suggestion',tag(survey?'Next measurement':'Retest  /  '+m.labels[n.g])+sub(n.method)+row(action(next,'primary',survey?'  →':'  ↻')));
+  }
+  const sections=m.work.map((w,g)=>{
+    const set=m.tests.filter(t=>t.g===g&&(survey||proof.includes(t.k)));
+    if(!set.length)return '';
+    return `<div class="rz-stack">${tag(m.labels[g])}${row(...set.map(t=>action(t.k)))}</div>`;
+  }).join('');
+  const tools=s.coach?detail(survey?'All instruments':'Required checks',sections,false,'instruments'):sections;
+  const issues=bad.length?sub('Revisit '+bad.map(k=>m.tests[k].title).join(' · ')):'';
+  const revision=!survey?row(
+    button(e.dirty(s)?'Return to draft':'Revise settings','prepare','',bad.length||e.dirty(s)?'primary':''),
+    s.undo?button('Roll back','revert','','ghost',e.dirty(s)):''):'';
+  const path=done?row(survey?button(e.dirty(s)?'Return to draft':'Plan the repair','prepare','','primary'):button('Rehearse a change','sign','','primary')):'';
+  const nextTask=survey?'Record evidence':'Prove the repair';
+  return region('survey',head(nextTask)+sub(need)+(!done&&!measured?para(objective):'')+help+reading+shortcut+path+issues+revision+tools+
+    (measured&&!done?sub(objective):'')+reliefEvidenced(state));
+}
+
+function reliefChange(state){
+  const {e,m,s,v}=state;
+  const {esc,button,tag,lead,row,para,pre,detail,head,region,sub,value,changeList,comparison,result}=reliefFormat();
+  const groups=m.mixed?[0,1,2,3]:[m.group];
+  const can=e.dirty(s),inactive=!can;
+  function input(f){
+    const j=m.all.indexOf(f);
+    const attrs=`data-field="${j}" aria-describedby="rz-field-note-${j}"`;
+    const options=(f.choices||[]).map(o=>`<option value="${esc(o)}" ${o===s.draft[j]?'selected':''}>${esc(o)}</option>`).join('');
+    const range=f.choices?'':' · '+f.lo+' to '+f.hi+(f.unit?' '+f.unit:'');
+    const field=f.choices?`<select class="form-select" ${attrs}>${options}</select>`:
+      `<input class="form-control" type="number" min="${f.lo}" max="${f.hi}" step="1" ${f.lo>=0?'inputmode="numeric"':''} required value="${esc(s.draft[j])}" ${attrs}>`;
+    return `<label class="form-label">${esc(f.name)}${field}<span id="rz-field-note-${j}" class="rz-sub">${esc('Live · '+value(f,s.live[j])+range)}</span></label>`;
+  }
+  const kit=groups.map(g=>{
+    const w=m.work[g],captured=m.tests.filter(t=>t.g===g&&(s.seen.includes(t.k)||s.post.includes(t.k)));
+    const tape=captured.map(t=>tag(t.title)+pre(m.read(s.post.includes(t.k)?s.live:m.start,t.k).value)).join('');
+    const hint=s.coach?para(w.walk):'';
+    const show=!m.mixed||s.flags.some(k=>m.tests[k].g===g)||s.post.some(k=>m.tests[k].g===g&&!m.read(s.live,k).ok)||m.all.some((f,j)=>f.g===g&&s.draft[j]!==s.live[j]);
+    const body=(m.mixed?para(m.site.contract[g]):'')+hint+(tape?detail('Measured values',tape,!m.mixed&&!s.applied,'tape'+g):'')+
+      `<div class="viz-controls">${m.edit.filter(f=>f.g===g).map(input).join('')}</div>`+
+      `<div data-sketch="${g}">${reliefSketch(m,g,s.draft)}</div>`;
+    return m.mixed?detail(m.labels[g],body,show,'kit'+g):body;
+  }).join('');
+  const preview=()=>{
+    if(!s.coach)return '';
+    const t=m.tests[v.copy];
+    const trial=t?result(m.read(s.draft,t.k),t)+comparison(m,t,s.live,s.draft,'Live','Trial')+para(m.read(s.draft,t.k).note):'';
+    const tests=m.tests.filter(t=>m.mixed||t.g===m.group||s.flags.includes(t.k)||s.safe.includes(t.k)||s.post.includes(t.k));
+    return detail('Try the draft on a copy',para('Experiment here first. Only fresh live readings can close the call.')+
+        row(...tests.map(t=>button(t.title,'try',t.k,'',inactive)))+`<div data-section="trial" aria-live="polite">${trial}</div>`,!!t,'test')+
+      row(button(v.reveal?'Hide example':'Show one working plan','hint','','ghost'))+
+      (v.reveal?region('example',tag('One possible repair')+para('Compare it to your draft. You still have to set the controls and measure the result.')+changeList(m,s.live,m.ref)):'');
+  };
+  return region('change',head('Plan the repair')+para('Edit the draft. The live readings stay put until you apply it.')+
+    kit+`<div data-warning role="alert"></div>`+
+    `<div data-delta aria-live="polite">${reliefDelta(state)}</div>`+
+    row(button('Apply to site','deploy','','primary',inactive),button('Clear draft','discard','','',inactive),button('Back to meters','back','','ghost'))+
+    preview()+reliefEvidenced(state));
+}
+
+function reliefSign({m,s,v}){
+  const {esc,button,tag,lead,row,para,detail,head,region,sub,pre,changeList}=reliefFormat();
+  const q=s.question;
+  const guesses=q.keys.map((k,j)=>{
+    const t=m.tests[k];
+    const option=(yes)=>{
+      const p=2*j+Number(yes),chosen=v.pred[j]===yes;
+      return button((chosen?'✓ ':'')+(yes?'Meets target':'Misses target'),'judge',p,'',false,`aria-pressed="${chosen}" data-choice="${p}"`);
+    };
+    return `<fieldset><legend>${esc(t.title)}</legend><div class="rz-stack">${para(t.target)}${sub(t.method)}${row(option(true),option(false))}
+      ${detail('Verified reading',pre(m.read(s.live,k).value),false,'verified'+k)}</div></fieldset>`;
+  }).join('');
+  return region('forecast',head('What would break?')+para('The site is working. On a separate copy we’ll undo just the change below. Predict which readings would still meet their targets. They may agree or differ.')+
+    tag('Verified → rehearsal')+changeList(m,s.live,q.clone,q.edits)+guesses+
+    row(button('Run the rehearsal','submit','','primary',v.pred.some(x=>x===null)))+sub('The copy cannot affect the repaired site.'));
+}
+
+function reliefReport(state){
+  const {e,m,s,log,now}=state;
+  const {button,tag,lead,row,para,detail,head,region,pre,sub,changeList,comparison,chip,ids,badge}=reliefFormat();
+  const q=s.question,r=log[m.i],clean=e.independent(s),last=m.i===e.count-1;
+  const keys=ids([...q.keys,q.anchor]);
+  const checks=keys.map(k=>{
+    const t=m.tests[k],j=q.keys.indexOf(k),answer=q.choice[j],test=m.read(q.clone,k),target=test.ok?'Meets target':'Misses target';
+    const note=j<0?lead('The change affected this reading'):(answer===test.ok?chip('Correct prediction',true):chip('Prediction missed',false))+
+      sub('You predicted '+(answer?'the target would hold.':'the target would fail.'));
+    return `<div class="rz-evidence rz-stack">${head(t.title,3)}${note}${row(lead(target),sub(t.target))}`+
+      comparison(m,t,s.live,q.clone,'Repaired site','Rehearsal copy')+para(test.note)+'</div>';
+  }).join('');
+  const {extra,blind}=q.review;
+  const audit=(blind.length?para('No fault was recorded before changing '+blind.map(g=>m.labels[g]).join(', ')+'. Measure those systems before touching them next time.'):'')+
+    (extra.length?para('The order would still pass with the previous value for each of these settings tested individually — '+extra.map(j=>m.all[j].name).join(', ')+'. Leave working settings alone when possible.'):'');
+  const why=s.coach?'The walkthrough was on. Try a different site without the coach.':
+    [s.misses?'Compare each reading with the target before tagging it.':'',s.applied!==1?'Aim to restore everything in one deployment.':'',!q.match?'Explain what each change would affect.':''].filter(Boolean).join(' ');
+  const mark=clean?'Independent repair':s.coach?'Guided repair':'Practice repair';
+  const after=r?.first?.at+e.interval;
+  const follow=!r?.first?'':r.later?'You also solved this order independently at a different site at least a day later.':
+      now>=after?'A delayed check is available. Take a new site solo.':'For a delayed check, take a different site solo after '+new Date(after).toLocaleString()+'.';
+  const tasks=row(button('New site solo','solo',m.i,clean?'':'primary'),
+    last?button('Mixed call','mystery','','primary'):button('Next · '+e.code(m.i+1),'guide',m.i+1,clean?'primary':''),
+    button('Work board','board','','ghost'));
+  const notes=s.notes.trim()?detail('Your notes',pre(s.notes),true,'memo'):'';
+  const key=ids(s.flags.map(k=>m.tests[k].g)).map(g=>tag(m.labels[g])+para(m.work[g].idea)).join('');
+  return region('receipt',row(chip('✓ Site restored',true),badge(mark))+head(q.match?'Both predictions held':'See what the rehearsal changed')+
+    sub(`${s.applied} deployment${s.applied===1?'':'s'} · ${s.post.length} fresh checks · ${s.misses} classification errors`)+
+    audit+(why?para(why):'')+(follow?para(follow):'')+tasks+
+    tag('The rehearsal changed only these settings')+changeList(m,s.live,q.clone,q.edits)+checks+tag('What you repaired')+changeList(m,m.start,s.live)+
+    key+reliefEvidenced(state,true)+notes+sub('Related N10-009 objectives · '+m.skills.join(' · ')));
+}
+
+function reliefBoard(state){
+  const {e,m,s,v,log,unfinished,now}=state;
+  const {esc,button,head,row,badge,tag,lead,para,detail,region,pad,sub}=reliefFormat();
+  const ids=Array.from({length:e.count},(_,i)=>i);
+  const due=i=>log[i]?.first&&!log[i].later&&now-log[i].first.at>=e.interval;
+  const waiting=ids.filter(due);
+  const count=f=>ids.filter(i=>f(log[i])).length;
+  const entry=i=>!log[i]?.count?'Open':log[i].later?'Delayed pass':due(i)?'Recheck due':log[i].first?'Independent':log[i].last.coached?'Guided':'Repaired';
+  const options=Array.from({length:e.count/5},(_,area)=>{
+    const h=area*5,t=e.prepare(h,0),n=ids.slice(h,h+5).filter(i=>log[i]?.count).length;
+    return `<option ${v.section===area?'selected':''} value="${area}">${esc(pad(area+1)+'  '+t.site.topic+'   ·   '+n+'/5')}</option>`;
+  }).join('');
+  const set=`<label class="form-label">Work area<select class="form-select" data-area>${options}</select></label>`;
+  const left=v.section*5,local=ids.slice(left,left+5);
+  const listing=local.map(i=>{
+    const n=e.prepare(i,0);
+    const r=log[i];
+    const btns=row(button('Guided','guide',i,'',false,`aria-label="${esc('Guided · '+n.title)}"`),
+      button(due(i)?'Recheck solo':'Solo','solo',i,'',false,`aria-label="${esc('Solo · '+n.title)}"`));
+    return `<div class="rz-job"><div class="rz-stack">${tag(e.code(i)+'   /   '+(n.mixed?'Mixed call':n.labels[n.group]))}${head(n.title,3)}
+      ${sub(entry(i)+(r?.count?' · '+r.count+' closed':'')+(unfinished[i]?' · '+unfinished[i][0]+' left open':'')+(i===s.i&&s.phase!=='report'?' · in progress':''))}</div>${btns}</div>`;
+  }).join('');
+  const alert=v.confirm?region('confirmation',lead('Leave '+m.title+'?')+para('Starting '+e.code(v.confirm.i)+' replaces your unfinished work and notes. The board keeps the first unfinished attempt and all completion counts.')+
+    row(button('Keep working','resume','','primary'),button('Replace order','replace'),button('Stay on board','cancel','','ghost')),'rz-reading'):'';
+  const dueNow=waiting.length?region('due',lead('Ready for a delayed check')+row(...waiting.slice(0,3).map(i=>button(e.code(i)+' solo','solo',i)))):'';
+  const how=detail('How practice is recorded',
+    para('Each area has four individual repairs and one mixed call. On a mixed call two or three faults overlap. Investigate each symptom before you apply a change.')+
+    para('Use Guided to learn an instrument. Try Solo at a new site when you can explain it. You can ask for help at any time before the rehearsal.')+
+    para('An independent repair means a verified solo fix, correct classifications, one deployment, a fault reading for each system changed, no unnecessary edits and both predictions correct. A delayed pass is a second independent repair, begun at least 24 hours later on a site where the first settings fail.')+
+    para('Leaving after your first reading records an unfinished attempt. All calls are open. Repair history is a practice record. It cannot predict a certification score.'),false,'how');
+  const stats=row(badge(count(r=>r?.count)+' / '+e.count+' closed'),badge(count(r=>r?.first)+' independent'),badge(count(r=>r?.later)+' delayed'));
+  const download=button('Export repair log','csv','','ghost',!count(r=>r?.count)&&!Object.keys(unfinished).length&&s.firstRead===null);
+  return region('board',head('Work board',1)+stats+row(button('Resume '+e.code(s.i),'resume','','primary'),button('Surprise mixed call','mystery'),download)+
+    alert+how+dueNow+region('area',set+listing+row(button('Previous area','area',v.section-1,'',!left),button('Next area','area',v.section+1,'',left+5>=e.count))));
+}
+
+function reliefView(state){
+  const {m,s,v,e}=state;
+  const {esc,button,row,head,tag,detail,note,region,sub}=reliefFormat();
+  const back=v.board?'':button('Work board','board','','ghost');
+  const title=`<div class="rz-mast"><div class="rz-mark"><span aria-hidden="true">╱╱</span> SIGNAL<span>//</span>ZERO</div>${sub('Relief shift  /  '+PLACE.org)}${back}</div>`;
+  const skyline=v.board?reliefSkyline(state):'';
+  const dir=region('status',note(v.notice,v.problem));
+  if(v.board)return title+skyline+dir+reliefBoard(state);
+  const steps={survey:reliefRead,verify:reliefRead,change:reliefChange,forecast:reliefSign,report:reliefReport};
+  const notes=s.phase!=='report'?detail('Shift notes'+(s.notes.trim()?' · saved in this order':''),
+    `<label class="form-label">What would rule out a second cause?<textarea class="form-control" rows="3" data-notes maxlength="450" placeholder="Record the reading and what it tells you.">${esc(s.notes)}</textarea></label>`+
+    sub('Notes clear when you open another order. They stay out of the CSV.'),false,'notes'):'';
+  return title+reliefTicket(state)+dir+steps[s.phase](state)+notes;
+}
+
+function reliefSkyline({m,log}){
+  const {esc}=reliefMarkup();
+  // West to east, using the same seven districts as Halden's main skyline.
+  const city=[
+    ['Data Quay',[5],48,128,54],['City Clinic',[3],193,104,42],['Ward B',[2],323,94,63],
+    ['Central Station',[0,1,9],434,181,40],['The Watch',[6,7],630,99,61],
+    ['Dispatch',[4],761,79,36],['Branch clinic',[8],865,111,48]
+  ];
+  const blue='var(--viz-series-1)',lamp='var(--orange)',night='var(--background)';
+  const closed=i=>!!log[i*5+4]?.count;
+  const area=city.find(r=>r[1].includes(m.sector));
+  const complete=city.filter(r=>r[1].every(closed));
+  const stars=Array.from({length:36},(_,i)=>`<circle cx="${i*191%998}" cy="${(i*31+7)%57}" r="1" fill="${blue}" opacity=".4"/>`).join('');
+  const huts=city.map(([name,list,x,w,h],i)=>{
+    const live=list.every(closed),color=live?lamp:blue,center=w/2;
+    const roof=[
+      '<path d="M9 0v-16h21v16M39 0v-12h22v12M70 0v-16h21v16M100 0v-12h18v12"/>',
+      '<path d="M36 0v-30h32V0M52-24v18M43-15h18"/>',
+      '<path d="M7 0v-7h48V0M67 0v-20h14V0"/>',
+      '<path d="M3 0Q90-52 178 0"/><circle cx="90" cy="-16" r="16"/><path d="M90-28v12l9 5"/>',
+      '<path d="M15 0v-17h67V0M30-17v-9M40-17v-13"/>',
+      '<path d="M26 0L39-50 52 0 M22-22h35M28-35h22 M28-22l22 18M50-22L28-4"/><circle cx="39" cy="-50" r="3"/>',
+      '<path d="M18 0v-12h73V0M26-8h10m7 0h10m7 0h10"/>'
+    ][i];
+    const cols=Math.floor(w/17);
+    const panes=Array.from({length:cols*Math.floor(h/11)},(_,k)=>{
+      const row=Math.floor(k/cols),col=k%cols;
+      const region=list[col%list.length],lit=closed(region)||log[region*5+row%4]?.count;
+      return `<rect x="${7+col*16}" y="${6+row*11}" width="10" height="5" opacity="${lit?1:.25}" fill="${lit?lamp:blue}"/>`;
+    }).join('');
+    return `<g transform="translate(${x} ${92-h})"><g fill="${night}" stroke="${color}" stroke-width="2">${roof}<rect width="${w}" height="${h}"/></g>${panes}</g>`+
+      (list.includes(m.sector)?`<path d="M${x+1} 100h${w-2}" stroke="${color}" stroke-width="4"/>`:'');
+  }).join('');
+  const label=complete.length?'Restored · '+complete.map(r=>r[0]).join(', '):'Close the mixed calls in each district to light it.';
+  return `<div class="rz-city"><svg role="img" aria-label="${esc(label)}" viewBox="0 0 1000 106">${stars}<path d="M0 93H1000" stroke="${blue}"/>${huts}</svg>`+
+    `<div class="rz-micro">${esc(area[0])}   /   ${complete.length} of 7 districts lit</div>`+
+    `<div class="rz-sub">${esc(label)}</div></div>`;
+}
+
+function reliefStyles(){
+  const common=`
+#sz-relief {--rz-dim:color-mix(in srgb,var(--foreground) 78%,var(--background)); --rz-print:color-mix(in srgb,var(--viz-series-1) 9%,var(--background)); --rz-ink:var(--foreground);--rz-line:color-mix(in srgb,var(--foreground) 20%,var(--background)); --rz-mono:ui-monospace,"Cascadia Code",Consolas,monospace; --rz-note:color-mix(in srgb,var(--purple) 35%,var(--foreground));overflow-wrap:anywhere;min-width:0}
+#sz-relief .rz-stack,#sz-relief [data-work] {display:grid;grid-template-columns:minmax(0,1fr);gap:.78em;min-width:0}
+#sz-relief [data-work]{gap:1em}
+#sz-relief .rz-stack:empty,#sz-relief [data-warning]:empty,#sz-relief [data-delta]:empty{display:none}
+#sz-relief .rz-city{display:grid;grid-template-columns:minmax(0,1fr);gap:.3em}
+#sz-relief .rz-city svg{display:block;width:100%;max-height:100px}
+#sz-relief .rz-mast,#sz-relief .rz-job{display:flex;flex-wrap:wrap;gap:.8em 1.2em;align-items:center;justify-content:space-between}
+#sz-relief .rz-mast{padding-block:.55em;border-bottom:1px solid var(--rz-line)}
+#sz-relief .rz-mark{font:700 1.1em/1 var(--rz-mono);letter-spacing:.015em}
+#sz-relief .rz-mark span,#sz-relief .rz-label{color:color-mix(in srgb,var(--orange) 50%,var(--foreground))}
+#sz-relief .rz-job{padding:.95em 0;border-top:1px solid var(--rz-line)}
+#sz-relief .rz-job .rz-stack{gap:.25em;flex:1 1 230px}
+#sz-relief .rz-ticket{background:var(--rz-print);color:var(--rz-ink);padding:1em 1.15em;border-inline-start:4px solid var(--orange);gap:.42em}
+#sz-relief .rz-ticket .rz-micro,#sz-relief .rz-ticket .rz-route{color:inherit;opacity:.88}
+#sz-relief .rz-micro,#sz-relief .rz-route,#sz-relief .rz-token{font:.81em/1.4 var(--rz-mono);font-variant-numeric:tabular-nums}
+#sz-relief .rz-micro{text-transform:uppercase;letter-spacing:.055em;font-weight:600}
+#sz-relief .rz-route{display:flex;flex-wrap:wrap;gap:.3em .7em}
+#sz-relief .rz-token{color:var(--rz-dim);padding:.18em .4em;background:var(--muted);border-radius:.28em}
+#sz-relief .rz-stages{display:flex;flex-wrap:wrap;gap:.37em}
+#sz-relief .rz-stages>div{font:.78em/1.3 var(--rz-mono);flex:1 0 auto;text-align:center;border-top:3px solid var(--rz-line);padding:.4em .15em 0;color:var(--rz-dim)}
+#sz-relief .rz-stages>div[aria-current]{border-color:var(--orange);font-weight:600;color:var(--foreground)}
+#sz-relief .rz-stages>div.rz-past{border-color:var(--green)}
+#sz-relief .rz-good,#sz-relief .rz-bad{font-weight:600}
+#sz-relief .rz-good{color:color-mix(in srgb,var(--green) 57%,var(--foreground))}
+#sz-relief .rz-bad,#sz-relief [data-warning]{color:color-mix(in srgb,var(--red) 58%,var(--foreground))}
+#sz-relief .rz-sub{font-size:.91em;color:var(--rz-dim)}
+#sz-relief .rz-key{font-weight:600}
+#sz-relief .rz-coach,#sz-relief .rz-alert,#sz-relief .rz-reading{padding:.8em 1em;background:color-mix(in srgb,var(--viz-series-1) 7%,var(--background));border-inline-start:3px solid var(--viz-series-1)}
+#sz-relief .rz-coach{border-color:var(--purple);background:color-mix(in srgb,var(--purple) 6%,var(--background));color:var(--rz-note)}
+#sz-relief .rz-alert{border-color:var(--green)}
+#sz-relief .rz-caution{border-color:var(--red)}
+#sz-relief .rz-tape{background:color-mix(in srgb,var(--viz-series-1) 6%,var(--background));font:.92em/1.55 var(--rz-mono);color:var(--foreground);padding:.8em;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
+#sz-relief .rz-pair,#sz-relief .rz-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:.65em}
+#sz-relief .rz-flow{grid-template-columns:repeat(auto-fit,minmax(min(100%,122px),1fr))}
+#sz-relief .rz-hop{background:color-mix(in srgb,var(--viz-series-1) 8%,var(--background));border-top:2px solid var(--viz-series-1);padding:.6em}
+#sz-relief .rz-drawing{display:grid;grid-template-columns:minmax(0,1fr);gap:.35em}
+#sz-relief .rz-bar{font-size:.9em;font-variant-numeric:tabular-nums}
+#sz-relief .rz-track{background:var(--muted);height:.65em;margin-top:.23em}
+#sz-relief .rz-track i{display:block;height:100%}
+#sz-relief .rz-patch{display:grid;gap:.35em}
+#sz-relief .rz-patch>div{padding:.47em .2em;text-align:center;background:color-mix(in srgb,var(--viz-series-1) 11%,var(--background));border-top:2px solid var(--viz-series-1);font: .93em/1.4 var(--rz-mono)}
+#sz-relief .rz-patch span{display:block;font-size:.88em}
+#sz-relief .rz-wires{display:block;width:100%;height:66px}
+#sz-relief .rz-evidence{padding:.78em 0;border-top:1px solid var(--rz-line)}
+#sz-relief details>summary{font-weight:500;padding:.38em 0}
+#sz-relief details[open]>summary{margin-bottom:.5em}
+#sz-relief fieldset{min-width:0;margin:0;padding:1em;border:1px solid var(--rz-line)}
+#sz-relief legend{font-weight:600;padding:0 .3em}
+#sz-relief [data-section]{scroll-margin-top:1em}
+
+@media (pointer:coarse){#sz-relief summary{min-height:44px}}
+`;
+  return `
+:root{color-scheme:dark;--background:${UI.bg};--foreground:${UI.paper};--muted:${UI.panel2};--card:${UI.panel};--border:${UI.rule2};--orange:${UI.sodium};--red:${UI.fault};--green:${UI.phos};--purple:${UI.violet};--viz-series-1:${UI.data};--viz-series-2:${UI.sodium};--viz-series-3:${UI.violet}}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--background);color:var(--foreground);font:16px/1.5 "IBM Plex Sans Condensed","Segoe UI",system-ui,sans-serif}
+body,h1,h2,h3,p{margin:0}
+body{border-top:4px solid var(--orange)}
+h1,h2,h3{font-family:"Arial Narrow","Segoe UI",system-ui,sans-serif;font-weight:700;letter-spacing:-.025em;line-height:1.16}
+h1{font-size:clamp(1.55em,5vw,2.15em)}h2{font-size:1.32em}h3{font-size:1.08em}
+button,input,textarea,select{font:inherit;color:inherit;min-width:0;max-width:100%}
+button,summary,select{cursor:pointer}
+.btn{font-weight:600;line-height:1.25;border-radius:4px;min-height:44px;padding:.52em .87em;background:var(--muted);border:1px solid var(--border);white-space:normal;overflow-wrap:anywhere}
+.btn-primary,.btn[aria-pressed="true"]{background:var(--orange);color:${UI.bg};border-color:var(--orange)}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--viz-series-1)}
+.btn:not(:disabled):hover{border-color:var(--viz-series-1);box-shadow:0 0 0 1px var(--viz-series-1)}
+:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+.btn:disabled{opacity:.6;cursor:default}
+.form-label{display:flex;flex-direction:column;min-width:0;gap:.32em}
+.form-select,.form-control{width:100%;background:var(--card);border:1px solid var(--border);padding:.5em .55em;border-radius:3px;font-family:var(--rz-mono);min-height:44px}
+textarea{resize:vertical}
+.viz-row{display:flex;align-items:center;flex-wrap:wrap;gap:.55em}
+.viz-controls{display:grid;gap:.85em;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}
+.viz-controls .form-label{justify-content:end}
+#sz-relief{max-width:860px;margin:0 auto;padding:1em clamp(.8em,4vw,2em) 4em}
+#sz-relief .rz-city{display:grid;gap:.3em;color:var(--orange)}
+#sz-relief .rz-city svg{width:100%;max-height:92px}
+#sz-relief .rz-files{border-top:1px solid var(--rz-line);margin-top:1.5em;padding-top:.55em}
+${common}
+#sz-relief{--rz-print:${UI.stock};--rz-ink:${UI.type};--rz-line:${UI.rule2};--rz-dim:${UI.muted};--rz-note:${UI.violet}}
+#sz-relief .rz-mark span,#sz-relief .rz-label{color:var(--orange)}
+#sz-relief .rz-mark{letter-spacing:-.045em;font-size:1.32em}
+#sz-relief .rz-mast{padding-top:0}
+#sz-relief .rz-ticket{border-inline-start-width:6px;box-shadow:inset 0 -4px ${UI.crease}}
+#sz-relief .rz-ticket .rz-micro{color:${UI.carbon};opacity:1}
+#sz-relief .rz-tape{color:${UI.data};background:${UI.panel}}
+#sz-relief .rz-coach{color:${UI.violet}}
+#sz-relief .rz-key{color:${UI.paper}}
+#sz-relief .rz-good{color:${UI.phos}}
+#sz-relief .rz-bad,#sz-relief [data-warning]{color:${UI.fault}}
+#sz-relief .rz-job h3{font-size:1.18em}
+@media(max-width:420px){#sz-relief .rz-mast .rz-sub{order:3;width:100%}#sz-relief .rz-mast{gap:.25em}#sz-relief .rz-stages>div{font-size:.7em}.btn{padding:.5em .66em}}
+`;
+}
+
+function reliefMount(root,joined=false) {
+  const engine=reliefEngine(), key='signalzero.relief.v1';
+  const el=root.querySelector('[data-work]'),status=root.querySelector('[data-save]');
+  const warn=str=>{status.textContent=str;};
+  const cant='Progress is kept in this window only. Save a progress file before you close it.';
+  const local=()=>{
+    try {return JSON.parse(window.localStorage.getItem(key)||'null');}
+    catch{warn(cant);return null;}
+  };
+  const saved=local();
+  let latest=JSON.stringify(saved);
+  let controller=reliefController(engine,saved);
+  const invalid=new Map();
+  const state=()=>controller.state();
+  function save(){
+    const serialized=JSON.stringify(controller.snapshot());
+    if(latest===serialized)return;
+    try{
+      // A stale tab must never silently replace work saved on another shift.
+      const prior=JSON.parse(window.localStorage.getItem(key)||'null');
+      if(latest!==null&&JSON.stringify(prior)!==latest){
+        warn('Progress changed in another window. Save a progress file here or return to the newer copy.');return;
+      }
+      window.localStorage.setItem(key,serialized);
+      latest=serialized;warn('');
+    }catch{warn(cant);}
+  }
+  const edited=save;
+  function render(move='',keep=false){
+    const cur=state(),v=cur.v;
+    const folded=new Map();
+    if(keep)for(const d of el.querySelectorAll('details[data-fold]'))folded.set(d.dataset.fold,d.open);
+    el.innerHTML=reliefView(cur);
+    invalid.clear();
+    if(keep)for(const d of el.querySelectorAll('details[data-fold]')){
+      if(folded.has(d.dataset.fold)&&!(move==='trial'&&d.dataset.fold==='test'))d.open=folded.get(d.dataset.fold);
+    }
+    if(!move)return;
+    const target=move.startsWith('choice')?el.querySelector(`[data-choice="${move.slice(6)}"]`):el.querySelector(`[data-section="${move}"]`);
+    if(!target)return;
+    const action=target.matches('button')?target:target.querySelector('[data-area],button:not(:disabled),select,input');
+    if(action&&!action.closest('details:not([open])'))action.focus({preventScroll:true});
+    if(!move.startsWith('choice'))target.scrollIntoView?.({behavior:'instant',block:'nearest'});
+  }
+  function replace(raw){
+    const res=reliefProgress(engine).decode(JSON.parse(JSON.stringify(raw)));
+    if(!res||res.invalid||Object.keys(res.log).length!==Object.keys(raw[1]||{}).length)throw Error('Choose an intact Relief shift progress file.');
+    controller=reliefController(engine,raw);
+    render('ticket');
+    latest=null;save();
+  }
+  function edit(input) {
+    const j=Number(input.dataset.field),{m,s,e}=state();
+    const good=controller.entry(j,input.value);
+    const f=m.all[j];
+    if(!good)invalid.set(j,f.name+' needs '+(f.choices?'one of the listed options.':'a whole number from '+f.lo+' to '+f.hi+'.'));
+    else invalid.delete(j);
+    input.setAttribute('aria-invalid',String(!good));
+    const changed=e.dirty(s);
+    const ok=changed&&!invalid.size;
+    const warning=el.querySelector('[data-warning]');
+    warning.textContent=[...invalid.values()].join(' ');
+    el.querySelector('[data-do="deploy"]').disabled=!ok;
+    el.querySelector('[data-do="discard"]').disabled=!changed&&!invalid.size;
+    for(const btn of el.querySelectorAll('[data-do="try"]'))btn.disabled=!ok;
+    const trial=el.querySelector('[data-section="trial"]');
+    if(trial)trial.textContent='';
+    const hint=el.querySelector('[data-section="status"]');
+    if(hint)hint.textContent='';
+    el.querySelector('[data-delta]').innerHTML=ok?reliefDelta(state()):'';
+    for(const box of el.querySelectorAll('[data-sketch]'))box.innerHTML=invalid.size?'':reliefSketch(m,Number(box.dataset.sketch),s.draft);
+    if(good)edited();
+  }
+  function step(doWhat,value){
+    if(doWhat==='csv'){reliefDownload('signal-zero-relief.csv',controller.csv(),'text/csv');return;}
+    if(invalid.size&&!['discard','back','board'].includes(doWhat)){
+      el.querySelector('[aria-invalid="true"]')?.focus();
+      return;
+    }
+    const before=state(),oldPhase=before.s.phase;
+    controller.act(doWhat,value);
+    const {v,s,m}=state();
+    let destination=v.focus||'';
+    if(destination==='status'&&!v.notice)destination='';
+    render(destination,before.s===s&&oldPhase===s.phase&&!['board','resume'].includes(doWhat));
+    save();
+  }
+  el.addEventListener('click',ev=>{
+    const b=ev.target.closest('button[data-do]');
+    if(b&&!b.disabled)step(b.dataset.do,b.dataset.v);
+  });
+  el.addEventListener('input',ev=>{
+    const f=ev.target;
+    if(f.hasAttribute('data-notes')){controller.memo(f.value);edited();}
+    else if(f.hasAttribute('data-field')&&f.tagName==='INPUT')edit(f);
+  });
+  el.addEventListener('change',ev=>{
+    const f=ev.target;
+    if(f.hasAttribute('data-area'))step('area',f.value);
+    else if(f.hasAttribute('data-field')&&f.tagName==='SELECT')edit(f);
+  });
+  render();
+  reliefFiles(root,()=>controller,replace,joined);
+  return {state,step,save,replace};
+}
+
+function reliefDownload(name,contents,format){
+  const url=URL.createObjectURL(new Blob([contents],{type:format+';charset=utf-8'}));
+  const a=document.createElement('a');
+  a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+
+function reliefHost(documentText){
+  const params=new URLSearchParams(location.search);
+  if(params.has('playtest')||params.has('lesson'))return;
+  const marker='data-relief-launch';
+  let onScreen=false;
+  function launch(source){
+    if(onScreen)return;
+    const dialog=document.createElement('dialog'),frame=document.createElement('iframe');
+    const bar=document.createElement('div'),exit=document.createElement('button');
+    dialog.setAttribute('aria-label','Relief shift');
+    dialog.style.cssText='box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;border:0;background:var(--bg);color:var(--paper);width:100%;max-width:100%;height:100%;max-height:100%;z-index:2147483646;pointer-events:auto';
+    bar.style.cssText='height:54px;display:flex;align-items:center;padding:0 1em;border-bottom:1px solid var(--rule2)';
+    exit.type='button';exit.className='btn ghost';exit.textContent='← Return to SIGNAL//ZERO';
+    exit.style.cssText='pointer-events:auto;min-height:44px;color:var(--paper)';
+    frame.setAttribute('title','Relief shift work orders');
+    frame.style.cssText='display:block;width:100%;height:calc(100% - 54px);border:0;pointer-events:auto';
+    frame.srcdoc=documentText;
+    bar.appendChild(exit);dialog.append(bar,frame);
+    const leave=()=>{
+      if(!onScreen)return;
+      onScreen=false;
+      if(dialog.open&&dialog.close)dialog.close();
+      dialog.remove();
+      if(source?.isConnected)source.focus();
+    };
+    exit.addEventListener('click',leave);
+    dialog.addEventListener('cancel',event=>{event.preventDefault();leave();});
+    dialog.addEventListener('keydown',event=>event.stopPropagation());
+    document.body.appendChild(dialog);
+    onScreen=true;
+    if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');
+    exit.focus();
+  }
+  function attach(){
+    const menu=document.querySelector('#title .tt-menu')||document.querySelector('#loading .instead')||
+      document.querySelector('#loading.day [data-day="course"]')?.parentElement;
+    if(!menu||menu.querySelector('['+marker+']'))return;
+    const b=document.createElement('button'),s=document.createElement('small');
+    b.type='button';b.className='btn';b.setAttribute(marker,'');
+    b.append('Relief shift');s.textContent='50 practical calls';b.appendChild(s);
+    b.addEventListener('click',()=>launch(b));
+    if(menu.lastElementChild&&menu.closest?.('#title'))menu.insertBefore(b,menu.lastElementChild);
+    else menu.appendChild(b);
+  }
+  const watcher=new MutationObserver(changes=>{
+    for(const item of changes)if(item.addedNodes.length){attach();break;}
+  });
+  // Only the title container and the fallback screen can create a launcher.
+  const ui=document.getElementById('ui'),loading=document.getElementById('loading');
+  if(ui)watcher.observe(ui,{childList:true});
+  if(loading)watcher.observe(loading,{childList:true,subtree:true});
+  attach();
+  if(params.has('relief'))launch();
+}
+
+function reliefInstall(base,doc){
+  if(typeof base!=='string'||!/^\s*<!doctype\s+html\b/i.test(base)||
+    !/<title[^>]*>\s*SIGNAL\s*\/\/\s*ZERO\b/i.test(base)||
+    !/\bid=["']loading["']/.test(base)||!/\bid=["']ui["']/.test(base))throw Error('Select a built SIGNAL//ZERO game with its loading screen and interface.');
+  if(/data-sz-relief=["']1["']/.test(base))throw Error('This copy already includes Relief shift. Use the original game to build another copy.');
+  const matches=Array.from(base.matchAll(/<\/body\s*>/gi));
+  const at=matches.length?matches[matches.length-1].index:-1;
+  if(at<0||!/<\/html>/i.test(base.slice(at)))throw Error('The game file is incomplete.');
+  if(!doc.includes('data-relief-app="joined"'))throw Error('Missing Relief shift content.');
+  const arg=JSON.stringify(doc).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+  const ready='<script data-sz-relief="1">\n('+reliefHost.toString()+')('+arg+');\n<'+'/script>\n';
+  return base.slice(0,at)+ready+base.slice(at);
+}
+
+function reliefFiles(root,get,replace,joined) {
+  const {button,lead,detail,row,sub,para}=reliefFormat();
+  const el=root.querySelector('[data-files]');
+  const select=(what,text,accept)=>`<label class="form-label">${text}<input type="file" class="form-control" data-select="${what}" accept="${accept}"></label>`;
+  const progress=detail('Progress files',para('Use a backup to carry your work to another browser or to a combined copy. Your notes are included in the backup. The CSV contains practice results only.')+
+    row(button('Save progress','backup'),button('Export results','results'))+
+    select('load','Restore a backup','.json,application/json')+
+    `<div data-restore hidden>${para('Loading replaces the current Relief shift progress in this browser.')}${row(button('Use this backup','load'),button('Cancel','dismiss'))}</div>`);
+  const bind=joined?'':detail('Add to a copy of SIGNAL//ZERO',para('Choose your built signal-zero.html. The browser creates a separate file with Relief shift on the title menu. The original stays untouched. Only use a copy of the game you trust.')+
+    select('host','Original game','.html,text/html')+
+    row(button('Save combined game','combine','','',true))+
+    sub('Progress is stored separately from the campaign. Save a backup first to carry it to the combined file.'));
+  el.innerHTML=progress+bind+`<div role="status" data-feedback></div>`+
+    sub('Simulated equipment · No real network connection. Unofficial Network+ practice for N10-009.');
+  const message=t=>{el.querySelector('[data-feedback]').textContent=t;};
+  let host=null,backup=null;
+  const accept=el.querySelector('[data-restore]');
+  el.addEventListener('change',event=>{
+    const f=event.target,file=f.files?.[0]||null;
+    if(f.dataset.select==='host'){
+      host=file;
+      el.querySelector('[data-do="combine"]').disabled=!host;
+    }
+    if(f.dataset.select==='load'){backup=file;accept.hidden=!file;}
+    message('');
+  });
+  function clear(){
+    backup=null;accept.hidden=true;
+    el.querySelector('[data-select="load"]').value='';
+  }
+  el.addEventListener('click',async ev=>{
+    const b=ev.target.closest('button[data-do]');if(!b||b.disabled)return;
+    message('');
+    try{
+      switch(b.dataset.do){
+        case 'results':reliefDownload('relief-results.csv',get().csv(),'text/csv');break;
+        case 'backup':reliefDownload('relief-progress.json',JSON.stringify(get().snapshot()),'application/json');break;
+        case 'load':
+          if(!backup||backup.size>200000)throw Error('Select a Relief shift backup.');
+          replace(JSON.parse(await backup.text()));
+          clear();message('Progress loaded.');return;
+        case 'dismiss':clear();return;
+        case 'combine':
+          if(!host||host.size>120000000)throw Error('Choose a built game under 120 MB.');
+          const base=await host.text();
+          const out=reliefInstall(base,reliefDocument(true));
+          reliefDownload('signal-zero-relief.html',out,'text/html');
+          message('Open signal-zero-relief.html and choose Relief shift on the title menu.');return;
+      }
+      message('Download requested.');
+    }catch(err){message(err instanceof SyntaxError?'This backup is unreadable.':err.message);}
+  });
+}
+
+function reliefRoot(){
+  return `<div id="sz-relief">
+  <div data-work>Preparing the ticket hall…</div>
+  <div class="rz-sub" data-save role="status"></div>
+  <div data-files class="rz-files"></div>
+</div>`;
+}
+
+function reliefStart(){
+  const root=document.getElementById('sz-relief');
+  const mode=document.documentElement.getAttribute('data-relief-app');
+  reliefMount(root,mode==='joined');
+}
+
+function reliefDocument(joined=false){
+  const script=reliefProgram().replace(/<\/script/gi,'<\\/script');
+  return `<!doctype html>
+<html lang="en" data-relief-app="${joined?'joined':'standalone'}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIGNAL//ZERO · Relief shift</title>
+<style>${reliefStyles()}</style></head>
+<body>
+${reliefRoot()}
+<noscript>Enable JavaScript to operate the simulated instruments.</noscript>
+<script>${script}<\/script>
+</body></html>`;
+}
+
+function reliefDelta({e,m,s}){
+  if(!e.dirty(s))return '';
+  const {sub,changeList}=reliefFormat(),gap=e.evidence(m,s,s.draft).blind;
+  const why=gap.length?sub('You have no fault reading for '+gap.map(g=>m.labels[g]).join(', ')+'. Go back to the meters to investigate, or continue for practice.'):'';
+  return changeList(m,s.live,s.draft)+why;
+}
+
+function reliefProgram(){
+  const parts=[
+    fieldTools,
+    concourse,
+    riser,
+    v6ward,
+    radio,
+    fabric,
+    quay,
+    dispatch,
+    recovery,
+    district,
+    reliefEngine,
+    patchbay,
+    remote,
+    reliefProgress,
+    reliefController,
+    reliefMarkup,
+    reliefSketch,
+    reliefFormat,
+    reliefTicket,
+    reliefEvidenced,
+    reliefRead,
+    reliefChange,
+    reliefSign,
+    reliefReport,
+    reliefBoard,
+    reliefView,
+    reliefSkyline,
+    reliefStyles,
+    reliefMount,
+    reliefDownload,
+    reliefHost,
+    reliefInstall,
+    reliefFiles,
+    reliefRoot,
+    reliefStart,
+    reliefDocument,
+    reliefDelta,
+    reliefProgram
+  ];
+  const brand='const PLACE='+JSON.stringify(PLACE)+', UI='+JSON.stringify(UI)+';\n';
+  return '(function(){\n"use strict";\n'+brand+parts.map(fn=>fn.toString()).join('\n\n')+'\nreliefStart();\n})();';
+}
+reliefStart();
+})();</script>
+</body></html>

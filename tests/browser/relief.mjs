@@ -1,0 +1,63 @@
+// Run with node tests/browser/relief.mjs after npm run build and npx playwright install chromium.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const at = file => new URL('../../dist/' + file, import.meta.url).href;
+const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
+const errors = [];
+try {
+  for (const width of [320, 768, 1366]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 760 } });
+    const p = await ctx.newPage();
+    p.on('pageerror', err => errors.push(String(err)));
+    const click = (action, key = '') => p.locator(`button[data-do="${action}"][data-v="${key}"]:visible`).first().click();
+    async function fits() {
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(overflow <= 1, width + 'px screen overflowed by ' + overflow);
+    }
+    await p.goto(at('relief-shift.html'));
+    await p.getByRole('heading', {name:'Two green lights'}).waitFor();
+    await fits();
+    for (const k of [0,1,2]) {
+      await click('measure', k);
+      await click(k === 2 ? 'control' : 'problem', k);
+    }
+    await click('prepare');
+    await p.locator('[data-field="0"]').selectOption('01');
+    await p.locator('[data-field="1"]').selectOption('02');
+    await fits();
+    await click('deploy');
+    for (const k of [0,1,2]) await click('measure', k);
+    await click('sign');
+    await click('judge', 0);
+    await p.reload();
+    await p.locator('[data-choice="0"][aria-pressed="true"]').waitFor();
+    await click('judge', 2);
+    await click('submit');
+    await p.getByText('Site restored', {exact:false}).first().waitFor();
+    await fits();
+    await click('board');
+    await p.locator('[data-area]').selectOption('9');
+    await click('solo', 49);
+    await p.getByRole('heading', {name:'The departure board'}).waitFor();
+    await fits();
+    await ctx.close();
+  }
+  const p = await browser.newPage();
+  p.on('pageerror', err => errors.push(String(err)));
+  await p.goto(at('signal-zero.html'));
+  const launch = p.locator('[data-relief-launch]:visible').first();
+  await launch.click();
+  const relief = p.frameLocator('dialog[aria-label="Relief shift"] iframe');
+  await relief.getByRole('heading', {name:'Two green lights'}).waitFor();
+  await p.getByRole('button', {name:/Return to SIGNAL/}).click();
+  await launch.waitFor();
+  assert.equal(await p.locator('dialog[aria-label="Relief shift"]').count(), 0);
+  await p.goto(at('signal-zero.html') + '?playtest=relief');
+  await p.waitForSelector('#title, #loading .fail');
+  assert.equal(await p.locator('[data-relief-launch]').count(), 0);
+  assert.deepEqual(errors, []);
+  console.log('Relief shift · standalone, resume, mobile and title checks passed.');
+} finally {
+  await browser.close();
+}
