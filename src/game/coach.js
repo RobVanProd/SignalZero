@@ -24,7 +24,10 @@ export class Coach {
     if (this.steps && this.app.progress?.coachBasics) for (const s of this.steps) if (s.basic) this.done.add(s.id);
   }
 
-  get active() { return !!(this.steps && this.app.settings.coach !== false && (this.app.mode === 'campaign' || this.app.mode === 'replay')); }
+  get active() {
+    if (this.app.challenge?.call) return !!(this.steps && this.app.challenge.guided);
+    return !!(this.steps && this.app.settings.coach !== false && (this.app.mode === 'campaign' || this.app.mode === 'replay'));
+  }
 
   /** Index of the next step: the first one after the furthest step completed (earlier skipped steps stay skipped). */
   nextIndex() {
@@ -132,7 +135,10 @@ export class Coach {
    */
   onCommand(dev, line, result) {
     if (!this.active) return [];
-    const s = this.current();
+    const current = this.current();
+    // A typed change has no fill button. Still explain a rejected command on that step.
+    const s = this.app.challenge?.call && current?.text && !current.cmd
+      ? { ...current, cmd: { dev: current.where, text: current.text } } : current;
     if (!s || !s.cmd) return [];
     const out = (result.lines || []).map(l => (typeof l === 'string' ? l : l.text || '')).join('\n');
     const rejected = /% Incomplete command|% Invalid input|% Ambiguous command|% Unknown command|not recognized as an internal|command not found/.test(out);
@@ -144,7 +150,7 @@ export class Coach {
     }
     if (dev === s.cmd.dev && rejected) {
       const why = /Incomplete/.test(out) ? 'IOS needs more words to know what you mean.' : /Ambiguous/.test(out) ? 'That abbreviation matches more than one command.' : /Invalid input/.test(out) ? 'The ^ marks the first word IOS did not accept.' : 'That command is not available here.';
-      return [{ t: 'note', text: `${why} For this step type exactly: ${s.cmd.text}  (or click the command in NEXT STEP on the right). Typing "?" after a word lists what can come next.` }];
+      return [{ t: 'note', text: `${why} For this step type exactly: ${s.cmd.text}  ${current.cmd ? '(or click the command in NEXT STEP on the right).' : '(enter it at the prompt).'} Typing "?" after a word lists what can come next.` }];
     }
     return [];
   }

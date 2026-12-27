@@ -2,11 +2,12 @@
 
 What the shift trains, incident by incident. Builds on the v0.2 plan in [`prototype/v0.2/NETWORK_PLUS_CURRICULUM_PLAN.md`](../prototype/v0.2/NETWORK_PLUS_CURRICULUM_PLAN.md). Objective titles are paraphrased from CompTIA's published N10-009 objectives. Unofficial.
 
-The game keeps separate practice records for the shift, the course and the relief crew.
+[Choose a guided file and independent follow-up for each objective](PRACTICE_MAP.md). The campaign, Call desk, Relief shift and exam course maintain separate evidence.
 
 - **The shift** (Lesson 1, incidents, Night Shift challenges): practice on a simulated network. It covers part of the exam, in depth. This document describes it.
 - **The Network+ course:** all 25 objectives of the exam, as manual pages, questions, practical exercises and mock exams. [`EXAM_COURSE.md`](EXAM_COURSE.md) describes it, with its own record and its own test.
 
+- **[Call desk](CALL_DESK.md)** adds 48 cases in the room. A solo close requires the requested observations before the first change, working services, fresh user tests and no hints or additional monitored outages. It never contributes to the independent random-ticket count.
 - **[Relief shift](RELIEF_SHIFT.md)** adds 40 focused repairs and 10 mixed calls. A receipt records a verified repair, a prediction about a changed setting and whether the player solved the order at a different site later. These receipts leave the existing exam and campaign rules unchanged.
 
 ## Evidence ladder (per objective)
@@ -53,7 +54,9 @@ The original facilitator links (`?playtest` and `?lesson`) retain coaching on M0
 
 Each challenge: random site octet, VLAN IDs and subnet octets that deliberately do **not** match the campaign's "VLAN n = 10.x.n.0" convention; healthy build verified; faults injected; reference repair applied to a copy to prove solvability; ticket shows only user symptoms and change-record noise. Every ticket also counts for 5.1, the method: closing one takes a finding, a change and a proof.
 
-## What the simulator covers
+## What the original room simulation covers
+
+This table describes the campaign and random ticket engine. The separate Relief shift instruments add cloud, wireless and recovery practice. The [coverage table](PRACTICE_COVERAGE.csv) distinguishes the four records.
 
 | Coverage | Objectives |
 |---|---|
@@ -65,7 +68,9 @@ Each challenge: random site octet, VLAN IDs and subnet octets that deliberately 
 
 Domain weights: concepts 23 %, implementation 20 %, operations 19 %, security 14 %, troubleshooting 24 %.
 
-## Next simulated content, in priority order (only after the playtest gate)
+## Candidates for further integration into the 3D room
+
+The items below were on the original room roadmap. Some are now playable in the separate workbench. A supervised learner trial should still test what transfers.
 
 1. Wireless (2.3) as a deep system: AP placement, channel overlap, band steering, WPA2/3-Enterprise vs PSK, roaming.
 2. First-hop redundancy (2.1) with a WAN failover incident. (OSPF: done, M12.)

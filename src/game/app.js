@@ -8,6 +8,8 @@ import { Engine, wallClock } from '../engine/engine.js';
 import { buildDistrict, patchConnect, patchDisconnect, PATCH_PANEL } from '../content/district.js';
 import { MISSIONS, enableFlows, buildMissionStart } from '../content/missions.js';
 import { generateChallenge, ChallengeRun, healthReport } from '../content/challenges.js';
+import { CalloutRun } from './callouts.js';
+import { takeCallout, showCallStatus } from '../ui/callouts.js';
 import { Campaign, restoreShift } from './campaign.js';
 import { Coach } from './coach.js';
 import { execute, saveFile as cliSave, createSession } from '../cli/index.js';
@@ -330,14 +332,18 @@ export class App {
     this.hideTitle();
     const seed = opts?.seed ?? (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
     let ch;
-    try { ch = generateChallenge(seed, opts); } catch (e) { console.error(e); this.goHome(); ask({ title: 'No ticket this time', text: 'The generator found no fault here that it could also repair. Try again: every attempt builds another network.', cancel: null }); return; }
-    this.challenge = new ChallengeRun(ch);
+    try {
+      ch = generateChallenge(seed, opts);
+      this.challenge = opts?.call ? new CalloutRun(ch, opts.call, opts.guided) : new ChallengeRun(ch);
+    } catch (e) { console.error(e); this.goHome(); ask({ title: 'No ticket this time', text: 'The generator found no fault here that it could also repair. Try again: every attempt builds another network.', cancel: null }); return; }
     this.challengeHint = '';
     this.campaign = null;
     this.coach.reset(null);
+    this.hud.setCoach(this.coach);
     this.startEngine(ch.eng, 'challenge');
     this.telemetry.log('challenge-start', { seed, faults: ch.faults.map(f => f.id) });
     this.world.controls.enabled = false;
+    if (this.challenge.call) { takeCallout(this); this.evaluate('action'); return; }
     S.ticket(this, ch, () => { this.telemetry.log('incident-go'); this.world.controls.enabled = true; this.hud.say('Ticket accepted. Users are waiting. Start where they are.', 'NIGHT SHIFT'); this.evaluate('action'); });
     this.evaluate('action');
   }
@@ -356,6 +362,7 @@ export class App {
   mission() { return this.campaign ? this.campaign.mission : null; }
 
   missionInfo() {
+    if (this.challenge?.call) return { code: this.challenge.call.id + ' · CALL DESK', title: this.challenge.call.title };
     if (this.campaign) { const m = this.campaign.mission; return { code: m.code, title: m.title }; }
     if (this.challenge) return { code: 'NIGHT SHIFT', title: `Ticket INC-${String(this.challenge.ch.seed).slice(-6)}` };
     return null;
@@ -499,6 +506,7 @@ export class App {
     const goals = h0.flows.map(f => ({ label: f.label, ok: f.ok }));
     if (h0.storm) goals.unshift({ label: 'No switching loop', ok: false });
     this.toll.note(districtStates(this.eng.s));
+    if (run.call) return showCallStatus(this, ev, h0, goals);
     this.lastEval = { status: ev.status, goals, evidence: [{ label: 'Verify from a user device after your fix (curl, ping, renew…)', ok: ev.status === 'won' }], constraints: [] };
     this.hud.setMission({ code: `NIGHT SHIFT · ${run.hints ? 'WITH HINTS' : 'UNGUIDED'}`, title: `INC-${String(run.ch.seed).slice(-6)}`, task: run.ch.ticket.join(' ') }, this.lastEval);
     if (ev.status === 'won' && !run.reported) {
@@ -514,6 +522,7 @@ export class App {
   hintsAllowed() { return !!(this.campaign || this.challenge); }
 
   currentHint() {
+    if (this.challenge?.call) return this.challenge.help();
     if (this.challenge) { // one for each fault; after that they would only come round again
       const { hints, ch } = this.challenge;
       return { next: hints < ch.faults.length ? hints + 1 : null, label: hints ? 'Show another hint' : 'Show a hint (the ticket then no longer counts as unguided)', text: this.challengeHint || '' };
@@ -526,6 +535,7 @@ export class App {
   useHint() {
     if (!this.currentHint().next) return; // all shown
     this.dirty = true;
+    if (this.challenge?.call) { this.challenge.requestHelp(); this.evaluate('tick'); return; }
     if (this.challenge) { this.challengeHint = [this.challengeHint, this.challenge.hint()].filter(Boolean).join('\n\n'); this.telemetry.log('hint', { mode: 'challenge' }); this.evaluate('tick'); return; }
     const r = this.campaign.useHint();
     this.telemetry.log('hint', { mission: this.campaign.mission.id, tier: r.tier });
@@ -604,7 +614,10 @@ export class App {
   }
 
   openEditor(spec, onDone) {
-    openEditor(this, spec, onDone);
+    openEditor(this, spec, () => {
+      onDone?.();
+      if (this.term.ov) this.term.renderSide();
+    });
   }
 
   focusTerminal() { if (this.term.ov && !this.touch) this.term.input?.focus(); }

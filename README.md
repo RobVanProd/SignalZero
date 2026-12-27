@@ -8,11 +8,15 @@ A first-person network operations game, and a course for the CompTIA Network+ ex
 
 ## Play
 
-**On this branch** choose **Relief shift** on the title screen for 50 more hands-on work orders. Start with **Two green lights**. Measure the two desk connections and try a print job before moving cables. Repeat at another site without the walkthrough, then take a mixed call.
+**New to networks?** Start with **Lesson 1**, then take the night shift. All twelve campaign incidents now have an optional coach. After an incident, close a similar call from a different network without help.
+
+- **[Call desk](docs/CALL_DESK.md)** has 48 additional room cases. Type changes in the device consoles, collect findings before editing and test each caller’s service after the last change.
+- **[Relief shift](docs/RELIEF_SHIFT.md)** has 50 hands-on work orders. In **Two green lights**, trace two connections and run a print job before moving any patch cords.
+- Use the [Network+ practice map](docs/PRACTICE_MAP.md) to pick a guided file, a solo test and a course practical for each N10-009 objective.
 
 Open [the combined offline game](dist/signal-zero.html) or [just Relief shift](dist/relief-shift.html) using GitHub’s **Download raw file** button. Open the downloaded HTML in a browser. The separate workbench needs no installation, WebGL or network. See the [work orders and instructor guide](docs/RELIEF_SHIFT.md). The public site below follows the default branch.
 
-**[Play SIGNAL//ZERO live](https://robvanprod.github.io/SignalZero/)**: no download or installation required.
+**[Play the default branch live](https://robvanprod.github.io/SignalZero/)**. Download the combined game above for the added missions on this branch.
 
 GitHub Pages automatically tests, builds and deploys the latest source when changes are pushed to the default branch (`ccr-4b891939-1lgafn`). The deployment can also be started manually from the repository's **Actions → Deploy game to GitHub Pages** workflow.
 
@@ -37,6 +41,8 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 | **Lesson 1: Next hop** (start here; a 2D bench, not the 3D world) | How a host decides where to send a packet: address and prefix length, ARP for the next hop, the default gateway, the return path. It shows a working network first, then guided use, a changed example, one fault, and an unguided case. See [`docs/apprenticeship/`](docs/apprenticeship/). |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (12 incidents, one persistent network, all 12 with a step-by-step coach) | Guided: physical patching, DHCP service failure, stale DNS and client cache, a default route that is configured but not installed, VLAN and ACL segmentation, a broadcast storm with an aftershock, DHCP relay, new subnets for 50 cameras, duplex mismatch and voice quality, rogue DHCP, IPv6 dual stack, OSPF to a branch over SSH. |
+| **Call desk** | 22 single faults, 20 pairs and six triple-fault cases in the room. Each comes with a guide, a solo mode and three site layouts. |
+| **Relief shift** | 40 focused work orders and ten mixed calls with live meters, a test copy, rollback and a handover. Works without WebGL. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. |
 | **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 22, a trouble ticket that names symptoms only. The generator proves each challenge is solvable before handing it out. |
 | **Skill evidence** | Per N10-009 objective: guided → unguided → delayed (24 h or more later) → transfer (self-reported). |
@@ -65,7 +71,7 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 src/engine/     deterministic network engine (no DOM): L1 negotiation, 802.1Q, PVST+/RSTP, IPv4 and IPv6 routing, OSPF,
                 ACLs, PAT, DHCP/DNS/HTTPS services, packet path tracing, simulated clock
 src/cli/        device shells: Cisco IOS-style (modes, abbreviations, ?, Tab), Windows cmd, Ubuntu shell, SSH between them
-src/content/    the district topology, 12 missions, challenge generator + fault library, coach, N10-009 map
+src/content/    the district topology, 12 missions, 48 call files, challenge generator + fault library, coach, N10-009 map
 src/relief/     10 sites, 50 additional work orders, meters, walkthrough, practice records and offline launcher
 src/exam/       the course: syllabus, 25 chapters, practical exercises, figures, question bank (no DOM)
 src/game/       campaign, challenge, lesson and course runtime, skill evidence, saves, playtest log, app controller, audio
@@ -97,6 +103,6 @@ node scripts/playtest-report.mjs roster.json    # score exported playtest logs a
 - **Exam: nobody has yet sat it after this course.** The course covers every point of the published objectives, and it has its own bar for "ready". Whether people who reach that bar pass the real exam is an open question with a test attached ([`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md)). Until then, treat the bar as a study aid and check yourself with an independent practice test.
 - **Simulation, missions, generator and course:** covered by automated tests ([`docs/QA_AND_NEXT_ITERATION.md`](docs/QA_AND_NEXT_ITERATION.md)).
 - **Realism:** the server consoles print the same as the real Ubuntu tools on all 210 recorded commands; in Lesson 1, 110 of 111 commands and all 10 frame captures match real Linux kernels ([`docs/apprenticeship/VALIDATION.md`](docs/apprenticeship/VALIDATION.md)). Cisco IOS and Windows output has not been compared with real devices ([`docs/SIMULATION_MODEL.md`](docs/SIMULATION_MODEL.md)).
-- **Rendering:** exercised in headless Chromium with a software WebGL 2 implementation, not on real GPUs or phones. Frame rate on real devices is unmeasured. Whether the art style helps or hinders reading the network over a full shift is untested.
+- **Rendering.** The original game was exercised in headless Chromium with software WebGL 2. The added Call desk and Relief shift browser tests still need a Chromium run. Frame rate on real devices is unmeasured. Whether the art style helps or hinders reading the network over a full shift is untested.
 
 Unofficial. Not affiliated with or endorsed by CompTIA or Cisco. Network+ is a trademark of CompTIA. The course's questions are written for this game; none comes from the real exam. Addresses use RFC 1918 and documentation ranges (198.51.100.0/24, 203.0.113.0/24); domains use `.example`. Third-party licenses (three.js MIT; fonts SIL OFL 1.1): [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).

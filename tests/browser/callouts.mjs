@@ -1,0 +1,64 @@
+// Run with node tests/browser/callouts.mjs after a build and npx playwright install chromium.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+async function smokeCallDesk(page) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const url = new URL('../../dist/signal-zero.html', import.meta.url).href;
+  await page.goto(url);
+  await page.locator('#title').waitFor({timeout: 60000});
+  await page.getByRole('button', {name: /Call desk/}).click();
+  await page.locator('[data-case="C01"]').click();
+  await page.locator('[data-guided="yes"]').click();
+  await page.locator('[data-take-call="C01"]').click();
+  assert.equal(await page.evaluate(() => window.SZ.coach.current().text), 'ipconfig /all');
+  const consoleAt = async host => {
+    await page.evaluate(dev => {
+      const app = window.SZ;
+      if (app.term.ov) app.closeOverlay();
+      app.testApi().open(dev);
+    }, host);
+    return page.getByRole('textbox', {name: 'command', exact: true});
+  };
+  const send = async (box, text) => { await box.fill(text); await box.press('Enter'); };
+  const ward = await consoleAt('NURSE-STATION');
+  await send(ward, 'ipconfig /all');
+  const floor = await consoleAt('DIST-SW-B');
+  for (const line of ['enable', 'show interfaces status', 'configure terminal', 'interface g0/2']) await send(floor, line);
+  assert.equal(await page.getByRole('button', {name: 'no shutdown', exact: true}).count(), 0);
+  await send(floor, 'no shutdown');
+  await page.waitForFunction(() => window.SZ.lastEval?.status === 'verify');
+  await send(await consoleAt('DISPATCH-01'), 'curl https://clinic.ops.example/health');
+  assert.equal(await page.evaluate(() => window.SZ.challenge.done), false);
+  await send(await consoleAt('NURSE-STATION'), 'curl https://clinic.ops.example/health');
+  await page.getByRole('button', {name: 'New layout', exact: true}).waitFor();
+  const first = await page.evaluate(() => window.SZ.challenge.ch.seed);
+  const check = await page.evaluate(() => ({
+    record: window.SZ.progress.callouts.C01, tickets: window.SZ.progress.challenges.length,
+  }));
+  assert.equal(check.record.closed, 1);
+  assert.equal(check.record.firstSolo, undefined);
+  assert.equal(check.tickets, 0);
+  await page.getByRole('button', {name: 'New layout', exact: true}).click();
+  await page.locator('[data-guided="no"]').click();
+  await page.locator('[data-take-call="C01"]').click();
+  assert.notEqual(await page.evaluate(() => window.SZ.challenge.ch.seed), first);
+  assert.equal(await page.evaluate(() => window.SZ.coach.active), false);
+  await consoleAt('NURSE-STATION');
+  await page.getByRole('button', { name: /Call the coach/ }).click();
+  assert.equal(await page.evaluate(() => window.SZ.coach.active), true);
+  await page.goto(url + '?playtest=1');
+  await page.locator('#title').waitFor();
+  assert.equal(await page.getByRole('button', {name: /Call desk/}).count(), 0);
+  assert.deepEqual(errors, []);
+}
+
+const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
+try {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 820 } });
+  await smokeCallDesk(page);
+  console.log('Call desk · room consoles, user proof, guided and solo records and facilitator isolation passed.');
+} finally {
+  await browser.close();
+}
