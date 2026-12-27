@@ -2,9 +2,10 @@ import { h, overlay } from './dom.js';
 import { sheet } from './forms.js';
 import { CALLS } from '../content/callouts.js';
 import { nextCallSite } from '../game/callouts.js';
-import { routeProgress, suggestTopic, trainingSummary } from '../game/training.js';
+import { FOLLOW_UP } from '../content/training.js';
+import { routeProgress, suggestTopic, trainingSummary, trainingReceipt } from '../game/training.js';
 
-function readTraining(app) {
+function readField() {
   let receipts = null, warning = '';
   try {
     receipts = JSON.parse(window.localStorage.getItem('signalzero.relief.v1') || 'null');
@@ -13,10 +14,49 @@ function readTraining(app) {
     }
   } catch {
     receipts = null;
-    warning = 'Field records unavailable. These totals omit Relief shift. Save a progress file in Relief shift before leaving.';
+    warning = 'Field records unavailable. Save a progress file in Relief shift before leaving.';
   }
+  return { receipts, warning };
+}
+
+function readTraining(app) {
+  const { receipts, warning } = readField();
   const rows = routeProgress(app.courseInfo(), app.progress, receipts);
   return { rows, warning, chosen: suggestTopic(rows, app.progress.trainingTopic) };
+}
+
+function openFieldOrder(order, independent, after, note) {
+  const ev = new CustomEvent('sz-relief-order', {
+    cancelable: true,
+    detail: { order, mode: independent ? 'solo' : 'guide', after },
+  });
+  if (document.dispatchEvent(ev)) note.textContent = 'This copy lacks the field workbench. Open the combined game to start ' + order + '.';
+}
+
+export function incidentPractice(app, mission) {
+  const exercise = FOLLOW_UP[mission.id];
+  if (!app.courseOn || !exercise) return null;
+  const { order, title, ask, compare } = exercise;
+  const note = h('p', { class: 'small muted', role: 'status' });
+  const review = h('details', {}, h('summary', { style: { cursor: 'pointer' } }, 'Compare the two repairs'), h('p', {}, compare));
+  function refresh() {
+    const { receipts, warning } = readField();
+    const receipt = trainingReceipt(order, app.progress, receipts);
+    const state = receipt?.later ? 'Repeated independently after a day.' : receipt?.first ? 'Independent repair on file.' :
+      receipt?.closed ? 'Repaired. Try another layout solo.' : 'Return to this report whenever you like. Your shift stays paused.';
+    note.textContent = warning || state;
+    review.hidden = !receipt?.closed;
+  }
+  refresh();
+  const start = solo => h('button', {
+    type: 'button', class: 'btn small', 'data-follow-up': order + (solo ? '-solo' : '-guide'),
+    onclick: () => openFieldOrder(order, solo, refresh, note),
+  }, (solo ? 'Solo' : 'Guided') + ' · ' + order);
+  return h('div', { class: 'sideblock', style: { margin: '12px 0' } },
+    h('h4', {}, 'Try it at another site · ' + title),
+    h('p', {}, ask),
+    h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } }, start(false), start(true)),
+    note, review);
 }
 
 export function trainingOverview(app, open) {
@@ -57,11 +97,7 @@ export function trainingRoute(app, request = null) {
   function launch(id, independent) {
     remember();
     if (id.startsWith('R')) {
-      const ev = new CustomEvent('sz-relief-order', {
-        cancelable: true,
-        detail: { order: id, mode: independent ? 'solo' : 'guide', after: () => change(topic.id) },
-      });
-      if (document.dispatchEvent(ev)) note.textContent = 'This copy lacks the field workbench. Open the combined game to start ' + id + '.';
+      openFieldOrder(id, independent, () => change(topic.id), note);
       return;
     }
     const call = CALLS.find(c => c.id === id);

@@ -2,6 +2,62 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
+async function smokeFollowUp(page) {
+  const errors = [];
+  page.on('pageerror', err => errors.push(err.message));
+  await page.goto(new URL('../../dist/signal-zero.html', import.meta.url).href);
+  await page.locator('#title').waitFor({ timeout: 60000 });
+  await page.getByRole('button', { name: /Begin night shift/ }).click();
+  await page.getByRole('button', { name: 'Start incident' }).click();
+  await page.evaluate(() => {
+    const app = window.SZ;
+    app.patch('P01', 'P04');
+    const console = app.testApi();
+    console.run('ACCESS-SW', 'enable');
+    console.run('ACCESS-SW', 'show interfaces status');
+  });
+  const guided = page.locator('[data-follow-up="R01-guide"]');
+  await guided.waitFor({ timeout: 60000 });
+  const snapshot = () => page.evaluate(() => [window.SZ.campaign.mission.id,
+    window.SZ.campaign.st.results.length, window.SZ.progress.missions.M01.completions]);
+  assert.deepEqual(await snapshot(), ['M01', 1, 1]);
+  for (const mode of ['guide', 'solo']) {
+    const link = page.locator('[data-follow-up="R01-' + mode + '"]');
+    await link.click();
+    const field = page.frameLocator('dialog[aria-label="Relief shift"] iframe');
+    await field.getByRole('heading', { name: 'Two green lights' }).waitFor();
+    assert.equal(await field.locator('html').getAttribute('data-relief-open'), 'R01-' + mode);
+    if (mode === 'guide') {
+      const press = (key, value = '') => field.locator(`button[data-do="${key}"][data-v="${value}"]:visible`).first().click();
+      for (const k of [0, 1, 2]) {
+        await press('measure', k);
+        await press(k === 2 ? 'control' : 'problem', k);
+      }
+      await press('prepare');
+      await press('cord', 0);
+      await press('socket', '01');
+      await press('cord', 1);
+      await press('socket', '02');
+      await press('deploy');
+      for (const k of [0, 1, 2]) await press('measure', k);
+      await press('sign');
+      // The label printer is still online while the visitor loses its port.
+      await press('judge', 1);
+      await press('judge', 2);
+      await press('submit');
+      await field.getByText('Both predictions held', { exact: false }).first().waitFor();
+    }
+    await page.getByRole('button', { name: /Return to SIGNAL/ }).click();
+    await link.waitFor();
+    await page.getByText('Compare the two repairs').waitFor();
+    assert.deepEqual(await snapshot(), ['M01', 1, 1]);
+  }
+  await page.getByRole('button', { name: 'Next incident' }).click();
+  await page.getByRole('button', { name: 'Start incident' }).waitFor();
+  assert.deepEqual(await snapshot(), ['M02', 1, 1]);
+  assert.deepEqual(errors, []);
+}
+
 async function smokeCallDesk(page) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -88,7 +144,10 @@ async function smokeCallDesk(page) {
 const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 820 } });
-  await smokeCallDesk(page);
+  await smokeFollowUp(page);
+  await page.close();
+  const cases = await browser.newPage({ viewport: { width: 1366, height: 820 } });
+  await smokeCallDesk(cases);
   console.log('Call desk · room consoles, user proof, guided and solo records and facilitator isolation passed.');
 } finally {
   await browser.close();

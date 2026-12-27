@@ -4,7 +4,7 @@
 import { h, clear, overlay, ask, fmtDuration, segments } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, stamp, skyline, lightMark, paperMark, formName } from './forms.js';
-import { trainingRoute, trainingOverview } from './training.js';
+import { trainingRoute, trainingOverview, incidentPractice } from './training.js';
 import { callDesk } from './callouts.js';
 import { cityLine } from '../exam/skyline.js';
 import { PLACE, DISTRICT_IDS, districtStates } from '../brand/halden.js';
@@ -20,7 +20,7 @@ import { objective as pageOf } from '../exam/syllabus.js';
 const objTitle = id => OBJECTIVES.find(o => o.id === id)?.title || '';
 const objShort = id => objTitle(id).split(' (')[0];
 const num = m => m.id.slice(1);
-/** The coached incidents in words: "1–4, 11 and 12". */
+/** Name the runs of coached incidents available in this mode. */
 const COACHED = Object.keys(COACH).map(k => Number(k.slice(1))).sort((a, b) => a - b)
   .reduce((runs, n) => { const r = runs[runs.length - 1]; if (r && n === r[1] + 1) r[1] = n; else runs.push([n, n]); return runs; }, [])
   .flatMap(([a, b]) => (b - a > 1 ? [`${a}–${b}`] : a === b ? [a] : [a, b])).join(', ').replace(/, ([^,]*)$/, ' and $1');
@@ -121,6 +121,7 @@ export function debrief(app, m, res, { onNext, onReplay, last, next }) {
     h('div', { class: 'cols' },
       h('div', {}, h('h4', {}, 'What failed'), h('p', {}, d.failure), h('h4', {}, 'The evidence'), h('p', {}, d.evidence)),
       h('div', {}, h('h4', {}, 'The fix'), h('p', {}, d.fix), h('h4', {}, 'Why it works'), h('p', {}, d.why))),
+    incidentPractice(app, m),
     h('h4', {}, 'Use it on real gear'), h('ul', { class: 'clean' }, d.real.map(x => h('li', {}, x))),
     h('h4', {}, 'Common mistakes'), h('ul', { class: 'clean' }, d.pitfalls.map(x => h('li', {}, x))),
     r.changeList?.length ? h('details', {}, h('summary', {}, `Your ${plural(r.changeList.length, 'change')}`), h('ul', { class: 'clean mono small' }, r.changeList.map(c => h('li', {}, c)))) : null,
@@ -258,7 +259,7 @@ export function guide(app) {
     h('ul', { class: 'clean' },
       h('li', {}, 'The simulator checks behavior (does the traffic actually flow?), never a specific command. Any correct fix works; breaking something else fails the "do not break" checks.'),
       h('li', {}, 'After the fix you must prove it from where users are, e.g. curl from the PC. The checklist shows VERIFY when that is the last thing missing.'),
-      h('li', {}, `Incidents ${COACHED} have a coach: the NEXT STEP slip and an orange marker. The others have hints only (each costs reputation). T fast-forwards time when something needs to wait (spanning tree, DHCP retries).`)),
+      h('li', {}, `Incidents ${COACHED} offer a coach. Follow the NEXT STEP slip and the orange marker. Asking for a hint costs reputation. Press T to speed up a wait for spanning tree or DHCP.`)),
     h('h4', {}, 'Which tool answers which question'),
     h('table', { class: 'table' }, h('tbody', {},
       [['Is there a link? At what speed/duplex?', 'show interfaces status · show interfaces g0/x · patch panel LEDs · TDR'],

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRAINING } from '../../src/content/training.js';
+import { MISSIONS } from '../../src/content/missions.js';
+import { TRAINING, FOLLOW_UP } from '../../src/content/training.js';
 import { CALLS } from '../../src/content/callouts.js';
 import { FAULTS } from '../../src/content/challenges.js';
 import { SYLLABUS } from '../../src/exam/syllabus.js';
@@ -60,7 +61,10 @@ test('Training route · a guided closure alone cannot finish a topic or supply c
   assert.ok(list()[0].complete && list()[0].due);
   assert.equal(suggestTopic(list(), '1.2').topic.id, '1.2');
   assert.equal(suggestTopic(list()).topic.id, '1.1');
-  field[1][Number(solo.slice(1)) - 1][4] = now;
+  const repeat = field[1][Number(solo.slice(1)) - 1];
+  repeat[4] = now;
+  assert.ok(list()[0].due, 'one solo result cannot supply delayed evidence');
+  repeat[0] = repeat[2] = 2;
   assert.equal(suggestTopic(list()).topic.id, '1.2');
   const t = TRAINING.find(k => k.focus.startsWith('C') && k.solo.startsWith('C'));
   p.callouts[t.focus] = { closed: 1 };
@@ -88,4 +92,22 @@ test('Skill evidence · a repair counts once even when several topics use it', (
   const noField = trainingSummary(routeProgress(course, p, null));
   assert.equal(noField.closed, 1);
   assert.equal(noField.delayed, 0);
+});
+
+test('Every incident report offers a different focused repair on an objective it shares with the campaign', () => {
+  const engine = reliefEngine(), orders = new Set();
+  assert.deepEqual(Object.keys(FOLLOW_UP), MISSIONS.map(m => m.id));
+  for (const m of MISSIONS) {
+    const next = FOLLOW_UP[m.id];
+    assert.ok(next.ask.endsWith('?') && next.compare.length > 80);
+    assert.ok(!orders.has(next.order));
+    orders.add(next.order);
+    for (let n = 0; n < engine.variants; n++) {
+      const field = engine.prepare(Number(next.order.slice(1)) - 1, n);
+      assert.equal(engine.code(field.i), next.order);
+      assert.equal(field.mixed, false);
+      assert.equal(field.title, next.title);
+      assert.ok(field.skills.some(tag => m.objectives.includes(tag)), m.id);
+    }
+  }
 });

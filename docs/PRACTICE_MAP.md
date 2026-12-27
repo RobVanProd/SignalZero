@@ -47,6 +47,25 @@ Start with **Lesson 1** if the player does not yet know how to read an address a
 | 5.4 Performance issues | R44 → C47 | Choose a path by delay, jitter and loss, then prove that a repaired call sounds clear. | Distinguish congestion, high latency and wireless contention on new traces. | One complaint, four measurements |
 | 5.5 Tools and commands | C10 → C28 | Use name lookups and routing output to isolate two different stale entries. | Choose an appropriate instrument when the familiar console is unavailable. | Six tickets without their tools |
 
+## Continue a campaign incident
+
+Choose **Try it at another site** on the incident report. The shift stays paused while you work. On your return, **Compare the two repairs** opens after you have closed the field order. You can also take any of these orders from Relief shift. They count toward the same 120 work orders.
+
+| Original incident | Follow-up | Question to answer using the instruments |
+| --- | --- | --- |
+| M01 · THE BROKEN LINK | R01 · Two green lights | Both link lights are green at the ticket hall. Which network does each desk actually reach? |
+| M02 · NO ONE HAS AN ADDRESS | R07 · No lease for the spare | The leasing service is running this time. Will the last till get an address and a usable gateway? |
+| M03 · THE WRONG DESTINATION | R91 · Only this desk is wrong | The primary server has the new address. What would make one application or a whole group of desks keep using the old one? |
+| M04 · THE LAST HOP | R09 · A summary with a hole | The outward trip succeeds. Can you route both return networks without diverting either neighbor? |
+| M05 · UNINVITED GUEST | R101 · The four colored outlets | You have moved a guest off the clinic network. How will you check that a new endpoint can reach only its intended service? |
+| M06 · BROADCAST STORM | R54 · A spare that can forward | Both risers are connected. Which one should carry frames now, and which should take over when that path fails? |
+| M07 · A DIFFERENT FLOOR | R18 · An address without a name | A relay serves a different wing using IPv6. Does the client need an address or just additional settings? |
+| M08 · FIFTY CAMERAS | R06 · Room for the late shift | Another floor needs space for a full shift. What is the smallest subnet that leaves the neighboring space untouched? |
+| M09 · MOSTLY WORKING | R44 · A green light on a bad path | A carrier still answers a ping while a call breaks up. What should trigger a move to another path? |
+| M10 · SOMEONE ELSE'S NETWORK | R17 · The second announcement | An unauthorized device advertises an IPv6 gateway. Where should the switch trust incoming announcements? |
+| M11 · THE OTHER STACK | R16 · Who gives the cart a router? | The cart has an IPv6 address. Will it still have a default router after it misses one announcement? |
+| M12 · THE BRANCH CLINIC | R53 · Two route decisions | The routing neighbors are up. Which learned route reaches the table, and which carrier wins at the border? |
+
 ## Where to find a particular skill
 
 The [point index](POINT_PRACTICE.csv) lists all 416 entries in this game’s syllabus, including its extra encapsulation point. The course column uses the practical exercises’ own point lists. The next column lists related focused work in R51–R119, where a topic can be part of a meter, an example, a policy or an explanation. The last two columns identify selected older cases and what to look for there. Blank cells indicate no link of that kind. A single reference does not assess an entire skill.

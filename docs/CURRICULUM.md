@@ -8,7 +8,7 @@ What the shift trains, incident by incident. Builds on the v0.2 plan in [`protot
 - **The Network+ course:** all 25 objectives of the exam, as manual pages, questions, practical exercises and mock exams. [`EXAM_COURSE.md`](EXAM_COURSE.md) describes it, with its own record and its own test.
 
 - **[Call desk](CALL_DESK.md)** adds 48 cases in the room. A solo close requires the requested observations before the first change, working services, fresh user tests and no hints or additional monitored outages. It never contributes to the independent random-ticket count.
-- **[Relief shift](RELIEF_SHIFT.md)** adds 40 focused repairs and 10 mixed calls. A receipt records a verified repair, a prediction about a changed setting and whether the player solved the order at a different site later. These receipts leave the existing exam and campaign rules unchanged.
+- **[Relief shift](RELIEF_SHIFT.md)** adds 96 focused repairs and 24 mixed calls. A receipt records a verified repair, a prediction about a changed setting and whether the player solved the order at a different site later. These receipts leave the existing exam and campaign rules unchanged.
 
 ## Evidence ladder (per objective)
 
@@ -24,6 +24,8 @@ A level is evidence of practice inside this simulator. It is not an exam-readine
 ## Campaign incidents
 
 All twelve campaign incidents have an optional step-by-step coach. It reacts to commands, the configuration and service results. In M05 the player checks both a blocked clinic request and a working portal. In M06 the second riser tests the repair. In M07 they compare a working relay with the silent staff gateway. In M08 they size a subnet, protect an adjacent range, edit a real simulated DHCP file and renew the bank. In M09 they compare both ends of a link. In M10 they trace an unwanted DHCP response to a switch port and test the policy after the device moves.
+
+Every incident report offers a [related field order](PRACTICE_MAP.md) on different equipment. Try the repair with guidance or take it solo. Return to the report to compare the evidence and continue the campaign.
 
 The original facilitator links (`?playtest` and `?lesson`) retain coaching on M01–04 and M11–12. Those conditions keep the earlier trial protocol comparable. Run new trials of the full walkthrough separately.
 

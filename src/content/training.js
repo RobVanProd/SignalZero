@@ -365,3 +365,67 @@ export const TRAINING = [
     ],
   },
 ];
+
+// Open this separate exercise from a resolved incident. Keep the report and the shift underneath it.
+export const FOLLOW_UP = {
+  M01: {
+    order: "R01", title: "Two green lights",
+    ask: "Both link lights are green at the ticket hall. Which network does each desk actually reach?",
+    compare: "Trace both wall jacks to the switch and compare each port’s VLAN with its label. A link light can stay green on the wrong VLAN. A fresh print proves you left the third cable alone.",
+  },
+  M02: {
+    order: "R07", title: "No lease for the spare",
+    ask: "The leasing service is running this time. Will the last till get an address and a usable gateway?",
+    compare: "Count both endpoints of the pool, exclude the reserved addresses and check the router option. A client can hold an address and still fail to reach a service outside its subnet.",
+  },
+  M03: {
+    order: "R91", title: "Only this desk is wrong",
+    ask: "The primary server has the new address. What would make one application or a whole group of desks keep using the old one?",
+    compare: "Compare the application lookup, the local hosts entry and the secondary zone serial. A local override affects one client. A stale secondary can misdirect every client that asks it.",
+  },
+  M04: {
+    order: "R09", title: "A summary with a hole",
+    ask: "The outward trip succeeds. Can you route both return networks without diverting either neighbor?",
+    compare: "Use the network boundary and prefix length to identify the two intended blocks. Test just outside both ends too. A broader summary may restore the caller while taking traffic from another depot.",
+  },
+  M05: {
+    order: "R101", title: "The four colored outlets",
+    ask: "You have moved a guest off the clinic network. How will you check that a new endpoint can reach only its intended service?",
+    compare: "Choose the segment from the device’s job. Then test one permitted path and one forbidden path. A working application proves reachability. A denied connection separately tests isolation.",
+  },
+  M06: {
+    order: "R54", title: "A spare that can forward",
+    ask: "Both risers are connected. Which one should carry frames now, and which should take over when that path fails?",
+    compare: "Read the root path costs and port roles. A healthy alternate discards frames until the preferred path fails. Pull the preferred path in the rehearsal and check that the spare starts forwarding.",
+  },
+  M07: {
+    order: "R18", title: "An address without a name",
+    ask: "A relay serves a different wing using IPv6. Does the client need an address or just additional settings?",
+    compare: "Use the managed and other flags to interpret the client request. Check which client link the relay identifies to the server. Receiving a DHCPv6 reply alone does not supply the default router.",
+  },
+  M08: {
+    order: "R06", title: "Room for the late shift",
+    ask: "Another floor needs space for a full shift. What is the smallest subnet that leaves the neighboring space untouched?",
+    compare: "Count usable addresses including reservations, allow for the network and broadcast addresses, then check alignment. Expanding the lease pool past the subnet boundary cannot create more valid hosts.",
+  },
+  M09: {
+    order: "R44", title: "A green light on a bad path",
+    ask: "A carrier still answers a ping while a call breaks up. What should trigger a move to another path?",
+    compare: "Compare jitter and packet loss on the active path and the spare against the voice limits. Degrade the active path while keeping it up. The call must survive poor quality as well as total loss.",
+  },
+  M10: {
+    order: "R17", title: "The second announcement",
+    ask: "An unauthorized device advertises an IPv6 gateway. Where should the switch trust incoming announcements?",
+    compare: "Match the real router to a physical ingress port. Guard the client ports against incoming advertisements, then test that clients can still receive legitimate ones from the router.",
+  },
+  M11: {
+    order: "R16", title: "Who gives the cart a router?",
+    ask: "The cart has an IPv6 address. Will it still have a default router after it misses one announcement?",
+    compare: "Read the prefix flags and router lifetime separately. A client can build an address while lacking a default route. Compare the lifetime with the interval between advertisements.",
+  },
+  M12: {
+    order: "R53", title: "Two route decisions",
+    ask: "The routing neighbors are up. Which learned route reaches the table, and which carrier wins at the border?",
+    compare: "Compare administrative distance for different sources of the same prefix. For the tied BGP peers in this exercise, compare local preference. Check the selected routes in both places.",
+  },
+};
