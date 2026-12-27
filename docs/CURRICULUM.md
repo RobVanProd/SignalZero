@@ -22,7 +22,9 @@ A level is evidence of practice inside this simulator. It is not an exam-readine
 
 ## Campaign incidents
 
-M01 to M04, M11 and M12 have the step-by-step coach.
+All twelve campaign incidents have an optional step-by-step coach. It reacts to commands, the configuration and service results. In M05 the player checks both a blocked clinic request and a working portal. In M06 the second riser tests the repair. In M07 they compare a working relay with the silent staff gateway. In M08 they size a subnet, protect an adjacent range, edit a real simulated DHCP file and renew the bank. In M09 they compare both ends of a link. In M10 they trace an unwanted DHCP response to a switch port and test the policy after the device moves.
+
+The original facilitator links (`?playtest` and `?lesson`) retain coaching on M01–04 and M11–12. Those conditions keep the earlier trial protocol comparable. Run new trials of the full walkthrough separately.
 
 | # | Incident | Fault | What a correct fix requires | N10-009 |
 |---|---|---|---|---|

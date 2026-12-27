@@ -10,6 +10,7 @@
 //   where  station id the HUD marker points at
 //   cmd    the exact command to type (shown as a fill-in chip in that device's console)
 //   basic  controls lesson, auto-skipped once the player has finished it in any campaign
+import { addShiftGuides } from './shift-guides.js';
 import { parseDhcpd } from '../engine/parsers/dhcpd.js';
 import { parseZone } from '../engine/parsers/zone.js';
 import { parseIp, fmtIp } from '../engine/ipv4.js';
@@ -413,5 +414,7 @@ COACH.M12 = [
     done: () => false, learned: '',
   },
 ];
+
+addShiftGuides(COACH, iosIs, parseDhcpd);
 
 export function coachSteps(missionId) { return COACH[missionId] || null; }
