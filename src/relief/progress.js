@@ -100,7 +100,7 @@ export function reliefController(e,received,clock=()=>Date.now()) {
   const progress=reliefProgress(e),a=progress.decode(received)||{};
   let m=a.m||e.prepare(0,0),s=a.s||e.start(m,true,clock()),log=a.log||{},unfinished=a.open||{};
   const v={board:!!a.board,section:a.section??0,notice:a.invalid?'Recovered the valid receipts. This unfinished case could not be restored.':'',
-    problem:false,confirm:null,showHelp:false,copy:null,pred:a.pred||[null,null],reveal:false,focus:null};
+    problem:false,confirm:null,showHelp:false,trace:null,experiment:false,copy:null,pred:a.pred||[null,null],reveal:false,focus:null};
   const note=(msg='',issue=false)=>{v.notice=msg;v.problem=issue;};
   function snapshot(){return progress.encode(s,log,v.board,v.section,unfinished,v.pred);}
   function hasWork(){return s.phase!=='report'&&(s.seen.length>0||s.applied||s.notes.trim()||e.dirty(s));}
@@ -117,7 +117,7 @@ export function reliefController(e,received,clock=()=>Date.now()) {
     if(i===s.i&&hasWork()&&s.n===n&&!old)n=(n+5)%e.variants;
     m=e.prepare(i,n);
     s=e.start(m,!solo,Math.max(now,(old?.begin||0)+1));
-    Object.assign(v,{confirm:null,board:false,section:m.sector,showHelp:false,copy:null,pred:[null,null],reveal:false,focus:'ticket'});
+    Object.assign(v,{confirm:null,board:false,section:m.sector,showHelp:false,trace:null,experiment:false,copy:null,pred:[null,null],reveal:false,focus:'ticket'});
   }
   function act(action,value) {
     const k=Number(value);
@@ -144,7 +144,9 @@ export function reliefController(e,received,clock=()=>Date.now()) {
         if(s.phase!=='survey'||!s.seen.includes(k))break;
         const marked=e.pin(m,s,k,action==='control');
         if(!marked) {
-          note('Check the target again. '+(s.coach?m.read(s.live,k).note:'Compare the measured values with the order. You can try again.'),true);
+          const requested=action==='control'?'a working control':'a fault';
+          note(s.coach?'You chose '+requested+'. Check the target again. '+m.tests[k].target+'. '+m.read(s.live,k).note:
+            'Compare the measured values with the order. You can try again.',true);
         } else {
           const r=m.read(s.live,k);
           note((r.ok?'Control saved. ':'Fault marked. ')+(s.coach?r.note:''));
@@ -156,11 +158,33 @@ export function reliefController(e,received,clock=()=>Date.now()) {
       case 'aid':if(!s.coach&&e.assist(s))note('The coach is on. This attempt counts as guided.');break;
       case 'example':if(s.coach)v.showHelp=!v.showHelp;break;
       case 'prepare':
-        if(e.editPlan(m,s)){v.copy=null;v.reveal=false;v.focus='change';}
+        if(e.editPlan(m,s)){v.trace=null;v.copy=null;v.reveal=false;v.focus='change';}
         else note(m.mixed&&m.site.commission?'Mark a fault on each system and preserve a working control. The combined platform test alone cannot identify a cause.':'Classify the readings for this repair, or two different faults on a mixed call. Protect at least one working service.',true);
         break;
       case 'back':if(e.backToPanel(s)){v.copy=null;v.focus='survey';}break;
-      case 'discard':if(e.discard(s)){v.copy=null;note('Draft cleared. The live site stayed as it was.');}break;
+      case 'rethink':
+        if(s.coach&&s.phase==='verify'&&e.bad(m,s).length&&e.editPlan(m,s)){
+          v.copy=null;v.reveal=false;v.trace=e.trace(m,s);v.experiment=false;s.clues++;v.focus='trace';
+        }
+        break;
+      case 'trace':
+        if(s.coach&&s.phase==='change'){
+          v.trace=e.trace(m,s);
+          v.experiment=false;s.clues++;v.focus='trace';
+        }
+        break;
+      case 'demonstrate':
+        if(s.coach&&s.phase==='change'&&v.trace?.sample&&k===v.trace.k){
+          v.experiment=true;v.focus='trace';
+        }
+        break;
+      case 'untrace':v.trace=null;v.experiment=false;v.focus='change';break;
+      case 'observe':
+        if(s.coach&&s.phase==='change'&&v.trace?.kind==='observe'&&v.trace.k===k&&e.backToPanel(s)){
+          e.inspect(m,s,k);v.copy=null;v.trace=null;v.focus='reading';
+        }
+        break;
+      case 'discard':if(e.discard(s)){v.trace=null;v.copy=null;note('Draft cleared. The live site stayed as it was.');}break;
       case 'hint':if(s.coach&&s.phase==='change'){v.reveal=!v.reveal;if(v.reveal){s.clues++;v.focus='example';}}break;
       case 'try':if(s.coach&&s.phase==='change'&&m.tests[k]&&e.dirty(s)) {v.copy=k;v.focus='trial';}break;
       case 'deploy':
@@ -181,7 +205,7 @@ export function reliefController(e,received,clock=()=>Date.now()) {
     if(!f.choices&&!/^-?\d+$/.test(String(raw).trim()))return false;
     const value=f.choices?raw:Number(raw);
     const set=e.setField(m,s,j,value);
-    if(set){v.copy=null;note();}
+    v.trace=null;v.experiment=false;if(set){v.copy=null;note();}
     return set;
   }
   const memo=value=>{s.notes=String(value).slice(0,450);};

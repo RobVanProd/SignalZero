@@ -235,6 +235,68 @@ export function reliefEngine() {
     });
     return {changed,blind,extra};
   }
+  // Work on a second copy, never on the live site or the player's draft. Starting with one
+  // accepted plan, keep a proposed change only if removing it would lose the target or
+  // break another healthy measurement. A separate unresolved fault must keep
+  // its original reading. This avoids, for example, suggesting two cords on
+  // one socket just because that move would free the printer port.
+  function trace(m,s) {
+    if(!s.coach||s.phase!=='change'||!m.valid(s.draft))return null;
+    const draft=s.draft;
+    const passed=m.tests.filter(t=>m.read(draft,t.k).ok);
+    const failed=m.tests.filter(t=>!m.read(draft,t.k).ok);
+    if(!failed.length)return {kind:'clear',tested:passed.length};
+    const known=t=>s.flags.includes(t.k)||s.safe.includes(t.k)||s.post.includes(t.k);
+    const lost=t=>m.read(s.live,t.k).ok;
+    const priority=t=>(t.aggregate?4:0)+(lost(t)?0:2)+(known(t)?0:1);
+    const target=failed.sort((a,b)=>priority(a)-priority(b))[0], k=target.k;
+    if(!known(target)&&!lost(target))return {kind:'observe',k};
+    const restored=failed.filter(t=>lost(t)||s.safe.includes(t.k));
+    const other=failed.filter(t=>t.k!==k&&!t.aggregate).map(t=>[t.k,m.read(draft,t.k).value]);
+    const sample=m.ref.slice();
+    const works=()=>m.read(sample,k).ok&&passed.every(t=>m.read(sample,t.k).ok)&&
+      restored.every(t=>m.read(sample,t.k).ok)&&other.every(([j,initial])=>{
+      const result=m.read(sample,j);
+      return result.ok||result.value===initial;
+    });
+    // Try to preserve locally chosen alternatives before using the example value.
+    const order=m.all.map((f,j)=>j).filter(j=>sample[j]!==draft[j])
+      .sort((a,b)=>Number(m.all[a].g===target.g)-Number(m.all[b].g===target.g));
+    let changed;
+    do {
+      changed=false;
+      for(const j of order) {
+        if(sample[j]===draft[j])continue;
+        const value=sample[j];
+        sample[j]=draft[j];
+        if(works())changed=true;
+        else sample[j]=value;
+      }
+    }while(changed);
+    const edits=order.filter(j=>sample[j]!==draft[j]);
+    const remaining=failed.filter(t=>!m.read(sample,t.k).ok).length;
+    return {kind:lost(target)?'regression':'repair',k,sample,edits,remaining};
+  }
+  // Tie suggested practice to a recorded decision. An end-to-end symptom can
+  // come from a different group than the meter that exposed it.
+  function revisit(m,s) {
+    if(!m.mixed||s.phase!=='report'||!s.question?.review)return null;
+    const q=s.question;
+    const wrong=q.choice.findIndex((answer,i)=>answer!==q.answers[i]);
+    let g,reason;
+    if(wrong>=0){
+      const t=m.tests[q.keys[wrong]];
+      g=t.aggregate?m.all[q.edits[0]].g:t.g;
+      reason='Your forecast for “'+t.title+'” differed from the rehearsal.';
+    }else if(q.review.blind.length){
+      g=q.review.blind[0];
+      reason='You changed this system without a direct fault reading.';
+    }else if(q.review.extra.length){
+      const f=m.all[q.review.extra[0]];g=f.g;
+      reason='The previous value of “'+f.name+'” still passed when tested by itself.';
+    }else return null;
+    return {order:m.sector*5+g,g,reason};
+  }
   function submit(m,s,answers) {
     if(s.phase!=='forecast'||!Array.isArray(answers)||answers.length!==2||![0,1].every(j=>typeof answers[j]==='boolean'))return false;
     const q=ask(m,s.live);
@@ -269,5 +331,5 @@ export function reliefEngine() {
     return true;
   }
   return {count,variants,interval,code,prepare,lastTest,chooseSite,wouldWork,start,same,dirty,flagged,related,enough,need,untested,bad,suggested,
-    inspect,pin,editPlan,setField,backToPanel,discard,deploy,rollback,ask,ready,challenge,evidence,review,submit,assist,independent,record,option};
+    inspect,pin,editPlan,setField,backToPanel,discard,deploy,rollback,ask,ready,challenge,evidence,review,trace,revisit,submit,assist,independent,record,option};
 }

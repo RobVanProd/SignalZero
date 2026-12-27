@@ -90,12 +90,44 @@ export function reliefRead(state){
   const tools=s.coach?detail(survey?'All instruments':'Required checks',sections,false,'instruments'):sections;
   const issues=bad.length?sub('Revisit '+bad.map(k=>m.tests[k].title).join(' · ')):'';
   const revision=!survey?row(
+    s.coach&&bad.length?button('Trace a failed check','rethink'):'',
     button(e.dirty(s)?'Return to draft':'Revise settings','prepare','',bad.length||e.dirty(s)?'primary':''),
     s.undo?button('Roll back','revert','','ghost',e.dirty(s)):''):'';
   const path=done?row(survey?button(e.dirty(s)?'Return to draft':'Plan the repair','prepare','','primary'):button('Rehearse a change','sign','','primary')):'';
   const nextTask=survey?'Record evidence':'Prove the repair';
   return region('survey',head(nextTask)+sub(need)+(!done&&!measured?para(objective):'')+help+reading+shortcut+path+issues+revision+tools+
     (measured&&!done?sub(objective):'')+reliefEvidenced(state));
+}
+
+export function reliefBench({m,s,v,e}){
+  if(!s.coach||s.phase!=='change')return '';
+  const {button,tag,lead,para,row,head,region,sub,comparison,changeList,pre}=reliefFormat();
+  const trace=v.trace;
+  if(!trace)return '';
+  const dismiss=button('Close tip','untrace','','ghost');
+  if(trace.kind==='clear'){
+    return region('trace',lead('The copy passes all '+trace.tested+' checks.')+
+      para(e.dirty(s)?'Apply the draft when you are ready. Take fresh readings after deployment.':'The live settings already match the draft. Return to the meters to collect proof.')+
+      row(dismiss,e.dirty(s)?'':button('Back to meters','back','','ghost')),'rz-reading');
+  }
+  const t=m.tests[trace.k],w=m.work[t.g];
+  const intro=tag(m.labels[t.g]+'  /  '+t.method)+head(t.title,3)+lead('Target · '+t.target);
+  if(trace.kind==='observe')return region('trace',intro+
+    para('There is a separate symptom here. Read the live instrument before choosing a control. Your draft will stay on file.')+
+    row(button('Measure '+t.title,'observe',t.k,'primary'),dismiss),'rz-reading');
+  const {edits,sample,remaining}=trace;
+  const which=edits.map(j=>m.all[j].name).join(' · ');
+  const test=m.read(s.draft,t.k),trial=m.read(sample,t.k);
+  const before=trace.kind==='regression'?para('This reading worked on the live site. A change in your draft would break it.')+
+    comparison(m,t,s.live,s.draft,'Live','Draft'):tag('Your draft')+pre(test.value);
+  const names=lead((edits.length===1?'Check this control':'Check these controls together')+' · '+which);
+  const task=para(w.walk)+para('Predict which reading will change. Try an edit below or run the example on a separate copy.');
+  const example=tag('One experiment · the draft stays as you left it')+
+    changeList(m,s.draft,sample,edits)+comparison(m,t,s.draft,sample,'Your draft','Example')+
+    para(trial.note)+sub(remaining?'Other readings still outside target on the example · '+remaining:'All targets hold in this example.')+
+    para('Set the controls yourself. Test the draft again before you apply it.');
+  return region('trace',intro+(v.experiment?names+example:before+para(test.note)+names+task)+
+    row(v.experiment?'':button('Run the example','demonstrate',t.k),dismiss),'rz-reading');
 }
 
 export function reliefChange(state){
@@ -133,6 +165,7 @@ export function reliefChange(state){
       (v.reveal?region('example',tag('One possible repair')+para('Compare it to your draft. You still have to set the controls and measure the result.')+changeList(m,s.live,m.ref)):'');
   };
   return region('change',head('Plan the repair')+para('Edit the draft. The live readings stay put until you apply it.')+
+    (s.coach?row(button('Trace one reading','trace','','ghost'),sub('Find what to check next on a copy.'))+`<div data-bench>${reliefBench(state)}</div>`:'')+
     kit+`<div data-warning role="alert"></div>`+
     `<div data-delta aria-live="polite">${reliefDelta(state)}</div>`+
     row(button('Apply to site','deploy','','primary',inactive),button('Clear draft','discard','','',inactive),button('Back to meters','back','','ghost'))+
@@ -184,6 +217,12 @@ export function reliefReport(state){
   const after=r?.first?.at+e.interval;
   const follow=!r?.first?'':r.later?'You also solved this order independently at a different site at least a day later.':
       now>=after?'A delayed check is available. Take a new site solo.':'For a delayed check, take a different site solo after '+new Date(after).toLocaleString()+'.';
+  const review=e.revisit(m,s);
+  const practice=review?region('follow-up',tag('Practice one part  /  '+m.labels[review.g])+
+    para(review.reason+' Work through the smaller problem, then return to '+e.code(m.i)+' on a new site.')+
+    row(button(e.code(review.order)+' · '+m.work[review.g].title,'guide',review.order,'primary')),'rz-coach'):'';
+  const mixed=m.sector*5+4;
+  const returnToArea=!m.mixed?row(button('Try '+e.code(mixed)+' solo · '+m.site.order,'solo',mixed,'ghost')):'';
   const tasks=row(button('New site solo','solo',m.i,clean?'':'primary'),
     last?button('Mixed call','mystery','','primary'):button('Next · '+e.code(m.i+1),'guide',m.i+1,clean?'primary':''),
     button('Work board','board','','ghost'));
@@ -191,9 +230,9 @@ export function reliefReport(state){
   const key=ids(s.flags.map(k=>m.tests[k].g)).map(g=>tag(m.labels[g])+para(m.work[g].idea)).join('');
   return region('receipt',row(chip('✓ Site restored',true),badge(mark))+head(q.match?'Both predictions held':'See what the rehearsal changed')+
     sub(`${s.applied} deployment${s.applied===1?'':'s'} · ${s.post.length} fresh checks · ${s.misses} classification errors`)+
-    audit+(why?para(why):'')+(follow?para(follow):'')+tasks+
+    audit+(why?para(why):'')+(follow?para(follow):'')+practice+tasks+
     tag('The rehearsal changed only these settings')+changeList(m,s.live,q.clone,q.edits)+checks+tag('What you repaired')+changeList(m,m.start,s.live)+
-    key+reliefEvidenced(state,true)+notes+sub('Related N10-009 objectives · '+m.skills.join(' · ')));
+    key+reliefEvidenced(state,true)+notes+returnToArea+sub('Related N10-009 objectives · '+m.skills.join(' · ')));
 }
 
 export function reliefBoard(state){

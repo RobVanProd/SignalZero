@@ -27,7 +27,7 @@ import { opening } from './sites/opening.js';
 import { district, reliefEngine } from './engine.js';
 import { reliefProgress, reliefController } from './progress.js';
 import { reliefMarkup, reliefFormat, reliefSketch, reliefSkyline } from './drawings.js';
-import { reliefTicket, reliefEvidenced, reliefRead, reliefChange, reliefDelta, reliefSign, reliefReport, reliefBoard, reliefView } from './views.js';
+import { reliefTicket, reliefEvidenced, reliefRead, reliefChange, reliefBench, reliefDelta, reliefSign, reliefReport, reliefBoard, reliefView } from './views.js';
 import { reliefStyles } from './styles.js';
 import { UI } from '../brand/inks.js';
 import { PLACE } from '../brand/halden.js';
@@ -99,6 +99,8 @@ export function reliefMount(root,joined=false) {
     for(const btn of el.querySelectorAll('[data-do="try"]'))btn.disabled=!ok;
     const trial=el.querySelector('[data-section="trial"]');
     if(trial)trial.textContent='';
+    const bench=el.querySelector('[data-bench]');
+    if(bench)bench.textContent='';
     const hint=el.querySelector('[data-section="status"]');
     if(hint)hint.textContent='';
     el.querySelector('[data-delta]').innerHTML=ok?reliefDelta(state()):'';
@@ -354,6 +356,7 @@ export function reliefProgram(){
     reliefEvidenced,
     reliefRead,
     reliefChange,
+    reliefBench,
     reliefSign,
     reliefReport,
     reliefBoard,

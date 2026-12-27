@@ -40,9 +40,9 @@ There are **96 focused work orders and 24 mixed calls** in 24 work areas. The 12
 ## First shift
 
 1. Choose **Guided**. Read the signed requirements and the next instrument. Compare its reading with the target before marking a fault. A control is a reading that already meets its target. Protect it through the change.
-2. Choose **Plan the repair**. Work on a draft. Use **Try the draft on a copy** to see the effect of one change. The test copy cannot satisfy the real work order. **Show one working plan** is available when you are stuck.
-3. Apply to the simulated site. Take fresh readings on the changed service, required dependencies and the protected controls. A failed change can be revised or rolled back. Every deployment invalidates older proof.
-4. Predict what would happen if the crew put one or more settings back. A copy runs that experiment. Compare actual before and after readings. Predicting incorrectly leaves a repaired service intact and records a practice attempt.
+2. Choose **Plan the repair**. Work on a draft. Use **Try the draft on a copy** to see the effect of one change. The test copy cannot satisfy the real work order. If you get stuck, **Trace one reading** points to a specific control and the measurement it affects. **Run the example** tries a change on a separate copy and shows the result without filling in your draft. If the evidence is missing, the coach sends you back to the instrument. **Show one working plan** reveals a full example if needed.
+3. Apply to the simulated site. Take fresh readings on the changed service, required dependencies and the protected controls. Use **Trace a failed check** in guided mode to investigate a bad deployment. A failed change can be revised or rolled back. Every deployment invalidates older proof.
+4. Predict what would happen if the crew put one or more settings back. A copy runs that experiment. Compare actual before and after readings. Predicting incorrectly leaves a repaired service intact and records a practice attempt. After a missed prediction on a mixed call, the handover links to the focused order for that system. Work through it, then return to the mixed call on another layout.
 5. Try the order **Solo** at a changed site. Then try the area’s fifth order. The first 23 mixed calls have faults on two or three systems. In R120 all four need attention. A downstream failure can have an upstream cause. Check the whole path before deploying.
 
 ## Two ways to practice

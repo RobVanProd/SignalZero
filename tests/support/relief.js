@@ -341,7 +341,18 @@ export function reliefMountAudit(){
   const take=(k,pass=false)=>{click('measure',k);click(pass?'control':'problem',k);};
   take(0);take(1);take(2,true);click('prepare');
   insist(show('Plan the repair'),'Plan missing');
+  click('trace');click('demonstrate',0);
+  insist(show('One experiment')&&snapshot()[2].applied===0,'Bench applied itself');
+  field(0,'04');
+  click('trace');
+  insist(show('A change in your draft would break it'),'Missed printer displacement');
+  click('deploy');click('measure',2);click('rethink');
+  insist(show('Trace one reading')&&snapshot()[2].phase==='change','No guided return from a failed test');
+  click('back');click('revert');click('prepare');
   field(0,'01');field(1,'02');
+  click('trace');
+  insist(show('The copy passes')&&snapshot()[2].post.length===0,'Draft proof leaked');
+  click('untrace');
   insist(!el.querySelector('[data-do="deploy"]').disabled,'Good patch blocked');
   action('[data-notes]','input','Learn <tag> & "measure" before </textarea>');
   click('try',0);
@@ -575,4 +586,83 @@ export function reliefDiversityAudit(e=reliefEngine()){
   const after=p.decode(JSON.parse(JSON.stringify(pack)));
   if(size>=100000||!after||after.invalid||Object.keys(after.log).length!==e.count||Object.keys(after.open).length!==e.count)throw Error('State size or restoration '+size);
   return {varied,mixed,inspections,replays,size,legacySize,signature};
+}
+
+export function reliefTeachingAudit(e=reliefEngine()) {
+  let solved=0, experiments=0, observations=0, paired=0, partial=0, protectedChecks=0;
+  const p=reliefProgress(e);
+  for(let i=0;i<e.count;i++)for(let n=0;n<e.variants;n++){
+    const site=e.prepare(i,n);
+    const ctl=reliefController(e,p.encode(e.start(site,true,500),{},false,site.sector),()=>1000);
+    const {m,s,v}=ctl.state();
+    const require=(ok,msg)=>{if(!ok)throw Error(e.code(i)+' layout '+(n+1)+' · '+msg);};
+    function classify(k) {
+      ctl.act('measure',k);
+      ctl.act(m.read(s.live,k).ok?'control':'problem',k);
+    }
+    for(const t of m.tests){
+      if(e.enough(m,s))break;
+      classify(t.k);
+    }
+    ctl.act('prepare');
+    require(s.phase==='change','missing change panel');
+    if(n===0)require(reliefView(ctl.state()).includes('data-do="trace"'),'no guided tool');
+    const live=s.live.slice();
+    // Stop gathering as soon as the change panel opens. The tutor must send us
+    // back to the actual instrument when another system has no recorded evidence.
+    for(let round=0;round<=2*m.tests.length+1;round++){
+      const draft=s.draft.slice(),bad=m.tests.filter(t=>!m.read(draft,t.k).ok);
+      const evidence=()=>JSON.stringify([s.post,s.seen,s.safe,s.flags,s.applied,s.draft,s.live]);
+      const before=evidence();
+      ctl.act('trace');
+      const q=v.trace;
+      require(q&&before===evidence(),'trace wrote into the site, draft or evidence');
+      if(!bad.length){
+        require(q.kind==='clear'&&m.check(s.draft)&&e.same(live,s.live),'bad success claim');
+        require(!e.challenge(m,s)&&!s.recorded&&!s.applied&&!s.post.length,'proof from a copy');
+        solved++;break;
+      }
+      require(q.kind!=='clear'&&bad.some(t=>t.k===q.k),'tip unrelated to a failure');
+      if(q.kind==='observe'){
+        require(!q.sample&&!q.edits,'revealed an unobserved fix');
+        ctl.act('observe',q.k);
+        require(s.phase==='survey'&&s.seen.includes(q.k)&&s.selected===q.k,'wrong instrument');
+        ctl.act('problem',q.k);ctl.act('prepare');
+        require(s.phase==='change'&&e.same(s.draft,draft),'lost draft while investigating');
+        observations++;continue;
+      }
+      require(q.edits.length&&m.valid(q.sample)&&m.read(q.sample,q.k).ok,'example does not work');
+      if(q.edits.length>1)paired++;
+      if(q.remaining)partial++;
+      const good=m.tests.filter(t=>m.read(draft,t.k).ok);
+      for(const t of good){require(m.read(q.sample,t.k).ok,'example broke a healthy system');protectedChecks++;}
+      const preserves=a=>bad.every(t=>m.read(a,t.k).ok||(!m.read(s.live,t.k).ok&&!s.safe.includes(t.k)&&
+        (t.aggregate||m.read(a,t.k).value===m.read(draft,t.k).value)));
+      require(preserves(q.sample),'made an unrelated failure look different');
+      for(const j of q.edits){
+        const without=q.sample.slice();without[j]=draft[j];
+        require(!m.read(without,q.k).ok||!preserves(without)||good.some(t=>!m.read(without,t.k).ok),'example included a removable edit');
+      }
+      require(q.remaining===m.tests.filter(t=>!m.read(q.sample,t.k).ok).length&&q.remaining<bad.length,'no progress on example');
+      ctl.act('demonstrate',q.k);
+      require(v.experiment&&before===evidence(),'example counted as player work');
+      if(n===0)require(reliefView(ctl.state()).includes('One experiment'),'invisible example');
+      for(const j of q.edits)require(ctl.entry(j,String(q.sample[j])),'manual example input rejected');
+      require(!v.trace&&e.same(s.draft,q.sample)&&e.same(s.live,live),'stale example or unintended edit');
+      experiments++;
+    }
+    require(m.check(s.draft)&&!s.recorded,'guided example loop');
+    ctl.act('deploy');
+    require(!e.ready(m,s)&&!s.post.length,'copy closed an order');
+    for(const k of e.need(m,s))ctl.act('measure',k);
+    require(e.ready(m,s),'real proof failed');
+    const solo=e.start(m,false,500);
+    for(const t of m.tests)e.pin(m,solo,t.k,e.inspect(m,solo,t.k).ok);
+    require(e.editPlan(m,solo)&&!e.trace(m,solo),'assistance leaked to solo');
+    const bare=reliefController(e,p.encode(solo,{},false,m.sector));
+    bare.act('trace');
+    require(!bare.state().v.trace&&!bare.state().s.clues,'hidden action exposed answer');
+    if(n===0)require(!reliefView(bare.state()).includes('data-do="trace"'),'solo can see example');
+  }
+  return {solved,experiments,observations,paired,partial,protectedChecks};
 }

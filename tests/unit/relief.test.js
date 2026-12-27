@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { reliefSkyline } from '../../src/relief/drawings.js';
 import { reliefEngine } from '../../src/relief/engine.js';
 import { reliefDocument } from '../../src/relief/offline.js';
-import { reliefAudit, reliefSaveAudit, reliefFlowAudit, reliefMeterAudit, reliefDiversityAudit,
+import { reliefTeachingAudit, reliefAudit, reliefSaveAudit, reliefFlowAudit, reliefMeterAudit, reliefDiversityAudit,
   reliefMountAudit, reliefInstallAudit, reliefTransferAudit } from '../support/relief.js';
 
 test('Relief shift · all sites are repairable and reject shortcuts, stale readings and broken services', () => {
@@ -121,4 +121,57 @@ test('Relief shift · the original ten mixed calls keep their seven lamps when n
     assert.ok(view(i).includes('7 of 7 districts lit'));
   }
   assert.ok(view(119).includes('7 of 7 roof lights'));
+});
+
+test('Relief shift · a guided experiment helps without editing, granting proof or answering in solo mode', () => {
+  const q = reliefTeachingAudit();
+  assert.equal(q.solved, 1440);
+  assert.ok(q.experiments > q.solved && q.observations && q.paired && q.partial && q.protectedChecks);
+});
+
+test('Relief shift · teaching examples respect both sockets and the working printer', () => {
+  const e = reliefEngine();
+  for (let n = 0; n < e.variants; n++) {
+    const m = e.prepare(0, n), s = e.start(m, true, 1);
+    for (const t of m.tests) e.pin(m, s, t.k, e.inspect(m, s, t.k).ok);
+    assert.ok(e.editPlan(m, s));
+    for (const a of m.all[0].choices) for (const b of m.all[1].choices) {
+      s.draft[0] = a;
+      s.draft[1] = b;
+      const tip = e.trace(m, s);
+      if (tip.kind === 'clear') {
+        assert.ok(m.check(s.draft));
+        continue;
+      }
+      assert.ok(tip.sample[0] !== tip.sample[1]);
+      assert.ok(m.read(tip.sample, 2).ok);
+      if (!m.read(s.draft, 2).ok) assert.equal(tip.kind, 'regression');
+      assert.equal(s.draft[0], a);
+      assert.equal(s.draft[1], b);
+    }
+  }
+});
+
+test('Relief shift · a missed mixed prediction links to the focused instrument at the same site', () => {
+  const e = reliefEngine();
+  for (let i = 4; i < e.count; i += 5) for (let n = 0; n < e.variants; n++) {
+    const m = e.prepare(i, n), s = e.start(m, false, 1);
+    for (const t of m.tests) e.pin(m, s, t.k, e.inspect(m, s, t.k).ok);
+    e.editPlan(m, s);
+    s.draft = m.ref.slice();
+    e.deploy(m, s);
+    for (const k of e.need(m, s)) e.inspect(m, s, k);
+    assert.ok(e.challenge(m, s));
+    const q = s.question, wrong = q.answers.slice(), j = n % 2;
+    wrong[j] = !wrong[j];
+    e.submit(m, s, wrong);
+    const tip = e.revisit(m, s);
+    const goal = m.tests[q.keys[j]];
+    const target = goal.aggregate ? m.all[q.edits[0]].g : goal.g;
+    const drill = e.prepare(tip.order, n);
+    assert.equal(drill.sector, m.sector);
+    assert.equal(drill.group, target);
+    assert.ok(!drill.mixed && tip.reason.includes(goal.title));
+    assert.ok(!e.independent(s));
+  }
 });
