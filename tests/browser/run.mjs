@@ -1,7 +1,7 @@
 // End-to-end browser test with REAL WebGL (Chromium + SwiftShader), not a mocked Three.js.
 // Usage: npm run build && npm run test:browser
 // Screenshots are written to tests/browser/out/ for human review.
-import { chromium } from 'playwright';
+const { chromium } = await import(process.env.SZ_ENGINE ? './engines.mjs' : 'playwright'); // Firefox and WebKit: see engines.mjs
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';

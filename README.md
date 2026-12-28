@@ -255,6 +255,7 @@ npm run test:field      # orientation, lessons 2–24, change review, field orde
 npm run test:desk       # phone campaign, 60 briefings, 40 readings and five unaided repairs without WebGL
 node scripts/night-check.mjs 16  # try every type alone and paired on 16 site plans
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
+SZ_ENGINE=firefox npm run test:ui    # any of the three in Firefox or WebKit; tests/browser/engines.mjs says what that needs
 npm run dev             # rebuild on every change
 node scripts/tools-compare.mjs     # server consoles vs recorded output of the real Ubuntu tools (also part of npm test)
 node scripts/lab-compare.mjs       # Lesson 1 vs the real-kernel lab in docs/apprenticeship/lab (also part of npm test)
