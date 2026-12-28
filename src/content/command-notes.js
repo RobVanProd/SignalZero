@@ -29,7 +29,7 @@ const notes = {
   'journalctl -u rsyslog -n 6': 'Read six recent records at the receiver. Match the marker IDs with the ones the router sent.',
   'show running-config | include ntp|logging': 'Filter the active settings to compare time and logging with the approved change.',
   'show startup-config | include ntp|logging': 'Check the saved time and logging policy the router will load at restart.',
-  'copy running-config startup-config': 'Save the current configuration for the next boot. Check the live settings before replacing the saved copy.',
+  'copy running-config startup-config': 'Save the current configuration for the next boot. Press Enter to accept the file name. Check the live settings before replacing the saved copy.',
   'power inline auto': 'Let the switch detect a compatible powered device and allocate its requested power.',
   'show interfaces trunk': 'Compare permitted VLANs with those active and forwarding on each uplink.',
   'show spanning-tree vlan 10': 'Check the elected root and which ports forward or discard frames in this VLAN.',

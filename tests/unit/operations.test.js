@@ -192,6 +192,8 @@ test('startup rehearsal reloads saved management, checks live policy and does no
   assert.equal(check(),'open');
   assert.ok(!startupDrill(e).ok);
   cmd(EDGE,'copy running-config startup-config');
+  assert.equal(check(),'open','the question for the file name stands open');
+  cmd(EDGE,'');
   assert.equal(check(),'verify');
   assert.ok(opsTest(e,'rehearse').ok);
   assert.match(cmd(EDGE,'show startup-config | include ntp|logging'),/10\.42\.10\.10[\s\S]+logging trap notifications/);

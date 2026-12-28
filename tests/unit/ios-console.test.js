@@ -382,3 +382,22 @@ test('a standard list refuses a host that an earlier line covers, and shows host
   assert.match(shown, /^access-list 3 permit 10\.42\.10\.7$/m);
   assert.match(shown, /^ permit ip host 10\.42\.30\.50 any$/m);
 });
+
+test('copy running-config startup-config asks for the file name; Enter saves, another name does not', () => {
+  const { eng, sess, run } = consoleOn('EDGE-RTR'), saved = () => eng.s.events.filter(e => e.type === 'save').length;
+  run('enable', 'configure terminal', 'hostname LAB', 'end');
+  const ask = run('copy running-config startup-config');
+  assert.deepEqual([ask.lines, ask.prompt], [[], 'Destination filename [startup-config]? ']);
+  const other = run('backup');
+  assert.match(notes(other), /nothing was saved/);
+  assert.deepEqual([text(other), other.prompt, saved()], ['', 'LAB#', 0]);
+  for (const answer of ['', 'startup-config']) {
+    run('copy run start');
+    const kept = structuredClone(sess); // a saved game may hold the open question
+    assert.deepEqual(execute(eng, kept, answer).lines, ['Building configuration...', '[OK]']);
+    sess.confirm = null;
+  }
+  assert.equal(saved(), 2);
+  assert.match(text(run('show startup-config')), /^hostname LAB$/m);
+  assert.deepEqual(run('write memory').lines, ['Building configuration...', '[OK]'], 'the short form does not ask');
+});

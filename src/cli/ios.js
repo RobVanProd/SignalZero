@@ -197,7 +197,7 @@ function buildGrammar(kind) {
   g.add(ex, 'show processes cpu sorted', 'sh-cpu');
   g.add('exec', 'write memory', 'write');
   g.add('exec', 'write', 'write');
-  g.add('exec', 'copy running-config startup-config', 'write');
+  g.add('exec', 'copy running-config startup-config', 'copy-start');
   g.add(ex, 'ping <IP>', 'ping');
   g.add(ex, 'traceroute <IP>', 'trace');
   g.add('exec', 'show running-config interface <IF>', 'sh-run-if');
@@ -585,12 +585,28 @@ function wrongPort(dev, m) {
   return name ? { at: m.at[name] } : null;
 }
 
+function saveConfig(eng, dev) {
+  dev.startup = S.runningConfig(eng, dev).slice(2);
+  dev.savedSeq = eng.s.changeSeq;
+  eng.event({ type: 'save', host: dev.id });
+  return ['Building configuration...', '[OK]'];
+}
+
+/** "copy running-config startup-config" asks for the name of the file. Enter takes the one in brackets. */
+function answerCopy(eng, dev, sess, raw) {
+  sess.confirm = null;
+  if (/^\s*(startup-config)?\s*$/i.test(raw)) return { lines: saveConfig(eng, dev) };
+  return { lines: [remark('training image: this copy can only go to startup-config, so nothing was saved. Press Enter at the question to take that name.')] };
+}
+
+const ANSWERS = { 'ping6-oif': answerPing6, 'copy-start': answerCopy };
+
 /** Execute one line. Returns { lines, prompt, changed, clear }. `before`: columns taken by what stands in front of `raw` when it follows "do". */
 export function iosExecute(eng, sess, raw, before = null) {
   const dev = eng.s.devices[sess.dev];
   const g = GRAMMARS[dev.kind === 'router' ? 'router' : 'switch'];
   if (openQuestion(sess)) {
-    const r = sess.confirm.kind === 'ping6-oif' ? answerPing6(eng, dev, sess, raw) : confirmAnswer(eng, dev, sess, raw);
+    const r = (ANSWERS[sess.confirm.kind] || confirmAnswer)(eng, dev, sess, raw);
     return { ...r, prompt: promptFor(dev, sess) };
   }
   const prompt = promptFor(dev, sess);
@@ -791,7 +807,8 @@ function run(handler, ctx) {
       return done();
     }
     case 'sh-cpu': L.push(...S.showCpu(eng, dev)); return done();
-    case 'write': L.push('Building configuration...', '[OK]'); dev.startup = S.runningConfig(eng, dev).slice(2); dev.savedSeq = eng.s.changeSeq; eng.event({ type: 'save', host: dev.id }); return done();
+    case 'write': L.push(...saveConfig(eng, dev)); return done();
+    case 'copy-start': sess.confirm = { kind: 'copy-start', prompt: 'Destination filename [startup-config]? ' }; return done();
     case 'sh-route': {
       const only = /\bstatic\s*$/i.test(ctx.line) ? ['S'] : /\bconnected\s*$/i.test(ctx.line) ? ['C', 'L'] : /\bospf\s*$/i.test(ctx.line) ? ['O'] : null;
       const r = S.showIpRoute(eng, dev, only);

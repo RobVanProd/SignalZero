@@ -750,6 +750,7 @@ const GROUPS = {
           await open('EDGE-RTR');
         }
         await command(line);
+        if (line.startsWith('copy')) await command(''); // Enter takes the file name
       }
       await close();
       await visit();

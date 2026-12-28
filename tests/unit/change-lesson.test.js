@@ -6,7 +6,7 @@ import { changePlan, measureWindow, windowReport, WINDOW_FAULTS } from '../../sr
 import { healthUrl } from '../../src/content/service-bench.js';
 
 const final=(seed=0)=>new LessonRun(L,{startAt:'transfer',seed});
-const consoleR=(r,...lines)=>lines.forEach(l=>r.run('R1',l));
+const consoleR=(r,...lines)=>lines.forEach(l=>{r.run('R1',l);if(l.startsWith('copy '))r.run('R1','');}); // Enter: the name in brackets
 const proof=r=>changeProof(r.ctx()).map(p=>p.state);
 const measure=(r,what)=>measureWindow(r.eng,what);
 const run='show running-config | section line vty', saved='show startup-config | section line vty';
@@ -30,7 +30,7 @@ test('walk the guided window, including rollback and a stale startup policy',()=
     if(s.kind==='explain') {r.next();continue;}
     if(s.predict) r.predict(0);
     assert.ok(!r.isDone(),s.id);
-    for(const {dev,text} of s.commands||[]) r.run(dev,text);
+    for(const {dev,text} of s.commands||[]) dev==='R1' ? consoleR(r,text) : r.run(dev,text);
     switch(s.id) {
       case 'capture': measure(r,'capture');break;
       case 'reverse':measure(r,'rollback');measure(r,'call');break;

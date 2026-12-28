@@ -11,7 +11,7 @@ import { V6_FLOORS, v6Summary } from '../content/dual-bench.js';
 import { hostAddr } from '../engine/routing.js';
 import { neighbors } from '../engine/neighbor.js';
 import { macLinux } from '../engine/model.js';
-import { prompt as promptOf } from '../cli/index.js';
+import { activeSession, prompt as promptOf } from '../cli/index.js';
 import { MISCONCEPTIONS, LESSONS } from '../content/lessons.js';
 import { FLOORS, TRANSIT } from '../content/network-bench.js';
 import { PANELS } from '../content/copper-bench.js';
@@ -1037,7 +1037,7 @@ export class BenchScreen {
     const c = run.console(this.dev);
     c.lines.push({ t: 'cmd', prompt: promptOf(run.eng, c.sess), text: line });
     if (line.trim()) c.hist.push(line);
-    if (!line.trim()) { this.renderTerm(); this.input.focus(); return; }
+    if (!line.trim() && !activeSession(c.sess).confirm) { this.renderTerm(); this.input.focus(); return; } // at a question Enter is an answer
     const r = run.run(this.dev, line);
     this.card.querySelector('.bn-resume')?.remove();
     this.remember();

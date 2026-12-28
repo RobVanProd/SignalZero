@@ -110,7 +110,7 @@ const commands=items=>items.map(c=>c.text).join(' → ')+'.';
 const switchGuide=site=>patch(site)+' On SW1 use '+commands([...change('SW1'),...vlans(site),...access(site),...trunk(site),end('SW1'),membership,trunks]);
 const routerGuide=site=>'On R1 use '+commands([...change('R1'),...gateway(site,true),...gateway(site,false),edge('exit','exit','Return to global settings.'),...policy(site),end('R1'),brief]);
 const finishGuide=v=>'In Installation board connect the desks. '+tests(v).map(c=>c.dev+' · '+c.text).join(' → ')+
-  '. On both routers run show ip route. On each changed switch or router use enable and copy running-config startup-config.';
+  '. On both routers run show ip route. On each changed switch or router use enable and copy running-config startup-config. Press Enter at the file name.';
 function missingRoute(site,id){
   const t=TRANSIT[site],dev=id==='exit'?'R1':'R2',net=id==='exit'?{net:'0.0.0.0',len:0}:id==='staff'?BENCH[site].lan:FLOORS[site];
   return 'On '+dev+' use enable → configure terminal → ip route '+net.net+' '+fmtMask(net.len)+' '+(id==='exit'?t.r2:t.r1)+' → end.';
@@ -246,7 +246,7 @@ export const COMMISSION_LESSON={
     },
     {
       id:'store',kind:'task',title:'Leave the next shift a working startup',support:'guided',
-      body:['Open Installation board to see which devices have unsaved changes. Copy the current configuration to startup on both changed devices. R2 was supplied correctly.'],
+      body:['Open Installation board to see which devices have unsaved changes. Copy the current configuration to startup on both changed devices. The copy asks for a file name. Press Enter to take startup-config. R2 was supplied correctly.'],
       goal:'Save SW1 and R1. Their startup and running settings must match.',commands:[enable('SW1'),save('SW1'),enable('R1'),save('R1')],
       done:c=>stored(c.eng) && installed(c.eng),
       learned:['Saving preserves the accepted configuration. A later change will need another test and a fresh save.'],

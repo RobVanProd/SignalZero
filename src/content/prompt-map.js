@@ -118,6 +118,6 @@ export function promptMap(eng, session, lines = []) {
   })) : hosts[s.os].map(([mark,name,note])=>({mark,name,note}));
   return { label, id:s.dev, remote, rows, issue, os:ios?'IOS':s.os==='windows'?'Windows':'Linux',
     current:ios ? rows.find(r=>r.here)?.name : s.os==='linux'?'Linux shell':'Windows command prompt',
-    footer:ios?'Leaving configuration keeps the live changes. At privileged EXEC, copy running-config startup-config saves them for restart.' :
+    footer:ios?'Leaving configuration keeps the live changes. At privileged EXEC, copy running-config startup-config saves them for restart. Press Enter at the file name it asks for.' :
       'The prompt identifies the shell. Type just the command after it. Use the up arrow to recall a previous line or help for supported tools.' };
 }
