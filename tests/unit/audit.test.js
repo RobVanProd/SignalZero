@@ -732,3 +732,17 @@ test('nslookup writes a time in every unit that is not zero', () => {
   eng.s.devices['CORE-SRV'].services.named.loaded['ops.example'].soa.refresh = 2466;
   assert.match(on('DISPATCH-01', 'nslookup -type=SOA ops.example'), /= 2466 \(41 mins 6 secs\)$/m);
 });
+
+test('tracert and pathping say that a port behind the target was not used, and an empty route table says None', () => {
+  const on = consoles(at(12, true));
+  for (const tool of ['tracert', 'pathping -q 4']) {
+    assert.match(on('DISPATCH-01', `${tool} 10.42.10.20 443`), /Trace complete\.\ntrainer: only 10\.42\.10\.20 was traced, "443" was not used\./);
+    assert.doesNotMatch(on('DISPATCH-01', `${tool} 10.42.10.20`), /was not used/);
+  }
+  const none = on('DISPATCH-01', 'route print 169*');
+  assert.equal(none.match(/^Active Routes:\n {2}None$/gm).length, 2, 'both tables');
+  assert.doesNotMatch(none, /Network Destination/);
+  assert.match(on('DISPATCH-01', 'route print -4 10.42*'), /^Active Routes:\nNetwork Destination .*\n +10\.42\.10\.0 /m);
+  for (const c of ['show helper', 'dump', '-c interface']) assert.match(on('DISPATCH-01', `netsh ${c}`), /^simulator: netsh is real/);
+  assert.match(on('DISPATCH-01', 'netsh foo'), /The following command was not found: foo\./);
+});

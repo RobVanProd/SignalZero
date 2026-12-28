@@ -248,6 +248,9 @@ function ping(eng, d, args) {
 /** The heading of a trace: a name takes two lines and a colon, a bare address one line without. */
 const traceHead = (res, addr, max) => (res.literal ? [`Tracing route to ${addr} over a maximum of ${max} hops`] : [`Tracing route to ${res.name} [${addr}]`, `over a maximum of ${max} hops:`]);
 
+/** ping refuses a second target; what tracert and pathping really print is not known, so the game says what was left out. */
+const surplusWord = (tool, rest) => (rest.length > 1 ? [{ t: 'note', text: `trainer: only ${rest[0]} was traced, "${rest.slice(1).join(' ')}" was not used. ${tool} takes one target and no port, because it sends ICMP. To test a TCP port, use curl.` }] : []);
+
 function tracert(eng, d, args) {
   const USAGE = ['Usage: tracert [-d] [-h maximum_hops] [-j host-list] [-w timeout]', '               [-R] [-S srcaddr] [-4] [-6] target_name'];
   if (asksHelp(args)) return { lines: ['', ...USAGE, shortHelp], code: 0 };
@@ -295,7 +298,7 @@ function tracert(eng, d, args) {
     L.push(`${hop}${col()}${col()}${col()}  ${F(r.responderIp)}`);
     if (r.kind === 'reply') { reached = true; break; }
   }
-  L.push('', 'Trace complete.', ...idleOptions('tracert', opt, 'jSR'));
+  L.push('', 'Trace complete.', ...idleOptions('tracert', opt, 'jSR'), ...surplusWord('tracert', rest));
   eng.event({ type: 'trace', host: d.id, target, ip, ok: reached, ...(/unreachable$/.test(last?.kind) ? { stop: last.kind } : {}), ...(v6 ? { family: 6 } : {}) });
   return { lines: L, trace: last, code: 0 };
 }
@@ -340,7 +343,7 @@ function pathping(eng, d, args) {
     L.push(`${String(i + 1).padStart(3)}${String(Math.round(h.rttMs + (h.jitter || 0))).padStart(5)}ms   ${cell(loss)}   ${cell(0)}  ${F(h.responderIp)}`);
     prevLoss = loss;
   });
-  L.push('', 'Trace complete.', ...idleOptions('pathping', opt, 'gi'));
+  L.push('', 'Trace complete.', ...idleOptions('pathping', opt, 'gi'), ...surplusWord('pathping', rest));
   // the result counts for the target only if the target itself answered
   const end = hops[hops.length - 1];
   const reached = !!end && end.kind === 'reply';
@@ -582,16 +585,17 @@ function routePrint(eng, d, which = 'both', pattern = null) {
   const up = a.addr !== null && eng.portUp(d.id, d.nic);
   const hasGw = a.gw !== null && a.gw !== undefined;
   if (which !== '6') {
-    L.push('IPv4 Route Table', RULE, 'Active Routes:', 'Network Destination        Netmask          Gateway       Interface  Metric');
+    L.push('IPv4 Route Table', RULE, 'Active Routes:');
     const lo = parseIp('127.0.0.1'), ALL = 0xffffffff;
     const rows = [[parseIp('127.0.0.0'), '255.0.0.0', null, lo, 331], [lo, '255.255.255.255', null, lo, 331], [parseIp('127.255.255.255'), '255.255.255.255', null, lo, 331], [parseIp('224.0.0.0'), '240.0.0.0', null, lo, 331], [ALL, '255.255.255.255', null, lo, 331]];
     // a gateway from DHCP has the adapter's metric (25), one typed in by hand 256 on top of it
     if (up) rows.push(...(hasGw ? [[0, '0.0.0.0', a.gw, a.addr, d.ipcfg.dhcp ? 25 : 281]] : []), [networkOf(a.addr, a.len), fmtMask(a.len), null, a.addr, 281], [a.addr, '255.255.255.255', null, a.addr, 281], [broadcastOf(a.addr, a.len), '255.255.255.255', null, a.addr, 281], [parseIp('224.0.0.0'), '240.0.0.0', null, a.addr, 281], [ALL, '255.255.255.255', null, a.addr, 281]);
     for (const [dst, mask, gw, ifc, metric] of rows.sort((x, y) => x[0] - y[0])) {
       if (!wanted(fmtIp(dst))) continue;
-      hits++;
+      if (!hits++) L.push('Network Destination        Netmask          Gateway       Interface  Metric');
       L.push(`${fmtIp(dst).padStart(17)}${mask.padStart(17)}${gw === null ? 'On-link'.padStart(16) + fmtIp(ifc).padStart(18) : fmtIp(gw).padStart(17) + fmtIp(ifc).padStart(17)}${String(metric).padStart(7)}`);
     }
+    if (!hits) L.push('  None');
     L.push(RULE, 'Persistent Routes:');
     // Windows stores a gateway that was typed in by hand as a persistent route
     if (!d.ipcfg.dhcp && hasGw && wanted('0.0.0.0')) L.push('  Network Address          Netmask  Gateway Address  Metric', `${'0.0.0.0'.padStart(17)}${'0.0.0.0'.padStart(17)}${fmtIp(a.gw).padStart(17)}  Default`, RULE);
@@ -656,9 +660,10 @@ function netsh(eng, d, args) {
   const is = (t, full, min = 2) => t !== undefined && t.length >= Math.min(min, full.length) && full.startsWith(t);
   const context = NETSH_CONTEXTS.find(c => is(w[0], c)) ?? 'interface';
   const real = { lines: [simNote(`"netsh ${context}" is real, but only "netsh interface ipv6 show neighbors | addresses | route" and "netsh wlan show interfaces" are simulated.`)] };
-  if (!w.length || ['?', '/?', '-?', 'help'].includes(w[0])) return { lines: [simNote('netsh is real, but only "netsh interface ipv6 show neighbors | addresses | route" and "netsh wlan show interfaces" are simulated.')] };
+  const unsimulated = { lines: [simNote('netsh is real, but only "netsh interface ipv6 show neighbors | addresses | route" and "netsh wlan show interfaces" are simulated.')] };
+  if (!w.length || ['?', '/?', '-?', 'help'].includes(w[0])) return unsimulated;
   if (!(is(w[0], 'interface', 3) || w[0] === 'int') || !(is(w[1], 'ipv6', 4)) || !is(w[2], 'show')) {
-    return NETSH_CONTEXTS.some(c => is(w[0], c)) || w[0] === 'int' ? real : { lines: ['', `The following command was not found: ${args.join(' ')}.`], code: 1 };
+    return NETSH_CONTEXTS.some(c => is(w[0], c)) || w[0] === 'int' ? real : /^(show|dump|add|delete|exec|set|-[acfrup])$/.test(w[0]) ? unsimulated : { lines: ['', `The following command was not found: ${args.join(' ')}.`], code: 1 };
   }
   if (is(w[3], 'neighbors', 3)) return { lines: winNetshNeighbors(eng, d) };
   if (is(w[3], 'addresses', 3)) return { lines: winNetshAddresses(eng, d) };

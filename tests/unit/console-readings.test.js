@@ -99,3 +99,12 @@ test('a missing IPv6 record is a negative answer, and the placeholder DNS server
   assert.equal(all.title,'Client settings');
   assert.equal(all.evidence.length,2);
 });
+
+test('no record of a type, a failed TLS handshake and a request the server cannot read each get their own reading',()=>{
+  const server=['Server:  UnKnown','Address:  10.42.10.10',''];
+  assert.equal(interpret('nslookup -type=MX backup.example.net',server).title,'No record of this type');
+  assert.equal(interpret('nslookup backup.example.net',[...server,'Name:    backup.example.net','Address:  203.0.113.20']).title,'A direct lookup');
+  assert.equal(interpret('nslookup gone.example.net',[...server,"*** UnKnown can't find gone.example.net: Non-existent domain"]).title,'A negative answer');
+  assert.equal(interpret('curl https://10.42.10.20:80',['curl: (35) schannel: next InitializeSecurityContext failed']).title,'TLS handshake');
+  assert.equal(interpret('curl -i http://10.42.10.20:443',['HTTP/1.1 400 Bad Request']).title,'HTTP 400');
+});

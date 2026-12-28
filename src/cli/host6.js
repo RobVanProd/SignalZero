@@ -49,11 +49,11 @@ export function winIpconfig6(eng, d, all, dots) {
 export function winRoutePrint6(eng, d, wanted = () => true) {
   const a = hostAddr6(eng, d);
   const idx = winIfIndex(d);
-  const L = ['IPv6 Route Table', '===========================================================================', 'Active Routes:', ' If Metric Network Destination      Gateway'];
+  const L = ['IPv6 Route Table', '===========================================================================', 'Active Routes:'];
   let hits = 0;
   const row = (ifi, metric, dst, gw) => {
     if (!wanted(dst)) return;
-    hits++;
+    if (!hits++) L.push(' If Metric Network Destination      Gateway');
     const head = `${String(ifi).padStart(3)}${String(metric).padStart(7)} `;
     if (dst.length > 24) L.push(`${head}${dst}`, `${' '.repeat(36)}${gw}`);
     else L.push(`${head}${dst.padEnd(25)}${gw}`);
@@ -69,6 +69,7 @@ export function winRoutePrint6(eng, d, wanted = () => true) {
   }
   row(1, 331, 'ff00::/8', 'On-link');
   if (up) row(idx, 281, 'ff00::/8', 'On-link');
+  if (!hits) L.push('  None');
   L.push('===========================================================================', 'Persistent Routes:', '  None');
   return { lines: L, hits };
 }
