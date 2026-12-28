@@ -22,6 +22,6 @@ The clients accept the first admitted DHCP offer. Filtering a source affects fut
 
 The game models the outlet, switch and gateway locally. Counter requests then use dispatch and the district’s simulated DNS, TCP, certificate and HTTP checks. The public bulletin exposes service totals. The annex drill models a one-second transaction budget for each route and checks the basket endpoint. Removing a duct takes down every route sharing it. The simulator sends no traffic to a real market.
 
-[Station model](../../src/engine/market.js) · [Service checks](../../src/engine/market-checks.js) · [Operator actions](../../src/game/market.js) · [Work orders](../../src/content/market.js)
+[Market model](../../src/engine/market.js) · [Service checks](../../src/engine/market-checks.js) · [Operator actions](../../src/game/market.js) · [Work orders](../../src/content/market.js)
 
 Run `node --test tests/unit/market.test.js` for the model and save checks. After building the HTML, run `node tests/browser/ui.mjs market` for the playthrough from a completed M65 save.

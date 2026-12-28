@@ -168,6 +168,12 @@ M61–M65 share a [station audio model](topics/platform-voices.md) with six rece
 
 The wall runs departures, congestion and encoder failures on copies. The district network carries the passenger transcript request. A successful transcript shows what happened during one normal call. The other conditions require separate measurements. A configuration edit invalidates those readings. The model uses fixed timing and delivery rules for the exercise and does not generate real audio or multicast traffic.
 
+## Market commissioning
+
+[M66–M70](topics/market.md) carry one installation through five incidents. A learner can choose among several valid address plans. A later client must use the actual gateway recorded for that subnet. Clients retain leases when a switch policy changes. Renewing the lease starts a new race between the admitted offers. Direct frames between local ports and traffic routed to shared services follow separate rules.
+
+The preview simulates one second of transactions at the chosen load. Removing a duct disables every route that runs through it. The acceptance checks always use the full population and require a fresh reading of the public bulletin. The game generates these requests within its simulated district.
+
 ## Night Shift generator
 
 The title screen can draw from 42 fault types. Only one assignment at a time uses the physical plant, operations, access or cloud desk. A second fault can affect another part of the same path. The engine tests each fault on its own, checks that a reference repair restores the combination and then asks for fresh evidence after the player's last change. A successful ticket records the recovery and verification. It cannot establish why the player chose the fix. The bare-seed API still uses the original 24-type pool for historical replay. Use `topic: 'any'` to include the new assignments.

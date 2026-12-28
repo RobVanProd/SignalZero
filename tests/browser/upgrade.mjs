@@ -1,12 +1,14 @@
 // npm run build && node tests/browser/upgrade.mjs [--legacy]
 // SZ_HTML selects the new HTML. SZ_PREVIOUS_HTML can supply the original
 // 60-incident HTML if git history is unavailable. --legacy also exercises
-// three older room-only builds from git. Set CHROMIUM_PATH if needed.
+// the 65-incident desk and three older room-only builds from git.
+// Set CHROMIUM_PATH if needed.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { launchBrowser } from './portable.mjs';
 import { finishRelease } from '../upgrade-shift.mjs';
+import { MISSIONS } from '../../src/content/missions.js';
 
 const artifact = 'dist/signal-zero.html';
 const root = new URL('../../', import.meta.url);
@@ -27,7 +29,8 @@ const quit = async p => {
 // Only the document response changes. Both builds run at the same origin
 // in a new, disposable browser profile. Never write or inject storage.
 async function profile(browser, initial, test, room = false) {
-  assert.ok(!current.equals(initial), 'Select a new build in SZ_HTML');
+  // A null initial build means exercise a completed shift in this release across two reloads.
+  if (initial) assert.ok(!current.equals(initial), 'Select a new build in SZ_HTML');
   const ctx = await browser.newContext({
     viewport: { width: 1366, height: 820 }, reducedMotion: 'reduce', serviceWorkers: 'block',
   });
@@ -38,7 +41,7 @@ async function profile(browser, initial, test, room = false) {
     const errors = [];
     p.on('pageerror', e => errors.push(e.stack || e.message));
     p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    let body = initial;
+    let body = initial || current;
     await ctx.route('**/*', route => {
       const r = route.request();
       if (r.resourceType() === 'document' && r.url().split('?')[0] === url)
@@ -78,11 +81,12 @@ const completed = count => async (p, upgrade) => {
   assert.equal(camp.hints.M01, 1);
   assert.deepEqual(consoles['DISPATCH-01'].hist, ['ipconfig /all']);
   assert.equal(progress.missions[final].completions, 1);
-  if (count === 60) assert.ok(camp.results.every(r => r.receipt?.length));
+  if (count >= 60) assert.ok(camp.results.every(r => r.receipt?.length));
 
   await upgrade();
   const total = await p.evaluate(() => window.__SZ__.missionCount);
-  assert.ok(total >= 60, 'The updated desk must retain the original 60 incidents');
+  assert.equal(total, MISSIONS.length, 'The built desk must include every campaign incident');
+  assert.ok(total >= Math.max(count, 60));
   const continues = total > count, expected = continues ? id(count + 1) : final;
   for (let visit = 0; visit < 2; visit++) {
     const title = await p.locator('#title .stub').first().innerText();
@@ -93,7 +97,7 @@ const completed = count => async (p, upgrade) => {
       await p.locator('.dk-order').waitFor();
       assert.equal(await p.evaluate(() => window.SZ.lastEval.status), 'open');
     } else {
-      assert.match(title, /all 60 incidents.*closed/i);
+      assert.match(title, new RegExp('all ' + count + ' incidents.*closed', 'i'));
       await click(p, /read the shift report/i);
       await p.locator('.overlay table tbody').waitFor();
       assert.equal(await p.locator('.overlay table tbody tr').count(), count);
@@ -255,6 +259,8 @@ const browser = await launchBrowser(true);
 try {
   await profile(browser, previous, active);
   await profile(browser, previous, completed(60));
+  if (process.argv.includes('--legacy')) await profile(browser, archive('0278455'), completed(65));
+  await profile(browser, null, completed(MISSIONS.length));
 } finally {
   await browser.close();
 }

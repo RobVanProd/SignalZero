@@ -4,6 +4,49 @@
 
 The first 20 incidents are tagged for 20 of 25 N10-009 objectives. They leave out dedicated work on the OSI model, appliance functions, cloud connectivity, wireless implementation and recovery. At M40 all 25 are represented, but only one incident has a 4.2 tag. By M60 every heading recurs. A player can still restore a familiar site by remembering commands. Ask for a prediction, a repair on a changed site and a later unaided attempt.
 
+Each column counts how many of the 25 objectives appear in that many different campaign incidents. A tag means that the situation involves the objective. One repair may involve several objectives, and a tag alone gives no evidence of independent performance.
+
+| Campaign through | At least once | Twice or more | Three times or more | Four times or more |
+| --- | ---: | ---: | ---: | ---: |
+| M12 | 20 | 13 | 7 | 5 |
+| M20 | 20 | 14 | 9 | 9 |
+| M40 | 25 | 24 | 21 | 16 |
+| M60 | 25 | 25 | 25 | 24 |
+| M70 | 25 | 25 | 25 | 25 |
+
+<details>
+<summary>Number of incidents tagged for each objective at each milestone</summary>
+
+| Objective | M12 | M20 | M40 | M60 | M70 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1.1 · The seven OSI layers | 0 | 0 | 3 | 4 | 5 |
+| 1.2 · Appliances, applications and functions | 0 | 0 | 3 | 5 | 6 |
+| 1.3 · Cloud concepts and connectivity | 0 | 0 | 2 | 7 | 7 |
+| 1.4 · Ports, protocols and traffic types | 4 | 6 | 8 | 14 | 17 |
+| 1.5 · Cables, wireless, transceivers and connectors | 1 | 1 | 2 | 5 | 5 |
+| 1.6 · Topologies and architectures | 2 | 2 | 3 | 5 | 7 |
+| 1.7 · IPv4 addressing | 3 | 4 | 5 | 6 | 9 |
+| 1.8 · Modern networks | 1 | 2 | 5 | 6 | 6 |
+| 2.1 · Routing | 3 | 6 | 14 | 16 | 16 |
+| 2.2 · Switching | 4 | 7 | 13 | 14 | 17 |
+| 2.3 · Wireless | 0 | 0 | 6 | 7 | 7 |
+| 2.4 · Physical installation | 1 | 1 | 2 | 7 | 7 |
+| 3.1 · Processes and procedures | 2 | 2 | 4 | 8 | 10 |
+| 3.2 · Monitoring | 2 | 2 | 4 | 11 | 13 |
+| 3.3 · Disaster recovery | 0 | 0 | 3 | 7 | 9 |
+| 3.4 · Network services: DHCP, DNS and time | 6 | 7 | 10 | 13 | 14 |
+| 3.5 · Network access and management | 1 | 1 | 5 | 5 | 5 |
+| 4.1 · Security concepts | 1 | 1 | 3 | 7 | 8 |
+| 4.2 · Attacks | 1 | 1 | 1 | 3 | 4 |
+| 4.3 · Defenses | 2 | 2 | 6 | 13 | 15 |
+| 5.1 · The troubleshooting methodology | 2 | 10 | 30 | 50 | 60 |
+| 5.2 · Cabling and interface issues | 2 | 4 | 7 | 11 | 12 |
+| 5.3 · Network service issues | 10 | 17 | 25 | 32 | 36 |
+| 5.4 · Performance issues | 1 | 1 | 10 | 14 | 18 |
+| 5.5 · Tools and commands | 7 | 10 | 17 | 30 | 31 |
+
+</details>
+
 For a beginner, start with **Next hop** and the **Training route**. For a learner already studying a topic, [open a practice set](https://robvanprod.github.io/SignalZero/?practice=1.1). Replace the objective number in the URL to start elsewhere.
 
 The original exam course has 47 practical exercises. Their declared point lists mention **268 of 416** course points. A point on that list can be one ingredient in a larger exercise. The other points can still occur in the course text, questions, drills or simulations. This is a count of explicit practical tags, without claiming that a student has learned any of them.
@@ -122,6 +165,11 @@ Choose **Try it at another site** on the incident report. The shift stays paused
 | M63 · AFTER THE CHIME | R58 · Nearest by policy | If several sites advertise one service address, will a single packet reach every site like a multicast announcement? |
 | M64 · EVERY WORD COUNTS | R76 · A home for the firewall | Which local platform can host the firewall, and how many forwarding units can carry the busiest minute? |
 | M65 · ONE VOICE ON TRACK THREE | R04 · A pair that never forms | A standby protects the program source. Would either physical member of the uplink carry the service on its own? |
+| M66 · ROOM FOR EVERY STALL | R116 · Room for the next platform | Once the smallest free subnet is in place, which addresses can a kiosk lease without colliding with the gateway or printer? |
+| M67 · A LIGHT ON THE COUNTER | R56 · The boot trace | The phone has a link light. Which exchange shows whether it got stuck getting an address or downloading its settings? |
+| M68 · THE BORROWED SCALE | R107 · A reply with no matching release | If two resolvers return different addresses for one name, what evidence would explain an older reply? |
+| M69 · NEIGHBORS AT THE MARKET | R104 · A window onto the plant | Which connection does a public status page need behind the screened subnet, and which direct connection must fail? |
+| M70 · RAISE THE SHUTTERS | R31 · A collision in the cloud | The annex fits its hosts. Would the same size block still work with the provider’s reservations and a new private peer? |
 
 ## Where to find a particular skill
 

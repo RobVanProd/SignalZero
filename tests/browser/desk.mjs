@@ -356,7 +356,7 @@ async function district() {
       });
       assert.deepEqual(current,[m.id,false,16],m.id);
       await fit(p,m.id);
-      if([5,21,31,36,41,46,51,56,60,61,65].includes(index+1)) {
+      if([5,21,31,36,41,46,51,56,60,61,65,66,70].includes(index+1)) {
         await open(p,'WALL');
         assert.equal(await p.evaluate(()=>window.SZ.mapWin.tabName === (window.SZ.mapWin.servicePanel[0] || 'services')),true);
         await escape(p);

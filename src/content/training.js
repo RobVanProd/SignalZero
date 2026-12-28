@@ -743,4 +743,29 @@ export const FOLLOW_UP = {
     ask: "A standby protects the program source. Would either physical member of the uplink carry the service on its own?",
     compare: "Redundancy has to work along the whole path. Verify partner identity and an active negotiator for the bundle, then check that both members carry the required VLANs before trusting the spare.",
   },
+  M66: {
+    order: "R116", title: "Room for the next platform",
+    ask: "Once the smallest free subnet is in place, which addresses can a kiosk lease without colliding with the gateway or printer?",
+    compare: "Mark the network and broadcast addresses first. Here the gateway takes the first usable address and the printer takes the last. Offer the addresses in between and check both ends of the lease pool.",
+  },
+  M67: {
+    order: "R56", title: "The boot trace",
+    ask: "The phone has a link light. Which exchange shows whether it got stuck getting an address or downloading its settings?",
+    compare: "Follow the packets in order. A fresh DHCP client sends from UDP 68 to 67 and needs a reply on 68. After the lease, the phone asks for its file on UDP 69. The TFTP server chooses another port for the transfer.",
+  },
+  M68: {
+    order: "R107", title: "A reply with no matching release",
+    ask: "If two resolvers return different addresses for one name, what evidence would explain an older reply?",
+    compare: "At the scales you checked the source of each lease. Here compare the reply with signed releases and the remaining cache lifetime. An older approved answer can still be valid. Check the independent validation result before escalating an unexplained answer.",
+  },
+  M69: {
+    order: "R104", title: "A window onto the plant",
+    ask: "Which connection does a public status page need behind the screened subnet, and which direct connection must fail?",
+    compare: "Place the public listener in the screened subnet. At the inner boundary allow only the web tier to reach the broker on its required service. Read the page from outside and prove that a direct public request to the broker fails.",
+  },
+  M70: {
+    order: "R31", title: "A collision in the cloud",
+    ask: "The annex fits its hosts. Would the same size block still work with the provider’s reservations and a new private peer?",
+    compare: "This provider reserves five addresses in all, including network and broadcast. Fifty clients need 55 addresses, so choose a block of 64. Compare the entire range with both local and partner routes before asking the peer to connect.",
+  },
 };

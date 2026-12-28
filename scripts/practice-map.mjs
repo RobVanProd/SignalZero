@@ -102,7 +102,32 @@ export function practiceTables() {
   };
 }
 
+// A heading can occur several times in one job. Count distinct incidents only.
+function milestones(text) {
+  const label = '| Campaign through | At least once | Twice or more | Three times or more | Four times or more |';
+  const start = text.indexOf(label);
+  const end = text.indexOf('</details>', start);
+  if (start < 0 || end < 0) throw Error('Missing objectives table in PRACTICE_MAP.md');
+  const stops = new Set([12, 20, 40, 60, MISSIONS.length]);
+  const sizes = [...stops].filter(n => n <= MISSIONS.length);
+  const rows = sizes.map(n => {
+    const sequence = MISSIONS.slice(0, n);
+    const counts = SYLLABUS.map(o => match(sequence, o.id).length);
+    const totals = [1, 2, 3, 4].map(k => counts.filter(count => count >= k).length);
+    return '| ' + [sequence.at(-1).id, ...totals].join(' | ') + ' |';
+  });
+  const topics = SYLLABUS.map(o => {
+    const hits = sizes.map(n => match(MISSIONS.slice(0, n), o.id).length);
+    return '| ' + [o.id + ' · ' + o.title, ...hits].join(' | ') + ' |';
+  });
+  return text.slice(0, start) + [label, '| --- | ---: | ---: | ---: | ---: |', ...rows, '',
+    '<details>', '<summary>Number of incidents tagged for each objective at each milestone</summary>', '',
+    '| Objective | ' + sizes.map(n => MISSIONS[n - 1].id).join(' | ') + ' |',
+    '| --- |' + ' ---: |'.repeat(sizes.length), ...topics, '', ''].join('\n') + text.slice(end);
+}
+
 export function campaignTable(text) {
+  text = milestones(text);
   const label = '| Original incident | Follow-up | Question to answer using the instruments |';
   const start = text.indexOf(label);
   const end = text.indexOf('\n## ', start);

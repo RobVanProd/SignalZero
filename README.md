@@ -45,7 +45,7 @@ If you already know the basics, choose **Begin night shift** for the campaign or
 
 Seven stages lead through 105 field missions. Each dispatch call combines three of those instruments into a single investigation. Along the way, you can try a console lesson or work an incident on a separate copy of the city. The route suggests the next step. You can open any job.
 
-The [curriculum](docs/CURRICULUM.md) maps the work to all 25 N10-009 objectives. The [field guide](docs/FIELD_MISSIONS.md) lists each job. The [study point spreadsheet](docs/FIELD_CROSSWALK.csv) shows which decisions or measurements use 414 of the 416 course points. Two points provide background. Mission totals alone cannot establish exam readiness.
+The [curriculum](docs/CURRICULUM.md) maps the work to all 25 N10-009 objectives. The [field guide](docs/FIELD_MISSIONS.md) lists each job. The [study point spreadsheet](docs/FIELD_CROSSWALK.csv) shows which decisions or measurements use 414 of the 416 course points. Two points provide background. The [campaign coverage table](docs/PRACTICE_MAP.md) compares the first 12, 20, 40, 60 and 70 calls. The first 20 involve 20 of the 25 objectives. All 25 appear by M40, though just one job touches 4.2. By M70 each objective appears in at least four jobs. Check whether you can explain and reproduce a fix at a different site before moving on. Mission totals alone cannot establish exam readiness.
 
 <details>
 <summary>Use a working example, follow a signal or look up a field job</summary>
@@ -109,13 +109,13 @@ Choose **3.2** for a chance to investigate a disputed traffic report. Use the Op
 
 Each coached night briefing offers an optional **radio check**. Choose what you expect to see, then use the indicated measurement in the room. The coach explains each suggested console command before you send it. Trying both predictions costs no reputation and cannot sign off a service.
 
-Choose **Compare a working line** on any of the 65 coached work orders. See a healthy reading, predict what the caller will see and try the test on a copy. After three checks, **Read the pattern** connects the results and suggests a measurement to take in the room. Use **Show me** to watch without guessing.
+Choose **Compare a working line** on any of the 70 coached work orders. See a healthy reading, predict what the caller will see and try the test on a copy. After three checks, **Read the pattern** connects the results and suggests a measurement to take in the room. Use **Show me** to watch without guessing.
 
 At a night console, try `ping` or `curl`, then open **Packet capture → Follow the packet**. Step across each link and select a field to explain a change. **First stop** finds where a request or reply got stuck. For a DHCP renewal use **Follow the exchange**. Repeat the same command as your next capture on this device to compare findings. Playback pauses the shift and requires trainer notes. Independent challenges leave interpretation to you.
 
 A report starts with the measurements you used to close the call. The coach explains common near misses, such as measuring packet loss on a path that never crosses the repaired link. Use **Incident replay → Read reports** to review your most recent checks without changing your shift. Replaying an incident updates that report on your next successful repair.
 
-At the end of each of the 65 incidents, **Call from relief** changes one part of a copy of your network. Read the two original measurements and predict which checks still pass. Compare the new readings, or use **Show me** for an explanation. Your shift, hints and course record stay as they were.
+At the end of each of the 70 incidents, **Call from relief** changes one part of a copy of your network. Read the two original measurements and predict which checks still pass. Compare the new readings, or use **Show me** for an explanation. Your shift, hints and course record stay as they were.
 
 Choose **Try it at another site** on an incident report for a related work order. The current shift stays paused. Close the order to unlock the comparison, then return to the original report. You can also reopen the latest report through **Incident replay**.
 
@@ -135,7 +135,9 @@ In **First Train** (M56–M60), open **M → Cloud**. Bring the departures board
 
 In [**Platform Voices**](docs/topics/platform-voices.md) (M61–M65), open **M → Audio**. The first train is boarding and six platform speakers share a narrow link. Follow the announcement from encoder to decoder, check who can hear it after a minute of silence, then keep the captions on time during an archive upload. Rehearse a failed encoder before the train leaves.
 
-Completed shifts from the 12-, 20-, 30-, 35-, 40-, 45-, 50-, 55- and 60-incident builds continue at the next call. Open the game in the same browser profile and origin to use the existing save.
+In [**Morning Market**](docs/topics/market.md) (M66–M70), open **M → Market**. Plan three networks for the stalls. The gateway you choose in M66 comes back when you trace a missing order in M67. Match leases with the inventory, keep neighboring stalls private and get all 29 receipts through when a shared duct goes down.
+
+Completed shifts from the 12-, 20-, 30-, 35-, 40-, 45-, 50-, 55-, 60- and 65-incident builds continue at the next call. Open the game in the same browser profile and origin to use the existing save.
 
 </details>
 
@@ -151,7 +153,7 @@ Completed shifts from the 12-, 20-, 30-, 35-, 40-, 45-, 50-, 55- and 60-incident
 | **[Relief shift](docs/RELIEF_SHIFT.md)** | 120 work orders across 24 areas. Measure before changing settings, protect a healthy service, deploy the fix and retest. Each order has 12 site plans. |
 | **Change review** | Review a proposal from each exam domain. Eight mixed rounds use 40 field instruments. The first forecasts and the submitted plans stay separate. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
-| **Night shift** (65 incidents, Act 0 through Act XI, optional step-by-step coaching throughout) | Restore the city from the operations room or network desk. Keep services working as new faults arrive. The [campaign list](docs/CURRICULUM.md#campaign-incidents) describes every assignment. |
+| **Night shift** (70 incidents, Act 0 through Act XII, optional step-by-step coaching throughout) | Restore the city from the operations room or network desk. Keep services working as new faults arrive. The [campaign list](docs/CURRICULUM.md#campaign-incidents) describes every assignment. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. Read the latest sign-off for each completed call. |
 | **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 42, a caller report and a change log. Choose any of the 25 headings under **Practice focus**, follow a recommendation or ask for a surprise. The generator proves each challenge is solvable before handing it out. Verify the affected services after your last change. Each closure explains the underlying fault and suggests a related exercise. |
 | **Skill evidence** | Separate campaign, unguided, delayed and self-reported lab evidence. Every objective has at least one randomized ticket. The record distinguishes recurring topics from headings where only selected skills are practiced. |
@@ -251,7 +253,7 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 src/engine/     deterministic network engine (no DOM): L1 negotiation, 802.1Q, PVST+/RSTP, IPv4 and IPv6 routing, OSPF,
                 ACLs, PAT, DHCP/DNS/HTTPS services, packet path tracing, simulated clock
 src/cli/        device shells: Cisco IOS-style (modes, abbreviations, ?, Tab), Windows cmd, Ubuntu shell, SSH between them
-src/content/    the district topology, 65 missions, challenge generator + fault library, coach, N10-009 map
+src/content/    the district topology, 70 missions, challenge generator + fault library, coach, N10-009 map
 src/field/      day shift instruments, site variations, service tests and field records
 src/relief/     Relief shift work orders, site models, measurements, practice records and offline workbench
 src/exam/       the course: syllabus, 25 chapters, practical exercises, figures, question bank (no DOM)
@@ -271,9 +273,10 @@ npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through desktop and phone controls, after a build
 npm run test:field      # orientation, lessons 2–24, change review, field orders, calls and saves
-npm run test:desk       # phone campaign, 65 briefings, 42 readings and seven unaided repairs without WebGL
+npm run test:desk       # phone campaign, 70 briefings, 42 readings and seven unaided repairs without WebGL
 node scripts/night-check.mjs 16  # try every type alone and paired on 16 site plans
 npm run test:practice   # practice sets, Relief shift and Call desk on desktop and phone-sized screens
+node tests/browser/upgrade.mjs --legacy  # use earlier builds from Git history to test real save upgrades
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 SZ_ENGINE=firefox npm run test:ui    # any of the three in Firefox or WebKit; tests/browser/engines.mjs says what that needs
 npm run dev             # rebuild on every change

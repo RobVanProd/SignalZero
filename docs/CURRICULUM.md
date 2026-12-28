@@ -123,7 +123,7 @@ At the desk, read **Work order** first. Select the highlighted station or the bu
 
 For radio surveys choose **Survey** at the wall or the dispatch desk. Check the receiver location. Select **Take sample here** after the repair and repeat at the other stop. Moving the receiver alone records no evidence.
 
-Open **Compare a working line** on a coached briefing. Each of the 65 calls offers three measurements. Compare an example repair with a snapshot of the caller’s network. Try a prediction or use **Show me**. Read the three results together, then take the suggested test into the room. On M01, for instance, the same server can reach its neighbor and lose contact with the router. Only one of those pings needs the uplink. On M52, reception and ward staff need different results for the same web request. The comparisons stay off the shift clock, service record and exam record.
+Open **Compare a working line** on a coached briefing. Each of the 70 calls offers three measurements. Compare an example repair with a snapshot of the caller’s network. Try a prediction or use **Show me**. Read the three results together, then take the suggested test into the room. On M01, for instance, the same server can reach its neighbor and lose contact with the router. Only one of those pings needs the uplink. On M52, reception and ward staff need different results for the same web request. The comparisons stay off the shift clock, service record and exam record.
 
 Use the brief radio exchange to predict an observation before opening a console. Choose either reply to see the reasoning and a check to perform in the room. Both replies are available without penalty. The coach explains what each proposed command measures or changes. No prediction, hint or filled prompt is evidence of a repair. The original `?playtest` flow omits the added radio exchange.
 
@@ -135,7 +135,7 @@ The optional **Call from relief** uses the actual repaired network. The operator
 
 The comparison stays in the latest report, even if the shift goes on. You can predict again or see the measurements immediately. This is a chance to learn what each test proves. It gives no exam points or unguided credit.
 
-All 65 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
+All 70 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
 
 In Act V, **M → Wireless** controls the actual simulated access point. Compare the draft with the live status before applying a change. The receipt for M34 and M35 requires measurements from both physical stops, a fresh adapter reading and a successful guest portal request.
 
@@ -150,6 +150,8 @@ In Act IX, open **M → Access**. Compare an HTTP denial with a sign-in failure 
 In Act X, open **M → Cloud**. Test the same public address with two different paths. Trace the departure feed to its vendor and catalog before checking each zone under load. Choose a standby, copy schedule and DNS plan for two separate recovery targets. Rehearse a regional outage and watch each client refresh its own cached answer.
 
 In [Act XI](topics/platform-voices.md), open **M → Audio**. Try F43 first to hear how one sender reaches several listeners. Trace the group, VLAN and UDP port at each speaker, then check a desk that should stay quiet. Watch a receiver leave the group and compare the next call. Keep the recording moving without making announcements or captions late. Rehearse both a lost heartbeat and a sustained failure.
+
+In [Act XII](topics/market.md), open **M → Market**. Start with F06 to plan network sizes. Check each block on the ruler, then follow a real order in the simulation from the till to dispatch. Keep the address register handy for the weighing desk. Test local isolation separately from the routed rules. Raise the preview load and predict how many orders would survive a duct cut before running the full drill.
 
 | # | Incident | Fault | What a correct fix requires | N10-009 |
 |---|---|---|---|---|
@@ -218,6 +220,11 @@ In [Act XI](topics/platform-voices.md), open **M → Audio**. Try F43 first to h
 | M63 | After the Chime | Receivers fall silent after membership ages out | Keep membership fresh and preserve the other listeners when one receiver leaves | 1.4, 3.2, 5.3, 5.1 |
 | M64 | Every Word Counts | An archive burst disrupts audio and captions | Shape the upload and prioritize timely delivery while meeting the archive target | 1.2, 3.2, 5.4, 5.1 |
 | M65 | One Voice on Track Three | The reserve encoder can interrupt or duplicate a call | Rehearse a missed heartbeat and sustained loss, then prove only one source serves audio and captions | 1.6, 2.2, 3.3, 5.4, 5.1 |
+| M66 | Room for Every Stall | The three groups need space alongside a reserved block | Allocate the smallest adequate IPv4 blocks, place each router and verify all 143 client addresses | 1.7, 3.1, 5.3, 5.1 |
+| M67 | A Light on the Counter | A till has carrier and no order | Trace the switch neighbor, gateway, TCP and HTTPS to the two items in basket F17 | 1.1, 1.4, 5.2, 5.5, 5.1 |
+| M68 | The Borrowed Scale | A replacement scale and printer receive competing offers | Reconcile both timelines with the inventory, correct the reservation and renew both leases | 3.1, 3.4, 4.2, 4.3, 5.1 |
+| M69 | Neighbors at the Market | Adjacent stalls can reach each other | Block all six local paths and allow routed traffic to just the two shared services | 2.2, 4.1, 4.3, 5.3, 5.1 |
+| M70 | Raise the Shutters | Two circuits share a duct | Address the annex, select an independent path and verify all receipts, leases and separation through a duct cut | 1.6, 1.7, 3.3, 5.4, 5.1 |
 
 ## Field missions
 
