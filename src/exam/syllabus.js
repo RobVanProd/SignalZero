@@ -9,6 +9,7 @@
 export const EXAM = {
   code: 'N10-009', name: 'CompTIA Network+', questions: 90, minutes: 90, pass: 720, scale: [100, 900],
   source: 'Exam objectives, document version 6.0', checked: '2026-12-25',
+  retires: '2027', next: 'N10-010', // CompTIA's own estimate, and its published draft: docs/EXAM_COURSE.md, "When the exam changes"
 };
 
 export const DOMAINS = [
