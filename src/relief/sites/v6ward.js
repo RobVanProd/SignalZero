@@ -21,7 +21,7 @@ export function v6ward(n) {
     [`${prefix}::/64 on VLAN ${vlan}. ${client} ${slaac?'form their own addresses from the prefix. Ask DHCPv6 only for DNS options.':'must use a DHCPv6 address. Disable autonomous address creation.'}`,
      `R1 advertises every ${reserve} s. Keep the default for two to three intervals, even if one announcement is missed. Inventory · ${router} R1, ${cart} cart, ${sign} sign, ${phone} phone.`,
      `Permit router advertisements only from R1. Relay DHCPv6 using the client VLAN. The server checks both link and client type. Test at the relay with the recorded client request.`,
-     `The new clinic host is ${address(endpoint)}. The old one ends in ::${old}. Our resolver last cached the old AAAA record before cutover. Complete the change by +${ttl} s. New answers must be cached at least 30 s.`],
+     `The new clinic host is ${address(endpoint)}. The old one ends in ::${old}. A cart on the floor last cached the old AAAA record before cutover. The resolver holds no old copy. Complete the change by +${ttl} s. New answers must be cached at least 30 s.`],
     ['Cart',`VLAN ${vlan}`,'R1','Clinic DNS'],
     [
     job('Who gives the cart a router?','1.8 3.4 5.3','A technician assumes that receiving an address also gives the cart its default route. Check both against the plan.',
@@ -58,7 +58,7 @@ export function v6ward(n) {
           'A DHCPv6 response does not supply this cart’s IPv6 default gateway. Inspect the router advertisement for that.'))]),
     job('Yesterday’s prescription server','1.4 3.4 5.3','A newly imaged cart and a cart that was already on the floor must agree by the end of the move.',
       'DNS publishes an AAAA record for IPv6. A cache can keep a previously valid address until its time to live (TTL) elapses. Editing a new record cannot shorten a TTL that was already issued.',
-      `Set the last group of the new address. On this rehearsal copy you can go back before the cutover. Set the old TTL there and run the move again. A fresh cart uses the published record immediately.`,
+      `Set the last group of the new address. On this rehearsal copy you can go back before the cutover. Set the old TTL there and run the move again. A fresh cart has no old copy and neither has its resolver, so it uses the published record immediately.`,
       [num('record','AAAA suffix · digits as printed',endpoint,n%3===1?endpoint:old,1,99),num('cache','Planned TTL before and after move',ttl,n%3===2?ttl:ttl*3,0,900,'s')],
       [meter('Authoritative zone',`DNS · ${name} AAAA`,`${address(endpoint)} · TTL at least 30 s`,c=>
         show(c.record===endpoint&&c.cache>=30,`${name}\nAAAA ${address(c.record)} · TTL ${c.cache} s`,
