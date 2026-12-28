@@ -205,6 +205,8 @@ Even without a single defended answer, 270 questions only show that at most 1.1 
 
 One engineer and 90 minutes are enough to fail the last three. **This is the smallest next step, and it needs no preparation.**
 
+*Added on 25 December 2026, before anyone has taken part; no threshold has changed.* The report of a mock exam has a button `Save as a file`. The file holds each question with the answer given, the key, the reason and the seconds spent. It contains no name and nothing about the computer, and it is sent nowhere. It says how much of the course had been opened in that browser before the clock started, so that a browser that was not fresh shows. `node scripts/exam-step0.mjs <roster.json> --missed E1` prints what the engineer `E1` got wrong, as the sheet to go through with them. Without `--missed` the script says which of the four conditions passed, failed or are still open. How the roster looks stands at the top of the script.
+
 **Step 1. Does it carry over to questions we did not write?** Ten people who reached the bar take a complete practice test by a publisher who has nothing to do with this project, once, on the clock, never seen before. Which test, and its pass mark, is written down here before the first of them begins. Passed if at least 8 of 10 reach that pass mark. If the course gets nine of ten people there, this step succeeds with a probability of 93 %; if only six of ten, with 17 %.
 
 **Step 2. The exam.** Twenty people who reached the bar, had not taken the exam before and were going to take it anyway do so within 14 days. At least ten of them have worked with networks for less than a year. Passed if at least 18 of 20 pass on the first attempt. The third failure ends the step.

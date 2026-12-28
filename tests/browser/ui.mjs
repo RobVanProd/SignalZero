@@ -2667,6 +2667,22 @@ const GROUPS = {
       const paper = (await st()).papers[0];
       const jobs = list.filter(q => q.job).length;
       assert.ok(paper.score >= (list.length - jobs) / list.length - 1e-9, `score ${paper.score} with ${jobs} practical left empty`);
+      // the report as a file: caught on its way out, so that no engine has to show a download
+      const out = await p.evaluate(async () => {
+        const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+        let blob, name;
+        URL.createObjectURL = b => { blob = b; return '#'; };
+        HTMLAnchorElement.prototype.click = function () { name = this.download; };
+        try { [...document.querySelectorAll('.ex .ft button')].find(b => b.textContent === 'Save as a file').click(); } finally { URL.createObjectURL = make; HTMLAnchorElement.prototype.click = click; }
+        return { name, text: await blob.text() };
+      });
+      const file = JSON.parse(out.text);
+      assert.match(out.name, /^signalzero-mock-exam-\d{4}-\d\d-\d\d\.json$/);
+      assert.equal(file.what, 'mock exam');
+      assert.equal(file.questions.length, list.length);
+      assert.equal(file.score, paper.score);
+      assert.ok(file.questions.every(q => (q.practical ? q.q : q.answer === q.key && q.why)), 'every answer stands beside its key');
+      assert.ok(file.before && file.byHand && file.breaks === 0, 'how it was taken');
     });
     await check('course: the clock running out while "Hand in?" is open closes the paper once', async () => {
       await p.evaluate(() => window.__SZ__.exam().open('paper'));

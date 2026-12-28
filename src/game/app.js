@@ -35,7 +35,7 @@ import { bank } from '../exam/index.js';
 import { LESSONS, lessonById } from '../content/lessons.js';
 import { lessonRecord, priorCase } from './lesson.js';
 import * as S from '../ui/screens.js';
-import { h, ask } from '../ui/dom.js';
+import { h, ask, saveFile } from '../ui/dom.js';
 import { payoff, Scene, Toll } from './payoff.js';
 
 export class App {
@@ -213,13 +213,7 @@ export class App {
 
   resetAll() { this.store.wipe(); location.reload(); }
 
-  exportTelemetry() {
-    const blob = new Blob([this.telemetry.export()], { type: 'application/json' });
-    const a = h('a', { href: URL.createObjectURL(blob), download: `signalzero-playtest-${new Date().toISOString().slice(0, 10)}.json` });
-    document.body.append(a);
-    a.click();
-    a.remove();
-  }
+  exportTelemetry() { saveFile(`signalzero-playtest-${new Date().toISOString().slice(0, 10)}.json`, this.telemetry.export()); }
 
   reportTransfer(id, note) { recordTransfer(this.progress, id, note); this.saveProgress(); }
 

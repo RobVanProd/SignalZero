@@ -93,6 +93,14 @@ export function focusSoon(ov, field, then) {
   }, 30);
 }
 
+/** Hand a text to the player as a file. It stays on this computer. */
+export function saveFile(name, text) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
 /**
  * Ask in the game's own voice instead of a browser dialog. Resolves to true/false, or with `input` (a placeholder)
  * to the text or null. `cancel: null` makes it a plain message.

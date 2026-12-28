@@ -290,6 +290,7 @@ node scripts/exam-lint.mjs 1.4     # check a chapter of the course
 node scripts/field-guide.mjs       # regenerate the work order guide and per-topic CSV
 node scripts/review-report.mjs first.csv repeat.csv   # compare matched Change review downloads
 node scripts/playtest-report.mjs roster.json    # score exported playtest logs against the pre-registered gates
+node scripts/exam-step0.mjs roster.json         # score saved mock exams against step 0 of the exam test
 ```
 
 ## Honest status
