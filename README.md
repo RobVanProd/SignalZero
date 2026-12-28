@@ -268,7 +268,7 @@ src/brand/      the mark, the inks, the city's districts: one source for page, w
 src/ui/         HUD, consoles, nano editor, patch panel, packet capture, map/IPAM, menus, lesson bench
 src/ui/exam/    the course's pages, questions, exercises and mock exams
 tests/unit/     node:test suites (engine, parsers, CLI grammar, missions, generator, course, identity)
-tests/browser/  end-to-end checks in Chromium, plus day shift and desk checks in Firefox and WebKit
+tests/browser/  end-to-end checks in Chromium; the room, the course and the desk in Firefox and WebKit too
 docs/           simulation model, curriculum, course, identity, QA status and the next falsifiable step
 ```
 
@@ -299,6 +299,6 @@ node scripts/exam-step0.mjs roster.json         # score saved mock exams against
 - **Exam outcomes are unknown.** The four course targets measure recall, practical work, timed papers and independent repairs. The [course guide](docs/EXAM_COURSE.md) explains how to test whether these predict an exam result. Check your understanding with an independent practice test.
 - **Simulation, missions, generator and course** have [repeatable training checks](docs/TRAINING_CHECKS.md). The [earlier QA report](docs/QA_AND_NEXT_ITERATION.md) records what prompted the coach and the original pilot.
 - **Realism:** the server consoles print the same as the real Ubuntu tools on all 210 recorded commands; in Lesson 1, 110 of 111 commands and all 10 frame captures match real Linux kernels ([`docs/apprenticeship/VALIDATION.md`](docs/apprenticeship/VALIDATION.md)). Cisco IOS and Windows output has not been compared with real devices ([`docs/SIMULATION_MODEL.md`](docs/SIMULATION_MODEL.md)).
-- **Browser checks** include the 3D room in headless Chromium with software WebGL 2. The offline first field job, introductory walkthrough, course links and a saved night shift have also run in headless Firefox and WebKit. Frame rate, legibility over a full shift and behavior on physical phones still need testing.
+- **Browser checks** include the 3D room in headless Chromium with software WebGL 2. The room, the exam course, the offline first field job, the introductory walkthrough and a saved night shift have also run in [Firefox and WebKit on Linux](docs/QA_AND_NEXT_ITERATION.md#other-browsers). Frame rate, legibility over a full shift and behavior on physical phones still need testing.
 
 Unofficial. Not affiliated with or endorsed by CompTIA or Cisco. Network+ is a trademark of CompTIA. The course's questions are written for this game; none comes from the real exam. Addresses use RFC 1918 and documentation ranges (198.51.100.0/24, 203.0.113.0/24); domains use `.example`. Third-party licenses (three.js MIT; fonts SIL OFL 1.1): [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).

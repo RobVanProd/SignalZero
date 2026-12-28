@@ -53,8 +53,28 @@ const PAGE = `(() => {
     const w = low(a);
     return t => low(t).includes(w);
   };
+  /** A text that was asked for: { re, flags }, { is } or { in }. */
+  const wanted = w => (w.re !== undefined ? t => new RegExp(w.re, w.flags).test(norm(t)) : w.is !== undefined ? t => norm(t) === norm(w.is) : t => low(t).includes(low(w.in)));
+  /** Inside a <details> that is closed: such an element keeps its size, but nobody sees it. */
+  const folded = e => { for (let d = e; (d = d.parentElement?.closest('details:not([open])'));) if (!d.querySelector(':scope > summary')?.contains(e)) return true; return false; };
+  // What a screen reader calls a control: as much of the rules as the controls of this game need.
+  const silent = e => !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden' || !!e.closest('[aria-hidden=true]') || folded(e);
+  const content = e => [...e.childNodes].map(n => {
+    if (n.nodeType === 3) return n.data;
+    if (n.nodeType !== 1 || n.getAttribute('aria-hidden') === 'true') return '';
+    const { display } = getComputedStyle(n), gap = display === 'inline' ? '' : ' ';
+    return display === 'none' ? '' : gap + (n.getAttribute('aria-label') || content(n)) + gap;
+  }).join('');
+  const labels = e => [e.getAttribute('aria-label'), ...(e.getAttribute('aria-labelledby') || '').split(/\\s+/).map(i => i && document.getElementById(i)?.textContent), ...[...(e.labels || [])].map(textOf)].filter(Boolean);
+  const nameOf = e => labels(e)[0] || norm(content(e)) || e.title || e.placeholder || '';
+  const ROLES = { button: 'button:not([role]), [role=button], input[type=button]:not([role])', tab: '[role=tab]', searchbox: 'input[type=search]:not([role]), [role=searchbox]' };
   const PSEUDO = /:(has-text|text-is|text)\\("((?:[^"\\\\]|\\\\.)*)"\\)/;
   const css = (root, str) => {
+    const eye = str.indexOf(':visible');
+    if (eye >= 0) {
+      const found = css(root, str.slice(0, eye)).filter(visible), post = str.slice(eye + 8).trim();
+      return post ? [...new Set(found.flatMap(e => css(e, post)))] : found;
+    }
     const m = PSEUDO.exec(str);
     if (!m) return [...root.querySelectorAll(str)];
     const pre = str.slice(0, m.index), post = str.slice(m.index + m[0].length), arg = m[2].replace(/\\\\(.)/g, '$1'), w = low(arg);
@@ -73,13 +93,21 @@ const PAGE = `(() => {
   const find = steps => {
     let at = [document];
     for (const s of steps) {
-      if (s.startsWith('nth=')) { const n = +s.slice(4); at = at.slice(n, n < 0 ? (n + 1 || undefined) : n + 1); }
+      const within = sel => [...new Set(at.flatMap(r => [...r.querySelectorAll(sel)]))];
+      if (s.role) {
+        if (!ROLES[s.role]) throw new Error('engines.mjs does not know the role ' + s.role);
+        at = within(ROLES[s.role]).filter(e => !silent(e) && (!s.name || wanted(s.name)(nameOf(e))));
+      } else if (s.label) at = within('input, select, textarea, button, [aria-label], [aria-labelledby]').filter(e => labels(e).some(wanted(s.label)));
+      else if (s.text) at = [...new Set(at.flatMap(r => smallest(r === document ? document.documentElement : r, wanted(s.text))))];
+      else if (s.has) at = at.filter(e => wanted(s.has)(textOf(e)));
+      else if (s === 'visible=true') at = at.filter(visible);
+      else if (s.startsWith('nth=')) { const n = +s.slice(4); at = at.slice(n, n < 0 ? (n + 1 || undefined) : n + 1); }
       else if (s.startsWith('text=')) { const t = tester(s.slice(5)); at = [...new Set(at.flatMap(r => smallest(r === document ? document.documentElement : r, t)))]; }
       else at = [...new Set(at.flatMap(r => css(r, s)))];
     }
     return at;
   };
-  const visible = e => { const r = e.getBoundingClientRect(); return e.isConnected && r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const visible = e => { const r = e.getBoundingClientRect(); return e.isConnected && r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !folded(e); };
   const hitpoint = e => {
     if (!visible(e)) return { no: 'not visible' };
     if (e.disabled || e.closest('button:disabled, fieldset:disabled')) return { no: 'disabled' };
@@ -165,6 +193,7 @@ async function webkit(o) {
   const width = o.viewport?.width || 1280, height = o.viewport?.height || 720, port = await freePort(), conf = scratch('webkit');
   mkdirSync(`${conf}/gtk-3.0`);
   writeFileSync(`${conf}/gtk-3.0/settings.ini`, `[Settings]\ngtk-enable-animations=${o.reducedMotion === 'reduce' ? 0 : 1}\n`); // this is where prefers-reduced-motion comes from
+  writeFileSync(`${conf}/gtk-3.0/gtk.css`, '* { min-width: 0; min-height: 0; padding: 0; margin: 0; border-width: 0; }\n'); // no window is narrower than its toolbar: this one would stop at 447 px
   const direct = { no_proxy: '*', NO_PROXY: '*', http_proxy: '', https_proxy: '', HTTP_PROXY: '', HTTPS_PROXY: '' };
   const driver = spawn('WebKitWebDriver', [`--port=${port}`], { stdio: 'ignore', env: { ...process.env, ...direct, DISPLAY: await display(), LIBGL_ALWAYS_SOFTWARE: '1', WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1', XDG_CONFIG_HOME: conf, NO_AT_BRIDGE: '1' } });
   const died = new Promise((_, no) => driver.on('error', e => no(new Error(`WebKitWebDriver: ${e.message}`))));
@@ -191,14 +220,15 @@ async function webkit(o) {
       const mouse = a => actions({ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [a] });
       const val = k => WEBDRIVER_KEYS[k] || KEYS[k] || k, down = value => ({ type: 'keyDown', value }), up = value => ({ type: 'keyUp', value });
       const size = (w, h) => on(async () => {
-        let ww = w, wh = h + 90;
+        let ww = w, wh = h + 90, iw, ih;
         for (let i = 0; i < 4; i++) { // the window has a bar of unknown height: measure what is left for the page, and correct
-          await ask('POST', `${S}/window/rect`, { width: ww, height: wh });
+          await ask('POST', `${S}/window/rect`, { width: Math.max(1, ww), height: Math.max(1, wh) });
           await sleep(250);
-          const [iw, ih] = await ask('POST', `${S}/execute/sync`, { script: 'return [innerWidth, innerHeight]', args: [] });
+          [iw, ih] = await ask('POST', `${S}/execute/sync`, { script: 'return [innerWidth, innerHeight]', args: [] });
           if (iw === w && ih === h) return;
           ww += w - iw; wh += h - ih;
         }
+        throw new Error(`the window does not get ${w} by ${h} but ${iw} by ${ih}`); // never test another size than the one asked for
       });
       await size(width, height);
       return {
@@ -232,6 +262,10 @@ const code = (f, arg) => {
   return `(async () => { const v = await ${call}; return JSON.stringify(v === undefined ? {} : { v }); })()`;
 };
 const steps = sel => (Array.isArray(sel) ? sel : sel.split(/\s*>>\s*/));
+const wanted = (t, exact) => (t instanceof RegExp ? { re: t.source, flags: t.flags } : exact ? { is: t } : { in: t });
+const hasText = o => (o?.hasText === undefined ? [] : [{ has: wanted(o.hasText) }]);
+/** A selector for a message. */
+const named = sel => (Array.isArray(sel) ? sel.map(s => (typeof s === 'string' ? s : JSON.stringify(s))).join(' >> ') : sel);
 const GONE = /navigat|destroyed|context|no such|detached|closed|unload|Cannot find|discarded/i; // the page is just changing: ask again
 
 class Page {
@@ -273,12 +307,12 @@ class Page {
   waitForFunction(f, arg, { timeout } = {}) { return this.until(`waitForFunction ${String(f).slice(0, 160)}`, () => this.evaluate(f, arg), timeout); }
   waitForSelector(sel, { state = 'visible', timeout } = {}) {
     const test = { attached: 'return !!e', visible: 'return !!e && P.visible(e)', hidden: 'return !e || !P.visible(e)', detached: 'return !e' }[state];
-    return this.until(`waitForSelector ${sel} ${state}`, () => this.inPage(sel, test), timeout);
+    return this.until(`waitForSelector ${named(sel)} ${state}`, () => this.inPage(sel, test), timeout);
   }
   async waitForNavigation() { await this.evaluate(() => { window.__old = 1; }); await this.until('waitForNavigation', () => this.evaluate(() => !window.__old && document.readyState === 'complete')); }
   /** Where a click on the element would hit it, once it lies still. */
   point(sel, ms) {
-    return this.until(`click ${sel}`, () => this.inPage(sel, `
+    return this.until(`click ${named(sel)}`, () => this.inPage(sel, `
       if (!e) return { no: 'nothing found' };
       const at = P.hitpoint(e), box = () => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].join(); }, was = box();
       if (at.no) return at;
@@ -288,9 +322,9 @@ class Page {
   async click(sel, { timeout } = {}) { const p = await this.point(sel, timeout); await this.mouse.click(p.x, p.y); }
   async tap(sel, o) { if (!this.d.tap) return this.click(sel, o); const p = await this.point(sel, o?.timeout); return this.d.tap(p.x, p.y); }
   async hover(sel) { const p = await this.point(sel); await this.d.move(p.x, p.y); }
-  focus(sel) { return this.until(`focus ${sel}`, () => this.inPage(sel, 'if (!e) return false; e.focus(); return true;')); }
+  focus(sel) { return this.until(`focus ${named(sel)}`, () => this.inPage(sel, 'if (!e) return false; e.focus(); return true;')); }
   fill(sel, text) {
-    return this.until(`fill ${sel}`, () => this.inPage(sel, `
+    return this.until(`fill ${named(sel)}`, () => this.inPage(sel, `
       if (!e || !P.visible(e) || e.disabled || e.readOnly) return { no: 'cannot be filled' };
       e.focus();
       Object.getOwnPropertyDescriptor((e.tagName === 'TEXTAREA' ? HTMLTextAreaElement : HTMLInputElement).prototype, 'value').set.call(e, arg);
@@ -300,20 +334,22 @@ class Page {
   async press(sel, k) { await this.focus(sel); await this.d.press(k); }
   async type(sel, t) { await this.focus(sel); await this.d.text(t); }
   selectOption(sel, v) {
-    return this.until(`selectOption ${sel}`, () => this.inPage(sel, `
+    return this.until(`selectOption ${named(sel)}`, () => this.inPage(sel, `
       if (!e) return false;
       if (arg.index !== undefined) e.selectedIndex = arg.index; else e.value = arg.value ?? arg;
       for (const k of ['input', 'change']) e.dispatchEvent(new Event(k, { bubbles: true }));
       return true;`, v));
   }
-  async read(sel, what, arg) { return (await this.until(`${what} ${sel}`, () => this.inPage(sel, `return e ? { t: ${what} } : null`, arg))).t; }
+  async read(sel, what, arg) { return (await this.until(`${what} ${named(sel)}`, () => this.inPage(sel, `return e ? { t: ${what} } : null`, arg))).t; }
   textContent(sel) { return this.read(sel, 'e.textContent'); }
   innerText(sel) { return this.read(sel, 'e.innerText'); }
   inputValue(sel) { return this.read(sel, 'e.value'); }
   getAttribute(sel, a) { return this.read(sel, 'e.getAttribute(arg)', a); }
   isVisible(sel) { return this.inPage(sel, 'return !!e && P.visible(e)'); }
+  async isHidden(sel) { return !await this.isVisible(sel); }
   isDisabled(sel) { return this.inPage(sel, 'return !!e && !!e.disabled'); }
-  locator(sel) { return new Locator(this, steps(sel)); }
+  locator(sel, o) { return new Locator(this, []).locator(sel, o); }
+  waitForURL(test) { return this.until('waitForURL', async () => test(new URL(await this.evaluate(() => (document.readyState === 'complete' ? location.href : 'about:blank'))))); }
 }
 
 class Locator {
@@ -321,7 +357,16 @@ class Locator {
   nth(i) { return new Locator(this.p, [...this.s, `nth=${i}`]); }
   first() { return this.nth(0); }
   last() { return this.nth(-1); }
-  locator(sel) { return new Locator(this.p, [...this.s, ...steps(sel)]); }
+  locator(sel, o) { return new Locator(this.p, [...this.s, ...steps(sel), ...hasText(o)]); }
+  filter(o) { return new Locator(this.p, [...this.s, ...hasText(o)]); }
+  getByRole(role, { name, exact } = {}) { return new Locator(this.p, [...this.s, { role, name: name === undefined ? null : wanted(name, exact) }]); }
+  getByText(t, { exact } = {}) { return new Locator(this.p, [...this.s, { text: wanted(t, exact) }]); }
+  getByLabel(t, { exact } = {}) { return new Locator(this.p, [...this.s, { label: wanted(t, exact) }]); }
+  waitFor(o) { return this.p.waitForSelector(this.s, o); }
+  async all() { return Array.from({ length: await this.count() }, (_, i) => this.nth(i)); }
+  async evaluate(f, arg) { return (await this.p.until(`evaluate ${named(this.s)}`, () => this.p.inPage(this.s, `return e ? { r: await (${f})(e, arg) } : null`, arg))).r; }
+  evaluateAll(f, arg) { return this.p.inPage(this.s, `return (${f})(els, arg)`, arg); }
+  allInnerTexts() { return this.p.inPage(this.s, 'return els.map(x => x.innerText)'); }
   count() { return this.p.inPage(this.s, 'return els.length'); }
   allTextContents() { return this.p.inPage(this.s, 'return els.map(x => x.textContent)'); }
   boundingBox() { return this.p.inPage(this.s, 'if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height };'); }
@@ -332,7 +377,9 @@ class Locator {
       await new Promise(k => setTimeout(k, 60));`);
   }
 }
-for (const m of ['click', 'tap', 'hover', 'focus', 'fill', 'press', 'type', 'textContent', 'innerText', 'inputValue', 'getAttribute', 'isVisible', 'isDisabled', 'selectOption', 'waitForSelector']) Locator.prototype[m] = function (...a) { return this.p[m](this.s, ...a); };
+for (const m of ['click', 'tap', 'hover', 'focus', 'fill', 'press', 'type', 'textContent', 'innerText', 'inputValue', 'getAttribute', 'isVisible', 'isHidden', 'isDisabled', 'selectOption', 'waitForSelector']) Locator.prototype[m] = function (...a) { return this.p[m](this.s, ...a); };
+
+for (const m of ['getByRole', 'getByText', 'getByLabel']) Page.prototype[m] = function (...a) { return new Locator(this, [])[m](...a); };
 
 /** WebKitGTK sees no touch screen: the page is told what a phone would answer. */
 const asPhone = s => s.replace(/\(pointer: ?coarse\)/g, '(min-width: 0px)');

@@ -129,7 +129,13 @@ Until this day every test had run in Chromium, while the README promised Firefox
 
 One fault of the game came out. A console takes the keyboard for its prompt 30 ms after it opens, and it did so even if somebody had moved on to a button by then. The slower WebKit lost that race now and then, but it is the same in every browser. It is fixed, and a check that forces the case fails on the old build. Everything else that failed on the way was the test or the tool that drives the browser: Firefox needs half a second to open the sound device, and the first window it opens never counts as active.
 
-What this does not show: Safari itself, touch on an iPhone (WebKitGTK got the phone layout, but only a mouse), the sound as it is heard, and how fast anything runs.
+On 28 December the interface suite had grown to 239 checks, and the tool that drives the two browsers lacked functions that half of its groups use. It has them now. All 270 checks of the three suites pass in both browsers on the build of that day.
+
+Three small faults of the game came out, all fixed. In Firefox the rows of the title's menu are 4 px taller, which made the title 3 px too tall for a window of 1060 by 600. In WebKit five matching questions of the course slid sideways on a 360 px phone once they were answered: it counts all of a long option as width of the page, although it shows only the part that fits. And the prompt of a Windows console was cut off at that width, by 3 px.
+
+The second fault was already there on 25 December, and the tool hid it. The window of the small browser could not become narrower than 447 px, so the phone checks of that night ran at 447 px instead of 390 and 360, and nothing said so. The window reaches 320 px now, and a check stops with an error when it does not get the size it asks for.
+
+What this does not show: Safari itself, touch on an iPhone (WebKitGTK gets the phone layout, but only a mouse), the sound as it is heard, and how fast anything runs.
 
 ### Which build
 
