@@ -277,6 +277,21 @@ test('IOS running-config and show ipv6 route after the reference fix', () => {
 
 // ------------------------------------------------------------------ hosts: Windows and Ubuntu output
 
+test('ipv6 address: eui-64 behind a long prefix, link-local without its keyword, an overlap, and addresses no interface can have', () => {
+  const { eng, run } = solved(), port = eng.s.devices['EDGE-RTR'].ports['Gi0/2'];
+  run('EDGE-RTR', 'enable', 'configure terminal', 'interface g0/2');
+  assert.equal(text(run('EDGE-RTR', 'ipv6 address 2001:db8:77::/96 eui-64')), '');
+  const iid = eui64(port.mac), mine = l3Ifaces6(eng, eng.s.devices['EDGE-RTR']).find(i => i.name === 'Gi0/2').addrs[0];
+  assert.deepEqual([mine.addr, mine.len], [`20010db8007700000000000 0${iid.slice(8)}`.replace(' ', ''), 96], 'the prefix wins, the last 32 bits are those of the interface ID');
+  assert.equal(text(run('EDGE-RTR', 'ipv6 address fe80::9/64')), '% Link local requires link-local keyword');
+  assert.equal(text(run('EDGE-RTR', 'ipv6 address 2001:db8:42:10::99/64')), '%GigabitEthernet0/2: Error: 2001:DB8:42:10::/64 is overlapping with 2001:DB8:42:10::/64 on GigabitEthernet0/1.10');
+  for (const line of ['ipv6 address ff02::1/64', 'ipv6 address ::1/128']) {
+    const r = run('EDGE-RTR', line);
+    assert.deepEqual([text(r).startsWith('simulator:'), r.lines[0].sim], [true, true], line);
+  }
+  assert.equal(port.ipv6.addrs.length, 1);
+});
+
 test('a game saved while the question for the output interface was still a line of its own goes on with it', () => {
   const { eng } = solved(), sess = createSession(eng, 'EDGE-RTR');
   execute(eng, sess, 'enable');

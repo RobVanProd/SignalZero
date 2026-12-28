@@ -391,12 +391,12 @@ function sendHello(eng, d, rt, I, st, silent) {
   return changed;
 }
 
-function debugHello(eng, d, silent, msg) { if (!silent && d.debug?.ospfHello) eng.syslog(d, 'OSPF', msg); }
+function debugHello(eng, d, silent, J, msg) { if (!silent && d.debug?.ospfHello) eng.syslog(d, `OSPF-${d.ospf.pid} HELLO ${J.name}`, msg); }
 
 /** RFC 2328 10.5 hello processing on router `d`, interface J. */
 function receiveHello(eng, d, rt, J, st, H, silent) {
   const t = eng.s.t;
-  debugHello(eng, d, silent, `Rcv hello from ${fmtIp(H.rid)} area ${H.area} from ${longIf(J.name)} ${fmtIp(H.ip)}`);
+  debugHello(eng, d, silent, J, `Rcv hello from ${fmtIp(H.rid)} area ${H.area} ${fmtIp(H.ip)}`);
   if (H.area !== J.area) {
     // Cisco logs this when an area-0 packet reaches an interface in another area (tech note 6154).
     if (H.area === 0 && !rateLimited(rt, `area|${H.ip}`, t)) log(eng, d, silent, '%OSPF-4-ERRRCV', `Received invalid packet: mismatch area ID, from backbone area must be virtual-link but not found from ${fmtIp(H.ip)}, ${longIf(J.name)}`);
@@ -407,13 +407,13 @@ function receiveHello(eng, d, rt, J, st, H, silent) {
     return false;
   }
   if (J.type === 'broadcast' && !inSubnet(H.ip, J.addr, J.len)) {
-    if (!silent && d.debug?.ospfAdj) eng.syslog(d, 'OSPF', `Rcv pkt from ${fmtIp(H.ip)}, ${longIf(J.name)}, area ${J.area} : src not on the same network`);
+    if (!silent && d.debug?.ospfAdj) eng.syslog(d, `OSPF-${d.ospf.pid} ADJ   ${J.name}`, `Rcv pkt from ${fmtIp(H.ip)}, area ${fmtIp(J.area)} : src not on the same network`);
     return false;
   }
   const maskBad = J.type === 'broadcast' && H.len !== J.len;
   if (maskBad || H.hello !== J.hello || H.dead !== J.dead) {
-    debugHello(eng, d, silent, `Mismatched hello parameters from ${fmtIp(H.ip)}`);
-    debugHello(eng, d, silent, `Dead R ${H.dead} C ${J.dead}, Hello R ${H.hello} C ${J.hello}  Mask R ${fmtIp(prefixToMask(H.len))} C ${fmtIp(prefixToMask(J.len))}`);
+    debugHello(eng, d, silent, J, `Mismatched hello parameters from ${fmtIp(H.ip)}`);
+    debugHello(eng, d, silent, J, `Dead R ${H.dead} C ${J.dead}, Hello R ${H.hello} C ${J.hello}  Mask R ${fmtIp(prefixToMask(H.len))} C ${fmtIp(prefixToMask(J.len))}`);
     return false;
   }
   const key = fmtIp(H.ip);

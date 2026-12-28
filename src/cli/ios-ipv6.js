@@ -8,7 +8,7 @@ import { tokenize, sameAce } from './parser.js';
 import * as S6 from './ios-show6.js';
 import { remark } from './shell.js';
 import { portNumber, portWords } from './ios-show.js';
-import { parseIp6, parseCidr6, fmtIp6Ios, isLinkLocal6, prefix6, overlaps6, fmtCidr6Ios } from '../engine/ipv6.js';
+import { parseIp6, parseCidr6, fmtIp6Ios, isLinkLocal6, prefix6, overlaps6, fmtCidr6Ios, LOOPBACK6 } from '../engine/ipv6.js';
 import { canonIf, longIf } from '../engine/model.js';
 import { l3Ifaces6, ICMP6_NAMES, routerOwns6 } from '../engine/net6.js';
 
@@ -294,13 +294,13 @@ export function runIpv6(handler, ctx, api) {
       }
       const eui = /\beui-64\s*$/i.test(ctx.line);
       const { addr, len } = args.pfx;
-      if (isLinkLocal6(addr)) { L.push(`% ${U(addr)} is a link-local address; use the link-local keyword`); return done(); }
-      if (eui && len > 64) { L.push('% Invalid prefix length for an EUI-64 address (must be /64 or shorter)'); return done(); }
+      if (isLinkLocal6(addr)) { L.push('% Link local requires link-local keyword'); return done(); }
+      if (addr.startsWith('ff') || addr === LOOPBACK6) { L.push(remark(`simulator: ${U(addr)} is ${addr === LOOPBACK6 ? 'the loopback' : 'a multicast'} address and cannot belong to an interface. Nothing changed. What IOS prints here is not known to this image.`)); return done(); }
       const name = ifName(sess);
       for (const other of l3Ifaces6(eng, dev)) {
         if (other.name === name) continue;
         const clash = other.addrs.find(a => overlaps6(addr, len, a.addr, a.len));
-        if (clash) { L.push(`% ${fmtCidr6Ios(addr, len)} overlaps with ${longIf(other.name)}`); return done(); }
+        if (clash) { L.push(`%${longIf(name)}: Error: ${fmtCidr6Ios(addr, len)} is overlapping with ${fmtCidr6Ios(clash.addr, clash.len)} on ${longIf(other.name)}`); return done(); }
       }
       const entry = eui ? { addr: prefix6(addr, len), len, eui: true } : { addr, len, eui: false };
       if (!v.addrs.some(a => a.addr === entry.addr && a.len === entry.len && !!a.eui === entry.eui)) v.addrs.push(entry);

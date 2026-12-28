@@ -202,7 +202,7 @@ export function ospfHandle(handler, ctx) {
       dev.debug ||= {};
       const hello = /hello\s*$/i.test(ctx.line);
       dev.debug[hello ? 'ospfHello' : 'ospfAdj'] = true;
-      L.push(hello ? 'OSPF hello events debugging is on' : 'OSPF adjacency events debugging is on');
+      L.push(hello ? 'OSPF hello debugging is on' : 'OSPF adjacency debugging is on');
       note('trainer: debug output goes to the logging buffer in this image: read it with "show logging". Turn it off with "undebug all".');
       return done();
     }
@@ -210,12 +210,12 @@ export function ospfHandle(handler, ctx) {
       dev.debug ||= {};
       const hello = /hello\s*$/i.test(ctx.line);
       dev.debug[hello ? 'ospfHello' : 'ospfAdj'] = false;
-      L.push(hello ? 'OSPF hello events debugging is off' : 'OSPF adjacency events debugging is off');
+      L.push(hello ? 'OSPF hello debugging is off' : 'OSPF adjacency debugging is off');
       return done();
     }
     case 'ospf-undebug-all': dev.debug = {}; L.push('All possible debugging has been turned off'); return done();
     case 'sh-debug': {
-      const on = [dev.debug?.ospfHello && '  OSPF hello events debugging is on', dev.debug?.ospfAdj && '  OSPF adjacency events debugging is on'].filter(Boolean);
+      const on = [dev.debug?.ospfHello && '  OSPF hello debugging is on', dev.debug?.ospfAdj && '  OSPF adjacency debugging is on'].filter(Boolean);
       if (on.length) L.push('IP routing:', ...on);
       return done();
     }
@@ -282,7 +282,7 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ospf-net': {
-      const wild = args.wild >>> 0;
+      const wild = wildcardMeant(args), masked = wild !== args.wild >>> 0;
       const addr = (args.addr & ~wild) >>> 0;
       const area = args.area;
       const same = o.nets.find(n => n.addr === addr && n.wild === wild);
@@ -294,11 +294,12 @@ export function ospfHandle(handler, ctx) {
       else o.nets.push({ addr, wild, area: area.area, text: area.text });
       sortNets(o.nets);
       if (old && old.area !== area.area) eng.syslog(dev, '%OSPF-6-AREACHG', `${fmtIp(addr)} ${fmtIp(~wild >>> 0)} changed from area ${old.text} to area ${area.text}`);
+      if (masked) L.push(remark(`trainer: this command expects a wildcard mask, and you typed a subnet mask. IOS turns it around: stored as network ${fmtIp(addr)} ${fmtIp(wild)} area ${area.text}.`));
       mut(ctx);
       return done();
     }
     case 'ospf-nonet': {
-      const wild = args.wild >>> 0;
+      const wild = wildcardMeant(args);
       const addr = (args.addr & ~wild) >>> 0;
       const before = o.nets.length;
       o.nets = o.nets.filter(n => !(n.addr === addr && n.wild === wild && n.area === args.area.area));
@@ -322,7 +323,7 @@ export function ospfHandle(handler, ctx) {
     case 'ospf-refbw': case 'ospf-norefbw': {
       if (handler === 'ospf-refbw' && !inRange(args.ref, 1, 4294967)) return outOfRange(ctx, 'ref', 1, 4294967);
       o.refBw = handler === 'ospf-refbw' ? args.ref : 100;
-      L.push('% OSPF: Reference bandwidth is changed.', '        Please ensure reference bandwidth is consistent across all routers');
+      L.push('% OSPF: Reference bandwidth is changed.', '        Please ensure reference bandwidth is consistent across all routers.');
       mut(ctx);
       return done();
     }
@@ -390,6 +391,13 @@ export function ospfHandle(handler, ctx) {
     }
     default: return null;
   }
+}
+
+/** The wildcard of a "network" line. IOS turns a subnet mask around, and reads 0.0.0.0 0.0.0.0 as every address. */
+function wildcardMeant({ addr, wild }) {
+  const m = wild >>> 0, inv = ~m >>> 0;
+  if (!m) return addr ? 0 : 0xffffffff;
+  return inv && !((inv & (inv + 1)) >>> 0) ? inv : m;
 }
 
 /** Answer to a pending [confirm]-style question (clear ip ospf process). */
@@ -531,7 +539,7 @@ export function showIpOspf(eng, d) {
   const o = d.ospf;
   if (!o) return [];
   const rt = rtOf(eng, d);
-  if (!rt || rt.rid === null) return [` Routing Process "ospf ${o.pid}" with ID 0.0.0.0`, ' %OSPF: Router process is not running, router-id not configured'];
+  if (!rt || rt.rid === null) return [` %OSPF: Router process ${o.pid} is not running, please configure a router-id`];
   const ifs = ospfIfaces(eng, d);
   const areas = attachedAreas(ifs);
   const allAreas = [...new Set(ifs.map(I => I.area))].sort((a, b) => a - b);
