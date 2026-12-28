@@ -504,6 +504,49 @@ test('a NAT rule in use is removed only after yes, and its translations with it;
   assert.match(r.lines[0].text, /always translates with "overload"/);
   assert.deepEqual(run('ip nat inside source list NAT-INSIDE interface g0/0 overload').lines, []);
   assert.match(text(run('do show running-config')), /^ip nat inside source list NAT-INSIDE interface GigabitEthernet0\/0 overload$/m);
+  eng.s.natLog = [];
   assert.equal(run(no).prompt, 'EDGE-RTR(config)#', 'without translations there is no question');
   assert.equal(d.nat.length, 0);
+});
+
+test('what a line or the domain name was given stands in the running-config, and "all" only where it was typed', () => {
+  const { eng, run } = consoleOn('EDGE-RTR'), tail = () => text(run('do show running-config')).split('\n');
+  const block = name => { const c = tail(), i = c.indexOf(name), n = c.slice(i + 1).findIndex(l => !l.startsWith(' ')); return c.slice(i + 1, i + 1 + n); };
+  run('enable', 'configure terminal');
+  assert.deepEqual([block('line con 0'), block('line vty 0 4')], [[' logging synchronous'], [' login local', ' transport input ssh']]);
+  assert.equal(text(run('line vty 0 4', 'exec-timeout 5')), '');
+  run('logging synchronous', 'transport input ssh telnet');
+  assert.deepEqual(block('line vty 0 4'), [' exec-timeout 5 0', ' logging synchronous', ' login local', ' transport input telnet ssh']);
+  run('transport input all', 'exec-timeout 10 0', 'no logging synchronous');
+  assert.deepEqual(block('line vty 0 4'), [' login local', ' transport input all']);
+  run('line con 0', 'no logging synchronous', 'exec-timeout 0 0');
+  assert.deepEqual(block('line con 0'), [' exec-timeout 0 0']);
+  assert.equal(pointed({ run }, 'exec-timeout 35792 0'), '2 0');
+  run('exit', 'ip domain-name example.com');
+  assert.ok(tail().includes('ip domain name example.com'));
+  run('no ip domain name other.example');
+  assert.ok(tail().includes('ip domain name example.com'), 'another name is not the one that is set');
+  run('no ip domain name');
+  assert.ok(!tail().some(l => l.startsWith('ip domain name')));
+  const sw = consoleOn('ACCESS-SW');
+  sw.run('enable', 'configure terminal', 'ip domain name example.com');
+  assert.match(text(sw.run('do show running-config')), /^ip domain-name example\.com$/m);
+  assert.ok(eng);
+});
+
+test('login on the console says that a password is missing; login local stays silent on the vty lines', () => {
+  const { run } = consoleOn('EDGE-RTR');
+  run('enable', 'configure terminal', 'line con 0');
+  assert.equal(text(run('login')), "% Login disabled on line 0, until 'password' is set");
+  run('line vty 0 4');
+  assert.deepEqual(run('login local').lines, []);
+  const r = run('login');
+  assert.deepEqual([text(r), /until 'password' is set/.test(notes(r))], ['', true]);
+});
+
+test('the VLANs a switch comes with cannot be deleted; the others of the same line are', () => {
+  const { eng, run } = consoleOn('ACCESS-SW');
+  run('enable', 'configure terminal', 'vlan 300', 'exit');
+  assert.equal(text(run('no vlan 1,300,1002-1005')), [1, 1002, 1003, 1004, 1005].map(v => `%Default VLAN ${v} may not be deleted.`).join('\n'));
+  assert.equal(eng.s.devices['ACCESS-SW'].vlans[300], undefined);
 });

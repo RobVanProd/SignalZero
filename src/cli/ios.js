@@ -302,6 +302,7 @@ function buildGrammar(kind) {
   g.add(cfg, 'lldp run', 'lldp');
   g.add(cfg, 'no lldp run', 'lldp');
   g.add(['config', 'if', 'acl-ext', 'acl-std', 'vlan'], 'interface <IF>', 'interface');
+  for (const t of ['ip domain-name', 'ip domain name']) { g.add(cfg, `${t} <WORD:dom>`, 'domain'); g.add(cfg, `no ${t}`, 'no-domain'); g.add(cfg, `no ${t} <WORD:dom>`, 'no-domain'); }
   g.add(cfg, 'no ip domain-lookup', 'noop');
   g.add(cfg, 'no ip domain lookup', 'noop');
   g.add(cfg, 'ip domain-lookup', 'noop');
@@ -334,8 +335,7 @@ function buildGrammar(kind) {
     g.add(cfg, 'no ip dhcp snooping vlan <VLIST>', 'snoop-novlan');
     g.add(cfg, 'ip dhcp snooping information option', 'snoop-o82');
     g.add(cfg, 'no ip dhcp snooping information option', 'snoop-o82');
-    for (const t of ['vtp mode transparent', 'spanning-tree extend system-id', 'ip domain-name <WORD:dom>', 'ip ssh version 2']) g.add(cfg, t, 'noop');
-    for (const t of ['no ip domain-name', 'no ip domain-name <WORD:dom>']) g.add(cfg, t, 'noop');
+    for (const t of ['vtp mode transparent', 'spanning-tree extend system-id', 'ip ssh version 2']) g.add(cfg, t, 'noop');
   }
   if (kind === 'router') {
     g.add(cfg, 'ip route <IP:net> <MASK> <NH>', 'route');
@@ -737,6 +737,9 @@ function run(handler, ctx) {
     }
     case 'hostname': dev.hostname = args.name ?? (dev.kind === 'router' ? 'Router' : 'Switch'); mut(ctx); return done();
 
+    case 'domain': dev.domain = args.dom; mut(ctx); return done();
+    case 'no-domain': if (args.dom === undefined || args.dom === S.domainOf(dev)) { dev.domain = null; mut(ctx); } return done();
+
     // ---------------- show
     case 'sh-run': L.push(...S.runningConfig(eng, dev)); return done();
     case 'sh-run-if': L.push(...S.runningConfigInterface(eng, dev, args.if)); return done();
@@ -961,8 +964,9 @@ function run(handler, ctx) {
       return done();
     }
     case 'no-vlan': {
-      if (args.vlist.includes(1)) { L.push('%Default VLAN 1 may not be deleted.'); return done(); }
-      const gone = args.vlist.filter(v => dev.vlans[v]);
+      const fixed = v => v === 1 || (v >= 1002 && v <= 1005); // Ethernet, FDDI and Token Ring come with these
+      L.push(...args.vlist.filter(fixed).map(v => `%Default VLAN ${v} may not be deleted.`));
+      const gone = args.vlist.filter(v => dev.vlans[v] && !fixed(v));
       for (const v of gone) delete dev.vlans[v];
       if (sess.mode === 'vlan' && sess.ctx.vlans.every(v => !dev.vlans[v])) { sess.mode = 'config'; sess.ctx = {}; }
       if (gone.length) mut(ctx);

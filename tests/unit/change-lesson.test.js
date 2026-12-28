@@ -145,3 +145,15 @@ test('review distinguishes an approved release from saving early then repeating 
   assert.match(late.step.review(late.ctx())[0],/before the first save/);
   assert.match(late.step.review(late.ctx())[0],/Test the clinic desk/);
 });
+
+test('a second transport and other settings of the remote lines survive a save, a rehearsal and a rollback',()=>{
+  const r=final(0);
+  consoleR(r,'enable','conf t','line vty 0 4','transport input telnet ssh','exec-timeout 5 0','end');
+  assert.ok(windowReport(r.eng).inScope);
+  measure(r,'capture');
+  consoleR(r,'wr mem','conf t','line vty 0 4','transport input ssh','exec-timeout 10 0','end');
+  assert.equal(windowReport(r.eng).bootOK,false);
+  const {lines}=measure(r,'rollback');
+  assert.deepEqual(lines.slice(-3),[' exec-timeout 5 0',' login local',' transport input telnet ssh']);
+  assert.deepEqual(windowReport(r.eng).running,windowReport(r.eng).saved);
+});

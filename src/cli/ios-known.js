@@ -130,7 +130,7 @@ export const NOT_SIMULATED = {
       'clear line <LINE:rest>', 'clear ip arp <IP>', 'send <LINE:rest>', 'setup', 'archive <LINE:rest>', 'license <LINE:rest>', 'crypto <LINE:rest>', 'monitor capture <LINE:rest>',
     ],
     line: [
-      'password <LINE:rest>', 'no password', 'no login', 'no login local', 'no logging synchronous', 'no exec-timeout', 'exec-timeout <NUM:m>', 'no transport input', 'no transport input <LINE:rest>',
+      'password <LINE:rest>', 'no password', 'no login', 'no login local', 'no exec-timeout', 'no transport input', 'no transport input <LINE:rest>',
       'transport output <LINE:rest>', 'privilege level <NUM:n>', 'length <NUM:n>', 'width <NUM:n>', 'history size <NUM:n>', 'access-class <WORD:acl> out', 'session-timeout <NUM:m>', 'stopbits <NUM:n>',
       'speed <NUM:n>', 'no exec', 'login authentication <WORD:list>',
     ],

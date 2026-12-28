@@ -80,9 +80,6 @@ export function addOspfGrammar(g) {
   g.add('router-ospf', 'do <LINE:cmd>', 'do');
   g.add('router-ospf', 'interface <IF>', 'interface');
   g.add('config', 'ip ssh version 2', 'noop');
-  g.add('config', 'ip domain name <WORD:dom>', 'noop');
-  g.add('config', 'ip domain-name <WORD:dom>', 'noop');
-  for (const t of ['name', 'name <WORD:dom>']) { g.add('config', `no ip domain ${t}`, 'noop'); g.add('config', `no ip domain-${t}`, 'noop'); }
   // router ospf
   const ro = 'router-ospf';
   g.add(ro, 'router-id <IP>', 'ospf-rid');
@@ -153,10 +150,12 @@ export function addLineGrammar(g) {
   g.add('line', 'access-class <WORD:acl> in', 'vty-acl');
   g.add('line', 'no access-class <WORD:acl> in', 'vty-noacl');
   for (const tr of ['ssh', 'telnet', 'all', 'none', 'telnet ssh', 'ssh telnet']) g.add('line', `transport input ${tr}`, 'vty-transport');
-  g.add('line', 'login local', 'noop');
-  g.add('line', 'login', 'noop');
-  g.add('line', 'logging synchronous', 'noop');
-  g.add('line', 'exec-timeout <NUM:m> <NUM:s>', 'noop');
+  g.add('line', 'login local', 'line-login');
+  g.add('line', 'login', 'line-login');
+  g.add('line', 'logging synchronous', 'line-sync');
+  g.add('line', 'no logging synchronous', 'line-sync');
+  g.add('line', 'exec-timeout <NUM:m>', 'line-timeout');
+  g.add('line', 'exec-timeout <NUM:m> <NUM:s>', 'line-timeout');
   return g;
 }
 
@@ -174,6 +173,12 @@ function mut(ctx) {
 
 /** A number outside its range: the ^ under the first digit with which it can no longer be one from lo to hi. */
 const outOfRange = (ctx, name, lo, hi) => ctx.caret(ctx.at[name] + numFit(String(ctx.args[name]), lo, hi));
+
+/** The settings of the line the prompt stands in. */
+function lineOf(dev, sess) {
+  if (sess.ctx.line === 'vty') return (dev.vty ||= { acl: null, transport: ['ssh'] });
+  return (dev.con ||= { sync: true });
+}
 
 function inRange(v, a, b) { return Number.isInteger(v) && v >= a && v <= b; }
 
@@ -268,6 +273,23 @@ export function ospfHandle(handler, ctx) {
       const w = ctx.line.split(/\s+/).slice(2).map(x => x.toLowerCase());
       dev.vty ||= { acl: null, transport: ['ssh'] };
       dev.vty.transport = w.includes('all') ? ['ssh', 'telnet'] : w.includes('none') ? [] : w;
+      dev.vty.all = w.includes('all');
+      mut(ctx);
+      return done();
+    }
+    case 'line-login': {
+      const local = /local\s*$/i.test(ctx.line), con = sess.ctx.line === 'con';
+      if (con && !local) L.push("% Login disabled on line 0, until 'password' is set");
+      if (con) note('training image: this console lets you in without a login, so the line is not stored.');
+      else if (!local) note("training image: the vty lines keep \"login local\". On a device, \"login\" asks for a password of the line, and IOS says for each line that login is disabled until 'password' is set.");
+      return done();
+    }
+    case 'line-sync': lineOf(dev, sess).sync = !/^no\s/i.test(ctx.line); mut(ctx); return done();
+    case 'line-timeout': {
+      if (args.m > 35791) return outOfRange(ctx, 'm', 0, 35791);
+      if (args.s > 2147483) return outOfRange(ctx, 's', 0, 2147483);
+      const [m, s] = [args.m, args.s ?? 0];
+      lineOf(dev, sess).timeout = m === 10 && !s ? undefined : `${m} ${s}`; // ten minutes is what every line has
       mut(ctx);
       return done();
     }
@@ -457,9 +479,15 @@ export function routerOspfConfig(d) {
 }
 
 export function lineConfig(d) {
-  const v = d.vty || { acl: null, transport: ['ssh'] };
-  const tr = v.transport.length === 0 ? 'none' : v.transport.length > 1 ? 'all' : v.transport[0];
-  return ['line con 0', ' logging synchronous', 'line vty 0 4', ...(v.acl ? [` access-class ${v.acl} in`] : []), ' login local', ` transport input ${tr}`, '!'];
+  return ['line con 0', ...lineExtras(d.con || { sync: true }), ...vtyLines(d.vty || { acl: null, transport: ['ssh'] }), '!'];
+}
+
+const lineExtras = l => [...(l.timeout ? [` exec-timeout ${l.timeout}`] : []), ...(l.sync ? [' logging synchronous'] : [])];
+
+/** The vty section of the configuration. IOS writes telnet before ssh, and "all" only where "all" was typed. */
+export function vtyLines(v) {
+  const tr = !v.transport.length ? 'none' : v.all ? 'all' : v.transport.length > 1 ? 'telnet ssh' : v.transport[0];
+  return ['line vty 0 4', ...(v.acl ? [` access-class ${v.acl} in`] : []), ...lineExtras(v), ' login local', ` transport input ${tr}`];
 }
 
 // ------------------------------------------------------------------ show renderers

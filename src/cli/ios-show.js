@@ -148,14 +148,17 @@ export function startupConfig(eng, d) {
   return [`Using ${/\d+/.exec(first)[0]} out of ${d.kind === 'router' ? 262136 : 524288} bytes`, ...rest];
 }
 
+/** Every device here was set up with the domain of the plant. null: "no ip domain name". */
+export const domainOf = d => (d.domain === undefined ? 'ops.example' : d.domain);
+
 export function runningConfig(eng, d) {
   const L = [];
   const w = wallClock(d.cfgAt ?? eng.s.savedAt ?? eng.s.t);
   L.push('Building configuration...', '');
   const body = [];
   body.push('!', `! Last configuration change at ${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')} UTC ${w.dow.slice(0, 3)} ${w.mon} ${w.day} ${w.year}`, '!');
-  const [version, lookup, domain] = d.kind === 'router' ? ['15.7', 'no ip domain lookup', 'ip domain name ops.example'] : ['15.0', 'no ip domain-lookup', 'ip domain-name ops.example'];
-  body.push(`version ${version}`, 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', lookup, domain);
+  const [version, lookup, domain] = d.kind === 'router' ? ['15.7', 'no ip domain lookup', 'ip domain name'] : ['15.0', 'no ip domain-lookup', 'ip domain-name'];
+  body.push(`version ${version}`, 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', lookup, ...(domainOf(d) ? [`${domain} ${domainOf(d)}`] : []));
   if (d.ipv6Routing) body.push('ipv6 unicast-routing'); // ---- ipv6
   body.push('!');
   // ---- ospf (Act II): the local account and SSH server the vty lines rely on (placeholder hashes: type 9 = scrypt, type 5 = MD5 on the older switch image)

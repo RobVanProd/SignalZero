@@ -2,6 +2,7 @@
 // compares settings. A new measurement always comes from a button press.
 import { h, clear, overlay } from './dom.js';
 import { changePlan, DESKS, measureWindow, windowReport } from '../content/change-bench.js';
+import { vtyLines } from '../cli/ios-ospf.js';
 
 const tag=text=>h('div',{class:'eyebrow'},text);
 const caption={
@@ -49,8 +50,7 @@ export function changeWindow(bench) {
     clear(result).append(readings);
     clear(backup);
     if (order.checkpoint) backup.append(code(latest('capture')?.lines ||
-      ['line vty 0 4',...(order.checkpoint.acl?[' access-class '+order.checkpoint.acl+' in']:[]),
-       ' login local',' transport input '+(order.checkpoint.transport.join(' ') || 'none')]));
+      vtyLines(order.checkpoint)));
     else backup.append(h('p',{},'Capture the current remote lines before editing. Restore replaces only the live VTY section.'));
     capture.disabled=!!order.checkpoint || !report.inScope || run.step.id==='baseline';
     restore.disabled=!order.checkpoint || run.step.id==='capture';
