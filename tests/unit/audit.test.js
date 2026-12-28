@@ -712,3 +712,23 @@ test('Windows curl names the router that reported a target unreachable, and arp 
   unplug(eng, 'DISPATCH-01');
   assert.equal(on('DISPATCH-01', 'arp -a'), 'No ARP Entries Found.');
 });
+
+test('Windows ping cuts the average down, and route print numbers a Wi-Fi adapter like arp -a', () => {
+  const on = consoles(at(9)); // incident 9: the round trips vary
+  let halves = 0;
+  for (let i = 0; i < 12; i++) {
+    const t = on('DISPATCH-01', 'ping backup.example.net');
+    const ms = [...t.matchAll(/ time=(\d+)ms/g)].map(m => Number(m[1])), mean = ms.reduce((a, b) => a + b, 0) / ms.length;
+    assert.equal(Number(/Average = (\d+)ms/.exec(t)[1]), Math.floor(mean));
+    halves += mean % 1 >= 0.5;
+  }
+  assert.ok(halves, 'at least one mean that rounding would have raised');
+  assert.match(on('GUEST-KIOSK', 'route print'), /^ {2}9\.\.\./m);
+  assert.match(on('GUEST-KIOSK', 'arp -a'), /--- 0x9$/m);
+});
+
+test('nslookup writes a time in every unit that is not zero', () => {
+  const eng = at(12, true), on = consoles(eng);
+  eng.s.devices['CORE-SRV'].services.named.loaded['ops.example'].soa.refresh = 2466;
+  assert.match(on('DISPATCH-01', 'nslookup -type=SOA ops.example'), /= 2466 \(41 mins 6 secs\)$/m);
+});

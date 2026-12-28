@@ -316,10 +316,10 @@ function pathping(eng, d, args) {
   const ip = res.addr;
   const hops = [];
   let refused = null; // a router that answered "unreachable" instead of passing the packet on
-  let r, from = null; // from: the address the packets left with, read before a router can translate it
+  let r, from = null; // from: the source address, read at the first hop, before a router can translate it
   for (let ttl = 1; ttl <= max; ttl++) {
     r = eng.probe({ from: d.id, dst: ip, proto: 'icmp', ttl, record: true });
-    from ??= r.fwd?.nat?.[0]?.inside ?? r.fwd?.pkt.src ?? null;
+    from ??= r.fwd?.pkt.src ?? null;
     if (r.status !== 'ok') { hops.push(null); break; }
     if (/unreachable/.test(r.kind)) { refused = r; break; }
     hops.push(r);
