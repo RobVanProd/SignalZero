@@ -33,7 +33,8 @@ const verdicts = people => Object.fromEntries(scoreStep0(people).gates.map(g => 
 
 test('the file of a mock exam holds every question with the answer in words, the key and the time', () => {
   const kinds = new Set();
-  for (const seed of [1, 2, 3, 4]) {
+  // four exams, and further ones until a question with a drop-down, an order or pairs was among them: few questions are of that kind
+  for (let seed = 1; seed <= 4 || (kinds.size < 3 && seed <= 40); seed++) {
     const right = sat(solution, { seed }), bad = sat(wrong, { seed });
     assert.equal(right.questions.length, 90);
     for (const q of right.questions.filter(x => !x.practical)) {
