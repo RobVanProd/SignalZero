@@ -403,7 +403,7 @@ textarea.note{min-height:80px;font-family:var(--sans)}
 .card .field{margin-top:10px}
 .fh{display:flex;justify-content:space-between;gap:14px;font:600 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--type2);margin:0 0 14px;padding-bottom:8px;border-bottom:1.5px solid var(--rule)}
 .fh .org{display:flex;align-items:center;gap:7px;color:var(--type)}
-.fr{display:flex;gap:20px;align-items:flex-end;justify-content:space-between;margin-top:12px}
+:where(div).fr{display:flex;gap:20px;align-items:flex-end;justify-content:space-between;margin-top:12px}
 .fr .sky{width:min(216px,36%);flex:none}
 .fields{display:flex;flex-wrap:wrap;gap:0;margin:0;border:1.5px solid var(--rule2)}
 .fields{overflow:hidden}
@@ -762,7 +762,7 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
   .holes{padding-left:18px}
   .holes:before{width:18px;background-size:18px 20px;background-image:radial-gradient(circle at 8px 10px,var(--night) 3px,transparent 3.6px)}
   .fh span:last-child{text-align:right}
-  .fr{flex-direction:column;align-items:stretch;gap:10px}
+  :where(div).fr{flex-direction:column;align-items:stretch;gap:10px}
   .fr .sky{width:100%;max-width:300px}
   .stamp{position:static;display:inline-block;font-size:24px;margin:2px 0 12px 4px}
   #title{justify-content:flex-start;gap:14px;background:linear-gradient(0deg,rgba(6,13,24,.96),rgba(6,13,24,.72) 62%,rgba(6,13,24,.3))}

@@ -1,6 +1,6 @@
 /* Day shift controller. The order stays on paper next to a live instrument. */
 .overlay.fd-ov{padding:0;z-index:35;background:var(--bg)}
-.fd{height:100%;width:100%;display:flex;flex-direction:column;font-size:16px;line-height:1.4;
+:where(div).fd{height:100%;width:100%;display:flex;flex-direction:column;font-size:16px;line-height:1.4;
   background:radial-gradient(ellipse at top,rgba(31,74,102,.46),transparent 70%),var(--dots) 0 0/13px 13px,var(--bg)}
 .fd-head{background:var(--bg);border-bottom:1.5px solid var(--rule2);padding:10px max(18px,calc((100% - 1160px)/2));display:flex;align-items:center;gap:18px}
 .fd-brand,.fd-letter,.fd-meterhead,.fd-introline,.fd-buttons,.fd-result{display:flex;align-items:center;gap:10px}
