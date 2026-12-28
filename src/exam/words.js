@@ -165,6 +165,7 @@ export const WORDS = [
   { g: 'sec', a: 'NGFW', t: 'Next-generation Firewall', m: 'a firewall that also recognizes programs, users and attacks' },
   { g: 'sec', a: 'DPI', t: 'Deep Packet Inspection', m: 'the method of reading the content of packets, not only their addresses and ports' },
   { g: 'sec', a: 'DMZ', t: 'Demilitarized Zone', m: 'the old name for the screened subnet, which holds the servers that strangers may reach' },
+  { g: 'sec', a: 'PTZ', t: 'Pan, Tilt, Zoom', m: 'a camera that can turn, tilt and zoom, so that it can follow a person' },
   { g: 'sec', a: 'CASB', t: 'Cloud Access Security Broker', m: 'sits between users and their cloud apps and watches what happens there' },
   { g: 'sec', a: 'ZTNA', t: 'Zero Trust Network Access', m: 'opens one application to a user, where a VPN usually opens a whole network' },
   // cloud and virtual machines
