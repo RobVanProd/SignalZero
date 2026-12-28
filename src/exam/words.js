@@ -59,6 +59,8 @@ export const WORDS = [
   { g: 'route', a: 'CDP', t: 'Cisco Discovery Protocol', m: 'the protocol Cisco made for its own devices, so neighbors can tell each other who they are' },
   { g: 'route', a: 'RSTP', t: 'Rapid Spanning Tree Protocol', m: 'stops loops between switches and recovers within seconds after a change' },
   { g: 'route', a: 'STP', t: 'Spanning Tree Protocol', m: 'blocks spare links between switches so that frames cannot run in circles; the original takes 30 seconds or more to recover after a change' },
+  { g: 'route', a: 'PVST+', t: 'Per-VLAN Spanning Tree Plus', m: 'Cisco\'s spanning tree, which builds a separate tree for every VLAN' },
+  { g: 'route', a: 'MST', t: 'Multiple Spanning Tree', m: 'puts VLANs into groups and builds one spanning tree for each group' },
   { g: 'route', a: 'SVI', t: 'Switch Virtual Interface', m: 'a port that exists only in software and gives a switch an address inside a VLAN' },
   { g: 'route', a: 'VLAN', t: 'Virtual Local Area Network', m: 'one switch acts as several separate networks' },
   { g: 'route', a: 'VTP', t: 'VLAN Trunk Protocol', m: 'copies the list of VLANs from one Cisco switch to the others' },
