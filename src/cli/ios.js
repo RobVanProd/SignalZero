@@ -613,8 +613,11 @@ function run(handler, ctx) {
     case 'logout': sess.mode = 'user'; return done({ logout: true, lines: ['', `${dev.hostname} con0 is now available`, '', 'Press RETURN to get started.'] });
     case 'conf-t': sess.mode = 'config'; L.push('Enter configuration commands, one per line.  End with CNTL/Z.'); return done();
     case 'conf-ask': sess.confirm = { kind: 'configure', prompt: 'Configuring from terminal, memory, or network [terminal]? ' }; return done();
-    case 'end': sess.mode = 'exec'; sess.ctx = {}; return done();
-    case 'cfg-exit': sess.mode = 'exec'; sess.ctx = {}; return done();
+    case 'end': case 'cfg-exit':
+      sess.mode = 'exec';
+      sess.ctx = {};
+      eng.syslog(dev, '%SYS-5-CONFIG_I', `Configured from console by ${sess.vty ? `${sess.user ?? 'admin'} on vty0${sess.from ? ` (${fmtIp(sess.from)})` : ''}` : 'console'}`);
+      return done();
     case 'sub-exit': sess.mode = 'config'; sess.ctx = {}; return done();
     case 'do': {
       const saved = sess.mode;

@@ -689,13 +689,17 @@ export function showLldpNeighbors(eng, d) {
 }
 
 export function showLogging(eng, d) {
+  const n = (d.logging || []).length, trap = d.ops?.level ?? 6; // informational is what IOS sends when nobody has set a level
+  const sent = (d.logging || []).filter(e => Number(/%\w+-(\d)-/.exec(e.text)?.[1] ?? 7) <= trap).length;
   const L = [
     'Syslog logging: enabled (0 messages dropped, 0 flushes, 0 overruns)',
-    '    Console logging: level debugging',
-    '    Buffer logging:  level debugging',
-    ...(d.ops ? ['    Trap logging: level ' + LEVELS[d.ops.level],
-      ...d.ops.hosts.map(ip => '        Logging to ' + fmtIp(ip) + ' (udp port 514)')] : []),
-    '', `Log Buffer (8192 bytes):`,
+    `    Console logging: level debugging, ${n} messages logged`,
+    '    Monitor logging: level debugging, 0 messages logged',
+    `    Buffer logging: level debugging, ${n} messages logged`,
+    '    File logging: disabled',
+    `    Trap logging: level ${LEVELS[trap]}, ${sent} message lines logged`,
+    ...(d.ops?.hosts || []).map(ip => '        Logging to ' + fmtIp(ip) + ' (udp port 514)'),
+    '', 'Log Buffer (4096 bytes):', '',
   ];
   for (const e of d.logging || []) L.push(e.text);
   return L;

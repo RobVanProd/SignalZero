@@ -288,7 +288,7 @@ export function interpret(command,output) {
       'A tilde marks configuration. Compare reach and the selected peer with the approved address, then test a new event.','NTP');
   if (has(/Trap logging: level/))
     return read('Logging policy',/Trap logging: level|Logging to |%SYS-\d-TEST/,
-      'The router can keep events that it does not forward.','Every event in the local buffer reached the collector.',
+      'The device can keep events that it does not forward.','Every event in the local buffer reached the collector.',
       'Lower severity numbers have higher priority. Check the threshold and destination here, then find the same marker in the server journal.','UDP');
   if (has(/Neighbor ID\s+Pri\s+State/))
     return read('Routing neighbors',/Neighbor ID\s+Pri|^\d+\.\d+\.\d+\.\d+\s+\d+\s+/,

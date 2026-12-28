@@ -18,7 +18,7 @@ export function createSession(eng, devId) {
 /** A session opened by SSH login: IOS vty at the user's privilege (admin is 15), or a user shell on a host. */
 function remoteSession(eng, o) {
   const d = eng.s.devices[o.target];
-  if (d.os === 'ios') return { ...iosSession(d), mode: 'exec', vty: true };
+  if (d.os === 'ios') return { ...iosSession(d), mode: 'exec', vty: true, user: o.user, from: o.from };
   if (d.os === 'windows') return winSession(d, { user: o.user });
   return linuxSession(d, { user: o.user });
 }

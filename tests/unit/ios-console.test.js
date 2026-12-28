@@ -320,6 +320,31 @@ test('no trunk is up: "show interfaces trunk" is empty, and the trainer says why
   assert.match(notes(r), /no port of this switch is up as a trunk/);
 });
 
+test('leaving configuration mode is logged, with the user and address of a remote session; exec mode logs nothing', () => {
+  const { eng, run } = consoleOn('ACCESS-SW', 11);
+  const log = eng.s.devices['ACCESS-SW'].logging, since = log.length;
+  const lines = () => log.slice(since).map(l => l.text.replace(/^.*?: /, ''));
+  run('enable', 'configure terminal', 'interface g0/12', 'exit');
+  assert.deepEqual(lines(), [], '"exit" from an interface stays in configuration mode');
+  run('exit');
+  run('configure terminal', 'interface g0/12', 'end');
+  assert.deepEqual(lines(), Array(2).fill('%SYS-5-CONFIG_I: Configured from console by console'));
+  assert.match(text(run('show logging | include CONFIG_I')), /by console$/);
+  const pc = createSession(eng, 'DISPATCH-01'), router = eng.s.devices['EDGE-RTR'].logging;
+  for (const c of ['ssh admin@10.42.10.1', 'nightshift', 'configure terminal', 'end']) execute(eng, pc, c);
+  assert.match(router.at(-1).text, /%SYS-5-CONFIG_I: Configured from console by admin on vty0 \(10\.42\.10\.100\)$/);
+});
+
+test('show logging: the head of the printout, and how many messages each target got', () => {
+  const { eng, run } = consoleOn('ACCESS-SW', 5);
+  const out = text(run('enable', 'show logging')).split('\n'), n = eng.s.devices['ACCESS-SW'].logging.length;
+  assert.equal(out[1], `    Console logging: level debugging, ${n} messages logged`);
+  assert.equal(out[3], `    Buffer logging: level debugging, ${n} messages logged`);
+  assert.equal(out[5], `    Trap logging: level informational, ${n} message lines logged`);
+  assert.deepEqual(out.slice(6, 9), ['', 'Log Buffer (4096 bytes):', '']);
+  assert.equal(out.length, 9 + n);
+});
+
 test('a VLAN with its default name has no name line in the configuration', () => {
   const { run } = consoleOn('ACCESS-SW');
   const conf = text(run('enable', 'configure terminal', 'vlan 60', 'end', 'show running-config'));
