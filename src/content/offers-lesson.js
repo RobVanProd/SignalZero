@@ -113,7 +113,7 @@ export const OFFERS_REMEDIES={
 };
 export const OFFERS_LESSON={
   id:'L13',code:'APPRENTICESHIP · LESSON 13',service:'offers',short:'Offers',title:'Who answered first?',
-  subtitle:'Read a port mirror and contain an unwanted DHCP offer',minutes:25,prepares:['M10','M54'],
+  subtitle:'Read a port mirror and contain an unwanted DHCP offer',minutes:25,prepares:['M10','M54','M68'],
   objectives:['3.2','3.4','4.2','4.3','5.5'],objectiveNotes:{
     '3.2':'Select a port and direction and correlate a capture with switch logs',
     '3.4':'Server identification, options and relay behavior','4.2':'Identify a rogue DHCP offer without assuming intent',

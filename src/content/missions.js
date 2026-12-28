@@ -13,6 +13,7 @@ import { POWER_LIGHT, plantMission } from './power-light.js';
 import { LOGBOOK, operationsMission } from './logbook.js';
 import { FIRST_TRAIN, cloudMission } from './first-train.js';
 import { PLATFORM_VOICES, announcementMission } from './platform-voices.js';
+import { MORNING_MARKET, marketMission } from './market.js';
 import { BADGES, badgeMission } from './badges.js';
 import { AIRWAVES, wirelessMission } from './airwaves.js';
 import { DISTANCE, distanceMission } from './long-distance.js';
@@ -784,6 +785,7 @@ export const MISSIONS = [
   ...BADGES.map(badgeMission),
   ...FIRST_TRAIN.map(cloudMission),
   ...PLATFORM_VOICES.map(announcementMission),
+  ...MORNING_MARKET.map(marketMission),
 ];
 
 export const ACTS = [
@@ -799,6 +801,7 @@ export const ACTS = [
   { id: 9, title: 'ACT IX · BADGES', blurb: 'Trace requests from a signed-in desk to the clinic. Keep the right people in and retire missing devices.' },
   { id: 10, title: 'ACT X · FIRST TRAIN', blurb: 'Bring the departure boards at Central Station online, then keep them working through two outage rehearsals.' },
   { id: 11, title: 'ACT XI · PLATFORM VOICES', blurb: 'Send one announcement through Central Station. Keep every word and caption on time as listeners leave and the main encoder fails.' },
+  { id: 12, title: 'ACT XII · MORNING MARKET', blurb: 'Build a working network in the station forecourt. Open a second row of stalls while the canal crew takes a cable duct out of service.' },
 ];
 
 // Checkpoints hold only the standard replay path, immediately before a

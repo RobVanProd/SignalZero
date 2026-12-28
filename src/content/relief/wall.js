@@ -8,6 +8,8 @@ import { configureBadges,permission } from '../../game/badges.js';
 import { pool,NAT_SOURCE } from '../../engine/station-cloud.js';
 import { deployCloud,cloudTest,regionCut,boardRequest } from '../../game/station-cloud.js';
 import { deployAudio } from '../../game/platform-voices.js';
+import { deployMarket } from '../../game/market.js';
+import { marketChecks } from '../../engine/market-checks.js';
 import { delivery, measurements, rush } from '../../engine/platform-voices.js';
 
 const fiber = (name,f) => test(name,e=>f(fiberReport(e.s.plant.fiber)));
@@ -24,6 +26,11 @@ const access = cfg => e=>configureBadges(e,{...e.s.badges.config,...cfg});
 const rota = http('Staff rota',STAFF,'https://clinic.ops.example'+ROTA);
 const cloud = cfg => e=>deployCloud(e,{...e.s.cloud.config,...cfg});
 const audio = cfg => e=>deployAudio(e,cfg);
+const market = cfg => e=>deployMarket(e,cfg);
+const inspect = (name,key)=>test(name,e=>{
+  const r=marketChecks(e)[key];
+  return result(r.ok,r.value);
+});
 const sample = (name,key)=>test(name,e=>{
   const r=measurements(e.s.announcements)[key];
   return result(r.ok,r.value);
@@ -178,4 +185,25 @@ export const WALL_TESTS = {
     test('Six speakers',e=>{const r=delivery(e.s.announcements,{reserve:true});return result(r.total===6,r.total+' / 6 clear');}),
     test('Captions across the same link',e=>result(delivery(e.s.announcements,{reserve:true}).captions,'Visible','Missing')),
     'The spare still reaches the audio group over VLAN 42. Its caption traffic cannot cross the reserve trunk without VLAN 12.'),
+
+  M66:scenario('Move the chillers to 10.81.12.240/28 with router 10.81.12.241. Keep the other assignments.',
+    market({coldNet:'10.81.12.240/28',coldGw:'10.81.12.241'}),
+    inspect('Enough room in each LAN','size'),inspect('Register clear','register'),
+    'The new block has enough usable addresses. The signal crew already owns that space, so the full installation cannot use it.'),
+
+  M67:scenario('Change the till request to /health. Leave the patch and service port alone.',
+    market({path:'/health'}),inspect('Basket F17 received','basket'),inspect('Till gateway reachable','local'),
+    'The same network delivers the health page. Only the basket resource carries the order receipt.'),
+
+  M68:scenario('Admit server replies on the packing table again. Leave the current client leases in place.',
+    market({u2:'Server'}),inspect('Installed leases match','renewals'),inspect('Next exchange protected','sources'),
+    'Both devices retain their assigned addresses. At its next exchange, the scale would again accept the faster offer from the packing table.'),
+
+  M69:scenario('Leave the protected local ports alone. Expand the routed grant to 10.81.0.0/24.',
+    market({ruleA:'10.81.0.0/24',ruleB:''}),inspect('Only two destinations','routed'),inspect('Stalls separated','neighbors'),
+    'The grant now includes other routed destinations. The private access ports still block direct frames between stalls.'),
+
+  M70:scenario('Use standby B with its matching relay R8. Rehearse opening day and a Canal duct cut.',
+    market({reserve:'B',relay:'R8'}),inspect('Normal opening','normal'),inspect('Opening during the cut','duct'),
+    'B has enough capacity, but it shares the Canal duct with A. Both disappear when the crew lifts that duct.'),
 };

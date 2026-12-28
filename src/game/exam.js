@@ -35,14 +35,14 @@ export const RULES = {
 
 /** Learning order: what a later page needs comes first. Each part names the incidents that use it. */
 export const COURSE = [
-  { title: 'How networks talk', objectives: ['1.1', '1.7', '1.4'], play: ['L01', 'L08', 'M01', 'M61'] },
+  { title: 'How networks talk', objectives: ['1.1', '1.7', '1.4'], play: ['L01', 'L08', 'M01', 'M61', 'M66', 'M67'] },
   { title: 'What networks are made of', objectives: ['1.5', '1.2', '1.6', '2.4'], play: ['L06', 'L17', 'L18', 'M23', 'M41', 'M42', 'M43', 'M44'] },
   { title: 'Switches and routers', objectives: ['2.2', '2.1'], play: ['L04', 'L05', 'L10', 'L16', 'M04', 'M05', 'M06', 'M12', 'M14', 'M17', 'M19', 'M25', 'M37', 'M62'] },
-  { title: 'Addresses, names and time', objectives: ['3.4', '3.5'], play: ['L02', 'L03', 'L09', 'L23', 'M02', 'M03', 'M11', 'M15', 'M18', 'M36', 'M38'] },
+  { title: 'Addresses, names and time', objectives: ['3.4', '3.5'], play: ['L02', 'L03', 'L09', 'L23', 'M02', 'M03', 'M11', 'M15', 'M18', 'M36', 'M38', 'M68'] },
   { title: 'Wireless', objectives: ['2.3'], play: ['L11', 'M21', 'M31', 'M32', 'M33', 'M34', 'M35'] },
   { title: 'Troubleshooting', objectives: ['5.1', '5.5', '5.2', '5.3', '5.4'], play: ['L07', 'L15', 'L20', 'L24', 'M07', 'M08', 'M09', 'M13', 'M16', 'M20', 'M24', 'M39', 'M64', 'shift'] },
-  { title: 'Security', objectives: ['4.1', '4.2', '4.3'], play: ['L13', 'L21', 'L22', 'M10', 'M22', 'M51', 'M52', 'M53', 'M54', 'M55'] },
-  { title: 'Running the network', objectives: ['3.1', '3.2', '3.3'], play: ['L12', 'L19', 'M27', 'M29', 'M30', 'M40', 'M45', 'M46', 'M47', 'M48', 'M49', 'M50', 'M63', 'M65'] },
+  { title: 'Security', objectives: ['4.1', '4.2', '4.3'], play: ['L13', 'L21', 'L22', 'M10', 'M22', 'M51', 'M52', 'M53', 'M54', 'M55', 'M69'] },
+  { title: 'Running the network', objectives: ['3.1', '3.2', '3.3'], play: ['L12', 'L19', 'M27', 'M29', 'M30', 'M40', 'M45', 'M46', 'M47', 'M48', 'M49', 'M50', 'M63', 'M65', 'M70'] },
   { title: 'Cloud and what is next', objectives: ['1.3', '1.8'], play: ['L14', 'M26', 'M28', 'M56', 'M57', 'M58', 'M59', 'M60'] },
 ];
 export const ORDER = COURSE.flatMap(c => c.objectives);

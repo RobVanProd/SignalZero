@@ -12,11 +12,17 @@ import { opsTest } from '../../src/game/operations.js';
 import { accessTest } from '../../src/game/badges.js';
 import { cloudTest } from '../../src/game/station-cloud.js';
 import { audioTest } from '../../src/game/platform-voices.js';
+import { marketTest } from '../../src/game/market.js';
 import { Campaign } from '../../src/game/campaign.js';
 import { saveFile } from '../../src/cli/index.js';
 
 // Verification steps a careful player would run after fixing each mission.
 const VERIFY = {
+  M66: (run,eng) => { marketTest(eng,'size'); marketTest(eng,'register'); run('GUEST-KIOSK','curl -4 -i https://market.example.net/register'); },
+  M67: (run,eng) => { marketTest(eng,'local'); marketTest(eng,'basket'); run('DISPATCH-01','curl -6 -i https://market.example.net/basket'); },
+  M68: (run,eng) => { marketTest(eng,'sources'); marketTest(eng,'renewals'); run('GUEST-KIOSK','curl -4 -i https://market.example.net/leases'); },
+  M69: (run,eng) => { marketTest(eng,'neighbors'); marketTest(eng,'routed'); run('DISPATCH-01','curl -6 -i https://market.example.net/shared'); },
+  M70: (run,eng) => { marketTest(eng,'normal'); marketTest(eng,'duct'); run('GUEST-KIOSK','curl -4 -i https://market.example.net/annex'); },
   M61: (run,eng) => { audioTest(eng,'speakers'); audioTest(eng,'taps'); run('GUEST-KIOSK','curl -4 -i https://board.example.net/announcements'); },
   M62: (run,eng) => { audioTest(eng,'tags'); audioTest(eng,'speakers'); run('DISPATCH-01','curl -6 -i https://board.example.net/announcements'); },
   M63: (run,eng) => { audioTest(eng,'age'); audioTest(eng,'leave'); run('GUEST-KIOSK','curl -4 -i https://board.example.net/announcements'); },

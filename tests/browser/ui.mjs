@@ -20,6 +20,7 @@ import { POWER_LIGHT } from '../../src/content/power-light.js';
 import { LOGBOOK } from '../../src/content/logbook.js';
 import { FIRST_TRAIN } from '../../src/content/first-train.js';
 import { PLATFORM_VOICES } from '../../src/content/platform-voices.js';
+import { MORNING_MARKET } from '../../src/content/market.js';
 import { BADGES } from '../../src/content/badges.js';
 import { SURVEY } from '../../src/engine/wireless.js';
 import { lobbyCell, controlsFor, shiftRadio } from '../../src/game/wlan.js';
@@ -172,7 +173,7 @@ function wallAct(orders, work) {
         assert.match(await panel.textContent(),new RegExp(t.id));
       }
       await work({t,p,open,close,command,visit,panel,press});
-      if (key==='plant' ? [1,4].includes(t.phase) : t.phase>=1) {
+      if (key==='plant' ? [1,4].includes(t.phase) : key==='market' || t.phase>=1) {
         await panel.locator('.fd-incident-hints summary').click();
         for (const width of [320,390,950,1280]) {
           await p.setViewportSize({width,height:740});
@@ -401,6 +402,114 @@ const GROUPS = {
     await u.ctx.close();
     return u.errors;
   },
+
+  market: wallAct(MORNING_MARKET,async ({t,p,open,close,command,visit,panel,press})=>{
+    await close();
+    await open(t.inspect[0]);
+    await command(t.inspect[1]);
+    await close();
+    await visit();
+    const editor=()=>panel.locator('.mk-editor').innerText();
+    const note=()=>panel.locator('.fd-note').innerText();
+    const choose=(key,value)=>panel.locator('[data-field="'+key+'"][data-choice="'+value+'"]').click();
+    const fill=async fields=>{
+      for (const [key,value] of Object.entries(fields)) await panel.locator('#op-'+key).fill(value);
+    };
+    const apply=async fields=>{await fill(fields);await press('apply');};
+    const state=()=>app(p,a=>[a.eng.s.changeSeq,a.lastEval.status]);
+    assert.deepEqual(await nameless(p,'.fd-live'),[]);
+    if (t.phase===0) {
+      const before=await state();
+      await apply({stallNet:'10.81.12.999/25'});
+      assert.match(await note(),/format/);
+      await fill({stallNet:'10.81.12.0/25',stallGw:'10.81.12.126',
+        tillNet:'10.81.12.128/26',tillGw:'10.81.12.190',
+        coldNet:'10.81.12.160/28',coldGw:'10.81.12.161'});
+      assert.match(await editor(),/Overlaps Tills/);
+      await press('register');
+      assert.match(await note(),/Apply or reset/);
+      assert.deepEqual(await state(),before,'an address preview never deploys or certifies');
+      await apply({coldNet:'10.81.12.240/28',coldGw:'10.81.12.241'});
+      await press('register');
+      assert.match(await note(),/Signal crew/);
+      assert.equal((await state())[1],'open');
+      await apply({coldNet:'10.81.12.224/28',coldGw:'10.81.12.238'});
+      assert.match(await editor(),/125 client slots/);
+    }
+    if (t.phase===1) {
+      assert.match(await editor(),/10\.81\.12\.190 unreachable/);
+      await choose('patch','P2');
+      await press('apply');
+      assert.match(await editor(),/No neighbor/);
+      await choose('patch','P4');
+      await press('apply');
+      assert.match(await editor(),/MARKET · VLAN 21/);
+      await choose('patch','P3');
+      await press('apply');
+      assert.match(await editor(),/No connection/);
+      await apply({tcp:'443'});
+      await press('basket');
+      assert.match(await note(),/HTTP 200 · Counter ready/);
+      assert.equal((await state())[1],'open');
+      await apply({path:'/basket'});
+      assert.match(await editor(),/Basket F17/);
+    }
+    if (t.phase===2) {
+      assert.match(await editor(),/10\.81\.12\.189/,'retains the customized router');
+      await choose('u2','Offline');
+      await choose('owner','scale');
+      await press('apply');
+      await press('sources');
+      assert.match(await note(),/disconnected/);
+      await choose('u2','Edge');
+      await press('apply');
+      await press('sources');
+      assert.match(await note(),/one approved source/);
+      await press('renewals');
+      assert.match(await note(),/check address/);
+      assert.equal((await state())[1],'open');
+      await press('renew');
+      assert.match(await editor(),/10\.81\.12\.189 via 10\.81\.0\.8/);
+    }
+    if (t.phase===3) {
+      await apply({ruleA:'10.81.0.20/31'});
+      await press('neighbors');
+      assert.match(await note(),/6 \/ 6 local paths exposed/);
+      for (const port of ['A','B','C']) await choose('protect'+port,'Private');
+      await apply({ruleA:'10.81.0.20/30'});
+      await press('routed');
+      assert.match(await note(),/extra destinations/);
+      assert.equal((await state())[1],'open');
+      await apply({ruleA:'10.81.0.21',ruleB:'10.81.0.20'});
+    }
+    if (t.phase===4) {
+      await choose('boothMode','Private');
+      await apply({boothNet:'10.81.19.128/27',boothGw:'10.81.19.158',printNet:'10.81.19.160/28',printGw:'10.81.19.174'});
+      await press('normal');
+      assert.match(await note(),/29 \/ 29/);
+      await press('duct');
+      assert.match(await note(),/Shared duct down/);
+      await choose('reserve','C');
+      await choose('relay','R4');
+      await press('apply');
+      const before=await state();
+      await panel.locator('#mk-load').press('Home');
+      assert.match(await editor(),/1 \/ 1 · Booths isolated/);
+      assert.deepEqual(await state(),before,'light-load previews do not make a circuit pass');
+      await press('duct');
+      assert.equal(await panel.locator('#mk-load').inputValue(),'29');
+      assert.match(await note(),/21 \/ 29/);
+      await choose('reserve','E');
+      await press('apply');
+      await press('duct');
+      assert.match(await note(),/No trusted relay/);
+      assert.equal((await state())[1],'open');
+      await choose('relay','R8');
+      await press('apply');
+      assert.match(await editor(),/29 \/ 29 · Booths isolated/);
+    }
+    assert.ok(await app(p,a=>a.campaign.evidenceStatus().every(test=>!test.ok)));
+  }),
 
   announcements: wallAct(PLATFORM_VOICES,async ({t,p,open,close,command,visit,panel,press})=>{
     await close();

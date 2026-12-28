@@ -1,13 +1,13 @@
 // CompTIA Network+ N10-009 objective map (titles paraphrased from the published exam objectives).
 // `coverage` states honestly what this build exercises. Not affiliated with or endorsed by CompTIA.
 export const OBJECTIVES = [
-  { id: '1.1', domain: 1, title: 'OSI reference model', coverage: 'partial', note: 'Compare physical carrier, network reachability, transport and application checks at the bench. Separate radio interference from a failed name lookup in M21.' },
+  { id: '1.1', domain: 1, title: 'OSI reference model', coverage: 'partial', note: 'Compare physical carrier, network reachability, transport and application checks at the bench. Trace a lit outlet through the switch, router, TCP, TLS and an order receipt in M67.' },
   { id: '1.2', domain: 1, title: 'Networking appliances, applications and functions', coverage: 'partial', note: 'Run switches, routers and servers on shift. Exercise access points, load balancers, filters and queueing in field missions.' },
   { id: '1.3', domain: 1, title: 'Cloud concepts and connectivity', coverage: 'partial', note: 'Model cloud subnets, gateways, zones, peering and policies. Test the managed station board through its public listener and two worker subnets (M56–M60). No provider account is involved.' },
   { id: '1.4', domain: 1, title: 'Ports, protocols, services and traffic types', coverage: 'core', note: 'Trace DHCP, DNS, HTTPS, video and signaling traffic. Compare unicast, broadcast and IPv4 multicast at station receivers and unrelated ports in M61–M63.' },
   { id: '1.5', domain: 1, title: 'Transmission media and transceivers', coverage: 'partial', note: 'Copper patching, console vs Ethernet ports, TDR, cable certification and optical loss budgets.' },
   { id: '1.6', domain: 1, title: 'Topologies, architectures and types', coverage: 'partial', note: 'Redundant risers, branch paths and shared failure domains.' },
-  { id: '1.7', domain: 1, title: 'IPv4 network addressing', coverage: 'core', note: 'Prefix length and who is on-link, gateway placement (Apprenticeship L01); APIPA, subnet sizing, overlap (M02, M08, challenges). IPv6 addressing (M11) belongs to 1.8.' },
+  { id: '1.7', domain: 1, title: 'IPv4 network addressing', coverage: 'core', note: 'Prefix length and who is on-link, gateway placement (Apprenticeship L01); APIPA, subnet sizing, overlap (M02, M08, challenges). Plan variable-length networks for M66 and M70. IPv6 addressing belongs to 1.8.' },
   { id: '1.8', domain: 1, title: 'Evolving use cases (IPv6, SDN/SD-WAN, VXLAN, zero trust...)', coverage: 'partial', note: 'Route IPv6, troubleshoot advertisements, neighbor discovery and access lists. Test SD-WAN path selection at the service wall.' },
   { id: '2.1', domain: 2, title: 'Routing technologies (static, dynamic, NAT/PAT, FHRP...)', coverage: 'core', note: 'Static and default routes, inter-VLAN routing, PAT, OSPF and administrative distance. Simulate gateway redundancy at the bench. The router shell does not run BGP or EIGRP.' },
   { id: '2.2', domain: 2, title: 'Switching technologies and features', coverage: 'core', note: 'VLANs, 802.1Q trunks, STP/RSTP, speed/duplex, PortFast, BPDU guard.' },

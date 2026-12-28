@@ -21,6 +21,12 @@ function reading(eng,e) {
   const address = x => x == null ? '' : fmtAddr(x);
   switch (e.type) {
     case 'http':
+      if (e.bulletin && e.market) {
+        const m=e.market;
+        const count=m.clients ?? m.items ?? m.devices ?? m.reachable ?? m.receipts;
+        return [from,e.url,'IPv'+(e.family || 4)+' · HTTP '+e.status+' · '+m.reading+
+          (count==null?'':' · '+count)];
+      }
       if (e.transcript && e.board?.audio) {
         const r=e.board.audio;
         return [from,e.url,'IPv'+(e.family || 4)+' · HTTP '+e.status+' · line '+r.line+
@@ -45,7 +51,7 @@ function reading(eng,e) {
     case 'show': return [from,shown[e.what] || 'Device report','Reviewed'];
     case 'journal': return [from,'Collector journal','Both events visible'];
     default:
-      return [{ 'station-test':'Cloud','audio-test':'Audio','ops-test':'Operations','access-test':'Access',
+      return [{ 'station-test':'Cloud','audio-test':'Audio','market-test':'Market','ops-test':'Operations','access-test':'Access',
         'vpn-test':'Tunnels','plant-test':'Plant' }[e.type] || 'Service wall',
         null,e.value];
   }
@@ -91,6 +97,8 @@ export function checkFeedback(campaign) {
   if (http?.status===200) {
     if (m.id==='M56' && http.url.endsWith('/health'))
       return tip('That response came from the listener. Request /departures to test a worker and its data.');
+    if (m.market && http.market)
+      return tip('Read the body of the market page. Match the path, workstation and IP family with the order. A health page alone cannot verify the service.');
     if (m.announcements && http.board)
       return tip('Fetch /announcements with the body visible. Check the line number and both hall counts from the workstation and IP family on the order.');
     if (m.cloud && http.board)

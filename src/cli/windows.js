@@ -480,6 +480,7 @@ function curl(eng, d, args) {
   if (r.stage === 'resolve' && r.resolve?.rcode === 'NOERROR' && !o['4'] && !o['6']) L.push({ t: 'note', text: `trainer: ${u.host} exists in DNS but has no A record. Windows only asks for the AAAA (IPv6) record when the PC has an IPv6 address other than link-local, and this PC has none.` });
   eng.event({ type: 'http', host: d.id, ...(o.k ? {insecure:true} : {}), ...(r.access ? {access:r.access} : {}), ...(r.board ? {board:r.board} : {}), ...(r.intake ? {intake:r.intake} : {}), url: url.toLowerCase(), hostname: u?.host, ip: r.ip, ok: !!r.ok, status: r.status ?? null, stage: r.stage, code: r.error?.code ?? null, cache: !!r.resolve?.fromCache, ...(r.family === 6 ? { family: 6 } : {}),
     ...(r.board?.audio ? {transcript:!o.I && o.o===undefined && !o.O} : {}),
+    ...(r.market ? {market:r.market,bulletin:!o.I && o.o===undefined && !o.O} : {}),
     ...(o['6'] || o['4'] ? { requestedFamily: o['6'] ? 6 : 4 } : {}) });
   return { lines: L, trace: r.connect, code: out.code };
 }

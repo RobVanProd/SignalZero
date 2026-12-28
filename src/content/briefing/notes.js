@@ -66,4 +66,9 @@ export const PATTERNS = {
   M63:'A healthy opening sample can rely on startup reports alone. Compare a membership after its original lifetime with the same uplink immediately after one receiver leaves.',
   M64:'The baseline is quiet. Under load, separate live packets missing their deadlines from archive packets that never arrive. Check both after a change to scheduling.',
   M65:'The original encoder can pass every live check while the reserve is unusable. A missed heartbeat tests who starts sending. A cut tests what actually reaches each listener.',
+  M66:'A prefix can hold every client and still overlap another allocation. Check usable addresses, the router and the register separately.',
+  M67:'A link light can be true all the way through a failed sale. Compare the switch and gateway first, then the connection and the receipt itself.',
+  M68:'Compare the offering servers with the inventory and the installed lease with the next offer. New switch rules leave the current lease untouched.',
+  M69:'A healthy shared service can hide exposed neighbors. Check the path a frame takes before deciding which policy can see it.',
+  M70:'Count fresh clients after the cut. A path that survives on paper can still lose its relay, admit a neighbor or miss part of the batch.',
 };

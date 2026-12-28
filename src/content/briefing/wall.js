@@ -7,6 +7,8 @@ import { opsTest } from '../../game/operations.js';
 import { accessTest, permission } from '../../game/badges.js';
 import { cloudTest, boardRequest } from '../../game/station-cloud.js';
 import { audioTest } from '../../game/platform-voices.js';
+import { marketTest } from '../../game/market.js';
+import { counterLink,leaseReport,policy } from '../../engine/market.js';
 import { delivery, LINK } from '../../engine/platform-voices.js';
 import { point, probe, gate, b6, records, phone, guest, tcp, dns } from './probes.js';
 import { result, ping, DESK, STAFF, WARD } from '../relief/tools.js';
@@ -24,6 +26,7 @@ const ops = instrument('Operations',opsTest);
 const access = instrument('Access',accessTest);
 const cloud = instrument('Cloud',cloudTest);
 const audio = instrument('Audio',audioTest);
+const market = instrument('Market',marketTest);
 const opening = point('Hear the opening call','Audio  /  Receiver taps',
   'This sample plays the current program with all six listeners present and no competing transfer or source failure.', e=>{
     const r=delivery(e.s.announcements);
@@ -151,4 +154,40 @@ export const WALL = {
     'A missed monitor packet can leave the program intact. Check the sender count even if a second stream misses its listeners.'),
     audio('Receive the standby program','cut',
     'Add detection and startup time, then check sound and captions at the receivers. A running encoder can still use the wrong destination.')],
+  M66:[board,market('Count usable client slots','size',
+    'The router needs its own usable address. Subtract the network and broadcast addresses too, then compare each LAN with its client count.'),
+    market('Compare against the whole register','register',
+    'Individually valid ranges can overlap each other or a reserved block. Allocate the entire population and check the existing claims.')],
+  M67:[point('Check the link light','Market  /  Outlet',
+    'Carrier tells you that the cable has a live peer. Check which peer it is and what network it presents to the till.',e=>{
+      const r=counterLink(e.s.market.config);
+      return result(r.link,r.port.id+' · carrier '+(r.link?'up':'down'));
+    }),market('Find the till router','local',
+    'Read the switch identity and the access VLAN, then check the reply from the router assigned to the tills.'),
+    market('Read the sample order','basket',
+    'A TCP listener can work while a different application resource answers. Verify the basket and the number of items.')],
+  M68:[point('Account for every lead','Market  /  Port inventory',
+    'A working printer shares the packing outlet. Keep it connected while preventing that branch from supplying leases.',e=>{
+      const r=leaseReport(e.s.market.config);
+      return result(r.links,'All three connected','A lead is down');
+    }),market('Check the offer sources','sources',
+    'A fast offer does not establish authority. Match the server identifier and the reservation owner to the approved inventory.'),
+    market('Read the existing leases','renewals',
+    'The switch controls new exchanges. The devices keep earlier addresses until the operator requests a fresh assignment.')],
+  M69:[point('Reach both shared services','Market  /  Routed checks',
+    'A reply from the two permitted destinations establishes availability. You still need evidence from an unrelated tenant.',e=>{
+      const n=policy(e.s.market.config).reached;
+      return result(n===2,n+' / 2 reachable');
+    }),market('Test the local pairs','neighbors',
+    'An Ethernet frame between neighbors stays on the switch. Check every pair in both directions before trusting local separation.'),
+    market('Inspect the entire grant','routed',
+    'A broad permit can include extra tenants. Inspect the edges of every prefix as well as the two working service addresses.')],
+  M70:[point('Protect the first market','Market  /  Forecourt',
+    'The new annex uses a separate range. Check that the existing stalls still have both shared services and isolated access ports.',e=>{
+      const r=policy(e.s.market.config);
+      return result(r.ok,'Stalls isolated · services live','Review the existing agreement');
+    }),market('Run the opening batch','normal',
+    'Issue a new lease to each device and count receipts during the opening interval. Test neighboring booths as well.'),
+    market('Remove the Canal duct','duct',
+    'Remove all circuits sharing the failure. Repeat the batch with fresh leases so the old addresses cannot mask a missing relay.')],
 };

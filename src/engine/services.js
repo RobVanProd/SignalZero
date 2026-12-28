@@ -4,6 +4,7 @@ import { accessSite, certificateProblem, protectedRoute } from './badges.js';
 import { intakeResponse } from './intake.js';
 import { BOARD, boardResponse } from './station-cloud.js';
 import { AUDIO_PATH, audioResponse } from './platform-voices.js';
+import { MARKET, marketResponse } from './market.js';
 import { fmtIp, parseIp, inSubnet, isApipa } from './ipv4.js';
 import { parseDhcpd, dhcpdRefusal, subnetOptions, isAuthoritative, networkKey } from './parsers/dhcpd.js';
 import { parseZone, zoneLoadFailure } from './parsers/zone.js';
@@ -1009,11 +1010,13 @@ export function httpRequest(eng, client, url, opts = {}) {
   let board = eng.s.cloud && site.station && u.host === BOARD && boardResponse(eng.s.cloud,server.id,audio ? '/departures' : u.path,win.sport);
   if (audio && board?.status===200) board=audioResponse(eng.s.announcements,board);
   const intake = eng.s.continuity && server.id==='SRV' && u.path==='/intake' && intakeResponse(eng.s.continuity,win.sport);
-  const route = intake || board || managed || site.routes?.[u.path] || site.routes?.['*'] || { status: 404, body: '<html><head><title>404 Not Found</title></head></html>', type: 'text/html' };
+  const market = eng.s.market && site.market && u.host===MARKET && marketResponse(eng.s.market,u.path);
+  const route = market || intake || board || managed || site.routes?.[u.path] || site.routes?.['*'] || { status: 404, body: '<html><head><title>404 Not Found</title></head></html>', type: 'text/html' };
   const status = route.status;
   const r = { ...base, stage: 'http', ok: status >= 200 && status < 400, status, body: route.body, type: route.type || 'application/json', server, site, rttMs: p.rttMs };
   if (managed) r.access = {logged:managed.logged};
   if (board) r.board = board.board;
   if (intake) r.intake = intake.intake;
+  if (market) r.market = market.market;
   return r;
 }

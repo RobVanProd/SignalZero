@@ -42,7 +42,7 @@ export const COPPER_REMEDIES = {
 
 export const COPPER_LESSON = {
   id: 'L06', code: 'APPRENTICESHIP · LESSON 6', service: 'copper', title: 'Follow the copper',
-  short: 'Links', subtitle: 'Patch panels, cable tests and duplex', minutes: 20, prepares: ['M01','M09','M13'],
+  short: 'Links', subtitle: 'Patch panels, cable tests and duplex', minutes: 20, prepares: ['M01','M09','M13','M67'],
   objectives: ['1.5','2.4','5.1','5.2','5.5'],
   objectiveNotes: { '1.5': 'Twisted pairs and connector roles', '2.4': 'Permanent runs and patch leads',
     '5.1': 'Compare local and upstream tests', '5.2': 'No link, disabled and duplex mismatch', '5.5': 'TDR and interface readings' },

@@ -78,7 +78,7 @@ export const SUBNET_REMEDIES = {
 export const SUBNET_LESSON = {
   id: 'L08', code: 'APPRENTICESHIP · LESSON 8', service: 'subnets', title: 'Room to grow',
   short: 'Subnetting', subtitle: 'Size two IPv4 networks, install them and test the edges', minutes: 26,
-  prepares: ['M08'], objectives: ['1.7','2.1','3.1','5.3','5.5'],
+  prepares: ['M08','M66'], objectives: ['1.7','2.1','3.1','5.3','5.5'],
   objectiveNotes: { '1.7': 'CIDR, masks, usable addresses and VLSM', '2.1': 'Connected routes',
     '3.1': 'Document address use', '5.3': 'Find an incorrect mask or gateway', '5.5': 'Ping, client settings and route table' },
   faults: Object.keys(SUBNET_FAULTS), cases: SUBNET_FAULTS, draw: rotateCase(SUBNET_SITES,SUBNET_FAULTS), makeTransfer,

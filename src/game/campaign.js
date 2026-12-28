@@ -12,6 +12,7 @@ import { restoreOps } from './operations.js';
 import { restoreBadges } from './badges.js';
 import { restoreCloud } from './station-cloud.js';
 import { restoreAudio } from './platform-voices.js';
+import { restoreMarket } from './market.js';
 import { VPN } from '../engine/vpn.js';
 import { observed,signoff } from './signoff.js';
 
@@ -27,8 +28,8 @@ export function restoreShift({ s, camp, consoles = {} }) {
   const air = MISSIONS[camp.index]?.wireless;
   const vpn = MISSIONS[camp.index]?.vpn;
   const wall = MISSIONS[camp.index]?.wall;
-  const restorers = {plant:restorePlant,operations:restoreOps,badges:restoreBadges,cloud:restoreCloud,announcements:restoreAudio};
-  const installed = ['plant','ops','badges','cloud','announcements'];
+  const restorers = {plant:restorePlant,operations:restoreOps,badges:restoreBadges,cloud:restoreCloud,announcements:restoreAudio,market:restoreMarket};
+  const installed = ['plant','ops','badges','cloud','announcements','market'];
   const whole = Object.keys(buildDistrict().devices).every(id => s.devices[id]) &&
     (!wall || (s.vpn && s.devices[VPN.tunnel] && s.links[VPN.site] &&
       installed.slice(0,installed.indexOf(wall.state)+1).every(k=>s[k]) &&

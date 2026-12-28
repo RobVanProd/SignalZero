@@ -5,6 +5,7 @@ import { managementSite, opsFlow, logEvent, traffic, advanceWanCounters } from '
 import { badgeChecks, CLINIC, STAFF, ROTA } from './badges.js';
 import { servicePlan,TIMETABLE } from './station-cloud.js';
 import { audioPlan,AUDIO_URL } from './platform-voices.js';
+import { marketFlow } from './market-checks.js';
 import { syncTunnels, tunnelFlow } from './vpn.js';
 import { applyStp, tickStp, detectStorms, flood, carries } from './switching.js';
 import { routeTable, l3Ifaces } from './routing.js';
@@ -515,6 +516,10 @@ export class Engine {
     const s = this.s;
     if (s.vpn) syncTunnels(this);
     for (const [n, f] of s.flows.entries()) {
+      if (f.kind === 'market') {
+        s.flowState[f.id] = {t:s.t,degraded:false,links:[],...marketFlow(this)};
+        continue;
+      }
       if (f.kind === 'announcements') {
         const policy = audioPlan(s.announcements);
         const sample = httpRequest(this,s.devices[f.from],AUDIO_URL,{record:false,sport:52412,family:4});

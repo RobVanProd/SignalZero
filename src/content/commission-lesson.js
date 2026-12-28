@@ -150,7 +150,7 @@ export const COMMISSION_LESSON={
     '5.1':'Isolate an incomplete handoff and retest','5.2':'Patch and check the assigned ports',
     '5.3':'Distinguish service faults from missing routes','5.5':'Use console tables, name queries and application tests',
   },
-  prepares:['M04','M05','M07','M30'],kit:commissionKit,plan,consoles:['SW1','R1','R2'],...finals,
+  prepares:['M04','M05','M07','M30','M70'],kit:commissionKit,plan,consoles:['SW1','R1','R2'],...finals,
   scope:'You build the LAN on a simulated IOS switch and router. Staff and visitor leads wait for an installer. The local review checks the named interfaces, listed tags and only DNS permits to SRV. WAN interfaces, a spare circuit, static visitor settings and service configuration are provided. Links converge immediately. Saving compares the saved configuration text with the current settings. This exercise does not boot a device.',
   steps:[
     {

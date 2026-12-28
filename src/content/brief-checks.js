@@ -199,6 +199,21 @@ export const BRIEF_CHECKS = {
   M65: check('Both encoders could send at once', 'The switch would elect one encoder',
     'The switch forwards matching traffic from both sources. The encoders have to coordinate who is on air.',
     'Compare active senders after one lost heartbeat with recovery time after a real cut.'),
+  M66: check('No, it holds 62 usable addresses', 'Yes, it holds 128 usable addresses',
+    'A /26 leaves six host bits. Its 64 addresses include a network and broadcast address. The router uses one of the remaining 62.',
+    'Compare room for clients with the order, then check both ends against the existing register.'),
+  M67: check('No, read the neighbor and VLAN', 'Yes, carrier confirms the right LAN',
+    'A cable can carry a signal to the wrong switch. Even the expected switch can put a port on another VLAN.',
+    'Patch into a lit outlet and compare the neighbor, access VLAN and gateway reply.'),
+  M68: check('It stays until replaced or expired', 'The filter corrects it immediately',
+    'A switch can filter the next DHCP exchange. It cannot rewrite the address and gateway already installed on the scale.',
+    'Compare the current lease with a fresh offer before requesting a replacement.'),
+  M69: check('No, the frame stays on the switch', 'Yes, every frame visits the router',
+    'Two ports on the same LAN can exchange traffic without consulting a routed filter. Check local isolation and the routed grant independently.',
+    'Compare a pair of neighboring stalls with the application reply from another network.'),
+  M70: check('Which duct carries each circuit', 'Only the circuit identifiers',
+    'Two circuits can share a physical failure. A surviving path also needs a working relay and capacity for the opening load.',
+    'Repeat the full batch with every circuit in the affected duct removed.'),
 };
 
 // Keep the two positions balanced and stable within an incident. Nothing

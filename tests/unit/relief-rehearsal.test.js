@@ -17,6 +17,7 @@ const expected = [
   'B A none B A B A A B B',
   'A A B A B A A B A A',
   'A B A B A',
+  'A B A B A',
 ].flatMap(row=>row.split(' '));
 const outcome = ([a,b]) => a.ok ? b.ok ? 'both' : 'A' : b.ok ? 'B' : 'none';
 

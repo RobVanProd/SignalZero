@@ -68,7 +68,7 @@ const finals=assignment(failures,(site,cause)=>({
 
 export const FILTER_LESSON={
   id:'L22',code:'APPRENTICESHIP · LESSON 22',service:'filter',short:'IPv6 policy',title:'Let the reply through',
-  subtitle:'Keep discovery and scope a return path',minutes:28,prepares:['M28','M26','M58'],
+  subtitle:'Keep discovery and scope a return path',minutes:28,prepares:['M28','M26','M58','M69'],
   objectives:['1.4','1.8','4.1','4.3','5.3','5.5'],objectiveNotes:{
     '1.4':'Identify the returning TCP socket','1.8':'IPv6 Neighbor Discovery and dual-stack checks',
     '4.1':'Least privilege for inbound replies','4.3':'Stateless IPv6 ACLs and control traffic',

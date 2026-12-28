@@ -1,5 +1,6 @@
 import { StationPanel } from './station-cloud.js';
 import { AudioPanel } from './platform-voices.js';
+import { MarketPanel } from './market.js';
 import { RemotePanel } from './remote.js';
 import { WirelessPanel } from './wireless.js';
 import { TunnelPanel } from './tunnels.js';
@@ -81,7 +82,7 @@ export class MapWindow {
     const m = this.app.mission() || this.app.challenge?.ch.duty, s = this.app.eng.s;
     if (m?.wall) {
       const {key,label} = m.wall;
-      return [key,label,{plant:PlantPanel,operations:OperationsPanel,badges:BadgePanel,cloud:StationPanel,announcements:AudioPanel}[key]];
+      return [key,label,{plant:PlantPanel,operations:OperationsPanel,badges:BadgePanel,cloud:StationPanel,announcements:AudioPanel,market:MarketPanel}[key]];
     }
     if (s.vpn) return ['tunnels','Tunnels',TunnelPanel];
     if (s.remote) return ['remote','Remote site',RemotePanel];
