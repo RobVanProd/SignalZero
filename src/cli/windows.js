@@ -14,7 +14,7 @@ import { fmtIp6, parseIp6, parseIp6Zone, fmtAddr, isLinkLocal6, LOOPBACK6 } from
 import { hostAddr6, hostV6Enabled } from '../engine/net6.js';
 import { winIpconfig6, winRoutePrint6, winNetshNeighbors, winNetshAddresses, winIfIndex } from './host6.js';
 import { neighbors, flushNeigh } from '../engine/neighbor.js';
-import { sshConnect, parseOpenSsh, sshVersion, OPENSSH_USAGE } from './ssh.js'; // ---- ospf (Act II)
+import { sshConnect, parseOpenSsh, sshVersion } from './ssh.js'; // ---- ospf (Act II)
 
 /** opts.user: a session opened over SSH (Windows OpenSSH Server, default shell cmd.exe). */
 export function winSession(dev, opts = {}) {
@@ -316,15 +316,15 @@ function pathping(eng, d, args) {
   const ip = res.addr;
   const hops = [];
   let refused = null; // a router that answered "unreachable" instead of passing the packet on
-  let r;
+  let r, from = null; // from: the address the packets left with, read before a router can translate it
   for (let ttl = 1; ttl <= max; ttl++) {
     r = eng.probe({ from: d.id, dst: ip, proto: 'icmp', ttl, record: true });
+    from ??= r.fwd?.nat?.[0]?.inside ?? r.fwd?.pkt.src ?? null;
     if (r.status !== 'ok') { hops.push(null); break; }
     if (/unreachable/.test(r.kind)) { refused = r; break; }
     hops.push(r);
     if (r.kind !== 'ttl-exceeded') break;
   }
-  const from = r.fwd?.pkt.src ?? null; // the address the packets left from
   const self = from === null ? d.hostname : opt.n ? F(from) : `${d.hostname} [${F(from)}]`;
   const L = ['', ...traceHead(res, F(ip), max), `  0  ${self}`];
   hops.forEach((h, i) => L.push(h ? `  ${i + 1}  ${F(h.responderIp)}` : `  ${i + 1}     *        *        *`));
@@ -510,6 +510,7 @@ function curl(eng, d, args) {
     part.err = [giveUp ?? `curl: (${part.code}) Failed to connect to ${u.typed} port ${u.port} after ${ms} ms: Could not connect to server`];
     if (r.error.refused) N.push({ t: 'note', text: 'trainer: the host answered with a TCP reset: it is reachable, but nothing is listening on that port.' });
     else if (['arp-fail', 'nd-fail'].includes(r.connect?.reason)) N.push({ t: 'note', text: `trainer: no answer at all (timeout): nobody on the local network answered the ${r.connect.reason === 'arp-fail' ? 'ARP request' : 'neighbor solicitation'} for ${fmtAddr(r.connect.fwd.nh ?? r.ip)}.` });
+    else if (r.error.unreachable) N.push({ t: 'note', text: `trainer: ${fmtAddr(r.connect.responderIp)} reported "${r.error.unreachable.replace('-', ' ')}", but Windows keeps trying until its time is up.` });
     else if (r.error.code === 28) N.push({ t: 'note', text: 'trainer: no answer at all (timeout) usually means a path, routing or filtering problem, not a stopped service.' });
   } else if (r.stage === 'tls') {
     const issue = r.error.problem === 'expired' ? 'SEC_E_CERT_EXPIRED - The received certificate has expired.' :
@@ -557,7 +558,7 @@ function arp(eng, d, args) {
     return { lines: ['', 'Displays and modifies the IP-to-Physical address translation tables used by', 'address resolution protocol (ARP).', '', 'ARP -s inet_addr eth_addr [if_addr]', 'ARP -d inet_addr [if_addr]', 'ARP -a [inet_addr] [-N if_addr] [-v]'] };
   }
   const a = hostAddr(eng, d);
-  if (a.addr === null) return { lines: ['No ARP Entries Found.'] };
+  if (a.addr === null || !eng.portUp(d.id, d.nic)) return { lines: ['No ARP Entries Found.'] };
   const only = args[1] ? parseIp(args[1]) : null;
   if (only !== null) {
     const n = neighbors(eng, d).find(x => x.ip === only && x.mac);
@@ -774,9 +775,9 @@ function winCommand(eng, sess, line) {
     case 'ssh': {
       const a = parseOpenSsh(args, 'operator');
       if (a.version) return { lines: sshVersion(d) };
-      if (a.usage || a.error) return { lines: [...(a.error ? [a.error] : []), ...OPENSSH_USAGE] };
+      if (a.lines) return { lines: a.lines, code: 255 };
       const r = sshConnect(eng, d, { user: a.user, host: a.host, port: a.port, v6: a.v6, client: 'openssh' });
-      return { lines: r.lines, ...(r.ok ? { sshOpen: r.open } : {}) };
+      return { lines: r.lines, code: r.ok ? 0 : 255, ...(r.ok ? { sshOpen: r.open } : {}) };
     }
     case 'exit':
       if (sess.user) return { lines: [], logout: true };

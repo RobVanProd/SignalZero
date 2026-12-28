@@ -10,7 +10,7 @@ import { parseZone, checkzoneOutput } from '../engine/parsers/zone.js';
 import { parseNetplan, renderNetplan } from '../engine/parsers/netplan.js';
 import { pidOf, wallClock } from '../engine/engine.js';
 import { linuxInet6Lines, linuxRoute6, linuxNeigh6, LO_INET6 } from './host6.js';
-import { sshConnect, parseOpenSsh, sshVersion, OPENSSH_USAGE } from './ssh.js'; // ---- ospf (Act II)
+import { sshConnect, parseOpenSsh, sshVersion } from './ssh.js'; // ---- ospf (Act II)
 import { ipRoute, ipNeigh } from './iproute.js';
 import { cut, bashWords, takeRedirects, throughFilter, runChain, unixOptions } from './shell.js';
 import { pingLinux, traceLinux, tracepathLinux, digCmd, nslookupLinux, curlLinux, ssCmd, simNote, BIND } from './linux-net.js';
@@ -625,7 +625,7 @@ function linuxCommand(eng, sess, cmd, args, input) {
     case 'ssh': {
       const a = parseOpenSsh(args, sess.user || 'root');
       if (a.version) return out(sshVersion(d));
-      if (a.usage || a.error) return out([...(a.error ? [`ssh: ${a.error}`] : []), ...OPENSSH_USAGE], 255);
+      if (a.lines) return out(a.lines, 255);
       const r = sshConnect(eng, d, { user: a.user, host: a.host, port: a.port, v6: a.v6, client: 'openssh' });
       return { lines: r.lines, code: r.ok ? 0 : 255, ...(r.ok ? { sshOpen: r.open } : {}) };
     }

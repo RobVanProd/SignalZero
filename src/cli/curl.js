@@ -6,12 +6,12 @@ import { wallClock } from '../engine/engine.js';
 import { unixOptions } from './shell.js';
 
 const SPEC = {
-  short: 'sSfkvIiL46#gNOVhm:o:w:H:A:X:d:u:e:x:b:c:T:F:r:E:',
+  short: 'sSfkvIiL46#gNOVhMm:o:w:H:A:X:d:u:e:x:b:c:T:F:r:E:',
   long: {
     silent: 's', 'show-error': 'S', fail: 'f', insecure: 'k', verbose: 'v', head: 'I', include: 'i', 'show-headers': 'i', location: 'L', ipv4: '4', ipv6: '6',
     'progress-bar': '#', 'remote-name': 'O', 'max-time:': 'm', 'connect-timeout:': 'ct', 'output:': 'o', 'write-out:': 'w', 'header:': 'H', 'user-agent:': 'A',
     'request:': 'X', 'data:': 'd', 'data-raw:': 'd', 'user:': 'u', 'referer:': 'e', 'proxy:': 'x', 'cookie:': 'b', 'resolve:': 'resolve', 'noproxy:': 'noproxy',
-    'http1.1': 'h11', http2: 'h2', compressed: 'z', version: 'V', help: 'h', 'no-progress-meter': 's-meter', 'retry:': 'retry', 'cacert:': 'cacert', url: 'url',
+    'http1.1': 'h11', http2: 'h2', compressed: 'z', version: 'V', help: 'h', manual: 'M', 'no-progress-meter': 's-meter', 'retry:': 'retry', 'cacert:': 'cacert', url: 'url',
   },
 };
 // accepted by the real program, but without an effect in this simulator
@@ -39,6 +39,7 @@ export function curlRun(eng, d, args) {
   if (bad) return { usage: [`curl: option ${bad}: is unknown`, more], code: 2 };
   if (missing) return { usage: [`curl: option ${missing}: requires parameter`, more], code: 2 };
   if (o.h) return { usage: rest.length ? [{ t: 'note', sim: true, text: 'simulator: only the short list of "curl --help" is simulated, not the list of a category.' }] : curlHelp(d.os === 'windows'), code: 0 };
+  if (o.M) return { usage: [{ t: 'note', sim: true, text: 'simulator: curl --manual prints the whole manual on a real system. It is not included here.' }], code: 0 };
   if (o.V) {
     const v = curlVersion(d);
     return { usage: [d.os === 'windows' ? `curl ${v} (Windows) libcurl/${v} Schannel` : `curl ${v} (x86_64-pc-linux-gnu) libcurl/${v} OpenSSL/3.0.13`,

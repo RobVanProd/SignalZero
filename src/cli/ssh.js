@@ -32,6 +32,7 @@ const OPENSSH_USAGE = [
   '           [-O ctl_cmd] [-o option] [-P tag] [-p port] [-R address]',
   '           [-S ctl_path] [-W host:port] [-w local_tun[:remote_tun]]',
   '           destination [command [argument ...]]',
+  '       ssh [-Q query_option]',
 ];
 
 /** ssh -V, one line. */
@@ -39,7 +40,10 @@ export const sshVersion = d => (d.os === 'windows'
   ? ['OpenSSH_for_Windows_8.6p1, LibreSSL 3.4.3', { t: 'note', sim: true, text: 'simulator: Windows updates bring other versions of this line.' }]
   : ['OpenSSH_9.6p1 Ubuntu-3ubuntu13.5, OpenSSL 3.0.13 30 Jan 2024']);
 
-/** Parse OpenSSH client arguments (Windows 11 and Ubuntu ship OpenSSH 9.x). */
+/**
+ * Parse OpenSSH client arguments (getopt: letters may stand together, a value may be attached: -p2222). Returns
+ * { user, host, port, v6 }, { version }, or { lines } when the program ends there with what it says.
+ */
 export function parseOpenSsh(args, defaultUser) {
   let user = null;
   let host = null;
@@ -47,18 +51,27 @@ export function parseOpenSsh(args, defaultUser) {
   let v6 = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (a === '-l') { user = args[++i] ?? null; if (!user) return { usage: true }; continue; }
-    if (a === '-p') { port = Number(args[++i]); if (!Number.isInteger(port) || port < 1 || port > 65535) return { error: `Bad port '${args[i] ?? ''}'` }; continue; }
-    if (a === '-o' || a === '-i' || a === '-F' || a === '-J' || a === '-E') { i++; continue; }
-    if (/^-[46AaCfGgKkMNnqsTtvXxYy]*V/.test(a)) return { version: true };
-    if (/^-[46AaCfGgKkMNnqsTtVvXxYy]+$/.test(a)) { v6 ||= a.includes('6'); continue; }
-    if (a.startsWith('-')) return { error: `unknown option -- ${a.replace(/^-+/, '').slice(0, 1)}`, usage: true };
-    if (host === null) host = a;
+    if (!/^-./.test(a)) {
+      if (host !== null) break; // from here on it is the command for the far end
+      host = a;
+      continue;
+    }
+    for (let k = 1; k < a.length; k++) {
+      const c = a[k];
+      if (c === 'V') return { version: true };
+      if ('46AaCfGgKkMNnqsTtvXxYy'.includes(c)) { v6 = c === '6' || (v6 && c !== '4'); continue; }
+      if (!'BbcDEeFIiJLlmOoPpQRSWw'.includes(c)) return { lines: [`unknown option -- ${c}`, ...OPENSSH_USAGE] };
+      const v = a.slice(k + 1) || args[++i];
+      if (v === undefined) return { lines: [`option requires an argument -- ${c}`, ...OPENSSH_USAGE] };
+      if (c === 'l') user = v;
+      if (c === 'p') { port = /^\d+$/.test(v) ? Number(v) : 0; if (port < 1 || port > 65535) return { lines: [`Bad port '${v}'`] }; }
+      if ('DJLOQRWw'.includes(c)) return { lines: [{ t: 'note', sim: true, text: `simulator: ssh -${c} is real, but only a login is simulated here.` }] };
+      break;
+    }
   }
-  if (!host) return { usage: true };
-  const at = host.lastIndexOf('@');
+  const at = host?.lastIndexOf('@') ?? -1;
   if (at > 0) { user = user ?? host.slice(0, at); host = host.slice(at + 1); }
-  if (!host) return { usage: true };
+  if (!host) return { lines: OPENSSH_USAGE };
   return { user: user ?? defaultUser, host, port, v6 };
 }
 
@@ -164,5 +177,3 @@ export function lostLines(o) {
   if (o.client === 'ios') return [note, '', `[Connection to ${o.host} closed by foreign host]`];
   return [note, 'client_loop: send disconnect: Broken pipe'];
 }
-
-export { OPENSSH_USAGE };

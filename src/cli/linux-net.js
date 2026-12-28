@@ -453,7 +453,7 @@ export function curlLinux(eng, d, args) {
       V.push(`*   Trying ${at.family === 6 ? `[${fmtIp6(at.addr)}]` : fmtIp(at.addr)}:${u.port}...`);
       if (at.ok) continue;
       const p = at.probe;
-      const who = () => `${fmtAddr(at.addr)} port ${u.port} from ${fmtAddr(p.fwd.pkt.src)} port ${at.sport} failed:`;
+      const who = () => `${fmtAddr(at.addr)} port ${u.port} from ${fmtAddr(p.fwd.nat?.[0]?.inside ?? p.fwd.pkt.src)} port ${at.sport} failed:`;
       if (p.reason === 'arp-fail' || p.reason === 'nd-fail') V.push(`* connect to ${who()} No route to host`);
       else if (p.status === 'local-error') V.push(`* Immediate connect fail for ${fmtAddr(at.addr)}: Network is unreachable`);
       else if (p.kind === 'rst') V.push(`* connect to ${who()} Connection refused`);

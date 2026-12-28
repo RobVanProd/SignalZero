@@ -682,3 +682,33 @@ test('arp, getmac and netstat in the details', () => {
   assert.match(on('DISPATCH-01', 'netstat -n'), /10\.42\.10\.20:80 +TIME_WAIT/);
   assert.match(on('DISPATCH-01', 'getmac'), /\\Device\\Tcpip_/);
 });
+
+test('ssh reads its options as the real program does: values attached, no usage for a bad port', () => {
+  const on = consoles(at(12, true));
+  for (const dev of ['DISPATCH-01', 'CORE-SRV']) {
+    assert.match(on(dev, 'ssh -p2222 admin@10.42.10.20'), /port 2222: Connection refused/, dev);
+    assert.match(on(dev, 'ssh -oStrictHostKeyChecking=no -vp 2222 -ladmin 10.42.10.20'), /port 2222: Connection refused/, dev);
+    assert.equal(on(dev, 'ssh -p 0 admin@10.42.10.20'), "Bad port '0'", dev);
+    assert.match(on(dev, 'ssh -p'), /^option requires an argument -- p\nusage: ssh [\s\S]*\n {7}ssh \[-Q query_option\]$/, dev);
+    assert.match(on(dev, 'ssh -Z a@b'), /^unknown option -- Z\nusage: ssh /, dev);
+    assert.match(on(dev, 'ssh -L 8080:10.42.10.20:80 admin@10.42.10.10'), /^simulator: ssh -L is real/, dev);
+    assert.match(on(dev, 'ssh -p 2222 admin@10.42.10.20 ls -Z'), /port 2222: Connection refused/, `${dev}: the words after the host are the command`);
+  }
+});
+
+test('beyond the NAT router a tool still names the address of the PC itself', () => {
+  const on = consoles(at(12, true));
+  assert.match(on('DISPATCH-01', 'pathping backup.example.net'), /^ {2}0 {2}DISPATCH-01 \[10\.42\.10\.\d+\]$/m);
+  assert.match(on('DISPATCH-01', 'pathping -n 192.0.2.1'), /^ {2}0 {2}10\.42\.10\.\d+$/m);
+  assert.match(on('CORE-SRV', 'curl -v http://203.0.113.20:81/'), /^\* connect to 203\.0\.113\.20 port 81 from 10\.42\.10\.10 port \d+ failed: Connection refused$/m);
+});
+
+test('Windows curl names the router that reported a target unreachable, and arp -a is empty without a link', () => {
+  const eng = at(12, true), on = consoles(eng);
+  const t = on('DISPATCH-01', 'curl http://192.0.2.1/');
+  assert.match(t, /^trainer: 198\.51\.100\.1 reported "host unreachable", but Windows keeps trying until its time is up\.$/m);
+  assert.doesNotMatch(t, /no answer at all/);
+  assert.match(on('DISPATCH-01', 'curl --manual'), /^simulator: curl --manual/);
+  unplug(eng, 'DISPATCH-01');
+  assert.equal(on('DISPATCH-01', 'arp -a'), 'No ARP Entries Found.');
+});
