@@ -789,7 +789,10 @@ function winCommand(eng, sess, line) {
     case 'ipconfig': {
       // ---- ipv6: note when the player has looked at a global (SLAAC or static) IPv6 address
       const seen6 = () => { if (hostAddr6(eng, d).addrs.length && eng.portUp(d.id, d.nic)) eng.event({ type: 'ipconfig6', host: d.id }); };
-      if (a1 === '/allcompartments') return winCommand(eng, sess, `ipconfig ${args.slice(1).join(' ')}`); // one compartment here
+      if (a1 === '/allcompartments') { // one compartment here
+        const r = winCommand(eng, sess, `ipconfig ${args.slice(1).join(' ')}`);
+        return { ...r, lines: [...r.lines, simNote('the real /allcompartments also prints a heading for each network compartment. A PC normally has one.')] };
+      }
       if (/^\/(renew|release)$/.test(a1) && args.length > 1 && !wildcard(args.slice(1).join(' '))(adapterName(d))) {
         return { lines: ['', 'Windows IP Configuration', '', simNote(`no adapter of this PC has the name "${args.slice(1).join(' ')}", so nothing was changed. Its adapter is called "${adapterName(d)}".`)], code: 1 };
       }

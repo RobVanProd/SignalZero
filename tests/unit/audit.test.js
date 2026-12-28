@@ -609,7 +609,7 @@ test('ipconfig /release and /renew take the name of an adapter, with wildcards',
   assert.equal(lease(), null);
   on('DISPATCH-01', 'ipconfig /renew "Ethernet"');
   assert.ok(lease());
-  assert.match(on('DISPATCH-01', 'ipconfig /allcompartments /all'), /Host Name/);
+  assert.match(on('DISPATCH-01', 'ipconfig /allcompartments /all'), /Host Name[\s\S]*\nsimulator: .*a heading for each network compartment/);
   assert.match(on('DISPATCH-01', 'ipconfig /showclassid *'), /^simulator: /);
   assert.match(on('DISPATCH-01', 'ipconfig /nonsense'), /^ {33}\/renew \[adapter\] \| \/release \[adapter\] \|$/m);
 });
