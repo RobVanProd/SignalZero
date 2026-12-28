@@ -592,3 +592,19 @@ test('ssh to another port: OpenSSH names that port, and an open port without SSH
   assert.equal(text(r), '');
   assert.match(notes(r), /port 443 of 203\.0\.113\.80 is open/);
 });
+
+test('Enter at a question is work to be stored; Enter at the prompt is not', async () => {
+  globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
+  const { App } = await import('../../src/game/app.js');
+  const { eng, sess, run } = consoleOn('EDGE-RTR');
+  const none = () => {}, app = Object.assign(Object.create(App.prototype), {
+    eng, captures: {}, telemetry: { command: none }, coach: { onCommand: () => [] }, sound: { key: none }, world: { sync: none }, evaluate: none, view: none,
+  });
+  run('enable');
+  app.runCommand('EDGE-RTR', sess, '');
+  assert.ok(!app.dirty);
+  app.runCommand('EDGE-RTR', sess, 'copy run start');
+  app.dirty = false; // the autosave came while the question was open
+  app.runCommand('EDGE-RTR', sess, '');
+  assert.equal(app.dirty, true);
+});
