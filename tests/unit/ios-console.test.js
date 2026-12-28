@@ -148,6 +148,23 @@ test('show version names hardware that really has these ports', () => {
   assert.match(text(consoleOn('ACCESS-SW').run('show clock')), /^\*02:\d\d:\d\d\.\d{3} UTC Thu Oct 15 2026$/);
 });
 
+test('show version has the lines people look for, and says of a device what its neighbors hear from it', () => {
+  const sw = consoleOn('ACCESS-SW'), v = text(sw.run('show version')), r = text(consoleOn('EDGE-RTR').run('show version'));
+  assert.match(v, /15\.0\(2\)SE11, RELEASE SOFTWARE \(fc3\)[\s\S]*uptime is[\s\S]*returned to ROM by power-on[\s\S]*c3560-ipservicesk9-mz\.150-2\.SE11\.bin[\s\S]*131072K bytes of memory[\s\S]*\* {4}1 24 {4}WS-C3560G-24PS/);
+  assert.match(r, /15\.7\(3\)M8, RELEASE SOFTWARE \(fc1\)[\s\S]*c3900e-universalk9-mz[\s\S]*bytes of memory\.[\s\S]*\nipbase +ipbasek9 +Permanent +ipbasek9\nsecurity +None/);
+  const mac = /Address +: ([0-9A-F:]{17})/.exec(v)[1].replace(/:/g, '').toLowerCase();
+  assert.match(text(sw.run('show spanning-tree vlan 10')), new RegExp(`Bridge ID[\\s\\S]*Address +${mac.match(/..../g).join('\\.')}`), 'the same address as in the spanning tree');
+  const cdp = text(sw.run('show cdp neighbors detail'));
+  for (const line of r.split('\n').slice(0, 4)) assert.ok(cdp.includes(line), line);
+});
+
+test('an uptime leaves out what is zero, except the minutes', () => {
+  const up = minutes => { const { eng, run } = consoleOn('EDGE-RTR'); eng.s.t = (minutes - 41 * 10080 - 3 * 1440 - 137) * 60; return /uptime is (.*)/.exec(text(run('show version')))[1]; };
+  assert.equal(up(41 * 10080 + 3 * 1440 + 137), '41 weeks, 3 days, 2 hours, 17 minutes');
+  assert.equal(up(42 * 10080 + 61), '42 weeks, 1 hour, 1 minute');
+  assert.equal(up(42 * 10080 + 1440), '42 weeks, 1 day, 0 minutes');
+});
+
 test('show access-lists lists IPv4 and IPv6 lists; show ip access-lists only IPv4', () => {
   const { run } = consoleOn('EDGE-RTR', 10);
   run('enable', 'configure terminal', 'ipv6 access-list LAB6', 'permit icmp any any', 'end');

@@ -488,21 +488,63 @@ export function showArp(eng, d, only = null) {
   return only === null ? L : [L[0], ...L.slice(1).filter(x => x.includes(` ${fmtIp(only)} `))];
 }
 
-/** Real hardware with this port layout: ISR G2 routers with four and three onboard ports, a Catalyst 3560G. Trimmed output. */
+/**
+ * Real hardware with this port layout: ISR G2 routers with four and three onboard ports, a Catalyst 3560G. Versions, build
+ * dates and memory are those of published printouts (docs/SIMULATION_MODEL.md, "Output wording sources"); the serial numbers
+ * are made up, no Cisco number begins with HMN.
+ */
 const HARDWARE = {
-  'CISCO3925-CHASSIS': { ios: 'C3900e Software (C3900e-UNIVERSALK9-M), Version 15.7(3)M8, RELEASE SOFTWARE (fc2)', cpu: 'Cisco CISCO3925-CHASSIS (revision 1.0) with C3900-SPE200/K9', reg: '0x2102' },
-  'CISCO2911/K9': { ios: 'C2900 Software (C2900-UNIVERSALK9-M), Version 15.7(3)M8, RELEASE SOFTWARE (fc2)', cpu: 'Cisco CISCO2911/K9 (revision 1.0)', reg: '0x2102' },
-  'WS-C3560G-24PS': { ios: 'C3560 Software (C3560-IPSERVICESK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)', cpu: 'cisco WS-C3560G-24PS (PowerPC405) processor', reg: '0xF' },
+  'CISCO3925-CHASSIS': {
+    ios: 'C3900e Software (C3900e-UNIVERSALK9-M), Version 15.7(3)M8, RELEASE SOFTWARE (fc1)', year: 2021, built: 'Tue 02-Mar-21 07:51', module: 'c3900e',
+    rom: 'System Bootstrap, Version 15.1(1r)T4, RELEASE SOFTWARE (fc1)', image: 'flash0:c3900e-universalk9-mz.SPA.157-3.M8.bin',
+    cpu: 'Cisco CISCO3925-CHASSIS (revision 1.0) with C3900-SPE200/K9 with 689152K/293888K bytes of memory.', pid: 'C3900-SPE200/K9', serial: 'HMN1612A0E1',
+    dram: 'DRAM configuration is 72 bits wide with parity enabled.', nvram: '256K', card: '255744K', reg: '0x2102',
+  },
+  'CISCO2911/K9': {
+    ios: 'C2900 Software (C2900-UNIVERSALK9-M), Version 15.7(3)M8, RELEASE SOFTWARE (fc1)', year: 2021, built: 'Tue 02-Mar-21 07:51', module: 'c2900',
+    rom: 'System Bootstrap, Version 15.0(1r)M16, RELEASE SOFTWARE (fc1)', image: 'flash0:c2900-universalk9-mz.SPA.157-3.M8.bin',
+    cpu: 'Cisco CISCO2911/K9 (revision 1.0) with 483328K/40960K bytes of memory.', pid: 'CISCO2911/K9', serial: 'HMN1612A0B1',
+    dram: 'DRAM configuration is 64 bits wide with parity enabled.', nvram: '255K', card: '250880K', reg: '0x2102',
+  },
+  'WS-C3560G-24PS': {
+    ios: 'C3560 Software (C3560-IPSERVICESK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)', year: 2017, built: 'Sat 19-Aug-17 09:21',
+    rom: 'Bootstrap program is C3560 boot loader\nBOOTLDR: C3560 Boot Loader (C3560-HBOOT-M) Version 12.2(25r)SEE4, RELEASE SOFTWARE (fc1)',
+    image: 'flash:c3560-ipservicesk9-mz.150-2.SE11.bin', cpu: 'cisco WS-C3560G-24PS (PowerPC405) processor (revision K0) with 131072K bytes of memory.', reg: '0xF',
+  },
 };
 
+/** The four lines with which IOS introduces itself: at the head of `show version`, and to a neighbor over CDP. */
+const banner = hw => [
+  `Cisco IOS Software, ${hw.ios}`, 'Technical Support: http://www.cisco.com/techsupport',
+  `Copyright (c) 1986-${hw.year} by Cisco Systems, Inc.`, `Compiled ${hw.built} by prod_rel_team`,
+];
+
+/** The whole printout except the notice about export law and the license suites; nothing in the game asks for those. */
 export function showVersion(eng, d) {
-  const hw = HARDWARE[d.model] ?? { ios: 'Software', cpu: `cisco ${d.model}`, reg: '0x2102' };
+  const hw = HARDWARE[d.model], count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   const up = 41 * 7 * 1440 + 3 * 1440 + 2 * 60 + 17 + Math.floor(eng.s.t / 60);
-  const part = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const parts = [[Math.floor(up / 10080), 'week'], [Math.floor(up / 1440) % 7, 'day'], [Math.floor(up / 60) % 24, 'hour'], [up % 60, 'minute']];
+  const ports = count(Object.values(d.ports).filter(p => p.kind === 'eth').length, 'Gigabit Ethernet interface');
+  const head = [
+    ...banner(hw), '', ...`ROM: ${hw.rom}`.split('\n'), '',
+    `${d.hostname} uptime is ${parts.filter(([n, one]) => n || one === 'minute').map(x => count(...x)).join(', ')}`, 'System returned to ROM by power-on', `System image file is "${hw.image}"`, '', hw.cpu,
+  ];
+  if (d.kind === 'switch') {
+    const [, image, version] = /\((\S+)\), Version (\S+),/.exec(hw.ios), serial = `HMN1612A0S${d.index}`;
+    return [
+      ...head, `Processor board ID ${serial}`, 'Last reset from power-on', '1 Virtual Ethernet interface', ports, 'The password-recovery mechanism is enabled.', '',
+      '512K bytes of flash-simulated non-volatile configuration memory.',
+      `${pad('Base ethernet MAC Address', 32)}: ${d.mac.toUpperCase().match(/../g).join(':')}`, `${pad('Model number', 32)}: ${d.model}-S`, `${pad('System serial number', 32)}: ${serial}`, '', '',
+      `Switch Ports ${pad('Model', 19)}${pad('SW Version', 22)}SW Image`, `------ ----- ${pad('-----', 19)}${pad('----------', 22)}----------`,
+      `*    1 ${pad(ports.split(' ')[0], 6)}${pad(d.model, 19)}${pad(version, 22)}${image}`, '', '', `Configuration register is ${hw.reg}`,
+    ];
+  }
+  const row = (a, b, c, e) => `${pad(a, 14)}${pad(b, 14)}${pad(c, 15)}${e}`, line = '-'.repeat(49), wide = '-'.repeat(72);
   return [
-    `Cisco IOS Software, ${hw.ios}`, '',
-    `${d.hostname} uptime is ${part(Math.floor(up / 10080), 'week')}, ${part(Math.floor(up / 1440) % 7, 'day')}, ${part(Math.floor(up / 60) % 24, 'hour')}, ${part(up % 60, 'minute')}`, '',
-    hw.cpu, `${Object.values(d.ports).filter(p => p.kind === 'eth').length} Gigabit Ethernet interfaces`, `Configuration register is ${hw.reg}`,
+    ...head, `Processor board ID ${hw.serial}`, ports, hw.dram, `${hw.nvram} bytes of non-volatile configuration memory.`, `${hw.card} bytes of ATA System CompactFlash 0 (Read/Write)`, '', '',
+    'License Info:', '', 'License UDI:', '', line, `${pad('Device#', 10)}${pad('PID', 22)}SN`, line, `${pad('*1', 10)}${pad(hw.pid, 22)}${hw.serial}`, '', '',
+    `Technology Package License Information for Module:'${hw.module}'`, '', wide, `${pad('Technology', 14)}${pad('Technology-package', 29)}Technology-package`, row('', 'Current', 'Type', 'Next reboot'), wide,
+    row('ipbase', 'ipbasek9', 'Permanent', 'ipbasek9'), ...['security', 'uc', 'data'].map(x => row(x, 'None', 'None', 'None')), '', `Configuration register is ${hw.reg}`,
   ];
 }
 
@@ -553,7 +595,7 @@ export function showCdpDetail(eng, d, only = null, name = null) {
     L.push('-------------------------', `Device ID: ${od.hostname}`, 'Entry address(es): ', ...addr,
       `Platform: ${router ? 'Cisco' : 'cisco'} ${od.model},  Capabilities: ${router ? 'Router Source-Route-Bridge Switch IGMP' : 'Switch IGMP'} `,
       `Interface: ${longIf(p.name)},  Port ID (outgoing port): ${longIf(peer.port)}`, `Holdtime : ${cdpHold(od)} sec`, '',
-      'Version :', `Cisco IOS Software, ${HARDWARE[od.model]?.ios ?? 'Software'}`, '', 'advertisement version: 2',
+      'Version :', ...banner(HARDWARE[od.model]), '', 'advertisement version: 2',
       ...(router ? [] : ["VTP Management Domain: ''", `Native VLAN: ${op.mode === 'trunk' ? op.native : op.accessVlan}`]),
       `Duplex: ${ifStatus(eng, od, op).duplex ?? 'full'}`, 'Management address(es): ', ...addr, '');
   }
