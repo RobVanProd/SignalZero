@@ -43,7 +43,7 @@ const modeDrill = rng => {
 // ------------------------------------------------------------------ drill: who is who in 802.1X
 const ROLES = {
   Supplicant: { is: 'the device that wants access', cases: ['A laptop presents its certificate to get onto the wired network.', 'A login program on the PC answers the question "Who are you?"', 'A phone joins the staff Wi-Fi with a personal account.'] },
-  Authenticator: { is: 'the switch or access point, which opens the port or keeps it closed', cases: ['This device controls access to the network. Whether the password is right, it has to ask another one.', 'An access point forwards a login and waits for the response.', 'A switch keeps the port closed until it hears a yes.', 'This device opens the port, but it does not know a single password.'] },
+  Authenticator: { is: 'the switch or access point, which opens the port or keeps it closed', cases: ['This device controls access to the network. To find out whether the password is right, it has to ask another device.', 'An access point forwards a login and waits for the response.', 'A switch keeps the port closed until it hears a yes.', 'This device opens the port, but it does not know a single password.'] },
   'Authentication server': { is: 'the server that knows the accounts and checks the login', cases: ['A RADIUS server compares the credentials with its list of accounts.', 'This device answers "yes, VLAN 20", but never communicates with the laptop directly.', 'If this device is down, nobody new gets access, although all switches work.'] },
 };
 const roleDrill = rng => {
@@ -143,7 +143,7 @@ export default {
         { table: { cols: ['Type', 'Checks', 'Where it belongs'], rows: [['Standard', 'only the source', 'near the destination, or it blocks too much'], ['Extended', 'source, destination, protocol, port', 'near the source, so that unwanted packets do not travel far']] } },
         { ask: 'Someone moves line 40 to the top. What can the guests reach now?', a: 'Everything. "permit ip any any" matches every packet, so the router never gets to the deny. The right lines in the wrong order protect nothing.' },
         { trap: 'A plain ACL has no memory: it is a stateless packet filter ([[1.2]]). If lists filter both directions, the replies need a line of their own. A stateful firewall remembers who asked and lets the reply back in.' },
-        'For routers it makes no difference if the reply comes back on another path than the request (**asymmetric routing**). For a stateful firewall it does: it drops a reply if it has not seen the request. So both directions must pass through the same firewall.',
+        'For routers it makes no difference if the reply comes back on another path than the request (**asymmetric routing**). For a stateful firewall it does: it drops a reply if it has not seen the request. NAT has the same problem: only the router that translated the request knows which PC the reply is for. So both directions must pass through the same device.',
         { game: 'M05', text: 'Guests could reach the patient records. A VLAN of their own and a list like this one put an end to it.' },
       ],
     },
