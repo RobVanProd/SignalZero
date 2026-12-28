@@ -151,7 +151,8 @@ export const SUBNET_LESSON = {
           c.events.some(e => e.type === 'ping' && e.host === 'PC-B' && e.ip === ip(elm.SRV) && !e.ok && e.changeSeq === c.eng.s.changeSeq) &&
           c.events.some(e => e.type === 'command' && e.host === 'R1' && e.changeSeq === c.eng.s.changeSeq && routeRead(e));
       },
-      learned: ['The request from .62 can cross R1 and reach SRV. The reply gets as far as R1 and stops. Look at the exchange and find the last device that received it.'],
+      learned: ['PC-B still knows R1’s MAC address, so its request can cross R1 and reach SRV. The reply gets as far as R1 and stops. Look at the exchange and find the last device that received it.',
+        'A desk that must first ask for that MAC address can fail sooner. A Cisco router ignores ARP requests from a sender outside its own subnet.'],
       check: question('Which address is missing from R1’s connected routes?', 'SRV at .94', 'PC-B at .62',
         'The server route .64/27 still covers .94. The new desk route .0/27 ends at .31.',1,'subnet-edge'),
     },

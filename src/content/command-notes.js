@@ -26,7 +26,7 @@ const notes = {
   'no logging host 10.42.10.12': 'Stop forwarding records to the retired collector.',
   'logging host 10.42.10.10': 'Add the approved syslog destination. This image uses UDP 514.',
   'logging trap notifications': 'Forward levels 0 through 5. Keep informational and debugging records local.',
-  'journalctl -u rsyslog -n 6': 'Read six recent records at the receiver. Match the marker IDs with the ones the router sent.',
+  'journalctl -u rsyslog -n 6': 'Read six recent records at the receiver. Match the marker IDs with the ones the router sent. This collector copies them into its journal. Many others write them to /var/log/syslog.',
   'show running-config | include ntp|logging': 'Filter the active settings to compare time and logging with the approved change.',
   'show startup-config | include ntp|logging': 'Check the saved time and logging policy the router will load at restart.',
   'copy running-config startup-config': 'Save the current configuration for the next boot. Check the live settings before replacing the saved copy.',

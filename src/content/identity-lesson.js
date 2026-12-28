@@ -89,7 +89,7 @@ export const IDENTITY_LESSON={
     '4.3':'Two distinct factor types, least privilege and session termination','5.3':'Separate sign-in and policy faults from transport failures',
     '5.5':'Test HTTPS from the requester and inspect decisions at AUTH',
   },
-  scope:'The two desktops represent different pre-enrolled sessions. The gateway on SRV consults AUTH over simulated UDP. Its policy and responses are examples for this clinic. Real RADIUS clients and web applications have different session and logging behavior. The certificate check uses stored name, issuer and validity metadata. No real credentials, certificate material or user records are present.',
+  scope:'The two desktops represent different pre-enrolled sessions. The gateway on SRV consults AUTH over simulated UDP. Its policy and responses are examples for this clinic. Real RADIUS clients and web applications have different session and logging behavior. AUTH lists accounting events in its journal. A real FreeRADIUS server usually writes them to its own detail files. The certificate check uses stored name, issuer and validity metadata. No real credentials, certificate material or user records are present.',
   consoles:['AUTH','R1'],plan,kit:identityKit,read:identityRead,...finals,
   steps:[
     {
