@@ -318,6 +318,7 @@ function buildGrammar(kind) {
     g.add(cfg, 'ip dhcp snooping information option', 'snoop-o82');
     g.add(cfg, 'no ip dhcp snooping information option', 'snoop-o82');
     for (const t of ['vtp mode transparent', 'spanning-tree extend system-id', 'ip domain-name <WORD:dom>', 'ip ssh version 2']) g.add(cfg, t, 'noop');
+    for (const t of ['no service pad', 'boot-start-marker', 'boot-end-marker', 'no aaa new-model', 'system mtu routing 1500', 'vlan internal allocation policy ascending', 'no ip http server', 'no ip http secure-server']) g.add(cfg, t, 'noop'); // its own configuration, pasted back
     for (const t of ['no ip domain-name', 'no ip domain-name <WORD:dom>']) g.add(cfg, t, 'noop');
   }
   if (kind === 'router') {
@@ -826,7 +827,7 @@ function run(handler, ctx) {
       return done();
     }
     case 'vlan': {
-      const fresh = args.vlist.filter(v => !dev.vlans[v]);
+      const fresh = args.vlist.filter(v => !dev.vlans[v] && !S.RESERVED_VLANS[v]);
       for (const v of fresh) dev.vlans[v] = vlanName(v);
       if (fresh.length) mut(ctx);
       sess.mode = 'vlan';
@@ -834,7 +835,8 @@ function run(handler, ctx) {
       return done();
     }
     case 'vlan-name': {
-      const [v, second] = sess.ctx.vlans;
+      const [v, second] = sess.ctx.vlans, fixed = sess.ctx.vlans.find(x => x === 1 || S.RESERVED_VLANS[x]);
+      if (fixed) { note(`training image: VLAN ${fixed} keeps its name. A real switch refuses this too; its exact message is not known here.`); return done(); }
       if (second && args.name) { note('trainer: a name belongs to one VLAN. Open that VLAN alone, for example: vlan 10'); return done(); }
       for (const x of sess.ctx.vlans) if (dev.vlans[x]) dev.vlans[x] = args.name ?? vlanName(x);
       if (args.name && !dev.vlans[v]) dev.vlans[v] = args.name; // deleted on another console: the name brings it back
@@ -842,7 +844,8 @@ function run(handler, ctx) {
       return done();
     }
     case 'no-vlan': {
-      if (args.vlist.includes(1)) { L.push('%Default VLAN 1 may not be deleted.'); return done(); }
+      const fixed = args.vlist.find(v => v === 1 || S.RESERVED_VLANS[v]);
+      if (fixed) { L.push(`%Default VLAN ${fixed} may not be deleted.`); return done(); }
       const gone = args.vlist.filter(v => dev.vlans[v]);
       for (const v of gone) delete dev.vlans[v];
       if (sess.mode === 'vlan' && sess.ctx.vlans.every(v => !dev.vlans[v])) { sess.mode = 'config'; sess.ctx = {}; }

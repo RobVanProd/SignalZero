@@ -319,3 +319,20 @@ test('no trunk is up: "show interfaces trunk" is empty, and the trainer says why
   assert.equal(text(r), '');
   assert.match(notes(r), /no port of this switch is up as a trunk/);
 });
+
+test('a VLAN with its default name has no name line in the configuration', () => {
+  const { run } = consoleOn('ACCESS-SW');
+  const conf = text(run('enable', 'configure terminal', 'vlan 60', 'end', 'show running-config'));
+  assert.match(conf, /\nvlan 60\n!\n/);
+  assert.match(conf, /\nvlan 10\n name CLINIC\n!\n/);
+  assert.match(text(run('show vlan brief')), /^60   VLAN0060 /m);
+});
+
+test('a switch prints its configuration in the order of a Catalyst', () => {
+  const conf = text(consoleOn('ACCESS-SW', 11).run('enable', 'show running-config')).split('\n');
+  const order = ['version 15.0', 'no service pad', 'hostname ACCESS-SW', 'boot-start-marker', 'boot-end-marker', 'no aaa new-model', 'system mtu routing 1500', 'vtp mode transparent', 'no ip domain-lookup', 'spanning-tree extend system-id',
+    'vlan internal allocation policy ascending', 'vlan 10', 'ip ssh version 2', 'interface GigabitEthernet0/1', 'interface Vlan1', 'no ip http server', 'no ip http secure-server', 'line con 0', 'end'].map(l => conf.indexOf(l));
+  assert.ok(!order.includes(-1), String(order));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.match(conf.join('\n'), /secret 5 \$1\$\w{4}\$[./\w]{22}\n/, 'the shape of a type 5 hash');
+});

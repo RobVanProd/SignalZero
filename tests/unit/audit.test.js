@@ -190,6 +190,7 @@ test('a real IOS command is never called a mistake: more than 400 of them get a 
     const on = consoles(eng);
     const noted = line => { n++; assert.match(on(dev, line), /is valid IOS but is not simulated here/, `${dev}: ${line}`); };
     on(dev, 'enable');
+    const own = kind === 'switch' ? ['aaa new-model', 'ip http server', 'ip http secure-server'] : []; // their "no" forms stand in the switch's own configuration: accepted without a word
     for (const set of [NOT_SIMULATED.both, NOT_SIMULATED[kind]]) {
       on(dev, 'end');
       for (const t of set.show) noted(`show ${sample(t)}`);
@@ -197,7 +198,7 @@ test('a real IOS command is never called a mistake: more than 400 of them get a 
       for (const [mode, enter] of [['config', ['configure terminal']], ['if', ['interface g0/2']], ['line', ['line vty 0 4']], ['ospf', ['router ospf 1']]]) {
         if (!set[mode]) continue;
         on(dev, ...enter);
-        for (const t of set[mode]) { noted(sample(t)); if (!t.startsWith('no ')) noted(`no ${sample(t)}`); }
+        for (const t of set[mode]) { noted(sample(t)); if (!t.startsWith('no ') && !own.includes(t)) noted(`no ${sample(t)}`); }
       }
     }
     on(dev, 'end');

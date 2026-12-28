@@ -152,12 +152,35 @@ export function startupConfig(eng, d) {
   return [`Using ${/\d+/.exec(first)[0]} out of ${d.kind === 'router' ? 262136 : 524288} bytes`, ...rest];
 }
 
+/** A switch prints its configuration in this order. The hash of the local account is a placeholder (type 5 is MD5). */
+function switchConfig(d) {
+  const L = [
+    'version 15.0', 'no service pad', 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', 'boot-start-marker', 'boot-end-marker', '!',
+    'username admin privilege 15 secret 5 $1$bac9$6e2qOIAhVE8NdotO4CZIW1', 'no aaa new-model', 'system mtu routing 1500', 'vtp mode transparent',
+  ];
+  if (d.snoop.vlans.length) L.push(`ip dhcp snooping vlan ${fmtRangeList(d.snoop.vlans)}`);
+  if (d.snoop.opt82 === false) L.push('no ip dhcp snooping information option');
+  if (d.snoop.enabled) L.push('ip dhcp snooping');
+  L.push('no ip domain-lookup', 'ip domain-name ops.example', '!', `spanning-tree mode ${d.stp.mode}`, 'spanning-tree extend system-id');
+  for (const [a, b] of d.stp.disabled || []) L.push(`no spanning-tree vlan ${a === b ? a : `${a}-${b}`}`);
+  for (const [v, pr] of Object.entries(d.stp.priority || {})) L.push(`spanning-tree vlan ${v} priority ${pr}`);
+  L.push('!', 'vlan internal allocation policy ascending', ...(d.lldp ? ['lldp run'] : []), '!');
+  for (const [v, name] of Object.entries(d.vlans)) if (v !== '1') L.push(`vlan ${v}`, ...(name === `VLAN${v.padStart(4, '0')}` ? [] : [` name ${name}`]), '!'); // the default name shows only in "show vlan"
+  L.push('ip ssh version 2', '!');
+  for (const p of Object.values(d.ports)) if (p.kind !== 'console') L.push(...interfaceConfig(d, p.name), '!');
+  return [...L, 'interface Vlan1', ' no ip address', ' shutdown', '!', 'no ip http server', 'no ip http secure-server', '!', ...lineConfig(d), 'end'];
+}
+
 export function runningConfig(eng, d) {
   const L = [];
   const w = wallClock(d.cfgAt ?? eng.s.savedAt ?? eng.s.t);
   L.push('Building configuration...', '');
   const body = [];
   body.push('!', `! Last configuration change at ${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')} UTC ${w.dow.slice(0, 3)} ${w.mon} ${w.day} ${w.year}`, '!');
+  if (d.kind === 'switch') {
+    body.push(...switchConfig(d));
+    return [...L, `Current configuration : ${body.join('\n').length} bytes`, ...body];
+  }
   const [version, lookup, domain] = d.kind === 'router' ? ['15.7', 'no ip domain lookup', 'ip domain name ops.example'] : ['15.0', 'no ip domain-lookup', 'ip domain-name ops.example'];
   body.push(`version ${version}`, 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', lookup, domain);
   if (d.ipv6Routing) body.push('ipv6 unicast-routing'); // ---- ipv6
@@ -361,6 +384,9 @@ export function showIntTrunk(eng, d, only) {
   return L;
 }
 
+export const RESERVED_VLANS = { 1002: ['fddi-default', 'fddi'], 1003: ['token-ring-default', 'tr'], 1004: ['fddinet-default', 'fdnet', 'ieee'], 1005: ['trnet-default', 'trnet', 'ibm'] };
+
+/** Also lists a trunk without link: only a trunk that is up belongs to no single VLAN. */
 export function showVlanBrief(eng, d) {
   const L = [`${pad('VLAN', 5)}${pad('Name', 33)}${pad('Status', 10)}Ports`, '---- -------------------------------- --------- -------------------------------'];
   for (const [v, name] of Object.entries(d.vlans)) {
@@ -371,7 +397,7 @@ export function showVlanBrief(eng, d) {
     for (const c of chunks.slice(1)) L.push(`${' '.repeat(48)}${c}`);
   }
   const orphan = Object.values(d.ports).filter(p => p.kind === 'eth' && p.mode === 'access' && !knowsVlan(d, p.accessVlan));
-  for (const id of [1002, 1003, 1004, 1005]) L.push(`${pad(id, 5)}${pad({ 1002: 'fddi-default', 1003: 'token-ring-default', 1004: 'fddinet-default', 1005: 'trnet-default' }[id], 33)}act/unsup`);
+  for (const [id, [name]] of Object.entries(RESERVED_VLANS)) L.push(`${pad(id, 5)}${pad(name, 33)}act/unsup`);
   if (orphan.length) L.push({ t: 'note', text: `trainer: ${orphan.map(p => `${p.name} (VLAN ${p.accessVlan})`).join(', ')} ${orphan.length === 1 ? 'is' : 'are'} missing here because the VLAN is not in the database. Such a port passes no traffic; "show interfaces status" calls it inactive.` });
   return L;
 }
