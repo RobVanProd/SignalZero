@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Engine } from '../../src/engine/engine.js';
 import { parseIp as ip } from '../../src/engine/ipv4.js';
 import { buildDistrict } from '../../src/content/district.js';
-import { createSession, execute } from '../../src/cli/index.js';
+import { complete, createSession, execute } from '../../src/cli/index.js';
 import { buildMissionStart, MISSIONS } from '../../src/content/missions.js';
 
 const text = r => r.lines.filter(l => typeof l === 'string').join('\n');
@@ -549,4 +549,46 @@ test('the VLANs a switch comes with cannot be deleted; the others of the same li
   run('enable', 'configure terminal', 'vlan 300', 'exit');
   assert.equal(text(run('no vlan 1,300,1002-1005')), [1, 1002, 1003, 1004, 1005].map(v => `%Default VLAN ${v} may not be deleted.`).join('\n'));
   assert.equal(eng.s.devices['ACCESS-SW'].vlans[300], undefined);
+});
+
+test('"no interface" with a port that is not there is a mistake on routers and switches, and takes no subinterface of a switch', () => {
+  for (const [dev, lines] of [['ACCESS-SW', ['no interface g0/1.77', 'no interface g0/77']], ['EDGE-RTR', ['no interface g0/1.77', 'no interface g0/77']]]) {
+    const { run } = consoleOn(dev);
+    run('enable', 'configure terminal');
+    for (const line of lines) {
+      const r = run(line);
+      assert.match(text(r), /% Invalid input detected at '\^' marker\./, `${dev}: ${line}`);
+      assert.match(notes(r), /no such interface/);
+    }
+    assert.match(notes(run('no interface vlan 10')), /valid IOS/);
+  }
+});
+
+test('user EXEC may not read the running-config: the answer is the ^ and the way to enable, not a missing word', () => {
+  for (const dev of ['EDGE-RTR', 'ACCESS-SW']) {
+    const { run } = consoleOn(dev), r = run('show run');
+    assert.match(text(r), /% Invalid input detected/);
+    assert.match(notes(r), /"enable" first/);
+    assert.match(notes(run('enable', 'show running-config all')), /valid IOS/);
+  }
+});
+
+test('? and Tab behind "do" offer the commands of EXEC; at a question Tab offers nothing', () => {
+  const { eng, sess, run } = consoleOn('EDGE-RTR');
+  run('enable', 'configure terminal', 'interface g0/2');
+  assert.deepEqual(run('do show ip int ?').lines, run('end', 'show ip int ?').lines);
+  run('configure terminal', 'interface g0/2');
+  assert.equal(complete(eng, sess, 'do sh runn'), 'do sh running-config ');
+  assert.equal(complete(eng, sess, 'desc'), 'description ');
+  run('do copy run start');
+  assert.equal(complete(eng, sess, 'sh'), null);
+});
+
+test('ssh to another port: OpenSSH names that port, and an open port without SSH is not called closed', () => {
+  const pc = consoleOn('DISPATCH-01', 11).run;
+  assert.equal(text(pc('ssh -p 2222 admin@10.42.10.10')), 'ssh: connect to host 10.42.10.10 port 2222: Connection refused');
+  assert.equal(text(pc('ssh admin@10.42.10.10 -p 53')), '');
+  const r = consoleOn('EDGE-RTR', 11).run('ssh -l admin -p 443 203.0.113.80');
+  assert.equal(text(r), '');
+  assert.match(notes(r), /port 443 of 203\.0\.113\.80 is open/);
 });

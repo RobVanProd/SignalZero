@@ -454,7 +454,7 @@ function buildGrammar(kind) {
   // Last, because the first match wins: a command that this image does simulate is never hidden by its note.
   g.kwHelp(NOT_SIMULATED.help);
   for (const set of [NOT_SIMULATED.both, NOT_SIMULATED[kind]]) {
-    for (const t of set.show) unimpl(ex, `show ${t}`);
+    for (const t of set.show) unimpl(t.startsWith('running-config') ? 'exec' : ex, `show ${t}`); // user EXEC may not read the configuration
     for (const t of set.exec) unimpl('exec', t);
     for (const [m, list] of Object.entries({ config: set.config, if: set.if, line: set.line, 'router-ospf': set.ospf })) for (const t of list || []) known(m, t);
   }
@@ -567,6 +567,9 @@ export function sameIosLine(dev, mode, actual, example) {
   return !!(a.ok && b.ok && a.cmd === b.cmd && JSON.stringify(a.args) === JSON.stringify(b.args));
 }
 
+/** Where the command behind "do" begins, or 0: ? and Tab offer there what they offer at #. */
+const afterDo = (sess, line) => (['user', 'exec'].includes(sess.mode) ? 0 : /^\s*do\s+/i.exec(line)?.[0].length ?? 0);
+
 /** A question the console has asked: its text stands where the prompt was, and the next line is the answer. */
 function openQuestion(sess) {
   if (sess.pending) { sess.confirm = { ...sess.pending, prompt: OIF_PROMPT }; sess.pending = null; } // a game saved while "Output Interface:" was a line of its own
@@ -638,8 +641,9 @@ export function iosExecute(eng, sess, raw, before = null) {
   if (line.endsWith('?')) {
     const word = /^\s*(?:sh|show|do)\b.*\|\s*(\S*)\?$/i.exec(line);
     if (word) return { lines: Object.entries(FILTERS).filter(([k]) => k.startsWith(word[1].toLowerCase())).map(([k, v]) => `  ${k.padEnd(9)} ${v}`), prompt, keep: line.slice(0, -1) };
-    let h = g.helpFor(sess.mode, line.slice(0, -1));
-    if (sess.mode.startsWith(SECTION) && h.length) h = [...h.map(l => (/^ {2}(do|end|exit|no) /.test(l) ? l : l.replace(/^( {2}\S+).*/, '$1'))), remark('training image: this section is not simulated. The list may be incomplete.')];
+    const under = afterDo(sess, line);
+    let h = under ? g.helpFor('exec', line.slice(under, -1)) : g.helpFor(sess.mode, line.slice(0, -1));
+    if (sess.mode.startsWith(SECTION) && h.length && !under) h = [...h.map(l => (/^ {2}(do|end|exit|no) /.test(l) ? l : l.replace(/^( {2}\S+).*/, '$1'))), remark('training image: this section is not simulated. The list may be incomplete.')];
     return { lines: h.length ? h : ['% Unrecognized command'], prompt, keep: line.slice(0, -1) };
   }
   let pipe = null;
@@ -931,9 +935,9 @@ function run(handler, ctx) {
     case 'if-ghost': return ghostInterface(ctx, note, done);
     case 'no-interface': {
       const name = args.if;
-      if (!name || !dev.ports[parentIf(name)]) { note(`training image: "${ctx.line}" is valid IOS. Such interfaces are not simulated here, so nothing has changed.`); return done(); }
-      if (name === parentIf(name)) { L.push('% Removal of physical interfaces is not permitted.'); return done(); }
-      if (!dev.subifs[name]) return ctx.badPort(ctx.at.if);
+      if (!name || (NOT_MODELLED[dev.kind].test(name) && !dev.ports[name])) { note(`training image: "${ctx.line}" is valid IOS. Such interfaces are not simulated here, so nothing has changed.`); return done(); }
+      if (name === parentIf(name) && dev.ports[name]) { L.push('% Removal of physical interfaces is not permitted.'); return done(); }
+      if (!dev.subifs?.[name]) return ctx.badPort(ctx.at.if);
       delete dev.subifs[name];
       if (sess.ctx.sub === name) { sess.mode = 'config'; sess.ctx = {}; }
       L.push('% Not all config may be removed and may reappear after reactivating the logical-interface/sub-interfaces');
@@ -1405,7 +1409,10 @@ function toRanges(vals) {
 export function iosComplete(eng, sess, line) {
   const dev = eng.s.devices[sess.dev];
   const g = GRAMMARS[dev.kind === 'router' ? 'router' : 'switch'];
-  return g.complete(sess.mode, normaliseIfSpacing(line));
+  if (openQuestion(sess)) return null;
+  const text = normaliseIfSpacing(line), at = afterDo(sess, text);
+  const done = g.complete(at ? 'exec' : sess.mode, text.slice(at));
+  return done && text.slice(0, at) + done;
 }
 
 export { promptFor, NOT_SIMULATED };

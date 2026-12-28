@@ -9,6 +9,7 @@
 import { fmtIp, parseIp } from '../engine/ipv4.js';
 import { resolveName } from '../engine/services.js';
 import { evalAcl } from '../engine/routing.js';
+import { remark } from './shell.js';
 
 /** Lab credentials for the training network's consoles (shown in the M12 brief and hints). */
 export const LAB_LOGIN = { user: 'admin', password: 'nightshift' };
@@ -54,7 +55,7 @@ export function parseOpenSsh(args, defaultUser) {
   return { user: user ?? defaultUser, host, port };
 }
 
-function openSshError(host, why) { return `ssh: connect to host ${host} port 22: ${why}`; }
+function openSshError(host, port, why) { return `ssh: connect to host ${host} port ${port}: ${why}`; }
 
 /**
  * Client: open TCP 22 to `host` from device `dev`. client: 'ios' | 'openssh'.
@@ -75,7 +76,7 @@ export function sshConnect(eng, dev, { user, host, client, port = 22 }) {
   const p = eng.probe({ from: dev.id, dst: ip, proto: 'tcp', dport: port, sport: 40000 + Math.floor(eng.rand() * 20000), record: true });
   const fail = (stage, iosText, osText, note) => {
     eng.event({ type: 'ssh', host: dev.id, ip, ok: false, stage });
-    const lines = [ios ? iosText : openSshError(host, osText)];
+    const lines = [ios ? iosText : openSshError(host, port, osText)];
     if (note) lines.push({ t: 'note', text: `trainer: ${note}` });
     return { ok: false, stage, lines };
   };
@@ -87,7 +88,11 @@ export function sshConnect(eng, dev, { user, host, client, port = 22 }) {
   if (p.kind === 'net-unreachable' || p.kind === 'host-unreachable') return fail('connect', '% Destination unreachable; gateway or host down', p.kind === 'host-unreachable' ? 'No route to host' : 'Network is unreachable', `${fmtIp(p.responderIp)} reported "${p.kind === 'host-unreachable' ? 'host' : 'network'} unreachable".`);
   if (p.kind !== 'syn-ack') return fail('refused', '% Connection refused by remote host', 'Connection refused', `the host answered with a TCP reset: it is up, but no SSH server listens on port ${port}.`);
   const target = eng.s.devices[p.fwd.at];
-  const server = port === 22 && sshServerKind(target); // no server here listens for SSH on another port
+  if (port !== 22) { // open, but no server here listens for SSH on another port
+    eng.event({ type: 'ssh', host: dev.id, ip, ok: false, stage: 'refused' });
+    return { ok: false, stage: 'refused', lines: [remark(`simulator: TCP port ${port} of ${fmtIp(ip)} is open, but the service behind it does not speak SSH. The words of a real client are not simulated for this case.`)] };
+  }
+  const server = sshServerKind(target);
   if (!server) return fail('refused', '% Connection refused by remote host', 'Connection refused');
   // IOS vty access-class: checked against the source address the router sees (after any NAT on the way).
   if (server === 'ios' && target.vty?.acl) {

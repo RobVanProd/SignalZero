@@ -98,7 +98,7 @@ export const NOT_SIMULATED = {
     keepalive: 'Enable keepalive', username: 'Establish User Name Authentication', banner: 'Define a login banner', service: 'Modify use of network based services',
     'snmp-server': 'Modify SNMP engine parameters', 'radius-server': 'Modify RADIUS query parameters', 'tacacs-server': 'Modify TACACS query parameters', key: 'Key management',
     'class-map': 'Configure CPL Class Map', system: 'Set the system configuration', 'port-channel': 'EtherChannel configuration', 'route-map': 'Create route-map or enter route-map command mode',
-    reload: 'Halt and perform a cold restart', telnet: 'Open a telnet connection', debug: 'Debugging functions', logout: 'Exit from the EXEC', 'startup-config': 'Contents of startup configuration',
+    'running-config all': 'Configuration with defaults', reload: 'Halt and perform a cold restart', telnet: 'Open a telnet connection', debug: 'Debugging functions', logout: 'Exit from the EXEC', 'startup-config': 'Contents of startup configuration',
     protocols: 'Active network routing protocols', router: 'Enable a routing process', version: 'System hardware and software status',
   },
   both: {
