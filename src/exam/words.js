@@ -208,6 +208,7 @@ export const WORDS = [
   { g: 'ops', a: 'NDA', t: 'Non-disclosure Agreement', m: 'a promise to keep quiet about what you learn' },
   { g: 'ops', a: 'EULA', t: 'End-user License Agreement', m: 'the terms you accept when you install software' },
   { g: 'ops', a: 'AUP', t: 'Acceptable Use Policy', m: 'what users may and may not do with the network' },
+  { g: 'ops', a: 'SOP', t: 'Standard Operating Procedure', m: 'the steps of a recurring task in writing, so that everyone does it the same way' },
   { g: 'ops', a: 'BYOD', t: 'Bring Your Own Device', m: 'employees use their personal phones and laptops at work' },
   { g: 'ops', a: 'PDU', t: 'Power Distribution Unit', m: 'the power strip of a rack, often able to measure and switch the power' },
   { g: 'ops', a: 'PSU', t: 'Power Supply Unit', m: 'turns wall power into what a device needs' },
