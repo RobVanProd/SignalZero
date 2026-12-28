@@ -32,9 +32,15 @@ export function airfield(n) {
           read('Radar and occupancy','Survey · 802.11ac deployment','A cleared primary with no radar hold',c=>[Number(c.primary)===clear,
             [...blocks,df].map(k=>`${k} · ${k===clear?'clear pair':k===df?'radar detected, do not use':'occupied'}${+c.primary===k?' ← primary':''}`).join('\n'),
             'A radar hold rules out the affected channels even if no other access point appears there.']),
-          read('Bonded slices','Spectrum mask','Match the signed bandwidth',c=>[+c.width===width,
-            `${c.width} MHz · `+Array.from({length:+c.width/20},(_,j)=>+c.primary+4*j).join(' + ')+`\nAllocation ${width} MHz`,
-            'The radio’s configured width and its channel location are separate checks. Both must pass.']),
+          read('Bonded slices','Spectrum mask','Match the signed bandwidth',c=>{
+            // At 80 MHz, 44 and 157 sit inside a block rather than at its lower edge.
+            const channel=Number(c.primary),mhz=Number(c.width);
+            const base=mhz===80&&[44,157].includes(channel)?channel-8:channel;
+            const slices=Array.from({length:mhz/20},(_,j)=>base+4*j).join(' + ');
+            const mask=base===channel?slices:`${channel} cannot start this block\nContaining block ${slices}`;
+            return [mhz===width&&base===channel,`${mhz} MHz · ${mask}\nAllocation ${width} MHz`,
+              'Bonding uses fixed channel blocks. Check the assigned width, the lowest channel and the survey for each occupied slice.'];
+          }),
         ],
         sketch:(c,{box,bar})=>box('Channel width',bar('Allocated',width,80,'MHz')+bar('Bonded',+c.width,80,'MHz',2)),
       },

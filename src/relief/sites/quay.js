@@ -37,7 +37,10 @@ export function quay(n) {
           'Use this provider’s reservation policy. Count each reserved address once.');
       }),meter('Peering preflight','Route comparison · all joined networks','No overlap with office, partner or storage',c=>{
         const s=segment(c);
-        return show(s.valid&&!s.busy.length,`Requested .${c.start} through .${c.start+s.width-1}\n`+(s.busy.length?'Conflicts with '+s.busy.map(k=>order[split.indexOf(k)]).join(' and '):s.valid?'No intersections':'Unaligned prefix'),
+        const base=c.start-c.start%s.width;
+        if(!s.valid)return show(false,`Requested .${c.start}/${c.len} · boundary rejected\nContaining block .${base}–.${base+s.width-1}`,
+          'Start on a subnet boundary before comparing the block with the other networks.');
+        return show(!s.busy.length,`Requested .${c.start} through .${c.start+s.width-1}\n`+(s.busy.length?'Conflicts with '+s.busy.map(k=>order[split.indexOf(k)]).join(' and '):'No intersections'),
           'A seemingly free local prefix can already be in use on the other side of a peer.');
       })]),
     job('The public shortcut','1.3 2.1 3.4 4.1','The office has a private connection. Check the reply its resolver returns and the route the browser actually takes.',

@@ -103,14 +103,19 @@ export function reliefEngine() {
   };
   // Use the actual last settings for the new exercise, including alternative repairs.
   const wouldWork=(m,dial)=>Array.isArray(dial)&&dial.length===m.edit.length&&m.check(m.restore(dial));
-  function chooseSite(i,log={},now=Date.now()) {
+  const fresh=(m,prior)=>m.n!==prior.n&&!wouldWork(m,prior.values);
+  function chooseSite(i,log={},now=Date.now(),{initial=0,walkthrough}={}) {
     const past=log[i]||{}, first=past.first;
     const carried=past.last||null;
     const due=first && now-first.at>=interval && !past.later;
     const previous=carried?.n??-1;
-    const order=Array.from({length:variants},(_,j)=>(previous<0?j:(previous+5+j)%variants));
-    const changed=m=>!carried||(!wouldWork(m,carried.values)&&m.n!==previous);
-    const later=m=>!due||(!wouldWork(m,first.values)&&m.n!==first.n);
+    const order=Array.from({length:variants},(_,j)=>((previous<0?initial:previous+5)+j)%variants);
+    // Different site numbers sometimes share a valid repair. Check the actual
+    // example from the unfinished walkthrough before offering a solo attempt.
+    const guided=checkIndex(walkthrough,variants)?prepare(i,walkthrough):null;
+    const example=guided?.dial(guided.ref);
+    const changed=m=>(!carried||fresh(m,carried))&&(!example||!wouldWork(m,example));
+    const later=m=>!due||fresh(m,first);
     const altered=m=>m.site.commission||!m.mixed || previous<0 || prepare(i,previous).faults.join()!==m.faults.join();
     for (const strict of [true,false]) {
       for(const n of order) {
@@ -323,13 +328,13 @@ export function reliefEngine() {
     if(clean) {
       r.solo=(r.solo||0)+1;
       if(!r.first)r.first=stamp;
-      else if(!r.later&&s.begin-r.first.at>=interval&&r.first.n!==m.n&&!wouldWork(m,r.first.values))r.later=now;
+      else if(!r.later&&s.begin-r.first.at>=interval&&fresh(m,r.first))r.later=now;
     }
     if(s.coach)r.guided=(r.guided||0)+1;
     log[m.i]=r;
     s.recorded=true;
     return true;
   }
-  return {count,variants,interval,code,prepare,lastTest,chooseSite,wouldWork,start,same,dirty,flagged,related,enough,need,untested,bad,suggested,
+  return {count,variants,interval,code,prepare,lastTest,chooseSite,wouldWork,fresh,start,same,dirty,flagged,related,enough,need,untested,bad,suggested,
     inspect,pin,editPlan,setField,backToPanel,discard,deploy,rollback,ask,ready,challenge,evidence,review,trace,revisit,submit,assist,independent,record,option};
 }

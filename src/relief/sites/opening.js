@@ -16,7 +16,6 @@ export function opening(n) {
   const deadline=start+window-back, canary=n%3;
   const decisions=['Proceed','Roll back','Hold for more tests'];
   const event=['Canary transaction passed and guest access was blocked.','Canary transaction failed. Guest access was blocked.','Canary passed. Guest isolation has not been tested.'][canary];
-  const usable=c=>2**(32-c.len)-2;
   const checks=c=>[
     c.len===prefix&&c.gw===gateway&&c.end===last,
     c.ports>=portNeed&&c.ports<=portNeed+1&&c.power>=power+reserve&&c.power<=power+reserve+4,
@@ -34,9 +33,13 @@ export function opening(n) {
         walk:'Compare /26, /27 and /28 blocks of 64, 32 and 16 addresses. Subtract two for usable space. Add one to the network for the gateway. Subtract two from broadcast for the last lease so the printer stays reserved.',
         fields:[['len','IPv4 prefix length',prefix,prefix+1,25,29],['gw','Gateway last octet',gateway,network,0,255],['end','DHCP final octet',last,last+1,0,255]],
         tests:[
-          read('Allocation register','Prefix and address demand','Aligned, smallest block with enough usable addresses',c=>[c.len===prefix,
-            `${block}.${network}/${c.len} · ${network%(usable(c)+2)?'misaligned':'aligned'}\nNeed ${devices} · usable ${usable(c)} · next smaller ${Math.floor((usable(c)+2)/2)-2}\nBlock ends at .${network+usable(c)+1}`,
-            'Choose the longest prefix that still fits the demand and starts on the right boundary.']),
+          read('Allocation register','Prefix and address demand','Aligned, smallest block with enough usable addresses',c=>{
+            const width=2**(32-c.len),base=network-network%width,aligned=network===base;
+            const boundary=aligned?`Block ends at .${base+width-1}`:`Containing block .${base}–.${base+width-1} overlaps reserved space`;
+            return [c.len===prefix,
+              `${block}.${network}/${c.len} · ${aligned?'aligned':'misaligned'}\nNeed ${devices} · usable ${width-2} · next smaller ${width/2-2}\n${boundary}`,
+              'Choose the longest prefix that still fits the demand and starts on the right boundary.'];
+          }),
           read('Router reservation','Assigned network · first usable rule','Gateway after network address',c=>[c.gw===gateway,
             `Network ${block}.${network}\nConfigured gateway ${block}.${c.gw}\nOffset ${c.gw-network}`,
             'The first usable address is a site convention. The network address itself is reserved here.']),

@@ -38,15 +38,20 @@ export function reliefProgress(e) {
     }
     return out;
   }
-  function encode(s,log,board,section,open={},pred=null) {
+  function encode(s,log,board,section,open={},pred=null,walkthroughs={}) {
     const packed=Object.fromEntries(Object.entries(log).map(([i,r])=>[i,logEntry(r)]));
     const {question,...work}=s;
-    return [1,packed,work,question?.choice||null,!!board,section,open,s.phase==='forecast'?pred:null];
+    const packet=[1,packed,work,question?.choice||null,!!board,section,open,s.phase==='forecast'?pred:null];
+    // Preserve the first unfinished attempt for the CSV. The latest guided
+    // site is separate and optional so old saves retain their original shape.
+    if(Object.keys(walkthroughs).length)packet.push({...walkthroughs});
+    return packet;
   }
   function decode(raw) {
     if(!Array.isArray(raw)||raw[0]!==1)return null;
-    const log=unpackLog(raw[1]),open=pullOut(raw[6]);
-    const fallback=()=>({log,open,m:e.prepare(0,0),s:e.start(e.prepare(0,0)),board:true,section:0,invalid:true});
+    const log=unpackLog(raw[1]),open=pullOut(raw[6]),walkthroughs={};
+    for(const i of Object.keys(open))if(validInt(raw[8]?.[i],e.variants-1))walkthroughs[i]=raw[8][i];
+    const fallback=()=>({log,open,walkthroughs,m:e.prepare(0,0),s:e.start(e.prepare(0,0)),board:true,section:0,invalid:true});
     try {
       const s=raw[2],m=e.prepare(s.i,s.n);
       if(!s||!safeTime(s.begin)||!['survey','change','verify','forecast','report'].includes(s.phase))return fallback();
@@ -68,7 +73,7 @@ export function reliefProgress(e) {
         if(!e.challenge(m,s)||(done&&(!e.submit(m,s,raw[3])||log[s.i]?.last?.begin!==s.begin)))return fallback();
       }
       const pred=s.phase==='forecast'&&Array.isArray(raw[7])&&raw[7].length===2&&raw[7].every(x=>x===null||typeof x==='boolean')?raw[7].slice():[null,null];
-      return {m,s,log,open,pred,board:!!raw[4],section:validInt(raw[5],e.count/5-1)?raw[5]:m.sector};
+      return {m,s,log,open,walkthroughs,pred,board:!!raw[4],section:validInt(raw[5],e.count/5-1)?raw[5]:m.sector};
     }catch{return fallback();}
   }
   function csv(log,open={},s=null) {
@@ -99,22 +104,24 @@ export function reliefProgress(e) {
 export function reliefController(e,received,clock=()=>Date.now()) {
   const progress=reliefProgress(e),a=progress.decode(received)||{};
   let m=a.m||e.prepare(0,0),s=a.s||e.start(m,true,clock()),log=a.log||{},unfinished=a.open||{};
+  const walkthroughs=a.walkthroughs||{};
   const v={board:!!a.board,section:a.section??0,notice:a.invalid?'Recovered the valid receipts. This unfinished case could not be restored.':'',
     problem:false,confirm:null,showHelp:false,cord:null,trace:null,experiment:false,copy:null,pred:a.pred||[null,null],reveal:false,focus:null};
   const note=(msg='',issue=false)=>{v.notice=msg;v.problem=issue;};
-  function snapshot(){return progress.encode(s,log,v.board,v.section,unfinished,v.pred);}
+  function snapshot(){return progress.encode(s,log,v.board,v.section,unfinished,v.pred,walkthroughs);}
   function hasWork(){return s.phase!=='report'&&(s.seen.length>0||s.applied||s.notes.trim()||e.dirty(s));}
   function open(i,solo,approved=false) {
     if(!Number.isInteger(i)||i<0||i>=e.count)return;
     if(hasWork()&&!approved){v.confirm={i,solo};return;}
     const now=clock(),old=log[i]?.last;
     if(approved&&s.firstRead!==null&&s.phase!=='report') {
+      if(s.coach)walkthroughs[s.i]=s.n;
       if(unfinished[s.i])unfinished[s.i][0]++;
       else unfinished[s.i]=[1,s.n,s.begin,+s.coach,s.firstRead,s.misses,s.applied,['survey','change','verify','forecast'].indexOf(s.phase)];
     }
-    let n=e.chooseSite(i,log,now);
-    if(!old&&solo)n=(Math.floor(now/1000)+i*7+1)%e.variants;
-    if(i===s.i&&hasWork()&&s.n===n&&!old)n=(n+5)%e.variants;
+    let initial=!old&&solo?(Math.floor(now/1000)+i*7+1)%e.variants:0;
+    if(i===s.i&&hasWork()&&s.n===initial&&!old)initial=(initial+5)%e.variants;
+    const n=e.chooseSite(i,log,now,{initial,walkthrough:solo?walkthroughs[i]:undefined});
     m=e.prepare(i,n);
     s=e.start(m,!solo,Math.max(now,(old?.begin||0)+1));
     Object.assign(v,{confirm:null,board:false,section:m.sector,showHelp:false,cord:null,trace:null,experiment:false,copy:null,pred:[null,null],reveal:false,focus:'ticket'});
@@ -215,7 +222,10 @@ export function reliefController(e,received,clock=()=>Date.now()) {
         else note('Test every required measurement on the current revision. The live site must meet the whole order.',true);break;
       case 'judge':if(s.phase==='forecast'&&[0,1,2,3].includes(k)) {v.pred[Math.floor(k/2)]=!!(k%2);v.focus='choice'+k;}break;
       case 'submit':
-        if(e.submit(m,s,v.pred)){e.record(m,s,log,clock());v.focus='receipt';}
+        if(e.submit(m,s,v.pred)){
+          if(e.record(m,s,log,clock()))delete walkthroughs[m.i];
+          v.focus='receipt';
+        }
         else note('Make both predictions before running the rehearsal.',true);break;
     }
   }

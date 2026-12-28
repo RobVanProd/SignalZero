@@ -3,7 +3,7 @@ import { reliefMarkup, reliefFormat, reliefSketch, reliefTools, reliefSkyline } 
 import { reliefExamples } from './pocket.js';
 import { PLACE } from '../brand/halden.js';
 
-export function reliefTicket({e,m,s,v}){
+export function reliefTicket({e,m,s,v,log}){
   const {esc,button,tag,para,lead,row,detail,pad,badge,names,phase,head,region,strip,sub,ids}=reliefFormat();
   const step=phase(s);
   const primary=m.mixed?[0,1,2,3]:ids([m.group,...({5:[1],6:[0],15:[1],16:[2],17:[0],46:[0]}[m.i]||[])]);
@@ -16,7 +16,10 @@ export function reliefTicket({e,m,s,v}){
     ${head(m.title,1)}${para(m.face)}<div class="rz-route">${path}</div></div>`;
   const banner=row(badge(e.code(m.i)+' / '+pad(m.n+1)),badge(m.mixed?'Mixed call':'Focused repair'),badge(s.coach?'Guided':'Solo'));
   const info=step===0||step===1;
+  const record=log?.[m.i];
+  const repeat=info&&!s.coach&&record?.first&&!record.later&&s.begin-record.first.at>=e.interval&&!e.fresh(m,record.first);
   return region('ticket',banner+(info?ticket:head(m.title,1))+slips+
+    (repeat?para('This practice round can count as an independent repair. Finish it and take a new solo site for the delayed check.'):'')+
     (info&&!m.mixed?order:detail('Signed work order',(!info?para(m.face):'')+order,info&&m.mixed&&step===0&&!s.seen.length,'order'))+
     (s.coach&&step<3?reliefPocket(m):'')+
     (!s.coach&&step<3?row(button('Ask for a walkthrough','aid','','ghost'),sub('Switches this attempt to guided.')):''));
