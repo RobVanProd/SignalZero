@@ -26,6 +26,7 @@ export const WORDS = [
   { g: 'addr', a: 'SPF', t: 'Sender Policy Framework', m: 'the list of servers allowed to send mail for a domain, kept in its DNS' },
   { g: 'addr', a: 'SLAAC', t: 'Stateless Address Autoconfiguration', m: 'an IPv6 host makes its own address from what the router announces' },
   { g: 'addr', a: 'SOA', t: 'Start of Authority', m: 'the first record of a DNS zone, with its serial number and timers' },
+  { g: 'addr', a: 'SRV', t: 'Service', m: 'the DNS record that names the host and the port of a service' },
   { g: 'addr', a: 'TXT', t: 'Text', m: 'a DNS record for free text, often used to prove who owns a domain' },
   { g: 'addr', a: 'URL', t: 'Uniform Resource Locator', m: 'a complete web address: protocol, host name and path' },
   { g: 'addr', a: 'VLSM', t: 'Variable Length Subnet Mask', m: 'cutting one network into subnets of different sizes' },
