@@ -209,7 +209,7 @@ export default {
         { ul: [
           '**Too late**: a **sticky client** stays with a distant access point, although a closer one is much stronger. Lower the transmit power of the access points and raise the minimum data rate, because the slowest rates reach farthest. Then the phone loses the distant one and looks for another.',
           '**Too often**: the client switches back and forth between two that are equally strong, and each change costs a moment. Let it roam only for a clear difference, such as 8 dB.',
-          '**With an interruption**: one access point is misconfigured. It has a different password, security setting or VLAN. The phone has to authenticate again or gets a new address, and the call drops.',
+          '**With an interruption**: one access point is misconfigured. It has a different password, security setting or VLAN. The phone has to authenticate again or gets a new address, and the call drops. With 802.1X even a normal login at each access point takes too long for a call. **802.11r** prepares it before the phone moves ([[2.3]]).',
         ] },
         'Many access points also have a limit of their own, the **minimum RSSI** (or RSSI threshold). They disconnect every client whose signal is weaker, and so get rid of a sticky client. But a limit that is too strict also disconnects users who have no better access point nearby.',
         'The area that one access point covers is its cell. Vendors recommend that neighboring cells overlap by 15 to 20%. With less, there is a gap in the coverage. With much more, clients stick.',

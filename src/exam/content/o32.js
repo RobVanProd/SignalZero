@@ -245,7 +245,7 @@ export default {
         { table: { title: 'What performance monitoring watches', cols: ['Metric', 'What it tells you', 'Measured in'], rows: [
           ['Utilization (load)', 'how full a link is', 'Mbps or percent'], ['Latency (delay), jitter', 'how long packets take, and how evenly they arrive', 'milliseconds'], ['Packet loss', 'how many packets never arrive', 'percent'],
           ['Errors', 'how many frames arrive damaged: bad cable, duplex mismatch', 'per hour'], ['Discards (drops)', 'how many packets were dropped because a queue was full', 'per hour'], ['CPU, memory', 'how hard the device itself has to work', 'percent'],
-        ] } },
+        ], note: 'What causes bad values, and what helps, is in [[5.4]].' } },
         'Utilization takes one calculation, because a device only counts bytes. Take two polls, subtract, multiply by 8 to get bits and divide by the seconds in between. 3,300,000,000 bytes more after 300 seconds make 88,000,000 bits per second: 88 Mbps.',
         'The result is the average of these five minutes. If a link is full for 20 seconds and idle for the rest, the graph shows 7 percent, and nobody sees the **peak**. Polling more often reveals it. Later the same thing happens again: to save space, the server condenses old values into one average per hour. So have it store the highest value of each hour as well. Keeping the averages for longer does not bring a peak back.',
       ],

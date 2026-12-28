@@ -90,7 +90,7 @@ function login() {
     line(4, 122, 636, 122, 'l'),
     text(4, 146, 'Enterprise: everyone has a login of their own', { anchor: 'start', b: true, size: 14 }),
     dev('laptop', 60, 194, null), dev('ap', 292, 194, null), dev('server', 570, 194, null), arrow(94, 192, 262, 192, { both: true, label: '802.1X: I am j.berg' }), arrow(326, 192, 546, 192, { both: true, label: 'RADIUS: may j.berg join?' }),
-    text(60, 230, 'username, password', { size: 12, cls: 'q' }), text(60, 245, 'or a certificate', { size: 12, cls: 'q' }), text(292, 230, 'only forwards it', { size: 12, cls: 'q' }), text(570, 230, 'RADIUS server', { size: 12.5, b: true }), text(570, 245, 'decides', { size: 12, cls: 'q' }));
+    text(60, 230, 'username, password', { size: 12, cls: 'q' }), text(60, 245, 'or a certificate', { size: 12, cls: 'q' }), text(292, 230, 'opens after a yes', { size: 12, cls: 'q' }), text(570, 230, 'RADIUS server', { size: 12.5, b: true }), text(570, 245, 'says yes or no', { size: 12, cls: 'q' }));
 }
 
 export default {
