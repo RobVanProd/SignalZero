@@ -22,7 +22,7 @@ function envelopes() {
   const step = 462 / bits.length;
   const wave = [...bits].reduce((d, b, i) => `${d}${i ? 'V' : `M172 `}${b === '1' ? 280 : 302}H${Math.round((172 + (i + 1) * step) * 10) / 10}`, '');
   return svg(640, 340, 'Five rows. Data: only the request. Segment: a TCP header with the ports in front of it. Packet: an IP header with the IP addresses in front of that. Frame: an Ethernet header with the MAC addresses in front and a check value at the end. Bits: the frame as an electrical signal.',
-    text(6, 20, 'The sender works downward ↓ and adds.', { ...LEFT, size: 12.5, cls: 'q' }), text(634, 332, 'The receiver works upward ↑ and removes.', { anchor: 'end', size: 12.5, cls: 'q' }),
+    text(6, 20, 'The sender works downward and adds.', { ...LEFT, size: 12.5, cls: 'q' }), text(634, 332, 'The receiver works upward and removes.', { anchor: 'end', size: 12.5, cls: 'q' }),
     rows.map(([layer, unit, parts], i) => [
       text(6, Y[i] + 16, unit, { ...LEFT, b: true, size: 15 }), text(6, Y[i] + 33, `layer${i ? '' : 's'} ${layer}`, { ...LEFT, size: 12, cls: 'q' }),
       parts.map(p => cell[p](Y[i], added[i].includes(p))),
