@@ -126,8 +126,9 @@ function boundaries(panel) {
   const pairs=r.local.attempts.filter(t=>t.i<t.j);
   return [
     group('Installed · local and routed paths',
+      h('small',{},'Each pair of stalls is tested in both directions.'),
       h('div',{class:'mk-pairs'},pairs.map(t=>h('div',{class:badge(t.blocked)},
-        h('b',{},STALL_PORTS[t.i]+' ↔ '+STALL_PORTS[t.j]),h('small',{},t.blocked?'Blocked':'Direct')))),
+        h('b',{},STALL_PORTS[t.i]+' and '+STALL_PORTS[t.j]),h('small',{},t.blocked?'Blocked':'Direct')))),
       r.routes.map((t,i)=>line(t.name+' · '+t.ip,t.pass?'TCP 443 allowed':'Blocked',t.pass===(i<2)))),
     h('div',{class:'mk-stalls'},STALL_PORTS.map(p=>panel.choices('protect'+p))),
     settings(panel.input('ruleA'),panel.input('ruleB'),panel.input('servicePort')),
