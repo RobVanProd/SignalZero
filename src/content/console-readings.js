@@ -136,13 +136,13 @@ export function interpret(command,output) {
       return read('A released lease',/Default Gateway|adapter .*:/i,
         'No IPv4 address is shown for this adapter after release.','The switch port must have lost carrier.',
         'Releasing a lease removes the settings at the client. A new discovery can still use a connected link.','DHCP DORA');
-    return read('Client settings',/IPv[46] Address|Subnet Mask|Default Gateway|DHCP Server|DNS Servers|DHCP Enabled|^\s{20,}\d+\.\d+\.\d+\.\d+\s*$/,
+    return read('Client settings',/IPv[46] Address|Subnet Mask|Default Gateway|DHCP Server|DNS Servers|DHCP Enabled|^\s{20,}(?:\d+\.\d+\.\d+\.\d+|fec0:\S+)\s*$/,
       'These are settings the client has now.','Every address shown has just passed a connectivity test.',
       'The mask helps decide what is local. The gateway carries remote traffic. The DHCP server issued the lease and can be elsewhere. A DNS server supplies names. Check each role against the plan.','IP DHCP DNS');
   }
   if (/^(?:nslookup|dig|host)\b/.test(cmd)) {
-    if(has(/NXDOMAIN|Non-existent domain|can't find .*: (?:server failed|No answer)/i))
-      return read('A negative answer',/NXDOMAIN|Non-existent domain|can't find |status: SERVFAIL/i,
+    if(has(/NXDOMAIN|Non-existent domain|can't find .*: (?:server failed|No answer)|records available for/i))
+      return read('A negative answer',/NXDOMAIN|Non-existent domain|can't find |records available for|status: SERVFAIL/i,
         'A resolver reported a name or answer problem.','The application refused a connection.',
         'Read the exact name, query type and server. A DNS error and a service connection error come from different stages.','DNS FQDN');
     if(has(/timed out|no servers could be reached/i) && !has(/^Name:\s+/i))

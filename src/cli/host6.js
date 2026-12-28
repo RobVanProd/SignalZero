@@ -45,12 +45,15 @@ export function winIpconfig6(eng, d, all, dots) {
   return out;
 }
 
-/** route print -6 / netstat -r IPv6 section. */
-export function winRoutePrint6(eng, d) {
+/** route print -6 / netstat -r IPv6 section: { lines, hits }. wanted(destination) picks the rows. */
+export function winRoutePrint6(eng, d, wanted = () => true) {
   const a = hostAddr6(eng, d);
   const idx = winIfIndex(d);
   const L = ['IPv6 Route Table', '===========================================================================', 'Active Routes:', ' If Metric Network Destination      Gateway'];
+  let hits = 0;
   const row = (ifi, metric, dst, gw) => {
+    if (!wanted(dst)) return;
+    hits++;
     const head = `${String(ifi).padStart(3)}${String(metric).padStart(7)} `;
     if (dst.length > 24) L.push(`${head}${dst}`, `${' '.repeat(36)}${gw}`);
     else L.push(`${head}${dst.padEnd(25)}${gw}`);
@@ -67,7 +70,7 @@ export function winRoutePrint6(eng, d) {
   row(1, 331, 'ff00::/8', 'On-link');
   if (up) row(idx, 281, 'ff00::/8', 'On-link');
   L.push('===========================================================================', 'Persistent Routes:', '  None');
-  return L;
+  return { lines: L, hits };
 }
 
 /** netsh interface ipv6 show neighbors */

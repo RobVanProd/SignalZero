@@ -42,7 +42,10 @@ The engine was IPv4-only. This build adds IPv6 next to it: addresses, SLAAC from
 - **Windows:**
   - `ipconfig` and `/all` show IPv6 Address, Temporary IPv6 Address and Link-local IPv6 Address with `%7`, the IPv6 router listed before the IPv4 gateway, and DHCPv6 IAID / Client DUID in `/all`.
   - `ping -4/-6` (IPv6 replies print no TTL), `tracert -4/-6`.
-  - `nslookup` prints both records (`Addresses:` with IPv6 first) and takes `-type=AAAA|A`. `ipconfig /displaydns` shows AAAA entries (type 28).
+  - `nslookup` prints both records (`Addresses:` with IPv6 first) and takes `-type=AAAA|A`; a name without an IPv6 address answers `*** No IPv6 address (AAAA) records available for <name>`. `ipconfig /displaydns` shows AAAA entries (type 28).
+  - A PC without a DNS server shows `fec0:0:0:ffff::1` to `::3` in `ipconfig /all`, and `nslookup` waits for the first of them.
+  - `pathping` works over IPv6. `ping`, `tracert`, `pathping`, `curl` and `ssh` know the PC's own name without DNS.
+  - `ssh` connects over IPv4 only; an IPv6 address or `-6` gets a labelled note.
   - `curl -4/-6/-v` (Happy Eyeballs lines), `route print [-4|-6]`, `netsh interface ipv6 show neighbors|addresses|route`. `ipconfig /renew6` explains that SLAAC, not DHCPv6, is in use.
 - **Ubuntu:**
   - `ip a` (both families), `ip -6 addr|route|neigh`, `ip -4 a`, `ip n`.
@@ -102,7 +105,7 @@ The coach (`COACH.M11`) has 10 steps: `ipconfig`, `nslookup`, `ip -6 route`, `sh
 - **Linux addresses:** Linux uses EUI-64 with no privacy addresses (networkd default without `ipv6-privacy`).
 - **Address selection:** RFC 6724 is simplified to the "usable source + route" rule and the temporary-address preference.
 - **Happy Eyeballs timing:** the 200 ms head start and concurrent attempts are not timed. The second family is tried after the first fails, and the elapsed times printed are approximate.
-- **TCP and ICMP errors:** Windows TCP is modelled as ignoring ICMP errors during connect (it times out), while Linux reports them at once. This is consistent with common behaviour but unverified for every Windows build.
+- **TCP and ICMP errors:** Windows TCP is modelled as ignoring ICMP errors during connect, and a next hop that answers no ARP or neighbor solicitation is a time-out too (curl exit code 28, ssh `Connection timed out`), while Linux reports both at once. This is consistent with common behaviour but unverified for every Windows build. Without a route Windows fails at once.
 - **ACL denies:** IPv6 ACL denies are silent drops, as in the IPv4 model; IOS may send ICMPv6 administratively prohibited.
 - **Router without unicast-routing:** a router without `ipv6 unicast-routing` still originates IPv6 (ping, traceroute) using its own routes. Whether IOS uses its static routes there is unverified.
 - **Out of scope:** cameras (the fleet device) are IPv4-only. The guest VLAN has no IPv6; the optional guest-VLAN step of the plan was not built.
@@ -134,13 +137,14 @@ Strings were compared with primary sources on 17 Oct 2026. "Matches" means the f
 | Windows DNS Client: AAAA queried only with an IPv6 address that is not link-local or Teredo; no AAAA query when the A query timed out or failed | Matches for Vista and Server 2008; assumed unchanged in Windows 11 | [Microsoft: DNS Client Behavior in Windows Vista](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-vista/bb727035(v=technet.10)) |
 | glibc `getaddrinfo` returns AAAA even when the host has only link-local IPv6 addresses | Matches | [sourceware bug 12377](https://sourceware.org/bugzilla/show_bug.cgi?id=12377) |
 | curl `-v`: `* Host h:p was resolved.`, `* IPv6: …`, `* IPv4: …` (`(none)`), `*   Trying [v6]:443...`, `* Immediate connect fail for X: …`, `* connect to X port N from Y port M failed: …`, `Failed to connect to h port N after T ms: Couldn't connect to server`; when every family fails the first family's error is reported | Matches (curl 8.5.0, Ubuntu 24.04) | [lib/hostip.c](https://raw.githubusercontent.com/curl/curl/curl-8_5_0/lib/hostip.c), [lib/cf-socket.c](https://raw.githubusercontent.com/curl/curl/curl-8_5_0/lib/cf-socket.c), [lib/connect.c](https://raw.githubusercontent.com/curl/curl/curl-8_5_0/lib/connect.c) |
-| curl on Windows: `Network unreachable` (WSAENETUNREACH) | Matches (curl 8.9.1) | [lib/strerror.c](https://raw.githubusercontent.com/curl/curl/curl-8_9_1/lib/strerror.c) |
+| curl on Windows: `Network unreachable` (WSAENETUNREACH) | Matches (curl 8.9.1), as do `Could not connect to server` for refusals and time-outs (codes 7 and 28), `* Request completely sent off` and `* closing connection #0` | [lib/strerror.c](https://raw.githubusercontent.com/curl/curl/curl-8_9_1/lib/strerror.c) |
 | iputils ping over IPv6: `PING h (addr) 56 data bytes`, `From X icmp_seq=N Destination unreachable: No route` / `Address unreachable` / `Port unreachable` / `Beyond scope of source address`, `Time exceeded: Hop limit` | Matches (iputils 20240117) | [ping/ping6_common.c](https://raw.githubusercontent.com/iputils/iputils/20240117/ping/ping6_common.c) |
 | `traceroute -6` default `80 byte packets` | Unverified | — |
 | `ip -6 neigh`: `fe80::… dev eth0 lladdr … router STALE` | Matches | [cisco.goffinet.org](https://cisco.goffinet.org/ccna/ipv6/prise-information-ipv6/) |
 | `ip -6 addr` flags for networkd SLAAC (`scope global dynamic mngtmpaddr noprefixroute`), `lo` `scope host noprefixroute`; `ip -6 route` `proto ra metric 1024 expires Ns pref medium` | Unverified (metrics differ between the kernel, networkd and NetworkManager) | — |
 | BIND: a bad AAAA rdata fails with `bad IPv6 address` (DNS_R_BADAAAA) | Matches (BIND 9.18) | [aaaa_28.c](https://raw.githubusercontent.com/isc-projects/bind9/v9.18.28/lib/dns/rdata/in_1/aaaa_28.c), [result.c](https://raw.githubusercontent.com/isc-projects/bind9/v9.18.28/lib/isc/result.c) |
-| Windows `nslookup`: `Addresses:  <v6>` + continuation `          <v4>`; `-type=AAAA` → `name\tAAAA IPv6 address = …`; NODATA prints `Name:` only | Unverified | — |
+| Windows `nslookup`: `Addresses:  <v6>` + continuation `          <v4>`; `-type=AAAA` prints the same `Name:` / `Address:` block; without a record `*** No IPv6 address (AAAA) records available for <name>` | Matches (Windows 10) | [Ten Forums, nslookup of local IPv6 devices](https://www.tenforums.com/network-sharing/112591-nslookup-local-ipv6-devices-fails.html), [The CLI Guy, nslookup](https://www.thecliguy.co.uk/2019/06/02/cross-platform-usage-of-nslookup/) |
+| Windows without a DNS server: `DNS Servers … fec0:0:0:ffff::1%1` with `::2%1` and `::3%1` below; `nslookup` times out on `fec0:0:0:ffff::1` | Matches (Windows 10 and 11) | [Ten Forums, no network connectivity](https://www.tenforums.com/threads/no-network-connectivity.39710/), [Microsoft Q&A](https://learn.microsoft.com/en-us/answers/questions/3882799/hello-microsoft-i-am-facing-a-issue-as-mentioned-b) |
 | BIND `nslookup`: one `Name:`/`Address:` pair per record, A then AAAA; `*** Can't find x: No answer` | Unverified | — |
 | IOS RA defaults: interval 200 s, router lifetime 1800 s; prefix valid 2592000 s, preferred 604800 s | Matches | Cisco command reference (show ipv6 interface and show ipv6 interface prefix samples, ipv6-s2) |
 | netplan: `addresses` with IPv6, `routes: - to: default  via: <IPv6>`, `gateway6` deprecated, `accept-ra`; error text for a malformed address | Syntax per netplan documentation; error strings unverified | — |

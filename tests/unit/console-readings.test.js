@@ -90,3 +90,12 @@ test('DNS labels are separate and switch membership and duplex readings keep the
   assert.equal(print('sh int g0/1').title,'Link and duplex');
   assert.equal(interpret('sh int status',['% Invalid input detected at marker.']),undefined);
 });
+
+test('a missing IPv6 record is a negative answer, and the placeholder DNS servers count as settings',()=>{
+  const none=interpret('nslookup -type=AAAA host.example',['Server:  UnKnown','Address:  192.0.2.1','','*** No IPv6 address (AAAA) records available for host.example']);
+  assert.equal(none.title,'A negative answer');
+  assert.ok(none.evidence.some(l=>l.includes('No IPv6 address (AAAA)')));
+  const all=interpret('ipconfig /all',['   DNS Servers . . . . . . . . . . . : fec0:0:0:ffff::1%1',' '.repeat(39)+'fec0:0:0:ffff::2%1']);
+  assert.equal(all.title,'Client settings');
+  assert.equal(all.evidence.length,2);
+});

@@ -341,7 +341,7 @@ test('resolvers: Windows asks for AAAA only with a global IPv6 address; glibc al
   const c = text(run('DISPATCH-01', 'curl https://backup6.example.net/health'));
   assert.match(c, /^curl: \(6\) Could not resolve host: backup6\.example\.net/, 'Windows sent no AAAA query (link-local only)');
   assert.match(text(run('DISPATCH-01', 'nslookup backup6.example.net')), /Name: {4}backup6\.example\.net\nAddress: {2}2001:db8:203::20\n/);
-  assert.match(text(run('DISPATCH-01', 'nslookup -type=AAAA backup6.example.net')), /backup6\.example\.net\tAAAA IPv6 address = 2001:db8:203::20/);
+  assert.match(text(run('DISPATCH-01', 'nslookup -type=AAAA backup6.example.net')), /^Name: {4}backup6\.example\.net\nAddress: {2}2001:db8:203::20$/m);
   const v = text(run('CORE-SRV', 'curl -v https://backup6.example.net/health'));
   assert.match(v, /\* IPv6: 2001:db8:203::20\n\* IPv4: \(none\)\n\* {3}Trying \[2001:db8:203::20\]:443\.\.\.\n\* Immediate connect fail for 2001:db8:203::20: Network is unreachable\n\* Failed to connect to backup6\.example\.net port 443 after 0 ms: Couldn't connect to server\n\* Closing connection\ncurl: \(7\) Failed to connect to backup6\.example\.net port 443 after 0 ms: Couldn't connect to server/, 'glibc returned the AAAA; connect() fails at once');
   assert.match(text(run('CORE-SRV', 'ping -4 backup6.example.net')), /ping: backup6\.example\.net: No address associated with hostname/);
@@ -363,7 +363,7 @@ test('address selection and Happy Eyeballs: IPv6 preferred once usable; a broken
   const he = text(run('DISPATCH-01', 'curl -v https://portal.example.net/'));
   assert.match(he, /\* Host portal\.example\.net:443 was resolved\.\n\* IPv6: 2001:db8:203::80\n\* IPv4: 203\.0\.113\.80\n\* {3}Trying \[2001:db8:203::80\]:443\.\.\.\n\* {3}Trying 203\.0\.113\.80:443\.\.\.\n\* Connected to portal\.example\.net \(203\.0\.113\.80\) port 443/);
   assert.match(he, /Welcome to City Clinic guest Wi-Fi/);
-  assert.match(text(run('DISPATCH-01', 'curl -6 https://portal.example.net/')), /curl: \(28\) Failed to connect to portal\.example\.net port 443 after 21\d+ ms: Timed out/);
+  assert.match(text(run('DISPATCH-01', 'curl -6 https://portal.example.net/')), /curl: \(28\) Failed to connect to portal\.example\.net port 443 after 21\d+ ms: Could not connect to server/);
   assert.equal(httpOk(eng, 'CORE-SRV', 'https://backup6.example.net/health'), false, 'an IPv6-only name has nothing to fall back to');
 });
 
