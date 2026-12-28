@@ -144,6 +144,24 @@ test('remediation teaches the idea; guided steps name the answer, supported prac
   assert.deepEqual(t.run('PC-A', 'ip route add default via 10.20.31.1').tips, []);
 });
 
+test('the last Bench B hint repairs both a missing route and a wrong on-link gateway', () => {
+  for (const wrongGateway of [false, true]) {
+    const run = at(new LessonRun(L, { seed: 0 }), 'practice');
+    right(run);
+    if (wrongGateway) run.run('PC-B', 'ip route add default via 10.20.30.65');
+    const hints = [run.hint(), run.hint(), run.hint()];
+    assert.deepEqual(hints.map(h => h.kind), ['concept', 'evidence', 'action']);
+    for (const hint of hints.slice(0, 2)) assert.doesNotMatch(hint.text, /10\.20\.30\.126/);
+    const route = hints[2].text.match(/ip route \w+ default via [\d.]+\d/)[0];
+    const ping = hints[2].text.match(/ping -c \d+ [\d.]+\d/)[0];
+    run.run('PC-B', route);
+    assert.ok(benchReaches(run.eng, 'PC-B', 'SRV'));
+    assert.equal(run.isDone(), false, 'the learner still has to verify the repair');
+    run.run('PC-B', ping);
+    assert.ok(run.isDone());
+  }
+});
+
 test('the frame view is derived from the same packets the terminal reported', () => {
   const run = at(new LessonRun(L, { seed: 0 }), 'local');
   right(run);

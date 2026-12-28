@@ -168,7 +168,8 @@ try {
   });
   await step('step 7: practice on Bench B (/26) with concept-first hints', async () => {
     assert.equal(await stepId(p), 'practice');
-    await predictRight(p);
+    await p.getByRole('button', { name: '10.20.30.130', exact: true }).click();
+    assert.doesNotMatch(await p.textContent('.bn-card .bn-pred'), /Outside|10\.20\.30\.126/);
     assert.equal(await p.locator('.bn-cmds').count(), 0, 'no command list in supported practice');
     await p.click('.bn-card button:has-text("Hint 1")');
     assert.match(await p.textContent('.bn-card .bn-hint'), /IDEA/);
@@ -177,9 +178,18 @@ try {
     assert.match(await p.textContent('.bn-out'), /Nexthop has invalid gateway/);
     assert.match(await p.textContent('.bn-out'), /10\.20\.30\.64 to 10\.20\.30\.127/);
     assert.doesNotMatch(await p.textContent('.bn-out'), /R1's address on that network is/, 'supported practice does not give the answer away');
-    await type(p, 'PC-B', 'ip route add default via 10.20.30.126');
+    await type(p, 'PC-B', 'ip route add default via 10.20.30.65');
+    await p.click('.bn-card button:has-text("Hint 2")');
+    await p.click('.bn-card button:has-text("Hint 3")');
+    const route = 'ip route replace default via 10.20.30.126';
+    assert.ok((await p.textContent('.bn-hint.action')).includes(route));
+    await type(p, 'PC-B', route);
+    assert.doesNotMatch(await p.textContent('.bn-out'), /File exists/);
     await type(p, 'PC-B', 'ping -c 2 10.20.31.25');
     await p.waitForSelector('.bn-stamp');
+    const [guess, result] = await p.locator('.bn-pred.wrong > div').allInnerTexts();
+    assert.match(guess, /10\.20\.30\.130\s+Outside/);
+    assert.match(result, /10\.20\.30\.126\s+R1's address inside PC-B's \/26/);
     await continueThrough(p);
   });
   await step('step 8: fault — diagnose, repair with an alternative valid fix, verify', async () => {

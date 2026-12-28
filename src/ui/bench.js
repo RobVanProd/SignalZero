@@ -376,7 +376,13 @@ export class BenchScreen {
     if (!o) return null;
     if (!outcome) return h('div', { class: 'bn-pred' }, h('b', {}, 'Your prediction: '), o.text);
     const right = !!o.correct;
-    return h('div', { class: `bn-pred ${right ? 'right' : 'wrong'}` }, h('b', {}, right ? 'Your prediction was right: ' : 'You predicted: '), o.text, h('br'), right ? null : h('span', {}, h('b', {}, 'What happened: '), st.predict.options.find(x => x.correct).text, '. '), h('span', { class: 'muted' }, o.why || ''));
+    const actual = st.predict.options.find(x => x.correct);
+    // Keep a choice-specific explanation with its answer. Shared explanations only need to appear once.
+    return h('div', { class: `bn-pred ${right ? 'right' : 'wrong'}` },
+      !right && h('div', {}, h('b', {}, 'You predicted'), ' · ', o.text,
+        o.why && o.why !== actual.why && h('div', { class: 'muted' }, o.why)),
+      h('div', {}, h('b', {}, right ? 'Your prediction was right' : 'What happened'), ' · ', actual.text,
+        actual.why && h('div', { class: 'muted' }, actual.why)));
   }
 
   updateGuideLink() {

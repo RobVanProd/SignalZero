@@ -285,7 +285,7 @@ export const LESSONS = [
         hints: [
           { kind: 'concept', text: 'A default gateway must be on the host\'s own network. Which of R1\'s two addresses is between 10.20.30.64 and 10.20.30.127?' },
           { kind: 'evidence', text: '"ip route" on PC-B shows what it has now. The diagram shows R1\'s address on each network.' },
-          { kind: 'action', text: `On PC-B: ip route add default via ${P['R1-lan']}, then ping -c 2 ${P.SRV}.` },
+          { kind: 'action', text: `On PC-B, run "ip route replace default via ${P['R1-lan']}" to add or correct the default route. Verify with "ping -c 2 ${P.SRV}".` },
         ],
         learned: ['The prefix puts PC-B in the .64–.127 block. Choose the router interface in that block so PC-B can reach its gateway directly.'],
         objectives: ['1.7', '5.3'],
