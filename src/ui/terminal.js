@@ -7,7 +7,7 @@ import { h, clear, overlay, tabBar, outLine, cmdLine, Transcript, focusSoon } fr
 import { icon } from './icons.js';
 import { tick } from './hud.js';
 import { commandNote } from '../content/command-notes.js';
-import { createSession, execute, complete, prompt as promptOf } from '../cli/index.js';
+import { activeSession, createSession, execute, complete, prompt as promptOf } from '../cli/index.js';
 import { renderCapture } from './capture.js';
 import { fmtIp } from '../engine/ipv4.js';
 import { hostAddr } from '../engine/routing.js';
@@ -175,7 +175,16 @@ export class TerminalWindow {
       this.submit(this.input.value + '?');
       return;
     }
-    if (e.key === 'c' && e.ctrlKey) { e.preventDefault(); c.lines.push({ t: 'cmd', prompt: promptOf(app.eng, c.sess), text: this.input.value + '^C' }); this.input.value = ''; this.render(); return; }
+    if (e.key === 'c' && e.ctrlKey) {
+      if (!getSelection().isCollapsed) return; // output is selected: the browser copies it
+      e.preventDefault();
+      c.lines.push({ t: 'cmd', prompt: promptOf(app.eng, c.sess), text: this.input.value + '^C' });
+      const s = activeSession(c.sess);
+      if (s.confirm) s.confirm = null; // a question of the console is given up as well
+      this.input.value = '';
+      this.render();
+      return;
+    }
     if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); c.lines = []; this.render(); return; }
     if (e.key === 'z' && e.ctrlKey && c.sess.os === 'ios') { e.preventDefault(); this.submit('end'); }
   }

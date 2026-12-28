@@ -864,3 +864,50 @@ test('Enter at a question is work to be stored; Enter at the prompt is not', asy
   app.runCommand('EDGE-RTR', sess, '');
   assert.equal(app.dirty, true);
 });
+
+test('clear logging and clear counters wait for the confirmation; another key clears nothing', () => {
+  const { eng, run } = consoleOn('ACCESS-SW');
+  const dev = eng.s.devices['ACCESS-SW'], port = dev.ports['Gi0/9'];
+  run('enable', 'configure terminal', 'end');
+  const logged = dev.logging.length;
+  assert.ok(logged > 0);
+  assert.equal(run('clear logging').prompt, 'Clear logging buffer [confirm]');
+  assert.match(notes(run('n')), /nothing was cleared/);
+  assert.equal(dev.logging.length, logged);
+  assert.equal(run('clear logging', '').prompt, 'ACCESS-SW#');
+  assert.equal(dev.logging.length, 0);
+  port.counters = { ...port.counters, crc: 7 };
+  assert.equal(run('clear counters g0/9').prompt, 'Clear "show interface" counters on this interface [confirm]');
+  assert.equal(port.counters.crc, 7, 'before the answer nothing has changed');
+  run('y');
+  assert.equal(port.counters.crc, 0);
+  assert.match(text(run('show logging')), /%CLEAR-5-COUNTERS: Clear counter on interface GigabitEthernet0\/9 by console/);
+});
+
+test('ip domain lookup is a setting: the configuration shows it, and a mistyped word is then asked for by broadcast', () => {
+  for (const [name, line] of [['EDGE-RTR', 'no ip domain lookup'], ['ACCESS-SW', 'no ip domain-lookup']]) {
+    const { run } = consoleOn(name), said = () => text(run('show running-config')).includes(`\n${line}\n`);
+    run('enable');
+    assert.ok(said(), `${name} starts without lookup`);
+    assert.doesNotMatch(text(run('shwo')), /Translating/);
+    run('configure terminal', 'ip domain lookup', 'end');
+    assert.ok(!said());
+    assert.match(text(run('shwo')), /^Translating "shwo"\.\.\.domain server \(255\.255\.255\.255\)\n \(255\.255\.255\.255\)\nTranslating "shwo"\.\.\.domain server \(255\.255\.255\.255\)\n% Unknown command or computer name/);
+    run('configure terminal', line, 'end');
+    assert.ok(said());
+  }
+});
+
+test('a list of VLANs is read as one word: the switch names the character that is wrong and points nowhere', () => {
+  const { eng, run } = consoleOn('ACCESS-SW'), dev = eng.s.devices['ACCESS-SW'], before = Object.keys(dev.vlans).length;
+  run('enable', 'configure terminal');
+  assert.equal(text(run('vlan abc')), "Command rejected: Bad VLAN list - character #1 is a non-numeric\ncharacter ('a').");
+  assert.equal(text(run('vlan 10,2o')), "Command rejected: Bad VLAN list - character #5 is a non-numeric\ncharacter ('o').");
+  assert.equal(text(run('vlan 5000')), 'Command rejected: Bad VLAN list - character #5 (EOL) delimits a VLAN\nnumber which is out of the range 1..4094.');
+  run('interface g0/9');
+  assert.match(text(run('switchport trunk allowed vlan 10,5000,20')), /character #8 \(','\) delimits a VLAN\nnumber which is out/);
+  for (const list of ['10,', '10,,20', '20-10']) { const r = run(`switchport trunk allowed vlan ${list}`); assert.equal(text(r), ''); assert.match(notes(r), /nothing was changed/); }
+  assert.equal(dev.ports['Gi0/9'].allowed, 'all');
+  assert.equal(Object.keys(dev.vlans).length, before);
+  assert.match(text(run('switchport access vlan 5000')), /\^/, 'a single VLAN is a number: there the ^ stands');
+});

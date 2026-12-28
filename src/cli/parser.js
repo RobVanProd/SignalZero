@@ -104,6 +104,7 @@ export class Grammar {
       else if (argm.length) alive = argm;
       else {
         const here = alive.map(c => c.c.spec[i]).filter(Boolean);
+        if (here.some(x => x.arg === 'VLIST')) return { error: 'invalid', pos: tok.pos, token: tok.v, list: true }; // read as one word: the switch says what is wrong inside it
         const n = Math.max(0, ...here.map(x => (x.kw ? common(low, x.kw) : x.type.fit(tok.v))));
         if (n < tok.v.length || !here.some(x => x.arg === 'IF')) return { error: 'invalid', pos: tok.pos + (n < tok.v.length ? n : 0), token: tok.v };
         // "interface g" is right as far as it goes: the number of the port is still missing

@@ -165,7 +165,7 @@ function switchConfig(d) {
   if (d.snoop.vlans.length) L.push(`ip dhcp snooping vlan ${fmtRangeList(d.snoop.vlans)}`);
   if (d.snoop.opt82 === false) L.push('no ip dhcp snooping information option');
   if (d.snoop.enabled) L.push('ip dhcp snooping');
-  L.push('no ip domain-lookup', ...(domainOf(d) ? [`ip domain-name ${domainOf(d)}`] : []), '!', `spanning-tree mode ${d.stp.mode}`, 'spanning-tree extend system-id');
+  L.push(...(d.lookup ? [] : ['no ip domain-lookup']), ...(domainOf(d) ? [`ip domain-name ${domainOf(d)}`] : []), '!', `spanning-tree mode ${d.stp.mode}`, 'spanning-tree extend system-id');
   for (const [a, b] of d.stp.disabled || []) L.push(`no spanning-tree vlan ${a === b ? a : `${a}-${b}`}`);
   for (const [v, pr] of Object.entries(d.stp.priority || {})) L.push(`spanning-tree vlan ${v} priority ${pr}`);
   L.push('!', 'vlan internal allocation policy ascending', ...(d.lldp ? ['lldp run'] : []), '!');
@@ -185,52 +185,34 @@ export function runningConfig(eng, d) {
     body.push(...switchConfig(d));
     return [...L, `Current configuration : ${body.join('\n').length} bytes`, ...body];
   }
-  body.push('version 15.7', 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', 'no ip domain lookup', ...(domainOf(d) ? [`ip domain name ${domainOf(d)}`] : []));
+  body.push('version 15.7', 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', ...(d.lookup ? [] : ['no ip domain lookup']), ...(domainOf(d) ? [`ip domain name ${domainOf(d)}`] : []));
   if (d.ipv6Routing) body.push('ipv6 unicast-routing'); // ---- ipv6
   body.push('!');
-  // ---- ospf (Act II): the local account and SSH server the vty lines rely on (placeholder hashes: type 9 = scrypt, type 5 = MD5 on the older switch image)
-  body.push(`username admin privilege 15 secret ${d.kind === 'router' ? '9 $9$nhEmQVczB7dqsO$X.HsgL6x1il0RxkOSSvyQYwucySCt7qFm4v7pqCxkKM' : '5 $1$bac996e2$qOIAhVE8NdotO4CZIWy151'}`, '!', 'ip ssh version 2', '!');
+  // ---- ospf (Act II): the local account and SSH server the vty lines rely on (the hash is a placeholder, type 9 = scrypt)
+  body.push('username admin privilege 15 secret 9 $9$nhEmQVczB7dqsO$X.HsgL6x1il0RxkOSSvyQYwucySCt7qFm4v7pqCxkKM', '!', 'ip ssh version 2', '!');
   if (d.relayTrustAll) body.push('ip dhcp relay information trust-all', '!');
   if (d.lldp) body.push('lldp run', '!');
   if (d.ops) body.push(...managementLines(d.ops), '!');
-  if (d.kind === 'switch') {
-    if (d.snoop.vlans.length) body.push(`ip dhcp snooping vlan ${fmtRangeList(d.snoop.vlans)}`);
-    if (d.snoop.opt82 === false) body.push('no ip dhcp snooping information option');
-    if (d.snoop.enabled) body.push('ip dhcp snooping');
-    body.push('vtp mode transparent', '!', `spanning-tree mode ${d.stp.mode}`, 'spanning-tree extend system-id');
-    for (const [a, b] of d.stp.disabled || []) body.push(`no spanning-tree vlan ${a === b ? a : `${a}-${b}`}`);
-    for (const [v, pr] of Object.entries(d.stp.priority || {})) body.push(`spanning-tree vlan ${v} priority ${pr}`);
-    body.push('!');
-    for (const [v, name] of Object.entries(d.vlans)) {
-      if (v === '1') continue;
-      body.push(`vlan ${v}`, ` name ${name}`, '!');
-    }
-  }
   for (const p of Object.values(d.ports)) {
     if (p.kind === 'console') continue;
     body.push(...interfaceConfig(d, p.name), '!');
-    if (d.kind === 'router') {
-      for (const s of Object.values(d.subifs).filter(x => x.parent === p.name).sort((a, b) => a.vlan - b.vlan)) body.push(...interfaceConfig(d, s.name), '!');
-    }
+    for (const s of Object.values(d.subifs).filter(x => x.parent === p.name).sort((a, b) => a.vlan - b.vlan)) body.push(...interfaceConfig(d, s.name), '!');
   }
-  if (d.kind === 'switch') body.push('interface Vlan1', ' no ip address', ' shutdown', '!');
-  if (d.kind === 'router') {
-    body.push(...routerOspfConfig(d)); // ---- ospf (Act II)
-    for (const r of d.nat) body.push(`ip nat inside source list ${r.acl} interface ${longIf(r.iface)}${r.overload ? ' overload' : ''}`);
-    for (const r of d.routes) body.push(`ip route ${fmtIp(r.net)} ${fmtMask(r.len)} ${r.iface ? longIf(r.iface) + (r.nh !== null && r.nh !== undefined ? ' ' + fmtIp(r.nh) : '') : fmtIp(r.nh)}${r.ad && r.ad !== 1 ? ' ' + r.ad : ''}${r.name ? ` name ${r.name}` : ''}`);
+  body.push(...routerOspfConfig(d)); // ---- ospf (Act II)
+  for (const r of d.nat) body.push(`ip nat inside source list ${r.acl} interface ${longIf(r.iface)}${r.overload ? ' overload' : ''}`);
+  for (const r of d.routes) body.push(`ip route ${fmtIp(r.net)} ${fmtMask(r.len)} ${r.iface ? longIf(r.iface) + (r.nh !== null && r.nh !== undefined ? ' ' + fmtIp(r.nh) : '') : fmtIp(r.nh)}${r.ad && r.ad !== 1 ? ' ' + r.ad : ''}${r.name ? ` name ${r.name}` : ''}`);
+  body.push('!');
+  body.push(...routesConfig6(d)); // ---- ipv6: ipv6 route lines
+  for (const [name, acl] of Object.entries(d.acls)) {
+    if (/^\d+$/.test(name)) {
+      for (const e of acl.entries) body.push(`access-list ${name} ${aceText(acl, e)}`);
+    } else {
+      body.push(`ip access-list ${acl.kind} ${name}`);
+      for (const e of [...acl.entries].sort((a, b) => a.seq - b.seq)) body.push(` ${aceText(acl, e)}`);
+    }
     body.push('!');
-    body.push(...routesConfig6(d)); // ---- ipv6: ipv6 route lines
-    for (const [name, acl] of Object.entries(d.acls)) {
-      if (/^\d+$/.test(name)) {
-        for (const e of acl.entries) body.push(`access-list ${name} ${aceText(acl, e)}`);
-      } else {
-        body.push(`ip access-list ${acl.kind} ${name}`);
-        for (const e of [...acl.entries].sort((a, b) => a.seq - b.seq)) body.push(` ${aceText(acl, e)}`);
-      }
-      body.push('!');
-    }
-    body.push(...aclsConfig6(d)); // ---- ipv6: ipv6 access-lists
   }
+  body.push(...aclsConfig6(d)); // ---- ipv6: ipv6 access-lists
   body.push(...lineConfig(d), 'end');
   const bytes = body.join('\n').length;
   L.push(`Current configuration : ${bytes} bytes`, ...body);

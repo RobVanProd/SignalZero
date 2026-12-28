@@ -303,10 +303,7 @@ function buildGrammar(kind) {
   g.add(cfg, 'no lldp run', 'lldp');
   g.add(['config', 'if', 'acl-ext', 'acl-std', 'vlan'], 'interface <IF>', 'interface');
   for (const t of ['ip domain-name', 'ip domain name']) { g.add(cfg, `${t} <WORD:dom>`, 'domain'); g.add(cfg, `no ${t}`, 'no-domain'); g.add(cfg, `no ${t} <WORD:dom>`, 'no-domain'); }
-  g.add(cfg, 'no ip domain-lookup', 'noop');
-  g.add(cfg, 'no ip domain lookup', 'noop');
-  g.add(cfg, 'ip domain-lookup', 'noop');
-  g.add(cfg, 'ip domain lookup', 'noop');
+  for (const t of ['ip domain-lookup', 'ip domain lookup']) { g.add(cfg, t, 'lookup'); g.add(cfg, `no ${t}`, 'lookup'); }
   g.add(cfg, 'ip routing', 'noop');
   g.add(cfg, 'service timestamps log datetime msec', 'noop');
   g.add(cfg, 'service timestamps debug datetime msec', 'noop');
@@ -626,7 +623,37 @@ function answerNat(eng, dev, sess, raw) {
   return { lines: [], changed: true };
 }
 
-const ANSWERS = { 'nat-del': answerNat, 'ping6-oif': answerPing6, 'copy-start': answerCopy };
+/** "[confirm]" waits for one key: Enter or y does it, any other leaves things as they are. */
+function answerClear(eng, dev, sess, raw) {
+  const { kind, iface } = sess.confirm;
+  sess.confirm = null;
+  if (!/^\s*(y(es)?)?\s*$/i.test(raw)) return { lines: [remark('trainer: nothing was cleared. [confirm] waits for Enter or y; any other key leaves things as they are.')] };
+  if (kind === 'clear-log') { dev.logging = []; return { lines: [] }; }
+  for (const p of Object.values(dev.ports)) if (!iface || p.name === iface) {
+    const { inOctets, outOctets } = p.counters || {};
+    p.counters = { inPkts: 0, outPkts: 0, bcast: 0, crc: 0, runts: 0, lateCol: 0, collisions: 0, inErr: 0, outErr: 0, cleared: eng.s.t };
+    if (inOctets !== undefined) Object.assign(p.counters, { inOctets, outOctets, clearedBytes: { inOctets: Math.floor(inOctets), outOctets: Math.floor(outOctets) } });
+  }
+  eng.syslog(dev, '%CLEAR-5-COUNTERS', `Clear counter on ${iface ? 'interface ' + longIf(iface) : 'all interfaces'} by console`);
+  return { lines: [] };
+}
+
+/** With "ip domain lookup" and no name server set, a device asks for a name by broadcast, twice, before it gives up. */
+const asksByBroadcast = (dev, word) => (dev.lookup ? [`Translating "${word}"...domain server (255.255.255.255)`, ' (255.255.255.255)', `Translating "${word}"...domain server (255.255.255.255)`] : []);
+
+/** A list of VLANs that cannot be read. The switch takes it as one word and names the first character that is wrong in it. */
+function badVlanList(t) {
+  const other = /[^\d,-]/.exec(t);
+  for (const m of t.matchAll(/\d+/g)) {
+    const end = m.index + m[0].length;
+    if (other && end >= other.index) break;
+    if (Number(m[0]) < 1 || Number(m[0]) > 4094) return [`Command rejected: Bad VLAN list - character #${end + 1} (${end < t.length ? `'${t[end]}'` : 'EOL'}) delimits a VLAN`, 'number which is out of the range 1..4094.'];
+  }
+  if (other) return [`Command rejected: Bad VLAN list - character #${other.index + 1} is a non-numeric`, `character ('${other[0]}').`];
+  return [remark(`simulator: nothing was changed, because the list ${t} has an empty place or a range that runs backward. How the switch words this is not known here.`)];
+}
+
+const ANSWERS = { 'nat-del': answerNat, 'ping6-oif': answerPing6, 'copy-start': answerCopy, 'clear-log': answerClear, 'clear-counters': answerClear };
 
 /** Execute one line. Returns { lines, prompt, changed, clear }. `before`: columns taken by what stands in front of `raw` when it follows "do". */
 export function iosExecute(eng, sess, raw, before = null) {
@@ -676,13 +703,14 @@ export function iosExecute(eng, sess, raw, before = null) {
   if (outside) return { ...badPort(outside.at), prompt };
   if (m.error) {
     if (m.error === 'ambiguous') return { lines: [`% Ambiguous command:  "${line.trim()}"`], prompt };
+    if (m.list) return { lines: badVlanList(m.token), prompt };
     const exam = EXAM_SPELLING.find(([re]) => re.test(line));
     const say = exam ? [{ t: 'note', text: `trainer: the exam's list writes it like this. On a Cisco ${exam[1]} the command is: ${exam[2]}` }] : [];
     if (m.error === 'incomplete') return { lines: ['% Incomplete command.', '', ...say], prompt };
     // One unknown word at an EXEC prompt is the name of a computer to connect to, not a mistake.
     const word = before === null && ['user', 'exec'].includes(sess.mode) && /^\S+$/.test(line.trim()) && line.trim();
     if (word && parseIp(word) !== null) return { lines: [remark('training image: an address on its own opens a Telnet session to it. That is valid IOS but is not simulated here.')], prompt };
-    const answer = word ? ['% Unknown command or computer name, or unable to find computer address'] : caret(m.pos);
+    const answer = word ? [...asksByBroadcast(dev, word), '% Unknown command or computer name, or unable to find computer address'] : caret(m.pos);
     if (sess.mode === 'user' && /^(conf|sh\w*\s+(run|start|conf|cable|log)|wr|test\s|cl)/i.test(line)) return { lines: [...answer, { t: 'note', text: '(Hint: privileged commands need "enable" first.)' }], prompt };
     if (word && !sess.host && !exam) { sess.host = true; say.push(remark('trainer: the device knows no such command, so it took the word for the name of a computer to connect to. Check the spelling, or type ? for the list of commands.')); }
     // Once for each console: what the mark means, and that a refused command can still be a real one.
@@ -750,6 +778,7 @@ function run(handler, ctx) {
     case 'hostname': dev.hostname = args.name ?? (dev.kind === 'router' ? 'Router' : 'Switch'); mut(ctx); return done();
 
     case 'domain': dev.domain = args.dom; mut(ctx); return done();
+    case 'lookup': if (/^no/i.test(ctx.line)) delete dev.lookup; else dev.lookup = true; mut(ctx); return done();
     case 'no-domain': if (args.dom === undefined || args.dom === S.domainOf(dev)) { dev.domain = null; mut(ctx); } return done();
 
     // ---------------- show
@@ -822,17 +851,8 @@ function run(handler, ctx) {
     case 'sh-lldp-nei': L.push(...S.showLldpNeighbors(eng, dev)); return done();
     case 'lldp': if (/^no/i.test(ctx.line)) delete dev.lldp; else dev.lldp = true; mut(ctx); return done();
     case 'sh-log': L.push(...S.showLogging(eng, dev)); eng.event({ type: 'show', host: dev.id, what: 'logging' }); return done();
-    case 'clear-log': dev.logging = []; L.push('Clear logging buffer [confirm]', ''); return done();
-    case 'clear-counters': {
-      L.push(`Clear "show interface" counters on ${args.if ? 'this interface' : 'all interfaces'} [confirm]`);
-      for (const p of Object.values(dev.ports)) if (!args.if || p.name === args.if) {
-        const {inOctets,outOctets} = p.counters || {};
-        p.counters = { inPkts: 0, outPkts: 0, bcast: 0, crc: 0, runts: 0, lateCol: 0, collisions: 0, inErr: 0, outErr: 0, cleared: eng.s.t };
-        if (inOctets !== undefined) Object.assign(p.counters,{inOctets,outOctets,clearedBytes:{ inOctets:Math.floor(inOctets),outOctets:Math.floor(outOctets) }});
-      }
-      eng.syslog(dev, '%CLEAR-5-COUNTERS', `Clear counter on ${args.if ? 'interface ' + longIf(args.if) : 'all interfaces'} by console`);
-      return done();
-    }
+    case 'clear-log': sess.confirm = { kind: handler, prompt: 'Clear logging buffer [confirm]' }; return done();
+    case 'clear-counters': sess.confirm = { kind: handler, iface: args.if, prompt: `Clear "show interface" counters on ${args.if ? 'this interface' : 'all interfaces'} [confirm]` }; return done();
     case 'clear-acl': for (const [n, acl] of [...Object.entries(dev.acls || {}), ...Object.entries(dev.acls6 || {})]) if (!args.name || n === args.name) for (const e of acl.entries) delete e.matches; return done();
     case 'no-name': {
       L.push('% Unrecognized host or address, or protocol not running.');

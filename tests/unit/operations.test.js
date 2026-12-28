@@ -140,7 +140,7 @@ test('live counters, accelerated poll and interface rates share one workload. Co
   assert.match(cmd(EDGE,'show interfaces g0/0'),/output rate 800000000 bits/);
   e.advance(60);
   assert.equal(pollReport(e).samples[0],firstPair[1]);
-  cmd(EDGE,'clear counters g0/0');
+  cmd(EDGE,'clear counters g0/0'); cmd(EDGE,'');
   assert.match(cmd(EDGE,'show interfaces g0/0'),/0 packets output, 0 bytes/);
   assert.equal(pollReport(e).samples[0],firstPair[1]);
   e.advance(1);
