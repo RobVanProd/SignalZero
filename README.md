@@ -92,6 +92,8 @@ For a short check across all five domains, open **Field missions → Change revi
 
 For an unseen incident choose **Night Shift challenge**. **Practice focus** draws from a topic you select or one that needs work. If you stall, choose **Ask the duty engineer** under Goals or on the pause menu. Accepting the walkthrough costs one hint. Choose which explanation fits a reading from your ticket, then compare the result after a repair on a copy. The repair and final checks on the live ticket are yours to carry out. After closing a ticket you can **Review the readings** for free.
 
+Choose **3.2** for a chance to investigate a disputed traffic report. Use the Operations panel to compare the circuit contract with two counter readings and test whether the notification arrives. Choose **1.7** to practice address problems, including a server migration that leaves only remote staff unable to open records. Check the return path as well as the client.
+
 </details>
 
 <details>
@@ -136,7 +138,7 @@ Completed shifts from the 12-, 20-, 30-, 35-, 40-, 45-, 50- and 55-incident buil
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (60 incidents, ten acts, optional step-by-step coaching throughout) | Restore the city from the operations room or network desk. Keep services working as new faults arrive. The [campaign list](docs/CURRICULUM.md#campaign-incidents) describes every assignment. |
 | **Incident replay** | Any solved incident from a clean copy of the network at that point. Read the latest sign-off for each completed call. |
-| **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 40, a caller report and a change log. Choose any of the 25 headings under **Practice focus**, follow a recommendation or ask for a surprise. The generator proves each challenge is solvable before handing it out. Verify the affected services after your last change. Each closure explains the underlying fault and suggests a related exercise. |
+| **Night Shift challenge** | Unguided: randomized addressing and VLAN IDs, one or two faults from a library of 42, a caller report and a change log. Choose any of the 25 headings under **Practice focus**, follow a recommendation or ask for a surprise. The generator proves each challenge is solvable before handing it out. Verify the affected services after your last change. Each closure explains the underlying fault and suggests a related exercise. |
 | **Skill evidence** | Separate campaign, unguided, delayed and self-reported lab evidence. Every objective has at least one randomized ticket. The record distinguishes recurring topics from headings where only selected skills are practiced. |
 
 <details>
@@ -253,7 +255,7 @@ npm test                # unit + mission + generator + course tests (node:test)
 npm run test:browser    # the shift, played through the real UI; needs `npm run build` first; screenshots -> tests/browser/out/
 npm run test:lesson     # Lesson 1 through desktop and phone controls, after a build
 npm run test:field      # orientation, lessons 2–24, change review, field orders, calls and saves
-npm run test:desk       # phone campaign, 60 briefings, 40 readings and five unaided repairs without WebGL
+npm run test:desk       # phone campaign, 60 briefings, 42 readings and seven unaided repairs without WebGL
 node scripts/night-check.mjs 16  # try every type alone and paired on 16 site plans
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 SZ_ENGINE=firefox npm run test:ui    # any of the three in Firefox or WebKit; tests/browser/engines.mjs says what that needs

@@ -10,10 +10,10 @@ import { DUTY_FAULTS, dutyOrder, dutyChecks, additionalService, specialistReport
 import { buildDistrict, DEFAULT_PARAMS } from './district.js';
 import { MISSIONS, enableFlows } from './missions.js';
 import { saveAllConfigs } from '../cli/ios-show.js';
-import { FAULTS } from './faults.js';
+import { FAULTS, SERVER_MASK, clinicPlanCheck } from './faults.js';
 import { calloutLayout } from './callouts.js';
 export { FAULTS };
-export const ALL_FAULTS = [...FAULTS, ...DUTY_FAULTS];
+export const ALL_FAULTS = [...FAULTS, ...DUTY_FAULTS, SERVER_MASK];
 
 // Every randomized incident exercises the troubleshooting method. Other
 // objectives only earn a mark if a matching fault is actually in the ticket.
@@ -101,12 +101,14 @@ export function healthReport(eng) {
   }
   const duty = additionalService(eng);
   if (duty) flows.push(duty);
+  if (eng.s.clinicPlan) flows.push(clinicPlanCheck(eng));
   const storm = eng.storms().size > 0;
   return { ok: flows.every(f => f.ok) && !storm, flows, storm };
 }
 
 /** What users say about a monitored service: when it is down, and when it answers but badly. */
 const COMPLAINTS = {
+  'clinic-plan': ['Check the saved and live CLINIC-APP settings against IPAM after the migration.'],
   clinic: ['Dispatch cannot open clinic records.', 'Clinic records open very slowly at dispatch.'],
   backup: ['The offsite backup job failed.', 'The offsite backup job is running far behind.'],
   guest: ['Lobby guests cannot open the visitor portal.', 'Lobby guests say the Wi-Fi is very slow.'],
@@ -177,6 +179,8 @@ export function generateChallenge(seed, opts = {}) {
     // still lack its lease briefly, which looks like an independent
     // failure in a flow check even though that daemon is running again.
     if (chosen.some(f => f.id==='dhcp-stopped') && chosen.some(f => f.id==='dhcp-bad-router')) continue;
+    // Contrast two return-path diagnoses on separate tickets.
+    if (chosen.includes(SERVER_MASK) && chosen.some(f => f.id==='server-gateway')) continue;
     // Stop a service last so other setup changes cannot restart it.
     chosen.sort((a, b) => a.id.endsWith('-stopped') - b.id.endsWith('-stopped'));
     const eng = new Engine(JSON.parse(JSON.stringify(snapshot)));

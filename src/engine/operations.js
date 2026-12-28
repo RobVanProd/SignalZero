@@ -22,6 +22,8 @@ export function managementLines(conf) {
 
 const district={edge:EDGE,core:CORE,server:SERVER,router:ROUTER,link:'wan',port:'Gi0/0'};
 export const managementSite=eng=>eng.s.ops?.site || district;
+export const circuitRate = ops => ops.site?.contract ?? CIRCUIT;
+export const pollThreshold = ops => circuitRate(ops) * 85 / 100;
 const edge = eng => eng.s.devices[managementSite(eng).edge];
 const onlyCore = (eng,list) => list.length === 1 && list[0] === managementSite(eng).server;
 const udp = (eng, from, dst, sport, dport) =>
@@ -69,9 +71,10 @@ export function traffic(ops) {
     return { ...r, rate, bytes:r.demand * 1e6 * POLL / 8 };
   });
   const output = rows.reduce((n,r) => n + r.rate,0);
-  const spare = CIRCUIT - output, excess = Math.max(-spare,0);
+  const capacity = circuitRate(ops);
+  const spare = capacity - output, excess = Math.max(-spare,0);
   const copy = rows.find(r => r.id === (ops.copyId || 'K'));
-  const seconds = copy.rate ? Math.ceil((ops.fileGB || FILE_GB) * 8000 / (copy.rate * Math.min(1,CIRCUIT/output))) : null;
+  const seconds = copy.rate ? Math.ceil((ops.fileGB || FILE_GB) * 8000 / (copy.rate * Math.min(1,capacity/output))) : null;
   const protectedFlows = rows.every(r => r === copy || r.rate === r.demand);
   return { rows,output,spare,excess,seconds,protectedFlows,
     ok:spare >= (ops.reserve || 90) && seconds!==null && seconds <= (ops.deadline || 480) && protectedFlows };
@@ -82,7 +85,7 @@ export function traffic(ops) {
 export function advanceWanCounters(p,ops,dt) {
   const { output } = traffic(ops);
   const fade = 1 - Math.exp(-dt / 300);
-  const inBps = 120e6, outBps = Math.min(output,CIRCUIT) * 1e6;
+  const inBps = 120e6, outBps = Math.min(output,circuitRate(ops)) * 1e6;
   const c = p.counters;
   c.inOctets ??= 1_200_000_000;
   c.outOctets ??= 7_800_000_000;
@@ -119,7 +122,7 @@ export function pollReport(eng) {
   const end = Math.floor(copy.counters[key]);
   const rate = Math.round((end-start) * 8 / POLL / 1e6);
   const samples = answered ? [start,end].map(x => small ? x % (2 ** 32) : x) : null;
-  const threshold = CIRCUIT * 0.85;
+  const threshold = pollThreshold(ops);
   const profile = answered && up && !incoming && !small;
   const ok = profile && traps && ops.threshold === threshold;
   return { answered,traps,samples,rate,profile,ok,threshold };

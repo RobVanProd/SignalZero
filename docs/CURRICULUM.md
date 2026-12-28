@@ -216,10 +216,10 @@ The [35 dispatch calls](FIELD_MISSIONS.md#dispatch-calls) reuse the same 105 ins
 
 ## Night Shift fault library (challenges)
 
-40 faults, with one or two on a ticket. Use **Practice focus** to choose an objective, ask for a recommendation using the practice record, or draw from the full library. An objective selection guarantees a matching problem. A double ticket can combine a service wall assignment with a separate network fault.
+42 faults, with one or two on a ticket. Use **Practice focus** to choose an objective, ask for a recommendation using the practice record, or draw from the full library. An objective selection guarantees a matching problem. A double ticket can combine a service wall assignment with a separate network fault.
 
 - **Switching:** access port administratively down · host port in the wrong VLAN · VLAN removed from the riser trunks · spanning tree disabled with redundant risers · duplex mismatch on the voice path.
-- **Services:** DHCP relay missing on a gateway · DHCP service stopped · DHCP scope hands out the wrong gateway · DNS record points at the wrong host · DNS service down · web service stopped · server has the wrong default gateway.
+- **Services:** DHCP relay missing on a gateway · DHCP service stopped · DHCP scope hands out the wrong gateway · DNS record points at the wrong host · DNS service down · web service stopped · server has the wrong default gateway · server subnet mask includes the staff network.
 - **Routing and filtering:** default route next hop wrong · PAT not applied to a VLAN · guest ACL blocks DNS.
 - **IPv6:** router advertisements suppressed on the clinic VLAN · IPv6 default route points at a host that does not exist · IPv6 edge ACL blocks Neighbor Discovery.
 - **OSPF:** OSPF area mismatch on the private WAN · passive interface on the OSPF uplink · static route overrides the OSPF route · clinic VLAN missing from OSPF.
@@ -227,15 +227,18 @@ The [35 dispatch calls](FIELD_MISSIONS.md#dispatch-calls) reuse the same 105 ins
 - **Plant** covers a wrong converter optic, excessive connector loss, unmatched single-fiber wavelengths, desk phone port policy and critical equipment outside UPS limits.
 - **Access** covers misdirected RADIUS messages, overbroad or missing clinic permissions, incomplete lost-kit response, an unapproved access point and an untrusted clinic identity.
 - **Cloud** covers an incorrect load balancer health test or listener, broken private worker egress, incomplete private peering policy, inadequate zone redundancy or excess cost, and regional recovery outside objectives.
+- **Monitoring** covers an incorrect outbound monitoring profile. Calculate the alarm from the site contract, file a fresh rate from two outbound octet readings and test trap delivery separately.
 - **Administration** covers management transport lost after a line change. Use the local console to restore an approved management path and verify a fresh session and the saved policy.
 
 The generator randomizes the site octet, VLAN IDs and subnet octets independently. It verifies a healthy build, injects faults and applies a reference repair to a copy before releasing a ticket. All tickets practice troubleshooting (5.1). A solved ticket establishes recovery and testing, without grading a learner’s private reasoning.
 
-On a service wall assignment, open **M → Plant**, **Access** or **Cloud** to read the local work order. Follow its acceptance checks and the affected users in **Verify**. The installation and service contracts use the campaign’s equipment model. The initial faults, site addresses and companion outages can change.
+On a service wall assignment, open **M → Plant**, **Operations**, **Access** or **Cloud** to read the local work order. Follow its acceptance checks and the affected users in **Verify**. The installation and service contracts use the campaign’s equipment model. The initial faults, site addresses and companion outages can change.
 
-The generator also checks what would fail if only one of two faults were present. After the last repair, the Verify list names an affected service for each independent outage. One check suffices when both faults affect just the same service. A new change invalidates previous checks. The debrief explains why each fault produced its symptoms.
+The generator also checks what would fail if only one of two faults were present. After the last repair, the Verify list names an affected service for each independent outage. A shared service needs only one endpoint test, alongside any required equipment checks. A new change invalidates previous checks. The debrief explains why each fault produced its symptoms.
 
 On an IPv4 default route ticket, an IPv6 backup can fail because DNS also depends on the IPv4 route. Test the IPv4 path from the guest kiosk. For a clinic translation or duplex fault, make a call from the ward. The phone crosses the edge and a call measures quality as well as reachability. Follow the ticket’s **Verify** list when a second fault affects the same service.
+
+On the clinic migration ticket, compare a local desk with staff. Check the live and saved server settings against IPAM. Use `ip route get` on the clinic server to see where it would send a reply to the staff laptop. After fixing the server, repeat that lookup and load the records page from the affected desk.
 
 ### Comparing an unfamiliar reading
 

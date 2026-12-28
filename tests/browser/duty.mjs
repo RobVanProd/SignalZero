@@ -60,6 +60,12 @@ export function dutyGroup(player,app,typed) {
         if (plans[id]) {
           for(const [key,value] of Object.entries(plans[id])) await panel.locator('#op-'+key).selectOption(String(value));
           await press('apply');
+        } else if (id==='snmp-poll') {
+          const contract = Number(/(\d+) Mb\/s contract/.exec(await panel.innerText())[1]);
+          await panel.locator('#op-port').selectOption('161');
+          await panel.locator('#op-counter').selectOption('ifHCOutOctets');
+          await panel.locator('#op-threshold').fill(String(contract*85/100));
+          await press('apply');
         } else if (id==='spare-radio') {
           const info = await app(p,a=>({ vlan:a.eng.s.params.vlans.guest, port:a.eng.s.links['lobby-extra'].a.port }));
           assert.match(await panel.innerText(),new RegExp('VLAN '+info.vlan));
@@ -96,6 +102,10 @@ export function dutyGroup(player,app,typed) {
         assert.ok((await app(p,a=>a.challenge.evidence())).every(t=>!t.ok));
         for(const [n,t] of m.entries()) {
           await open(t.where);
+          if (t.test==='file') {
+            const [a,b] = (await panel.locator('.fd-grid tbody td').allTextContents()).map(v=>Number(v.replaceAll(',','')));
+            await panel.locator('#op-rate').fill(String((b-a)*8/60/1e6));
+          }
           if (t.test) await press(t.test);
           else if (t.cmd) await command(t.cmd);
           else await p.getByRole('button',{name:'Test call'}).click();

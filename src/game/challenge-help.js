@@ -9,6 +9,7 @@ import { readingQuestion } from '../content/shift-questions.js';
 import { REVIEWS } from '../content/challenge-review.js';
 
 const edits = {
+  'server-mask': ['CLINIC-APP','/etc/netplan/01-netcfg.yaml'],
   'server-gateway': ['CLINIC-APP','/etc/netplan/01-netcfg.yaml'],
   'dns-stale': ['CORE-SRV','/etc/bind/db.ops.example'],
   'dhcp-bad-router': ['CORE-SRV','/etc/dhcp/dhcpd.conf'],

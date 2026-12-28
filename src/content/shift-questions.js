@@ -4,6 +4,7 @@
 import { net } from './district.js';
 import { batteryReport, fiberReport } from '../engine/plant.js';
 import { recovery, pool } from '../engine/station-cloud.js';
+import { TRAPS, circuitRate, pollThreshold } from '../engine/operations.js';
 
 const services = {
   'dhcp-stopped': ['DHCP', 'hand out a new lease', 'Some desks still have addresses, so this service is running.',
@@ -66,6 +67,11 @@ function interpretation(eng,id) {
       'The automatic peer may detect 100 Mb/s and select half duplex.',
       'The peer learns full duplex from the speed of the signal.',
       'Both values are forced at this end. At 100 Mb/s the automatic peer can detect speed without learning duplex. Check both ends and watch collision counters under load.'];
+    case 'server-mask': return [
+      'The server will look for the staff laptop on its own link.',
+      'The server will send the reply through the clinic gateway.',
+      'The route says “dev eth0” with no “via”. A connected /16 covers both VLANs here. The server tries ARP on the clinic LAN for a host on the staff LAN. Check the assigned prefix before changing the gateway.'];
+    case 'snmp-poll': return monitoringQuestion(s.ops);
     case 'server-gateway': return [
       'Local clients can work even when replies to staff fail.',
       'This default gateway handles replies to every local client.',
@@ -117,6 +123,25 @@ function interpretation(eng,id) {
   if(s.plant)return plantQuestion(eng,id);
   if(s.badges)return accessQuestion(s.badges.config,id);
   if(s.cloud)return cloudQuestion(s.cloud,id);
+}
+
+function monitoringQuestion(o) {
+  if (o.port === TRAPS) return [
+    'The trap arrived, but the poll targeted the notification port.',
+    'The trap confirms the agent answered a poll on UDP 162.',
+    'Notifications go to the manager on UDP 162. The manager sends polls in the other direction to the agent on UDP 161. Test each direction independently.'];
+  if (o.counter === 'ifHCInOctets') return [
+    'The poll measured traffic entering the interface.',
+    'The two readings measure outbound traffic.',
+    'In and Out are relative to the monitored interface. The carrier wants traffic leaving Gi0/0. Use the high-capacity output counter and take a fresh sample.'];
+  if (o.counter === 'ifOutOctets') return [
+    'The counter can wrap during a single sample interval.',
+    'The difference between these readings gives the exact traffic volume.',
+    'A 32-bit octet counter wraps after about 4.29 billion octets. This link can carry more than that in 60 seconds. Choose a high-capacity counter before calculating the rate.'];
+  return [
+    'The monitor measures outbound traffic but uses the wrong alarm level.',
+    'The alarm is correct because this is a gigabit interface.',
+    'The alarm uses the contracted rate. At '+circuitRate(o)+' Mb/s, 85% is '+pollThreshold(o)+' Mb/s. The current threshold uses the physical port speed instead.'];
 }
 
 function plantQuestion(eng,id) {

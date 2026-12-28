@@ -1,6 +1,6 @@
 import { serviceMission, deskTest } from './service-wall.js';
 import { cli } from './faults.js';
-import { EDGE, CORE, clockReport, logReport, pollReport, traffic } from '../engine/operations.js';
+import { EDGE, CORE, clockReport, logReport, pollReport, pollThreshold, traffic } from '../engine/operations.js';
 import { beginOps, configureOps, configDiff } from '../game/operations.js';
 
 const meter = (...args) => deskTest('ops-test',...args);
@@ -109,7 +109,7 @@ export const LOGBOOK = [
 export function repairOps(eng) {
   const t = LOGBOOK[eng.s.ops.phase];
   if (t.lines) cli(eng)(EDGE,'enable','configure terminal',...t.lines);
-  else if (t.phase === 2) configureOps(eng,{port:161,counter:'ifHCOutOctets',threshold:765});
+  else if (t.phase === 2) configureOps(eng,{port:161,counter:'ifHCOutOctets',threshold:pollThreshold(eng.s.ops)});
   else configureOps(eng,{shaper:'K',ceiling:550});
 }
 

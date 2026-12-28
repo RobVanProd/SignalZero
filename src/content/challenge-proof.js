@@ -52,5 +52,11 @@ export function proofFor(eng, groups, faults = []) {
     const test = tests.find(t => !selected.has(t.id)) || tests[0];
     selected.set(test.id, test.check);
   }
-  return [...selected.values()];
+  const checks = [...selected.values()];
+  if (eng.s.clinicPlan && faults.some(f => f.id === 'server-mask')) {
+    const {staff,gw} = eng.s.clinicPlan;
+    checks.unshift(label('CLINIC-APP', 'ip route get ' + fmtIp(staff), e =>
+      e.type === 'route-get' && e.host === 'CLINIC-APP' && e.dst === staff && !e.onLink && e.nh === gw));
+  }
+  return checks;
 }

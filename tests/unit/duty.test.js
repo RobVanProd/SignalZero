@@ -56,7 +56,7 @@ for(const {id} of DUTY_FAULTS) test('after hours · ' + id + ' alone and alongsi
 
 test('every Network+ heading can be targeted with a single or two-fault ticket', () => {
   assert.ok(generateChallenge(101,{topic:'auto',focus:['5.1']}).objectives.includes('5.1'));
-  assert.equal(ALL_FAULTS.length,40);
+  assert.equal(ALL_FAULTS.length,42);
   assert.deepEqual(new Set(OBJECTIVES.map(o=>o.id)),CHALLENGE_TOPICS);
   for(const n of [1,2]) for(const {id} of OBJECTIVES) {
     const ch=generateChallenge(801,{topic:id,faults:n});

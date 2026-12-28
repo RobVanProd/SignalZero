@@ -8,7 +8,9 @@ import { runningConfig } from '../cli/ios-show.js';
 
 const meter = phase => ({ port:phase === 2 ? TRAPS : AGENT,
   counter:phase === 2 ? COUNTERS[0] : COUNTERS[1], threshold:phase === 2 ? 850 : 765 });
-const policy = () => ({ servers:[SERVER], hosts:[SERVER], level:5, skew:300, manager:SERVER,agent:ROUTER });
+const policy = ({server=SERVER,router=ROUTER}={}) => ({
+  servers:[server], hosts:[server], level:5, skew:300, manager:server, agent:router,
+});
 const listener = (kind,port) => ({kind,active:true,listen:[{proto:'udp',port,family:4}]});
 const isMgmt = line => /^(ntp server|logging (host|trap)) /.test(line);
 const validProfile = cfg => cfg && [cfg.servers,cfg.hosts].every(list => Array.isArray(list) &&
@@ -24,13 +26,13 @@ export function monitoringServices(services) {
   services.snmptrapd = listener('traps',TRAPS);
 }
 
-export function beginOps(eng,phase) {
+export function beginOps(eng,phase,profile={}) {
   const s = eng.s, d = s.devices[EDGE];
   eng.evaluateFlows({record:false});
   const baseline = s.flows.filter(f => f.id !== 'ops' && s.flowState[f.id]?.ok).map(f => f.id);
-  const o = s.ops = { phase,baseline, ...meter(phase),shaper:'K',ceiling:1000,readings:{} };
+  const o = s.ops = { phase,baseline, ...meter(phase),shaper:'K',ceiling:1000,readings:{}, ...profile };
   monitoringServices(s.devices[CORE].services);
-  d.ops = policy();
+  d.ops = policy(o.site);
   if (phase < 2) { delete d.ops.manager; delete d.ops.agent; }
   if (phase >= 2) advanceWanCounters(d.ports['Gi0/0'],o,0);
   if (phase === 0 || phase === 4) d.ops.servers = [RETIRED];

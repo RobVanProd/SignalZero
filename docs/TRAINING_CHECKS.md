@@ -14,7 +14,7 @@ node scripts/exam-lint.mjs
 node scripts/night-check.mjs 16
 ```
 
-Each of the 16 site plans draws every one of 40 fault types once on its own and once with a partner. The script opens each explanation, checks that its two readings differ and that the actual network stays unchanged, then runs a repair and the required service tests. The 1,280 trials include repeated fault combinations. The [study point spreadsheet](FIELD_CROSSWALK.csv) distinguishes individual decisions or readings from supporting material. Run `node scripts/field-guide.mjs` after changing the mapping. The documentation tests check that the committed guide and spreadsheet agree with the source.
+Each of the 16 site plans draws every one of 42 fault types once on its own and once with a partner. The script opens each explanation, checks that its two readings differ and that the actual network stays unchanged, then runs a repair and the required service tests. The 1,344 trials include repeated fault combinations. The [study point spreadsheet](FIELD_CROSSWALK.csv) distinguishes individual decisions or readings from supporting material. Run `node scripts/field-guide.mjs` after changing the mapping. The documentation tests check that the committed guide and spreadsheet agree with the source.
 
 For the full browser checks, install the Chromium build for the locked Playwright version with `npx playwright install chromium` or set `CHROMIUM_PATH` to a current Chromium executable. Run the suites in sequence on machines where software rendering shares CPU time with tests. They read the last build at startup. Set `SZ_HTML` to test another file.
 
@@ -23,7 +23,7 @@ For the full browser checks, install the Chromium build for the locked Playwrigh
 | `npm run test:lesson` | Work through the original first lesson, including the unassisted diagnosis, and check the small-screen controls. |
 | `npm run test:field` | Work through the introduction, other console lessons, field jobs and calls. Check deployment, undo, independent sites, handovers, saved work, review rounds and returns from the course. |
 | `npm run test:browser` | Render the room, close a call once, resume the saved campaign in both views and repair a randomized ticket. Screenshots go to `tests/browser/out/`. |
-| `npm run test:desk` | With WebGL unavailable, inspect the patch panel, run commands, reopen a save and try every incident briefing and every fault’s reading. Five unaided repairs have to reach the course record. |
+| `npm run test:desk` | With WebGL unavailable, inspect the patch panel, run commands, reopen a save and try every incident briefing and every fault’s reading. Five unaided repairs have to reach the course record. Two more tickets test the server migration and uplink monitor through the desk controls. |
 | `npm run test:ui` | Check menus, service panels, guided tickets, which tab may save changes, keyboard and touch controls, the question bank, the practicals and a mock paper. |
 
 ## Shorter runs
@@ -32,7 +32,7 @@ A change to the first hour of play can be checked without replaying the full cam
 
 ```sh
 npm run test:field -- offline welcome reading recall route questions
-npm run test:desk -- campaign
+npm run test:desk -- campaign migration
 npm run test:ui -- course duty
 ```
 

@@ -5,12 +5,15 @@ import { fmtIp, parseIp } from '../engine/ipv4.js';
 import { net } from './district.js';
 import { cli } from './faults.js';
 import { fiberReport } from '../engine/plant.js';
+import { CORE, AGENT, TRAPS, pollThreshold } from '../engine/operations.js';
+import { beginOps } from '../game/operations.js';
 import { beginPlant, changePlant } from '../game/plant.js';
 import { beginBadges, configureBadges } from '../game/badges.js';
 import { beginCloud, deployCloud } from '../game/station-cloud.js';
 import { POWER_LIGHT, repairPlant } from './power-light.js';
 import { BADGES, repairBadges } from './badges.js';
 import { FIRST_TRAIN, repairCloud } from './first-train.js';
+import { LOGBOOK, repairOps } from './logbook.js';
 import { LAB_LOGIN } from '../cli/ssh.js';
 
 const pick = (rng, candidates) => candidates[Math.floor(rng() * candidates.length)];
@@ -18,6 +21,7 @@ const units = {
   plant: { label:'Plant', orders:POWER_LIGHT, fix:repairPlant },
   badges: { label:'Access', orders:BADGES, fix:repairBadges },
   cloud: { label:'Cloud', orders:FIRST_TRAIN, fix:repairCloud },
+  operations: { label:'Operations', orders:LOGBOOK, fix:repairOps },
 };
 const management = 'management-console';
 const edge = 'EDGE-RTR';
@@ -51,6 +55,17 @@ function install(eng,key,phase,rng) {
       Object.assign(p.outlets,{switch:true,camera:true,doors:true,clock:rng()<.5,print:rng()<.5,screen:rng()<.5,[omitted]:false});
     }
     p.carrierUp = fiberReport(p.fiber).up;
+  } else if (key === 'operations') {
+    // Each contract has an integer 85% threshold. Sample either side of
+    // it, always below the circuit cap and above a 32-bit turn per minute.
+    const site = {edge, core:CORE, server:parseIp(net(s.params,'clinic',10)),
+      router:parseIp(net(s.params,'clinic',1)), link:'wan', port:'Gi0/0',
+      contract:pick(rng,[760,820,880,940])};
+    const rate = pollThreshold({site}) + pick(rng,[-45,-15,15,45]);
+    const [port,counter] = pick(rng,[[TRAPS,'ifHCOutOctets'],[AGENT,'ifHCInOctets'],
+      [AGENT,'ifOutOctets'],[AGENT,'ifHCOutOctets']]);
+    // Two protected clinical transfers add 200 Mb/s to the archive load.
+    beginOps(eng,phase,{site,archiveRate:rate-200,port,counter,threshold:850});
   } else if (key === 'badges') {
     const free = Object.keys(s.devices['ACCESS-SW'].ports).filter(port =>
       /^Gi0\/1[1-8]$/.test(port) && !eng.linkAt('ACCESS-SW',port));
@@ -162,6 +177,10 @@ export const DUTY_FAULTS = [
     'The fallback timetable failed the recovery exercise. Account for both families and possible lost changes.',
     'Riverside is now the recovery region.',
     'Treat recovery time and maximum data age separately. Check both record types at cache expiry.'),
+  order('operations',2,'snmp-poll','Incorrect outbound monitoring profile',['3.2','1.4','5.5'],
+    'The carrier disputes our uplink report. Restore the outbound monitor, file the measured rate and test notifications separately.',
+    'The monitoring team imported a profile from another circuit.',
+    'Open M → Operations. Compare the poll destination and counter with the direction of traffic. Which speed does the carrier guarantee?'),
   {
     id:management, title:'Management transport lost after a line change', objectives:['3.1','3.5','4.3'],
     complaint:'Dispatch lost secure administration of EDGE-RTR. Restore SSH only on its VTY lines, preserve the approved change across a restart and test a fresh session from dispatch.',
@@ -240,7 +259,7 @@ export function additionalService(eng) {
 }
 
 export function specialistReport(eng,id) {
-  if (['management','optical','reserve','cloud','badges'].includes(id)) return caseFor(eng)?.complaint;
+  if (['management','optical','reserve','cloud','badges','ops'].includes(id)) return caseFor(eng)?.complaint;
 }
 
 // Campaign repair notes that also apply to a fresh site. The phone can
@@ -252,5 +271,6 @@ export function dutyAdvice(id) {
   if (id === 'handset') return 'Restore both data and automatic power negotiation. Check for 7 W delivered and a live port before placing a call.';
   if (id === 'spare-radio') return 'Match the crew’s uplink MAC to the switch table first. After isolating that port, request collection of ST-19 on the Access desk. Repeat the survey and guest check.';
   if (id === management) return 'Use the local console. Save the approved transport, then use the training login from IPAM & docs for a new session.';
+  if (id === 'snmp-poll') return 'On Operations poll UDP 161 using ifHCOutOctets. Set the alarm to 85% of your circuit contract. Apply, poll, calculate the rate from the two readings and test a trap.';
   return units[entry.key].orders[entry.phase].adjust;
 }

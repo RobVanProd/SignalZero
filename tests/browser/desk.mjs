@@ -1,5 +1,5 @@
 // Same build as the room. Keep WebGL disabled from launch through the
-// course record, a fresh campaign, a phone replay and five independent calls.
+// course record, a fresh campaign, a phone replay and seven independent calls.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -249,6 +249,70 @@ async function tickets() {
   await p.context().close();
 }
 
+async function migration() {
+  const p=await create({viewport:phone,hasTouch:true,isMobile:engine!=='firefox'});
+  await p.goto(url+'?desk');
+  await p.locator('#title').waitFor();
+  const take=async primary=>{
+    await p.evaluate(primary=>{
+      window.SZ.clearDesk();
+      window.SZ.startChallenge({primary,seed:573,faults:1});
+    },primary);
+    await btn(p,/take the ticket/i);
+    await tab(p,1);
+  };
+  await check('the clinic migration requires the saved and applied plan, return lookup and a fresh staff request',async()=>{
+    await take('server-mask');
+    await open(p,'STAFF-LAPTOP');
+    await command(p,'ipconfig /all');
+    const address=/IPv4 Address[^\n]*?([\d]+\.\d+\.\d+\.\d+)/.exec(await p.innerText('.term'))[1];
+    await escape(p);
+    await open(p,'CLINIC-APP');
+    await command(p,'ip route get '+address);
+    assert.ok((await p.innerText('.term')).includes(address+' dev eth0'));
+    await command(p,'nano /etc/netplan/01-netcfg.yaml');
+    const editor=p.locator('.editor textarea');
+    await editor.fill((await editor.inputValue()).replace('/16','/24'));
+    await editor.press('Control+s');
+    await editor.press('Control+x');
+    assert.equal(await p.evaluate(()=>window.SZ.lastEval.status),'open');
+    await command(p,'netplan apply','ip route get '+address);
+    assert.ok((await p.innerText('.term')).includes(address+' via '));
+    await escape(p);
+    assert.deepEqual(await p.evaluate(()=>window.SZ.challenge.evidence().map(t=>t.ok)),[true,false]);
+    await open(p,'STAFF-LAPTOP');
+    await command(p,'curl https://clinic.ops.example/health');
+    await result(p,/ticket closed/i);
+  });
+  await check('a trap can work before the poll and the filed rate has to match this circuit',async()=>{
+    await take('snmp-poll');
+    await open(p,'WALL');
+    const panel=p.locator('.fd-live.operations');
+    const press=k=>panel.locator('[data-pl="'+k+'"]').click();
+    await press('trap');
+    assert.match(await panel.innerText(),/Notification received/);
+    await press('poll');
+    assert.match(await panel.innerText(),/No reply on UDP 162/);
+    const contract=Number(/(\d+) Mb\/s contract/.exec(await panel.innerText())[1]);
+    await panel.locator('#op-port').selectOption('161');
+    await panel.locator('#op-counter').selectOption('ifHCOutOctets');
+    await panel.locator('#op-threshold').fill(String(contract*85/100));
+    await press('apply');
+    await press('poll');
+    await panel.locator('#op-rate').fill('800');
+    await press('file');
+    assert.match(await panel.innerText(),/Recheck the units/);
+    const [a,b]=(await panel.locator('.fd-grid tbody td').allTextContents()).map(n=>Number(n.replaceAll(',','')));
+    await panel.locator('#op-rate').fill(String((b-a)*8/60/1e6));
+    await press('file');
+    assert.match(await panel.innerText(),/below threshold/);
+    assert.deepEqual(await p.evaluate(()=>window.SZ.challenge.evidence().map(t=>t.ok)),[true,true,false]);
+    await press('trap');
+    await result(p,/ticket closed/i);
+  });
+  await p.context().close();
+}
+
 async function route() {
   const p=await create({viewport:phone});
   await check('course targets, incident replay and tickets return to the same practice plan',async()=>{
@@ -385,8 +449,8 @@ async function readings() {
 
 const filter=process.argv.slice(2);
 try {
-  for(const group of [campaign,tickets,route,district,readings]) if(!filter.length || filter.includes(group.name)) await group();
-  assert.ok(passed>0,'Choose campaign, tickets, route, district or readings');
+  for(const group of [campaign,tickets,migration,route,district,readings]) if(!filter.length || filter.includes(group.name)) await group();
+  assert.ok(passed>0,'Choose campaign, tickets, migration, route, district or readings');
   console.log(passed+' desk checks passed');
 } finally {
   await browser.close();

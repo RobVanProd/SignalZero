@@ -4,7 +4,7 @@ import { h } from './dom.js';
 import { IncidentPanel, field } from './incident-panel.js';
 import { button, buttons, tag, grid } from './field-instruments.js';
 import { fmtIp } from '../engine/ipv4.js';
-import { EDGE,CORE,LEVELS,COUNTERS,CIRCUIT,clockReport,logReport,traffic } from '../engine/operations.js';
+import { EDGE,CORE,LEVELS,COUNTERS,CIRCUIT,circuitRate,clockReport,logReport,traffic } from '../engine/operations.js';
 import { configureOps,opsTest,configDiff } from '../game/operations.js';
 
 const note = text => h('p',{class:'fd-sub'},text);
@@ -22,7 +22,6 @@ const facts = [
     ['Test','Each set has a unique ID. Find the same ID with suffixes -4 and -5 in the receiver journal.'],
   ],
   [
-    ['Circuit','EDGE-RTR Gi0/0 · 1,000 Mb/s port · 900 Mb/s contract. Set the alarm at 85% of the contracted rate.'],
     ['Manager','CORE-SRV · SNMPv3 · managed read-only profile. Poll the edge agent for a 64-bit outbound counter.'],
     ['Counter','One octet = 8 bits. Sample interval 60 s. No reset during the sample. Use decimal Mb/s.'],
   ],
@@ -94,7 +93,11 @@ export class OperationsPanel extends IncidentPanel {
     this.paint();
   }
 
-  facts() { return facts[this.p.phase]; }
+  facts() {
+    const rows = facts[this.p.phase];
+    if (this.p.phase !== 2) return rows;
+    return [['Circuit','EDGE-RTR Gi0/0 · 1,000 Mb/s port · '+circuitRate(this.p)+' Mb/s contract. Set the alarm at 85% of the contracted rate.'], ...rows];
+  }
 
   actionFor(test,act) {
     if (test.test !== 'file') return;
@@ -171,7 +174,7 @@ export class OperationsPanel extends IncidentPanel {
 
   act(key) {
     const {app} = this;
-    if (app.scene || app.campaign.st.phase === 'complete') return;
+    if (app.scene || app.campaign?.st.phase === 'complete' || app.challenge?.done) return;
     let message;
     if (key === 'apply') {
       if (!this.pending()) { this.note.textContent = 'Settings already active.'; return; }

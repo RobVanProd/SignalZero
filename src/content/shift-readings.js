@@ -8,6 +8,8 @@ import { fiberReport, batteryReport } from '../engine/plant.js';
 import { badgeChecks, FACTORS, ROLES, SCOPES, BUNDLES } from '../engine/badges.js';
 import { pool, recovery } from '../engine/station-cloud.js';
 import { radioInventory } from '../game/badges.js';
+import { fmtIp } from '../engine/ipv4.js';
+import { circuitRate, pollReport, POLL } from '../engine/operations.js';
 
 const sw = 'DIST-SW-B', edge = 'EDGE-RTR', core = 'CORE-SRV', app = 'CLINIC-APP';
 const ospf = 'show running-config | section router ospf';
@@ -30,6 +32,11 @@ function consoleTest(e,f) {
   const {params:p} = e.s;
   const vlan = p.vlans.clinic;
   const clinic = net(p,'clinic',1);
+  if (f.id === 'server-mask') {
+    const staff = fmtIp(e.s.clinicPlan.staff);
+    return {...consoleReading(e,app,'ip route get '+staff),
+      prompt:'The staff laptop is on a different VLAN. Does this reply go through '+clinic+' or does the server expect a neighbor on its own link?'};
+  }
   const iface = 'show running-config interface g0/1.';
   const tests = {
     'port-shut':[sw,'show interfaces g0/2',/^Gigabit|line protocol|duplex,/i,
@@ -150,9 +157,27 @@ function cloud(site) {
     c.standby+' · '+c.records, 'Promotion · '+r.promotion+' s', 'Cache · '+c.ttl+' s', 'Moved families · '+r.seconds+' s maximum','Copy interval · '+c.interval+' min');
 }
 
+function monitoring(e) {
+  const o = e.s.ops, {samples,traps,rate,threshold,ok} = pollReport(e);
+  const capacity = circuitRate(o);
+  const count = n => n.toLocaleString('en-US');
+  return {
+    instrument:'M → Operations  /  Interface monitor',
+    prompt:'The alert belongs at 85% of the contract. Which part of this reading can you trust for an outbound traffic report?',
+    text:['Poll · UDP '+o.port+' · '+o.counter,
+      samples ? samples.map(count).join(' → ')+' octets in '+POLL+' s' : 'No poll reply',
+      'Trap · UDP 162 · '+(traps ? 'received' : 'missing'),
+      'Contract · '+capacity+' Mb/s · alarm at '+o.threshold+' Mb/s'].join('\n'),
+    apply:ok ? 'On Operations select UDP 161 and ifHCOutOctets. Set the alarm to '+capacity+' × 0.85 = '+threshold+
+      ' Mb/s. Apply and poll again. Here the counter rose by '+count(samples[1]-samples[0])+
+      ' octets. Multiply by 8, then divide by '+POLL+' seconds and 1,000,000. File '+rate+' Mb/s and test a trap separately.' : '',
+  };
+}
+
 export function ticketReading(e,f) {
   const reading = consoleTest(e,f);
   if (reading) return reading;
+  if (f.id === 'snmp-poll') return monitoring(e);
   if (f.id.startsWith('wifi-')) return wireless(e.s.wlan);
   if (e.s.plant) return plant(e,f);
   if (e.s.badges) return badges(e);

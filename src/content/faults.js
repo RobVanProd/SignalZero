@@ -3,7 +3,7 @@ import { parseIp as ip, fmtIp } from '../engine/ipv4.js';
 import { net, zoneFile, bnet, BRANCH, WAN6, net6 } from './district.js';
 import { dhcpClient, applyDhcpResult, dhcpdStop } from '../engine/services.js';
 import { createSession, execute, saveFile } from '../cli/index.js';
-import { renderNetplan } from '../engine/parsers/netplan.js';
+import { parseNetplan, renderNetplan } from '../engine/parsers/netplan.js';
 import { deployRadio, shiftRadio } from '../game/wlan.js';
 // ---- ipv6
 import { v6Reboot } from '../engine/net6.js';
@@ -40,6 +40,37 @@ function reboot(eng, id) {
 }
 
 const P = eng => eng.s.params;
+
+// Keep new console incidents outside the original seed-replay pool.
+const app = 'CLINIC-APP', netplan = '/etc/netplan/01-netcfg.yaml';
+export const SERVER_MASK = {
+  id:'server-mask', title:'Server subnet mask includes the staff network', objectives:['1.7','5.3','5.5'],
+  hint:'Compare records from a local desk and from staff. On CLINIC-APP use ip route get with the staff address. Does the selected path agree with IPAM?',
+  inject(eng) {
+    const d = eng.s.devices[app], {addr,len,gw} = d.ipcfg.static;
+    const staff = eng.s.devices['STAFF-LAPTOP'].lease.addr;
+    eng.s.clinicPlan = {addr,len,gw,staff};
+    d.ipcfg.static.len = 16;
+    d.files[netplan] = renderNetplan(d.nic,d.ipcfg.static,fmtIp);
+    eng.mutated('Clinic server migrated','incident');
+    return {change:'CLINIC-APP migrated to a replacement image. The approved LAN plan is unchanged.'};
+  },
+  fix(eng) {
+    const d = eng.s.devices[app], {addr,len} = eng.s.clinicPlan;
+    saveFile(eng,app,netplan,d.files[netplan].replace(fmtIp(addr)+'/16',fmtIp(addr)+'/'+len));
+    cli(eng)(app,'netplan apply');
+  },
+};
+
+// A host route can work around one symptom while the server still claims
+// other LANs as local. Require the assigned network on disk and in use.
+export function clinicPlanCheck(eng) {
+  const plan = eng.s.clinicPlan;
+  const d = eng.s.devices[app];
+  const matches = cfg => cfg?.addr === plan.addr && cfg.len === plan.len && cfg.gw === plan.gw;
+  const ok = matches(d.ipcfg.static) && matches(parseNetplan(d.files[netplan],netplan,d.nic).cfg);
+  return {id:'clinic-plan',label:'CLINIC-APP · Approved LAN settings live and saved',ok};
+}
 
 /** A review asked for the IPv6 filter at the edge, so throwing it away does not close the ticket: from here on the servers are also tried from outside. */
 function watchInbound6(eng) {

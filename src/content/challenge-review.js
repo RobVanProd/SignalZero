@@ -1,6 +1,8 @@
 // Shown after closure or on explicit walkthrough request. Distinguish this failure
 // from the next similar-looking call. Don't assume which fix was used.
 export const REVIEWS = {
+  'snmp-poll': ['F102', 'A trap can reach the manager while its poll fails. Check the polling port, counter direction and width. Convert the change in octets to bits per second and compare it with the contracted capacity.'],
+  'server-mask': ['F02', 'The overly broad prefix put remote staff inside the server’s connected route. It tried ARP on its own LAN even with the correct default gateway. Check the route back, then open the application from staff.'],
   'optic-fit': ['F61', 'A converter can drop its copper port when the fiber side loses light. Check both module specifications against the run before touching the router configuration.'],
   'optic-loss': ['F13', 'An optical link can come up without enough margin. Use the trace to find a large loss event, then verify the two receive levels against sensitivity.'],
   'optic-pair': ['F50', 'Single-strand optics use complementary transmit and receive wavelengths. Two identical units can both transmit without either one hearing its peer.'],
