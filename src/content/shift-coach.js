@@ -1,5 +1,6 @@
 import { iosIs } from '../cli/match.js';
 import { FIRST_TRAIN } from './first-train.js';
+import { PLATFORM_VOICES } from './platform-voices.js';
 import { RESPONSES } from './response.js';
 import { POWER_LIGHT, RESTORE_POE } from './power-light.js';
 import { LOGBOOK } from './logbook.js';
@@ -300,5 +301,15 @@ for (const t of FIRST_TRAIN) {
     {id:'cloud',title:t.fixTitle,where:'WALL',must:true,
       how:'Open M → Cloud. ' + t.walkthrough,learned:t.why,done:goal(0)},
     ...wallProof(t,'Cloud','station'),
+  ];
+}
+
+for (const t of PLATFORM_VOICES) {
+  FIELD_NOTES[t.id] = t.prompt;
+  SHIFT_COACH[t.id] = [
+    inspect('inspect',...t.inspect,t.observation),
+    {id:'audio',title:t.fixTitle,where:'WALL',must:true,
+      how:'Open M → Audio. ' + t.walkthrough,learned:t.why,done:goal(0)},
+    ...wallProof(t,'Audio','audio'),
   ];
 }

@@ -19,6 +19,7 @@ import { dutyGroup } from './duty.mjs';
 import { POWER_LIGHT } from '../../src/content/power-light.js';
 import { LOGBOOK } from '../../src/content/logbook.js';
 import { FIRST_TRAIN } from '../../src/content/first-train.js';
+import { PLATFORM_VOICES } from '../../src/content/platform-voices.js';
 import { BADGES } from '../../src/content/badges.js';
 import { SURVEY } from '../../src/engine/wireless.js';
 import { lobbyCell, controlsFor, shiftRadio } from '../../src/game/wlan.js';
@@ -400,6 +401,97 @@ const GROUPS = {
     await u.ctx.close();
     return u.errors;
   },
+
+  announcements: wallAct(PLATFORM_VOICES,async ({t,p,open,close,command,visit,panel,press})=>{
+    await close();
+    await open(t.inspect[0]);
+    await command(t.inspect[1]);
+    await close();
+    await visit();
+    const report=()=>panel.locator('.pa-report').innerText();
+    const note=()=>panel.locator('.fd-note').innerText();
+    const select=(k,v)=>panel.locator('#op-'+k).selectOption(String(v));
+    const preview=i=>panel.locator('[data-preview="'+i+'"]').click();
+    const deploy=async delta=>{
+      for (const [key,value] of Object.entries(delta)) await select(key,value);
+      await press('apply');
+    };
+    const state=()=>app(p,a=>[a.eng.s.changeSeq,a.eng.s.events.filter(e=>e.type==='audio-test').length,a.lastEval.status]);
+    assert.deepEqual(await nameless(p,'.fd-live'),[]);
+    assert.equal(await panel.locator('.pa-sign').count(),1);
+    if (t.phase===0) {
+      assert.match(await report(),/13 Mb/);
+      await select('mode','Broadcast');
+      await press('speakers');
+      assert.match(await note(),/Apply or reset/);
+      await press('apply');
+      await press('speakers');
+      await press('taps');
+      assert.match(await note(),/2 \/ 2 desk ports/);
+      assert.equal((await state())[2],'open');
+      await deploy({mode:'Multicast'});
+      assert.match(await report(),/Different group/);
+      await deploy({group:'239.42.2.4'});
+      assert.match(await report(),/Frames on UDP 5005 · Wrong UDP port/);
+      assert.equal((await state())[2],'open');
+      await deploy({port:5004});
+    }
+    if (t.phase===1) {
+      await deploy({westTags:'12,42'});
+      await panel.locator('[data-tap="W2"]').click();
+      assert.match(await report(),/W2 \/ VLAN 42/);
+      await panel.locator('[data-tap="W3"]').press('Enter');
+      assert.match(await report(),/W3 \/ VLAN 99/);
+      await deploy({westVlan:42,westTags:'12,42,99'});
+      await press('tags');
+      assert.match(await note(),/99 passed/);
+      assert.equal((await state())[2],'open');
+      await deploy({westTags:'12,42'});
+    }
+    if (t.phase===2) {
+      const before=await state();
+      await preview(1);
+      assert.match(await report(),/No entry/);
+      await preview(2);
+      assert.match(await report(),/East only/);
+      assert.deepEqual(await state(),before,'a preview does not record proof or alter the plant');
+      await deploy({querier:'VLAN 42'});
+      await press('age');
+      assert.match(await note(),/6 \/ 6/);
+      await press('leave');
+      assert.match(await note(),/3 \/ 5/);
+      await deploy({leave:'Check group'});
+    }
+    if (t.phase===3) {
+      await deploy({priority:'Audio first',limit:8});
+      await press('rush');
+      assert.match(await note(),/0 late audio · 80 late captions/);
+      await deploy({priority:'Audio + captions',limit:4});
+      await press('archive');
+      assert.match(await note(),/400 \/ 600/);
+      await deploy({limit:9});
+    }
+    if (t.phase===4) {
+      await preview(2);
+      assert.match(await report(),/Source tag blocked/);
+      await deploy({spareTags:'12,42',spareGroup:'239.42.3.7'});
+      assert.match(await report(),/Wrong UDP port/);
+      await deploy({sparePort:5004});
+      await press('gap');
+      assert.match(await note(),/6 duplicate/);
+      await deploy({misses:5});
+      await press('cut');
+      assert.match(await note(),/6 s to start/);
+      assert.equal((await state())[2],'open');
+      await deploy({misses:3,spareTags:'12,42,99'});
+      await press('cut');
+      assert.match(await note(),/99 passed/);
+      assert.match(await report(),/Workshop VLAN 99\s+Passed/);
+      assert.equal((await state())[2],'open');
+      await deploy({spareTags:'12,42'});
+    }
+    assert.ok(await app(p,a=>a.campaign.evidenceStatus().every(r=>!r.ok)));
+  }),
 
   cloud: wallAct(FIRST_TRAIN, async ({t,open,close,command,visit,panel,press})=>{
     await close();

@@ -12,6 +12,7 @@ import { RESPONSES, responseMission } from './response.js';
 import { POWER_LIGHT, plantMission } from './power-light.js';
 import { LOGBOOK, operationsMission } from './logbook.js';
 import { FIRST_TRAIN, cloudMission } from './first-train.js';
+import { PLATFORM_VOICES, announcementMission } from './platform-voices.js';
 import { BADGES, badgeMission } from './badges.js';
 import { AIRWAVES, wirelessMission } from './airwaves.js';
 import { DISTANCE, distanceMission } from './long-distance.js';
@@ -782,6 +783,7 @@ export const MISSIONS = [
   ...LOGBOOK.map(operationsMission),
   ...BADGES.map(badgeMission),
   ...FIRST_TRAIN.map(cloudMission),
+  ...PLATFORM_VOICES.map(announcementMission),
 ];
 
 export const ACTS = [
@@ -796,6 +798,7 @@ export const ACTS = [
   { id: 8, title: 'ACT VIII · THE LOGBOOK', blurb: 'Reconstruct the timeline, catch an overloaded circuit and leave the next shift a tested configuration.' },
   { id: 9, title: 'ACT IX · BADGES', blurb: 'Trace requests from a signed-in desk to the clinic. Keep the right people in and retire missing devices.' },
   { id: 10, title: 'ACT X · FIRST TRAIN', blurb: 'Bring the departure boards at Central Station online, then keep them working through two outage rehearsals.' },
+  { id: 11, title: 'ACT XI · PLATFORM VOICES', blurb: 'Send one announcement through Central Station. Keep every word and caption on time as listeners leave and the main encoder fails.' },
 ];
 
 // Checkpoints hold only the standard replay path, immediately before a

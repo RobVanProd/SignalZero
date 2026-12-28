@@ -21,6 +21,11 @@ function reading(eng,e) {
   const address = x => x == null ? '' : fmtAddr(x);
   switch (e.type) {
     case 'http':
+      if (e.transcript && e.board?.audio) {
+        const r=e.board.audio;
+        return [from,e.url,'IPv'+(e.family || 4)+' · HTTP '+e.status+' · line '+r.line+
+          ' · East '+r.east+' · West '+r.west+' · captions '+(r.captions?'live':'missing')];
+      }
       return [from,e.url,'IPv' + (e.family || 4) + ' · ' +
         (e.status ? 'HTTP '+e.status : e.code===28 ? 'Connection timed out' : 'Connection failed')];
     case 'ping':
@@ -40,7 +45,7 @@ function reading(eng,e) {
     case 'show': return [from,shown[e.what] || 'Device report','Reviewed'];
     case 'journal': return [from,'Collector journal','Both events visible'];
     default:
-      return [{ 'station-test':'Cloud','ops-test':'Operations','access-test':'Access',
+      return [{ 'station-test':'Cloud','audio-test':'Audio','ops-test':'Operations','access-test':'Access',
         'vpn-test':'Tunnels','plant-test':'Plant' }[e.type] || 'Service wall',
         null,e.value];
   }
@@ -86,6 +91,8 @@ export function checkFeedback(campaign) {
   if (http?.status===200) {
     if (m.id==='M56' && http.url.endsWith('/health'))
       return tip('That response came from the listener. Request /departures to test a worker and its data.');
+    if (m.announcements && http.board)
+      return tip('Fetch /announcements with the body visible. Check the line number and both hall counts from the workstation and IP family on the order.');
     if (m.cloud && http.board)
       return tip('That page works. Match the workstation and IP family on the order. IPv4 and IPv6 use independent addresses and routes.');
     return tip('That page answered. Compare the workstation, name and exact path with the open checks. Different pages can reach different services.');

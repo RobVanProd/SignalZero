@@ -61,4 +61,9 @@ export const PATTERNS = {
   M58:'The visitor can reach the entrance while both worker subnets fail to fetch data. Test the return route and the reply ports. The neighboring subnet must stay excluded.',
   M59:'A normal total can hide uneven placement. Losing East measures West. Losing West measures East. Provision enough surviving workers in either direction.',
   M60:'A working page before a cut proves very little about recovery. Check data freshness separately from elapsed downtime and follow both address families through cache expiry.',
+  M61:'The caption arrives across the same trunk. Count identical streams at the source. Follow one frame to the decoder and check the UDP port, then check a desk outside the audience.',
+  M62:'East hears the call and a caption crosses to West. Trace the audio tag along the shared path first. A single silent speaker left afterward points to a different fault.',
+  M63:'A healthy opening sample can rely on startup reports alone. Compare a membership after its original lifetime with the same uplink immediately after one receiver leaves.',
+  M64:'The baseline is quiet. Under load, separate live packets missing their deadlines from archive packets that never arrive. Check both after a change to scheduling.',
+  M65:'The original encoder can pass every live check while the reserve is unusable. A missed heartbeat tests who starts sending. A cut tests what actually reaches each listener.',
 };

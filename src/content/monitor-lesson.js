@@ -77,7 +77,7 @@ const finals=assignment(failures,(site,fault)=>{
 
 export const MONITOR_LESSON={
   id:'L19',code:'APPRENTICESHIP · LESSON 19',service:'monitor',short:'Monitoring',title:'What the board missed',
-  subtitle:'Match clocks, events and traffic counters',minutes:35,prepares:['M27','M46','M47','M48','M50'],
+  subtitle:'Match clocks, events and traffic counters',minutes:35,prepares:['M27','M46','M47','M48','M50','M63'],
   objectives:['1.4','3.2','3.4','5.3','5.4','5.5'],objectiveNotes:{
     '1.4':'UDP destinations for time, logs, polls and traps','3.2':'Event collection, counter size, baselines and thresholds',
     '3.4':'Synchronize time and identify the selected source','5.3':'Distinguish routing from collection failures',

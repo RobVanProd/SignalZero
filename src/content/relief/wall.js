@@ -7,6 +7,8 @@ import { badgeChecks,ROTA,PUBLISH } from '../../engine/badges.js';
 import { configureBadges,permission } from '../../game/badges.js';
 import { pool,NAT_SOURCE } from '../../engine/station-cloud.js';
 import { deployCloud,cloudTest,regionCut,boardRequest } from '../../game/station-cloud.js';
+import { deployAudio } from '../../game/platform-voices.js';
+import { delivery, measurements, rush } from '../../engine/platform-voices.js';
 
 const fiber = (name,f) => test(name,e=>f(fiberReport(e.s.plant.fiber)));
 const light = fiber('Optical link',r=>result(r.up,'Link up',r.inward.issue || r.outward.issue));
@@ -21,6 +23,11 @@ const ops = cfg => e=>configureOps(e,{...e.s.ops,...cfg});
 const access = cfg => e=>configureBadges(e,{...e.s.badges.config,...cfg});
 const rota = http('Staff rota',STAFF,'https://clinic.ops.example'+ROTA);
 const cloud = cfg => e=>deployCloud(e,{...e.s.cloud.config,...cfg});
+const audio = cfg => e=>deployAudio(e,cfg);
+const sample = (name,key)=>test(name,e=>{
+  const r=measurements(e.s.announcements)[key];
+  return result(r.ok,r.value);
+});
 const platform = test('One lobby request',e=>{
   const r=boardRequest(e);
   return result(r.ok,r.status ? 'HTTP '+r.status : 'No answer');
@@ -148,4 +155,27 @@ export const WALL_TESTS = {
   M60:scenario('In the regional rehearsal, move only the A record. Test after each old DNS answer has expired.',
     cloud({records:'A'}),duringCut(0),duringCut(1),
     'The A record carries the IPv4 address. The unchanged AAAA record still gives the IPv6 client the old region, even on a fresh lookup. Both checks matter at the first train.'),
+  M61:scenario('Send the call by local broadcast. Each decoder accepts broadcast audio on this port.',
+    audio({mode:'Broadcast'}),sample('All six speakers','speakers'),sample('Ticket desks quiet','taps'),
+    'The same single stream fits the trunk. The switch copies the broadcast to every port in the VLAN, including both desks that never subscribed.'),
+
+  M62:scenario('Allow the workshop tag on the West trunk as well. Leave every access port in place.',
+    audio({westTags:'12,42,99'}),sample('Workshop isolated on the trunk','tags'),sample('Speakers and captions','speakers'),
+    'The speakers are still on the right access VLAN. An unintended tag can cross the trunk even when no passenger device uses it.'),
+
+  M63:scenario('Turn off the querier. Sample the program immediately and again at 95 seconds, with nobody leaving.',
+    audio({querier:'Off'}),sample('Startup reports','speakers'),sample('Listeners at 95 seconds','age'),
+    'Fresh reports still populate the switch at startup. Without a querier, those entries expire after 90 seconds. This plant drops unknown groups.'),
+
+  M64:scenario('Give only audio priority. Keep the archive shaper at the rate you selected.',
+    audio({priority:'Audio first'}),
+    test('Captions on time',e=>{const r=rush(e.s.announcements);return result(r.text,r.captions.late+' late');}),
+    test('Voice on time',e=>{const r=rush(e.s.announcements);return result(r.sound,r.voice.late+' late');}),
+    'The scheduler sends audio first, but captions wait behind arriving archive traffic. Late packets are counted even if they arrive intact.'),
+
+  M65:scenario('The reserve loses VLAN 12. Stop the main encoder and observe the backup in both halls.',
+    audio({spareTags:'42'}),
+    test('Six speakers',e=>{const r=delivery(e.s.announcements,{reserve:true});return result(r.total===6,r.total+' / 6 clear');}),
+    test('Captions across the same link',e=>result(delivery(e.s.announcements,{reserve:true}).captions,'Visible','Missing')),
+    'The spare still reaches the audio group over VLAN 42. Its caption traffic cannot cross the reserve trunk without VLAN 12.'),
 };

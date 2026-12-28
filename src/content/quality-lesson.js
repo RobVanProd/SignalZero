@@ -60,7 +60,7 @@ const finals=assignment(failures,(site,cause)=>{
 export const QUALITY_LESSON={
   id:'L20',code:'APPRENTICESHIP · LESSON 20',short:'Voice & queues',service:'quality',title:'Can you hear me now?',
   subtitle:'Diagnose voice quality and shape a transfer',minutes:26,
-  prepares:['M24','M25','M49'],objectives:['1.4','2.2','3.2','5.2','5.4','5.5'],
+  prepares:['M24','M25','M49','M61','M64'],objectives:['1.4','2.2','3.2','5.2','5.4','5.5'],
   objectiveNotes:{
     '1.4':'Voice signaling and interactive traffic','2.2':'Speed and duplex negotiation','3.2':'Flow records and utilization',
     '5.2':'CRC counts during a duplex mismatch','5.4':'Jitter, loss, queuing and traffic shaping','5.5':'Read interface errors before and after a load change',

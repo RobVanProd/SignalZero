@@ -219,7 +219,7 @@ const controlRead = c => c.ran('R1', /^sh\w* (ip )?acc/i) && c.ran('R1', /^sh\w*
 
 export const FLOOR_LESSON = {
   id: 'L05', code: 'APPRENTICESHIP · LESSON 5', service: 'floors', title: 'Two desks, one cable',
-  short: 'VLANs', subtitle: 'Access ports, 802.1Q and guest filtering', minutes: 35, prepares: ['M05','M06','M14'],
+  short: 'VLANs', subtitle: 'Access ports, 802.1Q and guest filtering', minutes: 35, prepares: ['M05','M06','M14','M62'],
   objectives: ['1.4','2.2','4.1','4.3','5.3','5.5'],
   objectiveNotes: { '1.4': 'DNS on UDP and TCP 53, HTTPS on TCP 443', '2.2': 'Access VLANs and allowed tags on a trunk',
     '4.1': 'Separate visitors and staff', '4.3': 'Extended access lists, order and direction',

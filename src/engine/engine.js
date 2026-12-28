@@ -4,6 +4,7 @@ import { batteryReport } from './plant.js';
 import { managementSite, opsFlow, logEvent, traffic, advanceWanCounters } from './operations.js';
 import { badgeChecks, CLINIC, STAFF, ROTA } from './badges.js';
 import { servicePlan,TIMETABLE } from './station-cloud.js';
+import { audioPlan,AUDIO_URL } from './platform-voices.js';
 import { syncTunnels, tunnelFlow } from './vpn.js';
 import { applyStp, tickStp, detectStorms, flood, carries } from './switching.js';
 import { routeTable, l3Ifaces } from './routing.js';
@@ -514,6 +515,15 @@ export class Engine {
     const s = this.s;
     if (s.vpn) syncTunnels(this);
     for (const [n, f] of s.flows.entries()) {
+      if (f.kind === 'announcements') {
+        const policy = audioPlan(s.announcements);
+        const sample = httpRequest(this,s.devices[f.from],AUDIO_URL,{record:false,sport:52412,family:4});
+        const transcript = sample.status===200 && !!sample.board?.audio;
+        const ok = policy.ok && transcript;
+        const detail = policy.ok && !transcript ? 'Check the transcript service' : policy.detail;
+        s.flowState[f.id] = {t:s.t,degraded:false,ok,transcript,detail,links:[]};
+        continue;
+      }
       if (f.kind === 'cloud') {
         const policy = servicePlan(s.cloud);
         const req = httpRequest(this,s.devices[f.from],TIMETABLE,{record:false,sport:52400});

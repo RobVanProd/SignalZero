@@ -6,6 +6,8 @@ import { plantTest, handsetReady } from '../../game/plant.js';
 import { opsTest } from '../../game/operations.js';
 import { accessTest, permission } from '../../game/badges.js';
 import { cloudTest, boardRequest } from '../../game/station-cloud.js';
+import { audioTest } from '../../game/platform-voices.js';
+import { delivery, LINK } from '../../engine/platform-voices.js';
 import { point, probe, gate, b6, records, phone, guest, tcp, dns } from './probes.js';
 import { result, ping, DESK, STAFF, WARD } from '../relief/tools.js';
 
@@ -21,6 +23,12 @@ const plant = instrument('Plant',plantTest);
 const ops = instrument('Operations',opsTest);
 const access = instrument('Access',accessTest);
 const cloud = instrument('Cloud',cloudTest);
+const audio = instrument('Audio',audioTest);
+const opening = point('Hear the opening call','Audio  /  Receiver taps',
+  'This sample plays the current program with all six listeners present and no competing transfer or source failure.', e=>{
+    const r=delivery(e.s.announcements);
+    return result(r.ok,r.total+' / 6 clear · captions '+(r.captions?'live':'missing'));
+  });
 const light = point('Match the optical path','Fiber shelf  /  Receiver',
   'Each receiver needs the right medium, distance and wavelength. With no usable light, look at the optical path before making any IP changes.',e=>{
     const r=fiberReport(e.s.plant.fiber);
@@ -117,4 +125,30 @@ export const WALL = {
       return result(n<=5,n+' min between copies');
     }),cloud('Recover both address families','region',
     'Detection, standby startup and the lifetime of a cached answer all spend the 120-second recovery budget. Test both A and AAAA clients after expiry.')],
+  M61:[board,point('Count source copies','Audio  /  Encoder',
+    'Add every copy on the sender trunk and the 1 Mb/s caption feed. A single speaker test can miss overload when all six are listening.', e=>{
+      const r=delivery(e.s.announcements);
+      return result(r.full,r.copies+' audio · '+r.demand+' / '+LINK+' Mb/s');
+    }),audio('Listen across both halls','speakers',
+    'An IPv4 group identifies listeners. The UDP port tells a decoder which application should receive those frames. Check both when the switch passes traffic but playback fails.')],
+  M62:[point('Listen in East','Audio  /  East switch',
+    'These speakers use the same source but branch before the West trunk. Three complete calls here establish a working control.',e=>{
+      const n=delivery(e.s.announcements).east;
+      return result(n===3,n+' / 3 clear');
+    }),audio('Trace tagged frames to West','tags',
+    'Compare the tags that reach the other end of the trunk. Audio and captions are separate. A workshop frame should stay behind.'),
+    audio('Check every access port','speakers',
+    'Once the trunk carries audio, compare each decoder with its neighbor to find a local access VLAN issue.')],
+  M63:[opening,audio('Keep memberships current','age',
+    'A fresh membership lasts 90 seconds here. Take a later sample and count unwanted copies even if the expected listeners still receive traffic.'),
+    audio('Keep West after one leave','leave',
+    'A leave at one speaker travels up a shared link. Test the remaining five listeners before another general query can mask a fault.')],
+  M64:[opening,audio('Time the live classes','rush',
+    'A late packet can miss playback even when it eventually arrives. The counter checks each 10 ms window for voice and captions.'),
+    audio('Finish the backup','archive',
+    'A quiet queue can also mean the source was held back. Compare delivered packets with the 600 that entered the transfer.')],
+  M65:[opening,audio('Ignore a missing heartbeat','gap',
+    'A missed monitor packet can leave the program intact. Check the sender count even if a second stream misses its listeners.'),
+    audio('Receive the standby program','cut',
+    'Add detection and startup time, then check sound and captions at the receivers. A running encoder can still use the wrong destination.')],
 };

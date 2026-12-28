@@ -90,7 +90,7 @@ export const RECOVERY_REMEDIES={
 };
 export const RECOVERY_LESSON={
   id:'L14',code:'APPRENTICESHIP · LESSON 14',service:'recovery',short:'Recovery',title:'The last good copy',
-  subtitle:'Balance two zones and open the reserve clinic',minutes:30,prepares:['M29','M56','M59','M60'],
+  subtitle:'Balance two zones and open the reserve clinic',minutes:30,prepares:['M29','M56','M59','M60','M65'],
   objectives:['1.2','1.3','1.6','3.3','5.4'],objectiveNotes:{
     '1.2':'Separate the proxy listener from the load balancer’s eligible workers',
     '1.3':'Scale a virtual private cloud across two availability zones',

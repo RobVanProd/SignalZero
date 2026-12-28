@@ -184,6 +184,21 @@ export const BRIEF_CHECKS = {
   M60: check('The AAAA record', 'The MX record',
     'AAAA provides the IPv6 address. MX directs mail. Clients can keep an earlier A or AAAA result for its remaining lifetime.',
     'Compare the IPv4 and IPv6 clients before and after the cached records expire.'),
+  M61: check('Multicast with membership learning', 'Broadcast to the VLAN',
+    'Both methods put one stream on the shared cable. Broadcast also reaches ticket desks. IGMP snooping lets the switch learn the ports that want a multicast group.',
+    'Compare the stream count at the encoder and the audio count on a desk port.'),
+  M62: check('No, check the allowed tags', 'Yes, a working cable passes all VLANs',
+    'A trunk can pass one VLAN while filtering another. An access port still needs the correct assignment at the end of the path.',
+    'Probe each tag and compare the three West receivers individually.'),
+  M63: check('Whether anyone else is listening', 'Whether the link is full duplex',
+    'A single leave message identifies a listener that stopped. Other receivers behind that uplink may still need the group.',
+    'Disconnect W3 on a copy. Watch W1 and W2 immediately afterward.'),
+  M64: check('Yes, the queue can fill during a burst', 'No, the average leaves room',
+    'A low average can hide a busy interval. A packet can arrive intact but too late for its playback window.',
+    'Compare the late counters with delivered archive packets under the same load.'),
+  M65: check('Both encoders could send at once', 'The switch would elect one encoder',
+    'The switch forwards matching traffic from both sources. The encoders have to coordinate who is on air.',
+    'Compare active senders after one lost heartbeat with recovery time after a real cut.'),
 };
 
 // Keep the two positions balanced and stable within an incident. Nothing

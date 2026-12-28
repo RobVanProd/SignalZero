@@ -3,6 +3,7 @@ import { flushNeigh } from './neighbor.js';
 import { accessSite, certificateProblem, protectedRoute } from './badges.js';
 import { intakeResponse } from './intake.js';
 import { BOARD, boardResponse } from './station-cloud.js';
+import { AUDIO_PATH, audioResponse } from './platform-voices.js';
 import { fmtIp, parseIp, inSubnet, isApipa } from './ipv4.js';
 import { parseDhcpd, dhcpdRefusal, subnetOptions, isAuthoritative, networkKey } from './parsers/dhcpd.js';
 import { parseZone, zoneLoadFailure } from './parsers/zone.js';
@@ -1003,7 +1004,10 @@ export function httpRequest(eng, client, url, opts = {}) {
         certNames:names,problem} };
   }
   const managed = eng.s.badges && server.id === accessSite(eng).app && protectedRoute(eng,client.id,u,opts.record ?? true);
-  const board = eng.s.cloud && site.station && u.host === BOARD && boardResponse(eng.s.cloud,server.id,u.path,win.sport);
+  // Announcements share the public board's worker pool and timetable data.
+  const audio = eng.s.announcements && u.path===AUDIO_PATH;
+  let board = eng.s.cloud && site.station && u.host === BOARD && boardResponse(eng.s.cloud,server.id,audio ? '/departures' : u.path,win.sport);
+  if (audio && board?.status===200) board=audioResponse(eng.s.announcements,board);
   const intake = eng.s.continuity && server.id==='SRV' && u.path==='/intake' && intakeResponse(eng.s.continuity,win.sport);
   const route = intake || board || managed || site.routes?.[u.path] || site.routes?.['*'] || { status: 404, body: '<html><head><title>404 Not Found</title></head></html>', type: 'text/html' };
   const status = route.status;
