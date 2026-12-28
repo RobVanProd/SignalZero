@@ -476,3 +476,34 @@ test('ssh takes -p and -v in any order, lists its options, and says when the use
   assert.equal(sess.ssh.user, 'admin');
   assert.ok(eng);
 });
+
+test('a default route without a gateway is taken with a warning', () => {
+  const { run } = consoleOn('EDGE-RTR'), warning = '%Default route without gateway, if not a point-to-point interface, may impact performance';
+  run('enable', 'configure terminal');
+  assert.equal(text(run('ip route 0.0.0.0 0.0.0.0 g0/0')), warning);
+  assert.equal(text(run('ip route 0.0.0.0 0.0.0.0 g0/0 203.0.113.1 5')), '');
+  assert.equal(text(run('ip route 10.77.0.0 255.255.0.0 g0/0')), '');
+  assert.match(text(run('do show running-config')), /^ip route 0\.0\.0\.0 0\.0\.0\.0 GigabitEthernet0\/0$/m);
+});
+
+test('a NAT rule in use is removed only after yes, and its translations with it; overload may be left out', () => {
+  const { eng, run } = consoleOn('EDGE-RTR', 3), d = eng.s.devices['EDGE-RTR'];
+  execute(eng, createSession(eng, 'DISPATCH-01'), 'ping -n 1 203.0.113.20');
+  const rows = () => text(run('do show ip nat translations')).split('\n').filter(l => /^(icmp|tcp|udp)/.test(l)).length;
+  const no = 'no ip nat inside source list NAT-INSIDE interface GigabitEthernet0/0 overload';
+  run('enable', 'configure terminal');
+  assert.ok(rows() > 0);
+  for (const answer of ['', 'no']) {
+    assert.equal(run(no).prompt, 'Dynamic mapping in use, do you want to delete all entries? [no]: ');
+    assert.equal(run(answer).prompt, 'EDGE-RTR(config)#');
+    assert.deepEqual([d.nat.length, rows() > 0], [1, true], 'Enter keeps the rule');
+  }
+  run(no, 'yes');
+  assert.deepEqual([d.nat.length, rows()], [0, 0]);
+  const r = run('ip nat inside source list NAT-INSIDE interface GigabitEthernet 0/0');
+  assert.match(r.lines[0].text, /always translates with "overload"/);
+  assert.deepEqual(run('ip nat inside source list NAT-INSIDE interface g0/0 overload').lines, []);
+  assert.match(text(run('do show running-config')), /^ip nat inside source list NAT-INSIDE interface GigabitEthernet0\/0 overload$/m);
+  assert.equal(run(no).prompt, 'EDGE-RTR(config)#', 'without translations there is no question');
+  assert.equal(d.nat.length, 0);
+});

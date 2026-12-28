@@ -10,6 +10,7 @@ import { l3Ifaces } from '../engine/routing.js';
 import { addIpv6Grammar, runIpv6, answerPing6, OIF_PROMPT } from './ios-ipv6.js'; // ---- ipv6
 import { NOT_SIMULATED, SECTIONS, sectionOf } from './ios-known.js';
 import { remark } from './shell.js';
+import { natRows } from '../engine/nat.js';
 import { showIpv6AccessList } from './ios-show6.js';
 import { addOspfGrammar, addLineGrammar, ospfHandle, confirmAnswer } from './ios-ospf.js'; // ---- ospf (Act II)
 
@@ -353,8 +354,10 @@ function buildGrammar(kind) {
     g.add(cfg, 'no access-list <NUM:num> <LINE:rest>', 'no-acl-num');
     g.add(cfg, 'ip dhcp relay information trust-all', 'relay-trust-all');
     g.add(cfg, 'no ip dhcp relay information trust-all', 'relay-trust-all');
-    g.add(cfg, 'ip nat inside source list <WORD:acl> interface <IF> overload', 'nat-rule');
-    g.add(cfg, 'no ip nat inside source list <WORD:acl> interface <IF> overload', 'no-nat-rule');
+    for (const o of [' overload', '']) {
+      g.add(cfg, `ip nat inside source list <WORD:acl> interface <IF>${o}`, 'nat-rule');
+      g.add(cfg, `no ip nat inside source list <WORD:acl> interface <IF>${o}`, 'no-nat-rule');
+    }
     g.add(['acl-ext', 'acl-std'], 'permit <LINE:rest>', 'ace');
     g.add(['acl-ext', 'acl-std'], 'deny <LINE:rest>', 'ace');
     g.add(['acl-ext', 'acl-std'], '<NUM:seq> <LINE:rest>', 'ace-seq');
@@ -599,7 +602,23 @@ function answerCopy(eng, dev, sess, raw) {
   return { lines: [remark('training image: this copy can only go to startup-config, so nothing was saved. Press Enter at the question to take that name.')] };
 }
 
-const ANSWERS = { 'ping6-oif': answerPing6, 'copy-start': answerCopy };
+/** The translations made with the address of this outside interface. */
+const rowsOf = (eng, dev, iface) => natRows(eng, dev.id).filter(r => r.outside === (dev.ports[iface] || dev.subifs[iface])?.ip?.addr);
+
+/** "no ip nat inside source ..." while its translations are in the table: only yes removes the rule, and them with it. */
+function answerNat(eng, dev, sess, raw) {
+  const { acl, iface } = sess.confirm;
+  sess.confirm = null;
+  if (!/^\s*y(es?)?\s*$/i.test(raw)) return { lines: [] };
+  const rows = rowsOf(eng, dev, iface);
+  eng.s.natLog = eng.s.natLog.filter(r => !rows.includes(r));
+  dev.nat = dev.nat.filter(r => !(r.acl === acl && r.iface === iface));
+  dev.cfgAt = eng.s.t;
+  eng.mutated(`${dev.hostname}: no ip nat inside source list ${acl} interface ${longIf(iface)}`);
+  return { lines: [], changed: true };
+}
+
+const ANSWERS = { 'nat-del': answerNat, 'ping6-oif': answerPing6, 'copy-start': answerCopy };
 
 /** Execute one line. Returns { lines, prompt, changed, clear }. `before`: columns taken by what stands in front of `raw` when it follows "do". */
 export function iosExecute(eng, sess, raw, before = null) {
@@ -1008,6 +1027,7 @@ function run(handler, ctx) {
       if (args.label) r.name = args.label;
       if (exists) { if ((exists.ad ?? 1) !== r.ad || (r.name && exists.name !== r.name)) { exists.ad = r.ad; if (r.name) exists.name = r.name; mut(ctx); } return done(); }
       dev.routes.push(r);
+      if (!r.len && r.nh === null) L.push('%Default route without gateway, if not a point-to-point interface, may impact performance');
       mut(ctx);
       return done();
     }
@@ -1118,9 +1138,15 @@ function run(handler, ctx) {
     }
     case 'nat-rule': {
       if (!dev.nat.some(r => r.acl === args.acl && r.iface === args.if)) { dev.nat.push({ acl: args.acl, iface: args.if, overload: true }); mut(ctx); }
+      if (!ctx.cmd.template.endsWith('overload')) note('simulator: this image always translates with "overload", so the rule was stored with it.');
       return done();
     }
-    case 'no-nat-rule': dev.nat = dev.nat.filter(r => !(r.acl === args.acl && r.iface === args.if)); mut(ctx); return done();
+    case 'no-nat-rule': {
+      if (!dev.nat.some(r => r.acl === args.acl && r.iface === args.if)) return done();
+      if (rowsOf(eng, dev, args.if).length) sess.confirm = { kind: 'nat-del', prompt: 'Dynamic mapping in use, do you want to delete all entries? [no]: ', acl: args.acl, iface: args.if };
+      else { dev.nat = dev.nat.filter(r => !(r.acl === args.acl && r.iface === args.if)); mut(ctx); }
+      return done();
+    }
 
     // ---------------- interface
     // Recovering an err-disabled port takes "shutdown" then "no shutdown"; "no shutdown" alone leaves it err-disabled.
