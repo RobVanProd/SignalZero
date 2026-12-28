@@ -2463,6 +2463,7 @@ const GROUPS = {
       await p.waitForSelector('.ex .x-record');
       assert.equal(await p.locator('.ex .xb').count(), 25);
       assert.equal(await p.locator('#title').count(), 0);
+      assert.match(await p.textContent('.ex .x-plan'), /N10-009 retires in 2027.+N10-010/, 'says that this exam will end');
       assert.deepEqual(await nameless(p, '.ex'), []);
       await p.keyboard.press('Escape');
       assert.deepEqual(await p.evaluate(() => [document.querySelectorAll('#ui > .overlay').length, document.querySelectorAll('#title').length]), [0, 1]);
@@ -2513,6 +2514,25 @@ const GROUPS = {
       await p.waitForFunction(() => window.__SZ__.exam().st.read['2.4']);
       assert.deepEqual(await read(), ['2.4']);
       await p.evaluate(() => { const e = window.__SZ__.exam(); e.st.read = {}; e.keep(); e.show('record'); });
+      await p.keyboard.press('Escape');
+    });
+    await check('course: a page says what its abbreviations stand for, on a tap and in a list; a question does not', async () => {
+      await p.click('text=Continue the course');
+      await p.evaluate(() => window.__SZ__.exam().show('manual', { objective: '1.4' }));
+      const ftp = p.locator('.x-page .x-abbr', { hasText: /^FTP$/ }).first(), long = p.locator('.x-page .x-long >> visible=true');
+      assert.equal(await long.count(), 0);
+      await ftp.click();
+      assert.match(await long.textContent(), /^ \(File Transfer Protocol: /);
+      await ftp.click();
+      assert.equal(await long.count(), 0);
+      await p.locator('.x-letters summary').focus();
+      assert.equal(await p.locator('.x-letters table >> visible=true').count(), 0);
+      await p.keyboard.press('Enter');
+      assert.equal(await p.locator('.x-letters tbody tr >> visible=true').count(), +/\d+/.exec(await p.textContent('.x-letters summary'))[0]);
+      await p.click('.x-foot >> text=Practice 1.4');
+      await p.waitForSelector('.ex .x-q');
+      assert.equal(await p.locator('.ex .x-abbr').count(), 0);
+      await p.evaluate(() => window.__SZ__.exam().show('record'));
       await p.keyboard.press('Escape');
     });
     await check('course: an incident opened from a page leads back to that page', async () => {
@@ -3049,7 +3069,7 @@ const GROUPS = {
       const all = async (list, one) => { const bad = []; for (let i = 0; i < list.length; i += 100) bad.push(...await p.evaluate(`(list => list.flatMap(${one}))(${JSON.stringify(list.slice(i, i + 100))})`)); return bad; };
       await check(`${what}: everything the course can show fits the screen: all pages, questions, answers, drills and exercises`, async () => {
         await p.evaluate(() => { window.show = (v, a) => { const e = window.__SZ__.exam(); e.drop(); e.open(v, a); return e.view; }; });
-        assert.deepEqual(await all([...new Set(course.all().map(i => course.objectiveOf(i)))], o => { window.show('manual', { objective: o }); for (const b of document.querySelectorAll('.ex .x-ask .btn')) b.click(); return window.look(`page ${o}`); }), []);
+        assert.deepEqual(await all([...new Set(course.all().map(i => course.objectiveOf(i)))], o => { window.show('manual', { objective: o }); for (const b of document.querySelectorAll('.ex .x-ask .btn, .ex .x-abbr')) b.click(); document.querySelector('.ex .x-letters').open = true; return window.look(`page ${o}`); }), []);
         assert.deepEqual(await all(course.all(), id => {
           const v = window.session?.session ? window.session : (window.session = window.show('practice', { ids: [id], start: true })), s = v.session;
           Object.assign(s, { queue: [{ id, turn: 1, seed: 7 }], i: 0, asked: new Set() }); s.load(); v.shown();
