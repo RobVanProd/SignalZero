@@ -220,6 +220,9 @@ function ifStatus(eng, d, p) {
   return { status: d.kind === 'switch' && p.mode === 'access' && !knowsVlan(d, p.accessVlan) ? 'inactive' : 'connected', up: true, line: 'up', speed: ls.speed, duplex: ls['duplex' + side], ls };
 }
 
+/** A subinterface goes down with its port: shutting the port makes both administratively down. */
+export const subShut = (d, s) => !s.adminUp || !d.ports[s.parent].adminUp;
+
 export function showIpIntBrief(eng, d) {
   const L = [`${pad('Interface', 23)}${pad('IP-Address', 16)}OK? Method Status                Protocol`];
   const row = (name, ipText, status, proto) => L.push(`${pad(longIf(name), 23)}${pad(ipText, 16)}YES ${pad(ipText === 'unassigned' ? 'unset' : 'NVRAM', 7)}${pad(status, 22)}${proto}`);
@@ -230,7 +233,7 @@ export function showIpIntBrief(eng, d) {
     row(p.name, p.ip ? fmtIp(p.ip.addr) : 'unassigned', status, st.up ? 'up' : 'down');
     if (d.kind === 'router') {
       for (const s of Object.values(d.subifs).filter(x => x.parent === p.name).sort((a, b) => a.vlan - b.vlan)) {
-        const sstatus = !s.adminUp ? 'administratively down' : st.up ? 'up' : 'down';
+        const sstatus = subShut(d, s) ? 'administratively down' : st.up ? 'up' : 'down';
         row(s.name, s.ip ? fmtIp(s.ip.addr) : 'unassigned', sstatus, s.adminUp && st.up ? 'up' : 'down');
       }
     }
@@ -264,7 +267,7 @@ export function showInterface(eng, d, name) {
     const parent = d.ports[sub.parent];
     const st = ifStatus(eng, d, parent);
     return [
-      `${longIf(name)} is ${!sub.adminUp ? 'administratively down' : st.up ? 'up' : 'down'}, line protocol is ${sub.adminUp && st.up ? 'up' : 'down'}`,
+      `${longIf(name)} is ${subShut(d, sub) ? 'administratively down' : st.up ? 'up' : 'down'}, line protocol is ${sub.adminUp && st.up ? 'up' : 'down'}`,
       `  Hardware is Gigabit Ethernet, address is ${macCisco(parent.mac)} (bia ${macCisco(parent.mac)})`,
       sub.description ? `  Description: ${sub.description}` : null,
       sub.ip ? `  Internet address is ${fmtIp(sub.ip.addr)}/${sub.ip.len}` : '  Internet address is unassigned',
@@ -758,7 +761,7 @@ export function showIpInterface(eng, d, name) {
     const c = d.ports[n] || d.subifs?.[n];
     if (!c) return ['% Invalid input detected: no such interface'];
     const st = ifStatus(eng, d, d.ports[c.parent || n]);
-    const admin = c.parent ? !c.adminUp : st.admin; // same rule as "show ip interface brief"
+    const admin = c.parent ? subShut(d, c) : st.admin; // same rule as "show ip interface brief"
     L.push(`${longIf(n)} is ${admin ? 'administratively down' : st.up ? 'up' : 'down'}, line protocol is ${!admin && st.up ? 'up' : 'down'}`);
     if (!c.ip) { L.push('  Internet protocol processing disabled'); continue; }
     const helpers = c.helpers || [];

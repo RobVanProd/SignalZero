@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../../src/engine/engine.js';
+import { parseIp as ip } from '../../src/engine/ipv4.js';
 import { buildDistrict } from '../../src/content/district.js';
 import { createSession, execute } from '../../src/cli/index.js';
 import { buildMissionStart, MISSIONS } from '../../src/content/missions.js';
@@ -400,4 +401,50 @@ test('copy running-config startup-config asks for the file name; Enter saves, an
   assert.equal(saved(), 2);
   assert.match(text(run('show startup-config')), /^hostname LAB$/m);
   assert.deepEqual(run('write memory').lines, ['Building configuration...', '[OK]'], 'the short form does not ask');
+});
+
+test('the subinterfaces of a shut port are administratively down as well, on every page that shows them', () => {
+  const { run } = consoleOn('EDGE-RTR', 11);
+  run('enable', 'configure terminal', 'interface g0/1', 'shutdown');
+  assert.match(text(run('do show ip interface brief')), /^GigabitEthernet0\/1\.10 .* administratively down down$/m);
+  for (const line of ['show interfaces g0/1.10', 'show ip interface g0/1.10', 'show ip ospf interface g0/1.10']) assert.match(text(run(`do ${line}`)), /^GigabitEthernet0\/1\.10 is administratively down, line protocol is down/m, line);
+  assert.match(text(run('do show ipv6 interface brief')), /^GigabitEthernet0\/1\.10 +\[administratively down\/down\]$/m);
+  assert.doesNotMatch(text(run('do show running-config interface g0/1.10')), /shutdown/, 'it was not shut itself');
+});
+
+test('ip address says what is wrong with a mask or an address, and warns of a /31', () => {
+  const { eng, run } = consoleOn('EDGE-RTR'), port = eng.s.devices['EDGE-RTR'].ports['Gi0/2'];
+  run('enable', 'configure terminal', 'interface g0/2');
+  for (const [typed, said] of [
+    ['10.99.0.1 255.0.255.0', 'Bad mask 0xFF00FF00 for address 10.99.0.1'], ['10.99.0.1 0.0.0.255', 'Bad mask 0x000000FF for address 10.99.0.1'],
+    ['127.0.0.1 255.0.0.0', 'Not a valid host address - 127.0.0.1'], ['0.0.0.1 255.255.255.0', 'Not a valid host address - 0.0.0.1'], ['224.0.0.1 255.255.255.0', 'Not a valid host address - 224.0.0.1'],
+    ['10.99.0.1 255.255.255.255', 'Bad mask /32 for address 10.99.0.1'], ['10.99.0.0 255.255.255.0', 'Bad mask /24 for address 10.99.0.0'], ['10.99.0.255 255.255.255.0', 'Bad mask /24 for address 10.99.0.255'],
+  ]) { assert.equal(text(run(`ip address ${typed}`)), said); assert.equal(port.ip, null, typed); }
+  assert.equal(text(run('ip address 10.99.0.0 255.255.255.254')), '% Warning: use /31 mask on non point-to-point interface cautiously');
+  assert.equal(port.ip.len, 31);
+});
+
+test('an overlapping address: refused on an open port, stored on a shut one, which then does not open', () => {
+  const { eng, run } = consoleOn('EDGE-RTR'), d = eng.s.devices['EDGE-RTR'], port = d.ports['Gi0/2'];
+  const line = '% 10.42.10.0 overlaps with GigabitEthernet0/1.10', refused = `${line}\nGigabitEthernet0/2: incorrect IP address assignment`;
+  run('enable', 'configure terminal', 'interface g0/2');
+  assert.equal(text(run('ip address 10.42.10.77 255.255.255.0')), line);
+  assert.match(text(run('do show running-config interface g0/2')), /^ ip address 10\.42\.10\.77 255\.255\.255\.0\n shutdown$|^ ip address 10\.42\.10\.77 255\.255\.255\.0$[\s\S]*^ shutdown$/m);
+  assert.equal(text(run('no shutdown')), refused);
+  assert.equal(port.adminUp, false);
+  assert.equal(text(run('ip address 10.99.0.1 255.255.255.0', 'no shutdown')), '');
+  assert.equal(port.adminUp, true);
+  assert.equal(text(run('ip address 10.42.10.77 255.255.255.0')), refused);
+  assert.equal(port.ip.addr >>> 0, ip('10.99.0.1'));
+});
+
+test('a port without a link logs that it was shut and that it was opened', () => {
+  const { eng, run } = consoleOn('EDGE-RTR'), log = eng.s.devices['EDGE-RTR'].logging;
+  run('enable', 'configure terminal', 'interface g0/2');
+  const said = line => { const n = log.length; run(line); return log.slice(n).map(l => l.text.replace(/^\*.*?: /, '')); };
+  assert.deepEqual(said('no shutdown'), ['%LINK-3-UPDOWN: Interface GigabitEthernet0/2, changed state to down']);
+  assert.deepEqual(said('no shutdown'), [], 'it was open already');
+  assert.deepEqual(said('shutdown'), ['%LINK-5-CHANGED: Interface GigabitEthernet0/2, changed state to administratively down']);
+  run('interface g0/0');
+  assert.deepEqual(said('shutdown').map(l => l.split(':')[0]).slice(0, 2), ['%LINK-5-CHANGED', '%LINEPROTO-5-UPDOWN'], 'with a link: the pair, once');
 });

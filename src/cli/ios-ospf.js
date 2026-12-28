@@ -476,7 +476,7 @@ export function showIpOspfInterfaceBrief(eng, d) {
 function ifLineState(eng, d, name) {
   const cfg = d.ports[name] || d.subifs?.[name];
   const port = d.ports[parentIf(name)];
-  const admin = d.subifs?.[name] ? !cfg.adminUp : !port.adminUp;
+  const admin = !cfg.adminUp || !port.adminUp;
   const up = l3Ifaces(eng, d).find(i => i.name === name)?.up ?? eng.portUp(d.id, parentIf(name));
   return `${longIf(name)} is ${admin ? 'administratively down' : up ? 'up' : 'down'}, line protocol is ${!admin && up ? 'up' : 'down'}`;
 }

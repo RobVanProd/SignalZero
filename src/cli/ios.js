@@ -3,7 +3,7 @@
 import { Grammar, caretLines, tokenize, sameAce, common, numFit, wordFit } from './parser.js';
 import * as S from './ios-show.js';
 import { LEVELS } from '../engine/operations.js';
-import { fmtIp, parseIp, maskToPrefix, networkOf, overlaps, fmtMask, inSubnet, wildcardMatch } from '../engine/ipv4.js';
+import { fmtIp, parseIp, maskToPrefix, networkOf, overlaps, fmtMask, inSubnet, wildcardMatch, broadcastOf } from '../engine/ipv4.js';
 import { longIf, canonIf, parentIf, portDefaults } from '../engine/model.js';
 import { initialTtl } from '../engine/trace.js';
 import { l3Ifaces } from '../engine/routing.js';
@@ -422,7 +422,7 @@ function buildGrammar(kind) {
     g.add(ifm, 'no ip dhcp snooping trust', 'snoop-untrust');
   }
   if (kind === 'router') {
-    g.add(ifm, 'ip address <IP> <MASK>', 'ip-addr');
+    g.add(ifm, 'ip address <IP> <SUBNET:mask>', 'ip-addr');
     g.add(ifm, 'no ip address', 'no-ip-addr');
     g.add(ifm, 'no ip address <IP> <MASK>', 'no-ip-addr');
     g.add(ifm, 'ip dhcp relay information trusted', 'relay-trust');
@@ -1119,8 +1119,20 @@ function run(handler, ctx) {
 
     // ---------------- interface
     // Recovering an err-disabled port takes "shutdown" then "no shutdown"; "no shutdown" alone leaves it err-disabled.
-    case 'shut': for (const p of ifTargets(ctx)) { p.adminUp = false; p.errDisabled = null; } mut(ctx); return done();
-    case 'noshut': for (const p of ifTargets(ctx)) p.adminUp = true; mut(ctx); return done();
+    case 'shut': case 'noshut': {
+      const open = handler === 'noshut', silent = []; // ports that change without a link: the engine reports the others
+      for (const p of ifTargets(ctx)) {
+        const changes = p.adminUp !== open, linked = !p.parent && eng.portUp(dev.id, p.name);
+        p.adminUp = open;
+        const clash = changes && open && dev.kind === 'router' && overlapAfter(dev, p.name);
+        if (clash) { p.adminUp = false; L.push(clash.text, `${longIf(clash.name)}: incorrect IP address assignment`); continue; }
+        if (changes && !p.parent && !linked) silent.push(p);
+        if (!open) p.errDisabled = null;
+      }
+      mut(ctx);
+      for (const p of silent) if (!eng.portUp(dev.id, p.name)) eng.syslog(dev, open ? '%LINK-3-UPDOWN' : '%LINK-5-CHANGED', `Interface ${longIf(p.name)}, changed state to ${open ? 'down' : 'administratively down'}`);
+      return done();
+    }
     case 'poe-auto': case 'poe-never':
       for (const p of ifTargets(ctx)) p.poeOff = handler === 'poe-never';
       mut(ctx);
@@ -1177,16 +1189,17 @@ function run(handler, ctx) {
       const [t] = ifTargets(ctx);
       const name = sess.ctx.sub || sess.ctx.iface;
       if (sess.ctx.sub && t.vlan === null) { L.push('% Configuring IP routing on a LAN subinterface is only allowed if that', 'subinterface is already configured as part of an IEEE 802.10, IEEE 802.1Q,', 'or ISL vLAN.'); return done(); }
-      const net = networkOf(args.ip, args.mask);
-      if (args.mask < 31 && (args.ip === net || args.ip === (net | (~(0xffffffff << (32 - args.mask)) >>> 0)) >>> 0)) { L.push('Bad mask /' + args.mask + ' for address ' + fmtIp(args.ip)); return done(); }
-      for (const other of allL3(dev)) {
-        if (other.name === name || !other.ip) continue;
-        if (overlaps(args.ip, args.mask, other.ip.addr, other.ip.len)) {
-          L.push(`% ${fmtIp(net)} overlaps with ${longIf(other.name)}`);
-          return done();
-        }
+      const len = maskToPrefix(fmtIp(args.mask)), first = args.ip >>> 24;
+      if (!len) { L.push(`Bad mask 0x${args.mask.toString(16).toUpperCase().padStart(8, '0')} for address ${fmtIp(args.ip)}`); return done(); } // with holes, or a wildcard
+      if (first === 0 || first === 127 || first >= 224) { L.push(`Not a valid host address - ${fmtIp(args.ip)}`); return done(); }
+      if (len === 32 || (len < 31 && [networkOf(args.ip, len), broadcastOf(args.ip, len)].includes(args.ip))) { L.push(`Bad mask /${len} for address ${fmtIp(args.ip)}`); return done(); }
+      const clash = allL3(dev).filter(o => o.name !== name).map(o => overlapText({ ip: { addr: args.ip, len } }, o)).find(Boolean);
+      if (clash) {
+        L.push(clash);
+        if (!isShut(dev, t)) { L.push(`${longIf(name)}: incorrect IP address assignment`); return done(); } // a shut one keeps the address and stays down with it
       }
-      t.ip = { addr: args.ip, len: args.mask };
+      if (len === 31) L.push('% Warning: use /31 mask on non point-to-point interface cautiously');
+      t.ip = { addr: args.ip, len };
       mut(ctx);
       return done();
     }
@@ -1291,6 +1304,19 @@ function allL3(dev) {
   for (const p of Object.values(dev.ports)) if (p.ip) out.push({ name: p.name, ip: p.ip });
   for (const s of Object.values(dev.subifs || {})) if (s.ip) out.push({ name: s.name, ip: s.ip });
   return out;
+}
+
+const isShut = (dev, p) => (p.parent ? S.subShut(dev, p) : !p.adminUp);
+
+const overlapText = (a, b) => (overlaps(a.ip.addr, a.ip.len, b.ip.addr, b.ip.len) ? `% ${fmtIp(networkOf(a.ip.addr, a.ip.len))} overlaps with ${longIf(b.name)}` : null);
+
+/** The first address of a port (or its subinterfaces) that now stands in the network of another open interface. */
+function overlapAfter(dev, port) {
+  const open = allL3(dev).filter(x => !isShut(dev, dev.ports[x.name] || dev.subifs[x.name]));
+  for (const a of open.filter(x => x.name === port || dev.subifs[x.name]?.parent === port)) {
+    for (const b of open) { const text = b.name !== a.name && overlapText(a, b); if (text) return { name: a.name, text }; }
+  }
+  return null;
 }
 
 function l3Owns(dev, ip) { return allL3(dev).some(x => x.ip.addr === ip); }
