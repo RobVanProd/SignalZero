@@ -37,7 +37,7 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 
 3. **Check what stuck.** Choose **Try three questions** on the repair receipt. Come back at least a day after your first solo repair and choose **Recheck**. The old settings will fail on the new site.
 
-4. **Try another site.** On the title, open **Practice sets** and choose [1.1](https://robvanprod.github.io/SignalZero/?practice=1.1). Swap the patch leads on a working copy and see which outlets fail. Use **First stop** in the trace, fix the copy and compare your reasoning. Trace the two wrong connections in R01, then separate phone and PC traffic on a shared jack in R03 solo. Run the practical to track how a frame changes between hops.
+4. **Try another site.** On the title, open **Practice sets** and choose [1.1](https://robvanprod.github.io/SignalZero/?practice=1.1). Predict what happens when a lead goes into a console jack. Use **First stop** in the trace to find the break, repair the copy and check your reasoning. Then swap two leads and predict whether the third outlet will stay up. Trace the two wrong connections in R01, then separate phone and PC traffic on a shared jack in R03 solo. Run the practical to track how a frame changes between hops.
 
 If you already know the basics, choose **Begin night shift** for the campaign or **Network+ course** for the manual, questions and timed exams. The title also offers **Training route** at any time.
 
@@ -117,7 +117,7 @@ A report starts with the measurements you used to close the call. The coach expl
 
 At the end of each of the 70 incidents, **Call from relief** changes one part of a copy of your network. Read the two original measurements and predict which checks still pass. Compare the new readings, or use **Show me** for an explanation. Your shift, hints and course record stay as they were.
 
-Choose **Try it at another site** on an incident report for a related work order. The current shift stays paused. Close the order to unlock the comparison, then return to the original report. You can also reopen the latest report through **Incident replay**.
+Under **Try it at another site** on an incident report, choose **Guided** or **Solo** for a related work order. The current shift stays paused. Close the order to unlock the comparison, then return to the original report. You can also reopen the latest report through **Incident replay**.
 
 In **Mutual Aid** (M21–M30), **M → Remote site** opens a second instrument on the service wall. Deploy and test there, then check the local endpoint.
 
@@ -240,6 +240,8 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 ![Optical link at the Rack C handoff](docs/screenshots/plant.jpg)
 ![Reviewing clinic permissions with two managed identities](docs/screenshots/access.jpg)
 ![Recovery of the station board](docs/screenshots/station.jpg)
+![W2 goes silent when W3 leaves the station announcement group](docs/screenshots/audio.jpg)
+![A draft address plan overlaps the till and chiller subnets at the market](docs/screenshots/market.jpg)
 ![Checking what a DNS reply means with the duty engineer](docs/screenshots/engineer.jpg)
 ![Incident report](docs/screenshots/debrief.jpg)
 ![Closing an independent night ticket](docs/screenshots/ticket-closed.jpg)

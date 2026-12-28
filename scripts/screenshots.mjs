@@ -301,13 +301,21 @@ const shots = {
   },
   async audio() {
     const p=await wall(63);
+    await p.setViewportSize({width:1366,height:832});
     await p.locator('[data-preview="2"]').click();
     await p.locator('[data-tap="W2"]').click();
-    await p.locator('.fd-live .fd-scroll').evaluate(e=>e.scrollTop=0);
+    await p.locator('.fd-live .fd-scroll').evaluate(e=>e.scrollTop=6);
     return picture(p,'audio');
   },
   async market() {
-    return picture(await wall(66),'market');
+    const p=await wall(66);
+    const draft={stallNet:'10.81.12.0/25',stallGw:'10.81.12.126',tillNet:'10.81.12.128/26',
+      tillGw:'10.81.12.190',coldNet:'10.81.12.160/28',coldGw:'10.81.12.161'};
+    for (const [key,value] of Object.entries(draft)) await p.locator('#op-'+key).fill(value);
+    await p.locator('.mk-ranges .overlap').waitFor();
+    await p.locator('.fd-live .fd-scroll').evaluate(el=>{document.activeElement.blur();el.scrollTop=0;});
+    await p.mouse.move(1,1);
+    return picture(p,'market');
   },
   async practice() {
     const p=await open({flat:true});
