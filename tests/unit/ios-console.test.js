@@ -3,8 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Engine } from '../../src/engine/engine.js';
+import { parseIp as ip } from '../../src/engine/ipv4.js';
 import { buildDistrict } from '../../src/content/district.js';
-import { createSession, execute } from '../../src/cli/index.js';
+import { complete, createSession, execute } from '../../src/cli/index.js';
 import { buildMissionStart, MISSIONS } from '../../src/content/missions.js';
 
 const text = r => r.lines.filter(l => typeof l === 'string').join('\n');
@@ -506,4 +507,360 @@ test('show vtp status and show ip dhcp snooping: the lines of a Catalyst', () =>
   const snoop = text(run('show ip dhcp snooping'));
   assert.doesNotMatch(snoop, /gleaning/);
   assert.match(snoop, /\nDHCP snooping is configured on the following L3 Interfaces:\nInsertion of option 82/);
+});
+
+/** The letter of the typed line the ^ stands under, as the player sees both lines on the screen. */
+function pointed(c, line) {
+  const before = c.run('').prompt, r = c.run(line), at = r.lines.findIndex(l => typeof l === 'string' && /^ *\^$/.test(l));
+  assert.ok(at >= 0, `${line}: ${text(r)}`);
+  assert.deepEqual(r.lines.slice(at + 1, at + 3), ["% Invalid input detected at '^' marker.", ''], 'an empty line follows the message');
+  return `${before}${line}`.slice(r.lines[at].indexOf('^'));
+}
+
+test('the ^ stands under the first letter with which no command can go on, wherever the line was typed', () => {
+  const c = consoleOn('EDGE-RTR'), at = (line, rest) => assert.equal(pointed(c, line), rest, line);
+  c.run('enable');
+  at('show ipx', 'x');
+  at('   show ipx', 'x');
+  at('show running-config interface gig 0/9', '9');
+  at('show interfaces g0/1.99', '99');
+  c.run('configure terminal');
+  at('sh run', 'h run');
+  at('do show ipx route', 'x route');
+  at('do  ping 10.42.10.1 foo', 'foo');
+  at('do show version | foo x', 'foo x');
+  at('do show ipx | include x', 'x | include x');
+  at('access-list 500 permit any', '0 permit any');
+  at('passive-interface g0/9', 'assive-interface g0/9');
+  c.run('router ospf 1');
+  at('passive-interface g0/9', '9');
+  at('auto-cost reference-bandwidth 4294968', '8');
+  c.run('interface g0/2');
+  at('ip adress 10.1.1.1 255.255.255.0', 'ress 10.1.1.1 255.255.255.0');
+  at('no shutdwn', 'wn');
+  at('ip address 10.1.1.300 255.255.255.0', '0 255.255.255.0');
+  at('ip ospf cost 70000', '0');
+  at('interface gigabitethernet 0/9', '9');
+  c.run('ip access-list extended X');
+  at('permit tpc any any', 'pc any any');
+  at('no permit tcp any any eq foo', 'oo');
+  c.run('ipv6 access-list X6');
+  at('sequence 10 permit tcp any anny', 'ny');
+  const sw = consoleOn('ACCESS-SW');
+  sw.run('enable', 'configure terminal');
+  assert.equal(pointed(sw, 'interface range g0/22 - 30'), '30');
+  assert.equal(pointed(sw, 'interface range gi 0/1 , g0/99'), '9');
+  sw.run('interface g0/11');
+  assert.equal(pointed(sw, 'switchport access vlan 5000'), '0');
+});
+
+test('a line that is right as far as it goes is incomplete, also when only the number of the port is missing', () => {
+  const { run } = consoleOn('EDGE-RTR');
+  run('enable', 'configure terminal');
+  for (const line of ['interface', 'interface g', 'interface gig0']) assert.deepEqual(run(line).lines, ['% Incomplete command.', ''], line);
+  run('interface g0/2');
+  assert.deepEqual(run('router').lines, ['% Incomplete command.', ''], 'global configuration knows the word');
+});
+
+test('IOS has one sentence for a port, a subinterface or a command that is not there; why, the trainer says', () => {
+  const rtr = consoleOn('EDGE-RTR'), sw = consoleOn('ACCESS-SW');
+  const refused = (c, line, why) => { const r = c.run(line); assert.match(text(r), /^ *\^\n% Invalid input detected at '\^' marker\.\n$/, line); assert.match(notes(r), why, line); };
+  for (const c of [rtr, sw]) c.run('enable');
+  for (const line of ['show interfaces g0/9', 'show ip interface g0/9', 'show running-config interface g0/9', 'show ip ospf interface g0/9', 'show ipv6 interface g0/9']) refused(rtr, line, /no such interface/);
+  refused(sw, 'show interfaces g0/99', /no such interface/);
+  assert.match(notes(sw.run('show interfaces Vlan1')), /not simulated here/, 'a switch has this one');
+  for (const c of [rtr, sw]) c.run('configure terminal');
+  refused(sw, 'interface g0/11.10', /no subinterfaces/);
+  rtr.run('interface g0/1');
+  refused(rtr, 'encapsulation dot1q 10', /subinterface/);
+  rtr.run('interface g0/1.10');
+  refused(rtr, 'speed 100', /physical port/);
+  refused(rtr, 'no duplex', /physical port/);
+  rtr.run('ip access-list extended GUEST-IN');
+  refused(rtr, 'no permit tcp any any eq https', /eq 443/);
+});
+
+test('a section that is not simulated still opens its prompt: correct lines get the note, mistyped ones the ^, exit leads back', () => {
+  const c = consoleOn('EDGE-RTR'), { sess, run } = c, sw = consoleOn('ACCESS-SW');
+  const noted = (on, line, prompt) => { const r = on.run(line); assert.equal(text(r), '', line); assert.match(notes(r), /is valid IOS but is not simulated here/, line); if (prompt) assert.equal(r.prompt, prompt, line); };
+  run('enable', 'configure terminal');
+  noted(c, 'ip dhcp pool STAFF', 'EDGE-RTR(dhcp-config)#');
+  for (const line of ['network 10.42.99.0 255.255.255.0', 'default-router 10.42.99.1', 'dns-server 10.42.10.10', 'no default-router', 'lease 0 8']) noted(c, line, 'EDGE-RTR(dhcp-config)#');
+  assert.equal(pointed(c, 'netwrok 10.42.99.0 255.255.255.0'), 'rok 10.42.99.0 255.255.255.0');
+  assert.match(text(run('?')), /^ {2}default-router$/m);
+  assert.equal(run('exit').prompt, 'EDGE-RTR(config)#');
+  noted(c, 'no ip dhcp pool STAFF', 'EDGE-RTR(config)#');
+  for (const [line, mode] of [['router rip', 'config-router'], ['network 10.0.0.0', 'config-router'], ['router bgp 65000', 'config-router'], ['neighbor 172.16.42.2 remote-as 65001', 'config-router'], ['ip sla 1', 'config-ip-sla'], ['icmp-echo 10.42.10.1', 'config-ip-sla-echo'],
+    ['route-map NAT permit 10', 'config-route-map'], ['match ip address 1', 'config-route-map'], ['class-map match-any VOICE', 'config-cmap'], ['policy-map WAN', 'config-pmap'], ['class VOICE', 'config-pmap-c'], ['priority percent 20', 'config-pmap-c'],
+    ['crypto isakmp policy 10', 'config-isakmp'], ['encryption aes 256', 'config-isakmp'], ['crypto isakmp key X address 10.0.0.1', 'config'], ['key chain K', 'config-keychain'], ['key 1', 'config-keychain-key'], ['ipv6 router ospf 1', 'config-rtr'], ['line aux 0', 'config-line']]) noted(c, line, `EDGE-RTR(${mode})#`);
+  run('policy-map WAN', 'class VOICE');
+  assert.equal(run('exit').prompt, 'EDGE-RTR(config-pmap)#', 'a class lies inside its policy');
+  assert.equal(run('hostname R1').prompt, 'R1(config)#', 'what global configuration knows is taken there');
+  assert.equal(run('router rip', 'end').prompt, 'R1#');
+  assert.equal(run('configure terminal', 'interface Tunnel0').prompt, 'R1(config-if)#');
+  noted(c, 'tunnel source g0/0');
+  assert.equal(text(run('ip ospf cost 10')), '', 'a line for an interface that is not modelled');
+  assert.equal(sess.ctx.iface, undefined);
+  sw.run('enable', 'configure terminal');
+  noted(sw, 'interface port-channel 1', 'ACCESS-SW(config-if)#');
+  assert.deepEqual(sw.run('switchport mode trunk').lines, []);
+  sw.run('exit', 'interface vlan 10');
+  assert.equal(pointed(sw, 'switchport mode access'), 'witchport mode access', 'a VLAN interface is no port');
+  noted(sw, 'ip access-list extended A', 'ACCESS-SW(config-ext-nacl)#');
+  noted(sw, '10 permit ip any any', 'ACCESS-SW(config-ext-nacl)#');
+  assert.equal(sw.run('exit', 'vlan 77').prompt, 'ACCESS-SW(config-vlan)#');
+});
+
+test('an access list without a line filters nothing; the implicit deny begins with its first line', () => {
+  const { eng, run } = consoleOn('EDGE-RTR', 3), pc = createSession(eng, 'DISPATCH-01');
+  const ping = () => /Reply from 203\.0\.113\.20/.test(text(execute(eng, pc, 'ping -n 1 203.0.113.20')));
+  run('enable', 'configure terminal', 'ip access-list extended EMPTY', 'remark nothing yet', 'interface g0/1.10', 'ip access-group EMPTY in');
+  assert.equal(ping(), true);
+  run('ip access-list extended EMPTY', 'permit tcp any any eq 443');
+  assert.equal(ping(), false, 'the first line shuts out everything else');
+  run('interface g0/1.10', 'no ip access-group EMPTY in', 'ip access-list standard NAT-INSIDE', 'no 10');
+  assert.equal(ping(), false, 'NAT with an empty list translates nobody, as before');
+});
+
+test('a standard list refuses a host that an earlier line covers, and shows hosts without the word host', () => {
+  const { eng, run } = consoleOn('EDGE-RTR', 3), acls = eng.s.devices['EDGE-RTR'].acls;
+  const no = seq => `% Access rule can't be configured at higher sequence num as it is part of the existing rule at sequence num ${seq}`;
+  run('enable', 'configure terminal', 'access-list 3 permit host 10.42.10.7', 'access-list 3 deny 10.42.30.0 0.0.0.255');
+  assert.equal(text(run('access-list 3 permit host 10.42.30.50')), no(20));
+  assert.equal(text(run('access-list 3 permit 10.42.31.50')), '');
+  run('ip access-list standard TEST', 'permit 10.42.30.0 0.0.0.255');
+  assert.equal(text(run('deny host 10.42.30.50')), no(10));
+  assert.equal(text(run('5 deny host 10.42.30.50')), '', 'in front of it the line works');
+  assert.deepEqual([acls[3].entries.length, acls.TEST.entries.map(e => e.seq)], [3, [5, 10]]);
+  run('ip access-list extended WIDE', 'permit ip any any');
+  assert.equal(text(run('permit ip host 10.42.30.50 any')), '', 'extended lists do not check');
+  const shown = text(run('do show running-config'));
+  assert.match(shown, /^ip access-list standard TEST\n deny 10\.42\.30\.50\n permit 10\.42\.30\.0 0\.0\.0\.255$/m);
+  assert.match(shown, /^access-list 3 permit 10\.42\.10\.7$/m);
+  assert.match(shown, /^ permit ip host 10\.42\.30\.50 any$/m);
+});
+
+test('copy running-config startup-config asks for the file name; Enter saves, another name does not', () => {
+  const { eng, sess, run } = consoleOn('EDGE-RTR'), saved = () => eng.s.events.filter(e => e.type === 'save').length;
+  run('enable', 'configure terminal', 'hostname LAB', 'end');
+  const ask = run('copy running-config startup-config');
+  assert.deepEqual([ask.lines, ask.prompt], [[], 'Destination filename [startup-config]? ']);
+  const other = run('backup');
+  assert.match(notes(other), /nothing was saved/);
+  assert.deepEqual([text(other), other.prompt, saved()], ['', 'LAB#', 0]);
+  for (const answer of ['', 'startup-config']) {
+    run('copy run start');
+    const kept = structuredClone(sess); // a saved game may hold the open question
+    assert.deepEqual(execute(eng, kept, answer).lines, ['Building configuration...', '[OK]']);
+    sess.confirm = null;
+  }
+  assert.equal(saved(), 2);
+  assert.match(text(run('show startup-config')), /^hostname LAB$/m);
+  assert.deepEqual(run('write memory').lines, ['Building configuration...', '[OK]'], 'the short form does not ask');
+});
+
+test('the subinterfaces of a shut port are administratively down as well, on every page that shows them', () => {
+  const { run } = consoleOn('EDGE-RTR', 11);
+  run('enable', 'configure terminal', 'interface g0/1', 'shutdown');
+  assert.match(text(run('do show ip interface brief')), /^GigabitEthernet0\/1\.10 .* administratively down down$/m);
+  for (const line of ['show interfaces g0/1.10', 'show ip interface g0/1.10', 'show ip ospf interface g0/1.10']) assert.match(text(run(`do ${line}`)), /^GigabitEthernet0\/1\.10 is administratively down, line protocol is down/m, line);
+  assert.match(text(run('do show ipv6 interface brief')), /^GigabitEthernet0\/1\.10 +\[administratively down\/down\]$/m);
+  assert.doesNotMatch(text(run('do show running-config interface g0/1.10')), /shutdown/, 'it was not shut itself');
+});
+
+test('ip address says what is wrong with a mask or an address, and warns of a /31', () => {
+  const { eng, run } = consoleOn('EDGE-RTR'), port = eng.s.devices['EDGE-RTR'].ports['Gi0/2'];
+  run('enable', 'configure terminal', 'interface g0/2');
+  for (const [typed, said] of [
+    ['10.99.0.1 255.0.255.0', 'Bad mask 0xFF00FF00 for address 10.99.0.1'], ['10.99.0.1 0.0.0.255', 'Bad mask 0x000000FF for address 10.99.0.1'],
+    ['127.0.0.1 255.0.0.0', 'Not a valid host address - 127.0.0.1'], ['0.0.0.1 255.255.255.0', 'Not a valid host address - 0.0.0.1'], ['224.0.0.1 255.255.255.0', 'Not a valid host address - 224.0.0.1'],
+    ['10.99.0.1 255.255.255.255', 'Bad mask /32 for address 10.99.0.1'], ['10.99.0.0 255.255.255.0', 'Bad mask /24 for address 10.99.0.0'], ['10.99.0.255 255.255.255.0', 'Bad mask /24 for address 10.99.0.255'],
+  ]) { assert.equal(text(run(`ip address ${typed}`)), said); assert.equal(port.ip, null, typed); }
+  assert.equal(text(run('ip address 10.99.0.0 255.255.255.254')), '% Warning: use /31 mask on non point-to-point interface cautiously');
+  assert.equal(port.ip.len, 31);
+});
+
+test('an overlapping address: refused on an open port, stored on a shut one, which then does not open', () => {
+  const { eng, run } = consoleOn('EDGE-RTR'), d = eng.s.devices['EDGE-RTR'], port = d.ports['Gi0/2'];
+  const line = '% 10.42.10.0 overlaps with GigabitEthernet0/1.10', refused = `${line}\nGigabitEthernet0/2: incorrect IP address assignment`;
+  run('enable', 'configure terminal', 'interface g0/2');
+  assert.equal(text(run('ip address 10.42.10.77 255.255.255.0')), line);
+  assert.match(text(run('do show running-config interface g0/2')), /^ ip address 10\.42\.10\.77 255\.255\.255\.0\n shutdown$|^ ip address 10\.42\.10\.77 255\.255\.255\.0$[\s\S]*^ shutdown$/m);
+  assert.equal(text(run('no shutdown')), refused);
+  assert.equal(port.adminUp, false);
+  assert.equal(text(run('ip address 10.99.0.1 255.255.255.0', 'no shutdown')), '');
+  assert.equal(port.adminUp, true);
+  assert.equal(text(run('ip address 10.42.10.77 255.255.255.0')), refused);
+  assert.equal(port.ip.addr >>> 0, ip('10.99.0.1'));
+});
+
+test('a port without a link logs that it was shut and that it was opened', () => {
+  const { eng, run } = consoleOn('EDGE-RTR'), log = eng.s.devices['EDGE-RTR'].logging;
+  run('enable', 'configure terminal', 'interface g0/2');
+  const said = line => { const n = log.length; run(line); return log.slice(n).map(l => l.text.replace(/^\*.*?: /, '')); };
+  assert.deepEqual(said('no shutdown'), ['%LINK-3-UPDOWN: Interface GigabitEthernet0/2, changed state to down']);
+  assert.deepEqual(said('no shutdown'), [], 'it was open already');
+  assert.deepEqual(said('shutdown'), ['%LINK-5-CHANGED: Interface GigabitEthernet0/2, changed state to administratively down']);
+  run('interface g0/0');
+  assert.deepEqual(said('shutdown').map(l => l.split(':')[0]).slice(0, 2), ['%LINK-5-CHANGED', '%LINEPROTO-5-UPDOWN'], 'with a link: the pair, once');
+});
+
+test('one unknown word at an EXEC prompt is taken for the name of a computer; the ^ stays for longer lines and for configuration', () => {
+  const { run } = consoleOn('EDGE-RTR'), unknown = '% Unknown command or computer name, or unable to find computer address';
+  assert.equal(text(run('foo')), unknown);
+  assert.deepEqual([text(run('conf')), notes(run('conf'))], [unknown, '(Hint: privileged commands need "enable" first.)']);
+  assert.equal(text(run('enable', 'shwo')), unknown);
+  assert.match(text(run('foo bar')), /\^\n% Invalid input detected/);
+  const r = run('10.42.10.1');
+  assert.deepEqual([text(r), /Telnet/.test(notes(r))], ['', true]);
+  assert.match(text(run('configure terminal', 'foo')), /\^\n% Invalid input detected/);
+  assert.equal(text(run('do ping clinic-app')), '% Unrecognized host or address, or protocol not running.', 'no Translating line with "no ip domain lookup"');
+});
+
+test('ssh takes -p and -v in any order, lists its options, and says when the user is missing', () => {
+  const { eng, sess, run } = consoleOn('EDGE-RTR', 11);
+  run('enable');
+  const help = text(run('ssh ?'));
+  for (const o of ['-c', '-l', '-m', '-o', '-p', '-v', '-vrf']) assert.match(help, new RegExp(`^ {2}${o} +[A-Z]`, 'm'));
+  assert.match(text(run('ssh -v ?')), /^ {2}1 +Protocol Version 1\n {2}2 +Protocol Version 2$/m);
+  assert.equal(text(run('ssh 172.16.42.2')), '% No user specified nor available for SSH client');
+  assert.equal(text(run('ssh -l admin -p 2222 172.16.42.2')), '% Connection refused by remote host');
+  assert.equal(text(run('ssh -p 2222 -v 2 -l admin 10.99.99.99')), '% Destination unreachable; gateway or host down', 'the way there is tried on every port');
+  assert.match(notes(run('ssh -l admin -c aes256-cbc 172.16.42.2')), /not simulated here/);
+  assert.match(text(run('ssh -v 3 -l admin 172.16.42.2')), /\^\n/);
+  assert.equal(run('ssh -v 2 -p 22 -l admin 172.16.42.2').secret, true);
+  assert.equal(sess.ssh.user, 'admin');
+  assert.ok(eng);
+});
+
+test('a default route without a gateway is taken with a warning', () => {
+  const { run } = consoleOn('EDGE-RTR'), warning = '%Default route without gateway, if not a point-to-point interface, may impact performance';
+  run('enable', 'configure terminal');
+  assert.equal(text(run('ip route 0.0.0.0 0.0.0.0 g0/0')), warning);
+  assert.equal(text(run('ip route 0.0.0.0 0.0.0.0 g0/0 203.0.113.1 5')), '');
+  assert.equal(text(run('ip route 10.77.0.0 255.255.0.0 g0/0')), '');
+  assert.match(text(run('do show running-config')), /^ip route 0\.0\.0\.0 0\.0\.0\.0 GigabitEthernet0\/0$/m);
+});
+
+test('a NAT rule in use is removed only after yes, and its translations with it; overload may be left out', () => {
+  const { eng, run } = consoleOn('EDGE-RTR', 3), d = eng.s.devices['EDGE-RTR'];
+  execute(eng, createSession(eng, 'DISPATCH-01'), 'ping -n 1 203.0.113.20');
+  const rows = () => text(run('do show ip nat translations')).split('\n').filter(l => /^(icmp|tcp|udp)/.test(l)).length;
+  const no = 'no ip nat inside source list NAT-INSIDE interface GigabitEthernet0/0 overload';
+  run('enable', 'configure terminal');
+  assert.ok(rows() > 0);
+  for (const answer of ['', 'no']) {
+    assert.equal(run(no).prompt, 'Dynamic mapping in use, do you want to delete all entries? [no]: ');
+    assert.equal(run(answer).prompt, 'EDGE-RTR(config)#');
+    assert.deepEqual([d.nat.length, rows() > 0], [1, true], 'Enter keeps the rule');
+  }
+  run(no, 'yes');
+  assert.deepEqual([d.nat.length, rows()], [0, 0]);
+  const r = run('ip nat inside source list NAT-INSIDE interface GigabitEthernet 0/0');
+  assert.match(r.lines[0].text, /always translates with "overload"/);
+  assert.deepEqual(run('ip nat inside source list NAT-INSIDE interface g0/0 overload').lines, []);
+  assert.match(text(run('do show running-config')), /^ip nat inside source list NAT-INSIDE interface GigabitEthernet0\/0 overload$/m);
+  eng.s.natLog = [];
+  assert.equal(run(no).prompt, 'EDGE-RTR(config)#', 'without translations there is no question');
+  assert.equal(d.nat.length, 0);
+});
+
+test('what a line or the domain name was given stands in the running-config, and "all" only where it was typed', () => {
+  const { eng, run } = consoleOn('EDGE-RTR'), tail = () => text(run('do show running-config')).split('\n');
+  const block = name => { const c = tail(), i = c.indexOf(name), n = c.slice(i + 1).findIndex(l => !l.startsWith(' ')); return c.slice(i + 1, i + 1 + n); };
+  run('enable', 'configure terminal');
+  assert.deepEqual([block('line con 0'), block('line vty 0 4')], [[' logging synchronous'], [' login local', ' transport input ssh']]);
+  assert.equal(text(run('line vty 0 4', 'exec-timeout 5')), '');
+  run('logging synchronous', 'transport input ssh telnet');
+  assert.deepEqual(block('line vty 0 4'), [' exec-timeout 5 0', ' logging synchronous', ' login local', ' transport input telnet ssh']);
+  run('transport input all', 'exec-timeout 10 0', 'no logging synchronous');
+  assert.deepEqual(block('line vty 0 4'), [' login local', ' transport input all']);
+  run('line con 0', 'no logging synchronous', 'exec-timeout 0 0');
+  assert.deepEqual(block('line con 0'), [' exec-timeout 0 0']);
+  assert.equal(pointed({ run }, 'exec-timeout 35792 0'), '2 0');
+  run('exit', 'ip domain-name example.com');
+  assert.ok(tail().includes('ip domain name example.com'));
+  run('no ip domain name other.example');
+  assert.ok(tail().includes('ip domain name example.com'), 'another name is not the one that is set');
+  run('no ip domain name');
+  assert.ok(!tail().some(l => l.startsWith('ip domain name')));
+  const sw = consoleOn('ACCESS-SW');
+  sw.run('enable', 'configure terminal', 'ip domain name example.com');
+  assert.match(text(sw.run('do show running-config')), /^ip domain-name example\.com$/m);
+  assert.ok(eng);
+});
+
+test('login on the console says that a password is missing; login local stays silent on the vty lines', () => {
+  const { run } = consoleOn('EDGE-RTR');
+  run('enable', 'configure terminal', 'line con 0');
+  assert.equal(text(run('login')), "% Login disabled on line 0, until 'password' is set");
+  run('line vty 0 4');
+  assert.deepEqual(run('login local').lines, []);
+  const r = run('login');
+  assert.deepEqual([text(r), /until 'password' is set/.test(notes(r))], ['', true]);
+});
+
+test('the VLANs a switch comes with cannot be deleted; the others of the same line are', () => {
+  const { eng, run } = consoleOn('ACCESS-SW');
+  run('enable', 'configure terminal', 'vlan 300', 'exit');
+  assert.equal(text(run('no vlan 1,300,1002-1005')), [1, 1002, 1003, 1004, 1005].map(v => `%Default VLAN ${v} may not be deleted.`).join('\n'));
+  assert.equal(eng.s.devices['ACCESS-SW'].vlans[300], undefined);
+});
+
+test('"no interface" with a port that is not there is a mistake on routers and switches, and takes no subinterface of a switch', () => {
+  for (const [dev, lines] of [['ACCESS-SW', ['no interface g0/1.77', 'no interface g0/77']], ['EDGE-RTR', ['no interface g0/1.77', 'no interface g0/77']]]) {
+    const { run } = consoleOn(dev);
+    run('enable', 'configure terminal');
+    for (const line of lines) {
+      const r = run(line);
+      assert.match(text(r), /% Invalid input detected at '\^' marker\./, `${dev}: ${line}`);
+      assert.match(notes(r), /no such interface/);
+    }
+    assert.match(notes(run('no interface vlan 10')), /valid IOS/);
+  }
+});
+
+test('user EXEC may not read the running-config: the answer is the ^ and the way to enable, not a missing word', () => {
+  for (const dev of ['EDGE-RTR', 'ACCESS-SW']) {
+    const { run } = consoleOn(dev), r = run('show run');
+    assert.match(text(r), /% Invalid input detected/);
+    assert.match(notes(r), /"enable" first/);
+    assert.match(notes(run('enable', 'show running-config all')), /valid IOS/);
+  }
+});
+
+test('? and Tab behind "do" offer the commands of EXEC; at a question Tab offers nothing', () => {
+  const { eng, sess, run } = consoleOn('EDGE-RTR');
+  run('enable', 'configure terminal', 'interface g0/2');
+  assert.deepEqual(run('do show ip int ?').lines, run('end', 'show ip int ?').lines);
+  run('configure terminal', 'interface g0/2');
+  assert.equal(complete(eng, sess, 'do sh runn'), 'do sh running-config ');
+  assert.equal(complete(eng, sess, 'desc'), 'description ');
+  run('do copy run start');
+  assert.equal(complete(eng, sess, 'sh'), null);
+});
+
+test('ssh to another port: OpenSSH names that port, and an open port without SSH is not called closed', () => {
+  const pc = consoleOn('DISPATCH-01', 11).run;
+  assert.equal(text(pc('ssh -p 2222 admin@10.42.10.10')), 'ssh: connect to host 10.42.10.10 port 2222: Connection refused');
+  assert.equal(text(pc('ssh admin@10.42.10.10 -p 53')), '');
+  const r = consoleOn('EDGE-RTR', 11).run('ssh -l admin -p 443 203.0.113.80');
+  assert.equal(text(r), '');
+  assert.match(notes(r), /port 443 on 203\.0\.113\.80 is open/);
+});
+
+test('Enter at a question is work to be stored; Enter at the prompt is not', async () => {
+  globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
+  const { App } = await import('../../src/game/app.js');
+  const { eng, sess, run } = consoleOn('EDGE-RTR');
+  const none = () => {}, app = Object.assign(Object.create(App.prototype), {
+    eng, captures: {}, telemetry: { command: none }, coach: { onCommand: () => [] }, sound: { key: none }, world: { sync: none }, evaluate: none, view: none,
+  });
+  run('enable');
+  app.runCommand('EDGE-RTR', sess, '');
+  assert.ok(!app.dirty);
+  app.runCommand('EDGE-RTR', sess, 'copy run start');
+  app.dirty = false; // the autosave came while the question was open
+  app.runCommand('EDGE-RTR', sess, '');
+  assert.equal(app.dirty, true);
 });

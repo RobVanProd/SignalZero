@@ -95,7 +95,8 @@ export function patScope(eng) {
   }
   const carrier=eng.routes('R2').table;
   for(let addr=range.first;addr<=range.last;addr++){
-    if(!evalAcl(R1,'CLINIC',{src:addr},false).permit || lookup(carrier,addr))return false;
+    const r=evalAcl(R1,'CLINIC',{src:addr},false);
+    if(!r.permit || r.empty || lookup(carrier,addr))return false;
   }
   return R2.routes.length===0 && R1.ports['Gi0/0'].nat==='inside' && R1.ports['Gi0/1'].nat==='outside' &&
     eng.routes('R1').table.some(r=>r.len===0 && r.nh===ip(v.handoff.r2));

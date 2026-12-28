@@ -122,9 +122,10 @@ test('hello/dead mismatch: no neighbour, debug ip ospf hello names both sides; f
   assert.equal(ospfNeighbors(eng, eng.s.devices.R1).length, 0);
   assert.equal(text(run('R1', 'show ip ospf neighbor')), '', 'without a neighbour IOS prints nothing, not even the header (Cisco tech note 13699)');
   const log = logOf(run, 'R1');
-  assert.match(log, /OSPF: Mismatched hello parameters from 10\.0\.12\.2/);
-  assert.match(log, /OSPF: Dead R 20 C 40, Hello R 5 C 10 {2}Mask R 255\.255\.255\.0 C 255\.255\.255\.0/);
-  assert.match(text(run('R1', 'show debugging')), /OSPF hello events debugging is on/);
+  assert.match(log, /: OSPF-1 HELLO Gi0\/0: Mismatched hello parameters from 10\.0\.12\.2/);
+  assert.match(log, /: OSPF-1 HELLO Gi0\/0: Dead R 20 C 40, Hello R 5 C 10 {2}Mask R 255\.255\.255\.0 C 255\.255\.255\.0/);
+  assert.match(text(run('R1', 'show debugging')), /^ {2}OSPF hello debugging is on$/m);
+  assert.match(log, /: OSPF-1 HELLO Gi0\/0: Rcv hello from 2\.2\.2\.2 area 0 10\.0\.12\.2$/m);
   assert.match(text(run('R1', 'undebug all')), /All possible debugging has been turned off/);
   run('R2', 'configure terminal', 'interface g0/0', 'no ip ospf hello-interval', 'end');
   eng.advance(16);
@@ -260,7 +261,7 @@ test('cost = reference bandwidth / bandwidth (Gi = 1 by default); auto-cost and 
   assert.equal(fmtIp(via().nh), '10.0.13.3', 'cost 10 on the direct link: the two-hop path (1+1+1) wins');
   assert.equal(via().metric, 3);
   const r = run('R1', 'configure terminal', 'interface g0/0', 'no ip ospf cost', 'exit', 'router ospf 1', 'auto-cost reference-bandwidth 10000');
-  assert.match(text(r), /% OSPF: Reference bandwidth is changed\.\n {8}Please ensure reference bandwidth is consistent across all routers/);
+  assert.match(text(r), /% OSPF: Reference bandwidth is changed\.\n {8}Please ensure reference bandwidth is consistent across all routers\.$/);
   run('R1', 'end');
   assert.match(text(run('R1', 'show ip ospf interface g0/0')), /Cost: 10/, '10 Gb/s reference / 1 Gb/s = 10');
   assert.match(text(run('R1', 'show ip ospf')), /Reference bandwidth unit is 10000 mbps/);
@@ -572,4 +573,32 @@ test('coach M12: the reference path over SSH ticks every step in order, up to ve
   assert.deepEqual(seen, COACH.M12.slice(0, -1).map(s => s.id), 'every step ticked in order');
   assert.ok(said.some(s => /administrative distance wins/.test(s.t)), 'the AD lesson is explained');
   assert.ok(said.some(s => /four hellos in a row/.test(s.t)), 'the dead-interval lesson is explained');
+});
+
+test('a subnet mask typed into a network statement is turned into its wildcard, and 0.0.0.0 0.0.0.0 means every address', () => {
+  const { eng, run } = lab({ routers: { R1: [['Gi0/0', '10.0.12.1', 24], ['Gi0/1', '10.1.1.1', 24]] }, links: [] });
+  const nets = () => eng.s.devices.R1.ospf.nets.map(n => `${fmtIp(n.addr)} ${fmtIp(n.wild)} ${n.area}`);
+  run('R1', 'enable', 'configure terminal', 'router ospf 1', 'router-id 1.1.1.1');
+  const r = run('R1', 'network 10.1.1.0 255.255.255.0 area 0');
+  assert.match(r.lines.find(l => l.t === 'note').text, /wildcard mask[\s\S]*stored as network 10\.1\.1\.0 0\.0\.0\.255 area 0/);
+  assert.deepEqual(nets(), ['10.1.1.0 0.0.0.255 0']);
+  assert.equal(run('R1', 'network 10.1.1.0 255.255.255.0 area 0').lines.length, 1, 'the note comes also when the line was there already');
+  assert.deepEqual(ospfIfaces(eng, eng.s.devices.R1).map(i => i.name), ['Gi0/1']);
+  run('R1', 'no network 10.1.1.0 255.255.255.0 area 0', 'network 0.0.0.0 0.0.0.0 area 0');
+  assert.deepEqual(nets(), ['0.0.0.0 255.255.255.255 0']);
+  assert.equal(ospfIfaces(eng, eng.s.devices.R1).length, 2);
+  run('R1', 'no network 0.0.0.0 255.255.255.255 area 0');
+  assert.deepEqual(run('R1', 'network 10.1.1.1 0.0.0.0 area 0').lines, [], 'a host wildcard stays what it is');
+  assert.deepEqual(nets(), ['10.1.1.1 0.0.0.0 0']);
+});
+
+test('a process without a router ID says so in one line, and debug adj names the interface in its tag', () => {
+  const { eng, run } = lab({ routers: { R1: [['Gi0/0', '10.0.12.1', 24]], R2: [['Gi0/0', '10.0.13.2', 24]] }, links: [['R1', 'Gi0/0', 'R2', 'Gi0/0']] });
+  ospfOn(run, 'R1', '1.1.1.1', 'network 10.0.12.0 0.0.0.255 area 0');
+  ospfOn(run, 'R2', '2.2.2.2', 'network 10.0.13.0 0.0.0.255 area 0');
+  assert.match(text(run('R1', 'debug ip ospf adj')), /^OSPF adjacency debugging is on$/m);
+  eng.advance(20);
+  assert.match(logOf(run, 'R1'), /: OSPF-1 ADJ {3}Gi0\/0: Rcv pkt from 10\.0\.13\.2, area 0\.0\.0\.0 : src not on the same network$/m);
+  run('R2', 'configure terminal', 'no router ospf 1', 'interface g0/0', 'no ip address', 'router ospf 7', 'end');
+  assert.equal(text(run('R2', 'show ip ospf')), ' %OSPF: Router process 7 is not running, please configure a router-id');
 });

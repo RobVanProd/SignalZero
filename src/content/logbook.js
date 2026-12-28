@@ -96,7 +96,7 @@ export const LOGBOOK = [
     problem:'An obsolete configuration reintroduced two failures that would have persisted after a restart.',
     why:'The running configuration governs this session. The startup configuration seeds the next boot. Compare both with an approved baseline. Check live behavior before saving, then test the saved settings away from production. Matching files alone can preserve a mistake.',
     fixTitle:'Reconcile, test and save', lines:[...clock,logs,'end','show ntp status','show logging','copy running-config startup-config'],
-    adjust:'Replace the retired time peer with 10.42.10.10. Restore logging trap notifications. Inspect the live clock and logging, then copy running-config startup-config at #.',
+    adjust:'Replace the retired time peer with 10.42.10.10. Restore logging trap notifications. Inspect the live clock and logging, then copy running-config startup-config at # and press Enter at the file name.',
     tryIt:'Compare the three policies at the wall. Check the peer and severity separately. After a live repair, look for remaining differences in startup.',
     goals:[{label:'Clock and logging match the approved policy, running and saved',check:e => configDiff(e).ok},service],
     tests:[router('startup','show startup-config | include ntp|logging','Check the saved NTP peer, destination and severity against the change sheet.'),
@@ -108,7 +108,7 @@ export const LOGBOOK = [
 
 export function repairOps(eng) {
   const t = LOGBOOK[eng.s.ops.phase];
-  if (t.lines) cli(eng)(EDGE,'enable','configure terminal',...t.lines);
+  if (t.lines) cli(eng)(EDGE,'enable','configure terminal',...t.lines.flatMap(l => l.startsWith('copy ') ? [l,''] : [l])); // Enter takes the file name
   else if (t.phase === 2) configureOps(eng,{port:161,counter:'ifHCOutOctets',threshold:pollThreshold(eng.s.ops)});
   else configureOps(eng,{shaper:'K',ceiling:550});
 }

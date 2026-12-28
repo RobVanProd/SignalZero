@@ -14,6 +14,10 @@ const areas = {
   acl6: ['IPv6 access list', 'Select a named IPv6 list to edit its entries. Check which address family you are testing.'],
 };
 
+// A section with a prompt of its own that the console opens and does not simulate, such as a DHCP pool on a router.
+const outside = ['Unsupported section', 'This part of the configuration is outside the simulator. Correct lines are accepted here and change nothing.'];
+const areaOf = mode => areas[mode] || (mode.startsWith('section-') ? outside : undefined);
+
 function selection(s) {
   const ctx = s.ctx;
   if (ctx.range) return ctx.range.join(', ');
@@ -30,8 +34,8 @@ function iosMap(d,s) {
     ['exec', base + '#', 'Privileged EXEC', 'Read the running configuration here. Use configure terminal to edit live settings or disable to return to >.'],
     ['config', base + '(config)#', 'Global configuration', 'Changes take effect on the running device. Choose a specific interface or section. Use end to return to #.'],
   ];
-  if (areas[s.mode]) {
-    const [name,tip] = areas[s.mode];
+  if (areaOf(s.mode)) {
+    const [name,tip] = areaOf(s.mode);
     const target = selection(s);
     const suffix = s.ctx.sub ? 'subif' : s.ctx.range ? 'if-range' : 'if';
     rows.push([s.mode, null, name + (target ? ' · ' + target : ''),
@@ -61,7 +65,7 @@ function lastRejection(lines, label) {
   const i = lines.findLastIndex(l=>l.t==='cmd');
   if (i < 0 || lines[i].prompt !== label || !lines[i].text?.trim()) return;
   const output = lines.slice(i+1).filter(l=>l.t==='out').map(l=>l.text).join('\n');
-  if (!/^% (?:Ambiguous command|Invalid input detected|Unrecognized command|Incomplete command)|not recognized as an internal|command not found|^Command '.*' not found|^Object ".*" is unknown/m.test(output)) return;
+  if (!/^% (?:Ambiguous command|Invalid input detected|Unrecognized command|Incomplete command|Unknown command or computer name)|not recognized as an internal|command not found|^Command '.*' not found|^Object ".*" is unknown/m.test(output)) return;
   return { line:lines[i].text.trim(), output };
 }
 
@@ -88,6 +92,7 @@ function wrongMode(d,s,line,output) {
   if (choices.length && choices.every(m=>m.startsWith('acl'))) return ['Select an access list', first + ' Check the list name and address family, then enter the matching list before editing a rule.'];
   if (/^(?:ipconfig|tracert|netsh)\b/i.test(line)) return ['Windows command', 'Open the Windows desk console for this command. On this device, type ? to see the IOS choices.'];
   if (/^(?:systemctl|journalctl|ip neigh|ip -4 addr)\b/i.test(line)) return ['Linux command', 'Use the Linux host console. This prompt belongs to an IOS device.'];
+  if (/^% Unknown command or computer name/m.test(output)) return ['Check the spelling', 'The device knows no command with this name. It took the word for the name of a computer and found none. Type ? to see the commands at this prompt.'];
   return ['Read the caret', 'The ^ marks where the device stopped parsing. Use ? to see the words available on this device at this prompt. The simulator implements a subset of IOS.'];
 }
 
@@ -114,6 +119,6 @@ export function promptMap(eng, session, lines = []) {
   })) : hosts[s.os].map(([mark,name,note])=>({mark,name,note}));
   return { label, id:s.dev, remote, rows, issue, os:ios?'IOS':s.os==='windows'?'Windows':'Linux',
     current:ios ? rows.find(r=>r.here)?.name : s.os==='linux'?'Linux shell':'Windows command prompt',
-    footer:ios?'Leaving configuration keeps the live changes. At privileged EXEC, copy running-config startup-config saves them for restart.' :
+    footer:ios?'Leaving configuration keeps the live changes. At privileged EXEC, copy running-config startup-config saves them for restart. Press Enter at the file name it asks for.' :
       'The prompt identifies the shell. Type just the command after it. Use the up arrow to recall a previous line or help for supported tools.' };
 }

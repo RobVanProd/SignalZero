@@ -8,7 +8,7 @@ import { webCommand } from '../src/content/workshop-case.js';
 
 export const cli=(r,dev,...commands)=>{
   let out='';
-  for(const text of commands){
+  for(const text of commands.flatMap(c=>c.startsWith('copy run')?[c,'']:[c])){ // Enter answers the question for the file name
     out=r.run(dev,text).lines.map(l=>typeof l==='string'?l:l.text).join('\n');
     assert.doesNotMatch(out,/Invalid input|ambiguous command|unknown command|incomplete command|Invalid interface|% Unrecognized/i,dev+' / '+text);
   }

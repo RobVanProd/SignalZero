@@ -25,6 +25,7 @@ const PORT_WORDS = {
   },
 };
 export const portNumber = (proto, word) => PORT_WORDS[proto]?.[word.toLowerCase()] ?? null;
+export const portWords = proto => Object.keys(PORT_WORDS[proto] || {});
 export const portName = (proto, n) => Object.keys(PORT_WORDS[proto] || {}).find(w => PORT_WORDS[proto][w] === n) ?? String(n);
 /** Names that people try because the service is called so, with the number IOS wants instead. */
 const PORT_NOT_A_WORD = { http: 'www (or 80)', https: '443', ssh: '22', dns: 'domain (or 53)', rdp: '3389', dhcp: 'bootps (67, server) or bootpc (68, client)', ldap: '389', ldaps: '636', smb: '445', sip: '5060', imap: '143', sftp: '22', 'snmp-trap': 'snmptrap (or 162)' };
@@ -49,7 +50,7 @@ export function aceText(acl, e) {
   const log = e.log ? ' log' : '';
   if (acl.kind === 'standard') {
     if (e.src.any) return `${e.action} any${log}`;
-    if (e.src.wild === 0) return `${e.action} host ${fmtIp(e.src.addr)}${log}`;
+    if (e.src.wild === 0) return `${e.action} ${fmtIp(e.src.addr)}${log}`; // IOS drops the word host in a standard list
     return `${e.action} ${fmtIp(e.src.addr)} ${fmtIp(e.src.wild)}${log}`;
   }
   let t = `${e.action} ${e.proto} ${describeAddr(e.src, fmtIp)}${portOpText(e.proto, e.sop)} ${describeAddr(e.dst, fmtIp)}${portOpText(e.proto, e.dop)}`;
@@ -152,6 +153,9 @@ export function startupConfig(eng, d) {
   return [`Using ${/\d+/.exec(first)[0]} out of ${d.kind === 'router' ? 262136 : 524288} bytes`, ...rest];
 }
 
+/** Every device here was set up with the domain of the plant. null: "no ip domain name". */
+export const domainOf = d => (d.domain === undefined ? 'ops.example' : d.domain);
+
 /** A switch prints its configuration in this order. The hash of the local account is a placeholder (type 5 is MD5). */
 function switchConfig(d) {
   const L = [
@@ -161,7 +165,7 @@ function switchConfig(d) {
   if (d.snoop.vlans.length) L.push(`ip dhcp snooping vlan ${fmtRangeList(d.snoop.vlans)}`);
   if (d.snoop.opt82 === false) L.push('no ip dhcp snooping information option');
   if (d.snoop.enabled) L.push('ip dhcp snooping');
-  L.push('no ip domain-lookup', 'ip domain-name ops.example', '!', `spanning-tree mode ${d.stp.mode}`, 'spanning-tree extend system-id');
+  L.push('no ip domain-lookup', ...(domainOf(d) ? [`ip domain-name ${domainOf(d)}`] : []), '!', `spanning-tree mode ${d.stp.mode}`, 'spanning-tree extend system-id');
   for (const [a, b] of d.stp.disabled || []) L.push(`no spanning-tree vlan ${a === b ? a : `${a}-${b}`}`);
   for (const [v, pr] of Object.entries(d.stp.priority || {})) L.push(`spanning-tree vlan ${v} priority ${pr}`);
   L.push('!', 'vlan internal allocation policy ascending', ...(d.lldp ? ['lldp run'] : []), '!');
@@ -181,8 +185,7 @@ export function runningConfig(eng, d) {
     body.push(...switchConfig(d));
     return [...L, `Current configuration : ${body.join('\n').length} bytes`, ...body];
   }
-  const [version, lookup, domain] = d.kind === 'router' ? ['15.7', 'no ip domain lookup', 'ip domain name ops.example'] : ['15.0', 'no ip domain-lookup', 'ip domain-name ops.example'];
-  body.push(`version ${version}`, 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', lookup, domain);
+  body.push('version 15.7', 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', 'no ip domain lookup', ...(domainOf(d) ? [`ip domain name ${domainOf(d)}`] : []));
   if (d.ipv6Routing) body.push('ipv6 unicast-routing'); // ---- ipv6
   body.push('!');
   // ---- ospf (Act II): the local account and SSH server the vty lines rely on (placeholder hashes: type 9 = scrypt, type 5 = MD5 on the older switch image)
@@ -247,6 +250,9 @@ function ifStatus(eng, d, p) {
   return { status: d.kind === 'switch' && p.mode === 'access' && !knowsVlan(d, p.accessVlan) ? 'inactive' : 'connected', up: true, line: 'up', speed: ls.speed, duplex: ls['duplex' + side], ls };
 }
 
+/** A subinterface goes down with its port: shutting the port makes both administratively down. */
+export const subShut = (d, s) => !s.adminUp || !d.ports[s.parent].adminUp;
+
 export function showIpIntBrief(eng, d) {
   const L = [`${pad('Interface', 23)}${pad('IP-Address', 16)}OK? Method Status                Protocol`];
   const row = (name, ipText, status, proto) => L.push(`${pad(longIf(name), 23)}${pad(ipText, 16)}YES ${pad(ipText === 'unassigned' ? 'unset' : 'NVRAM', 7)}${pad(status, 22)}${proto}`);
@@ -257,7 +263,7 @@ export function showIpIntBrief(eng, d) {
     row(p.name, p.ip ? fmtIp(p.ip.addr) : 'unassigned', status, st.up ? 'up' : 'down');
     if (d.kind === 'router') {
       for (const s of Object.values(d.subifs).filter(x => x.parent === p.name).sort((a, b) => a.vlan - b.vlan)) {
-        const sstatus = !s.adminUp ? 'administratively down' : st.up ? 'up' : 'down';
+        const sstatus = subShut(d, s) ? 'administratively down' : st.up ? 'up' : 'down';
         row(s.name, s.ip ? fmtIp(s.ip.addr) : 'unassigned', sstatus, s.adminUp && st.up ? 'up' : 'down');
       }
     }
@@ -291,7 +297,7 @@ export function showInterface(eng, d, name) {
     const parent = d.ports[sub.parent];
     const st = ifStatus(eng, d, parent);
     return [
-      `${longIf(name)} is ${!sub.adminUp ? 'administratively down' : st.up ? 'up' : 'down'}, line protocol is ${sub.adminUp && st.up ? 'up' : 'down'}`,
+      `${longIf(name)} is ${subShut(d, sub) ? 'administratively down' : st.up ? 'up' : 'down'}, line protocol is ${sub.adminUp && st.up ? 'up' : 'down'}`,
       `  Hardware is Gigabit Ethernet, address is ${macCisco(parent.mac)} (bia ${macCisco(parent.mac)})`,
       sub.description ? `  Description: ${sub.description}` : null,
       sub.ip ? `  Internet address is ${fmtIp(sub.ip.addr)}/${sub.ip.len}` : '  Internet address is unassigned',
@@ -868,7 +874,7 @@ export function showIpInterface(eng, d, name) {
     const c = d.ports[n] || d.subifs?.[n];
     if (!c) return ['% Invalid input detected: no such interface'];
     const st = ifStatus(eng, d, d.ports[c.parent || n]);
-    const admin = c.parent ? !c.adminUp : st.admin; // same rule as "show ip interface brief"
+    const admin = c.parent ? subShut(d, c) : st.admin; // same rule as "show ip interface brief"
     L.push(`${longIf(n)} is ${admin ? 'administratively down' : st.up ? 'up' : 'down'}, line protocol is ${!admin && st.up ? 'up' : 'down'}`);
     if (!c.ip) { L.push('  Internet protocol processing disabled'); continue; }
     const helpers = c.helpers || [];

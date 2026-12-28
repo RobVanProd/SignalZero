@@ -16,6 +16,7 @@ test('recognize guided diagnostics from the actual CLI, with evidence from stdou
       if(s.fresh)r.enter(r.indexOf(s.id));
       for(const {dev,text} of s.commands || []) {
         const output=rows(r,dev,text);
+        if(text.startsWith('copy ')) rows(r,dev,''); // Enter: the name in brackets
         if(!output.some(l=>l.trim()) || !/^(?:show|ip |ping|curl|nslookup|dig|systemctl|journalctl|ipconfig|netsh|tracert|dhcpd|named-checkzone|route print)/.test(text)) continue;
         const item=interpret(text,output);
         assert.ok(item,lab.id+' '+text+' / '+output[0]);

@@ -121,6 +121,7 @@ export async function runLessons(p, url, lessons, solve, inspect = async () => {
           const input = p.locator('.bn-term input');
           assert.equal(await input.inputValue(),cmd.text);
           await input.press('Enter');
+          if (cmd.text.startsWith('copy ')) await input.press('Enter'); // the name in brackets
           if (cmd.text.startsWith('nano ')) await edit(p,A);
           await checkFit(p,id + ' console');
           if (i === 0 && s === lesson.steps.find(t=>t.commands?.length)) await checkEntry(p, id);

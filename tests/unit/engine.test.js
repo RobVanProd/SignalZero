@@ -63,7 +63,7 @@ test('IOS grammar: unique-prefix abbreviation, ambiguity and incomplete commands
   assert.equal(g.match('exec', 'show ip').error, 'incomplete');
   const bad = g.match('exec', 'show ipp route');
   assert.equal(bad.error, 'invalid');
-  assert.equal(bad.pos, 5);
+  assert.equal(bad.pos, 7, 'the first letter with which no command goes on: "ip" still fits');
 });
 
 test('dhcpd.conf parser: real error wording and semantic checks', () => {

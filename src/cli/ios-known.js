@@ -1,3 +1,63 @@
+/**
+ * Sections of the configuration that open a prompt of their own and are not simulated: the prompt a device shows, the lines
+ * that belong there (a * stands for arguments, >key for the section a line opens) and whether `exit` goes back to the section
+ * around it instead of global configuration.
+ * A correct line gets the note, a mistyped one the ^. The prompts are those of Cisco's command references for IOS 15; the
+ * lines come from the same references and from memory, not from a device.
+ */
+const ROUTING = 'network *, passive-interface *, redistribute *, timers *, distance *, neighbor *, maximum-paths *, offset-list *, distribute-list *, default-metric *, default-information *, auto-summary, address-family *>af';
+const LISTS = 'permit *, deny *, remark *, <NUM:seq> *, no <NUM:seq>';
+export const SECTIONS = {
+  dhcp: ['dhcp-config', 'network *, default-router *, dns-server *, domain-name *, lease *, host *, option *, hardware-address *, client-identifier *, client-name *, netbios-name-server *, netbios-node-type *, bootfile *, next-server *, import all, class *, utilization *, address *, update *, reserved-only, vrf *, accounting *'],
+  dhcp6: ['config-dhcpv6', 'address *, dns-server *, domain-name *, prefix-delegation *, link-address *, vendor-specific *, information *, import *'],
+  rip: ['config-router', `version *, output-delay *, validate-update-source, ${ROUTING}`],
+  eigrp: ['config-router', `eigrp *, metric *, variance *, traffic-share *, shutdown, ${ROUTING}`],
+  bgp: ['config-router', `bgp *, aggregate-address *, synchronization, table-map *, template *, ${ROUTING}`],
+  af: ['config-router-af', `bgp *, aggregate-address *, eigrp *, metric *, variance *, version *, topology *, af-interface *, exit-address-family, ${ROUTING.replace(/, address-family.*/, '')}`, true],
+  ospf6: ['config-rtr', 'router-id *, area *, passive-interface *, redistribute *, default-information *, auto-cost *, log-adjacency-changes, log-adjacency-changes detail, timers *, distance *, maximum-paths *, summary-prefix *, default-metric *, shutdown'],
+  ospf3: ['config-router', 'router-id *, area *, passive-interface *, auto-cost *, log-adjacency-changes, log-adjacency-changes detail, timers *, shutdown, address-family *>af'],
+  isakmp: ['config-isakmp', 'authentication *, encryption *, hash *, group *, lifetime *'],
+  trans: ['cfg-crypto-trans', 'mode *'],
+  cryptomap: ['config-crypto-map', 'match *, set *, description *, reverse-route, reverse-route *, qos *'],
+  cmap: ['config-cmap', 'match *, description *, rename *'],
+  pmap: ['config-pmap', 'class *>pmapc, description *, rename *'],
+  pmapc: ['config-pmap-c', 'bandwidth *, priority, priority *, police *, shape *, set *, queue-limit *, random-detect, random-detect *, fair-queue, fair-queue *, drop, trust *, service-policy *, compression *', true],
+  sla: ['config-ip-sla', 'icmp-echo *>echo, icmp-jitter *, udp-jitter *, udp-echo *, tcp-connect *, path-echo *, path-jitter *, http *, dns *, dhcp *, ftp *, ethernet *'],
+  echo: ['config-ip-sla-echo', 'frequency *, timeout *, threshold *, tag *, owner *, tos *, vrf *, request-data-size *, history *, verify-data'],
+  keychain: ['config-keychain', 'key <NUM:n>>key'],
+  key: ['config-keychain-key', 'key-string *, accept-lifetime *, send-lifetime *, cryptographic-algorithm *', true],
+  rmap: ['config-route-map', 'match *, set *, description *, continue, continue *'],
+  exporter: ['config-flow-exporter', 'destination *, source *, transport *, export-protocol *, template *, option *, dscp *, ttl *, description *, output-features'],
+  monitor: ['config-flow-monitor', 'record *, exporter *, cache *, statistics *, description *'],
+  radius: ['config-radius-server', 'address *, key *, retransmit *, timeout *, pac *, backoff *, automate-tester *, non-standard'],
+  tacacs: ['config-server-tacacs', 'address *, key *, port *, timeout *, single-connection'],
+  archive: ['config-archive', 'path *, maximum *, time-period *, write-memory, log *, rollback *'],
+  applet: ['config-applet', 'event *, action *, trigger, trigger *, set *, description *'],
+  track: ['config-track', 'delay *, object *, threshold *, default-state *, carrier-delay'],
+  zone: ['config-sec-zone', 'description *, protection *'],
+  aux: ['config-line', 'password *, login, login *, exec-timeout *, session-timeout *, transport *, access-class *, privilege level *, logging synchronous, modem *, speed *, flowcontrol *, stopbits *, databits *, parity *, exec'],
+  acl: ['config-ext-nacl', LISTS],
+  sacl: ['config-std-nacl', LISTS],
+  macl: ['config-ext-macl', 'permit *, deny *'],
+  mst: ['config-mst', 'instance *, name *, revision *, private-vlan *, show *, abort'],
+};
+
+/** Which of the commands below open such a section. Those with free text do so only when it begins like this. */
+const OPENS = {
+  'ip dhcp pool <WORD:name>': 'dhcp', 'ipv6 dhcp pool <WORD:name>': 'dhcp6', 'router rip': 'rip', 'router eigrp <NUM:n>': 'eigrp', 'router bgp <NUM:n>': 'bgp', 'ipv6 router ospf <NUM:pid>': 'ospf6',
+  'router ospfv3 <NUM:pid>': 'ospf3', 'crypto isakmp <LINE:rest>': ['isakmp', /^pol\w* +\d/i], 'crypto ipsec <LINE:rest>': ['trans', /^tr\w* +\S+ +\S/i], 'crypto map <LINE:rest>': ['cryptomap', /^\S+ +\d+/],
+  'class-map <LINE:rest>': 'cmap', 'policy-map <WORD:name>': 'pmap', 'ip sla <NUM:n>': 'sla', 'key chain <WORD:name>': 'keychain', 'route-map <LINE:rest>': 'rmap', 'flow exporter <WORD:name>': 'exporter',
+  'flow monitor <WORD:name>': 'monitor', 'radius server <WORD:name>': 'radius', 'tacacs server <WORD:name>': 'tacacs', archive: 'archive', 'event manager applet <LINE:rest>': 'applet',
+  'track <LINE:rest>': ['track', /^\d+ +\S/], 'zone security <WORD:name>': 'zone', 'line aux 0': 'aux', 'ip access-list extended <WORD:name>': 'acl', 'ip access-list standard <WORD:name>': 'sacl',
+  'mac access-list extended <WORD:name>': 'macl', 'spanning-tree mst <LINE:rest>': ['mst', /^conf/i],
+};
+
+/** The section a command opens, or undefined. */
+export function sectionOf(template, rest = '') {
+  const to = OPENS[template];
+  return Array.isArray(to) ? (to[1].test(rest) ? to[0] : undefined) : to;
+}
+
 // Cisco IOS commands around the topics of the exam that are real but not simulated in this image, by the mode they are typed
 // in. They get a labelled note: calling a command a syntax error that works on every switch would teach something false.
 // The list is from memory and Cisco's command references, not from a device. `help` holds the words "?" prints beside them.
@@ -38,7 +98,7 @@ export const NOT_SIMULATED = {
     keepalive: 'Enable keepalive', username: 'Establish User Name Authentication', banner: 'Define a login banner', service: 'Modify use of network based services',
     'snmp-server': 'Modify SNMP engine parameters', 'radius-server': 'Modify RADIUS query parameters', 'tacacs-server': 'Modify TACACS query parameters', key: 'Key management',
     'class-map': 'Configure CPL Class Map', system: 'Set the system configuration', 'port-channel': 'EtherChannel configuration', 'route-map': 'Create route-map or enter route-map command mode',
-    reload: 'Halt and perform a cold restart', telnet: 'Open a telnet connection', debug: 'Debugging functions', logout: 'Exit from the EXEC', 'startup-config': 'Contents of startup configuration',
+    'running-config all': 'Configuration with defaults', reload: 'Halt and perform a cold restart', telnet: 'Open a telnet connection', debug: 'Debugging functions', logout: 'Exit from the EXEC', 'startup-config': 'Contents of startup configuration',
     protocols: 'Active network routing protocols', router: 'Enable a routing process', version: 'System hardware and software status',
   },
   both: {
@@ -70,7 +130,7 @@ export const NOT_SIMULATED = {
       'clear line <LINE:rest>', 'clear ip arp <IP>', 'send <LINE:rest>', 'setup', 'archive <LINE:rest>', 'license <LINE:rest>', 'crypto <LINE:rest>', 'monitor capture <LINE:rest>',
     ],
     line: [
-      'password <LINE:rest>', 'no password', 'no login', 'no login local', 'no logging synchronous', 'no exec-timeout', 'exec-timeout <NUM:m>', 'no transport input', 'no transport input <LINE:rest>',
+      'password <LINE:rest>', 'no password', 'no login', 'no login local', 'no exec-timeout', 'no transport input', 'no transport input <LINE:rest>',
       'transport output <LINE:rest>', 'privilege level <NUM:n>', 'length <NUM:n>', 'width <NUM:n>', 'history size <NUM:n>', 'access-class <WORD:acl> out', 'session-timeout <NUM:m>', 'stopbits <NUM:n>',
       'speed <NUM:n>', 'no exec', 'login authentication <WORD:list>',
     ],
@@ -87,7 +147,7 @@ export const NOT_SIMULATED = {
     ],
     config: [
       'monitor session <LINE:rest>', 'dot1x system-auth-control', 'vtp domain <WORD:name>', 'vtp mode server', 'vtp mode client', 'vtp password <WORD:name>', 'ip arp inspection vlan <VLIST>',
-      'port-channel load-balance <WORD:how>', 'interface port-channel <NUM:n>', 'mls qos', 'errdisable recovery interval <NUM:s>', 'spanning-tree portfast bpduguard default',
+      'port-channel load-balance <WORD:how>', 'mls qos', 'errdisable recovery interval <NUM:s>', 'spanning-tree portfast bpduguard default',
       'spanning-tree loopguard default', 'system mtu <NUM:n>', 'system mtu jumbo <NUM:n>', 'spanning-tree mode mst', 'spanning-tree mst <LINE:rest>', 'spanning-tree uplinkfast',
       'spanning-tree backbonefast', 'spanning-tree portfast default', 'spanning-tree vlan <VLIST> hello-time <NUM:s>', 'spanning-tree vlan <VLIST> forward-time <NUM:s>',
       'spanning-tree vlan <VLIST> max-age <NUM:s>', 'ip access-list extended <WORD:name>', 'ip access-list standard <WORD:name>', 'access-list <NUM:n> <LINE:rest>',
@@ -116,7 +176,7 @@ export const NOT_SIMULATED = {
       'ip dhcp server statistics', 'ip eigrp topology', 'ip prefix-list',
     ],
     config: [
-      'router rip', 'router eigrp <NUM:n>', 'router bgp <NUM:n>', 'ip dhcp pool <WORD:name>', 'ip dhcp excluded-address <LINE:rest>', 'interface tunnel <NUM:n>',
+      'router rip', 'router eigrp <NUM:n>', 'router bgp <NUM:n>', 'ip dhcp pool <WORD:name>', 'ip dhcp excluded-address <LINE:rest>',
       'ip nat inside source static <LINE:rest>', 'ip nat pool <LINE:rest>', 'ip prefix-list <LINE:rest>', 'route-map <LINE:rest>', 'crypto isakmp <LINE:rest>', 'crypto ipsec <LINE:rest>',
       'crypto map <LINE:rest>', 'ip route <IP:net> <MASK> null0', 'ip route <IP:net> <MASK> null0 <NUM:ad>', 'ip route <IP:net> <MASK> <NH> permanent', 'ip route <IP:net> <MASK> <NH> track <NUM:n>',
       'ip route <IP:net> <MASK> <NH> tag <NUM:n>', 'no ip routing', 'ip cef', 'ipv6 router ospf <NUM:pid>', 'router ospfv3 <NUM:pid>', 'ip nat inside source list <WORD:acl> pool <LINE:rest>',

@@ -59,3 +59,42 @@ test('the guide reports the active operating system and ignores failed probes, n
   assert.equal(promptMap(lab.eng,sess).id,'SRV');
   assert.ok(promptMap(lab.eng,sess).remote);
 });
+
+test('a section that is not simulated is named as one, and its correct lines are not called mistakes', () => {
+  const lab = new LessonRun(lessonById('L05'),{startAt:'allow'});
+  if (lab.phase==='predict') lab.predict(0);
+  const sw = line=>send(lab,'SW1',line);
+  sw('enable'); sw('configure terminal');
+  const there = sw('mac access-list extended M1');
+  assert.equal(there.current,'Unsupported section');
+  assert.equal(there.rows.filter(r=>r.here).length,1);
+  assert.equal(sw('permit any any').issue,undefined);
+  assert.ok(sw('prmit any any').issue);
+  assert.equal(sw('exit').current,'Global configuration');
+});
+
+test('saving is ticked off when the file is written, not while the console still asks for its name', () => {
+  const lab = new LessonRun(lessonById('L12'),{startAt:'commit'});
+  if (lab.phase==='predict') lab.predict(0);
+  const i = lab.step.commands.findIndex(c=>c.text.startsWith('copy '));
+  const r1 = line=>lab.run('R1',line), ticked = () => (lab.flags.tried||[]).includes(i);
+  r1('enable');
+  assert.equal(r1('copy run start').prompt,'Destination filename [startup-config]? ');
+  assert.equal(promptMap(lab.eng,lab.console('R1').sess),null);
+  r1('backup');
+  assert.equal(ticked(),false);
+  r1('copy run start');
+  assert.equal(ticked(),false);
+  lab.run('PC-A','ipconfig');
+  assert.equal(r1('').prompt,'R1#');
+  assert.equal(ticked(),true);
+});
+
+test('one unknown word at an EXEC prompt is explained as a name the device could not find', () => {
+  const lab = new LessonRun(lessonById('L05'),{startAt:'allow'});
+  if (lab.phase==='predict') lab.predict(0);
+  const sw = line=>send(lab,'SW1',line);
+  sw('enable');
+  assert.equal(sw('shwo').issue[0],'Check the spelling');
+  assert.match(sw('shutdown').issue.join(' '),/Interface/,'a command of another mode is still told apart');
+});

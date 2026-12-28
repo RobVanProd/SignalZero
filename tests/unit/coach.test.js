@@ -285,6 +285,7 @@ for (const m of MISSIONS.filter(m => ['M05','M06','M07','M08','M09','M10'].inclu
       }
       for (const line of s.lines || [text]) {
         send(dev, line);
+        if (line.startsWith('copy ')) send(dev, ''); // Enter takes the file name
         if (line.startsWith('nano ')) {
           const path = line.slice(5);
           const original = eng.s.devices[dev].files[path];

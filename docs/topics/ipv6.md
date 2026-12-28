@@ -36,7 +36,7 @@ The engine was IPv4-only. This build adds IPv6 next to it: addresses, SLAAC from
 - **IOS (routers):**
   - Global and interface config: `ipv6 unicast-routing`, `ipv6 address X/len [eui-64]`, `ipv6 address FE80::X link-local`, `ipv6 enable`, `ipv6 nd ra suppress [all]`, `ipv6 traffic-filter`, the `ipv6 route` forms above, `ipv6 access-list` (prompt `(config-ipv6-acl)#`), and `no` forms.
   - Show commands: `show ipv6 interface [brief|IF]`, `show ipv6 route [static|connected|local|ADDR]`, `show ipv6 neighbors [IF]`, `show ipv6 access-list [NAME]`.
-  - `ping` and `traceroute` to IPv6 addresses (`ping ipv6 X`, `source IF|ADDR`). A link-local destination prompts `Output Interface:` and takes the interface on the next line, as IOS does.
+  - `ping` and `traceroute` to IPv6 addresses (`ping ipv6 X`, `source IF|ADDR`). A link-local destination asks `Output Interface:` in place of the prompt. It takes the full name in one word (`GigabitEthernet0/0`), asks again after anything else, and an empty line gives up.
   - Running-config: `ipv6 unicast-routing` after `no ip domain lookup`, interface IPv6 lines after duplex/speed, `ipv6 route` lines after the `ip route` lines, `ipv6 access-list` blocks after the IPv4 ACLs.
   - Valid but unsimulated commands get the training-image note: `ipv6 nd ra dns server` (IOS XE 3.9S and later), DHCPv6 server commands, `show ipv6 protocols`.
 - **Windows:**
@@ -129,7 +129,10 @@ Strings were compared with primary sources on 17 Oct 2026. "Matches" means the f
 | `ipv6 nd ra dns server` introduced in IOS XE 3.9S | Matches | same page |
 | `ipv6 route`: an interface must be given with a link-local next hop | Matches | [Cisco IOS IPv6 Command Reference, ipv6 ospf de to ipv6 sp](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipv6/command/ipv6-cr-book/ipv6-i4.html) |
 | `% Interface has to be specified for a link-local nexthop` | Unverified (text from IOS experience) | — |
-| IOS IPv6 ping `% No valid route for destination` / `Success rate is 0 percent (0/1)`, `Output Interface:` prompt for link-local, traceroute without the VRF line, `!H` for address unreachable | Unverified | — |
+| `%GigabitEthernet0/2: Error: … is overlapping with … on …`, `% Link local requires link-local keyword` | Known from search extracts only | — |
+| `ipv6 address X/len eui-64` with a prefix longer than 64 bits: the bits of the prefix win over the interface ID | Matches | [Cisco IOS IPv6 Command Reference, ipv6 address eui-64](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipv6/command/ipv6-cr-book/ipv6-i1.html) |
+| IOS `Output Interface:` as the prompt for a link-local ping, `% Invalid interface. Use full interface name without spaces (e.g. Serial0/1)`, `Packet sent with a source address of FE80::…%GigabitEthernet0/0` | Seen in captures; that the short name is refused is known from a search extract | [Network Lessons forum: troubleshooting IPv6 OSPFv3](https://forum.networklessons.com/t/troubleshooting-ipv6-ospfv3-neighbor-adjacencies/1201/10) |
+| IOS IPv6 ping `% No valid route for destination` / `Success rate is 0 percent (0/1)`, traceroute without the VRF line, `!H` for address unreachable | Unverified | — |
 | Windows `ipconfig /all`: `IPv6 Address`, `Temporary IPv6 Address`, `Link-local IPv6 Address … fe80::…%13(Preferred)`, `Default Gateway` with the IPv6 router (`%zone`) first and the IPv4 gateway on the next line, `DHCPv6 IAID`, `DHCPv6 Client DUID` after `DHCP Server` | Matches | [cisco.goffinet.org, Prise d'information IPv6](https://cisco.goffinet.org/ccna/ipv6/prise-information-ipv6/) |
 | `netsh interface ipv6 show neighbor` (layout, `Reachable (Router)`, `Permanent`, 33-33-… multicast MACs) and `netsh interface ipv6 show route` columns | Matches | same page |
 | `netsh interface ipv6 show addresses` layout, `route print -6` column spacing and the wrapped long destinations | Unverified | [University of Tartu course (column meanings only)](https://courses.cs.ut.ee/all/MTAT.08.003/mat/1int/course/module6/6.2.1.6/6.2.1.6.html) |

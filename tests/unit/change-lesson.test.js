@@ -6,7 +6,7 @@ import { changePlan, measureWindow, windowReport, WINDOW_FAULTS } from '../../sr
 import { healthUrl } from '../../src/content/service-bench.js';
 
 const final=(seed=0)=>new LessonRun(L,{startAt:'transfer',seed});
-const consoleR=(r,...lines)=>lines.forEach(l=>r.run('R1',l));
+const consoleR=(r,...lines)=>lines.forEach(l=>{r.run('R1',l);if(l.startsWith('copy '))r.run('R1','');}); // Enter: the name in brackets
 const proof=r=>changeProof(r.ctx()).map(p=>p.state);
 const measure=(r,what)=>measureWindow(r.eng,what);
 const run='show running-config | section line vty', saved='show startup-config | section line vty';
@@ -30,7 +30,7 @@ test('walk the guided window, including rollback and a stale startup policy',()=
     if(s.kind==='explain') {r.next();continue;}
     if(s.predict) r.predict(0);
     assert.ok(!r.isDone(),s.id);
-    for(const {dev,text} of s.commands||[]) r.run(dev,text);
+    for(const {dev,text} of s.commands||[]) dev==='R1' ? consoleR(r,text) : r.run(dev,text);
     switch(s.id) {
       case 'capture': measure(r,'capture');break;
       case 'reverse':measure(r,'rollback');measure(r,'call');break;
@@ -144,4 +144,29 @@ test('review distinguishes an approved release from saving early then repeating 
   check(late);
   assert.match(late.step.review(late.ctx())[0],/before the first save/);
   assert.match(late.step.review(late.ctx())[0],/Test the clinic desk/);
+});
+
+test('a second transport and other settings of the remote lines survive a save, a rehearsal and a rollback',()=>{
+  const r=final(0);
+  consoleR(r,'enable','conf t','line vty 0 4','transport input telnet ssh','exec-timeout 5 0','end');
+  assert.ok(windowReport(r.eng).inScope);
+  measure(r,'capture');
+  consoleR(r,'wr mem','conf t','line vty 0 4','transport input ssh','exec-timeout 10 0','end');
+  assert.equal(windowReport(r.eng).bootOK,false);
+  const {lines}=measure(r,'rollback');
+  assert.deepEqual(lines.slice(-3),[' exec-timeout 5 0',' login local',' transport input telnet ssh']);
+  assert.deepEqual(windowReport(r.eng).running,windowReport(r.eng).saved);
+});
+
+test('a lesson saved by an earlier version goes on: its baseline still holds the remote lines and the word host',()=>{
+  const r=new LessonRun(L,{startAt:'commit'}), s=r.eng.s;
+  const older=JSON.parse(s.changeOrder.baseline).map(l=>l.replace(/^(access-list \d+ permit) /,'$1 host '));
+  assert.ok(older.some(l=>/permit host /.test(l)));
+  older.splice(older.lastIndexOf('!'),0,'line vty 0 4',' login local');
+  s.changeOrder.baseline=JSON.stringify(older);
+  s.devices.R1.startup=s.devices.R1.startup.map(l=>l.replace(/^(access-list \d+ permit) /,'$1 host '));
+  const {inScope,savedScope}=windowReport(r.eng);
+  assert.deepEqual([inScope,savedScope],[true,true]);
+  consoleR(r,'enable','conf t','interface g0/0','description other work','end');
+  assert.equal(windowReport(r.eng).inScope,false,'other changes still count');
 });
