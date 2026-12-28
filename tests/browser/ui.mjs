@@ -3068,7 +3068,7 @@ const GROUPS = {
         return bad;
       };
     });
-    await p.evaluate(`window.small = ${SMALL}`);
+    await p.evaluate(`window.small = ${SMALL}; 0`); // the 0: a function as the result would be called
     let seen = 0;
     /** Opens one place after the other: `one` runs in the page and says what it saw there. */
     const all = async (list, one) => {
@@ -3161,7 +3161,7 @@ const GROUPS = {
       const u = await player({ width, height }, { isMobile: true, hasTouch: true });
       const p = await u.tab();
       await p.tap('text=Open the course');
-      await p.evaluate(`window.look = ${look}; window.small = ${SMALL}`);
+      await p.evaluate(`window.look = ${look}; window.small = ${SMALL}; 0`);
       const all = async (list, one) => { const bad = []; for (let i = 0; i < list.length; i += 100) bad.push(...await p.evaluate(`(list => list.flatMap(${one}))(${JSON.stringify(list.slice(i, i + 100))})`)); return bad; };
       await check(`${what}: everything the course can show fits the screen: all pages, questions, answers, drills and exercises`, async () => {
         await p.evaluate(() => { window.show = (v, a) => { const e = window.__SZ__.exam(); e.drop(); e.open(v, a); return e.view; }; });

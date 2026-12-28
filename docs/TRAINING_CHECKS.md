@@ -26,7 +26,7 @@ For the full browser checks, install the Chromium build for the locked Playwrigh
 | `npm run test:desk` | With WebGL unavailable, inspect the patch panel, run commands, reopen a save and try every incident briefing and every fault’s reading. Five unaided repairs have to reach the course record. Two more tickets test the server migration and uplink monitor through the desk controls. |
 | `npm run test:practice` | Predict and repair both examples for each objective. Complete a manual example, R01, R03, a course practical and a delayed recheck on another layout. Open and resume work orders, then verify a console repair from the affected user on a touch desk and in the room. |
 | `node tests/browser/upgrade.mjs --legacy` | Continue shifts completed at M12, M20, M40, M60 and M65 in the next incident. Check unfinished desk, lesson and field work, and read the current final report twice. With a source archive, omit `--legacy` and set `SZ_PREVIOUS_HTML` to a copy of the 60-incident game. |
-| `npm run test:ui` | Check menus, service panels, guided tickets, which tab may save changes, keyboard and touch controls, the question bank, the practicals and a mock paper. |
+| `npm run test:ui` | Check menus, service panels, guided tickets, which tab may save changes, keyboard and touch controls, the question bank, the practicals and a mock paper. Open every screen on a 320 px phone and see whether it fits. |
 
 The Call desk has three layouts per file. Run `ALL_CALL_SITES=1 node --test tests/unit/callouts.test.js` to exercise all 144. The Relief shift tests cover all 1,440 combinations of order and site. To check the objective links and the 50 short repairs in another engine, run `SZ_BROWSER=firefox node tests/browser/practice-sets.mjs` or use `webkit`.
 
