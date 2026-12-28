@@ -28,10 +28,10 @@ function readTraining(app) {
   return { rows, warning, chosen: suggestTopic(rows, app.progress.trainingTopic) };
 }
 
-function openFieldOrder(order, independent, after, note) {
+function openFieldOrder(order, independent, after, note, returnTo) {
   const ev = new CustomEvent('sz-relief-order', {
     cancelable: true,
-    detail: order ? { order, mode: independent ? 'solo' : 'guide', after } : { board: true, after },
+    detail: order ? { order, mode: independent ? 'solo' : 'guide', after, returnTo } : { board: true, after },
   });
   if (document.dispatchEvent(ev)) note.textContent = 'This copy lacks the workbench. Open the combined game to start ' + (order || 'Relief shift') + '.';
 }
@@ -42,18 +42,22 @@ export function incidentPractice(app, mission) {
   const { order, title, ask, compare } = exercise;
   const note = h('p', { class: 'small muted', role: 'status' });
   const review = h('details', {}, h('summary', { style: { cursor: 'pointer' } }, 'Compare the two repairs'), h('p', {}, compare));
-  function refresh() {
+  function refresh(compareNow = false) {
     const { receipts, warning } = readField();
     const receipt = trainingReceipt(order, app.progress, receipts);
     const state = receipt?.later ? 'Repeated independently after a day.' : receipt?.first ? 'Independent repair on file.' :
       receipt?.closed ? 'Repaired. Try another layout solo.' : 'Return to this report whenever you like. Your shift stays paused.';
     note.textContent = warning ? state + ' ' + warning : state;
     review.hidden = !receipt?.closed;
+    if (compareNow && !review.hidden) {
+      review.open = true;
+      review.querySelector('summary').focus();
+    }
   }
   refresh();
   const start = solo => h('button', {
     type: 'button', class: 'btn small', 'data-follow-up': order + (solo ? '-solo' : '-guide'),
-    onclick: () => openFieldOrder(order, solo, refresh, note),
+    onclick: () => openFieldOrder(order, solo, refresh, note, 'Compare with ' + mission.id),
   }, (solo ? 'Solo' : 'Guided') + ' · ' + order);
   return h('div', { class: 'sideblock', style: { margin: '12px 0' } },
     h('h4', {}, 'Try it at another site · ' + title),
@@ -100,7 +104,7 @@ export function trainingRoute(app, request = null) {
   function launch(id, independent) {
     remember();
     if (id.startsWith('R')) {
-      openFieldOrder(id, independent, () => change(topic.id), note);
+      openFieldOrder(id, independent, () => change(topic.id), note, 'Continue practice set ' + topic.id);
       return;
     }
     const call = CALLS.find(c => c.id === id);
@@ -164,7 +168,11 @@ export function trainingRoute(app, request = null) {
         () => launch(topic.solo, true), topic.solo),
       tile(2, 'Practical', 'Course · ' + ({ new: 'Try it', seen: 'Try fresh numbers', once: 'Passed once', held: 'Held' }[job.state] || 'Open'),
         () => openStudy(false), topic.practical)),
-    h('p', { class: 'small' }, row.due ? 'A day has passed since your independent repair. Take the solo file again on a changed site.' :
+    h('p', { class: 'small' }, row.due ? 'A day has passed since your independent repair. Take ' + topic.solo + ' solo again on a changed site.' :
+      row.complete ? solo.later ? 'All three tasks and your delayed solo repair are on file.' :
+        'All three tasks are on file. Come back after a day for a fresh solo site.' :
+      next === 2 ? 'Both repairs are on file. Try the course practical without help.' :
+      next === 1 ? 'Take ' + topic.solo + ' solo. Gather evidence before editing, protect the working services and test again after the repair.' :
       'Start with help. On the solo job, gather evidence before changing anything. Finish with an unaided course practical.'),
     h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
       button('Read ' + part.id, () => openStudy(true), 'small'),

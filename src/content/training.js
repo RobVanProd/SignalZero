@@ -5,10 +5,10 @@ export const TRAINING = [
     id: "1.1", title: "Signals, frames and routes",
     lesson: "A link light tells you that two interfaces can signal. It says nothing about the VLAN, the address or the service. Test these boundaries one at a time.",
     ask: "Which observation would change if you moved a cable but kept the same IP?",
-    focus: "R01", solo: "R05", practical: "frame-by-hop",
-    bench: "F01", tasks: ["Trace two crossed patch leads", "Reopen the ticket hall"],
+    focus: "R01", solo: "R03", practical: "frame-by-hop",
+    bench: "F01", tasks: ["Trace two crossed patch leads", "Separate voice and data on one jack"],
     more: [
-      ["R03", "Follow voice and data from the same socket"],
+      ["R05", "Reopen the ticket hall after several faults"],
       ["R28", "Account for headers at a tunnel boundary"],
       ["R69", "Compare an IP packet with its Ethernet frame"],
     ],
@@ -17,10 +17,10 @@ export const TRAINING = [
     id: "1.2", title: "A way into the room",
     lesson: "A switch moves frames, a router connects networks and a console server gives an operator a separate path to the controls. A device reached over its management port can still have a broken data path.",
     ask: "How would you reach a router when its normal route is unavailable?",
-    focus: "R41", solo: "R45", practical: "place-devices",
-    bench: "F97", tasks: ["Reach a router out of band", "Restore the monitoring path"],
+    focus: "R41", solo: "R76", practical: "place-devices",
+    bench: "F97", tasks: ["Reach a router out of band", "Size the branch firewall for peak demand"],
     more: [
-      ["R76", "Fit a physical or virtual firewall to peak demand"],
+      ["R45", "Restore monitoring and keep remote access working"],
       ["R48", "Check whether a green service light proves readiness"],
       ["R103", "Test what a managed web proxy permits"],
       ["R104", "Separate the web front end from the internal broker"],
@@ -201,7 +201,7 @@ export const TRAINING = [
   {
     id: "3.2", title: "Measure a rate",
     lesson: "A counter is a running total. Subtract two readings, account for wraparound and divide by the elapsed time. Eight bits make a byte. Compare the rate with a normal interval.",
-    ask: "What would happen to the calculated rate if the polling interval doubled?",
+    ask: "For the same 100 MB increase in a byte counter, what happens to the average rate if the interval grows from 10 to 20 seconds?",
     focus: "R43", solo: "R42", practical: "snmp-plan",
     bench: "F102", tasks: ["Budget an overnight copy", "Measure the true link rate"],
     more: [
@@ -215,7 +215,7 @@ export const TRAINING = [
   },
   {
     id: "3.3", title: "Recover useful work",
-    lesson: "Recovery time is how long service can be down. Recovery point is how much recent data can be lost. A backup listed in a catalog is useful only if its restore chain works.",
+    lesson: "The recovery time objective (RTO) sets the maximum acceptable downtime. The recovery point objective (RPO) limits how much recent data can be lost. Test a restore and compare the elapsed time and the age of the data at failure with those limits.",
     ask: "Which is the newest row you can recover, and how long does that take?",
     focus: "R47", solo: "R50", practical: "dr-plan",
     bench: "F36", tasks: ["Rebuild a recovery chain", "Test the departure board"],
@@ -255,7 +255,7 @@ export const TRAINING = [
     focus: "C20", solo: "R40", practical: "remote-access",
     bench: "F26", tasks: ["Reach the remote clinic", "Supervise a contractor visit"],
     more: [
-      ["R36", "Plan a client address pool for two sessions"],
+      ["R36", "Plan a client address pool for the full VPN shift"],
       ["R37", "Limit which networks use remote access"],
       ["R41", "Reach an unreachable router"],
       ["R87", "Match a management interface to its consumer"],
@@ -302,7 +302,7 @@ export const TRAINING = [
     focus: "C18", solo: "C35", practical: "acl-build",
     bench: "F24", tasks: ["Keep IPv6 filtering in place", "Restore two protected paths"],
     more: [
-      ["R101", "Assign four kinds of endpoints to separate zones"],
+      ["R101", "Place an endpoint in the right one of four zones"],
       ["R102", "Check one device and refuse unrelated access"],
       ["R103", "Test a permitted site and a prohibited file"],
       ["R104", "Allow a public request without opening the broker"],
@@ -490,7 +490,7 @@ export const FOLLOW_UP = {
   },
   M20: {
     order: "R86", title: "Half of a conversation",
-    ask: "You see a request but no reply in the capture. How can you check whether you are watching both directions?",
+    ask: "How can you prove the capture sees both directions of a conversation and measure a complete round trip?",
     compare: "Two reports can have different causes. Establish what the instrument can see first. Mirror the correct client port in both directions, then pair a request with its reply and measure the time between them.",
   },
   M21: {
@@ -500,8 +500,8 @@ export const FOLLOW_UP = {
   },
   M22: {
     order: "R102", title: "One old sensor",
-    ask: "A legacy sensor cannot use the normal sign-in method. How narrowly can you admit it?",
-    compare: "A VLAN chooses a network and admission policy decides who gets onto it. For an older device, verify the asset record, contain the exception and test a different device on that very jack.",
+    ask: "Does this device support 802.1X or have an approved exception? Which admission method fits its record?",
+    compare: "The VLAN controls which network a device joins. Check the asset record for certificate support. Allow a MAC-based exception only on the approved restricted segment and test an unlisted device on the same jack.",
   },
   M23: {
     order: "R13", title: "A dark camera bank",
@@ -515,8 +515,8 @@ export const FOLLOW_UP = {
   },
   M25: {
     order: "R106", title: "The neighbor changed at midnight",
-    ask: "A gateway’s hardware address changed during a handoff. Which record can explain the change?",
-    compare: "When a route changes, compare the actual next hop with the authorized change. A new ARP entry can follow a planned failover. Match the device and timestamp to the handoff before deciding what to report.",
+    ask: "The gateway’s hardware address changed. Does the new mapping match the interface authorized to be active now?",
+    compare: "A new ARP entry can follow a planned failover. Compare the observed address and time with the handoff record. Log the switch if it matches, and escalate an unexplained mismatch.",
   },
   M26: {
     order: "R32", title: "The public shortcut",
@@ -530,7 +530,7 @@ export const FOLLOW_UP = {
   },
   M28: {
     order: "R33", title: "A wide worker rule",
-    ask: "The worker accepts a request from the load balancer. Should it accept that same request directly from a management desk?",
+    ask: "Which source and destination port should the worker accept? What should happen when a management desk tries the same port?",
     compare: "An exception needs a precise source as well as a service. Test the balancer and the management desk against the same port. A stateful group tracks replies for an admitted connection.",
   },
   M29: {
@@ -555,8 +555,8 @@ export const FOLLOW_UP = {
   },
   M33: {
     order: "R61", title: "The radar notice",
-    ask: "After a radar notice, which bonded channel can still carry imaging without overlapping a restricted block?",
-    compare: "A clear primary channel cannot make the rest of a bonded channel safe. Cross out the full restricted block and occupied slices first. Check every 20 MHz slice in the replacement.",
+    ask: "Which permitted channel and width can carry imaging while avoiding the radar hold and occupied slices?",
+    compare: "A clear primary channel covers just one 20 MHz slice. Check the requested width, cross out the restricted block and inspect each slice the new channel would use.",
   },
   M34: {
     order: "R22", title: "The handset speaks softly",
@@ -600,7 +600,7 @@ export const FOLLOW_UP = {
   },
   M42: {
     order: "R11", title: "A picture in one direction",
-    ask: "A picture reaches the theater in one direction. How much power margin remains at each receiver?",
+    ask: "Do the optics match the fiber? Once they do, how much power margin remains on each strand?",
     compare: "Check the fiber and optic pairing. For each direction subtract path loss from launch power, then compare that result with receiver sensitivity. One clean direction can hide a weak return.",
   },
   M43: {
@@ -620,8 +620,8 @@ export const FOLLOW_UP = {
   },
   M46: {
     order: "R94", title: "Put the events in order",
-    ask: "Two clocks disagree. Which event happened first once both readings use the same reference?",
-    compare: "Synchronizing equipment helps with future events. To reconstruct an earlier incident, account for the signed clock error at each source and order the corrected times. Then check which time service the devices support.",
+    ask: "Two clocks recorded the same event. Which signed correction aligns the timestamps, and which time service meets the policy?",
+    compare: "Subtract the device timestamp from the reference timestamp for the shared event. A fast device needs a negative correction. Preserve the original log and choose a service that meets the timing requirements.",
   },
   M47: {
     order: "R88", title: "Counting an outage once",
@@ -645,8 +645,8 @@ export const FOLLOW_UP = {
   },
   M51: {
     order: "R39", title: "A receipt for each action",
-    ask: "The log proves a technician signed in. Can it show which operations the technician performed?",
-    compare: "Authentication connects a person to a session. Command accounting records actions in that session. Match an approved operation and its time to a receipt at the central log.",
+    ask: "Can you prove which actions the technician was allowed to perform and which were denied?",
+    compare: "Authentication connects a person to a session. Authorization decides which commands can run. Check the central accounting journal for both the permitted and the denied actions.",
   },
   M52: {
     order: "R97", title: "One shift, one application",
@@ -660,7 +660,7 @@ export const FOLLOW_UP = {
   },
   M54: {
     order: "R24", title: "One more radio than ordered",
-    ask: "Four radios appear on the walk log. Which one can you connect to a physical jack that the team owns?",
+    ask: "Which unregistered radio on the walk log can you trace to a physical jack the team owns?",
     compare: "A shared network name can cover several radios. Compare each radio identifier with the asset register and switch port record. Check the intended network again after isolating only the confirmed device.",
   },
   M55: {
@@ -671,17 +671,17 @@ export const FOLLOW_UP = {
   M56: {
     order: "R48", title: "The false green light",
     ask: "The cold standby has an open port. How long until a client with a cached address can finish a request?",
-    compare: "A listening process can be waiting on another service. Time the readiness check and the cached address separately. They run in parallel here, so the longer wait controls the first successful client request.",
+    compare: "Add the readiness interval to the warm-up time. DNS cache expiry runs in parallel, so take the longer of those waits. Add the final 10 seconds the client needs to complete the request.",
   },
   M57: {
     order: "R77", title: "Where the records live",
-    ask: "Which placement keeps the database private and still leaves enough capacity for the requests that cross providers?",
-    compare: "A public listener does not require public workers or public records. Place each service using the data policy, then count the traffic that actually crosses the private interconnect.",
+    ask: "Where can the portal and database run under this site’s data policy? How much traffic will cross the interconnect?",
+    compare: "Place both services according to the contract before checking capacity. A hybrid placement sends requests between providers. Services hosted together use no interconnect bandwidth in this exercise.",
   },
   M58: {
     order: "R34", title: "The first request works",
     ask: "Why might the first reply get through while later connections fail under the same rule?",
-    compare: "The worker uses a different temporary source port on a later connection. Follow that value to the reply destination. Try both ends of the permitted range and the two ports just outside it.",
+    compare: "The load balancer connects from a temporary source port to the worker’s fixed service port. The reply targets that temporary port. Test the first and last approved ports and the two just outside the range.",
   },
   M59: {
     order: "R79", title: "The burst that stayed all night",
@@ -710,8 +710,8 @@ export const FOLLOW_UP = {
   },
   M64: {
     order: "R76", title: "A home for the firewall",
-    ask: "The branch can host a virtual firewall. Can it forward the whole busy minute without delaying the call?",
-    compare: "Prioritizing audio protected the platform when two services competed. A new forwarding device still needs capacity for the combined demand. Check available hosting resources and peak traffic as separate constraints.",
+    ask: "Which local platform can host the firewall, and how many forwarding units can carry the busiest minute?",
+    compare: "Protecting a call under load depends on both policy and capacity. Check the bay and the compute inventory. Divide the peak rate by the capacity of one supported unit, round up and see what happens with one fewer unit.",
   },
   M65: {
     order: "R04", title: "A pair that never forms",

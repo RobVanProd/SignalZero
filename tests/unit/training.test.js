@@ -31,6 +31,15 @@ test('Practice sets · every topic links to two real tasks and a course practica
         const m = e.prepare(Number(key.slice(1)) - 1, 0);
         assert.equal(e.code(m.i), key);
         assert.ok(m.skills.includes(topic.id), key + ' has no link to ' + topic.id);
+        // In mixed calls an on-topic device might only be a healthy control.
+        // A core assignment must require repairing this objective on every layout.
+        if (key === topic.focus || key === topic.solo) {
+          for (let variant = 0; variant < e.variants; variant++) {
+            const site = e.prepare(m.i, variant);
+            assert.ok(site.broken.some(b => site.work[b.g].skills.includes(topic.id)),
+              key + ' layout ' + variant + ' has no fault for ' + topic.id);
+          }
+        }
       } else {
         const call = CALLS.find(c => c.id === key);
         const tags = new Set(['5.1']);
@@ -85,7 +94,7 @@ test('Skill evidence · a repair counts once even when several topics use it', (
   const p = { objectives: {}, callouts: { C01: { closed: 1, firstSolo: { at: 1 } } } };
   const field = [1, {
     0: [1, 1, 0, null, 0, null, null, 1, []],
-    4: [2, 0, 2, [1, 0, 1, []], 86400001, null, null, 1, []],
+    [Number(TRAINING[0].solo.slice(1)) - 1]: [2, 0, 2, [1, 0, 1, []], 86400001, null, null, 1, []],
   }];
   const rows = routeProgress(course, p, field, 86400002);
   const totals = trainingSummary(rows);

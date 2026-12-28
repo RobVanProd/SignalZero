@@ -86,7 +86,7 @@ const experiments = {
   F14: [
     [{ displays: 'PoE' }, 1, 'Power the displays over Ethernet. Can each radio port still supply its required class?',
       'The per-port rating stays the same. Now look at cold start. The sum of simultaneous reservations is too high for the switch supply.'],
-    [{ standard: 15.4 }, 1, 'Put displays back on wall power. Can a 15.4 W port supply each 30 W radio?',
+    [{ standard: 15.4 }, 1, 'Leave the displays on wall power and limit each port to 15.4 W. Can the radios still draw 30 W each?',
       'A large remaining total cannot raise a single port’s limit. Check both the port standard and the shared power budget.'],
   ],
   F15: [

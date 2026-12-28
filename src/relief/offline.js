@@ -36,6 +36,7 @@ import { PLACE } from '../brand/halden.js';
 export function reliefMount(root,joined=false) {
   const engine=reliefEngine(), key='signalzero.relief.v1';
   const book=joined?window.frameElement?.szReliefBook:null;
+  const link=joined?window.frameElement?.szReliefReturn:null;
   const el=root.querySelector('[data-work]'),status=root.querySelector('[data-save]');
   const warn=str=>{status.textContent=str;};
   const cant='Progress is kept in this window only. Choose Progress files → Save progress before closing or reloading.';
@@ -71,7 +72,8 @@ export function reliefMount(root,joined=false) {
     const cur=state(),v=cur.v;
     const folded=new Map();
     if(keep)for(const d of el.querySelectorAll('details[data-fold]'))folded.set(d.dataset.fold,d.open);
-    el.innerHTML=reliefView(cur);
+    const returnTo=link?.order===cur.e.code(cur.m.i)?link.label:null;
+    el.innerHTML=reliefView({...cur,returnTo});
     invalid.clear();
     if(keep)for(const d of el.querySelectorAll('details[data-fold]')){
       if(folded.has(d.dataset.fold)&&!(move==='trial'&&d.dataset.fold==='test'))d.open=folded.get(d.dataset.fold);
@@ -115,6 +117,7 @@ export function reliefMount(root,joined=false) {
     if(good)edited();
   }
   function step(doWhat,value){
+    if(doWhat==='return'){link?.close();return;}
     if(doWhat==='csv'){reliefDownload('signal-zero-relief.csv',controller.csv(),'text/csv');return;}
     if(invalid.size&&!['discard','back','board'].includes(doWhat)){
       el.querySelector('[aria-invalid="true"]')?.focus();
@@ -205,14 +208,18 @@ export function reliefHost(documentText){
     const target=request?.board?'board':request?request.order+'-'+request.mode:'';
     frame.srcdoc=target?documentText.replace('data-relief-app="joined"','data-relief-app="joined" data-relief-open="'+target+'"'):documentText;
     bar.appendChild(exit);dialog.append(bar,frame);
-    const leave=()=>{
+    const leave=(fromReceipt=false)=>{
       if(!onScreen)return;
       onScreen=false;
       if(dialog.open&&dialog.close)dialog.close();
       dialog.remove();
       if(source?.isConnected)source.focus();
-      request?.after?.();
+      request?.after?.(fromReceipt===true);
     };
+    // Only the set or incident that opened this work order owns its return link.
+    if(request?.order&&typeof request.returnTo==='string'){
+      frame.szReliefReturn={order:request.order,label:request.returnTo,close:()=>leave(true)};
+    }
     exit.addEventListener('click',leave);
     dialog.addEventListener('cancel',event=>{event.preventDefault();leave();});
     dialog.addEventListener('keydown',event=>event.stopPropagation());

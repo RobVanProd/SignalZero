@@ -1,6 +1,7 @@
 // Run with node tests/browser/callouts.mjs after a build and npx playwright install chromium.
 import assert from 'node:assert/strict';
 import { launchBrowser } from './portable.mjs';
+import { firstOrder } from './first-order.mjs';
 import { at } from './practice-site.mjs';
 
 // Test the menus on the 2D desk as well as the default room.
@@ -32,26 +33,10 @@ async function smokeFollowUp(page) {
     await field.getByRole('heading', { name: 'Two green lights' }).waitFor();
     assert.equal(await field.locator('html').getAttribute('data-relief-open'), 'R01-' + mode);
     if (mode === 'guide') {
-      const press = (key, value = '') => field.locator(`button[data-do="${key}"][data-v="${value}"]:visible`).first().click();
-      for (const k of [0, 1, 2]) {
-        await press('measure', k);
-        await press(k === 2 ? 'control' : 'problem', k);
-      }
-      await press('prepare');
-      await press('cord', 0);
-      await press('socket', '01');
-      await press('cord', 1);
-      await press('socket', '02');
-      await press('deploy');
-      for (const k of [0, 1, 2]) await press('measure', k);
-      await press('sign');
-      // The label printer is still online while the visitor loses its port.
-      await press('judge', 1);
-      await press('judge', 2);
-      await press('submit');
-      await field.getByText('Both predictions held', { exact: false }).first().waitFor();
-    }
-    await page.getByRole('button', { name: /Return to SIGNAL/ }).click();
+      await firstOrder(field);
+      await field.getByRole('button', { name: 'Compare with M01' }).click();
+      assert.ok(await page.getByText('Compare the two repairs').evaluate(s => s.parentElement.open));
+    } else await page.getByRole('button', { name: /Return to SIGNAL/ }).click();
     await link.waitFor();
     await page.getByText('Compare the two repairs').waitFor();
     assert.deepEqual(await snapshot(), ['M01', 1, 1]);

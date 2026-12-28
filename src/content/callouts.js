@@ -306,7 +306,7 @@ export const CALLS = [
   {
     id: "C48", title: "Sign the morning log",
     brief: "At handover, three owners want their own evidence. Records, the upload operator and the remote clinic are waiting on the line.",
-    lesson: "Compare a local listener, an IPv6 next hop and a more specific private route. Close the log with each owner’s own test after the last change.",
+    lesson: "Compare a local listener, an IPv6 next hop and a stale static route that wins on administrative distance against an OSPF route of equal length. Close the log with each owner’s own test after the last change.",
     faults: ["nginx-stopped","ipv6-default-route","ospf-stale-static"], seeds: [31452,33949,34519],
   },
 ];

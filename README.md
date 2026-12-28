@@ -37,7 +37,7 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 
 3. **Check what stuck.** Choose **Try three questions** on the repair receipt. Come back at least a day after your first solo repair and choose **Recheck**. The old settings will fail on the new site.
 
-4. **Try another site.** On the title, open **Practice sets** and choose [1.1](https://robvanprod.github.io/SignalZero/?practice=1.1). Swap the patch leads on a working copy and see which outlets fail. Trace the two wrong connections in R01, then take R05 solo. Run the practical to track how a frame changes between hops.
+4. **Try another site.** On the title, open **Practice sets** and choose [1.1](https://robvanprod.github.io/SignalZero/?practice=1.1). Swap the patch leads on a working copy and see which outlets fail. Trace the two wrong connections in R01, then separate phone and PC traffic on a shared jack in R03 solo. Run the practical to track how a frame changes between hops.
 
 If you already know the basics, choose **Begin night shift** for the campaign or **Network+ course** for the manual, questions and timed exams. The title also offers **Training route** at any time.
 

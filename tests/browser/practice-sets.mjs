@@ -2,6 +2,7 @@
 // SZ_BROWSER=firefox or webkit runs the same suite on another renderer.
 import assert from 'node:assert/strict';
 import { launchBrowser, noRenderer } from './portable.mjs';
+import { firstOrder } from './first-order.mjs';
 import { at } from './practice-site.mjs';
 import { TRAINING } from '../../src/content/training.js';
 import { fieldMission } from '../../src/field/index.js';
@@ -89,6 +90,28 @@ try {
     console.log('PASS', topic.id, m.id, 'two predictions and repairs');
   }
   assert.deepEqual(await records(), original, 'Warm-ups should never update graded or saved work');
+  // A four-button footer must leave enough room to read and operate the instrument.
+  await picker.selectOption('1.7');
+  for (const [width, height] of [[320, 568], [640, 360], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await fits();
+    const [available, footer] = await page.locator('.card').evaluate(card => [
+      card.querySelector('.bd').clientHeight, card.querySelector('.ft').getBoundingClientRect().bottom,
+    ]);
+    assert.ok(available > height / 2, 'Too little space for the instrument on ' + width);
+    assert.ok(footer <= height + 1);
+  }
+  await picker.selectOption('1.1');
+  await page.locator('[data-training="R01"]').click();
+  const field = page.frameLocator('dialog[aria-label="Relief shift"] iframe');
+  await firstOrder(field);
+  await field.getByRole('button', { name: 'Continue practice set 1.1' }).click();
+  assert.equal(await picker.inputValue(), '1.1');
+  await page.locator('[data-training="R01"].done').waitFor();
+  assert.equal(await page.locator('.mtile.set-next').getAttribute('data-training'), 'R03');
+  await page.getByText('Take R03 solo.', { exact: false }).waitFor();
+  assert.deepEqual((await records()).slice(0, 3), original.slice(0, 3), 'R01 cannot grade another mode');
+  console.log('PASS Narrow and landscape phones, guided R01 receipt and solo R03 handoff');
   await picker.selectOption('2.3');
   await page.locator('[data-open-plan]').click();
   await page.locator('[data-set-topic="2.3"]').click();

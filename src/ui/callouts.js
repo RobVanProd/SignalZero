@@ -143,8 +143,8 @@ function callReport(app, result, row) {
     app.kept === false ? h('p', { role: 'status' }, 'Storage unavailable. This repair may be kept only in this window.') : null,
   ], [
     h('button', { class: 'btn', onclick: home }, 'Title screen'),
-    h('button', { class: 'btn', onclick: desk }, run.topic ? 'Practice sets' : 'All calls'),
-    h('button', { class: 'btn' + (!next ? ' primary' : ''), onclick: again }, 'New layout'),
+    h('button', { class: 'btn' + (run.topic ? ' primary' : ''), onclick: desk }, run.topic ? 'Practice sets' : 'All calls'),
+    h('button', { class: 'btn' + (!next && !run.topic ? ' primary' : ''), onclick: again }, 'New layout'),
     next && !run.topic ? h('button', { class: 'btn primary', onclick: () => { ov.remove(); app.goHome(); app.hideTitle(); previewCall(app, next); } }, 'Next · ' + next.id) : null,
   ]);
   const ov = overlay(card, { onClose: desk, dismissable: false });

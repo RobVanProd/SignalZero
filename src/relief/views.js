@@ -228,8 +228,9 @@ export function reliefReport(state){
     row(button(e.code(review.order)+' · '+m.work[review.g].title,'guide',review.order,'primary')),'rz-coach'):'';
   const mixed=m.sector*5+4;
   const returnToArea=!m.mixed?row(button('Try '+e.code(mixed)+' solo · '+m.site.order,'solo',mixed,'ghost')):'';
-  const tasks=row(button('New site solo','solo',m.i,clean?'':'primary'),
-    last?button('Mixed call','mystery','','primary'):button('Next · '+e.code(m.i+1),'guide',m.i+1,clean?'primary':''),
+  const tasks=row(state.returnTo?button(state.returnTo,'return','','primary'):'',
+    button('New site solo','solo',m.i,clean||state.returnTo?'':'primary'),
+    state.returnTo?'':last?button('Mixed call','mystery','','primary'):button('Next · '+e.code(m.i+1),'guide',m.i+1,clean?'primary':''),
     button('Work board','board','','ghost'));
   const notes=s.notes.trim()?detail('Your notes',pre(s.notes),true,'memo'):'';
   const key=ids(s.flags.map(k=>m.tests[k].g)).map(g=>tag(m.labels[g])+para(m.work[g].idea)).join('');

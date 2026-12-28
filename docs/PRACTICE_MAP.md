@@ -25,8 +25,8 @@ Start with **Lesson 1** if the player does not yet know how to read an address a
 
 | Objective | Guided → solo | What to demonstrate | Further work | Course practical |
 | --- | --- | --- | --- | --- |
-| 1.1 The seven OSI layers | R01 → R05 | Follow one frame and explain what a link light tells you. | Place a session, encoding issue and application failure at their proper layers. | What is in the frame here? |
-| 1.2 Appliances, applications and functions | R41 → R45 | Reach the management processor using the surviving path. | Place a proxy, storage network and load balancer from user requirements. | A network with empty places |
+| 1.1 The seven OSI layers | R01 → R03 | Follow the jack and distinguish physical link from the access and voice VLANs. | Place a session, encoding issue and application failure at their proper layers. | What is in the frame here? |
+| 1.2 Appliances, applications and functions | R41 → R76 | Reach the management processor over a separate path, then choose a firewall platform and size it for peak demand. | Place a proxy, storage network and load balancer from user requirements. | A network with empty places |
 | 1.3 Cloud concepts and connectivity | R31 → R35 | Remove an overlapping allocation and prove a private return path. | Choose service and deployment models and explain scaling. | Routes and rules for a cloud network |
 | 1.4 Ports, protocols and traffic types | C15 → C46 | Test an allowed service and a denied destination from the same kiosk. | Recall unfamiliar ports and distinguish multicast, anycast and tunneling. | New firewall rules for the branch |
 | 1.5 Cables, wireless, transceivers and connectors | R11 → R02 | Test light margin in both directions, then check a copper channel. | Select connectors and compare wireless, cellular and satellite media. | Order parts for four links |
@@ -76,20 +76,20 @@ Choose **Try it at another site** on the incident report. The shift stays paused
 | M17 · ONE PUBLIC ADDRESS | R118 · A sale, end to end | The kiosk can look up the sales portal. What else must the desk prove before it opens? |
 | M18 · RETURN TO SENDER | R08 · The printer next door | When the print desk sends to the partner, whose hardware address should it look up? |
 | M19 · THE PHANTOM HOP | R26 · Before the tunnel | The tenant mapping looks right. Can the two tunnel endpoints reach each other in both directions? |
-| M20 · TWO CALLS AT DAWN | R86 · Half of a conversation | You see a request but no reply in the capture. How can you check whether you are watching both directions? |
+| M20 · TWO CALLS AT DAWN | R86 · Half of a conversation | How can you prove the capture sees both directions of a conversation and measure a complete round trip? |
 | M21 · TICKETS AT THE GATE | R23 · Who answered the radio? | The handset sees a valid certificate. What tells it that this is the intended Wi-Fi authentication service? |
-| M22 · BORROWED DESK | R102 · One old sensor | A legacy sensor cannot use the normal sign-in method. How narrowly can you admit it? |
+| M22 · BORROWED DESK | R102 · One old sensor | Does this device support 802.1X or have an approved exception? Which admission method fits its record? |
 | M23 · BLACK FRAMES | R13 · A dark camera bank | One camera bank stays dark. Is the limit on an individual port or across the whole switch? |
 | M24 · PLEASE REPEAT | R69 · The archive that stalls | Small packets cross the archive path, yet a large write stalls. What does each VLAN tag add to the required frame size? |
-| M25 · THE SILENT NEIGHBOR | R106 · The neighbor changed at midnight | A gateway’s hardware address changed during a handoff. Which record can explain the change? |
+| M25 · THE SILENT NEIGHBOR | R106 · The neighbor changed at midnight | The gateway’s hardware address changed. Does the new mapping match the interface authorized to be active now? |
 | M26 · THE NIGHTLY EXPORT | R32 · The public shortcut | The clinic can open the service. Is the browser actually using the private connection? |
 | M27 · ALL QUIET ON THE BOARD | R87 · The operator and the poller | The chart is quiet. Can the poller read the counter, and how many high samples should raise an alert? |
-| M28 · A NARROW EXCEPTION | R33 · A wide worker rule | The worker accepts a request from the load balancer. Should it accept that same request directly from a management desk? |
+| M28 · A NARROW EXCEPTION | R33 · A wide worker rule | Which source and destination port should the worker accept? What should happen when a management desk tries the same port? |
 | M29 · THE LAST VISITOR | R114 · The first successful transaction | The recovery meeting went well. When did a client actually complete its first transaction and how old were the data? |
 | M30 · THE RELIEF CREW | R49 · Only one writer | During the handover, when is it safe to let the replacement accept writes? |
 | M31 · THE NAME ON THE GLASS | R64 · Who provisions this radio? | The radio has power and advertises a service. Which device owns its configuration and which VLAN carries the clients? |
 | M32 · FIVE BARS, NO SEATS | R21 · Five numbers apart | Why do two radios with different channel numbers still compete during the rush? |
-| M33 · THE WIDEST LANE | R61 · The radar notice | After a radar notice, which bonded channel can still carry imaging without overlapping a restricted block? |
+| M33 · THE WIDEST LANE | R61 · The radar notice | Which permitted channel and width can carry imaging while avoiding the radar hold and occupied slices? |
 | M34 · HEAR ME BACK | R22 · The handset speaks softly | The handset hears dispatch clearly. Would increasing the access point’s transmit power help dispatch hear the handset? |
 | M35 · ON AIR, OFF LINE | R63 · The moving handset | A caller walks through the doors. What must still match at the next radio for the call to continue? |
 | M36 · THE HOUSE CALL | R93 · Queries beyond the clinic | The tunnel can reach the approved resolver. Which encrypted DNS transport can actually use the allowed outbound service? |
@@ -98,29 +98,29 @@ Choose **Try it at another site** on the incident report. The shift stays paused
 | M39 · THE LAST EIGHTY BYTES | R28 · The detour drops large writes | What is the largest TCP payload that fits both paths after the network adds its tunnel headers? |
 | M40 · THE RELIEF LINE | R51 · Keep the same gateway | If a router’s upstream fails while its local port stays up, which router will the tills actually use? |
 | M41 · THE OTHER END | R02 · A short run on paper | A recorder’s cable run is short enough. What else needs checking before the crew signs it off? |
-| M42 · THE DIM STRAND | R11 · A picture in one direction | A picture reaches the theater in one direction. How much power margin remains at each receiver? |
+| M42 · THE DIM STRAND | R11 · A picture in one direction | Do the optics match the fiber? Once they do, how much power margin remains on each strand? |
 | M43 · ONE STRAND LEFT | R12 · Two lines through one wall | Do two working circuits give the station a spare if a contractor cuts one duct? |
 | M44 · A DARK HANDSET | R03 · Two devices, one socket | The handset now has power. Can a PC use the same jack without joining the voice network? |
 | M45 · THIRTY MINUTES | R72 · Reserve for the new switch | Which cabinet can take the new switch at peak draw and still leave the maintenance aisle accessible? |
-| M46 · FIVE MINUTES EARLY | R94 · Put the events in order | Two clocks disagree. Which event happened first once both readings use the same reference? |
+| M46 · FIVE MINUTES EARLY | R94 · Put the events in order | Two clocks recorded the same event. Which signed correction aligns the timestamps, and which time service meets the policy? |
 | M47 · QUIET COLLECTOR | R88 · Counting an outage once | Two probes logged the same outage. How many minutes belong in the availability report? |
 | M48 · AROUND THE DIAL | R42 · A counter goes backward | The octet counter got smaller even though the link stayed up. What rate fits the two samples? |
 | M49 · THE ARCHIVE PULSE | R43 · The midnight copy | How slowly can the archive send and still meet the deadline while the phones stay clear? |
 | M50 · THE NEXT BOOT | R29 · The spare missed a release | The dashboard shows the approved policy. What version will the spare apply after a handover? |
-| M51 · THE MISSING RECEIPT | R39 · A receipt for each action | The log proves a technician signed in. Can it show which operations the technician performed? |
+| M51 · THE MISSING RECEIPT | R39 · A receipt for each action | Can you prove which actions the technician was allowed to perform and which were denied? |
 | M52 · TWO DESKS, TWO KEYS | R97 · One shift, one application | The duty worker can sign in once. Does that also grant access from an unmanaged device or to the admin console? |
 | M53 · THE LOST SATCHEL | R38 · Forty-five minutes | An approved contractor needs a short visit. Which access path should still work after the maintenance window ends? |
-| M54 · THE SECOND ANTENNA | R24 · One more radio than ordered | Four radios appear on the walk log. Which one can you connect to a physical jack that the team owns? |
+| M54 · THE SECOND ANTENNA | R24 · One more radio than ordered | Which unregistered radio on the walk log can you trace to a physical jack the team owns? |
 | M55 · THE NAME ON THE SEAL | R96 · An identity at the service door | A new certificate appears on the appointment desk. Which name, dates and issuing authority will the client check? |
 | M56 · AN EMPTY PLATFORM | R48 · The false green light | The cold standby has an open port. How long until a client with a cached address can finish a request? |
-| M57 · THE VENDOR LIST | R77 · Where the records live | Which placement keeps the database private and still leaves enough capacity for the requests that cross providers? |
+| M57 · THE VENDOR LIST | R77 · Where the records live | Where can the portal and database run under this site’s data policy? How much traffic will cross the interconnect? |
 | M58 · ACROSS THE PEER | R34 · The first request works | Why might the first reply get through while later connections fail under the same rule? |
 | M59 · A HALL GOES DARK | R79 · The burst that stayed all night | The service handled the rush. How many workers can the clinic hold without taking the neighboring tenant’s reserve? |
 | M60 · THE FIRST TRAIN | R119 · The rollback clock | When is the last safe moment to abandon a release and still be ready before the next train? |
 | M61 · SIX SPEAKERS, ONE LINE | R57 · Only the subscribed desks | How can the station send one copy to the desks that subscribed and leave the other desks quiet? |
 | M62 · THE WEST HALL | R27 · Same tenant, different color | The station uses a different local tag in the annex. Which identifier needs to agree between the two tunnel endpoints? |
 | M63 · AFTER THE CHIME | R58 · Nearest by policy | If several sites advertise one service address, will a single packet reach every site like a multicast announcement? |
-| M64 · EVERY WORD COUNTS | R76 · A home for the firewall | The branch can host a virtual firewall. Can it forward the whole busy minute without delaying the call? |
+| M64 · EVERY WORD COUNTS | R76 · A home for the firewall | Which local platform can host the firewall, and how many forwarding units can carry the busiest minute? |
 | M65 · ONE VOICE ON TRACK THREE | R04 · A pair that never forms | A standby protects the program source. Would either physical member of the uplink carry the service on its own? |
 
 ## Where to find a particular skill
