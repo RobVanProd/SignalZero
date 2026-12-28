@@ -218,6 +218,9 @@ export function lint(bank, { only = null, seeds = 40, drills = seeds, whole = !o
     const longest = ones.filter(long).length;
     n.longest = ones.length ? Math.round((longest / ones.length) * 100) : 0;
     if (ones.length >= 10 && longest / ones.length > 0.45) bad.push(`in ${n.longest}% of the questions the right answer is the longest one (at most 45%): shorten some, or lengthen wrong ones. For example ${ones.filter(long).slice(0, 5).map(i => i.id.split('/')[1]).join(', ')}`);
+    // the opposite gives an answer away too: whoever strikes out the longest option gains if it is nearly never right
+    const kept = ones.filter(i => i.exam), keptLong = kept.filter(long).length;
+    if (kept.length >= 10 && keptLong / kept.length < 0.1) warn.push(`in ${keptLong} of ${kept.length} questions kept for papers the right answer is the longest one; by chance it would be a quarter`);
     const deep = items.filter(i => i.lv >= 2).length / Math.max(1, items.length);
     n.deep = Math.round(deep * 100);
     const want = o.hands ? 0.6 : 0.4;

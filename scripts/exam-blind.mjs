@@ -9,9 +9,12 @@
 //   node scripts/exam-blind.mjs mark answers.json [1.4 ...] [--seed 1]         what differs from the key, and the score;
 //                                                                              with --only as for `ask`
 //
-// answers.json: { "1.4/some-id": "b", "1.4/choose-two": "a,d", "1.4/put-in-order": "c,a,b,d", "1.4/match-pairs":
-// "1=c,2=a,3=b", "1.4/typed": "text", "job:subnet-plan": { "fieldKey": "one of its options, or text" } }. An answer
-// may also be { "a": "b", "note": "c is just as true, because ..." }. Use the same seed for both commands.
+// Each question carries a number such as 1.4-k3f9 and not its name in the source: names like "rootguard" give the
+// answer away (found on 28 December 2026 by readers who had been shown the names).
+//
+// answers.json: { "1.4-k3f9": "b", "1.4-0c2x": "a,d" for "choose two", "1.4-77ab": "c,a,b,d" for an order, "1.4-m20q":
+// "1=c,2=a,3=b" for pairs, "1.4-9d1e": "text" to type, "job:subnet-plan": { "fieldKey": "one of its options, or text" } }.
+// An answer may also be { "a": "b", "note": "c is just as true, because ..." }. Use the same seed for both commands.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { isMain } from './lib/main.mjs';
 import { loadBank, whereIs, drillIs } from './lib/exam-load.mjs';
@@ -54,21 +57,23 @@ export function formText(form, bank) {
 
 // ------------------------------------------------------------------ what is asked, the same for both commands
 /** Every question of the chapters, drills in two variants (their id gets "#2" the second time). */
+const labelOf = (name, obj) => { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return `${obj}-${(h % 36 ** 4).toString(36).padStart(4, '0')}`; };
 export function asked(bank, objs, seed = 1) {
   const list = [];
   for (const id of bank.all()) {
     if (id.startsWith('word/') || !objs.includes(bank.objectiveOf(id))) continue;
     for (const n of bank.isGenerated(id) ? [1, 2] : [1]) {
       const item = bank.item(id, seedOf(seed, id, n));
-      list.push({ name: n === 1 ? id : `${id}#${n}`, gen: bank.isGenerated(id), item, view: present(item, rngOf('blind', seed, id, n)) });
+      const name = n === 1 ? id : `${id}#${n}`;
+      list.push({ name, label: labelOf(name, bank.objectiveOf(id)), gen: bank.isGenerated(id), item, view: present(item, rngOf('blind', seed, id, n)) });
     }
   }
   return list;
 }
 const jobs = (bank, objs, seed = 1) => objs.flatMap(o => bank.practicalsOf(o)).filter(p => !p.console).map(def => ({ name: `job:${def.id}`, def, at: new Attempt(def, seedOf(seed, def.id)) }));
 
-export function askText({ name, item, view }, bank) {
-  const L = [`### ${name}`];
+export function askText({ name, label = name, item, view }, bank) {
+  const L = [`### ${label}`];
   if (item.show) L.push(blockText(item.show, bank));
   L.push(plain(item.q));
   if (item.kind === 'one' || item.kind === 'many') view.order.forEach((i, n) => L.push(`${LET[n]}) ${plain(item.options[i].t)}`));
@@ -127,7 +132,7 @@ async function main(argv) {
     let n = 0, right = 0;
     const missing = [];
     for (const q of some(bank, wantObjs)) {
-      const a = answers[q.name];
+      const a = answers[q.label] ?? answers[q.name];
       if (a === undefined) { missing.push(q.name); continue; }
       n++;
       const ok = mark(q.item, read(q, a?.a ?? a)).right;
