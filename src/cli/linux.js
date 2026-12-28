@@ -203,7 +203,7 @@ function ipCmd(eng, d, args0) {
   const devAt = rest.indexOf('dev');
   const only = devAt >= 0 ? rest[devAt + 1] : rest.find(x => !['up', 'primary', 'dynamic', 'permanent'].includes(x));
   if (only && only !== 'lo' && only !== d.nic) return [`Device "${only}" does not exist.`];
-  const flagsOf = `BROADCAST,MULTICAST,UP${up ? ',LOWER_UP' : ''}`;
+  const flagsOf = up ? 'BROADCAST,MULTICAST,UP,LOWER_UP' : 'NO-CARRIER,BROADCAST,MULTICAST,UP'; // iproute2 6.1 with the other end of the cable down
   const state = up ? 'UP' : 'DOWN';
   const v6 = fam !== 4 && hostV6Enabled(d);
   const v6Lines = v6 ? linuxInet6Lines(eng, d) : [];

@@ -331,3 +331,11 @@ test('low-severity IOS defaults: UDP to a router address gets port unreachable; 
   assert.doesNotMatch(cfg, /no ip proxy-arp/);
   assert.match(text(run('EDGE-RTR', 'show ip interface g0/1.50')), /Proxy ARP is enabled/);
 });
+
+test('"ip link" puts NO-CARRIER first when the other end of the cable is down', () => {
+  const eng = solved(), run = cli(eng), d = eng.s.devices['CLINIC-APP'], { dev: sw, port } = eng.peerOf(d.id, d.nic);
+  assert.match(text(run(d.id, `ip link show dev ${d.nic}`)), /: <BROADCAST,MULTICAST,UP,LOWER_UP> .* state UP /);
+  run(sw, 'enable', 'configure terminal', `interface ${port}`, 'shutdown', 'end');
+  assert.match(text(run(d.id, `ip link show dev ${d.nic}`)), /: <NO-CARRIER,BROADCAST,MULTICAST,UP> .* state DOWN /);
+  assert.match(text(run(d.id, 'ip -br link')), /DOWN .*<NO-CARRIER,BROADCAST,MULTICAST,UP>/);
+});
