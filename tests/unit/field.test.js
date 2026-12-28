@@ -234,6 +234,11 @@ test('readings and sizes stay possible at every site', () => {
     // One MAC address in one VLAN sits on an edge port of one switch only.
     const views = review('F66', {}, n).diagram.pages.map(p => p[1]);
     assert.equal(views.filter(v => /9900  DYNAMIC  Gi0\/24/.test(v)).length, 1);
+    // The connector advice names the optic of this site, not the one of its neighbor.
+    assert.match(review('F50', { lead: 'SC duplex' }, n).tests.find(t => t.label === 'Patch interface').tip, n % 2 ? /LR optic.*duplex LC/ : /SR4 optic.*MPO/);
+    // RFC 8446: a passive tap sees the TLS handshake and ciphertext, never the HTTP status.
+    const capture = review('F68', {}, n).diagram.pages.find(p => p[0] === 'Capture')[1];
+    assert.ok(/TLS handshake/.test(capture) && !/200/.test(capture));
   }
   assert.deepEqual(fails('F37', { type: 'Differential' }), ['Restore chain', 'Last valid record', 'Validated service']);
   assert.deepEqual(fails('F69', { speed: 'Force one end' }), ['Damaged frames', 'Short frames']);

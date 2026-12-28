@@ -253,7 +253,7 @@ function riser(n) {
           check('Optical path', matches && fiber === cable && max >= distance, !matches ? 'Far optic differs' : distance + ' m within reach',
             'Both ends need a compatible optical standard and fiber, even if a different optic claims longer reach.'),
           check('Patch interface', seated, plug + ' → ' + c.lead + ' → ' + end,
-            'Match the connector at both ends. This parallel SR4 deployment uses an MPO trunk. Duplex LC carries the LR wavelengths here.'),
+            'Match the connector at both ends. ' + (parallel ? 'This SR4 optic sends over several fibers at once and uses an MPO trunk.' : 'This LR optic uses one pair of fibers with duplex LC.')),
           check('Correct floor', c.port === port, 'Panel ' + c.port + (c.port === port ? ' · IDF ' + floors : ' · other circuit'),
             'Read the trace label. A matching physical connector can still land in the wrong closet.'),
         ],

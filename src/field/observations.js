@@ -152,7 +152,8 @@ function capture(n) {
             'ping ' + worker, '  Reply · ICMP · 2 ms', 'dig ' + name, '  ' + dns],
           ['Server', 'netstat -an', '  TCP  ' + worker + ':' + c.port + '   LISTEN', '  TCP  127.0.0.1:9010   LISTEN'],
           ['Capture', 'tcpdump · ' + c.tap, ...(copied ? ['Client → ' + c.dns + ' UDP 53 query', names ? 'Resolver → client · ' + dns : 'No DNS reply',
-            names ? 'Client → ' + worker + ' TCP ' + port + ' SYN' : 'No address', response] : ['No visit traffic at this point'])]),
+            names ? 'Client → ' + worker + ' TCP ' + port + ' SYN' : 'No address',
+            names && service ? 'SYN-ACK · TLS handshake · encrypted data' : response] : ['No visit traffic at this point'])]),
         tests: [
           check('Private lookup', names, dns, 'Compare the resolver in ipconfig with the service plan. A successful ICMP echo to the web host says nothing about the resolver.'),
           check('Browser', names && service, response, 'Check the destination port in the URL against the listening socket in netstat. A reset after a SYN can indicate a closed port.'),
