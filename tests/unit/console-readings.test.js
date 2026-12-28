@@ -108,3 +108,9 @@ test('no record of a type, a failed TLS handshake and a request the server canno
   assert.equal(interpret('curl https://10.42.10.20:80',['curl: (35) schannel: next InitializeSecurityContext failed']).title,'TLS handshake');
   assert.equal(interpret('curl -i http://10.42.10.20:443',['HTTP/1.1 400 Bad Request']).title,'HTTP 400');
 });
+
+test('show logging is read as a logging policy only where a collector is set: a switch has none to compare with',()=>{
+  const head=['Syslog logging: enabled','    Trap logging: level informational, 2 message lines logged'],event='*Oct 15 02:17:57.000: %SW_MATM-4-MACFLAP_NOTIF: Host 0242.1a00.0901 in vlan 10 is flapping between port Gi0/23 and port Gi0/24';
+  assert.equal(interpret('show logging',[...head,'Log Buffer (4096 bytes):',event]),undefined);
+  assert.equal(interpret('show logging',[...head,'        Logging to 10.42.10.10 (udp port 514)',event]).title,'Logging policy');
+});
