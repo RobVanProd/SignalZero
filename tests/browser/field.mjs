@@ -413,13 +413,19 @@ async function flat() {
   await p.goto(url);
   const home=p.locator('.day-home');
   await home.waitFor();
-  for(const size of [laptop,{width:320,height:568},{width:844,height:390},mobile]){
+  await p.evaluate(()=>document.fonts.ready);
+  for(const size of [laptop,{width:921,height:600},{width:1152,height:691},{width:1366,height:800},
+    {width:1600,height:841},{width:320,height:568},{width:844,height:390},mobile]){
     await p.setViewportSize(size);
     const bad=await home.evaluate(el=>[...el.querySelectorAll('section, nav, button, h1, header, footer')].filter(e=>{
       const rect=e.getBoundingClientRect();
       return rect.left<0 || rect.right>innerWidth+1 || (e.tagName==='BUTTON' && e.scrollWidth>e.clientWidth+1);
     }).map(e=>e.className));
     assert.deepEqual(bad,[]);
+    if(size.width>920) {
+      const clipped=await p.locator('#loading').evaluate(el=>el.scrollHeight-el.clientHeight);
+      assert.ok(clipped<=1,'Day shift overflowed by '+clipped+'px at '+size.width+'×'+size.height);
+    }
   }
   const day=id=>home.locator('[data-day="'+id+'"]');
   await day('lesson').click();

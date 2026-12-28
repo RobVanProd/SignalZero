@@ -752,6 +752,21 @@
 .day-main .stub .fh .org{text-align:left}
 #loading.day .title-foot{font-size:14px;max-width:none;line-height:1.5}
 #loading.day .fail{font:600 15px var(--sans);text-transform:none;color:var(--paper2);margin:0}
+/* On a short desk screen, leave room for the browser notice below all eight links. */
+@media(min-width:921px) and (max-width:1140px) and (max-height:840px){
+  .day-main .tt-menu small{display:none}
+}
+@media(min-width:921px) and (max-height:840px){
+  .day-home{padding-block:12px;gap:14px}
+  #loading.day .logo{font-size:clamp(54px,min(14vw,20vh),170px);margin-top:12px}
+  .day-lede{margin-top:.8em;font-size:18px}
+  .day-main .tt-menu{padding-block:4px}
+}
+@media(min-width:921px) and (max-height:690px){
+  .day-home{gap:9px}
+  #loading.day .logo{font-size:min(14vw,15vh)}
+  .day-main .tt-menu .btn{min-height:37px;padding-block:4px}
+}
 @media(max-width:920px){
   .day-home{gap:20px}
   .day-main{grid-template-columns:repeat(2,minmax(0,1fr))}
