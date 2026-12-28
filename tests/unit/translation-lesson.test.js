@@ -84,6 +84,10 @@ for(const [i,site] of ['C','D'].entries())for(const cause of lab.faults){
     assert.equal(r.isDone(),false);
     repair(r,cause);
     assert.ok(patScope(r.eng));
+    const kept=r.eng.s.devices.R1.acls.CLINIC;
+    r.eng.s.devices.R1.acls.CLINIC={kind:'standard',entries:[]};
+    assert.equal(patScope(r.eng),false,'a selector without a line translates nobody');
+    r.eng.s.devices.R1.acls.CLINIC=kept;
     assert.ok(patProof(r.ctx()).some(t=>t.state==='stale'));
     assert.ok(send(r).ok);
     r.eng.advance(60);

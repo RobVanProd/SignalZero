@@ -74,6 +74,10 @@ test('local review catches overbroad lists, shadowing, host-only permits and mis
   rule('no 10');
   rule('10 permit tcp 192.168.42.160 0.0.0.31 host '+r.v.SRV+' eq domain');
   assert.ok(policyReady(r.eng));
+  const kept=structuredClone(r.eng.s.devices.R1.acls);
+  rule('no 10');rule('no 20');
+  assert.equal(policyReady(r.eng),false,'a list without a line lets everything through');
+  r.eng.s.devices.R1.acls=kept;
   const allowed=text=>config(r,'SW1','int g0/4','switchport trunk allowed vlan '+text);
   for (const x of ['all','24','24,61,30']){
     allowed(x);

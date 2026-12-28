@@ -50,7 +50,7 @@ export function aceText(acl, e) {
   const log = e.log ? ' log' : '';
   if (acl.kind === 'standard') {
     if (e.src.any) return `${e.action} any${log}`;
-    if (e.src.wild === 0) return `${e.action} host ${fmtIp(e.src.addr)}${log}`;
+    if (e.src.wild === 0) return `${e.action} ${fmtIp(e.src.addr)}${log}`; // IOS drops the word host in a standard list
     return `${e.action} ${fmtIp(e.src.addr)} ${fmtIp(e.src.wild)}${log}`;
   }
   let t = `${e.action} ${e.proto} ${describeAddr(e.src, fmtIp)}${portOpText(e.proto, e.sop)} ${describeAddr(e.dst, fmtIp)}${portOpText(e.proto, e.dop)}`;

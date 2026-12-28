@@ -3,7 +3,7 @@
 import { Grammar, caretLines, tokenize, sameAce, common, numFit, wordFit } from './parser.js';
 import * as S from './ios-show.js';
 import { LEVELS } from '../engine/operations.js';
-import { fmtIp, parseIp, maskToPrefix, networkOf, overlaps, fmtMask, inSubnet } from '../engine/ipv4.js';
+import { fmtIp, parseIp, maskToPrefix, networkOf, overlaps, fmtMask, inSubnet, wildcardMatch } from '../engine/ipv4.js';
 import { longIf, canonIf, parentIf, portDefaults } from '../engine/model.js';
 import { initialTtl } from '../engine/trace.js';
 import { l3Ifaces } from '../engine/routing.js';
@@ -1038,6 +1038,8 @@ function run(handler, ctx) {
       if (r.errTok !== undefined) return badAce(ctx, ctx.at.rest, args.rest, r);
       const acl = (dev.acls[String(n)] ||= { kind, entries: [] });
       if (acl.entries.some(e => sameAce(e, r.ace))) return done();
+      const wide = coveredBy(acl, r.ace, nextSeq(acl));
+      if (wide) { L.push(wide); return done(); }
       acl.entries.push({ seq: nextSeq(acl), ...r.ace });
       mut(ctx);
       return done();
@@ -1066,6 +1068,8 @@ function run(handler, ctx) {
       if (acl.entries.some(e => !e.remark && sameAce(e, r.ace))) return done();
       const seq = handler === 'ace-seq' ? args.seq : nextSeq(acl);
       if (acl.entries.some(e => e.seq === seq)) { L.push('% Duplicate sequence number'); return done(); }
+      const wide = coveredBy(acl, r.ace, seq);
+      if (wide) { L.push(wide); return done(); }
       acl.entries.push({ seq, ...r.ace });
       acl.entries.sort((a, b) => a.seq - b.seq);
       mut(ctx);
@@ -1279,6 +1283,13 @@ const vlanName = v => `VLAN${String(v).padStart(4, '0')}`;
 /** The list this prompt stands in. If it was deleted on another console, its next line brings it back. */
 function openAcl(dev, sess) {
   return (dev.acls[sess.ctx.acl] ||= { kind: sess.mode === 'acl-std' ? 'standard' : 'extended', entries: [] });
+}
+
+/** A standard list refuses a single host that a line before it already covers: it could never match. Extended lists do not check. */
+function coveredBy(acl, ace, seq) {
+  if (acl.kind !== 'standard' || ace.src.any || ace.src.wild) return null;
+  const e = acl.entries.find(x => !x.remark && x.seq < seq && (x.src.any || (x.src.wild && wildcardMatch(ace.src.addr, x.src.addr, x.src.wild))));
+  return e ? `% Access rule can't be configured at higher sequence num as it is part of the existing rule at sequence num ${e.seq}` : null;
 }
 
 function nextSeq(acl) {

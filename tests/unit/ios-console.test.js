@@ -353,3 +353,32 @@ test('a section that is not simulated still opens its prompt: correct lines get 
   noted(sw, '10 permit ip any any', 'ACCESS-SW(config-ext-nacl)#');
   assert.equal(sw.run('exit', 'vlan 77').prompt, 'ACCESS-SW(config-vlan)#');
 });
+
+test('an access list without a line filters nothing; the implicit deny begins with its first line', () => {
+  const { eng, run } = consoleOn('EDGE-RTR', 3), pc = createSession(eng, 'DISPATCH-01');
+  const ping = () => /Reply from 203\.0\.113\.20/.test(text(execute(eng, pc, 'ping -n 1 203.0.113.20')));
+  run('enable', 'configure terminal', 'ip access-list extended EMPTY', 'remark nothing yet', 'interface g0/1.10', 'ip access-group EMPTY in');
+  assert.equal(ping(), true);
+  run('ip access-list extended EMPTY', 'permit tcp any any eq 443');
+  assert.equal(ping(), false, 'the first line shuts out everything else');
+  run('interface g0/1.10', 'no ip access-group EMPTY in', 'ip access-list standard NAT-INSIDE', 'no 10');
+  assert.equal(ping(), false, 'NAT with an empty list translates nobody, as before');
+});
+
+test('a standard list refuses a host that an earlier line covers, and shows hosts without the word host', () => {
+  const { eng, run } = consoleOn('EDGE-RTR', 3), acls = eng.s.devices['EDGE-RTR'].acls;
+  const no = seq => `% Access rule can't be configured at higher sequence num as it is part of the existing rule at sequence num ${seq}`;
+  run('enable', 'configure terminal', 'access-list 3 permit host 10.42.10.7', 'access-list 3 deny 10.42.30.0 0.0.0.255');
+  assert.equal(text(run('access-list 3 permit host 10.42.30.50')), no(20));
+  assert.equal(text(run('access-list 3 permit 10.42.31.50')), '');
+  run('ip access-list standard TEST', 'permit 10.42.30.0 0.0.0.255');
+  assert.equal(text(run('deny host 10.42.30.50')), no(10));
+  assert.equal(text(run('5 deny host 10.42.30.50')), '', 'in front of it the line works');
+  assert.deepEqual([acls[3].entries.length, acls.TEST.entries.map(e => e.seq)], [3, [5, 10]]);
+  run('ip access-list extended WIDE', 'permit ip any any');
+  assert.equal(text(run('permit ip host 10.42.30.50 any')), '', 'extended lists do not check');
+  const shown = text(run('do show running-config'));
+  assert.match(shown, /^ip access-list standard TEST\n deny 10\.42\.30\.50\n permit 10\.42\.30\.0 0\.0\.0\.255$/m);
+  assert.match(shown, /^access-list 3 permit 10\.42\.10\.7$/m);
+  assert.match(shown, /^ permit ip host 10\.42\.30\.50 any$/m);
+});
