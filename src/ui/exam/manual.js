@@ -10,6 +10,8 @@ import { standing, COURSE, ORDER, previewQuestion } from '../../game/exam.js';
 import { fieldFor } from '../../field/index.js';
 import { blocks } from './blocks.js';
 import { manualGuide } from './section.js';
+import { TRAINING } from '../../content/training.js';
+import { practiceExperiment } from '../practice-experiment.js';
 
 const VERB = { explain: 'You must be able to explain this.', compare: 'You must be able to tell these apart.', summarize: 'You must know what these are and what they are for.', do: 'You must be able to do this: the exam gives you a situation and expects you to act.' };
 
@@ -43,8 +45,12 @@ export function manual(x, { objective: id = null, section = null, oneSection = x
     x.host.field && fieldFor(id).length > 0 && h('div', { class: 'x-play' }, h('small', {}, 'Field missions'),
       fieldFor(id).map(m => h('button', { class: 'chip', type: 'button', onclick: () => x.host.field(m.id) }, m.id + ' · ' + m.title))),
     h('div', { class: 'bn-actions' }, h('button', { class: 'btn primary', type: 'button', onclick: practice }, `Practice ${id}`, icon('go')), jobs.map(j => h('button', { class: 'btn', type: 'button', onclick: () => x.show('practical', { id: j.id }) }, `Practical: ${j.title}`)), after ? h('button', { class: 'btn ghost', type: 'button', onclick: () => x.show('manual', { objective: after }) }, `Next page: ${after}`) : null));
+  // An optional copy of the instrument belongs to the page. It stays
+  // outside the sections counted as read and the assessment record.
+  const topic = x.host.field && TRAINING.find(row => row.id === id);
   const page = h('article', { class: 'x-page sheet holes', 'aria-label': `${id} ${o.title}` },
     h('header', {}, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), PLACE.org), h('span', {}, `Form ${FORMS.manual[0]} · Manual ${id}`)), h('h2', {}, o.title), h('p', { class: 'x-verb' }, VERB[o.verb])),
+    topic && practiceExperiment(topic, () => x.host.field(topic.bench), { manual: true }),
     pages.map(s => h('section', { id: `s-${s.id}`, tabindex: -1 }, h('h3', {}, s.title), blocks(s.body, x.ctx))), foot);
   const marks = h('ul', { class: 'x-points' }, st.points.map(p => h('li', { class: p.state }, h('i', { 'aria-hidden': 'true' }), p.text, h('span', { class: 'vh' }, { held: ', held', once: ', right once', seen: ', missed or guessed', fading: ', fading', new: ', not asked yet' }[p.state]))));
   const margin = h('aside', { class: 'x-margin scroll' }, left ? h('button', { class: 'btn small', type: 'button', onclick: () => x.show(left.name, left.args) }, `Back to: ${left.view.title}`) : null, h('h4', { 'aria-level': 3 }, 'On this page'), h('div', { class: 'x-jump' }, pages.map(s => h('button', { class: 'linkish', type: 'button', onclick: () => jump(s.id) }, s.title))), h('button', { class: 'btn primary small', type: 'button', onclick: practice }, `Practice ${id}`, icon('go')),

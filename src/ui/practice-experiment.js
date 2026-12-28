@@ -7,7 +7,15 @@ import { experiment, trialsFor } from '../field/experiments.js';
 import { settings, display, configure, healthy } from '../field/instruments.js';
 import { button, buttons, controls, facts, readings, tag } from './field-instruments.js';
 
-export function practiceExperiment(topic, guided) {
+export function compareReasoning(topic) {
+  return h('div', { class: 'set-reason' },
+    h('p', {}, h('strong', {}, 'Before the next repair  /  '), topic.ask),
+    h('details', { class: 'set-answer' },
+      h('summary', {}, 'Check your reasoning'),
+      h('p', {}, topic.explain)));
+}
+
+export function practiceExperiment(topic, launch, { manual = false } = {}) {
   const m = fieldMission(topic.bench);
   const job = m.make(0);
   const trials = trialsFor(m.id);
@@ -59,7 +67,7 @@ export function practiceExperiment(topic, guided) {
       draft[id] = value;
       editor.show({}, applied, 'On the copy');
       note.textContent = 'Draft change. Apply it to update the readings below.';
-    }, true);
+    }, true, 'set-' + m.id + '-');
     function apply() {
       const checked = configure(job, draft);
       editor.show(checked.errors);
@@ -79,11 +87,11 @@ export function practiceExperiment(topic, guided) {
         return;
       }
       show(tag('Restored  /  All ' + updated.tests.length + ' checks pass'),
-        h('p', {}, h('strong', {}, 'Before the next repair  /  '), topic.ask),
+        compareReasoning(topic),
         trace, live,
-        buttons(button('Start guided · ' + topic.focus, guided, 'small primary'),
+        buttons(button(manual ? 'Open field job · ' + m.id : 'Start guided · ' + topic.focus, launch, 'small primary'),
           button(index + 1 < trials.length ? 'Try a second change' : 'Repeat the first change', next, 'small'),
-          button('Back to the set', () => { panel.open = false; panel.querySelector('summary').focus(); }, 'small ghost')));
+          button(manual ? 'Back to the page' : 'Back to the set', () => { panel.open = false; panel.querySelector('summary').focus(); }, 'small ghost')));
     }
     const prediction = guess == null ? 'Observed' : guess === observed.ok ? 'As predicted' : 'Different result';
     show(tag(prediction + '  /  ' + (observed.ok ? 'Pass' : 'Fail') + ' · ' + observed.label),

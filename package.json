@@ -13,7 +13,7 @@
     "test:field": "node tests/browser/field.mjs",
     "test:desk": "node tests/browser/desk.mjs",
     "test:ui": "node tests/browser/ui.mjs",
-    "test:practice": "node tests/browser/practice-sets.mjs && node tests/browser/relief.mjs && node tests/browser/callouts.mjs && node tests/browser/callout-consoles.mjs"
+    "test:practice": "node tests/browser/practice-sets.mjs && node tests/browser/practice-journey.mjs && node tests/browser/relief.mjs && node tests/browser/callouts.mjs && node tests/browser/callout-consoles.mjs"
   },
   "dependencies": {
     "three": "0.186.1"

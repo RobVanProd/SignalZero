@@ -529,8 +529,10 @@ details summary{cursor:pointer;margin-top:12px;color:var(--muted)}
 }
 .set-example{border-block:1.5px dashed var(--rule2);padding:7px 0;margin:8px 0}
 .set-example>summary{margin-top:0}
-.set-example summary{cursor:pointer;font-weight:600;color:var(--sodium)}
-.set-example summary:hover{text-decoration:underline}
+.set-example summary,.set-answer summary{cursor:pointer;font-weight:600;color:var(--sodium)}
+.set-example summary:hover,.set-answer summary:hover{text-decoration:underline}
+.set-bridge{padding:6px 12px;background:var(--panel2);border-left:3px solid var(--sodium)}
+.set-answer{margin:5px 0 10px}
 .set-lab{margin-top:10px;padding:12px 15px;background:var(--panel2);border-left:4px solid var(--sodium);overflow-wrap:anywhere;scroll-margin-block:10px}
 .set-lab:focus{outline-offset:2px}
 .set-lab .fd-setting :is(input,select){background:var(--stock);color:var(--type);color-scheme:light}

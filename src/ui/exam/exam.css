@@ -130,6 +130,10 @@
 .x-page p,.x-page li{font-size:16px;line-height:1.56}
 .x-page p{margin:0 0 11px}
 .x-page .linkish{font-size:inherit}
+.x-page .set-example{margin-top:18px}
+.x-page .set-example>summary{padding:4px 0}
+.x-page .set-example p{margin:6px 0}
+.x-page .set-lab .fd-readings li{font-size:14px}
 .x-foot{margin-top:38px;border-top:1.5px solid var(--rule2);padding-top:18px}
 .x-foot h3{margin-bottom:4px}
 

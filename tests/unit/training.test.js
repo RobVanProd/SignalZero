@@ -21,6 +21,7 @@ test('Practice sets · every topic links to two real tasks and a course practica
   const linked = new Set();
   for (const topic of TRAINING) {
     assert.ok(topic.lesson && topic.ask.endsWith('?') && topic.focus !== topic.solo);
+    assert.ok(topic.explain.length > 80 && topic.explain !== topic.lesson);
     assert.ok(bank.practicalsOf(topic.id).some(j => j.id === topic.practical));
     const paths = [topic.focus, topic.solo, ...topic.more.map(([key]) => key)];
     assert.equal(paths.length, new Set(paths).size);

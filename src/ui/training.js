@@ -1,6 +1,6 @@
 import { h, overlay } from './dom.js';
 import { sheet } from './forms.js';
-import { practiceExperiment } from './practice-experiment.js';
+import { compareReasoning, practiceExperiment } from './practice-experiment.js';
 import { CALLS } from '../content/callouts.js';
 import { nextCallSite } from '../game/callouts.js';
 import { FOLLOW_UP } from '../content/training.js';
@@ -161,6 +161,7 @@ export function trainingRoute(app, request = null) {
     info: [['Topic', (index + 1) + ' / ' + rows.length], ['Tasks here', done.filter(Boolean).length + ' / 3'], ['Sets done', counts + ' / ' + rows.length]] }, [
     picker, h('p', {}, topic.lesson),
     practiceExperiment(topic, () => launch(topic.focus, false)),
+    next === 1 ? h('div', { class: 'set-bridge' }, compareReasoning(topic)) : null,
     h('div', { class: 'mgrid' },
       tile(0, 'Guided · ' + topic.focus, routeTitle(topic.focus) + ' · ' + status(focus, false),
         () => launch(topic.focus, false), topic.focus),

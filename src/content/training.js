@@ -5,6 +5,7 @@ export const TRAINING = [
     id: "1.1", title: "Signals, frames and routes",
     lesson: "A link light tells you that two interfaces can signal. It says nothing about the VLAN, the address or the service. Test these boundaries one at a time.",
     ask: "Which observation would change if you moved a cable but kept the same IP?",
+    explain: "Link can stay up while a different switch port puts the same IP on the wrong VLAN. Check which network receives the frame. A phone and PC can share one jack because the phone tags voice frames while the PC sends untagged data.",
     focus: "R01", solo: "R03", practical: "frame-by-hop",
     bench: "F01", tasks: ["Trace two crossed patch leads", "Separate voice and data on one jack"],
     more: [
@@ -17,6 +18,7 @@ export const TRAINING = [
     id: "1.2", title: "A way into the room",
     lesson: "A switch moves frames, a router connects networks and a console server gives an operator a separate path to the controls. A device reached over its management port can still have a broken data path.",
     ask: "How would you reach a router when its normal route is unavailable?",
+    explain: "An out-of-band console uses a separate management path. It can reach a router while the production network is down. When choosing a firewall, check both what the site can host and how much traffic that platform can forward.",
     focus: "R41", solo: "R76", practical: "place-devices",
     bench: "F97", tasks: ["Reach a router out of band", "Size the branch firewall for peak demand"],
     more: [
@@ -30,6 +32,7 @@ export const TRAINING = [
     id: "1.3", title: "Private cloud paths",
     lesson: "Two networks can use the same private address in isolation. Connect them and the router needs an unambiguous destination. Check both directions before moving a service.",
     ask: "Which address ranges are allocated, and where would two routes overlap?",
+    explain: "Mark the full range from each network address to its broadcast address. Even one shared address means the allocations overlap. Once they are distinct, test the private route and the return path through the filters.",
     focus: "R31", solo: "R35", practical: "cloud-vpc",
     bench: "F23", tasks: ["Allocate cloud subnets", "Restore a private application"],
     more: [
@@ -46,6 +49,7 @@ export const TRAINING = [
     id: "1.4", title: "One conversation at a time",
     lesson: "A working IP path does not guarantee that a particular service is allowed. Identify who starts the exchange, which transport it uses and which destination port the server listens on.",
     ask: "Can you keep DNS working while preventing guests from reading charts?",
+    explain: "A guest can ask a resolver for a name without reaching the records service. Identify the destination, transport and port for each request. Verify both an allowed query and a denied request for records.",
     focus: "C15", solo: "C46", practical: "firewall-request",
     bench: "F05", tasks: ["Keep guest DNS available", "Reconnect three desks safely"],
     more: [
@@ -62,6 +66,7 @@ export const TRAINING = [
     id: "1.5", title: "Fit the link to the medium",
     lesson: "Match the transmitter to the fiber type and distance. Subtract losses in dB from transmit power in dBm. Compare received power with the receiver limit at each end.",
     ask: "How could one direction fail while its partner still receives light?",
+    explain: "A duplex fiber link uses a different strand for each direction. A weak transmitter or extra loss on one strand can affect just one receiver. For copper, compare the wire map with the length reading. Each answers a different question.",
     focus: "R11", solo: "R02", practical: "link-parts",
     bench: "F13", tasks: ["Measure light in both directions", "Certify the recorder cable"],
     more: [
@@ -75,6 +80,7 @@ export const TRAINING = [
     id: "1.6", title: "Follow the shared path",
     lesson: "Two logical paths may share a physical cable, conduit or upstream switch. A bundle and a diverse backup solve different failures.",
     ask: "What one physical failure would take both paths down?",
+    explain: "Two circuits in one duct can fail in the same excavation. Trace each physical path, then remove one member in the simulator. Check that the survivor carries every required service.",
     focus: "R12", solo: "R04", practical: "topology-sites",
     bench: "F46", tasks: ["Trace two physical paths", "Test a bundled link"],
     more: [
@@ -88,6 +94,7 @@ export const TRAINING = [
     id: "1.7", title: "Leave room for hosts",
     lesson: "A /26 has 64 addresses and normally leaves 62 usable host addresses. Start a subnet on its block boundary and reserve the gateway before sizing the pool.",
     ask: "What is the smallest block that fits the desks and their gateway?",
+    explain: "Count the desks and gateway. For an ordinary multi-access IPv4 subnet, add two addresses for the network and broadcast, then round up to a power of two. A group of 30 desks plus a gateway needs 64 addresses, or a /26.",
     focus: "R06", solo: "R10", practical: "subnet-plan",
     bench: "F06", tasks: ["Size the late shift subnet", "Trace a client and its reply"],
     more: [
@@ -104,6 +111,7 @@ export const TRAINING = [
     id: "1.8", title: "A new address family",
     lesson: "IPv6 hosts can form addresses from a prefix advertised by their router. Later overlays carry a second network inside the first. Check the outer path before trusting the inner service.",
     ask: "Which packet or route shows that a host can leave its own link?",
+    explain: "An IPv6 address alone says little about other networks. Check the route selected for an off-link destination and test the reply. In a tunnel, also try a large transfer. The extra headers need room.",
     focus: "C16", solo: "R30", practical: "v6-sites",
     bench: "F10", tasks: ["Get a client online over IPv6", "Carry an archive across sites"],
     more: [
@@ -121,6 +129,7 @@ export const TRAINING = [
     id: "2.1", title: "Which path wins?",
     lesson: "A router chooses the longest matching prefix. For the same prefix, it compares the source preference and then the routing protocol’s metric where relevant. Read the installed route.",
     ask: "Can a learned route lose even when the routing neighbor is healthy?",
+    explain: "An OSPF neighbor can be healthy while the router prefers a static route. For the same prefix, compare administrative distance. A lower value wins here. Check the route the router uses for this destination and test the actual application.",
     focus: "C21", solo: "C48", practical: "route-pick",
     bench: "F08", tasks: ["Compare routing entries", "Reopen both clinic paths"],
     more: [
@@ -139,6 +148,7 @@ export const TRAINING = [
     id: "2.2", title: "One VLAN on two wires",
     lesson: "An access port places a device in a VLAN. A trunk carries selected VLANs between switches. A link can be up and drop just the one network you need.",
     ask: "Which VLAN would disappear if the current forwarding link failed?",
+    explain: "A VLAN present on the forwarding trunk but absent from the alternate disappears during failover. Compare allowed and forwarding VLANs at both ends. Then check whether the next device can discover its neighbor.",
     focus: "C03", solo: "C40", practical: "uplink",
     bench: "F07", tasks: ["Trace traffic on both risers", "Restore two crossings"],
     more: [
@@ -156,6 +166,7 @@ export const TRAINING = [
     id: "2.3", title: "Hear the reply",
     lesson: "A client and access point transmit at different power levels. An excellent downlink cannot rescue a handset whose reply never reaches the radio. Check channel overlap and both directions.",
     ask: "Which reading tells you about the weaker direction?",
+    explain: "Compare the signal the handset receives with the return signal measured by the access point. The smaller margin above the receiver’s threshold limits the link. Test both directions at the weakest stop, then check authentication and roaming.",
     focus: "R22", solo: "R25", practical: "wifi-survey",
     bench: "F18", tasks: ["Measure both ends of a call", "Check a roaming handset"],
     more: [
@@ -172,6 +183,7 @@ export const TRAINING = [
     id: "2.4", title: "Power at the cabinet",
     lesson: "A powered device needs a compatible port and enough switch budget. A hot cabinet may work until a fan fails. Check normal and degraded capacity before signing off.",
     ask: "What happens to the remaining capacity when a supporting component fails?",
+    explain: "Subtract the failed component’s contribution, then compare the remaining supply with demand at startup. Check for shared dependencies. Two feeds or fibers that use the same failed path can go down together.",
     focus: "R13", solo: "R15", practical: "rack-plan",
     bench: "F14", tasks: ["Restore power to the cameras", "Protect the equipment room"],
     more: [
@@ -187,6 +199,7 @@ export const TRAINING = [
     id: "3.1", title: "Leave a change record",
     lesson: "An approved configuration gives you a baseline. Compare versions, plan a return path and record which device was authoritative at each change.",
     ask: "Which version would you restore if the change failed halfway through?",
+    explain: "Identify the last signed, working revision before the change. Rehearse returning to it. For a database move, also prove the former writer has stopped accepting changes before you promote its replacement.",
     focus: "R29", solo: "R49", practical: "change-request",
     bench: "F34", tasks: ["Compare release versions", "Hand over a live database"],
     more: [
@@ -202,6 +215,7 @@ export const TRAINING = [
     id: "3.2", title: "Measure a rate",
     lesson: "A counter is a running total. Subtract two readings, account for wraparound and divide by the elapsed time. Eight bits make a byte. Compare the rate with a normal interval.",
     ask: "For the same 100 MB increase in a byte counter, what happens to the average rate if the interval grows from 10 to 20 seconds?",
+    explain: "100 MB is 800 megabits using decimal units. That gives 80 Mb/s over 10 seconds and 40 Mb/s over 20 seconds. Use the change in octets, even if the counter rolled back to zero during the sample.",
     focus: "R43", solo: "R42", practical: "snmp-plan",
     bench: "F102", tasks: ["Budget an overnight copy", "Measure the true link rate"],
     more: [
@@ -217,6 +231,7 @@ export const TRAINING = [
     id: "3.3", title: "Recover useful work",
     lesson: "The recovery time objective (RTO) sets the maximum acceptable downtime. The recovery point objective (RPO) limits how much recent data can be lost. Test a restore and compare the elapsed time and the age of the data at failure with those limits.",
     ask: "Which is the newest row you can recover, and how long does that take?",
+    explain: "Start from a usable backup and replay only a continuous chain of valid records. Compare the last restored timestamp with the failure time for data loss. Measure downtime until a client actually finishes a request.",
     focus: "R47", solo: "R50", practical: "dr-plan",
     bench: "F36", tasks: ["Rebuild a recovery chain", "Test the departure board"],
     more: [
@@ -231,6 +246,7 @@ export const TRAINING = [
     id: "3.4", title: "Ask the right server",
     lesson: "A client broadcasts to discover a lease. A relay delivers that request across a router. After leasing, DNS points the client toward a service. Test the stages in order.",
     ask: "Does the client lack a lease, a usable name or both?",
+    explain: "Check the address, gateway and resolver the client actually received. Test the destination by IP, then ask that resolver for the name. After fixing either dependency, try the real service again.",
     focus: "C07", solo: "C44", practical: "lease-or-name",
     bench: "F03", tasks: ["Follow a lease across subnets", "Bring three services back"],
     more: [
@@ -252,6 +268,7 @@ export const TRAINING = [
     id: "3.5", title: "Reach a remote system",
     lesson: "An SSH session runs commands on the remote host. Read the prompt before each change. Access to a remote console and connectivity for the people behind it are different tests.",
     ask: "Which machine is originating the next request?",
+    explain: "A new session started on a jump host comes from the jump host. A test from your own desk uses a different source. Check the route and permissions for each leg, then use the session log to connect the actions to the operator.",
     focus: "C20", solo: "R40", practical: "remote-access",
     bench: "F26", tasks: ["Reach the remote clinic", "Supervise a contractor visit"],
     more: [
@@ -267,6 +284,7 @@ export const TRAINING = [
     id: "4.1", title: "Grant only the job",
     lesson: "Authentication checks identity. Authorization decides what that identity may do. Accounting leaves a record of actions. Give a contractor a narrow role and a short working window.",
     ask: "How could you verify both the operator and the action afterward?",
+    explain: "Use authentication to identify the operator, authorization to limit actions, and accounting to record them. Compare a permitted request with a denied one in the central log. A successful sign-in alone proves neither decision.",
     focus: "R38", solo: "R39", practical: "access-design",
     bench: "F59", tasks: ["Limit an operator session", "Account for individual actions"],
     more: [
@@ -285,6 +303,7 @@ export const TRAINING = [
     id: "4.2", title: "Unexpected instructions",
     lesson: "A second device offering network settings may redirect clients even while their link looks normal. Compare the source against approved inventory and preserve evidence before intervening.",
     ask: "Which observation identifies an unexpected source without relying on its display name?",
+    explain: "Match the observed hardware address to the approved inventory and switch port. A familiar network name can appear on several radios. Check ownership before isolating anything and verify that the approved service stays available.",
     focus: "R17", solo: "R24", practical: "evidence-desk",
     bench: "F58", tasks: ["Verify a router announcement", "Reconcile the radio inventory"],
     more: [
@@ -299,6 +318,7 @@ export const TRAINING = [
     id: "4.3", title: "Permit the dependency",
     lesson: "Filters evaluate traffic in order. A specific dependency may need a narrow permit ahead of a broad denial. Verify normal operation and protection after the same change.",
     ask: "What should the repaired policy continue to block?",
+    explain: "Keep unrelated inbound traffic blocked. Compare a required request with a deliberately excluded one after the repair. For IPv6, preserve the control messages neighbors need to find each other on the local link.",
     focus: "C18", solo: "C35", practical: "acl-build",
     bench: "F24", tasks: ["Keep IPv6 filtering in place", "Restore two protected paths"],
     more: [
@@ -314,6 +334,7 @@ export const TRAINING = [
     id: "5.1", title: "One finding before a fix",
     lesson: "Reproduce the symptom, find a working comparison and predict the effect of one change. Test the affected user and the unaffected control. Record what changed.",
     ask: "What would disprove your first explanation?",
+    explain: "Choose a test that should fail if your explanation is right. If a desk reaches a service over a supposedly broken shared link, narrow the fault to the affected path. Record the evidence before making a change.",
     focus: "C01", solo: "C43", practical: "case-order",
     bench: "F67", tasks: ["Find the edge of an outage", "Resolve three morning reports"],
     more: [
@@ -332,6 +353,7 @@ export const TRAINING = [
     id: "5.2", title: "A link with errors",
     lesson: "Speed and duplex are negotiated at both ends. Error counters describe accumulated damage. Use a new call or a measured interval to test whether errors are still occurring.",
     ask: "Why can a working link still make speech difficult to understand?",
+    explain: "A link light can stay on while frames are lost or delayed. Compare speed and duplex at both ends, then check errors and call quality under load. A separate routing failure can still keep the branch offline.",
     focus: "C05", solo: "C30", practical: "interface-evidence",
     bench: "F11", tasks: ["Measure a degraded voice link", "Recover a call and the branch"],
     more: [
@@ -347,6 +369,7 @@ export const TRAINING = [
     id: "5.3", title: "Separate names and replies",
     lesson: "A lookup error, a connection timeout and an HTTP error are different observations. Test the host by address and then try the service by name from the affected network.",
     ask: "Which is the last stage that definitely succeeded?",
+    explain: "Find the last successful step for the affected client. If the name resolves and a local client succeeds, compare the server’s reply route to the remote client. A missing return path can make a reachable server look offline.",
     focus: "C09", solo: "C27", practical: "service-desk",
     bench: "F02", tasks: ["Test the clinic resolver", "Restore records across floors"],
     more: [
@@ -362,6 +385,7 @@ export const TRAINING = [
     id: "5.4", title: "Delay, variation and loss",
     lesson: "Bandwidth is capacity. Latency is delay. Jitter is variation in that delay. Interactive traffic can fail on a link with plenty of spare capacity.",
     ask: "Which path would preserve a conversation during a busy interval?",
+    explain: "Compare loss, delay and variation in delay during the busy period. A link with more bandwidth can still miss a voice deadline. Test the call under load, then verify that the other users can still finish their work.",
     focus: "R44", solo: "C47", practical: "slow-line",
     bench: "F25", tasks: ["Measure a poor carrier path", "Recover speech under load"],
     more: [
@@ -377,6 +401,7 @@ export const TRAINING = [
     id: "5.5", title: "Choose a telling test",
     lesson: "A name lookup tells you what the resolver returned. A route lookup tells you what the router selected. Pair each result with the intended destination before changing either.",
     ask: "What question can a successful ping never answer about the web page?",
+    explain: "A successful ping only shows that echo traffic made a round trip. Check the address returned by DNS, the route selected for it and the response to a request for the actual page. Even a retired server might answer a ping.",
     focus: "C10", solo: "C28", practical: "tool-pick",
     bench: "F35", tasks: ["Trace a stale DNS answer", "Compare two stale records"],
     more: [

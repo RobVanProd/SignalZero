@@ -24,7 +24,7 @@ For the full browser checks, install the Chromium build for the locked Playwrigh
 | `npm run test:field` | Work through the introduction, other console lessons, field jobs and calls. Check deployment, undo, independent sites, handovers, saved work, review rounds and returns from the course. |
 | `npm run test:browser` | Render the room, close a call once, resume the saved campaign in both views and repair a randomized ticket. Screenshots go to `tests/browser/out/`. |
 | `npm run test:desk` | With WebGL unavailable, inspect the patch panel, run commands, reopen a save and try every incident briefing and every fault’s reading. Five unaided repairs have to reach the course record. Two more tickets test the server migration and uplink monitor through the desk controls. |
-| `npm run test:practice` | Predict and repair both examples for each objective, open and resume work orders, then verify a console repair from the affected user on a touch desk and in the room. |
+| `npm run test:practice` | Predict and repair both examples for each objective. Complete a manual example, R01, R03, a course practical and a delayed recheck on another layout. Open and resume work orders, then verify a console repair from the affected user on a touch desk and in the room. |
 | `node tests/browser/upgrade.mjs --legacy` | Resume an earlier build’s completed shift, save the next incident and continue separate unfinished work. Use the Git history or supply a previous HTML file as described in the test. |
 | `npm run test:ui` | Check menus, service panels, guided tickets, which tab may save changes, keyboard and touch controls, the question bank, the practicals and a mock paper. |
 

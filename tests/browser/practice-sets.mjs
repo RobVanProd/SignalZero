@@ -77,6 +77,11 @@ try {
       }
       await lab.locator('[data-apply-example]').click();
       assert.match(await lab.innerText(), /restored/i);
+      const answer = lab.locator('.set-answer');
+      assert.ok(!(await answer.locator('p').isVisible()));
+      await answer.locator('summary').click();
+      assert.equal(await answer.locator('p').innerText(), topic.explain);
+      await fits();
       assert.equal(await lab.locator('.pass').count(), result.report.tests.length);
       assert.equal(await lab.locator('.miss').count(), 0);
       assert.equal(await trace.locator('.blocked').count(), 0);
@@ -110,6 +115,8 @@ try {
   await page.locator('[data-training="R01"].done').waitFor();
   assert.equal(await page.locator('.mtile.set-next').getAttribute('data-training'), 'R03');
   await page.getByText('Take R03 solo.', { exact: false }).waitFor();
+  await page.locator('.set-bridge .set-answer summary').click();
+  assert.equal(await page.locator('.set-bridge .set-answer p').innerText(), TRAINING[0].explain);
   assert.deepEqual((await records()).slice(0, 3), original.slice(0, 3), 'R01 cannot grade another mode');
   console.log('PASS Narrow and landscape phones, guided R01 receipt and solo R03 handoff');
   await picker.selectOption('2.3');

@@ -54,9 +54,9 @@ export function readings(report, before, tips) {
 
 // Keep the form mounted during typing, including half an IPv6 address. The
 // model is fed only a whole, validated configuration.
-export function controls(job, draft, change, assisted) {
+export function controls(job, draft, change, assisted, prefix = 'fd-') {
   const items = job.fields.map(f => {
-    const id = 'fd-' + f.id;
+    const id = prefix + f.id;
     const label = h('label', { for: id }, f.label);
     const note = assisted && f.note ? h('small', { id: id + '-note' }, f.note) : null;
     const error = h('small', { class: 'fd-error', id: id + '-error' });
