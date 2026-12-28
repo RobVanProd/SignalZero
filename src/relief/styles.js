@@ -3,7 +3,7 @@ import { UI } from '../brand/inks.js';
 
 export function reliefStyles(){
   const common=`
-#sz-relief {--rz-dim:color-mix(in srgb,var(--foreground) 78%,var(--background)); --rz-print:color-mix(in srgb,var(--viz-series-1) 9%,var(--background)); --rz-ink:var(--foreground);--rz-line:color-mix(in srgb,var(--foreground) 20%,var(--background)); --rz-mono:ui-monospace,"Cascadia Code",Consolas,monospace; --rz-note:color-mix(in srgb,var(--purple) 35%,var(--foreground));overflow-wrap:anywhere;min-width:0}
+#sz-relief {--rz-dim:color-mix(in srgb,var(--foreground) 78%,var(--background)); --rz-print:color-mix(in srgb,var(--viz-series-1) 9%,var(--background)); --rz-ink:var(--foreground);--rz-line:color-mix(in srgb,var(--foreground) 20%,var(--background)); --rz-mono:"IBM Plex Mono",ui-monospace,"Cascadia Code",Consolas,monospace; --rz-note:color-mix(in srgb,var(--purple) 35%,var(--foreground));overflow-wrap:anywhere;min-width:0}
 #sz-relief .rz-stack,#sz-relief [data-work] {display:grid;grid-template-columns:minmax(0,1fr);gap:.78em;min-width:0}
 #sz-relief [data-work]{gap:1em}
 #sz-relief [data-save]:not(:empty){padding:.75em 1em;background:var(--rz-print);border-inline-start:4px solid var(--orange);color:var(--rz-ink)}
@@ -80,11 +80,12 @@ export function reliefStyles(){
 html{background:var(--background);color:var(--foreground);font:16px/1.5 "IBM Plex Sans Condensed","Segoe UI",system-ui,sans-serif}
 body,h1,h2,h3,p{margin:0}
 body{border-top:4px solid var(--orange)}
-h1,h2,h3{font-family:"Arial Narrow","Segoe UI",system-ui,sans-serif;font-weight:700;letter-spacing:-.025em;line-height:1.16}
-h1{font-size:clamp(1.55em,5vw,2.15em)}h2{font-size:1.32em}h3{font-size:1.08em}
+h1,h2,h3{font-weight:600;line-height:1.16}
+h1,h2{font-family:"Big Shoulders Display","Arial Narrow","Segoe UI",system-ui,sans-serif;text-transform:uppercase;font-weight:900;line-height:1.05}
+h1{font-size:clamp(2em,5vw,2.55em)}h2{font-size:1.62em}h3{font-size:1.08em}
 button,input,textarea,select{font:inherit;color:inherit;min-width:0;max-width:100%}
 button,summary,select{cursor:pointer}
-.btn{font-weight:600;line-height:1.25;border-radius:4px;min-height:44px;padding:.52em .87em;background:var(--muted);border:1px solid var(--border);white-space:normal;overflow-wrap:anywhere}
+.btn{font-weight:600;line-height:1.25;border-radius:0;min-height:44px;padding:.52em .87em;background:var(--muted);border:1px solid var(--border);white-space:normal;overflow-wrap:anywhere}
 .btn-primary,.btn[aria-pressed="true"]{background:var(--orange);color:${UI.bg};border-color:var(--orange)}
 .btn-ghost{background:transparent;border-color:transparent;color:var(--viz-series-1)}
 .btn:not(:disabled):hover{border-color:var(--viz-series-1);box-shadow:0 0 0 1px var(--viz-series-1)}
@@ -103,9 +104,9 @@ textarea{resize:vertical}
 ${common}
 #sz-relief{--rz-print:${UI.stock};--rz-ink:${UI.type};--rz-line:${UI.rule2};--rz-dim:${UI.muted};--rz-note:${UI.violet}}
 #sz-relief .rz-mark span,#sz-relief .rz-label{color:var(--orange)}
-#sz-relief .rz-mark{letter-spacing:-.045em;font-size:1.32em}
+#sz-relief .rz-mark{font:900 1.75em/1 "Big Shoulders Display","Arial Narrow",sans-serif;letter-spacing:-.02em}
 #sz-relief .rz-mast{padding-top:0}
-#sz-relief .rz-ticket{border-inline-start-width:6px;box-shadow:inset 0 -4px ${UI.crease}}
+#sz-relief .rz-ticket{border:0;padding-left:1.8em;background:radial-gradient(circle at 8px 9px,var(--background) 2.5px,transparent 3px) left top/17px 18px repeat-y,var(--rz-print);box-shadow:inset 0 -4px ${UI.crease}}
 #sz-relief .rz-ticket .rz-micro{color:${UI.carbon};opacity:1}
 #sz-relief .rz-tape{color:${UI.data};background:${UI.panel}}
 #sz-relief .rz-coach{color:${UI.violet}}

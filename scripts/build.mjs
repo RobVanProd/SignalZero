@@ -32,7 +32,7 @@ function fontFaces() {
 }
 
 /** All styles of the page: fonts, inks, the interface, the exam course. */
-export const pageStyles = () => `${fontFaces()}${cssInks()}\n${['src/ui/styles.css', 'src/ui/exam/exam.css', 'src/ui/field.css', 'src/ui/network-desk.css'].map(f => readFileSync(join(root, f), 'utf8')).join('\n')}`;
+export const pageStyles = (fonts = fontFaces()) => `${fonts}${cssInks()}\n${['src/ui/styles.css', 'src/ui/exam/exam.css', 'src/ui/field.css', 'src/ui/network-desk.css'].map(f => readFileSync(join(root, f), 'utf8')).join('\n')}`;
 
 async function build() {
   const t0 = Date.now();
@@ -49,15 +49,17 @@ async function build() {
   });
   const js = res.outputFiles[0].text;
   // The inks, mark and relief workbench are Node imports. Restart the watcher after editing those modules.
-  const css = pageStyles();
+  // Share one set of embedded typefaces with the isolated workbench.
+  const fonts = fontFaces(), css = pageStyles('');
   let html = readFileSync(join(root, 'src/index.html'), 'utf8');
   html = html.replace('__INK__', INKS.ink).replace('__FAVICON__', () => faviconHref())
+    .replace('/*__FONTS__*/', () => fonts)
     .replace('/*__STYLES__*/', () => css).replace('/*__SCRIPT__*/', () => js.replace(/<\/script/gi, '<\\/script'));
   mkdirSync(join(root, 'dist'), { recursive: true });
   // Readable, unminified workbench functions run in an isolated document.
   // Keep the same file playable by itself or through the game's title menu.
   html = reliefInstall(html, reliefDocument(true));
-  writeFileSync(join(root, 'dist/relief-shift.html'), reliefDocument());
+  writeFileSync(join(root, 'dist/relief-shift.html'), reliefDocument(false, fonts));
   writeFileSync(join(root, 'dist/signal-zero.html'), html);
   console.log(`Built dist/signal-zero.html  ${(html.length / 1024).toFixed(0)} KB  in ${Date.now() - t0} ms`);
 }

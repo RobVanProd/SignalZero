@@ -2,13 +2,15 @@
 
 ## What does a repair demonstrate?
 
-The campaign touches all 25 N10-009 objectives. Its first 20 incidents leave gaps in wireless, cloud and recovery practice. Following a familiar sequence can restore one site without showing whether the learner can diagnose a similar outage elsewhere. Use a changed site and a later unaided attempt to check that skill.
+The first 20 incidents are tagged for 20 of 25 N10-009 objectives. They leave out dedicated work on the OSI model, appliance functions, cloud connectivity, wireless implementation and recovery. At M40 all 25 are represented, but only one incident has a 4.2 tag. By M60 every heading recurs. A player can still restore a familiar site by remembering commands. Ask for a prediction, a repair on a changed site and a later unaided attempt.
+
+For a beginner, start with **Next hop** and the **Training route**. For a learner already studying a topic, [open a practice set](https://robvanprod.github.io/SignalZero/?practice=1.1). Replace the objective number in the URL to start elsewhere.
 
 The original exam course has 47 practical exercises. Their declared point lists mention **268 of 416** course points. A point on that list can be one ingredient in a larger exercise. The other points can still occur in the course text, questions, drills or simulations. This is a count of explicit practical tags, without claiming that a student has learned any of them.
 
 ## Choose what to do next
 
-From the title screen, open **Practice sets** and pick an objective. The first tile supplies coaching, the second starts a solo assignment and the third opens the matching course practical. The menu also lets you revisit either task with or without help. **More practice** names a concrete skill for each extra case, with a choice of Guided or Solo. All 120 field orders, 48 console cases and 47 course practicals are available through these topic menus. The three checks are an assignment record. The exam course keeps its own bar and its own evidence.
+From the title screen, open **Practice sets** and pick an objective. Expand **Try a change on a working network** to predict an outcome and repair a copy of a field example. The first tile supplies coaching, the second starts a solo assignment and the third opens the matching course practical. The menu also lets you revisit either task with or without help. **More practice** names a concrete skill for each extra case, with a choice of Guided or Solo. All 120 field orders, 48 console cases and 47 course practicals are available through these topic menus. The three checks are an assignment record. The exam course keeps its own bar and its own evidence.
 
 On the title screen, open **Skill evidence → Practice by objective**. The top section combines Call desk and Relief shift progress. A file linked to several objectives counts once. Its first independent repair and its later unassisted repeat on a different layout are separate milestones. Select an objective to return to its three tasks. A set can be complete and still be due for a repeat. The lower section records the original campaign, Night Shift and self-reported work on other equipment.
 
@@ -67,10 +69,60 @@ Choose **Try it at another site** on the incident report. The shift stays paused
 | M10 · SOMEONE ELSE'S NETWORK | R17 · The second announcement | An unauthorized device advertises an IPv6 gateway. Where should the switch trust incoming announcements? |
 | M11 · THE OTHER STACK | R16 · Who gives the cart a router? | The cart has an IPv6 address. Will it still have a default router after it misses one announcement? |
 | M12 · THE BRANCH CLINIC | R53 · Two route decisions | The routing neighbors are up. Which learned route reaches the table, and which carrier wins at the border? |
+| M13 · THE AUDIT TAG | R117 · The last access switch | The last switch has power. Will the new radios and kiosks all fit once you count the uplink and the spare ports? |
+| M14 · THE MISSING TAG | R52 · A gateway for one tag | The new counter’s VLAN crosses the trunk. Where should the gateway address live for that tag? |
+| M15 · NO ANSWER | R19 · Yesterday’s prescription server | After correcting a DNS record, which cart might keep using the previous address and for how long? |
+| M16 · THE EMPTY DESK | R59 · Not every number is a port | HTTPS uses TCP port 443. Does every service on the carrier sheet have a port number? |
+| M17 · ONE PUBLIC ADDRESS | R118 · A sale, end to end | The kiosk can look up the sales portal. What else must the desk prove before it opens? |
+| M18 · RETURN TO SENDER | R08 · The printer next door | When the print desk sends to the partner, whose hardware address should it look up? |
+| M19 · THE PHANTOM HOP | R26 · Before the tunnel | The tenant mapping looks right. Can the two tunnel endpoints reach each other in both directions? |
+| M20 · TWO CALLS AT DAWN | R86 · Half of a conversation | You see a request but no reply in the capture. How can you check whether you are watching both directions? |
+| M21 · TICKETS AT THE GATE | R23 · Who answered the radio? | The handset sees a valid certificate. What tells it that this is the intended Wi-Fi authentication service? |
+| M22 · BORROWED DESK | R102 · One old sensor | A legacy sensor cannot use the normal sign-in method. How narrowly can you admit it? |
+| M23 · BLACK FRAMES | R13 · A dark camera bank | One camera bank stays dark. Is the limit on an individual port or across the whole switch? |
+| M24 · PLEASE REPEAT | R69 · The archive that stalls | Small packets cross the archive path, yet a large write stalls. What does each VLAN tag add to the required frame size? |
+| M25 · THE SILENT NEIGHBOR | R106 · The neighbor changed at midnight | A gateway’s hardware address changed during a handoff. Which record can explain the change? |
+| M26 · THE NIGHTLY EXPORT | R32 · The public shortcut | The clinic can open the service. Is the browser actually using the private connection? |
+| M27 · ALL QUIET ON THE BOARD | R87 · The operator and the poller | The chart is quiet. Can the poller read the counter, and how many high samples should raise an alert? |
+| M28 · A NARROW EXCEPTION | R33 · A wide worker rule | The worker accepts a request from the load balancer. Should it accept that same request directly from a management desk? |
+| M29 · THE LAST VISITOR | R114 · The first successful transaction | The recovery meeting went well. When did a client actually complete its first transaction and how old were the data? |
+| M30 · THE RELIEF CREW | R49 · Only one writer | During the handover, when is it safe to let the replacement accept writes? |
+| M31 · THE NAME ON THE GLASS | R64 · Who provisions this radio? | The radio has power and advertises a service. Which device owns its configuration and which VLAN carries the clients? |
+| M32 · FIVE BARS, NO SEATS | R21 · Five numbers apart | Why do two radios with different channel numbers still compete during the rush? |
+| M33 · THE WIDEST LANE | R61 · The radar notice | After a radar notice, which bonded channel can still carry imaging without overlapping a restricted block? |
+| M34 · HEAR ME BACK | R22 · The handset speaks softly | The handset hears dispatch clearly. Would increasing the access point’s transmit power help dispatch hear the handset? |
+| M35 · ON AIR, OFF LINE | R63 · The moving handset | A caller walks through the doors. What must still match at the next radio for the call to continue? |
+| M36 · THE HOUSE CALL | R93 · Queries beyond the clinic | The tunnel can reach the approved resolver. Which encrypted DNS transport can actually use the allowed outbound service? |
+| M37 · THE WRONG EXIT | R36 · Connected twice | The first worker connects. Are there enough unique VPN addresses and does every reply return to that pool? |
+| M38 · ACROSS THE RIVER | R37 · A tunnel too wide | How can support reach the desk and relay through the tunnel while the camera beside them stays local? |
+| M39 · THE LAST EIGHTY BYTES | R28 · The detour drops large writes | What is the largest TCP payload that fits both paths after the network adds its tunnel headers? |
+| M40 · THE RELIEF LINE | R51 · Keep the same gateway | If a router’s upstream fails while its local port stays up, which router will the tills actually use? |
+| M41 · THE OTHER END | R02 · A short run on paper | A recorder’s cable run is short enough. What else needs checking before the crew signs it off? |
+| M42 · THE DIM STRAND | R11 · A picture in one direction | A picture reaches the theater in one direction. How much power margin remains at each receiver? |
+| M43 · ONE STRAND LEFT | R12 · Two lines through one wall | Do two working circuits give the station a spare if a contractor cuts one duct? |
+| M44 · A DARK HANDSET | R03 · Two devices, one socket | The handset now has power. Can a PC use the same jack without joining the voice network? |
+| M45 · THIRTY MINUTES | R72 · Reserve for the new switch | Which cabinet can take the new switch at peak draw and still leave the maintenance aisle accessible? |
+| M46 · FIVE MINUTES EARLY | R94 · Put the events in order | Two clocks disagree. Which event happened first once both readings use the same reference? |
+| M47 · QUIET COLLECTOR | R88 · Counting an outage once | Two probes logged the same outage. How many minutes belong in the availability report? |
+| M48 · AROUND THE DIAL | R42 · A counter goes backward | The octet counter got smaller even though the link stayed up. What rate fits the two samples? |
+| M49 · THE ARCHIVE PULSE | R43 · The midnight copy | How slowly can the archive send and still meet the deadline while the phones stay clear? |
+| M50 · THE NEXT BOOT | R29 · The spare missed a release | The dashboard shows the approved policy. What version will the spare apply after a handover? |
+| M51 · THE MISSING RECEIPT | R39 · A receipt for each action | The log proves a technician signed in. Can it show which operations the technician performed? |
+| M52 · TWO DESKS, TWO KEYS | R97 · One shift, one application | The duty worker can sign in once. Does that also grant access from an unmanaged device or to the admin console? |
+| M53 · THE LOST SATCHEL | R38 · Forty-five minutes | An approved contractor needs a short visit. Which access path should still work after the maintenance window ends? |
+| M54 · THE SECOND ANTENNA | R24 · One more radio than ordered | Four radios appear on the walk log. Which one can you connect to a physical jack that the team owns? |
+| M55 · THE NAME ON THE SEAL | R96 · An identity at the service door | A new certificate appears on the appointment desk. Which name, dates and issuing authority will the client check? |
+| M56 · AN EMPTY PLATFORM | R48 · The false green light | The cold standby has an open port. How long until a client with a cached address can finish a request? |
+| M57 · THE VENDOR LIST | R77 · Where the records live | Which placement keeps the database private and still leaves enough capacity for the requests that cross providers? |
+| M58 · ACROSS THE PEER | R34 · The first request works | Why might the first reply get through while later connections fail under the same rule? |
+| M59 · A HALL GOES DARK | R79 · The burst that stayed all night | The service handled the rush. How many workers can the clinic hold without taking the neighboring tenant’s reserve? |
+| M60 · THE FIRST TRAIN | R119 · The rollback clock | When is the last safe moment to abandon a release and still be ready before the next train? |
 
 ## Where to find a particular skill
 
-The [point index](POINT_PRACTICE.csv) lists all 416 entries in this game’s syllabus, including its extra encapsulation point. The course column uses the practical exercises’ own point lists. The next column lists related focused work in R51–R119, where a topic can be part of a meter, an example, a policy or an explanation. The last two columns identify selected older cases and what to look for there. Blank cells indicate no link of that kind. A single reference does not assess an entire skill.
+The [point index](POINT_PRACTICE.csv) lists all 416 entries in the game’s syllabus, including its extra encapsulation point. It separates practical tags, focused order references, selected earlier examples, field decisions and field background. A reference alone cannot measure a skill.
+
+The 105 field instruments use 414 points in a decision or reading. The definition of an exploit and the role of Nmap are background topics in these field jobs. The [field crosswalk](FIELD_CROSSWALK.csv) distinguishes direct work from context for each point. Use the [coverage table](PRACTICE_COVERAGE.csv) for the warm-up and three assignments under each heading.
 
 Of the 148 course points without an original practical tag, 139 have a link to a new focused order. Nine more have related opportunities in the earlier workbench, campaign or Call desk. For instance, R44 makes the player select a viable path across different carriers, while C05 requires a duplex repair through the room console. Use this index to identify what still needs a separate lab or instructor check.
 

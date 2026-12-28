@@ -6,6 +6,7 @@ export const TRAINING = [
     lesson: "A link light tells you that two interfaces can signal. It says nothing about the VLAN, the address or the service. Test these boundaries one at a time.",
     ask: "Which observation would change if you moved a cable but kept the same IP?",
     focus: "R01", solo: "R05", practical: "frame-by-hop",
+    bench: "F01", tasks: ["Trace two crossed patch leads", "Reopen the ticket hall"],
     more: [
       ["R03", "Follow voice and data from the same socket"],
       ["R28", "Account for headers at a tunnel boundary"],
@@ -17,6 +18,7 @@ export const TRAINING = [
     lesson: "A switch moves frames, a router connects networks and a console server gives an operator a separate path to the controls. A device reached over its management port can still have a broken data path.",
     ask: "How would you reach a router when its normal route is unavailable?",
     focus: "R41", solo: "R45", practical: "place-devices",
+    bench: "F97", tasks: ["Reach a router out of band", "Restore the monitoring path"],
     more: [
       ["R76", "Fit a physical or virtual firewall to peak demand"],
       ["R48", "Check whether a green service light proves readiness"],
@@ -29,6 +31,7 @@ export const TRAINING = [
     lesson: "Two networks can use the same private address in isolation. Connect them and the router needs an unambiguous destination. Check both directions before moving a service.",
     ask: "Which address ranges are allocated, and where would two routes overlap?",
     focus: "R31", solo: "R35", practical: "cloud-vpc",
+    bench: "F23", tasks: ["Allocate cloud subnets", "Restore a private application"],
     more: [
       ["R32", "Keep a private service path private"],
       ["R33", "Limit traffic to the intended worker"],
@@ -44,6 +47,7 @@ export const TRAINING = [
     lesson: "A working IP path does not guarantee that a particular service is allowed. Identify who starts the exchange, which transport it uses and which destination port the server listens on.",
     ask: "Can you keep DNS working while preventing guests from reading charts?",
     focus: "C15", solo: "C46", practical: "firewall-request",
+    bench: "F05", tasks: ["Keep guest DNS available", "Reconnect three desks safely"],
     more: [
       ["R56", "Follow a phone from an address offer to its boot file"],
       ["R57", "Compare a single receiver, a group and a local broadcast"],
@@ -59,6 +63,7 @@ export const TRAINING = [
     lesson: "Match the transmitter to the fiber type and distance. Subtract losses in dB from transmit power in dBm. Compare received power with the receiver limit at each end.",
     ask: "How could one direction fail while its partner still receives light?",
     focus: "R11", solo: "R02", practical: "link-parts",
+    bench: "F13", tasks: ["Measure light in both directions", "Certify the recorder cable"],
     more: [
       ["R61", "Read a radio permit and spectrum survey"],
       ["R66", "Compare wireless carriers against a delay budget"],
@@ -71,6 +76,7 @@ export const TRAINING = [
     lesson: "Two logical paths may share a physical cable, conduit or upstream switch. A bundle and a diverse backup solve different failures.",
     ask: "What one physical failure would take both paths down?",
     focus: "R12", solo: "R04", practical: "topology-sites",
+    bench: "F46", tasks: ["Trace two physical paths", "Test a bundled link"],
     more: [
       ["R26", "Find the path between two tunnel endpoints"],
       ["R52", "Compare a routed subinterface with a switch interface"],
@@ -83,6 +89,7 @@ export const TRAINING = [
     lesson: "A /26 has 64 addresses and normally leaves 62 usable host addresses. Start a subnet on its block boundary and reserve the gateway before sizing the pool.",
     ask: "What is the smallest block that fits the desks and their gateway?",
     focus: "R06", solo: "R10", practical: "subnet-plan",
+    bench: "F06", tasks: ["Size the late shift subnet", "Trace a client and its reply"],
     more: [
       ["R07", "Leave enough addresses for walk-up clients"],
       ["R08", "Compare local delivery with a remote print job"],
@@ -98,6 +105,7 @@ export const TRAINING = [
     lesson: "IPv6 hosts can form addresses from a prefix advertised by their router. Later overlays carry a second network inside the first. Check the outer path before trusting the inner service.",
     ask: "Which packet or route shows that a host can leave its own link?",
     focus: "C16", solo: "R30", practical: "v6-sites",
+    bench: "F10", tasks: ["Get a client online over IPv6", "Carry an archive across sites"],
     more: [
       ["R16", "Trace a client’s IPv6 router advertisement"],
       ["R27", "Follow a tenant across a data center link"],
@@ -114,6 +122,7 @@ export const TRAINING = [
     lesson: "A router chooses the longest matching prefix. For the same prefix, it compares the source preference and then the routing protocol’s metric where relevant. Read the installed route.",
     ask: "Can a learned route lose even when the routing neighbor is healthy?",
     focus: "C21", solo: "C48", practical: "route-pick",
+    bench: "F08", tasks: ["Compare routing entries", "Reopen both clinic paths"],
     more: [
       ["R51", "Keep the client gateway stable during a failure"],
       ["R52", "Connect one tagged network to its routed interface"],
@@ -131,6 +140,7 @@ export const TRAINING = [
     lesson: "An access port places a device in a VLAN. A trunk carries selected VLANs between switches. A link can be up and drop just the one network you need.",
     ask: "Which VLAN would disappear if the current forwarding link failed?",
     focus: "C03", solo: "C40", practical: "uplink",
+    bench: "F07", tasks: ["Trace traffic on both risers", "Restore two crossings"],
     more: [
       ["R03", "Separate a phone and a workstation on one port"],
       ["R04", "Test a link bundle with one member down"],
@@ -147,6 +157,7 @@ export const TRAINING = [
     lesson: "A client and access point transmit at different power levels. An excellent downlink cannot rescue a handset whose reply never reaches the radio. Check channel overlap and both directions.",
     ask: "Which reading tells you about the weaker direction?",
     focus: "R22", solo: "R25", practical: "wifi-survey",
+    bench: "F18", tasks: ["Measure both ends of a call", "Check a roaming handset"],
     more: [
       ["R21", "Spread access points across usable channels"],
       ["R23", "Check a wireless identity and its trust settings"],
@@ -162,6 +173,7 @@ export const TRAINING = [
     lesson: "A powered device needs a compatible port and enough switch budget. A hot cabinet may work until a fan fails. Check normal and degraded capacity before signing off.",
     ask: "What happens to the remaining capacity when a supporting component fails?",
     focus: "R13", solo: "R15", practical: "rack-plan",
+    bench: "F14", tasks: ["Restore power to the cameras", "Protect the equipment room"],
     more: [
       ["R14", "Calculate cooling capacity under a fault"],
       ["R71", "Follow an outlet to the main room"],
@@ -176,6 +188,7 @@ export const TRAINING = [
     lesson: "An approved configuration gives you a baseline. Compare versions, plan a return path and record which device was authoritative at each change.",
     ask: "Which version would you restore if the change failed halfway through?",
     focus: "R29", solo: "R49", practical: "change-request",
+    bench: "F34", tasks: ["Compare release versions", "Hand over a live database"],
     more: [
       ["R71", "Reconcile the physical and logical drawings"],
       ["R83", "Preserve a late change and a site-specific rollback"],
@@ -190,6 +203,7 @@ export const TRAINING = [
     lesson: "A counter is a running total. Subtract two readings, account for wraparound and divide by the elapsed time. Eight bits make a byte. Compare the rate with a normal interval.",
     ask: "What would happen to the calculated rate if the polling interval doubled?",
     focus: "R43", solo: "R42", practical: "snmp-plan",
+    bench: "F102", tasks: ["Budget an overnight copy", "Measure the true link rate"],
     more: [
       ["R46", "Put logs from separate clocks in order"],
       ["R86", "Capture both sides of a transaction"],
@@ -204,6 +218,7 @@ export const TRAINING = [
     lesson: "Recovery time is how long service can be down. Recovery point is how much recent data can be lost. A backup listed in a catalog is useful only if its restore chain works.",
     ask: "Which is the newest row you can recover, and how long does that take?",
     focus: "R47", solo: "R50", practical: "dr-plan",
+    bench: "F36", tasks: ["Rebuild a recovery chain", "Test the departure board"],
     more: [
       ["R48", "Test service readiness beyond a status light"],
       ["R51", "Verify gateway failover"],
@@ -217,6 +232,7 @@ export const TRAINING = [
     lesson: "A client broadcasts to discover a lease. A relay delivers that request across a router. After leasing, DNS points the client toward a service. Test the stages in order.",
     ask: "Does the client lack a lease, a usable name or both?",
     focus: "C07", solo: "C44", practical: "lease-or-name",
+    bench: "F03", tasks: ["Follow a lease across subnets", "Bring three services back"],
     more: [
       ["R18", "Trace a relay and its returned options"],
       ["R19", "Check what answer a client actually receives"],
@@ -237,6 +253,7 @@ export const TRAINING = [
     lesson: "An SSH session runs commands on the remote host. Read the prompt before each change. Access to a remote console and connectivity for the people behind it are different tests.",
     ask: "Which machine is originating the next request?",
     focus: "C20", solo: "R40", practical: "remote-access",
+    bench: "F26", tasks: ["Reach the remote clinic", "Supervise a contractor visit"],
     more: [
       ["R36", "Plan a client address pool for two sessions"],
       ["R37", "Limit which networks use remote access"],
@@ -251,6 +268,7 @@ export const TRAINING = [
     lesson: "Authentication checks identity. Authorization decides what that identity may do. Accounting leaves a record of actions. Give a contractor a narrow role and a short working window.",
     ask: "How could you verify both the operator and the action afterward?",
     focus: "R38", solo: "R39", practical: "access-design",
+    bench: "F59", tasks: ["Limit an operator session", "Account for individual actions"],
     more: [
       ["R23", "Validate staff wireless identity"],
       ["R96", "Check the certificate a client sees"],
@@ -268,6 +286,7 @@ export const TRAINING = [
     lesson: "A second device offering network settings may redirect clients even while their link looks normal. Compare the source against approved inventory and preserve evidence before intervening.",
     ask: "Which observation identifies an unexpected source without relying on its display name?",
     focus: "R17", solo: "R24", practical: "evidence-desk",
+    bench: "F58", tasks: ["Verify a router announcement", "Reconcile the radio inventory"],
     more: [
       ["R106", "Check a changed gateway against the handoff record"],
       ["R107", "Separate a cached release from an unexplained answer"],
@@ -281,6 +300,7 @@ export const TRAINING = [
     lesson: "Filters evaluate traffic in order. A specific dependency may need a narrow permit ahead of a broad denial. Verify normal operation and protection after the same change.",
     ask: "What should the repaired policy continue to block?",
     focus: "C18", solo: "C35", practical: "acl-build",
+    bench: "F24", tasks: ["Keep IPv6 filtering in place", "Restore two protected paths"],
     more: [
       ["R101", "Assign four kinds of endpoints to separate zones"],
       ["R102", "Check one device and refuse unrelated access"],
@@ -295,6 +315,7 @@ export const TRAINING = [
     lesson: "Reproduce the symptom, find a working comparison and predict the effect of one change. Test the affected user and the unaffected control. Record what changed.",
     ask: "What would disprove your first explanation?",
     focus: "C01", solo: "C43", practical: "case-order",
+    bench: "F67", tasks: ["Find the edge of an outage", "Resolve three morning reports"],
     more: [
       ["C23", "Investigate a client and a separate outage"],
       ["R46", "Correlate the sequence before changing anything"],
@@ -312,6 +333,7 @@ export const TRAINING = [
     lesson: "Speed and duplex are negotiated at both ends. Error counters describe accumulated damage. Use a new call or a measured interval to test whether errors are still occurring.",
     ask: "Why can a working link still make speech difficult to understand?",
     focus: "C05", solo: "C30", practical: "interface-evidence",
+    bench: "F11", tasks: ["Measure a degraded voice link", "Recover a call and the branch"],
     more: [
       ["R02", "Test a copper channel end to end"],
       ["R11", "Check optical type and signal levels"],
@@ -326,6 +348,7 @@ export const TRAINING = [
     lesson: "A lookup error, a connection timeout and an HTTP error are different observations. Test the host by address and then try the service by name from the affected network.",
     ask: "Which is the last stage that definitely succeeded?",
     focus: "C09", solo: "C27", practical: "service-desk",
+    bench: "F02", tasks: ["Test the clinic resolver", "Restore records across floors"],
     more: [
       ["R07", "Check lease availability"],
       ["R09", "Test a return route at both edges"],
@@ -340,6 +363,7 @@ export const TRAINING = [
     lesson: "Bandwidth is capacity. Latency is delay. Jitter is variation in that delay. Interactive traffic can fail on a link with plenty of spare capacity.",
     ask: "Which path would preserve a conversation during a busy interval?",
     focus: "R44", solo: "C47", practical: "slow-line",
+    bench: "F25", tasks: ["Measure a poor carrier path", "Recover speech under load"],
     more: [
       ["R14", "Check a physical limit under load"],
       ["R62", "Compare gain, signal and noise"],
@@ -354,6 +378,7 @@ export const TRAINING = [
     lesson: "A name lookup tells you what the resolver returned. A route lookup tells you what the router selected. Pair each result with the intended destination before changing either.",
     ask: "What question can a successful ping never answer about the web page?",
     focus: "C10", solo: "C28", practical: "tool-pick",
+    bench: "F35", tasks: ["Trace a stale DNS answer", "Compare two stale records"],
     more: [
       ["R08", "Compare neighbor observations"],
       ["R18", "Check a relay from both ends"],

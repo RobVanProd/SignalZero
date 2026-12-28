@@ -7,6 +7,7 @@ import { openCourseOnly } from './game/course-only.js';
 import { openLessonOnly } from './game/lesson-only.js';
 import { lessonById } from './content/lessons.js';
 import { MISSIONS } from './content/missions.js';
+import { TRAINING } from './content/training.js';
 import { h, clear } from './ui/dom.js';
 
 function fail(title, msg, err) {
@@ -92,17 +93,22 @@ window.addEventListener('DOMContentLoaded', async () => {
     fieldOnly(id, () => location.replace(url.href), 'Main game');
     return;
   }
+  // A shared objective link opens a choice of work. Only starting a task saves a selection.
+  const practice = !['lesson', 'playtest', 'relief'].some(k => params.has(k)) &&
+    TRAINING.find(t => t.id === params.get('practice'));
   const desk = params.has('desk') && !params.has('lesson') && !params.has('playtest');
   if (!desk && !webgl2()) {
     if (params.has('playtest') || params.has('lesson')) return fail('The room needs WebGL 2',
       'The browser did not provide a WebGL 2 context. Use a current browser with hardware acceleration for this playtest.');
     await fontsReady();
+    if (practice) return launchDesk('sets', null, practice.id);
     return dayShift();
   }
   await fontsReady();
   requestAnimationFrame(() => {
     try {
       window.SZ = new App({desk});
+      if (practice) window.SZ.openPracticeSet(practice.id);
       const el = document.getElementById('loading');
       el.style.opacity = '0';
       setTimeout(() => el.remove(), 700);

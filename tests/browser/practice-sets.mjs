@@ -1,0 +1,114 @@
+// Play every objective's experiments using only the visible instrument controls.
+// SZ_BROWSER=firefox or webkit runs the same suite on another renderer.
+import assert from 'node:assert/strict';
+import { launchBrowser, noRenderer } from './portable.mjs';
+import { at } from './practice-site.mjs';
+import { TRAINING } from '../../src/content/training.js';
+import { fieldMission } from '../../src/field/index.js';
+import { experiment, trialsFor } from '../../src/field/experiments.js';
+import { FIELD_KEY } from '../../src/field/run.js';
+import { PROGRESS_KEY } from '../../src/game/progress.js';
+import { EXAM_KEY } from '../../src/game/exam.js';
+import { SAVE_KEY } from '../../src/game/store.js';
+
+const browser = await launchBrowser(true);
+const errors = [];
+try {
+  const page = await browser.newPage({ viewport: { width: 375, height: 780 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(15000);
+  page.on('pageerror', e => errors.push(e.stack));
+  await noRenderer(page);
+  const button = name => page.getByRole('button', { name, exact: true });
+  const picker = page.getByRole('combobox', { name: 'Network+ objective' });
+  const lab = page.locator('.set-lab');
+  const records = () => page.evaluate(keys => keys.map(k => localStorage.getItem(k)),
+    [SAVE_KEY, FIELD_KEY, EXAM_KEY, PROGRESS_KEY, 'signalzero.relief.v1']);
+  const fits = async () => {
+    const bad = await page.locator('.card .bd,.set-lab,.set-example,.set-shelves,.mgrid').evaluateAll(els =>
+      els.filter(el => el.offsetWidth && el.scrollWidth > el.clientWidth + 1).map(el => el.className));
+    assert.deepEqual(bad, [], 'Horizontal overflow in ' + bad);
+  };
+
+  // Start in the no-WebGL lead-in, then use the same practice set from the 2D desk.
+  await page.goto(at());
+  await page.locator('[data-day="sets"]').click();
+  await picker.waitFor();
+  const original = await records();
+  assert.equal(await picker.locator('option').count(), TRAINING.length);
+  for (const topic of TRAINING) {
+    await picker.selectOption(topic.id);
+    assert.equal(await picker.inputValue(), topic.id);
+    assert.equal(await page.locator('[data-training]').count(), 3);
+    const m = fieldMission(topic.bench), job = m.make(0);
+    assert.equal(await lab.getAttribute('data-experiment'), topic.bench);
+    await page.locator('.set-example > summary').click();
+    await fits();
+    for (const [i, trial] of trialsFor(m.id).entries()) {
+      const result = experiment(job, trial);
+      const correct = i === 1;
+      const guess = correct ? result.observed.ok : !result.observed.ok;
+      await lab.locator('[data-predict="' + guess + '"]').click();
+      assert.match(await lab.innerText(), correct ? /as predicted/i : /different result/i);
+      assert.ok((await lab.textContent()).includes(result.why));
+      await fits();
+      // A prediction alone leaves real faults in the copy.
+      await lab.locator('[data-apply-example]').click();
+      assert.match(await lab.innerText(), /still failing/i);
+      assert.ok(await lab.locator('.miss').count() > 0);
+      for (const f of job.fields.filter(f => Object.hasOwn(trial[0], f.id))) {
+        const control = lab.locator('[name="' + f.id + '"]');
+        if (f.options) await control.selectOption(String(f.ref));
+        else {
+          await control.fill('bad');
+          await lab.locator('[data-apply-example]').click();
+          assert.equal(await control.getAttribute('aria-invalid'), 'true');
+          await control.fill(String(f.ref));
+        }
+      }
+      await lab.locator('[data-apply-example]').click();
+      assert.match(await lab.innerText(), /restored/i);
+      assert.equal(await lab.locator('.pass').count(), result.report.tests.length);
+      assert.equal(await lab.locator('.miss').count(), 0);
+      await fits();
+      if (!i) await button('Try a second change').click();
+      else await button('Back to the set').click();
+    }
+    console.log('PASS', topic.id, m.id, 'two predictions and repairs');
+  }
+  assert.deepEqual(await records(), original, 'Warm-ups should never update graded or saved work');
+  await picker.selectOption('2.3');
+  await page.locator('[data-open-plan]').click();
+  await page.locator('[data-set-topic="2.3"]').click();
+  assert.equal(await picker.inputValue(), '2.3');
+  await button('Read 2.3').click();
+  await button('Exit').click();
+  assert.equal(await picker.inputValue(), '2.3');
+  await page.locator('[data-training="wifi-survey"]').click();
+  await button('Exit').click();
+  if (await button('Leave').isVisible()) await button('Leave').click();
+  assert.equal(await picker.inputValue(), '2.3');
+  await button('Title screen').click();
+  await page.getByRole('button', { name: /^Training route/ }).click();
+  await page.locator('[data-sets]').click();
+  await picker.waitFor();
+  assert.deepEqual(errors, []);
+  console.log('PASS Practice plan, manual, practical and Training route links');
+
+  for (const query of ['?practice=1.7', '?desk&practice=1.7']) {
+    await page.goto(at() + query);
+    await picker.waitFor();
+    assert.equal(await picker.inputValue(), '1.7');
+    await button('Title screen').click();
+    await page.locator('#title').waitFor();
+  }
+  await page.goto(at() + '?practice=invalid');
+  await page.locator('[data-day="sets"]').waitFor();
+  assert.equal(await picker.count(), 0);
+  assert.deepEqual(errors, []);
+  console.log('PASS Practice links on a desk, a browser without WebGL and an unknown topic');
+} catch (e) {
+  if (errors.length) console.error(errors);
+  throw e;
+} finally {
+  await browser.close();
+}

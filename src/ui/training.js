@@ -1,5 +1,6 @@
 import { h, overlay } from './dom.js';
 import { sheet } from './forms.js';
+import { practiceExperiment } from './practice-experiment.js';
 import { CALLS } from '../content/callouts.js';
 import { nextCallSite } from '../game/callouts.js';
 import { FOLLOW_UP } from '../content/training.js';
@@ -121,11 +122,13 @@ export function trainingRoute(app, request = null) {
   const status = (r, test) => r.later ? 'Repeated on another day' : r.first ? 'Independent repair' :
     r.closed ? (test ? 'Repaired · try independently' : 'Repaired') : (test ? 'No help · collect readings first' : 'Coach available');
   const tile = (n, title, instructions, start, file) => h('button', {
-    type: 'button', class: 'mtile' + (done[n] ? ' done' : ''), 'data-training': file, onclick: start,
+    type: 'button', class: 'mtile' + (done[n] ? ' done' : next === n ? ' set-next' : ''), 'data-training': file, onclick: start,
   }, h('span', { class: 'c' }, String(n + 1) + ' · ' + (done[n] ? 'ON FILE' : next === n ? 'NEXT' : 'OPEN')),
-  h('span', { class: 't' }, title), h('span', { class: 's' }, instructions));
+  h('span', { class: 't' }, title),
+  h('span', { class: 'set-task' }, n === 2 ? job.title : topic.tasks[n]),
+  h('span', { class: 's' }, instructions));
   const labs = part.jobs.filter(j => j.id !== topic.practical);
-  const related = h('details', { style: { margin: '14px 0 0' } },
+  const related = h('details', { style: { margin: '8px 0 0' } },
     h('summary', { style: { cursor: 'pointer', fontWeight: 'bold' } },
       'More practice for ' + topic.id + ' · ' + row.more.filter(r => r.closed).length + ' / ' + row.more.length + ' repaired'),
     h('p', { class: 'small' }, 'Pick a skill to work on. A guided attempt still lets you retry solo at a different site. These files keep their own records.'),
@@ -152,16 +155,17 @@ export function trainingRoute(app, request = null) {
   const extra = row.complete ? rows.slice(index + 1).find(r => !r.complete) || rows.find(r => !r.complete) : null;
   const card = sheet({ form: 'practice', width: 920, eyebrow: 'Practice sets · Network+ ' + topic.id, title: topic.title,
     info: [['Topic', (index + 1) + ' / ' + rows.length], ['Tasks here', done.filter(Boolean).length + ' / 3'], ['Sets done', counts + ' / ' + rows.length]] }, [
-    picker, h('p', {}, topic.lesson), h('p', {}, h('strong', {}, 'Predict first  /  '), topic.ask),
+    picker, h('p', {}, topic.lesson),
+    practiceExperiment(topic, () => launch(topic.focus, false)),
     h('div', { class: 'mgrid' },
       tile(0, 'Guided · ' + topic.focus, routeTitle(topic.focus) + ' · ' + status(focus, false),
         () => launch(topic.focus, false), topic.focus),
       tile(1, 'Solo · ' + topic.solo, routeTitle(topic.solo) + ' · ' + status(solo, true),
         () => launch(topic.solo, true), topic.solo),
-      tile(2, 'Practical', job.title + ' · ' + ({ new: 'Try it', seen: 'Try fresh numbers', once: 'Passed once', held: 'Held' }[job.state] || 'Open'),
+      tile(2, 'Practical', 'Course · ' + ({ new: 'Try it', seen: 'Try fresh numbers', once: 'Passed once', held: 'Held' }[job.state] || 'Open'),
         () => openStudy(false), topic.practical)),
     h('p', { class: 'small' }, row.due ? 'A day has passed since your independent repair. Take the solo file again on a changed site.' :
-      'An independent repair and a course practical without help test different skills. Three ticks track this set only. The full course keeps its own exam record.'),
+      'Start with help. On the solo job, gather evidence before changing anything. Finish with an unaided course practical.'),
     h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
       button('Read ' + part.id, () => openStudy(true), 'small'),
       button('Retry ' + topic.focus + ' solo', () => launch(topic.focus, true), 'small'),

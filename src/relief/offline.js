@@ -164,6 +164,8 @@ export function reliefDownload(name,contents,format){
 export function reliefHost(documentText){
   const params=new URLSearchParams(location.search);
   if(params.has('playtest')||params.has('lesson'))return;
+  const fonts=document.getElementById('sz-fonts')?.textContent;
+  if(fonts)documentText=documentText.replace('<style>',()=>'<style>'+fonts);
   const marker='data-relief-launch';
   // A srcdoc frame can have different storage permissions from the downloaded game.
   // Use the game's origin, and keep a private copy for this tab if saving fails.
@@ -237,13 +239,13 @@ export function reliefHost(documentText){
     event.preventDefault();
     launch(document.activeElement,request);
   });
-  const watcher=new MutationObserver(changes=>{
-    for(const item of changes)if(item.addedNodes.length){attach();break;}
-  });
   // Only the title container and the fallback screen can create a launcher.
   const ui=document.getElementById('ui'),loading=document.getElementById('loading');
   // Older offline copies have no practice menu. Give just those builds a direct title button.
   if(!ui?.hasAttribute('data-practice-sets')){
+    const watcher=new MutationObserver(changes=>{
+      for(const item of changes)if(item.addedNodes.length){attach();break;}
+    });
     if(ui)watcher.observe(ui,{childList:true});
     if(loading)watcher.observe(loading,{childList:true,subtree:true});
     attach();
@@ -345,13 +347,13 @@ export function reliefStart(){
   }
 }
 
-export function reliefDocument(joined=false){
+export function reliefDocument(joined=false,fonts=''){
   const script=reliefProgram().replace(/<\/script/gi,'<\\/script');
   return `<!doctype html>
 <html lang="en" data-relief-app="${joined?'joined':'standalone'}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SIGNAL//ZERO · Relief shift</title>
-<style>${reliefStyles()}</style></head>
+<style>${fonts}${reliefStyles()}</style></head>
 <body>
 ${reliefRoot()}
 <noscript>Enable JavaScript to operate the simulated instruments.</noscript>

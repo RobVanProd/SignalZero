@@ -4,18 +4,20 @@
 
 A first-person network operations game, and a course for the CompTIA Network+ exam (N10-009) inside it. You are the only engineer on site at 02:17 and half the district is dark. Every fault has to be found from evidence, repaired on real-style device consoles, and proven from where the users are. The city outside the window lights up only when the services actually work.
 
-**Version 0.4** (26 December 2026). The v0.2 prototype is preserved unchanged in [`prototype/v0.2/`](prototype/v0.2/).
+**Version 0.5** (28 December 2026). The v0.2 prototype is preserved unchanged in [`prototype/v0.2/`](prototype/v0.2/).
 
 ## Play
 
-**[Play the published build](https://robvanprod.github.io/SignalZero/)**. For this branch’s full training route, open its [offline game](dist/signal-zero.html) in your browser after downloading it.
+**[Play SIGNAL//ZERO](https://robvanprod.github.io/SignalZero/)** · [Try a first practice set](https://robvanprod.github.io/SignalZero/?practice=1.1) · [Keyboard and touch desk](https://robvanprod.github.io/SignalZero/?desk)
+
+Download [signal-zero.html](dist/signal-zero.html) for the complete offline game. Keep using the same browser profile and origin to continue a saved shift.
 
 GitHub Pages automatically tests, builds and deploys the latest source when changes are pushed to the default branch (`ccr-4b891939-1lgafn`). The deployment can also be started manually from the repository's **Actions → Deploy game to GitHub Pages** workflow.
 
 To build and play offline:
 
 ```bash
-npm install
+npm ci
 npm run build           # -> dist/signal-zero.html (single file, works offline)
 ```
 
@@ -34,6 +36,8 @@ Open `dist/signal-zero.html` in a current Chrome, Edge, Firefox or Safari. If yo
 2. **Continue on the training route.** Try F01 at the clinic patch panel. Change one lead on the working example, predict which outlets will fail and test it. Take a guided job. Then try a different site solo.
 
 3. **Check what stuck.** Choose **Try three questions** on the repair receipt. Come back at least a day after your first solo repair and choose **Recheck**. The old settings will fail on the new site.
+
+4. **Try another site.** On the title, open **Practice sets** and choose [1.1](https://robvanprod.github.io/SignalZero/?practice=1.1). Swap the patch leads on a working copy and see which outlets fail. Trace the two wrong connections in R01, then take R05 solo. Run the practical to track how a frame changes between hops.
 
 If you already know the basics, choose **Begin night shift** for the campaign or **Network+ course** for the manual, questions and timed exams. The title also offers **Training route** at any time.
 
@@ -86,6 +90,10 @@ Each of the 25 Network+ objectives links to at least one of the 24 console lesso
 
 In **Network+ course**, choose **Start reading** on the record. It opens one section at a time. When browsing **Manual** directly, choose **One section at a time**. Read a short part, answer a quick question and try a field job that uses the idea. **Back to course** returns to the same question and explanation. These open-book checks carry no score. On a phone, use **Find in manual** for search and contents. **Whole page** restores the reference view.
 
+**Practice sets** has a [three-task assignment for every objective](docs/PRACTICE_MAP.md). The warm-up uses a working field instrument. Predict the result of a change, repair it, and compare readings at the affected service. The practice record distinguishes a guided repair, a first independent repair and a repeat on a different site after a day. To share one topic, append `?practice=3.2` to the game URL with the objective you want.
+
+Open **Practice sets → Call desk** for the console case folders. **Practice sets → Relief shift** opens a board of work orders. In either, a working service is part of the test. Verify the right user's connection and protect the ones that already worked.
+
 Use **Field missions → Network+ practice plan** to pick an objective. Revisit a missed point, open a course practical, take a dispatch call or draw a night ticket. **Save a practice record → Download CSV** gives you a row for each of the 25 objectives. It leaves out your answers, notes and commands. Direct links such as `?field=plan-2.3` open an objective without loading the room.
 
 For a short check across all five domains, open **Field missions → Change review**. Predict two outcomes on each of five proposals. Approve or edit the plan. Reports open after the fifth decision. Rehearse a missed case, study the linked instrument and use **Same skills, new sites** to repeat later. A missed forecast, failed release or returned plan directs you back to the relevant job in **Network+ practice plan**. Direct entry is `?field=review`.
@@ -108,6 +116,8 @@ At a night console, try `ping` or `curl`, then open **Packet capture → Follow 
 A report starts with the measurements you used to close the call. The coach explains common near misses, such as measuring packet loss on a path that never crosses the repaired link. Use **Incident replay → Read reports** to review your most recent checks without changing your shift. Replaying an incident updates that report on your next successful repair.
 
 At the end of each of the 60 incidents, **Call from relief** changes one part of a copy of your network. Read the two original measurements and predict which checks still pass. Compare the new readings, or use **Show me** for an explanation. Your shift, hints and course record stay as they were.
+
+Choose **Try it at another site** on an incident report for a related work order. The current shift stays paused. Close the order to unlock the comparison, then return to the original report. You can also reopen the latest report through **Incident replay**.
 
 In **Mutual Aid** (M21–M30), **M → Remote site** opens a second instrument on the service wall. Deploy and test there, then check the local endpoint.
 
@@ -134,6 +144,9 @@ Completed shifts from the 12-, 20-, 30-, 35-, 40-, 45-, 50- and 55-incident buil
 | **Practice lessons** | 24 console labs with working examples, guided tasks and independent cases. Start with one packet crossing a room. Finish by bringing a new clinic online. |
 | **Day shift · Field missions** | 105 interactive work orders across 21 chapters. Predict the result of 210 changes on working equipment, compare readings, deploy and verify at a different site. Revisit a changed setup solo and come back a day later. Available without WebGL through `?field` or a direct link such as `?field=F18`. |
 | **Dispatch calls** | 35 cases that combine the 105 instruments in groups of three. Choose tests, interpret changes against the site limits, flag evidence, repair and call back. Try `?field=dispatch`. |
+| **[Practice sets](docs/PRACTICE_MAP.md)** | 25 assignments with two short experiments on a working copy, a guided repair, a separate solo task and a course practical. These use the existing labs and the two boards below. |
+| **[Call desk](docs/CALL_DESK.md)** | 48 console cases. Diagnose one, two or three faults from device output. Repeat at another of three sites. |
+| **[Relief shift](docs/RELIEF_SHIFT.md)** | 120 work orders across 24 areas. Measure before changing settings, protect a healthy service, deploy the fix and retest. Each order has 12 site plans. |
 | **Change review** | Review a proposal from each exam domain. Eight mixed rounds use 40 field instruments. The first forecasts and the submitted plans stay separate. |
 | **Network+ course** | All 25 exam objectives, split into 416 points: manual pages to read, the words the exam uses for what they explain, questions with a reason for every wrong answer, practical exercises, mock exams with the length and the clock of the real one, and a plan that brings back what you are about to forget. See [`docs/EXAM_COURSE.md`](docs/EXAM_COURSE.md). |
 | **Night shift** (60 incidents, ten acts, optional step-by-step coaching throughout) | Restore the city from the operations room or network desk. Keep services working as new faults arrive. The [campaign list](docs/CURRICULUM.md#campaign-incidents) describes every assignment. |
@@ -257,6 +270,7 @@ npm run test:lesson     # Lesson 1 through desktop and phone controls, after a b
 npm run test:field      # orientation, lessons 2–24, change review, field orders, calls and saves
 npm run test:desk       # phone campaign, 60 briefings, 42 readings and seven unaided repairs without WebGL
 node scripts/night-check.mjs 16  # try every type alone and paired on 16 site plans
+npm run test:practice   # practice sets, Relief shift and Call desk on desktop and phone-sized screens
 npm run test:ui         # dialogs, small screens, contrast of every text, the course; needs `npm run build` first
 SZ_ENGINE=firefox npm run test:ui    # any of the three in Firefox or WebKit; tests/browser/engines.mjs says what that needs
 npm run dev             # rebuild on every change

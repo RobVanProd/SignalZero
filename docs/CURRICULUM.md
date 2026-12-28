@@ -58,6 +58,12 @@ These records measure different things. The same technique can appear on the ben
 
 ## What to practice next
 
+For a particular objective, open **Practice sets** or select **Guided and solo set** in the practice plan. Each set starts with two experiments on a copy of a working field installation. Predict a result, change the controls to recover the service and check the before and after readings. These experiments give no credit. The set then tracks one repair with coaching available, another solved independently and a separate unaided course practical.
+
+The [practice map](PRACTICE_MAP.md) assigns all 25 objectives. The [Call desk](CALL_DESK.md) adds 48 console cases with three layouts each, including 20 pairs of faults and six triples. [Relief shift](RELIEF_SHIFT.md) adds 96 focused jobs and 24 mixed investigations, each with 12 site plans. Layouts and combinations are variations of the same assignment. These records stay separate from Night Shift tickets and the exam.
+
+A campaign report also offers a related Relief shift job on another site. The report remains open underneath. Finish the job to unlock **Compare the two repairs** and identify which reading mattered on each network.
+
 Use **Find field work** for a topic or command across chapters. An order with a matching tool comes before a passing mention in a lesson. An objective number such as `2.3` matches the documented links. Select **Dispatch calls** to search the callers and their three instruments. **Ready for solo** finds a first independent attempt after guided work. **Rechecks due** opens a fresh solo attempt or resumes an existing draft.
 
 For a continuous sequence, choose **Training route** on the title or field desk. After a guided repair, the route offers a related console lesson. After an independent repair it can suggest an incident on a separate district copy. An active job or call takes precedence over extra work. The seven stages put each dispatch call after its three instruments. [See the full order](FIELD_MISSIONS.md#training-route). A saved draft takes priority, then a due recheck, then new work. The route offers the next new step even with reviews pending. Replaying a suggested night incident uses an independent copy of the city. A win records the same guided evidence as other incident replays.

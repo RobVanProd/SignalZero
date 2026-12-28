@@ -431,6 +431,7 @@ export function reliefInstallAudit(base='<!doctype html><html><head><title>SIGNA
   class Sim {
     constructor(name){this.tagName=name;this.style={};this.attrs={};this.handlers={};this.children=[];this.isConnected=true;}
     setAttribute(name,v){this.attrs[name]=v;}
+    hasAttribute(name){return Object.hasOwn(this.attrs,name);}
     addEventListener(name,fn){this.handlers[name]=fn;}
     appendChild(child){this.children.push(child);}
     append(...list){this.children.push(...list);}
@@ -440,10 +441,12 @@ export function reliefInstallAudit(base='<!doctype html><html><head><title>SIGNA
     close(){this.open=false;}
     remove(){this.isConnected=false;}
   }
-  function check(path,menu){
+  function check(path,menu,native=false){
     let observer;
     const hooks={};
-    const doc={addEventListener:(k,fn)=>{hooks[k]=fn;},body:new Sim('body'),getElementById:id=>new Sim(id),createElement:n=>new Sim(n),querySelector:n=>n===menu?q:null};
+    const ui=new Sim('ui');
+    if(native)ui.setAttribute('data-practice-sets','');
+    const doc={addEventListener:(k,fn)=>{hooks[k]=fn;},body:new Sim('body'),getElementById:id=>id==='ui'?ui:new Sim(id),createElement:n=>new Sim(n),querySelector:n=>n===menu?q:null};
     const disk={value:'old',full:false};
     doc.defaultView={localStorage:{
       getItem:key=>{must(key==='signalzero.relief.v1','Unexpected read');return disk.value;},
@@ -454,6 +457,14 @@ export function reliefInstallAudit(base='<!doctype html><html><head><title>SIGNA
     class Query {constructor(s){this.query=s;}has(word){return this.query.split('&').includes(word);}}
     new Function('document','location','MutationObserver','URLSearchParams',host)(doc,{search:path},Watch,Query);
     if(path==='lesson'||path==='playtest'){must(!observer&&!q.children.length&&!doc.szReliefBook,'Attached during '+path);return;}
+    if(native){
+      must(!observer&&!q.children.length,'Duplicate menu on native game');
+      let accepted=false;
+      hooks['sz-relief-order']({detail:{board:true},preventDefault:()=>{accepted=true;}});
+      const chosen=doc.body.children.at(-1);
+      must(accepted&&chosen.children[1].srcdoc.includes('data-relief-open="board"'),'Missing work board');
+      return;
+    }
     observer([{addedNodes:[{}]}]);
     if(menu){
       must(q.children.length===1,'Launcher count');
@@ -488,13 +499,13 @@ export function reliefInstallAudit(base='<!doctype html><html><head><title>SIGNA
       observer([{addedNodes:[{}]}]);must(q.children.length===1,'Lost launcher after title redraw');
     }
   }
-  check('','#title .tt-menu');check('','#loading .instead');check('relief',null);check('playtest','#title .tt-menu');check('lesson','#title .tt-menu');
+  check('','#title .tt-menu',true);check('','#title .tt-menu');check('','#loading .instead');check('relief',null);check('playtest','#title .tt-menu');check('lesson','#title .tt-menu');
   let rejected=0;
   for(const value of [build,'<html>','',base.slice(0,base.lastIndexOf('</body>')),base.replace(/<title>/i,'<title>Other ')]) {
     try{reliefInstall(value,frame);}catch{rejected++;}
   }
   must(rejected===5,'Accepted unrelated, incomplete or repeated install');
-  return {templateLength:base.length,originalPreserved:true,launcherCases:5,invalidRejected:rejected,documentLength:frame.length};
+  return {templateLength:base.length,originalPreserved:true,launcherCases:6,invalidRejected:rejected,documentLength:frame.length};
 }
 
 export function reliefMeterAudit(e=reliefEngine()){

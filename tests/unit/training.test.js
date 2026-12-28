@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { campaignTable, practiceTables } from '../../scripts/practice-map.mjs';
+import { fieldMission } from '../../src/field/index.js';
+import { experiment, trialsFor } from '../../src/field/experiments.js';
+import { settings, healthy, configure } from '../../src/field/instruments.js';
 import { MISSIONS } from '../../src/content/missions.js';
 import { TRAINING, FOLLOW_UP } from '../../src/content/training.js';
 import { CALLS } from '../../src/content/callouts.js';
@@ -9,7 +14,7 @@ import { bank } from '../../src/exam/index.js';
 import { routeProgress, suggestTopic, trainingSummary } from '../../src/game/training.js';
 import { reliefEngine } from '../../src/relief/engine.js';
 
-test('Training route · every topic links to two real tasks and a course practical on the same objective', () => {
+test('Practice sets · every topic links to two real tasks and a course practical on the same objective', () => {
   assert.deepEqual(TRAINING.map(t => t.id), SYLLABUS.map(t => t.id));
   assert.equal(new Set(TRAINING.map(t => t.solo)).size, TRAINING.length);
   const e = reliefEngine();
@@ -41,7 +46,7 @@ test('Training route · every topic links to two real tasks and a course practic
   for (const call of CALLS) assert.ok(linked.has(call.id));
 });
 
-test('Training route · a guided closure alone cannot finish a topic or supply course credit', () => {
+test('Practice sets · a guided closure alone cannot finish a topic or supply course credit', () => {
   const course = { all: TRAINING.map(t => ({ id: t.id, jobs: [{ id: t.practical, state: 'new' }] })) };
   const now = 86400001, field = [1, {}], p = { callouts: {} };
   const list = () => routeProgress(course, p, field, now);
@@ -110,4 +115,39 @@ test('Every incident report offers a different focused repair on an objective it
       assert.ok(field.skills.some(tag => m.objectives.includes(tag)), m.id);
     }
   }
+});
+
+test('Each objective has two experiments that can be fixed from their visible controls alone', () => {
+  const seen = new Set();
+  for (const topic of TRAINING) {
+    const m = fieldMission(topic.bench);
+    assert.ok(m.objectives.includes(topic.id), topic.id + ' and ' + topic.bench);
+    assert.ok(!seen.has(m.id));
+    seen.add(m.id);
+    assert.equal(topic.tasks.length, 2);
+    assert.ok(topic.tasks.every(label => label.length > 10));
+    const job = m.make(0), standard = settings(job, 'ref');
+    const checks = trialsFor(m.id).map(trial => {
+      const { config, observed, report } = experiment(job, trial);
+      const visible = job.fields.filter(f => Object.hasOwn(trial[0], f.id));
+      assert.equal(visible.length, Object.keys(trial[0]).length);
+      assert.ok(!healthy(report));
+      assert.ok(report.tests.every(t => t.ok || t.tip));
+      for (const f of visible) config[f.id] = f.ref;
+      assert.deepEqual(configure(job, config), { config:standard, errors:{} });
+      assert.ok(healthy(job.read(config)));
+      return observed.ok;
+    });
+    assert.deepEqual(checks.sort(), [false, true]);
+  }
+});
+
+test('Practice assignments, point-level references and all campaign handoffs match the shipped registries', () => {
+  const read = name => readFileSync(new URL('../../docs/' + name, import.meta.url), 'utf8');
+  const map = read('PRACTICE_MAP.md');
+  assert.equal(campaignTable(map), map, 'Regenerate the follow-ups with node scripts/practice-map.mjs');
+  for (const [name, data] of Object.entries(practiceTables())) {
+    assert.equal(read(name), data, 'Regenerate ' + name + ' with node scripts/practice-map.mjs');
+  }
+  for (const t of TRAINING) assert.ok(map.includes('| ' + t.focus + ' → ' + t.solo + ' |'), t.id);
 });
