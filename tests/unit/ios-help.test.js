@@ -8,6 +8,7 @@ import { MISSIONS, buildMissionStart } from '../../src/content/missions.js';
 import { iosPlaces, iosSession, iosExecute, iosComplete } from '../../src/cli/ios.js';
 import { HELP, ARGS, placeOf, helpText } from '../../src/cli/ios-help.js';
 import { PORT_TEXT } from '../../src/cli/ace-help.js';
+import { helpScreen } from '../../src/cli/parser.js';
 import { aceMatches } from '../../src/engine/routing.js';
 import { portNumber, portWords } from '../../src/cli/ios-show.js';
 import { interpret } from '../../src/content/console-readings.js';
@@ -19,7 +20,11 @@ const at = (dev, ...lines) => {
   for (const l of ['enable', 'configure terminal', ...lines]) r = iosExecute(eng, s, l);
   return { s, lines: r.lines.map(l => (typeof l === 'string' ? l : l.text)), text: r.lines.map(l => (typeof l === 'string' ? l : l.text)).join('\n') };
 };
-const row = (r, word) => r.lines.find(l => l.trim().split(/ {2,}/)[0] === word)?.trim().split(/ {2,}/)[1];
+const row = (r, word) => { // its text; a row that was broken is put together again
+  const i = r.lines.findIndex(l => l.trim().split(/ {2,}/)[0] === word); if (i < 0) return undefined;
+  let text = r.lines[i].trim().split(/ {2,}/)[1]; for (let j = i + 1; /^ {5,}\S/.test(r.lines[j] ?? ''); j++) text += ' ' + r.lines[j].trim();
+  return text;
+};
 
 test('every word that "?" can print has been given a text for its own place, and no text is left without a place', () => {
   const seen = new Set();
@@ -36,6 +41,15 @@ test('one word, two places, two texts', () => {
   assert.notEqual(helpText('router', 'exec', ['show'], 'clock'), helpText('router', 'exec', [], 'clock'));
   assert.equal(helpText('router', 'user', ['show'], 'clock'), helpText('router', 'exec', ['show'], 'clock'), 'user EXEC says the same as privileged EXEC');
   assert.equal(helpText('router', 'config', ['no', 'ip'], 'route'), helpText('router', 'config', ['ip'], 'route'), '"no" changes nothing about what a word means');
+});
+
+test('a long text is broken where a switch broke it', () => { // both screens as they were printed
+  assert.deepEqual(helpScreen([['allowed', 'Set allowed VLAN characteristics when interface is in trunking mode'], ['encapsulation', 'Set trunking encapsulation when interface is in trunking mode'], ['native', 'Set trunking native characteristics when interface is in trunking mode']]), [
+    '  allowed        Set allowed VLAN characteristics when interface is in trunking', '                 mode',
+    '  encapsulation  Set trunking encapsulation when interface is in trunking mode',
+    '  native         Set trunking native characteristics when interface is in', '                 trunking mode']);
+  assert.deepEqual(helpScreen([['dot1q', 'Interface uses only 802.1q trunking encapsulation when trunking'], ['negotiate', 'Device will negotiate trunking encapsulation with peer on interface']]), [
+    '  dot1q      Interface uses only 802.1q trunking encapsulation when trunking', '  negotiate  Device will negotiate trunking encapsulation with peer on', '             interface']);
 });
 
 test('the table of arguments names only places that exist', () => {

@@ -59,11 +59,21 @@ function compile(template) {
   });
 }
 
-/** The screen that "?" prints: capitals and numbers first, the text two blanks behind the longest word. */
+/** The screen that "?" prints: capitals and numbers first, the text two blanks behind the longest word, a long text broken as on a device. */
 export function helpScreen(rows, cr = false) {
-  const wide = Math.max(0, ...rows.map(([w]) => w.length)) + 2, order = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  const wide = Math.max(0, ...rows.map(([w]) => w.length)) + 4, order = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
   const end = cr || rows.some(([w]) => w === '<cr>');
-  return rows.filter(([w]) => w !== '<cr>').sort(order).map(([w, text]) => `  ${w.padEnd(wide)}${text ?? ''}`.trimEnd()).concat(end ? ['  <cr>'] : []);
+  return rows.filter(([w]) => w !== '<cr>').sort(order).flatMap(([w, text]) => helpRow(`  ${w}`.padEnd(wide), text ?? '')).concat(end ? ['  <cr>'] : []);
+}
+
+/** Printed screens show rows of 79 columns, and what would make 80 goes under the text. */
+function helpRow(head, text) {
+  const lines = [head];
+  for (const word of text.split(' ')) {
+    const line = lines.at(-1), next = line + (line.length > head.length ? ' ' : '') + word;
+    if (next.length > 79 && line.length > head.length) lines.push(' '.repeat(head.length) + word); else lines[lines.length - 1] = next;
+  }
+  return lines.map(l => l.trimEnd());
 }
 
 const wordsOf = c => c.spec.map(s => s.kw || `<${s.arg}>`);
