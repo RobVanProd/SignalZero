@@ -123,7 +123,8 @@ export function trainingRoute(desk, route, requested) {
     workshopNote(desk, route, () => selected),
     h('p', { class: 'fd-sub' }, overdue.length ? overdue.length + ' solo rechecks due. Each uses a changed site.' :
       'Pick any step. Return after 24 hours for a different solo site. Night incidents and course records stay separate.'),
-    practice(desk, progress, () => selected));
+    practice(desk, progress, () => selected),
+    desk.host.room && buttons(button('Practice sets by objective', () => desk.exit('sets'), 'small ghost', { 'data-sets': true })));
   select(stages[requested] ? Number(requested) : next.index);
   return h('div', { class: 'rt-route' }, pick, stageLabel,
     h('div', { class: 'fp-layout rt-layout' }, h('div', { class: 'fp-left' }, intro), list));

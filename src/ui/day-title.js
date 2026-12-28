@@ -54,6 +54,7 @@ export function dayTitle(store,go) {
         action('Field missions','board',FIELD_MISSIONS.length+' jobs'),
         action('Dispatch calls','dispatch',CALLS.length+' cases'),
         action('Practice plan','plan',pages.length+' objectives'),
+        action('Practice sets','sets','48 calls · 120 work orders'),
         action('Change review','review','5 tickets'),
         action(store.load(SAVE_KEY)?'Resume night shift':'Begin night shift','campaign','Desk view'),
         action('Night Shift challenge','shift','New ticket'))),

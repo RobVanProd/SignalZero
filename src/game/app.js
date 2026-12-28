@@ -8,6 +8,8 @@ import { Engine, wallClock } from '../engine/engine.js';
 import { buildDistrict, patchConnect, patchDisconnect, PATCH_PANEL } from '../content/district.js';
 import { MISSIONS, enableFlows, buildMissionStart } from '../content/missions.js';
 import { generateChallenge, ChallengeRun, healthReport } from '../content/challenges.js';
+import { CalloutRun } from './callouts.js';
+import { callDesk, takeCallout, showCallStatus } from '../ui/callouts.js';
 import { Campaign, restoreShift } from './campaign.js';
 import { rehearse } from './relief.js';
 import { walkFindings } from './packet-walk.js';
@@ -27,6 +29,7 @@ import { MapWindow } from '../ui/mapview.js';
 import { openEditor } from '../ui/editor.js';
 import { BenchScreen } from '../ui/bench.js';
 import { FieldDesk } from '../ui/field.js';
+import { trainingRoute } from '../ui/training.js';
 import { ExamScreen } from '../ui/exam/screen.js';
 import { bank } from '../exam/index.js';
 import { LESSONS, lessonById } from '../content/lessons.js';
@@ -347,16 +350,27 @@ export class App {
     this.hideTitle();
     const seed = opts?.seed ?? (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
     let ch;
-    try { ch = generateChallenge(seed, opts); } catch (e) { console.error(e); this.goHome(); ask({ title: 'No ticket this time', text: 'The generator found no fault here that it could also repair. Try again: every attempt builds another network.', cancel: null }); return; }
-    this.challenge = new ChallengeRun(ch);
+    try {
+      ch = generateChallenge(seed, opts);
+      this.challenge = opts?.call ? new CalloutRun(ch, opts.call, opts.guided, opts.topic) : new ChallengeRun(ch);
+    } catch (e) {
+      console.error(e);
+      this.goHome();
+      ask({ title: 'No ticket this time', text: opts?.call ?
+        'The simulator could not verify this case. Try another file at the Call desk.' :
+        'The generator found no fault here that it could also repair. Try again: every attempt builds another network.', cancel: null });
+      return;
+    }
     this.challengeHint = '';
     this.campaign = null;
     this.coach.reset(null);
     this.hud.setCoach(this.coach);
     this.startEngine(ch.eng, 'challenge');
-    this.telemetry.log('challenge-start', { seed, faults: ch.faults.map(f => f.id) });
+    if (opts?.call) this.telemetry.log('callout-start', { id: opts.call.id, seed, guided: this.challenge.guided });
+    else this.telemetry.log('challenge-start', { seed, faults: ch.faults.map(f => f.id) });
     this.world.controls.enabled = false;
-    S.ticket(this, ch, () => { this.telemetry.log('incident-go'); this.world.controls.enabled = true; this.hud.say('Ticket accepted. Users are waiting. Start where they are.', 'NIGHT SHIFT'); this.evaluate('action'); });
+    if (this.challenge.call) takeCallout(this);
+    else S.ticket(this, ch, () => { this.telemetry.log('incident-go'); this.world.controls.enabled = true; this.hud.say('Ticket accepted. Users are waiting. Start where they are.', 'NIGHT SHIFT'); this.evaluate('action'); });
     this.evaluate('action');
   }
 
@@ -369,11 +383,15 @@ export class App {
     this.goHome();
   }
 
-  modeLabel() { return { campaign: 'Night shift campaign', replay: 'Incident replay', challenge: 'Night Shift challenge' }[this.mode] || 'SIGNAL//ZERO'; }
+  modeLabel() {
+    if (this.challenge?.call) return 'Call desk · ' + this.challenge.call.id;
+    return { campaign: 'Night shift campaign', replay: 'Incident replay', challenge: 'Night Shift challenge' }[this.mode] || 'SIGNAL//ZERO';
+  }
 
   mission() { return this.campaign ? this.campaign.mission : null; }
 
   missionInfo() {
+    if (this.challenge?.call) return { code: this.challenge.call.id + ' · CALL DESK', title: this.challenge.call.title };
     if (this.campaign) { const m = this.campaign.mission; return { code: m.code, title: m.title }; }
     if (this.challenge) return { code: 'NIGHT SHIFT', title: `Ticket INC-${String(this.challenge.ch.seed).slice(-6)}` };
     return null;
@@ -531,6 +549,7 @@ export class App {
     const goals = h0.flows.map(f => ({ label: f.label, ok: f.ok }));
     if (h0.storm) goals.unshift({ label: 'No switching loop', ok: false });
     this.toll.note(districtStates(this.eng.s));
+    if (run.call) return showCallStatus(this, ev, h0, goals);
     this.lastEval = { status: ev.status, goals, evidence: run.evidence(), constraints: [] };
     this.hud.setMission({ code: `NIGHT SHIFT · ${run.hints ? 'WITH HINTS' : 'UNGUIDED'}`, title: `INC-${String(run.ch.seed).slice(-6)}`, task: run.ch.ticket.join(' ') }, this.lastEval);
     if (ev.status === 'won' && !run.reported) {
@@ -546,6 +565,7 @@ export class App {
   hintsAllowed() { return !!(this.campaign || this.challenge); }
 
   currentHint() {
+    if (this.challenge?.call) return this.challenge.help();
     if (this.challenge) { // one for each fault; after that they would only come round again
       const { methodHints:hints, ch } = this.challenge;
       return { next: hints < ch.faults.length ? hints + 1 : null, label: hints ? 'Show another hint' : 'Show a hint (the ticket then no longer counts as unguided)', text: this.challengeHint || '' };
@@ -558,6 +578,12 @@ export class App {
   useHint() {
     if (!this.currentHint().next) return; // all shown
     this.dirty = true;
+    if (this.challenge?.call) {
+      this.challenge.requestHelp();
+      this.telemetry.log('hint', { mode: 'callout', id: this.challenge.call.id });
+      this.evaluate('tick');
+      return;
+    }
     if (this.challenge) { this.challengeHint = [this.challengeHint, this.challenge.hint()].filter(Boolean).join('\n\n'); this.telemetry.log('hint', { mode: 'challenge' }); this.evaluate('tick'); return; }
     const r = this.campaign.useHint();
     this.telemetry.log('hint', { mission: this.campaign.mission.id, tier: r.tier });
@@ -802,6 +828,9 @@ export class App {
   openChallengeSetup(topic) { this.hideTitle(); S.challengeSetup(this,topic); }
 
   /** Leave the underlying title, briefing, course or menu exactly where it was. */
+  openPracticeSet(topic) { trainingRoute(this, topic); }
+  openCallDesk() { callDesk(this); }
+
   openField(id) {
     if (!this.courseOn || this.fieldDesk || this.exam?.view.running) return;
     document.exitPointerLock?.();
@@ -813,6 +842,7 @@ export class App {
       exitText: this.exam ? 'Back to course' : this.mode === 'title' ? 'Leave desk' : 'Back to shift',
       exit: (view, args) => {
         this.fieldDesk = null;
+        if (room && view === 'sets') return this.openPracticeSet(args?.topic);
         if (room && view === 'ticket') {
           this.back = { field:'plan-' + args.topic };
           return this.openChallengeSetup(args.topic);
@@ -877,6 +907,7 @@ export class App {
     this.exam = null;
     this.saveProgress();
     if (this.mode === 'title') this.showTitle();
+    if (plan?.practiceSet) return this.openPracticeSet(plan.practiceSet);
     if (plan) return this.openField(plan.origin ? plan : 'plan-' + plan);
     if (this.mode === 'title') return;
     this.sound.setBed(1);

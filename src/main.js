@@ -22,6 +22,7 @@ function launchDesk(id, back, topic) {
   const app = window.SZ = new App({ desk:true });
   document.getElementById('loading')?.remove();
   app.back = back;
+  if (id === 'sets') return app.openPracticeSet(topic);
   if (id === 'shift') return app.openChallengeSetup(topic);
   if (id === 'campaign') return app.hasSave() ? app.continueCampaign() : app.newCampaign();
   const index = MISSIONS.findIndex(m => m.id === id);
@@ -35,6 +36,7 @@ function fieldOnly(id, back, exitText) {
     store, course: true, lessons: true, room: true, exitText,
     exit(view, args) {
       if (!view) return back();
+      if (view === 'sets') return launchDesk('sets',null,args?.topic);
       if (view === 'ticket') return launchDesk('shift',{ field:'plan-'+args.topic },args.topic);
       if (view === 'district') {
         const field = args.plan ? 'plan-' + args.plan : args.origin ? args : 'route-' + (args.stage + 1);
@@ -61,7 +63,7 @@ function dayShift() {
     el.hidden=true;
     const back=()=>show(view);
     if(view==='course')return openCourseOnly(back,undefined,launchDesk);
-    if(view==='campaign' || view==='shift')return launchDesk(view);
+    if(view==='campaign' || view==='shift' || view==='sets')return launchDesk(view);
     if(view==='lesson' || view==='first')return openLessonOnly(store,{id:id || 'L01'},()=>fieldOnly('route',back,'Back to title'));
     fieldOnly(view==='board'?null:view,back,'Back to title');
   };

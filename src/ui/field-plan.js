@@ -41,7 +41,9 @@ function detailsFor(o, desk, expanded, records) {
         h('p',{class:'fp-finding'},next.finding.concern) :
         next.review[0] && h('p', {}, next.review[0].text),
       h('p', { class: 'fp-action' }, next.m.action),
-      buttons(labels(next, true),next.finding && button('Read review  /  Round '+next.finding.id,
+      buttons(labels(next, true),
+        desk.host.room && button('Guided and solo set', () => desk.exit('sets', {topic:o.id}), 'small ghost', {'data-set-topic':o.id}),
+        next.finding && button('Read review  /  Round '+next.finding.id,
         ()=>desk.review(next.finding.id,next.finding.index),'small ghost',{'data-finding':next.m.id})),
       tips.length ? h('details', {}, h('summary', {}, 'Course review  ·  ' + tips.length + ' points'), h('ul', {}, tips)) : null,
       jobs.length > 1 && h('details', {}, h('summary', {}, 'All linked field missions  ·  ' + jobs.length), buttons(...jobs.map(j => labels(j)))),

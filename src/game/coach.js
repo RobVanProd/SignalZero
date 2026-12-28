@@ -27,7 +27,22 @@ export class Coach {
     if (this.steps && this.app.progress?.coachBasics) for (const s of this.steps) if (s.basic) this.done.add(s.id);
   }
 
-  get active() { return !!(this.steps && this.app.settings.coach !== false && (this.app.mode === 'campaign' || this.app.mode === 'replay')); }
+  get active() {
+    if (this.app.challenge?.call) return !!(this.steps && this.app.challenge.guided);
+    return !!(this.steps && this.app.settings.coach !== false && (this.app.mode === 'campaign' || this.app.mode === 'replay'));
+  }
+
+  // A callout collects observations in any order. Its own event log
+  // decides which station to visit next, independently of the campaign.
+  followCall(run) {
+    if (!run.guided) return;
+    const previous = this.current();
+    this.mission = run.call;
+    this.steps = run.plan.steps.slice();
+    if (run.checking) this.steps[run.index] = run.focus();
+    this.done = new Set(this.steps.slice(0, run.index).map(s => s.id));
+    if (run.lastStep && previous === run.lastStep && !run.done) this.celebrate(run.lastStep);
+  }
 
   /** Index of the next step: the first one after the furthest step completed (earlier skipped steps stay skipped). */
   nextIndex() {
@@ -72,7 +87,7 @@ export class Coach {
 
   /** Called on every evaluation: ticks off any steps whose condition now holds, in order, and celebrates the latest. */
   update() {
-    if (!this.active) return;
+    if (!this.active || this.app.challenge?.call) return;
     const c = this.ctx();
     const st = this.app.campaign.st;
     // A cable can be pulled out again or a service stopped while its
@@ -165,10 +180,18 @@ export class Coach {
    */
   onCommand(dev, line, result) {
     if (!this.active) return [];
-    const feedback = checkFeedback(this.app.campaign);
+    const run = this.app.challenge;
+    const feedback = checkFeedback(run?.call ? {
+      st: { phase: 'main', okSince: run.proofSince },
+      mission: { id: run.call.id, evidence: run.checks }, eng: run.eng, evBefore: run.evBefore,
+    } : this.app.campaign);
     if (feedback?.accepted) return [];
     if (feedback?.text) return [{ t:'note',text:feedback.text }];
-    const s = this.current();
+    const current = this.current();
+    // Configuration changes in guided cases are deliberately typed.
+    // Still explain a rejected line without offering to fill it in.
+    const s = this.app.challenge?.call && current?.text && !current.cmd
+      ? { ...current, cmd: { dev: current.where, text: current.text } } : current;
     if (!s || !s.cmd) return [];
     const out = (result.lines || []).map(l => (typeof l === 'string' ? l : l.text || '')).join('\n');
     const rejected = /% Incomplete command|% Invalid input|% Ambiguous command|% Unknown command|not recognized as an internal|command not found/.test(out);
@@ -183,6 +206,7 @@ export class Coach {
       if (s.lines && os === 'ios') {
         return [{ t: 'note', text: `${why} Check the prompt and the order of the lines in NEXT STEP. On IOS, use enable at > and configure terminal at #. Use end to leave configuration mode.` }];
       }
+      if (!current.cmd) return [{ t: 'note', text: `${why} Check the prompt on ${current.host} and type ${current.text}.` }];
       return [{ t: 'note', text: `${why} For this step type exactly: ${s.cmd.text}  (or click the command in NEXT STEP on the right). Typing "?" after a word lists what can come next.` }];
     }
     return [];

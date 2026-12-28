@@ -11,6 +11,7 @@ import { buildDistrict, DEFAULT_PARAMS } from './district.js';
 import { MISSIONS, enableFlows } from './missions.js';
 import { saveAllConfigs } from '../cli/ios-show.js';
 import { FAULTS } from './faults.js';
+import { calloutLayout } from './callouts.js';
 export { FAULTS };
 export const ALL_FAULTS = [...FAULTS, ...DUTY_FAULTS];
 
@@ -152,6 +153,10 @@ const HINTS = {
 export function generateChallenge(seed, opts = {}) {
   const rng = rngFrom(seed);
   const params = randomParams(rng);
+  // A practice set can supply a topic as its return address. Only a
+  // random ticket may use that topic to choose different faults.
+  const layout = opts.call && calloutLayout(opts.call, seed, rng).map(id => FAULTS.find(f => f.id === id));
+  if (layout?.some(f => !f)) throw new Error('Missing fault for ' + opts.call.id);
   const base = buildHealthy(params);
   const h0 = healthReport(base);
   if (!h0.ok) throw new Error(`healthy build is not healthy for seed ${seed}: ${JSON.stringify(h0.flows.filter(f => !f.ok))}`);
@@ -160,11 +165,11 @@ export function generateChallenge(seed, opts = {}) {
   const weighted = FAULTS.flatMap(f => (opts.focus?.some(o => f.objectives.includes(o)) ? [f, f, f] : [f]));
   const first = opts.primary ? ALL_FAULTS.filter(f => f.id === opts.primary) :
     opts.topic ? primaryFaults(opts.topic,opts.focus) : weighted;
-  if (!first.length) throw new Error('No such challenge topic');
+  if (!layout && !first.length) throw new Error('No such challenge topic');
   const second = FAULTS.filter(f => !f.id.startsWith('wifi-'));
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const chosen = [pick(rng,first)];
-    while (chosen.length < n) {
+  for (let attempt = 0; attempt < (layout ? 1 : 12); attempt++) {
+    const chosen = layout || [pick(rng,first)];
+    while (!layout && chosen.length < n) {
       const f = pick(rng, DUTY_FAULTS.includes(chosen[0]) ? second : weighted);
       if (!chosen.includes(f)) chosen.push(f);
     }
@@ -186,7 +191,7 @@ export function generateChallenge(seed, opts = {}) {
     chosen.forEach((f, i) => f.fix(proof, ctxs[i]));
     proof.advance(3);
     if (!healthReport(proof).ok) continue;
-    // Of two faults each one must hurt by itself: otherwise one repair closes the ticket and the other counts as found.
+    // Each fault must hurt by itself, even in a three-fault practice case.
     const failing = broken.flows.filter(f => !f.ok).map(f => f.id);
     const groups = chosen.length === 1 ? [failing] : chosen.map((f, i) => {
       const rest = new Engine(eng.snapshot());
@@ -256,6 +261,10 @@ export class ChallengeRun {
 
   markBefore() { this.evBefore = this.eng.s.eventSeq; }
 
+  // A curated case may also require a documented finding or a protected
+  // configuration. Check this before awarding closure, even on a green site.
+  ready() { return true; }
+
   evidence() {
     const s = this.eng.s;
     const last = s.changeLog.findLast(c => c.actor === 'player')?.seq ?? 0;
@@ -271,6 +280,7 @@ export class ChallengeRun {
     this.blame(h.flows);
     if (!h.ok) { this.okSince = null; return { status: 'open', health: h }; }
     if (this.okSince === null) this.okSince = source === 'command' && this.evBefore !== null ? this.evBefore : this.eng.s.eventSeq;
+    if (!this.ready()) return { status: 'open', health: h };
     const verified = this.checks.length > 0 && this.evidence().every(e => e.ok);
     if (!verified) return { status: 'verify', health: h };
     this.done = true;

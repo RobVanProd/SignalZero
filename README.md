@@ -235,6 +235,7 @@ src/engine/     deterministic network engine (no DOM): L1 negotiation, 802.1Q, P
 src/cli/        device shells: Cisco IOS-style (modes, abbreviations, ?, Tab), Windows cmd, Ubuntu shell, SSH between them
 src/content/    the district topology, 60 missions, challenge generator + fault library, coach, N10-009 map
 src/field/      day shift instruments, site variations, service tests and field records
+src/relief/     Relief shift work orders, site models, measurements, practice records and offline workbench
 src/exam/       the course: syllabus, 25 chapters, practical exercises, figures, question bank (no DOM)
 src/game/       campaign, challenge, lesson and course runtime, skill evidence, saves, playtest log, app controller, audio
 src/world/      Three.js world: rooms, racks, cables routed through trays, packet particles, holo table, city;

@@ -1,6 +1,7 @@
 // Menus and cards: title, work order, incident report, record of practice, archive, Night Shift, field guide,
 // settings, about, pause, and the in-world dialogs (phone, CCTV, rogue device).
 // Forms (sheet) carry what people wrote; panels (glass) are the game's own controls and what devices say.
+import { incidentPractice, trainingOverview } from './training.js';
 import { engineerButton } from './challenge-help.js';
 import { h, clear, overlay, ask, fmtDuration, segments } from './dom.js';
 import { icon } from './icons.js';
@@ -101,6 +102,7 @@ export function titleScreen(app) {
         lead === 'lesson' ? null : item('Lesson 1: Next hop', lesson || 'see it working first', openLesson, 'apprentice'),
         course && item('Practice lessons', LESSONS.length + ' live console labs', () => lessonList(app)),
         field && item('Field missions', field.due ? field.due + ' rechecks due' : field.done ? field.done + ' closed · ' + field.solo + ' solo' : FIELD_MISSIONS.length + ' guided or solo', () => app.openField()),
+        course && item('Practice sets', '48 calls · 120 work orders', () => app.openPracticeSet(), 'practice-sets'),
         item('Incident replay', 'any solved incident', () => app.openMissionSelect()),
         item('Night Shift challenge', 'randomized, unguided', () => app.openChallengeSetup()),
         item('Skill evidence', 'what you have shown', () => app.openSkills()),
@@ -185,6 +187,7 @@ export function debrief(app, m, res, { onNext, onReplay, last, next }) {
     app.courseOn && receipt(m,r),
     app.courseOn && relief(m,r),
     caseNotes(m),
+    incidentPractice(app, m),
     r.changeList?.length ? h('details', {}, h('summary', {}, `Your ${plural(r.changeList.length, 'change')}`), h('ul', { class: 'clean mono small' }, r.changeList.map(c => h('li', {}, c)))) : null,
     objectiveTags(m.objectives, 'guided evidence'), pagesFor(app, m.objectives),
   ], [h('button', { class: 'btn ghost', onclick: () => { ov.remove(); onReplay(); } }, 'Replay incident'),
@@ -209,12 +212,12 @@ export function shiftComplete(app, results) {
   const ov = overlay(card, { dismissable: false });
 }
 
-function reviewIncident(m,r) {
+function reviewIncident(app,m,r) {
   const close = () => ov.remove();
   const card = sheet({
     form:'report', tone:'case-report', width:880, eyebrow:'Latest report · ' + m.id + '  /  ' + m.code, title:m.title,
     info:[['Time to restore',fmtDuration(r.simSeconds)],['Hints',String(r.hints)]],
-  }, [receipt(m,r),relief(m,r),caseNotes(m),objectiveTags(m.objectives,'guided evidence')],
+  }, [receipt(m,r),relief(m,r),caseNotes(m),incidentPractice(app,m),objectiveTags(m.objectives,'guided evidence')],
   h('button',{class:'btn primary',onclick:close},'Back to reports'));
   const ov = overlay(card,{onClose:close});
 }
@@ -234,7 +237,7 @@ export function missionSelect(app) {
         open ? 'Not solved yet' : 'Solve ' + MISSIONS[i-1].id + ' first';
     return h('button', { class: 'mtile' + (open ? '' : ' locked') + (done[m.id] ? ' done' : ''),
       'data-incident': m.id, disabled: !open,
-      onclick: () => { if (reading) reviewIncident(m,report); else { ov.remove(); app.replayMission(i); } } },
+      onclick: () => { if (reading) reviewIncident(app,m,report); else { ov.remove(); app.replayMission(i); } } },
       h('span', { class: 'c' }, m.id + ' · ' + m.code), h('span', { class: 't' }, m.title),
       h('span', { class: 's' }, open ? null : icon('lock', 13), status));
   };
@@ -356,6 +359,7 @@ export function skills(app) {
     h('p', { class: 'muted small' }, 'Use Practice focus in Night Shift challenge to draw a ticket for any objective. Core topics recur across the district. Partial topics cover selected skills. These marks record practice and cannot predict an exam score.'),
     field && h('p', {}, h('button', { class: 'linkish', type: 'button', onclick: () => app.openField() }, 'Day shift · Field missions'), '  /  Separate record  ·  ', field.done, ' closed  ·  ', field.solo, ' solo  ·  ', field.retained, ' rechecked  ·  ',
       h('button', { class: 'linkish', type: 'button', onclick: () => app.openField('plan') }, 'Network+ practice plan')),
+    trainingOverview(app, id => { close(); app.openPracticeSet(id); }),
     h('div', { class: 'ladder' }, ['ID', 'Objective', 'Campaign', 'Unguided', 'Delayed', 'Transfer'].map(x => h('div', { class: 'lh' }, x)), rows),
     h('h4', {}, 'Transfer labs (outside the game)'),
     h('p', { class: 'muted small' }, 'Use an isolated lab or an emulator you control. Keep a note of what you predicted, what you measured and how you verified the result. The game cannot verify these reports.'),
