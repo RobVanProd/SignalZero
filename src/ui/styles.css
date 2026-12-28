@@ -533,7 +533,7 @@ details summary{cursor:pointer;margin-top:12px;color:var(--muted)}
 .set-example summary:hover,.set-answer summary:hover{text-decoration:underline}
 .set-bridge{padding:6px 12px;background:var(--panel2);border-left:3px solid var(--sodium)}
 .set-answer{margin:5px 0 10px}
-.set-lab{margin-top:10px;padding:12px 15px;background:var(--panel2);border-left:4px solid var(--sodium);overflow-wrap:anywhere;scroll-margin-block:10px}
+.set-lab{position:relative;margin-top:10px;padding:12px 15px;background:var(--panel2);border-left:4px solid var(--sodium);overflow-wrap:anywhere;scroll-margin-block:10px}
 .set-lab:focus{outline-offset:2px}
 .set-lab .fd-setting :is(input,select){background:var(--stock);color:var(--type);color-scheme:light}
 .set-lab .fd-settings{margin-block:10px}
@@ -711,7 +711,7 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
 @media (max-width:1100px){.tt-menu{grid-template-columns:max-content}.tt-menu .btn{padding:6px 0}}
 @media (max-width:1060px){.tt-act.two{grid-template-columns:repeat(2,minmax(0,1fr))}.two .tt-menu{grid-column:1/-1;grid-template-columns:repeat(3,max-content)}}
 /* a low window: the whole menu stays on the screen */
-@media (max-height:700px) and (min-width:861px),(max-height:800px) and (min-width:861px) and (max-width:1060px){
+@media (max-height:740px) and (min-width:861px),(max-height:880px) and (min-width:861px) and (max-width:1060px){
   #title{gap:9px;padding-top:12px;padding-bottom:9px}
   .logo{font-size:clamp(56px,min(12vw,23vh),200px)}
   .lede{margin-top:10px;font-size:16px;line-height:1.4;max-width:48em}
@@ -724,6 +724,13 @@ input[type=range]{width:100%;accent-color:var(--sodium);min-height:24px}
   .tt-act.two{gap:12px clamp(18px,2.6vw,44px)}
   .tt-menu{padding:4px 18px}
   .title-foot{line-height:1.35}
+}
+/* The links stack beside the tickets, then wrap below them on a tablet. */
+@media (min-width:1061px) and (max-height:840px){
+  .two .tt-menu .btn{padding-block:5px}
+}
+@media (min-width:861px) and (max-width:1060px) and (max-height:650px){
+  .logo{font-size:min(12vw,14vh)}
 }
 @media (max-width:860px){
   .mobile-only{display:inline-flex}

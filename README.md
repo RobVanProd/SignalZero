@@ -203,6 +203,7 @@ The world is an ink drawing, and **only live signal glows**: link LEDs, packets,
 <details>
 <summary>Day shift, the apprenticeship and change review</summary>
 
+![Tracing a patch lead on a working copy](docs/screenshots/practice.jpg)
 ![Training route through the clinic](docs/screenshots/route.jpg)
 ![A server route before and after the repair](docs/screenshots/handover.jpg)
 ![Drawing conclusions from actual client settings](docs/screenshots/reading.jpg)

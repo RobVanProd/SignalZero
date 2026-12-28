@@ -60,6 +60,9 @@ try {
       await trace.getByRole('button', { name: 'First stop' }).click();
       assert.equal(await trace.locator('.fd-stage.blocked samp').textContent(), broken.detail);
       assert.match(await trace.locator('.fd-earlier').innerText(), /working example/i);
+      await lab.evaluate(el => el.scrollIntoView({ block: 'start' }));
+      const offset = await page.locator('.card.compact').evaluate(el => el.scrollTop);
+      assert.ok(Math.abs(offset) <= 1, 'Only the body of a printed form should scroll');
       await fits();
       // A prediction alone leaves real faults in the copy.
       await lab.locator('[data-apply-example]').click();

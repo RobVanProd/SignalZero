@@ -1,7 +1,7 @@
 // Takes the pictures of the README and of docs/EXAM_COURSE.md from a build, so that they can be taken again whenever
 // the game changes.   npm run build && node scripts/screenshots.mjs [name …]
 // Names: title day-title desk manual route intro handover field review lease clinic reading subnet survey window offers recovery noc console wireless
-//        working-line packet translation quality tunnel commission plant access station engineer debrief ticket-closed course mobile.
+//        working-line packet translation quality tunnel commission plant access station audio practice engineer debrief ticket-closed course mobile.
 // Another build: SZ_HTML=<file>, another folder: OUT=<dir>
 import { chromium } from 'playwright';
 import http from 'node:http';
@@ -298,6 +298,25 @@ const shots = {
     await p.locator('[data-pl=region]').click();
     await p.locator('.fd-live .fd-scroll').evaluate(e=>e.scrollTop=0);
     return picture(p,'station');
+  },
+  async audio() {
+    const p=await wall(63);
+    await p.locator('[data-preview="2"]').click();
+    await p.locator('[data-tap="W2"]').click();
+    await p.locator('.fd-live .fd-scroll').evaluate(e=>e.scrollTop=0);
+    return picture(p,'audio');
+  },
+  async practice() {
+    const p=await open({flat:true});
+    await p.setViewportSize({width:1366,height:1030});
+    await p.locator('[data-day=sets]').click();
+    await p.locator('.set-example > summary').click();
+    await p.locator('[data-predict="false"]').click();
+    await p.locator('.set-lab .fd-follow summary').click();
+    await p.getByRole('button',{name:'First stop'}).click();
+    await p.locator('.set-lab').evaluate(el=>el.scrollIntoView({block:'start'}));
+    await p.mouse.move(1,1);
+    return picture(p,'practice');
   },
   async engineer() {
     const p=await open({query:'?q=low'});

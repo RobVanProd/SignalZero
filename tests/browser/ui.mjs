@@ -244,7 +244,7 @@ const GROUPS = {
     });
     await check('title: on a small laptop or a tablet held sideways nothing has to be scrolled either', async () => {
       const wrong = [];
-      for (const [width, height] of [[1024, 640], [1024, 768], [1180, 620], [1366, 650], [900, 700]]) {
+      for (const [width, height] of [[1024, 640], [1024, 768], [1060, 600], [1060, 841], [1061, 600], [1180, 620], [1180, 701], [1366, 650], [1366, 768], [1600, 801], [900, 700]]) {
         await p.setViewportSize({ width, height });
         const hidden = await p.evaluate(() => { const t = document.querySelector('#title'); return t.scrollHeight - t.clientHeight; });
         if (hidden > 0) wrong.push(`${width}×${height}: ${hidden} px`);
