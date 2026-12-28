@@ -157,3 +157,16 @@ test('a second transport and other settings of the remote lines survive a save, 
   assert.deepEqual(lines.slice(-3),[' exec-timeout 5 0',' login local',' transport input telnet ssh']);
   assert.deepEqual(windowReport(r.eng).running,windowReport(r.eng).saved);
 });
+
+test('a lesson saved by an earlier version goes on: its baseline still holds the remote lines and the word host',()=>{
+  const r=new LessonRun(L,{startAt:'commit'}), s=r.eng.s;
+  const older=JSON.parse(s.changeOrder.baseline).map(l=>l.replace(/^(access-list \d+ permit) /,'$1 host '));
+  assert.ok(older.some(l=>/permit host /.test(l)));
+  older.splice(older.lastIndexOf('!'),0,'line vty 0 4',' login local');
+  s.changeOrder.baseline=JSON.stringify(older);
+  s.devices.R1.startup=s.devices.R1.startup.map(l=>l.replace(/^(access-list \d+ permit) /,'$1 host '));
+  const {inScope,savedScope}=windowReport(r.eng);
+  assert.deepEqual([inScope,savedScope],[true,true]);
+  consoleR(r,'enable','conf t','interface g0/0','description other work','end');
+  assert.equal(windowReport(r.eng).inScope,false,'other changes still count');
+});

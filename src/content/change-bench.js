@@ -30,8 +30,12 @@ export const WINDOW_FAULTS = {
 // VTY block. Ignore the generated timestamp and byte count.
 const scope = lines => {
   const i=lines.indexOf('line vty 0 4'),n=vtyBlock(lines).length;
-  return JSON.stringify(lines.filter((l,k)=>(k<i || k>=i+n) && !/^(Current configuration|! Last configuration)/.test(l)));
+  return JSON.stringify(lines.filter((l,k)=>(k<i || k>=i+n) && !/^(Current configuration|! Last configuration)/.test(l))
+    .map(l=>l.replace(/^( |access-list \d+ )(permit|deny) host (\S+)$/,'$1$2 $3')));
 };
+// A lesson saved by an earlier version holds the VTY lines in its baseline and
+// the word host in its standard lists. Read it the way a new one is written.
+const inBaseline = (lines,order) => scope(lines)===scope(JSON.parse(order.baseline));
 const live = eng => runningConfig(eng,eng.s.devices.R1).slice(2);
 export const vtyBlock = lines => {
   const i = lines.indexOf('line vty 0 4');
@@ -71,7 +75,7 @@ export function windowReport(eng) {
   const a=live(eng), b=eng.s.devices.R1.startup;
   const p=changePlan(eng.s.bench), order=eng.s.changeOrder;
   const now=readBlock(a), boot=readBlock(b);
-  const inScope=scope(a)===order.baseline, savedScope=scope(b)===order.baseline;
+  const inScope=inBaseline(a,order), savedScope=inBaseline(b,order);
   return {
     running:vtyBlock(a),saved:vtyBlock(b),inScope,savedScope,
     liveOK:inScope && approved(now,p.approved), bootOK:savedScope && approved(boot,p.approved),
