@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createSession, execute } from '../../src/cli/index.js';
 import { NOT_SIMULATED } from '../../src/cli/ios-known.js';
 import { buildHealthy, randomParams, rngFrom } from '../../src/content/challenges.js';
+import { lineFor } from '../support/ios-lines.js';
 
 const eng = buildHealthy(randomParams(rngFrom(5)));
 const last = () => eng.s.events.filter(e => e.type === 'command').at(-1);
@@ -19,7 +20,7 @@ test('a command that is not simulated says so without the trainer as well', () =
     ['EDGE-RTR', ...cfg, 'interface vlan 10'], ['EDGE-RTR', ...cfg, 'router bgp 65000'], ['EDGE-RTR', ...cfg, 'router ospf 1', 'maximum-paths 2'], ['EDGE-RTR', ...cfg, 'ip nat pool A 1.1.1.1 1.1.1.2 netmask 255.255.255.0'],
     ['DIST-SW-B', ...cfg, 'interface g0/1', 'no switchport mode'], ['DISPATCH-01', 'ipconfig /renew6'], ['DISPATCH-01', 'route add 1.1.1.1 1.1.1.1'], ['CORE-SRV', 'tcpdump -n'],
   ]) assert.ok(seen(run(dev, ...lines)).some(t => /training image|simulator/.test(t)), `${dev}: ${lines.at(-1)}`);
-  const all = NOT_SIMULATED.both.exec.map(t => t.replace(/<(\w+)[^>]*>/g, (_, kind) => ({ NUM: '1', IP: '10.42.10.1' }[kind] || 'x')));
+  const all = NOT_SIMULATED.both.exec.map(t => lineFor('router', 'exec', t));
   assert.ok(all.length > 30, `${all.length} commands`);
   for (const t of all) assert.ok(seen(run('EDGE-RTR', 'enable', t)).some(x => /^training image: /.test(x)), t);
 });

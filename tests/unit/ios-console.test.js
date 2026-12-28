@@ -531,7 +531,7 @@ test('the ^ stands under the first letter with which no command can go on, where
   at('do show version | foo x', 'foo x');
   at('do show ipx | include x', 'x | include x');
   at('access-list 500 permit any', '0 permit any');
-  at('passive-interface g0/9', 'assive-interface g0/9');
+  at('passive-interface g0/9', 'ssive-interface g0/9'); // "pa" could still become parser or parameter-map
   c.run('router ospf 1');
   at('passive-interface g0/9', '9');
   at('auto-cost reference-bandwidth 4294968', '8');
@@ -587,7 +587,7 @@ test('a section that is not simulated still opens its prompt: correct lines get 
   noted(c, 'ip dhcp pool STAFF', 'EDGE-RTR(dhcp-config)#');
   for (const line of ['network 10.42.99.0 255.255.255.0', 'default-router 10.42.99.1', 'dns-server 10.42.10.10', 'no default-router', 'lease 0 8']) noted(c, line, 'EDGE-RTR(dhcp-config)#');
   assert.equal(pointed(c, 'netwrok 10.42.99.0 255.255.255.0'), 'rok 10.42.99.0 255.255.255.0');
-  assert.match(text(run('?')), /^ {2}default-router$/m);
+  assert.match(text(run('?')), /^ {2}default-router {2,}Default routers$/m);
   assert.equal(run('exit').prompt, 'EDGE-RTR(config)#');
   noted(c, 'no ip dhcp pool STAFF', 'EDGE-RTR(config)#');
   for (const [line, mode] of [['router rip', 'config-router'], ['network 10.0.0.0', 'config-router'], ['router bgp 65000', 'config-router'], ['neighbor 172.16.42.2 remote-as 65001', 'config-router'], ['ip sla 1', 'config-ip-sla'], ['icmp-echo 10.42.10.1', 'config-ip-sla-echo'],

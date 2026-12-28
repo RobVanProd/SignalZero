@@ -16,9 +16,23 @@ export const numFit = (t, lo, hi) => longest(t, x => {
   for (let a = Number(x), b = a; a <= hi; a *= 10, b = b * 10 + 9) { if (b >= lo) return true; if (!a) return false; }
   return false;
 });
+/** A number from lo to hi: <1-15> in a template. */
+const rangeOf = (lo, hi) => ({
+  help: [[`<${lo}-${hi}>`, '']],
+  parse: t => (/^-?\d+$/.test(t) && Number(t) >= lo && Number(t) <= hi ? Number(t) : null),
+  fit: t => (lo < 0 && t.startsWith('-') ? 1 + numFit(t.slice(1), 0, -lo) : numFit(t, Math.max(lo, 0), hi)),
+});
 export const ipFit = t => longest(t, x => x.split('.').length <= 4 && x.split('.').every((o, i, all) => (o === '' ? i > 0 && i === all.length - 1 : /^\d+$/.test(o) && Number(o) <= 255)));
 export const ip6Fit = t => /^[\da-f:]*/i.exec(t)[0].length;
 const ifFit = t => { const word = /^[a-z]*/i.exec(t)[0].toLowerCase(), n = common(word, 'gigabitethernet'); return n < word.length ? n : n + /^\d*(\/\d*)?(\.\d*)?/.exec(t.slice(n))[0].length; };
+
+/** Where files can be, for "copy" and its like. A name without a colon is a file of the current directory. */
+export const PLACES = /^(archive|bootflash|cns|disk\d|flash\d*|ftp|https?|null|nvram|rcp|scp|slot\d|sup-bootflash|system|tar|tftp|tmpsys|usb\d|usbflash\d|usbtoken\d|vb|xmodem|ymodem):/i;
+
+/** Interfaces in software that canonIf does not know, written with their number in one word: Dialer1. */
+const SOFT = ['dialer', 'bvi', 'virtual-template', 'multilink', 'nvi', 'null'];
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'], monthFit = t => Math.max(...MONTHS.map(m => common(t.toLowerCase(), m)));
 
 const PORT = ['GigabitEthernet', 'GigabitEthernet IEEE 802.3z'];
 
@@ -35,6 +49,16 @@ export const ARG_TYPES = {
   WORD: { help: [['WORD', '']], parse: t => t },
   LINE: { help: [['LINE', '']], parse: t => t, rest: true },
   NH: { help: [['A.B.C.D', "Forwarding router's address"], PORT], parse: t => parseIp(t) ?? canonIf(t), fit: t => Math.max(ipFit(t), ifFit(t)) },
+  // ---- behind commands that are only noted (ios-behind.js)
+  PFX: { help: [['A.B.C.D/nn', 'IP prefix <network>/<length>, e.g., 35.0.0.0/8']], parse: t => (/^[\d.]+\/([12]?\d|3[0-2])$/.test(t) ? parseIp(t.split('/')[0]) : null), fit: t => { const n = ipFit(t); return t[n] === '/' ? n + 1 + numFit(t.slice(n + 1), 0, 32) : n; } },
+  LIST: { help: [['WORD', '']], parse: t => (/^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(t) ? t : null), fit: t => /^[\d,-]*/.exec(t)[0].length },
+  HMS: { help: [['hh:mm:ss', 'Current Time']], parse: t => (/^([01]?\d|2[0-3])(:[0-5]\d){2}$/.test(t) ? t : null), fit: t => /^[\d:]*/.exec(t)[0].length },
+  MONTH: { help: [['MONTH', 'Month of the year']], parse: t => (monthFit(t) === t.length && t.length > 2 ? t : null), fit: monthFit },
+  LEN: { help: [['/nn or A.B.C.D', 'Network mask or prefix length']], parse: t => (/^\/([12]?\d|3[0-2])$/.test(t) ? t : null), fit: t => (t[0] === '/' ? 1 + numFit(t.slice(1), 0, 32) : 0) },
+  HEX: { help: [['<0x0-0xFFFF>', 'Config register number']], parse: t => (/^0x[\da-f]{1,4}$/i.test(t) ? t : null), fit: t => /^(0(x[\da-f]{0,4})?)?/i.exec(t)[0].length },
+  PCT: { help: [['<0.00 - 100.00>', 'Enter Integer part of level as storm suppression level']], parse: t => (/^\d{1,3}(\.\d{1,2})?$/.test(t) && Number(t) <= 100 ? Number(t) : null), fit: t => /^\d*(\.\d{0,2})?/.exec(t)[0].length },
+  FILE: { help: [['WORD', '']], parse: t => (!t.includes(':') || PLACES.test(t) ? t : null), fit: () => 0 },
+  SIF: { help: [], parse: t => { const [, word, n] = /^([a-z-]{2,}?)(\d+)$/i.exec(t) || []; return n && SOFT.some(w => w.startsWith(word.toLowerCase())) ? t : null; }, fit: t => Math.max(...SOFT.map(w => common(t.toLowerCase(), w))) },
   // ---- ipv6
   IP6: { help: [['X:X:X:X::X', 'IPv6 address']], parse: t => (t.includes(':') ? parseIp6(t) : null), fit: ip6Fit },
   PFX6: { help: [['X:X:X:X::X/<0-128>', 'IPv6 prefix']], parse: t => (t.includes(':') ? parseCidr6(t) : null), fit: ip6Fit },
@@ -55,7 +79,9 @@ function compile(template) {
   return template.split(/\s+/).map(w => {
     const m = /^<([A-Z][A-Z0-9]*)(?::([a-z0-9]+))?>$/.exec(w);
     if (m) return { arg: m[1], name: m[2] || m[1].toLowerCase(), type: ARG_TYPES[m[1]] };
-    return { kw: w.toLowerCase(), as: w }; // as: how the device writes it
+    const n = /^<(-?\d+)-(-?\d+)>$/.exec(w);
+    if (n) return { arg: 'NUM', name: 'num', type: rangeOf(Number(n[1]), Number(n[2])) };
+    return { kw: w.toLowerCase(), as: w === 'Null0' ? 'Null' : w }; // as: how the device writes it
   });
 }
 
@@ -77,10 +103,17 @@ function helpRow(head, text) {
 }
 
 const wordsOf = c => c.spec.map(s => s.kw || `<${s.arg}>`);
+/** The line without its "no", every other word where it was. */
+const plain = (cmd, line) => (cmd.spec[0].kw === 'no' ? line.replace(/\S+/, w => ' '.repeat(w.length)) : line);
 
 export class Grammar {
-  /** What "?" prints: word(mode, words before, word), args(mode, words before, argument, command), rest(...) behind an argument that takes the whole line. */
-  constructor(texts = {}) { this.cmds = {}; this.texts = { word: () => '', args: (mode, before, { type }) => type.help, rest: () => [['<cr>']], ...texts }; }
+  /**
+   * What "?" prints: word(mode, words before, word), args(mode, words before, argument, command), rest(...) behind an argument that takes
+   * the whole line, range(mode, words before) where the numbers that our commands name one by one are a range on a device ("line console 0"),
+   * missing: a last line for a screen on which a text is missing.
+   * behind(mode, command): a grammar of its own for what may stand behind a command that takes any text, or null.
+   */
+  constructor(texts = {}) { this.cmds = {}; this.texts = { word: () => '', args: (mode, before, { type }) => type.help, rest: () => [['<cr>']], range: () => null, behind: () => null, missing: null, ...texts }; }
 
   add(mode, template, handler, opts = {}) {
     const modes = Array.isArray(mode) ? mode : [mode];
@@ -90,10 +123,21 @@ export class Grammar {
 
   /**
    * Match a command line. Returns one of:
-   *  { ok: true, cmd, args, at }  { error: 'ambiguous'|'incomplete'|'invalid', pos }
-   * at: where each argument stands in the line. pos of an invalid line: the first letter that no command can continue with.
+   *  { ok: true, cmd, args, at, open }  { error: 'ambiguous'|'incomplete'|'invalid', pos }
+   * at: where each argument stands in the line. open: where a text begins that nobody has checked. pos of an invalid line: the first letter
+   * that no command can continue with.
    */
   match(mode, line) {
+    const m = this.read(mode, line);
+    if (!m.ok) return m;
+    const g = this.texts.behind(mode, m.cmd);
+    if (!g) return { ...m, open: m.at.rest };
+    const r = g.read(mode, plain(m.cmd, line));
+    if (r.ok) return { ...m, open: r.at.rest };
+    return r.error === 'incomplete' && m.cmd.spec[0].kw === 'no' ? m : r; // "no ip ssh version" takes a setting back without naming it
+  }
+
+  read(mode, line) {
     const toks = tokenize(line);
     let alive = (this.cmds[mode] || []).map(c => ({ c, args: {}, at: {}, done: false }));
     for (let i = 0; i < toks.length; i++) {
@@ -143,6 +187,14 @@ export class Grammar {
 
   /** Context help for a line ending in '?': its lines, or null if a word before it is ambiguous. skip: first words that the device does not name in its list. */
   helpFor(mode, line, skip = []) {
+    const r = this.rowsFor(mode, line, skip);
+    if (!r || Array.isArray(r)) return r;
+    if (r.partial) return r.out.size ? [[...r.out.keys()].sort().join('  ')] : [];
+    return [...helpScreen([...r.out], r.cr && !r.out.has('<cr>')), ...(r.note ? [r.note] : [])];
+  }
+
+  /** The rows of this help: { out: Map of words and their texts, cr, note, partial }, or lines that are finished already, or null. */
+  rowsFor(mode, line, skip = []) {
     const partial = !/\s$/.test(line) && line.length > 0;
     const toks = tokenize(line);
     const fixed = partial ? toks.slice(0, -1) : toks;
@@ -156,7 +208,12 @@ export class Grammar {
       if (!ex.length && words > 1) return null;
       alive = ex.length ? ex : words ? pre : ar;
       const rest = alive.find(c => c.spec[i]?.type?.rest);
-      if (rest) { const r = this.texts.rest(mode, wordsOf(rest).slice(0, i), rest); return Array.isArray(r) ? helpScreen(r) : [r]; }
+      if (rest) {
+        const g = this.texts.behind(mode, rest);
+        if (g) return g.rowsFor(mode, plain(rest, line));
+        const r = this.texts.rest(mode, wordsOf(rest).slice(0, i), rest);
+        return Array.isArray(r) ? helpScreen(r) : [r];
+      }
       // "interface gigabitEthernet ?": the kind of port is there, its number is not
       if (!alive.length && !partial && i === fixed.length - 1 && 'gigabitethernet'.startsWith(low) && from.some(c => ['IF', 'NH', 'NH6'].includes(c.spec[i]?.arg))) return helpScreen([['<0-9>', 'GigabitEthernet interface number']]);
     }
@@ -166,22 +223,38 @@ export class Grammar {
     for (const c of alive) {
       const spec = c.spec[i], before = wordsOf(c).slice(0, i);
       if (!spec) { cr = true; continue; }
-      if (spec.kw) { if (spec.kw.startsWith(frag)) out.set(spec.as, this.texts.word(mode, before, spec.kw) ?? ''); }
+      const g = spec.arg && this.texts.behind(mode, c);
+      if (g) {
+        const r = g.rowsFor(mode, plain(c, line));
+        if (r?.out) { r.out.forEach((text, sign) => out.has(sign) || out.set(sign, text)); cr ||= r.cr; note ??= r.note; }
+        continue;
+      }
+      const range = /^\d+$/.test(spec.kw) && this.texts.range(mode, before);
+      if (range) { if (!partial) range.forEach(([sign, text]) => out.set(sign, text)); }
+      else if (spec.kw) { if (spec.kw.startsWith(frag)) out.set(spec.as, this.texts.word(mode, before, spec.kw) ?? ''); }
       else if (!partial) { const r = this.texts.args(mode, before, spec, c); if (Array.isArray(r)) r.forEach(([sign, text]) => out.set(sign, text)); else note = r; }
     }
-    if (partial) return out.size ? [[...out.keys()].sort().join('  ')] : [];
-    return [...helpScreen([...out], cr && !out.has('<cr>')), ...(note ? [note] : [])];
+    if (this.texts.missing && [...out].some(([sign, text]) => !text && sign !== '<cr>')) note = this.texts.missing;
+    return { out, cr, note, partial };
   }
 
   /** Every place where "?" can print a word: [mode, words before, word]. */
   places() {
-    return Object.entries(this.cmds).flatMap(([mode, cmds]) => cmds.flatMap(c => c.spec.flatMap((s, i) => (s.kw ? [[mode, wordsOf(c).slice(0, i), s.kw]] : []))));
+    const listed = (mode, before, kw) => kw && !(/^\d+$/.test(kw) && this.texts.range(mode, before));
+    return Object.entries(this.cmds).flatMap(([mode, cmds]) => cmds.flatMap(c => c.spec.flatMap((s, i) => (listed(mode, wordsOf(c).slice(0, i), s.kw) ? [[mode, wordsOf(c).slice(0, i), s.kw]] : []))));
   }
 
   /** Tab completion: returns completed line or null. */
   complete(mode, line) {
+    if (!line.trim() || /\s$/.test(line)) return null;
+    const words = this.wordsFor(mode, line), frag = /\S+$/.exec(line)[0];
+    if (words.length !== 1) return null;
+    return line + words[0].slice(frag.length) + ' '; // what was typed stays as it was typed: "int gi" becomes "int gigabitEthernet"
+  }
+
+  /** The words that the last one of the line can be the beginning of. */
+  wordsFor(mode, line) {
     const toks = tokenize(line);
-    if (!toks.length || /\s$/.test(line)) return null;
     const frag = toks[toks.length - 1].v.toLowerCase();
     const i = toks.length - 1;
     let alive = this.cmds[mode] || [];
@@ -191,10 +264,13 @@ export class Grammar {
       const pre = alive.filter(c => c.spec[k]?.kw && c.spec[k].kw.startsWith(low));
       const ar = alive.filter(c => c.spec[k]?.arg && (c.spec[k].type.rest || c.spec[k].type.parse(toks[k].v) !== null));
       alive = ex.length ? ex : new Set(pre.map(c => c.spec[k].kw)).size === 1 ? pre : ar;
+      const rest = alive.find(c => c.spec[k]?.type?.rest);
+      if (rest) return this.texts.behind(mode, rest)?.wordsFor(mode, plain(rest, line)) ?? [];
     }
-    const words = [...new Set(alive.map(c => c.spec[i]).flatMap(s => (s?.kw ? [s.as] : ['IF', 'NH', 'NH6'].includes(s?.arg) ? ['GigabitEthernet'] : [])).filter(w => w.toLowerCase().startsWith(frag)))];
-    if (words.length !== 1) return null;
-    return line + words[0].slice(frag.length) + ' '; // what was typed stays as it was typed: "int gi" becomes "int gigabitEthernet"
+    return [...new Set(alive.flatMap(c => {
+      const s = c.spec[i];
+      return s?.kw ? [s.as] : (s && this.texts.behind(mode, c)?.wordsFor(mode, plain(c, line))) || (['IF', 'NH', 'NH6'].includes(s?.arg) ? ['GigabitEthernet'] : []);
+    }).filter(w => w.toLowerCase().startsWith(frag)))];
   }
 }
 

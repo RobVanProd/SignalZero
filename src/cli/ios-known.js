@@ -42,20 +42,20 @@ export const SECTIONS = {
   mst: ['config-mst', 'instance *, name *, revision *, private-vlan *, show *, abort'],
 };
 
-/** Which of the commands below open such a section. Those with free text do so only when it begins like this. */
+/** Which of the commands below open such a section. Those with free text do so only when it begins like this. Two of the sections stand in ios-also.js. */
 const OPENS = {
   'ip dhcp pool <WORD:name>': 'dhcp', 'ipv6 dhcp pool <WORD:name>': 'dhcp6', 'router rip': 'rip', 'router eigrp <NUM:n>': 'eigrp', 'router bgp <NUM:n>': 'bgp', 'ipv6 router ospf <NUM:pid>': 'ospf6',
-  'router ospfv3 <NUM:pid>': 'ospf3', 'crypto isakmp <LINE:rest>': ['isakmp', /^pol\w* +\d/i], 'crypto ipsec <LINE:rest>': ['trans', /^tr\w* +\S+ +\S/i], 'crypto map <LINE:rest>': ['cryptomap', /^\S+ +\d+/],
+  'router ospfv3 <NUM:pid>': 'ospf3', 'crypto isakmp <LINE:rest>': [['isakmp', /^pol\w* +\d/i], ['isaprof', /^prof\w* +\S/i]], 'crypto ipsec <LINE:rest>': [['trans', /^tr\S* +\S+ +\S/i], ['ipsecprof', /^prof\w* +\S/i]], 'crypto map <LINE:rest>': [['cryptomap', /^\S+ +\d+/]],
   'class-map <LINE:rest>': 'cmap', 'policy-map <WORD:name>': 'pmap', 'ip sla <NUM:n>': 'sla', 'key chain <WORD:name>': 'keychain', 'route-map <LINE:rest>': 'rmap', 'flow exporter <WORD:name>': 'exporter',
   'flow monitor <WORD:name>': 'monitor', 'radius server <WORD:name>': 'radius', 'tacacs server <WORD:name>': 'tacacs', archive: 'archive', 'event manager applet <LINE:rest>': 'applet',
-  'track <LINE:rest>': ['track', /^\d+ +\S/], 'zone security <WORD:name>': 'zone', 'line aux 0': 'aux', 'ip access-list extended <WORD:name>': 'acl', 'ip access-list standard <WORD:name>': 'sacl',
-  'mac access-list extended <WORD:name>': 'macl', 'spanning-tree mst <LINE:rest>': ['mst', /^conf/i],
+  'track <LINE:rest>': [['track', /^\d+ +\S/]], 'zone security <WORD:name>': 'zone', 'line aux 0': 'aux', 'ip access-list extended <WORD:name>': 'acl', 'ip access-list standard <WORD:name>': 'sacl',
+  'mac access-list extended <WORD:name>': 'macl', 'spanning-tree mst <LINE:rest>': [['mst', /^conf/i]],
 };
 
 /** The section a command opens, or undefined. */
 export function sectionOf(template, rest = '') {
   const to = OPENS[template];
-  return Array.isArray(to) ? (to[1].test(rest) ? to[0] : undefined) : to;
+  return Array.isArray(to) ? to.find(([, begins]) => begins.test(rest))?.[0] : to;
 }
 
 // Cisco IOS commands around the topics of the exam that are real but not simulated in this image, by the mode they are typed
@@ -71,22 +71,22 @@ export const NOT_SIMULATED = {
       'ip interface Vlan <VLAN>', 'aliases', 'reload', 'terminal', 'track',
     ],
     config: [
-      'no line con 0', 'no line vty <NUM:a>', 'no line vty <NUM:a> <NUM:b>',
+      'no line console 0', 'no line vty <NUM:a>', 'no line vty <NUM:a> <NUM:b>',
       'ntp master', 'ntp master <NUM:n>', 'logging on', 'aaa new-model', 'aaa authentication <LINE:rest>',
       'aaa authorization <LINE:rest>', 'aaa accounting <LINE:rest>', 'radius server <WORD:name>', 'radius-server <LINE:rest>', 'tacacs server <WORD:name>', 'tacacs-server <LINE:rest>',
       'crypto key generate rsa', 'crypto key generate rsa <LINE:rest>', 'cdp run', 'ip http server', 'ip http secure-server', 'clock timezone <LINE:rest>', 'archive', 'policy-map <WORD:name>',
       'class-map <LINE:rest>', 'ip sla <NUM:n>', 'flow exporter <WORD:name>', 'flow monitor <WORD:name>', 'key chain <WORD:name>', 'boot system <LINE:rest>', 'enable password <LINE:rest>',
       'line aux 0', 'logging console', 'logging console <LINE:rest>', 'logging monitor <LINE:rest>', 'logging source-interface <LINE:rest>', 'ip host <LINE:rest>', 'default interface <IF>',
       'default interface range <LINE:rest>', 'alias <LINE:rest>', 'ip default-gateway <IP>', 'track <LINE:rest>', 'ip scp server enable', 'ip tcp <LINE:rest>', 'ip ftp <LINE:rest>',
-      'ip tftp <LINE:rest>', 'event manager applet <LINE:rest>', 'service <LINE:rest>', 'ip ssh <LINE:rest>', 'login block-for <LINE:rest>', 'security passwords min-length <NUM:n>',
+      'ip tftp <LINE:rest>', 'event manager applet <LINE:rest>', 'service <LINE:rest>', 'ip ssh version 1', 'ip ssh <LINE:rest>', 'login block-for <LINE:rest>', 'security passwords min-length <NUM:n>',
     ],
     if: [
       'mtu <NUM:n>', 'no mtu', 'delay <NUM:n>', 'no delay', 'load-interval <NUM:n>', 'no load-interval', 'cdp enable', 'lldp transmit', 'lldp receive', 'service-policy <LINE:rest>',
       'arp timeout <NUM:n>', 'media-type <WORD:what>', 'flowcontrol receive <WORD:how>', 'carrier-delay <LINE:rest>', 'snmp trap link-status', 'ntp disable',
     ],
     exec: [
-      'copy startup-config running-config', 'copy running-config <WORD:to>', 'copy <WORD:from> <WORD:to>', 'write erase', 'write terminal', 'configure memory', 'configure network', 'configure replace <LINE:url>', 'erase startup-config', 'erase nvram:', 'dir',
-      'dir <WORD:where>', 'delete <LINE:rest>', 'more <WORD:file>', 'verify <LINE:rest>', 'clock set <LINE:rest>', 'terminal no monitor', 'terminal width <NUM:n>', 'terminal history size <NUM:n>',
+      'copy startup-config running-config', 'copy startup-config <FILE:to>', 'copy running-config <FILE:to>', 'copy <FILE:from> <FILE:to>', 'write erase', 'write terminal', 'configure memory', 'configure network', 'configure replace <LINE:url>', 'erase startup-config', 'erase nvram:', 'dir',
+      'dir <FILE:where>', 'delete <LINE:rest>', 'more <FILE:file>', 'verify <LINE:rest>', 'clock set <LINE:rest>', 'terminal no monitor', 'terminal width <NUM:n>', 'terminal history size <NUM:n>',
       'debug <LINE:rest>', 'undebug <LINE:rest>', 'reload in <LINE:rest>', 'reload at <LINE:rest>', 'reload cancel', 'ping', 'traceroute', 'clear cdp table', 'clear cdp counters', 'clear lldp table',
       'clear line <LINE:rest>', 'clear ip arp <IP>', 'send <LINE:rest>', 'setup', 'archive <LINE:rest>', 'license <LINE:rest>', 'crypto <LINE:rest>', 'monitor capture <LINE:rest>',
     ],

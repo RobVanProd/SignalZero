@@ -1,6 +1,6 @@
 // Cisco IOS-like CLI for routers and switches. A subset, but with real syntax, modes, abbreviations,
 // "?" help, caret errors, running-config, and behaviour driven by the engine.
-import { Grammar, caretLines, tokenize, sameAce, common, numFit, wordFit, helpScreen, protocolOf } from './parser.js';
+import { Grammar, caretLines, tokenize, sameAce, common, numFit, wordFit, helpScreen, protocolOf, PLACES } from './parser.js';
 import * as S from './ios-show.js';
 import { LEVELS } from '../engine/operations.js';
 import { fmtIp, parseIp, maskToPrefix, networkOf, overlaps, fmtMask, inSubnet, wildcardMatch, broadcastOf } from '../engine/ipv4.js';
@@ -8,8 +8,10 @@ import { longIf, canonIf, parentIf, portDefaults } from '../engine/model.js';
 import { initialTtl } from '../engine/trace.js';
 import { l3Ifaces, PROTO_NUM } from '../engine/routing.js';
 import { addIpv6Grammar, runIpv6, answerPing6, parseAce6, OIF_PROMPT } from './ios-ipv6.js'; // ---- ipv6
-import { NOT_SIMULATED, SECTIONS, sectionOf } from './ios-known.js';
-import { helpText, helpArgs, helpRest, HEADINGS, ENTRY, unlisted } from './ios-help.js';
+import { NOT_SIMULATED, SECTIONS as LISTED, sectionOf } from './ios-known.js';
+import { ALSO_VALID, ALSO_SECTIONS, ALSO_WHY } from './ios-also.js';
+import { BEHIND, variants } from './ios-behind.js';
+import { helpText, helpArgs, helpRest, helpRange, HEADINGS, ENTRY, FILE_ONLY, unlisted } from './ios-help.js';
 import { aceHelp, spellOut } from './ace-help.js';
 import { remark } from './shell.js';
 import { natRows } from '../engine/nat.js';
@@ -35,7 +37,8 @@ function promptFor(dev, sess) {
   }
 }
 
-/** The mode of a section that is not simulated is this and its key in SECTIONS. */
+/** The sections that are not simulated, those that "?" can list and the others. The mode of one is SECTION and its key. */
+const SECTIONS = { ...LISTED, ...ALSO_SECTIONS };
 const SECTION = 'section-';
 
 // ------------------------------------------------------------------ ACE parsing
@@ -139,11 +142,63 @@ export function parseAce(kind, toks) {
 
 // ------------------------------------------------------------------ grammar
 
+/** The lines of the sections that are not simulated: >key names the section a line opens, a * stands for arguments. */
+function addSections(g, sections) {
+  for (const [key, [, lines]] of Object.entries(sections)) {
+    const m = SECTION + key;
+    g.add(m, 'exit', 'sub-exit');
+    g.add(m, 'end', 'end');
+    g.add(m, 'do <LINE:cmd>', 'do');
+    for (const t of lines.split(', ')) addNamed(g, m, t);
+  }
+}
+function addNamed(g, modes, entry, back = true, why) {
+  const [line, opens] = entry.split(/>(?=[a-z0-9]+$)/), full = line.replace('*', '<LINE:rest>');
+  g.add(modes, full, 'unimpl', { opens, why });
+  if (back && !line.startsWith('no ')) g.add(modes, `no ${full}`, 'unimpl', { why });
+  if (back && / \*$/.test(line)) g.add(modes, `no ${line.slice(0, -2)}`, 'unimpl');
+}
+
+const TABLE_OF = { user: 'exec', 'router-ospf': 'ospf', 'if-ghost': 'if' }, CHECKS = new Map();
+/** A grammar for what may stand behind the words of a command that is only noted, built when somebody gets there; null if nothing is written down. */
+function behind(kind, mode, cmd) {
+  if (cmd.handler !== 'unimpl' || !['LINE', 'WORD'].includes(cmd.spec.at(-1).arg)) return null;
+  const path = cmd.template.replace(/^no /, '').replace(/ \S+$/, '').replace(/<(\w+):\w+>/g, '<$1>'), table = TABLE_OF[mode] ?? mode.replace(SECTION, '');
+  const text = BEHIND[kind][table]?.[path] ?? BEHIND.both[table]?.[path], key = `${kind} ${mode} ${path}`;
+  if (text && !CHECKS.has(key)) {
+    const g = new Grammar({ word: (...place) => helpText(kind, ...place), args: helpArgs, rest: helpRest, range: helpRange, missing: remark('training image: what stands here is checked, not simulated. The list may be incomplete, and help texts are missing.') });
+    for (const v of variants(text)) g.add(mode, `${path} ${v}`.trim(), 'unimpl');
+    CHECKS.set(key, g);
+  }
+  return CHECKS.get(key) ?? null;
+}
+
+/** What a device takes at its first prompt too, before "enable". */
+const USER = /^(access-enable|connect|disconnect|lock|login|mrinfo|mstat|mtrace|name-connection|pad|ping|release|renew|resume|rlogin|ssh|systat|telnet|terminal|traceroute|where)\b/;
+
+/** The commands that this image knows only by name (ios-also.js). They stand in a grammar of their own, so that "?" does not list them. */
+function namedOnly(kind) {
+  const g = new Grammar({ behind: (...a) => behind(kind, ...a) }), MODES = { show: ['user', 'exec'], ospf: 'router-ospf' };
+  addSections(g, ALSO_SECTIONS);
+  for (const set of [ALSO_VALID.both, ALSO_VALID[kind]]) for (const [group, list] of Object.entries(set)) for (const t of list.split(', ')) {
+    if (t.startsWith('interface ')) { const from = ['config', 'if', 'if-ghost']; g.add(from, t, 'if-ghost'); g.add(from, `no ${t}`, 'no-interface'); }
+    else addNamed(g, MODES[group] ?? (group === 'exec' && USER.test(t) ? ['user', 'exec'] : group), group === 'show' ? `show ${t}` : t, !['show', 'exec'].includes(group), ALSO_WHY[kind]?.[group]?.find(([re]) => re.test(t))?.[1]);
+  }
+  return g;
+}
+
+/** Settings that "no" takes back without their value. A list, a user, a pool or a route has to be named. */
+const WITHOUT_VALUE = new RegExp('^no (logging (buffered|monitor|source-interface)|enable (secret|password)|banner \\S+|snmp-server|clock timezone|boot system|ip default-gateway|login block-for|security passwords min-length|vtp (password|version)|'
+  + 'mac address-table aging-time|port-channel load-balance|errdisable recovery interval|sdm prefer|ip dhcp snooping (database|limit rate)|lacp system-priority|spanning-tree vlan <VLIST> [\\w-]+|spanning-tree (cost|port-priority)|'
+  + 'arp timeout|media-type|flowcontrol receive|carrier-delay|ip tcp adjust-mss|crypto map|ip unnumbered|ip policy route-map|ip pim|switchport voice vlan|storm-control \\S+ level|mls qos trust|zone-member security|'
+  + 'area <AREA:area> default-cost|distance( ospf)?|transport output|privilege level|length|width|session-timeout|stopbits|speed|login authentication)$');
+
 function buildGrammar(kind) {
-  const g = new Grammar({ word: (...place) => helpText(kind, ...place), args: helpArgs, rest: helpRest });
+  const g = new Grammar({ word: (...place) => helpText(kind, ...place), args: helpArgs, rest: helpRest, range: helpRange, behind: (...a) => behind(kind, ...a) });
   const ex = ['user', 'exec'];
   // exec
   g.add(['user', 'exec'], 'enable', 'enable');
+  g.add(['user', 'exec'], 'enable <0-15>', 'enable');
   g.add('exec', 'disable', 'disable');
   g.add(ex, 'exit', 'logout');
   g.add(ex, 'logout', 'logout');
@@ -165,6 +220,7 @@ function buildGrammar(kind) {
     g.add('config','logging trap ' + name,'ops-level',{level});
     g.add('config','logging trap ' + level,'ops-level',{level});
   });
+  g.add('config', 'no logging trap', 'unimpl');
   g.add(ex, 'show ip interface brief', 'sh-ipib');
   g.add(ex, 'show interfaces', 'sh-int-all');
   g.add(ex, 'show interfaces <IF>', 'sh-int');
@@ -187,28 +243,20 @@ function buildGrammar(kind) {
   g.add('exec', 'copy running-config startup-config', 'copy-start');
   g.add(ex, 'ping <IP>', 'ping');
   g.add(ex, 'traceroute <IP>', 'trace');
+  if (kind === 'router') g.add(ex, 'traceroute <IP> source <NH:src>', 'trace');
   g.add('exec', 'show running-config interface <IF>', 'sh-run-if');
+  if (kind === 'switch') g.add('exec', 'show running-config interface Vlan <VLAN>', 'sh-run-if');
   // Valid IOS that this image does not simulate: answer with a labelled note, never a fake syntax error.
   const unimpl = (modes, template, alt) => g.add(modes, template, 'unimpl', { alt });
   // The same, and its "no" form: every line of a configuration can be taken back.
   const known = (modes, template, alt) => { unimpl(modes, template, alt); if (!template.startsWith('no ')) unimpl(modes, `no ${template}`, alt); };
   for (const t of ['show interfaces description', 'show protocols', 'show users', 'show privilege', 'show history', 'show inventory', 'show line', 'show ip ssh', 'terminal monitor']) unimpl(ex, t);
-  for (const t of ['show memory', 'reload', 'debug ip <LINE:rest>', 'telnet <LINE:rest>', 'clear arp-cache']) unimpl('exec', t);
+  for (const t of ['show memory', 'reload', 'debug ip <LINE:rest>', 'clear arp-cache']) unimpl('exec', t);
+  unimpl(ex, 'telnet <LINE:rest>');
   for (const t of ['username <LINE:rest>', 'enable secret <LINE:rest>', 'banner motd <LINE:rest>', 'service password-encryption', 'logging buffered <LINE:rest>', 'snmp-server <LINE:rest>', 'ip name-server <LINE:rest>']) known('config', t);
   const ghosts = ['Loopback <NUM:n>', 'Vlan <VLAN>', kind === 'switch' ? 'Port-channel <NUM:n>' : 'Tunnel <NUM:n>'];
   for (const t of ghosts) { g.add(['config', 'if', 'if-ghost'], `interface ${t}`, 'if-ghost'); g.add(['config', 'if', 'if-ghost'], `no interface ${t}`, 'no-interface'); }
-  for (const [key, [, lines]] of Object.entries(SECTIONS)) {
-    const m = SECTION + key;
-    g.add(m, 'exit', 'sub-exit');
-    g.add(m, 'end', 'end');
-    g.add(m, 'do <LINE:cmd>', 'do');
-    for (const t of lines.split(', ')) {
-      const [line, opens] = t.split(/>(?=[a-z]+$)/), full = line.replace('*', '<LINE:rest>');
-      g.add(m, full, 'unimpl', { opens });
-      if (!line.startsWith('no ')) g.add(m, `no ${full}`, 'unimpl');
-      if (/ \*$/.test(line)) g.add(m, `no ${line.slice(0, -2)}`, 'unimpl');
-    }
-  }
+  addSections(g, LISTED);
   if (kind === 'switch') {
     g.add(ex, 'show interfaces status', 'sh-int-status');
     g.add(ex, 'show interfaces trunk', 'sh-int-trunk');
@@ -321,6 +369,7 @@ function buildGrammar(kind) {
     g.add(cfg, 'ip dhcp snooping information option', 'snoop-o82');
     g.add(cfg, 'no ip dhcp snooping information option', 'snoop-o82');
     for (const t of ['vtp mode transparent', 'spanning-tree extend system-id', 'ip ssh version 2']) g.add(cfg, t, 'noop');
+    g.add(cfg, 'no ip ssh version', 'unimpl', { why: 'The devices here keep SSH version 2.' });
     for (const t of ['no service pad', 'boot-start-marker', 'boot-end-marker', 'no aaa new-model', 'system mtu routing 1500', 'vlan internal allocation policy ascending', 'no ip http server', 'no ip http secure-server']) g.add(cfg, t, 'noop'); // its own configuration, pasted back
   }
   if (kind === 'router') {
@@ -444,12 +493,23 @@ function buildGrammar(kind) {
   }
   g.add(ex, 'ping <WORD:name>', 'no-name');
   g.add(ex, 'traceroute <WORD:name>', 'no-name');
+  for (const [mode, list] of Object.entries(g.cmds)) for (const { template, handler } of [...list]) {
+    const short = template.replace(/ \S+$/, '');
+    if (handler === 'unimpl' && WITHOUT_VALUE.test(short) && !list.some(c => c.template === short)) g.add(mode, short, 'unimpl');
+  }
   return g;
 }
 
 const GRAMMARS = { router: buildGrammar('router'), switch: buildGrammar('switch') };
+const BY_NAME = { router: namedOnly('router'), switch: namedOnly('switch') };
+/** The commands of the image by mode, as they are written in the lists. */
+export const iosTemplates = kind => Object.fromEntries(Object.entries(GRAMMARS[kind].cmds).map(([mode, cmds]) => [mode, cmds.map(c => c.template)]));
+/** The same as the parser has them, those known only by name included. */
+export const iosCommands = kind => Object.fromEntries([...new Set([GRAMMARS, BY_NAME].flatMap(set => Object.keys(set[kind].cmds)))].map(mode => [mode, [GRAMMARS, BY_NAME].flatMap(set => set[kind].cmds[mode] || [])]));
+/** What the two lists say to a line, each without the other: [the main list, the one of names]. */
+export const iosMatches = (kind, mode, line) => [GRAMMARS, BY_NAME].map(set => set[kind].match(mode, line));
 /** Every place where "?" can print a word, for the test that each has its text. */
-export const iosPlaces = kind => GRAMMARS[kind].places();
+export const iosPlaces = kind => GRAMMARS[kind].places().filter(([mode, before, word]) => mode !== 'config' || before.length || !FILE_ONLY.includes(word));
 
 export function iosSession(dev) {
   return { dev: dev.id, os: 'ios', mode: 'user', ctx: {}, history: [] };
@@ -502,7 +562,8 @@ function applyPipe(all, pipe, bad) {
   return [...out, ...all.filter(l => typeof l !== 'string')];
 }
 
-const IF_SPACE = /\b(gigabitethernet|gigabit|giga|gig|gi|g|fastethernet|fa|f|tengigabitethernet|te)\s+(?=\d+\/)/gi;
+/** "gig 0/1", "fast 0/1": the kind of port, however short, and a blank before its number. */
+const IF_SPACE = new RegExp(`\\b(${[['gigabitethernet', 1], ['fastethernet', 1], ['tengigabitethernet', 2]].map(([w, n]) => `${w.slice(0, n)}(?:${[...w.slice(n)].join('(?:')}${')?'.repeat(w.length - n)}`).join('|')})\\s+(?=\\d+\\/)`, 'gi');
 
 function normaliseIfSpacing(line) { return line.replace(IF_SPACE, '$1'); }
 
@@ -567,13 +628,17 @@ function openQuestion(sess) {
 const PORT_LINES = /^(no )?(switchport|spanning-tree|speed|duplex|power|channel-|media-type|storm-control|encapsulation|lacp|udld|dot1x|mab|mdix|flowcontrol|srr-queue|negotiation|lldp|cdp)/;
 
 /** Interfaces that exist in software only: real, not modelled. */
-const NOT_MODELLED = { switch: /^(Vl|Lo|Po)/, router: /^(Vl|Lo|Tu)/ };
+const NOT_MODELLED = { switch: /^(Vl|Lo|Po)/, router: /^(Vl|Lo|Tu|Po)/ };
+
+/** The one VLAN interface that the running configuration of a switch shows. */
+const ownVlan = (dev, name) => dev.kind === 'switch' && name === 'Vl1';
 
 const NO_SUCH_PORT = { t: 'note', text: 'trainer: this device has no such interface. show ip interface brief lists the ones it has.' };
 
 /** A port in an otherwise valid line that this device does not have: for IOS a mistake in the line like any other. */
 function wrongPort(dev, m) {
   if (['interface', 'no-interface'].includes(m.cmd.handler)) return null; // they say more, or make the subinterface
+  if (m.cmd.handler === 'sh-run-if') return !m.args.if || ownVlan(dev, m.args.if) || hasPort(dev, m.args.if) ? null : { at: m.at.if };
   if (NOT_MODELLED[dev.kind].test(m.args.if) && !/^Lo/.test(m.args.if)) { m.cmd = { ...m.cmd, handler: 'unimpl' }; return null; }
   const name = Object.keys(m.args).find(k => m.cmd.spec.some(s => s.name === k && /^(IF|NH6?)$/.test(s.arg)) && /^[A-Z]/.test(m.args[k]) && !hasPort(dev, m.args[k]));
   return name ? { at: m.at[name] } : null;
@@ -584,6 +649,14 @@ function saveConfig(eng, dev) {
   dev.savedSeq = eng.s.changeSeq;
   eng.event({ type: 'save', host: dev.id });
   return ['Building configuration...', '[OK]'];
+}
+
+/** "copy run strat": a word that is no file system and no configuration is the name of a file. The device does not call that a mistake, so it is said here. */
+function lostCopy(cmd, { from, to }) {
+  if (!cmd.template.startsWith('copy ')) return null;
+  const name = w => w && !/[:./]/.test(w) && !['running-config', 'startup-config'].some(c => c.startsWith(w.toLowerCase())) && !PLACES.test(`${w}:`);
+  if (name(from)) return `training image: "${from}" is no configuration and no file system, so a device looks for a file of this name in flash:. There is none.`;
+  return name(to) ? `training image: "${to}" is no configuration and no file system, so a device writes a file of this name to flash:. The startup configuration stays as it is.` : null;
 }
 
 /** "copy running-config startup-config" asks for the name of the file. Enter takes the one in brackets. */
@@ -656,6 +729,7 @@ export function iosExecute(eng, sess, raw, before = null) {
   const caret = pos => caretLines((before ?? prompt.length) + col(pos));
   // What this prompt stands in may have been removed on another console: then the line is read as global configuration.
   if ((sess.ctx.sub && !dev.subifs[sess.ctx.sub]) || (sess.mode === 'router-ospf' && !dev.ospf)) { sess.mode = 'config'; sess.ctx = {}; }
+  const named = BY_NAME[dev.kind];
   if (line.endsWith('?')) {
     const word = /^\s*(?:sh|show|do)\b.*\|\s*(\S*)\?$/i.exec(line);
     if (word) return { lines: helpScreen(Object.entries(FILTERS).filter(([k]) => k.startsWith(word[1].toLowerCase()))), prompt, keep: line.slice(0, -1) };
@@ -663,8 +737,12 @@ export function iosExecute(eng, sess, raw, before = null) {
     if (entry) return { lines: entryHelp(entry, line.slice(entry.at, -1)), prompt, keep: line.slice(0, -1) };
     const under = afterDo(sess, line);
     const mode = under ? 'exec' : sess.mode, typed = line.slice(under, -1), bare = !typed.trim(), sub = bare && !['user', 'exec', 'config'].includes(mode);
-    let h = g.helpFor(mode, typed, sub ? unlisted(mode) : []);
+    let h = g.helpFor(mode, typed, sub ? unlisted(mode) : mode === 'config' ? FILE_ONLY : []);
     if (!h) return { lines: [`% Ambiguous command:  "${line.slice(0, -1)}"`], prompt, keep: line.slice(0, -1) };
+    if (!h.length) {
+      h = named.helpFor(mode, typed) || [];
+      if (h.length && /\s$/.test(typed) && !sess.mode.startsWith(SECTION)) h.push(remark('training image: these commands are valid IOS but are not simulated here, so their help texts are missing.'));
+    }
     if (bare && HEADINGS[mode]) h.unshift(HEADINGS[mode]);
     if (sess.mode.startsWith(SECTION) && h.length && !under) h.push(remark('training image: this section is not simulated. The list may be incomplete.'));
     if (sub && !sess.subHelp) { sess.subHelp = true; h.push({ t: 'note', text: 'trainer: a device does not name them here, but the commands of global configuration, such as interface, work at this prompt too, and so do "do show ..." and "end".' }); }
@@ -675,17 +753,29 @@ export function iosExecute(eng, sess, raw, before = null) {
   if (bar >= 0 && /^(sh|show|do)/i.test(line)) { pipe = line.slice(bar + 1); line = line.slice(0, bar); }
   const badFilter = at => caret(bar + 1 + at);
   let m = g.match(sess.mode, line);
-  // IOS falls back to global configuration when a sub-mode does not know the command (that is how a pasted config works).
-  if (m.error === 'invalid' && !['user', 'exec', 'config'].includes(sess.mode)) {
-    const from = sess.mode, port = sess.ctx.ghost;
-    for (const mode of SECTIONS[from.slice(SECTION.length)]?.[2] ? [sess.ctx.from, 'config'] : ['config']) {
-      const up = g.match(mode, line);
-      if (!up.error) { m = up; sess.mode = mode; sess.ctx = {}; break; }
-      if (up.error !== 'invalid' || up.pos > m.pos) m = up; // the line got further there
+  const from = sess.mode;
+  // On an interface that is not modelled every line of an interface is taken and changes nothing, except those that only a port has.
+  if (m.error === 'invalid' && from === 'if-ghost') for (const grammar of [g, named]) {
+    const own = grammar.match('if', line);
+    if (own.error || (sess.ctx.ghost !== 'port-channel' && PORT_LINES.test(own.cmd.template)) || g.cmds.config.some(c => c.template === own.cmd.template)) continue;
+    m = own.cmd.handler === 'unimpl' ? own : { ...own, cmd: { ...own.cmd, handler: 'noop' } };
+    break;
+  }
+  const exam = EXAM_SPELLING.find(([re]) => re.test(line));
+  if (['invalid', 'incomplete'].includes(m.error)) {
+    // IOS falls back to global configuration when a sub-mode does not know the command (that is how a pasted config works).
+    const up = m.error !== 'invalid' || ['user', 'exec', 'config'].includes(from) ? [] : SECTIONS[from.slice(SECTION.length)]?.[2] ? [sess.ctx.from, 'config'] : ['config'];
+    for (const [grammar, mode] of [[named, from], ...up.flatMap(mode => [[g, mode], [named, mode]])]) {
+      if (exam && grammar === named) continue;
+      const r = grammar.match(mode, line);
+      if (r.ok) { m = r; if (mode !== from) { sess.mode = mode; sess.ctx = {}; } break; }
+      if (m.error === 'invalid' && (r.error !== 'invalid' || (r.pos > m.pos && !m.list))) m = r; // the line got further there
     }
-    // On an interface that is not modelled every line of an interface is taken and changes nothing, except those that only a port has.
-    const own = m.error && from === 'if-ghost' ? g.match('if', line) : m;
-    if (own.ok && m.error && (port === 'port-channel' || !PORT_LINES.test(own.cmd.template))) m = own.cmd.handler === 'unimpl' ? own : { ...own, cmd: { ...own.cmd, handler: 'noop' } };
+  }
+  // "default ..." gives a setting its first value and is written like "no ..."
+  if (m.error && !['user', 'exec'].includes(from) && /^\s*def(a(u(lt?)?)?)?\s+\S/i.test(line)) {
+    const no = line.replace(/\S+/, w => 'no'.padEnd(w.length));
+    if ([from, 'config'].some(mode => [g, named].some(grammar => grammar.match(mode, no).ok))) m = { ok: true, cmd: { handler: 'unimpl', template: 'default', spec: [], why: 'It gives a setting the value it had at first.' }, args: {}, at: {} };
   }
   const badPort = (pos, say = NO_SUCH_PORT) => {
     const typed = /^\S*/.exec(line.slice(pos))[0], n = portFit(dev, typed);
@@ -696,7 +786,6 @@ export function iosExecute(eng, sess, raw, before = null) {
   if (m.error) {
     if (m.error === 'ambiguous') return { lines: [`% Ambiguous command:  "${line.trim()}"`], prompt };
     if (m.list) return { lines: badVlanList(m.token), prompt };
-    const exam = EXAM_SPELLING.find(([re]) => re.test(line));
     const say = exam ? [{ t: 'note', text: `trainer: the exam's list writes it like this. On a Cisco ${exam[1]} the command is: ${exam[2]}` }] : [];
     if (m.error === 'incomplete') return { lines: ['% Incomplete command.', '', ...say], prompt };
     // One unknown word at an EXEC prompt is the name of a computer to connect to, not a mistake.
@@ -710,7 +799,7 @@ export function iosExecute(eng, sess, raw, before = null) {
     return { lines: [...answer, ...say], prompt };
   }
   const ctx = {
-    eng, dev, sess, args: m.args, at: m.at, line: line.trim(), cmd: m.cmd,
+    eng, dev, sess, args: m.args, at: m.at, line: line.trim(), cmd: m.cmd, open: m.open,
     caret: pos => ({ lines: caret(pos) }), // the answer to an argument the device cannot take
     badPort,
     after: pos => [raw.replace(/\t/g, ' ').slice(col(pos)), (before ?? prompt.length) + col(pos)], // what stands behind "do", its filter included
@@ -742,6 +831,14 @@ function ifTargets(ctx) {
   return [dev.ports[sess.ctx.iface]];
 }
 
+/** The address that ping or traceroute is to use as its source. undefined: none was named, null: the device refused it. */
+function sourceOf({ eng, dev, args: { src } }, L) {
+  if (src === undefined) return undefined;
+  const ifc = l3Ifaces(eng, dev).find(i => i.up && (typeof src === 'number' ? i.addr === src : i.name === src));
+  if (!ifc) L.push(typeof src === 'number' ? '% Invalid source address- IP address not on any of our up interfaces' : '% Invalid source interface - IP not enabled or interface is down');
+  return ifc ? ifc.addr : null;
+}
+
 function run(handler, ctx) {
   const { eng, dev, sess, args } = ctx;
   const L = [];
@@ -749,7 +846,9 @@ function run(handler, ctx) {
   const note = text => L.push(remark(text));
   switch (handler) {
     case 'noop': return done();
-    case 'enable': sess.mode = 'exec'; return done();
+    case 'enable':
+      if ((args.num ?? 15) !== 15) { note('training image: another privilege level than 15 is valid IOS but is not simulated here.'); return done(); }
+      sess.mode = 'exec'; return done();
     case 'disable': sess.mode = 'user'; return done();
     case 'logout': sess.mode = 'user'; return done({ logout: true, lines: ['', `${dev.hostname} con0 is now available`, '', 'Press RETURN to get started.'] });
     case 'conf-t': sess.mode = 'config'; L.push('Enter configuration commands, one per line.  End with CNTL/Z.'); return done();
@@ -775,7 +874,12 @@ function run(handler, ctx) {
 
     // ---------------- show
     case 'sh-run': L.push(...S.runningConfig(eng, dev)); return done();
-    case 'sh-run-if': L.push(...S.runningConfigInterface(eng, dev, args.if)); return done();
+    case 'sh-run-if': {
+      const name = args.vlan ? `Vl${args.vlan}` : args.if;
+      if (args.vlan && !ownVlan(dev, name)) return ctx.badPort(ctx.at.vlan);
+      L.push(...S.runningConfigInterface(eng, dev, name));
+      return done();
+    }
     case 'sh-int-sw': L.push(...S.showSwitchport(eng, dev, args.if)); return done();
     case 'sh-int-errdis': {
       L.push(`${'Port'.padEnd(10)}${'Name'.padEnd(19)}${'Status'.padEnd(13)}${'Reason'.padEnd(21)}Err-disabled Vlans`);
@@ -787,7 +891,10 @@ function run(handler, ctx) {
     case 'unimpl': {
       const to = /^no\s/i.test(ctx.line) ? null : ctx.cmd.opens ?? sectionOf(ctx.cmd.template, args.rest);
       if (to) { sess.ctx = { from: sess.mode }; sess.mode = SECTION + to; }
-      note(`training image: "${ctx.line}" is valid IOS but is not simulated here.${ctx.cmd.alt ? ` Try: ${ctx.cmd.alt}` : ctx.cmd.why ? ` ${ctx.cmd.why}` : to ? ' Lines typed in this section change nothing. exit leaves it.' : ''}`);
+      const lost = lostCopy(ctx.cmd, args);
+      if (lost) { note(lost); return done(); }
+      const [line, more] = ctx.open === undefined ? [ctx.line, ''] : [ctx.line.slice(0, ctx.open).trim(), ' Whether the rest of the line is right was not checked.'];
+      note(`training image: "${line}" is valid IOS but is not simulated here.${more}${ctx.cmd.alt ? ` Try: ${ctx.cmd.alt}` : ctx.cmd.why ? ` ${ctx.cmd.why}` : to ? ' Lines typed in this section change nothing. exit leaves it.' : ''}`);
       return done();
     }
     case 'sh-start': {
@@ -886,12 +993,8 @@ function run(handler, ctx) {
       return done();
     }
     case 'ping': {
-      let srcIp;
-      if (args.src !== undefined) {
-        const ifc = l3Ifaces(eng, dev).find(i => i.up && (typeof args.src === 'number' ? i.addr === args.src : i.name === args.src));
-        if (!ifc) { L.push(typeof args.src === 'number' ? '% Invalid source address- IP address not on any of our up interfaces' : '% Invalid source interface - IP not enabled or interface is down'); return done(); }
-        srcIp = ifc.addr;
-      }
+      const srcIp = sourceOf(ctx, L);
+      if (srcIp === null) return done();
       L.push('Type escape sequence to abort.', `Sending 5, 100-byte ICMP Echos to ${fmtIp(args.ip)}, timeout is 2 seconds:`);
       if (srcIp !== undefined) L.push(`Packet sent with a source address of ${fmtIp(srcIp)} `);
       let marks = '';
@@ -909,11 +1012,13 @@ function run(handler, ctx) {
       return done({ trace: r });
     }
     case 'trace': {
+      const srcIp = sourceOf(ctx, L);
+      if (srcIp === null) return done();
       L.push('Type escape sequence to abort.', `Tracing the route to ${fmtIp(args.ip)}`, 'VRF info: (vrf in name/id, vrf out name/id)');
       let r;
       for (let ttl = 1; ttl <= 30; ttl++) {
         // IOS sends UDP to 33434 and up; the destination ends the trace with an ICMP port unreachable
-        r = eng.probe({ from: dev.id, dst: args.ip, proto: 'udp', dport: 33434 + (ttl - 1) * 3, ttl, record: true });
+        r = eng.probe({ from: dev.id, dst: args.ip, proto: 'udp', dport: 33434 + (ttl - 1) * 3, ttl, record: true, srcIp });
         if (r.status !== 'ok') {
           L.push(`  ${ttl} *  *  * `);
           if (ttl >= 3 && L.slice(-3).every(x => /\*  \*  \*/.test(x))) { note('(trainer: remaining hops also time out; output shortened)'); break; }
@@ -924,7 +1029,7 @@ function run(handler, ctx) {
         L.push(`  ${ttl} ${fmtIp(r.responderIp)} ${ms()} msec${flag} ${ms()} msec${flag} ${ms()} msec${flag}`);
         if (r.kind !== 'ttl-exceeded') break;
       }
-      eng.event({ type: 'trace', host: dev.id, ip: args.ip });
+      eng.event({ type: 'trace', host: dev.id, ip: args.ip, ...(srcIp !== undefined ? { src: srcIp } : {}) });
       return done({ trace: r });
     }
 
@@ -1498,14 +1603,13 @@ function toRanges(vals) {
 
 export function iosComplete(eng, sess, line) {
   const dev = eng.s.devices[sess.dev];
-  const g = GRAMMARS[dev.kind === 'router' ? 'router' : 'switch'];
   if (openQuestion(sess)) return null;
   const text = normaliseIfSpacing(line), at = afterDo(sess, text), entry = entryAt(dev, sess, text);
   if (entry) {
     const { part, rows } = entryWords(entry, text.slice(entry.at));
     return part && rows.length === 1 && /^[a-z]/.test(rows[0][0]) ? text + rows[0][0].slice(part.length) + ' ' : null;
   }
-  const done = g.complete(at ? 'exec' : sess.mode, text.slice(at));
+  const kind = dev.kind === 'router' ? 'router' : 'switch', mode = at ? 'exec' : sess.mode, done = GRAMMARS[kind].complete(mode, text.slice(at)) ?? BY_NAME[kind].complete(mode, text.slice(at));
   return done && text.slice(0, at) + done;
 }
 

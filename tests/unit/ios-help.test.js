@@ -8,6 +8,7 @@ import { MISSIONS, buildMissionStart } from '../../src/content/missions.js';
 import { iosPlaces, iosSession, iosExecute, iosComplete } from '../../src/cli/ios.js';
 import { HELP, ARGS, placeOf, helpText } from '../../src/cli/ios-help.js';
 import { PORT_TEXT } from '../../src/cli/ace-help.js';
+import { BEHIND, variants } from '../../src/cli/ios-behind.js';
 import { helpScreen } from '../../src/cli/parser.js';
 import { aceMatches } from '../../src/engine/routing.js';
 import { portNumber, portWords } from '../../src/cli/ios-show.js';
@@ -55,6 +56,9 @@ test('a long text is broken where a switch broke it', () => { // both screens as
 test('the table of arguments names only places that exist', () => {
   const places = new Set(['router', 'switch'].flatMap(k => iosPlaces(k)).map(([mode, before]) => placeOf(mode, before).join('|')));
   const reach = new Set(places); for (const kind of ['router', 'switch']) for (const [mode, before, word] of iosPlaces(kind)) reach.add(placeOf(mode, [...before, word]).join('|'));
+  for (const tables of Object.values(BEHIND)) for (const [mode, rows] of Object.entries(tables)) for (const [path, text] of Object.entries(rows)) for (const v of variants(text)) { // and those behind commands that are only noted
+    const words = `${path} ${v}`.trim().split(' '); for (let i = path.split(' ').length; i <= words.length; i++) reach.add(placeOf(mode === 'ospf' ? 'router-ospf' : mode, words.slice(0, i)).join('|'));
+  }
   const missing = Object.entries(ARGS).flatMap(([m, p]) => Object.keys(p).filter(path => path && !path.includes('<') && !reach.has(`${m}|${path}`)).map(path => `${m}|${path}`));
   assert.deepEqual(missing, []);
 });
@@ -65,7 +69,7 @@ test('an argument is shown the way IOS writes it, with its range', () => {
   assert.equal(row(at('EDGE-RTR', 'access-list ?'), '<100-199>'), 'IP extended access list');
   assert.equal(row(at('EDGE-RTR', 'interface gigabitEthernet ?'), '<0-9>'), 'GigabitEthernet interface number', 'the port still needs its number');
   assert.deepEqual(at('EDGE-RTR', 'interface g0/1', 'description to the riser ?').lines, ['  LINE    <cr>']);
-  assert.match(at('EDGE-RTR', 'snmp-server ?').text, /not listed/, 'where we do not know what follows, we say so');
+  assert.match(at('EDGE-RTR', 'event manager applet ?').text, /not listed/, 'where we do not know what follows, we say so');
 });
 
 // Printed by a Cisco 2611 (IOS 12.2) and by a switch, read on 28 December 2026; the sources stand in docs/SIMULATION_MODEL.md.

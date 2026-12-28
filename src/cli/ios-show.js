@@ -134,10 +134,12 @@ export function interfaceConfig(d, name) {
   return body;
 }
 
+/** Its own VLAN interface is there on every switch, and off: these have no address of their own. */
+const MANAGEMENT_VLAN = ['interface Vlan1', ' no ip address', ' shutdown'];
+
 /** show running-config interface <if> */
 export function runningConfigInterface(eng, d, name) {
-  if (!d.ports[name] && !d.subifs?.[name]) return [`% Invalid input detected: no such interface`];
-  const body = ['!', ...interfaceConfig(d, name), 'end'];
+  const body = ['!', ...(name === 'Vl1' ? MANAGEMENT_VLAN : interfaceConfig(d, name)), 'end'];
   return ['Building configuration...', '', `Current configuration : ${body.join('\n').length} bytes`, ...body];
 }
 
@@ -172,7 +174,7 @@ function switchConfig(d) {
   for (const [v, name] of Object.entries(d.vlans)) if (v !== '1') L.push(`vlan ${v}`, ...(name === `VLAN${v.padStart(4, '0')}` ? [] : [` name ${name}`]), '!'); // the default name shows only in "show vlan"
   L.push('ip ssh version 2', '!');
   for (const p of Object.values(d.ports)) if (p.kind !== 'console') L.push(...interfaceConfig(d, p.name), '!');
-  return [...L, 'interface Vlan1', ' no ip address', ' shutdown', '!', 'no ip http server', 'no ip http secure-server', '!', ...lineConfig(d), 'end'];
+  return [...L, ...MANAGEMENT_VLAN, '!', 'no ip http server', 'no ip http secure-server', '!', ...lineConfig(d), 'end'];
 }
 
 export function runningConfig(eng, d) {

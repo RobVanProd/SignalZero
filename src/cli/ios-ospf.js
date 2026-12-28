@@ -62,6 +62,7 @@ export function addOspfGrammar(g) {
   g.add('router-ospf', 'do <LINE:cmd>', 'do');
   g.add('router-ospf', 'interface <IF>', 'interface');
   g.add('config', 'ip ssh version 2', 'noop');
+  g.add('config', 'no ip ssh version', 'unimpl', { why: 'The devices here keep SSH version 2.' });
   // router ospf
   const ro = 'router-ospf';
   g.add(ro, 'router-id <IP>', 'ospf-rid');
@@ -88,6 +89,7 @@ export function addOspfGrammar(g) {
   g.add(ro, 'area <AREA:area> authentication', 'unimpl');
   g.add(ro, 'area <AREA:area> authentication message-digest', 'unimpl');
   g.add(ro, 'redistribute static subnets', 'unimpl', { why: 'Of the static routes only the default route can be passed on here, with: default-information originate' });
+  g.add(ro, 'redistribute connected', 'unimpl', { why: 'Without "subnets" a router takes only whole class A, B and C networks. Connected subnets are advertised here with: network ... area ...' });
   g.add(ro, 'redistribute connected subnets', 'unimpl', { why: 'Connected subnets are advertised here with: network ... area ...' });
   g.add(ro, 'maximum-paths <NUM:n>', 'unimpl');
   // interface
@@ -120,11 +122,11 @@ export function addOspfGrammar(g) {
   return g;
 }
 
-/** line con 0 / line vty 0 4 and what is typed below them: the same on routers and switches. */
+/** line console 0 / line vty 0 4 and what is typed below them: the same on routers and switches. */
 export function addLineGrammar(g) {
   const from = ['config', 'router-ospf', 'line', 'if'];
-  g.add(from, 'line vty <NUM:a> <NUM:b>', 'line');
-  g.add(from, 'line con 0', 'line');
+  for (const t of ['line vty <NUM:a>', 'line vty <NUM:a> <NUM:b>']) g.add(from, t, 'line');
+  g.add(from, 'line console 0', 'line');
   g.add('line', 'end', 'end');
   g.add('line', 'exit', 'sub-exit');
   g.add('line', 'do <LINE:cmd>', 'do');
@@ -236,8 +238,9 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'line': {
-      const con = /\bcon\b/i.test(ctx.line);
-      if (!con && (!inRange(args.a, 0, 15) || !inRange(args.b, args.a, 15))) return !inRange(args.a, 0, 15) ? outOfRange(ctx, 'a', 0, 15) : outOfRange(ctx, 'b', args.a, 15);
+      const con = ctx.cmd.template === 'line console 0';
+      if (!con && !inRange(args.a, 0, 15)) return outOfRange(ctx, 'a', 0, 15);
+      if (args.b !== undefined && !inRange(args.b, args.a, 15)) return outOfRange(ctx, 'b', args.a, 15);
       sess.mode = 'line';
       sess.ctx = { line: con ? 'con' : 'vty' };
       return done();

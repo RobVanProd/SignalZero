@@ -9,6 +9,7 @@ import { FAULTS, ChallengeRun, buildHealthy, generateChallenge, healthReport, ra
 import { Campaign } from '../../src/game/campaign.js';
 import { Coach } from '../../src/game/coach.js';
 import { createSession, execute, prompt, saveFile } from '../../src/cli/index.js';
+import { lineFor } from '../support/ios-lines.js';
 import { NOT_SIMULATED } from '../../src/cli/ios.js';
 import { hostAddr } from '../../src/engine/routing.js';
 import { hostAddr6 } from '../../src/engine/net6.js';
@@ -183,7 +184,6 @@ test('plain PortFast does nothing on a trunk; "portfast trunk" does, and the por
 });
 
 test('a real IOS command is never called a mistake: more than 400 of them get a labelled note, a made-up one does not', () => {
-  const sample = t => t.replace(/<IF>/g, 'g0/2').replace(/<MASK>/g, '255.255.255.0').replace(/<NH>/g, '10.42.10.9').replace(/<AREA(:\w+)?>/g, '1').replace(/<IP(:\w+)?>/g, '10.0.0.1').replace(/<(NUM|VLAN|VLIST)(:\w+)?>/g, '10').replace(/<WORD(:\w+)?>/g, 'x1').replace(/<LINE(:\w+)?>/g, 'x y');
   const eng = at(12, true);
   let n = 0;
   for (const [kind, dev] of [['switch', 'ACCESS-SW'], ['router', 'EDGE-RTR']]) {
@@ -193,12 +193,12 @@ test('a real IOS command is never called a mistake: more than 400 of them get a 
     const own = kind === 'switch' ? ['aaa new-model', 'ip http server', 'ip http secure-server'] : []; // their "no" forms stand in the switch's own configuration: accepted without a word
     for (const set of [NOT_SIMULATED.both, NOT_SIMULATED[kind]]) {
       on(dev, 'end');
-      for (const t of set.show) noted(`show ${sample(t)}`);
-      for (const t of set.exec) noted(sample(t));
+      for (const t of set.show) noted(lineFor(kind, 'show', t));
+      for (const t of set.exec) noted(lineFor(kind, 'exec', t));
       for (const [mode, enter] of [['config', ['configure terminal']], ['if', ['interface g0/2']], ['line', ['line vty 0 4']], ['ospf', ['router ospf 1']]]) {
         if (!set[mode]) continue;
         on(dev, ...enter);
-        for (const t of set[mode]) { noted(sample(t)); if (!t.startsWith('no ') && !own.includes(t)) noted(`no ${sample(t)}`); }
+        for (const t of set[mode]) { const line = lineFor(kind, mode, t); noted(line); if (!t.startsWith('no ') && !own.includes(t)) noted(`no ${line}`); }
       }
     }
     on(dev, 'end');

@@ -36,7 +36,8 @@ test('the guide distinguishes incomplete, wrong mode, invalid port and a working
   assert.match(check.issue[1],/do before show/);
   assert.equal(sw('do show interfaces trunk').issue,undefined);
   assert.equal(sw('vlan 10').current,'VLAN · 10');
-  assert.match(sw('no shutdown').issue[1],/interface/);
+  assert.match(sw('switchport mode trunk').issue[1],/interface/);
+  assert.equal(sw('no shutdown').issue,undefined,'a VLAN can be shut down too: a note says that it is not the port');
   assert.equal(sw('end').current,'Privileged EXEC');
   assert.equal(sw('configure'),null);
 });
