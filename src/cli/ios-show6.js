@@ -5,7 +5,7 @@
 import { fmtIp6Ios, fmtCidr6Ios, prefix6, solicitedNode } from '../engine/ipv6.js';
 import { l3Ifaces6, raInfo, hostAddr6, RA_INTERVAL, RA_ROUTER_LIFETIME } from '../engine/net6.js';
 import { longIf, macCisco } from '../engine/model.js';
-import { ifStatus, portOpText } from './ios-show.js';
+import { ifStatus, portOpText, subShut } from './ios-show.js';
 
 const pad = (s, n) => String(s).padEnd(n);
 const lpad = (s, n) => String(s).padStart(n);
@@ -83,7 +83,7 @@ function ifRows(d) {
 
 function stateOf(eng, d, row) {
   const st = ifStatus(eng, d, row.parent);
-  const admin = row.sub ? !row.cfg.adminUp : st.admin;
+  const admin = row.sub ? subShut(d, row.cfg) : st.admin;
   return { admin, status: admin ? 'administratively down' : st.up ? 'up' : 'down', proto: !admin && st.up ? 'up' : 'down' };
 }
 
@@ -103,7 +103,6 @@ export function showIpv6IntBrief(eng, d) {
 
 export function showIpv6Interface(eng, d, name) {
   const rows = ifRows(d).filter(r => !name || r.name === name);
-  if (name && !rows.length) return ['% Invalid input detected: no such interface'];
   const ifs = l3Ifaces6(eng, d);
   const L = [];
   for (const row of rows) {

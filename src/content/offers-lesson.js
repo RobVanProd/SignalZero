@@ -159,7 +159,7 @@ export const OFFERS_LESSON={
       id:'locate',kind:'task',title:'Trace the source to a jack',support:'guided',focus:'SW1',
       body:['Find the Ethernet source of the selected ACK in the last capture. Use the switch’s MAC address table to map that source to a port. Compare it with the site plan.'],
       goal:'Read the MAC address table and the current DHCP snooping settings on SW1.',
-      commands:[sw('show mac address-table',['mac address-table','Find 0200.0000.0a12, the source of the selected ACK. Read across to the port.']),trust],
+      commands:[sw('show mac address-table dynamic',['mac address-table dynamic','Learned addresses only. Find 0200.0000.0a12, the source of the selected ACK. Read across to the port.']),trust],
       done:c=>seen(c,'mac') && seen(c,'inspection'),
       learned:['The source was on Gi0/2, where PC-B is connected. The switch knew its VLAN and relay port but DHCP snooping was disabled globally.'],
     },
@@ -176,7 +176,8 @@ export const OFFERS_LESSON={
     },
     {
       id:'ingress',kind:'task',title:'Catch a blocked reply',support:'guided',
-      body:['This model mirrors incoming frames before the snooping policy filters them. Capture the workstation’s port. Read the switch log for a separate record of the drop.'],
+      body:['This model mirrors incoming frames before the snooping policy filters them. Capture the workstation’s port. Read the switch log for a separate record of the drop.',
+        'In this lab SW1 passes the request from PC-A to every port, so the workstation hears it and answers. Some switches send client requests only to trusted ports. Then there is no offer to log, and an empty log is no fault.'],
       goal:'Arm Gi0/2 with RX only. Release and renew PC-A. Inspect the captured Offer from PC-B and read the drop log on SW1.',
       commands:[release,renew,enable('SW1'),logs],
       done:c=>sample(c)?.port==='Gi0/2' && sample(c).direction==='rx' && looked(c,'Offer',c.v['PC-B'])?.filtered &&

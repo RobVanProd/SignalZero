@@ -104,7 +104,7 @@ export const POWER_LESSON={
       predict:question('What should happen to this phone’s data link?','It should drop. The phone has no other supply.','It should stay up because the VLAN is unchanged.','The powered device has to be awake to take part in Ethernet negotiation.'),
       commands:[...setting('power inline never','Stop offering power on this port.'),power,status],
       goal:'Turn off inline power to PHONE. Read the new power and link states.',
-      done:c=>inline(c)?.admin==='never' && !inline(c).watts && members(c)?.members.find(m=>m.id==='PHONE')?.status==='notconnect',
+      done:c=>inline(c)?.admin==='off' && !inline(c).watts && members(c)?.members.find(m=>m.id==='PHONE')?.status==='notconnect',
       learned:['The interface is allowed to carry data. The far end has gone dark. This is different from an administratively disabled port.'],
     },
     {

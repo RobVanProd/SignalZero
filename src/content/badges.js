@@ -74,7 +74,7 @@ export const BADGES = [
     brief:'The lobby survey shows two radios using the guest network name. Only one has an active installation order. A spare was plugged into the wall after a demonstration.',
     task:'Match the unapproved radio to its wired port. Disable that jack and have the facilities crew recover the unit. Keep the guest portal available.',
     prompt:'Two transmitters advertise the same network name. What evidence could distinguish an approved second access point from a rogue one?',
-    inspect:[sw,'show mac address-table vlan 30','Locate the wired address on the guest VLAN'],
+    inspect:[sw,'show mac address-table dynamic vlan 30','Locate the wired address on the guest VLAN'],
     observation:'The crew recorded an extra transmitter and its wired MAC on ST-19. The switch learned that wired address on Gi0/11. The unit had a separate power supply.',
     problem:'A demonstration access point remained connected without approval.',
     why:'The SSID is the network name. A BSSID identifies a radio interface in this survey. The Ethernet interface uses a different MAC. Match both using the inventory and physical inspection. An unauthorized AP is a risk even when there is no evidence of malicious intent.',

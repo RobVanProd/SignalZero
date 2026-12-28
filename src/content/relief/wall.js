@@ -196,8 +196,8 @@ export const WALL_TESTS = {
     'The same network delivers the health page. Only the basket resource carries the order receipt.'),
 
   M68:scenario('Admit server replies on the packing table again. Leave the current client leases in place.',
-    market({u2:'Server'}),inspect('Installed leases match','renewals'),inspect('Next exchange protected','sources'),
-    'Both devices retain their assigned addresses. At its next exchange, the scale would again accept the faster offer from the packing table.'),
+    market({u2:'Server'}),inspect('Installed leases match','renewals'),inspect('Next discovery protected','sources'),
+    'Both devices retain their assigned addresses. The next time the scale starts from a fresh discovery, it would again accept the faster offer from the packing table.'),
 
   M69:scenario('Leave the protected local ports alone. Expand the routed grant to 10.81.0.0/24.',
     market({ruleA:'10.81.0.0/24',ruleB:''}),inspect('Only two destinations','routed'),inspect('Stalls separated','neighbors'),

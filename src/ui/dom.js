@@ -93,6 +93,14 @@ export function focusSoon(ov, field, then) {
   }, 30);
 }
 
+/** Hand a text to the player as a file. It stays on this computer. */
+export function saveFile(name, text) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
 /**
  * Ask in the game's own voice instead of a browser dialog. Resolves to true/false, or with `input` (a placeholder)
  * to the text or null. `cancel: null` makes it a plain message.
@@ -142,6 +150,8 @@ export class Transcript {
 
 /** The line a command was typed on. */
 export const cmdLine = l => h('div', { class: 'ln cmd' }, h('span', { class: 'pr' }, `${l.prompt} `), l.text);
+/** A note beside a console's output. The label in front of it says who speaks, so the text does not say it a second time. */
+export const noteLine = l => h('span', { class: ['note', ...['coach', 'sim', 'lesson'].filter(k => l[k])].join(' ') }, l.text.replace(/^(?:trainer|simulator|training image): +(.)/, (all, c) => c.toUpperCase()));
 
 /**
  * What is taken off the page forgets how far it was scrolled. Remember it for `root` and everything in it that scrolls;

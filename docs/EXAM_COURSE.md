@@ -19,10 +19,10 @@ A future exam study should report how many starters reach the targets and how ma
 | Exam objectives | 25, all of the published list (N10-009, document version 6.0) |
 | Points | 416, one for each thing the list names: the smallest unit that is taught, asked about and counted |
 | Manual | 25 pages in 165 sections, with 110 drawings |
-| Questions for practice | 1,096 written ones, and 309 drills that make a new question every time |
-| Questions kept for mock exams | 572, never shown in practice |
+| Questions for practice | 1,213 written ones, and 310 drills that make a new question every time |
+| Questions kept for mock exams | 622, never shown in practice |
 | Practicals | 47, with a new problem at every attempt, 7 of them on the game's own consoles |
-| Words of the exam | 245 abbreviations, and 442 words that exam questions are written in, all of them asked like flash cards |
+| Words of the exam | 252 abbreviations, and 445 words that exam questions are written in, all of them asked like flash cards |
 
 The structure follows the published objectives. CompTIA says itself that the examples listed there are not complete and that the exam may contain others. Of the 1,152 free questions we compared, 119 asked for something the list does not name. Every text, question and practical is original. Questions from the real exam are not used, not wanted and not accepted: CompTIA withdraws the certificate of people who learn from them, and a course that contains them measures nothing.
 
@@ -40,6 +40,8 @@ The owner's finding of 27 October 2026 was that the game throws people into brok
 6. **Then a mock exam, as on exam day.** 90 questions in 90 minutes, practical ones first, in the published weights of the five domains, without a score or explanations until the end.
 
 On the record, **Start reading** opens one section at a time. Use **Whole page** for a reference view. This choice lasts for the course session. Opening **Manual** directly starts in the reference view unless you have already selected a mode. Each of the 165 technical sections offers a quick question drawn from ordinary practice and an exercise using a study point from the section. Each of the 25 vocabulary lists has a check on its own terms. The answer and explanation are available with the book open. An open-book answer awards no credit. Seeing the question on screen marks it as familiar for later practice and mock exams. A question below the fold stays unseen until it comes into view. Opening the last section alone does not mark a page as read. On narrow screens, **Find in manual** opens the search and contents. **Whole page** restores the reference view.
+
+Every page says what its abbreviations stand for. Select one at its first use in a section, and the words appear behind it. A closed list at the end of the page has all of them. Questions do not help this way: the exam uses the letters without spelling them out.
 
 On the record, choose **Take a Night Shift ticket** to try a new repair. The five-ticket target counts tickets closed without hints. Opening or abandoning one adds no credit. Use the same browser profile for practice and the course. Browsers without WebGL use the network desk for the same ticket and verification tests.
 
@@ -78,26 +80,26 @@ Two scripts put made-up students through the course. They show whether the rules
 |---|---|---|---|
 | 70 % | 73 % | 0 % | 0 % |
 | 80 % | 80 % | 6 % | 2 % |
-| 85 % | 84 % | 28 % | 31 % |
-| 90 % | 88 % | 67 % | 87 % |
+| 85 % | 84 % | 27 % | 29 % |
+| 90 % | 87 % | 65 % | 84 % |
 | 95 % | 92 % | 94 % | 100 % |
 
-(Informed guessers, 200 mock exams with 1,000 students each. Blind ones do worse: two in a row at 85 % in 13 of 100 cases, at 90 % in 74.) So the mock exams stop anyone who knows less than 80 %. They let through three in ten of those who know 85 %. The other conditions have to do the rest.
+(Informed guessers, 200 mock exams with 1,000 students each. Blind ones do worse: two in a row at 85 % in 12 of 100 cases, at 90 % in 74.) So the mock exams stop anyone who knows less than 80 %. They let through three in ten of those who know 85 %. The other conditions have to do the rest.
 
 **Does the plan lead anywhere, and how long does it take?** `node scripts/exam-learner.mjs`: a simulated student whose memory follows FSRS-5 with its published default parameters does each day what the course suggests. Reading speed, how much sticks from a page and how well knowledge carries over to a new question are our estimates.
 
-Eight students of each kind; all 32 got there.
+Eight students of each kind; all 32 got there. Computed again on 28 December 2026, after 167 questions had been added. Little changed: only the fastest of the slow students need longer than before, 7 days more at an hour a day and 17 at half an hour.
 
 | Student | A day | At the bar after | Work | Answers | Full mock exams | Expected on unseen questions 1 / 14 / 30 days later, without any study |
 |---|---|---|---|---|---|---|
-| quick to learn | 60 min | 53 to 62 days | 60 to 66 h | 2,500 to 2,900 | 2 to 3 | 88 to 89 / 85 to 86 / 81 to 83 % |
-| quick to learn | 30 min | 104 to 120 days | 65 to 75 h | 3,000 to 3,400 | 2 to 3 | 88 to 89 / 86 / 84 % |
-| slow | 60 min | 93 to 158 days | 105 to 147 h | 4,000 to 6,300 | 3 to 11 | 81 to 82 / 76 to 78 / 72 to 74 % |
-| slow | 30 min | 196 to 269 days | 126 to 174 h | 5,100 to 7,600 | 2 to 9 | 82 / 77 to 79 / 73 to 76 % |
+| quick to learn | 60 min | 52 to 62 days | 59 to 67 h | 2,500 to 2,800 | 2 to 3 | 88 to 89 / 85 to 86 / 81 to 83 % |
+| quick to learn | 30 min | 107 to 120 days | 67 to 75 h | 3,000 to 3,500 | 2 to 3 | 88 to 89 / 86 / 84 % |
+| slow | 60 min | 100 to 157 days | 110 to 155 h | 4,200 to 6,200 | 2 to 11 | 81 to 82 / 75 to 78 / 70 to 74 % |
+| slow | 30 min | 213 to 271 days | 138 to 175 h | 5,700 to 7,500 | 3 to 11 | 82 to 83 / 77 to 79 / 74 to 76 % |
 
 Three things came out that are worth knowing before one trusts the bar.
 
-- **It lets people through who are not safe.** The slow student meets it with 81 to 82 % expected on questions they have never seen. The two mock exams that let them through are 5 to 10 points above that, 7 on average, because they have seen some of the questions, and because two good days in a row are partly luck. Nobody can say how far 81 % is from passing. The figure itself is mostly our assumption: we let this student carry only 85 of 100 known points over to a new question, so with a perfect memory it would still be 85 %. Whether people are like that is a question for step 1.
+- **It lets people through who are not safe.** The slow student meets it with 81 to 83 % expected on questions they have never seen. The two mock exams that let them through are 3 to 12 points above that, 7 on average, because they have seen some of the questions, and because two good days in a row are partly luck. Nobody can say how far 81 % is from passing. The figure itself is mostly our assumption: we let this student carry only 85 of 100 known points over to a new question, so with a perfect memory it would still be 85 %. Whether people are like that is a question for step 1.
 - **It goes stale.** Without repetition the expected score falls by several points within two weeks. The record card therefore says: book the exam for one of the next few days, and keep answering until then.
 - **The first version of the plan did not work.** It repeated every question until it stuck, which took over 150 hours or ended with no unseen questions left. The second one had a dead end for slow learners, which only showed with the complete question bank. Both are tests now (`tests/unit/exam-plan.test.js`).
 
@@ -132,7 +134,7 @@ Pages and questions came from the same hands, so they cannot show what is missin
 | 5 Troubleshooting | 126 | 88 | 30 | 94 % | 8 |
 | All | 995 | 708 (71 %) | 205 | 92 % | 82 |
 
-What was missing came down to 72 gaps, most of them terms that no page explained. They were closed afterwards, except for two terms that the objectives do not name (switch stacks, split horizon). That brought 222 new questions. Second readers answered all 309 new or changed ones before looking at the key, agreed with every key, and then still corrected 90 places; of 66 that had to change once more, all agreed again, and another 30 places were corrected. **So the table describes the course before the repair, and nothing measures it since:** whoever closes gaps with a set of questions can no longer test with it. That is what step 1 below is for, with a publisher nobody here has looked at.
+What was missing came down to 72 gaps, most of them terms that no page explained. They were closed afterwards, except for two terms that the objectives do not name (switch stacks, split horizon). That brought 222 new questions. Second readers answered all 309 new or changed ones before looking at the key, agreed with every key, and then still corrected 90 places; of 66 that had to change once more, all agreed again, and another 30 places were corrected. **So the table describes the course before the repair:** whoever closes gaps with a set of questions can no longer test with it. That took a second set, see below, and it is what step 1 of the test is for, with a publisher nobody here has looked at.
 
 What the figures are worth: the judge was an agent of the same kind as the authors, and it knew the answers. The largest sets weigh most, and they differ: in the sense of "together", the pages carried 83 % of the questions in the two Wiley books, and 97 % of all others in domain 1. Proftia's set, a quarter of all questions, is the simplest one. One publisher calls its questions "real" on one page and "original" on another; its 55 questions are in the count.
 
@@ -155,6 +157,57 @@ What the figures are worth: the judge was an agent of the same kind as the autho
 
 Expected are 95 % or more together, and 80 % or more from the page directly. Two more things are measured without a mark, because nobody knows what is normal. How many of the questions could the pages of before the repair already answer? And how many ask for something that our page says, but that none of our questions ever asks? Whoever only answers our questions would never have been tested on that.
 
+### The second set: what came out
+
+28 December 2026. 1,016 questions by 13 publishers: AMAADOR Academy, Ascert, Blackbat, CertSafari, Enterprise Techie, it-learn.io, IT Practice Exams, IT Support Group, rlwilliamson.dev, SMEnode Labs, StudyPDF, TechExam.Pro and Valley 4 Techs. Six are faulty and none asks for anything off the list, so 1,010 count.
+
+| Domain | Questions | The page answers it | The page, and one step of thinking | Together | Not on the page | The page leads elsewhere |
+|---|---|---|---|---|---|---|
+| 1 Concepts | 314 | 226 | 76 | 96 % | 9 | 3 |
+| 2 Implementation | 166 | 128 | 26 | 93 % | 12 | 0 |
+| 3 and 4 Operations, Security | 304 | 242 | 48 | 95 % | 12 | 2 |
+| 5 Troubleshooting | 226 | 169 | 41 | 93 % | 16 | 0 |
+| All | 1,010 | 765 (75.7 %) | 191 | 94.7 % | 49 | 5 |
+
+**By the rule above this is passed:** the interval goes from 93.1 to 95.9 %, and the mark was 92. **Both expectations were missed:** 94.7 % together instead of 95, and 75.7 % from the page directly instead of 80.
+
+The rule is also kinder than it should be. It takes 1,010 questions as independent, and questions by one publisher are not.
+
+- If whole publishers are drawn instead of single questions, the interval goes from 90.4 to 99.1 %. That does not lie above 92 %.
+- The pages answer all 250 questions of TechExam.Pro. Without them it is 92.9 % of 760, with an interval from 90.8 to 94.5 %. By the same rule that would be *open*.
+- Publishers differ more than domains do. Nine of the 13 are at 95 % or more. rlwilliamson.dev, which often asks for the reason behind a thing, is at 89.4 % of 339 questions. Valley 4 Techs, with open questions about first ideas, is at 71.9 % of 32.
+
+**Five faults, in four places.** Here a careful reader of our pages picks a wrong option:
+
+- *What does a cable category promise?* Our page says "speed and length". It is a tested bandwidth in megahertz. Speed and length follow from it together with the Ethernet standard.
+- *How many hops from leaf to leaf?* (two questions) Our list of words counts every switch in a fabric. Leaf, spine, leaf then makes three. Usually it is called two.
+- *Which field is an inventory missing most often when something breaks?* Our page stresses the serial number, the question the owner. That is a matter of opinion, and theirs is at least as good.
+- *Which device decides in 802.1X whether the port lets anything through?* Our page says that the switch does not decide and the authentication server does. That is right about the person signing in (RFC 3748, section 2.3). The port itself is controlled by the switch, and our page should say both.
+
+**What was missing.** In the first set most gaps were terms that no page explained. Here that is about a third of the 54, such as the smart jack (three questions), the two types of hypervisor or spear phishing. The others ask what happens and why: TCP slows down after a loss, an average hides short peaks, entries in a MAC address table expire (three questions each), a static route with a distance of 255 is never used.
+
+**Did closing the gaps of the first set help with these questions? Next to nothing.** The pages of before that repair could already answer 94.2 % of the second set (two readers judged a random sample of 240 questions against the old text; the interval goes from 91.0 to 96.3 %). After the repair it is 94.7 %. Among the 240 there are four that only the new pages answer and three that only the old ones did. The 72 closed gaps were what one group of publishers had asked, and others ask other things. The same has to be expected of the 54 found here.
+
+**What do our own questions never ask?** Of the 956 questions that the pages answer, our own questions ask for the same knowledge in 872 (91 %). In 65 it is only touched in an explanation, and in 19 (2 %) nowhere: what a CNAME excludes, what a larger buffer does on a full link, why one distant client slows down a whole wireless cell. Whoever only practices would not have been tested on those. The lists of terms and abbreviations do not count here, although they can be asked as well. None of our answers was contradicted. Four explanations were: one is false (after an expired lease a Windows PC has an address from 169.254, not none), and three are true in their case but said as if they held always.
+
+What the figures are worth: as in the first round the judges are agents of the same kind as the authors. The two who judged alone agreed in 99.1 % of all cases on whether the page answers a question. That shows that they read alike, not that they are right. Some of the free sets look machine-written too. About twenty groups of questions ask the same thing twice or more. And a page that answers a question is not yet a person who does.
+
+### What became of the gaps
+
+The pages were changed only after this result stood, on the same day. The five faults and the four explanations are corrected, and so is every other place that said the same. What the 49 questions needed is on the pages now, and our own questions ask for the 19 things that they had never asked. That took 117 new questions for practice and 50 for mock exams.
+
+Closing the gaps of the first set had done next to nothing for the second. So four agents who were not allowed to open the course also wrote down what an examiner could ask at each point of the list beyond its definition: what happens, why, and what people wrongly believe instead. That made 497 statements, 279 of them checked at a source and 218 from the writers' own knowledge. The pages of before say 333 of them directly and 111 more with one step of thinking, together 89.3 %. A second reader judged every fifth and agreed in all 98 cases on whether a statement is covered. The 53 that were missing are on the pages now. No rule was fixed for this number in advance, and it is no third test: the statements, the course and the judgments all come from agents of the same kind.
+
+Everything new was read more than once. A second reader answered 215 new questions before seeing the key, and all 215 answers agree with it; 108 places were corrected on the way. Others then read what that reader had changed: 285 statements, 12 of them false or too strong. Three more answered all 186 new or changed questions in their final form, and all 202 answers agree (the drills come twice). That is worth less than it looks. The list printed the names of the questions, and some names gave the answer away. Since then the list carries numbers. The 120 questions that changed after this round were answered that way, and 147 of 147 answers agree. The last 24 of them were answered twice more: 68 of 68. Another reader checked the 423 sentences of these late changes and found 11 that were wrong, too general or easy to misread. One was a false explanation.
+
+Thirteen pairs of questions turned out to ask the same thing in the same case. Eleven mock exam questions were replaced for it.
+
+One fault stays. The length of an option says something about it: the longest option is the right one in only 13 % of the mock exam questions that have one, and by chance it would be 25 %. Somebody who knows nothing, but never picks the longest, is right in 28 % instead of 25 %. The course checker now reports this for each chapter.
+
+The price is length. Besides its tables the manual has 11 % more words, and 24 of the 25 pages are now longer than the 1,300 words that our guide allows for one sitting. Before, it was 21.
+
+With this the second set is used up as well. How the present pages would do with questions by yet other publishers is not known.
+
 ### Our own questions, attacked
 
 The same agents turned on our own questions.
@@ -164,12 +217,12 @@ The same agents turned on our own questions.
 
 ## The language of the exam
 
-Someone can know a thing and still not recognize it in an exam question. So the free questions and sample chapters of 19 publishers, about 156,000 words, were also read for their language. 332 words come up in them again and again around the technical terms: *mitigate*, *cost-effective*, *end user*, *intermittent*, *with the least administrative effort*. They are listed in [`docs/exam/exam-language.txt`](exam/exam-language.txt), single words without any sentence they came from. `node scripts/exam-words.mjs` counts how many of the 572 questions kept for mock exams print each of them. The reasons that one reads after answering do not count.
+Someone can know a thing and still not recognize it in an exam question. So the free questions and sample chapters of 19 publishers, about 156,000 words, were also read for their language. 332 words come up in them again and again around the technical terms: *mitigate*, *cost-effective*, *end user*, *intermittent*, *with the least administrative effort*. They are listed in [`docs/exam/exam-language.txt`](exam/exam-language.txt), single words without any sentence they came from. `node scripts/exam-words.mjs` counts how many of the 622 questions kept for mock exams print each of them. The reasons that one reads after answering do not count.
 
 | | Before | Since 25 December 2026 |
 |---|---|---|
 | Words of the 332 that no mock exam question used | 99 | 0 |
-| Words that fewer than four of them used | 209 | 72 |
+| Words that fewer than four of them used | 209 | 64 |
 | Questions that ask "Which of the following" | 48 % | 95 % |
 | Questions that name a role or an organization | 62 % | 76 % |
 | Length of a question, median | 29 words | 33 words |
@@ -178,7 +231,7 @@ For comparison: 86 % of Professor Messer's free questions ask "Which of the foll
 
 58 of the 99 stood nowhere in the course, neither on a page nor in a question: *network administrator*, *mitigate*, *intermittent*, *unauthorized*. Someone who had mastered it would have met them for the first time on exam day. Three things changed:
 
-- **Every page ends with the words of the exam** for what it has just explained in plain ones, 381 terms in all. First the idea, then its name: the order of the course stays as it was.
+- **Every page ends with the words of the exam** for what it has just explained in plain ones, 384 terms in all. First the idea, then its name: the order of the course stays as it was.
 - **A general list, *How the exam asks***, explains the words that decide a question (FIRST, BEST, MOST likely) and 54 others around them. Both lists can be asked like the abbreviations.
 - **The questions kept for mock exams speak that language.** Pages and practice questions keep their plain sentences, with the term of the trade for the thing itself. A test reports every term that no mock exam question prints.
 
@@ -201,9 +254,11 @@ Proposed on 25 December 2026. Change the thresholds before the first person take
 
 The time is a guess so far. The questions of a mock exam have about 50 words each and its five practicals about 1,600 together. At reading speeds and pauses that we assumed, it takes a quick reader 40 minutes and a slow one 75 to 80. Nobody has been timed. The report says how long practicals and questions took.
 
-Even without a single defended answer, 270 questions only show that at most 1.1 % of all are wrong (95 % confidence): up to 21 of 1,977.
+Even without a single defended answer, 270 questions only show that at most 1.1 % of all are wrong (95 % confidence): up to 23 of 2,145.
 
 One engineer and 90 minutes are enough to fail the last three. **This is the smallest next step, and it needs no preparation.**
+
+*Added on 25 December 2026, before anyone has taken part; no threshold has changed.* The report of a mock exam has a button `Save as a file`. The file holds each question with the answer given, the key, the reason and the seconds spent. It contains no name and nothing about the computer, and it is sent nowhere. It says how much of the course had been opened in that browser before the clock started, so that a browser that was not fresh shows. `node scripts/exam-step0.mjs <roster.json> --missed E1` prints what the engineer `E1` got wrong, as the sheet to go through with them. Without `--missed` the script says which of the four conditions passed, failed or are still open. How the roster looks stands at the top of the script.
 
 **Step 1. Does it carry over to questions we did not write?** Ten people who reached the bar take a complete practice test by a publisher who has nothing to do with this project, once, on the clock, never seen before. Which test, and its pass mark, is written down here before the first of them begins. Passed if at least 8 of 10 reach that pass mark. If the course gets nine of ten people there, this step succeeds with a probability of 93 %; if only six of ten, with 17 %.
 

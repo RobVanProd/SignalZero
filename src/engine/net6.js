@@ -134,6 +134,12 @@ export function v6IfEnabled(cfg) {
   return !!v && (v.enable || (v.addrs || []).length > 0 || !!v.ll);
 }
 
+/** The address of an "eui-64" line. Where the prefix is longer than 64 bits, its bits win over those of the interface ID. */
+function euiAddr(a, iid) {
+  const low = (1n << BigInt(128 - a.len)) - 1n;
+  return ((BigInt(`0x${a.addr}`) & ~low) | (BigInt(`0x${iid}`) & low)).toString(16).padStart(32, '0');
+}
+
 /** All IPv6-enabled L3 interfaces: [{ name, port, tag, ll, addrs:[{addr,len,eui}], up, cfg }] */
 export function l3Ifaces6(eng, d) {
   const out = [];
@@ -142,7 +148,7 @@ export function l3Ifaces6(eng, d) {
       const mac = d.ports[port].mac;
       const iid = eui64(mac);
       const v = cfg.ipv6;
-      const addrs = (v.addrs || []).map(a => ({ addr: a.eui ? withIid(prefix6(a.addr, Math.min(a.len, 64)), iid) : a.addr, len: a.len, eui: !!a.eui }));
+      const addrs = (v.addrs || []).map(a => ({ addr: a.eui ? euiAddr(a, iid) : a.addr, len: a.len, eui: !!a.eui }));
       out.push({ name, port, tag, ll: v.ll || linkLocalFromIid(iid), addrs, up, cfg });
     };
     for (const p of Object.values(d.ports)) if (v6IfEnabled(p)) mk(p.name, p.name, null, p, eng.portUp(d.id, p.name));
@@ -239,7 +245,7 @@ export function lookup6(table, addr) {
 const ICMP6_MATCH = {
   'echo-request': ['echo'], 'echo-reply': ['echo-reply'],
   unreachable: ['net-unreachable', 'addr-unreachable', 'port-unreachable', 'scope-unreachable'],
-  'no-route': ['net-unreachable'], 'address-unreachable': ['addr-unreachable'], 'port-unreachable': ['port-unreachable'],
+  'no-route': ['net-unreachable'], 'destination-unreachable': ['addr-unreachable'], 'port-unreachable': ['port-unreachable'],
   'beyond-scope': ['scope-unreachable'], 'time-exceeded': ['ttl-exceeded'], 'hop-limit': ['ttl-exceeded'],
   'packet-too-big': ['packet-too-big'], 'parameter-problem': ['parameter-problem'],
   'nd-na': ['nd-na'], 'nd-ns': ['nd-ns'], 'router-advertisement': ['router-advertisement'], 'router-solicitation': ['router-solicitation'],

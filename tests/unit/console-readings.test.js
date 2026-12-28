@@ -16,6 +16,7 @@ test('recognize guided diagnostics from the actual CLI, with evidence from stdou
       if(s.fresh)r.enter(r.indexOf(s.id));
       for(const {dev,text} of s.commands || []) {
         const output=rows(r,dev,text);
+        if(text.startsWith('copy ')) rows(r,dev,''); // Enter: the name in brackets
         if(!output.some(l=>l.trim()) || !/^(?:show|ip |ping|curl|nslookup|dig|systemctl|journalctl|ipconfig|netsh|tracert|dhcpd|named-checkzone|route print)/.test(text)) continue;
         const item=interpret(text,output);
         assert.ok(item,lab.id+' '+text+' / '+output[0]);
@@ -89,4 +90,28 @@ test('DNS labels are separate and switch membership and duplex readings keep the
   assert.deepEqual(status.example,[['Link up','Gi0/1, Gi0/2, Gi0/4'],['No link','Gi0/3']]);
   assert.equal(print('sh int g0/1').title,'Link and duplex');
   assert.equal(interpret('sh int status',['% Invalid input detected at marker.']),undefined);
+});
+
+test('a missing IPv6 record is a negative answer, and the placeholder DNS servers count as settings',()=>{
+  const none=interpret('nslookup -type=AAAA host.example',['Server:  UnKnown','Address:  192.0.2.1','','*** No IPv6 address (AAAA) records available for host.example']);
+  assert.equal(none.title,'A negative answer');
+  assert.ok(none.evidence.some(l=>l.includes('No IPv6 address (AAAA)')));
+  const all=interpret('ipconfig /all',['   DNS Servers . . . . . . . . . . . : fec0:0:0:ffff::1%1',' '.repeat(39)+'fec0:0:0:ffff::2%1']);
+  assert.equal(all.title,'Client settings');
+  assert.equal(all.evidence.length,2);
+});
+
+test('no record of a type, a failed TLS handshake and a request the server cannot read each get their own reading',()=>{
+  const server=['Server:  UnKnown','Address:  10.42.10.10',''];
+  assert.equal(interpret('nslookup -type=MX backup.example.net',server).title,'No record of this type');
+  assert.equal(interpret('nslookup backup.example.net',[...server,'Name:    backup.example.net','Address:  203.0.113.20']).title,'A direct lookup');
+  assert.equal(interpret('nslookup gone.example.net',[...server,"*** UnKnown can't find gone.example.net: Non-existent domain"]).title,'A negative answer');
+  assert.equal(interpret('curl https://10.42.10.20:80',['curl: (35) schannel: next InitializeSecurityContext failed']).title,'TLS handshake');
+  assert.equal(interpret('curl -i http://10.42.10.20:443',['HTTP/1.1 400 Bad Request']).title,'HTTP 400');
+});
+
+test('show logging is read as a logging policy only where a collector is set: a switch has none to compare with',()=>{
+  const head=['Syslog logging: enabled','    Trap logging: level informational, 2 message lines logged'],event='*Oct 15 02:17:57.000: %SW_MATM-4-MACFLAP_NOTIF: Host 0242.1a00.0901 in vlan 10 is flapping between port Gi0/23 and port Gi0/24';
+  assert.equal(interpret('show logging',[...head,'Log Buffer (4096 bytes):',event]),undefined);
+  assert.equal(interpret('show logging',[...head,'        Logging to 10.42.10.10 (udp port 514)',event]).title,'Logging policy');
 });

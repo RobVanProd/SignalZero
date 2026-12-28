@@ -164,7 +164,7 @@ function dual(n) {
   const managed = n % 2 === 1;
   return {
     ticket: 'Equip the new records terminal for IPv6 without losing its IPv4 path. The terminal learns its default router only from router advertisements (RA). Match the site’s addressing service.',
-    facts: [['Routed prefix', net], ['Service contract', managed ? 'Stateful DHCPv6 assigns the only global address. The client waits for the RA managed flag.' : 'No DHCPv6 server. Configure the address automatically with SLAAC.'], ['Router', 'fe80::1 · valid lifetime 1,800 s · IPv4 remains active']],
+    facts: [['Routed prefix', net], ['Service contract', managed ? 'Stateful DHCPv6 assigns the only global address. The client waits for the RA managed flag.' : 'No DHCPv6 server. Configure the address automatically with SLAAC.'], ['Router', 'fe80::1 · router lifetime 1,800 s · IPv4 remains active']],
     fields: [
       toggle('ra', 'Send router advertisements', false, true),
       v6prefix('subnet', 'On-link prefix in RA', '2001:db8:1:1::/64', net),
@@ -179,16 +179,18 @@ function dual(n) {
       const dhcp = ra && c.managed && managed;
       const addr = slaac ? fmtIp6(withIid(p.addr, '0000000000000042')) : dhcp ? fmtIp6(withIid(provider.addr, '0000000000000020')) : 'Link-local only';
       const correct = p.addr === provider.addr && p.len === provider.len;
+      // An address from DHCPv6 does not depend on the on-link prefix. One built by SLAAC does.
+      const served = slaac ? correct : dhcp;
       const policy = managed ? dhcp && !c.auto : slaac && !c.managed;
       return {
-        follow: addressPath(c, ra, addr, dhcp, slaac, correct, managed, policy),
+        follow: addressPath(c, ra, addr, dhcp, slaac, correct, served, managed, policy),
         diagram: path(['ICMPv6', ra ? 'RA received' : 'No RA', ra], ['Address', slaac && dhcp ? 'SLAAC + DHCPv6' : slaac ? 'SLAAC' : dhcp ? 'DHCPv6' : 'fe80::', slaac || dhcp], ['Default', ra ? 'fe80::1' : 'None', ra]),
         tests: [
           check('Router discovery', ra, ra ? 'Default via fe80::1' : 'No default router', 'Allow ICMPv6 and send RAs. Even a stateful DHCPv6 client here relies on the RA for its router.'),
           check('On-link network', ra && correct, ra ? c.subnet : 'No prefix received', 'Advertise the routed site /64. Automatic Ethernet address formation here needs 64 interface bits.'),
           check('Address policy', policy, addr + (dhcp && slaac ? ' + DHCPv6' : '') +
             (ra ? ' · A=' + Number(c.auto) + ' M=' + Number(c.managed) : ''), 'The A flag allows address formation from this prefix. M points clients at managed addressing. Follow the local provisioning policy.'),
-          check('Retrieve records over IPv6', correct && (slaac || dhcp), (slaac || dhcp) && correct ? 'AAAA → HTTPS 200' : 'No working IPv6 path', 'A link-local address alone cannot reach an off-link service. Check both the advertised network and the default router.'),
+          check('Retrieve records over IPv6', served, served ? 'AAAA → HTTPS 200' : 'No working IPv6 path', 'A link-local address alone cannot reach an off-link service. Check where the global address came from and whether a default router is known.'),
         ],
       };
     },

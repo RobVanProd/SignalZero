@@ -60,7 +60,7 @@ async function solve(p,_,s,fault) {
   await typed(p,'R1','show access-lists',show);
   await typed(p,plan.clerk,'curl -i '+healthUrl(BENCH[site]));
   await visit(p,'call');
-  await typed(p,'R1','copy run start');
+  await typed(p,'R1','copy run start','');
   assert.equal(await p.locator('.bn-proof .is-pass').count(),4);
   assert.equal(await p.locator('.bn-proof .is-stale').count(),2);
   await typed(p,'R1','show startup-config | section line vty');

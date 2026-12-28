@@ -136,3 +136,16 @@ test('a finished shift report does not require reattaching a live site', () => {
   assert.deepEqual(report.camp.results, camp.results);
   assert.equal(report.eng.s.remote, undefined);
 });
+
+test('the M21 report teaches the channel rules of its own site', () => {
+  const [text] = MISSIONS.find(m => m.id === 'M21').debrief.pitfalls;
+  assert.match(text, /channel 13 is available/);
+  assert.doesNotMatch(text, /1, 6 and 11 make/);
+});
+
+test('M15 opens with a DNS service that stopped just now, as its journal says', () => {
+  const eng = buildMissionStart(buildDistrict, Engine, MISSIONS.findIndex(m => m.id === 'M15'));
+  const out = cli(eng)('CORE-SRV', 'systemctl status named').lines.join('\n');
+  const [, day] = /inactive \(dead\) since \w+ [\d-]+ (\d\d:\d\d:\d\d)/.exec(out);
+  assert.match(out, new RegExp(day + ' core-srv systemd\\[1\\]: named.service: Deactivated successfully'));
+});

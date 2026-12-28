@@ -140,7 +140,7 @@ test('live counters, accelerated poll and interface rates share one workload. Co
   assert.match(cmd(EDGE,'show interfaces g0/0'),/output rate 800000000 bits/);
   e.advance(60);
   assert.equal(pollReport(e).samples[0],firstPair[1]);
-  cmd(EDGE,'clear counters g0/0');
+  cmd(EDGE,'clear counters g0/0'); cmd(EDGE,'');
   assert.match(cmd(EDGE,'show interfaces g0/0'),/0 packets output, 0 bytes/);
   assert.equal(pollReport(e).samples[0],firstPair[1]);
   e.advance(1);
@@ -192,6 +192,8 @@ test('startup rehearsal reloads saved management, checks live policy and does no
   assert.equal(check(),'open');
   assert.ok(!startupDrill(e).ok);
   cmd(EDGE,'copy running-config startup-config');
+  assert.equal(check(),'open','the question for the file name stands open');
+  cmd(EDGE,'');
   assert.equal(check(),'verify');
   assert.ok(opsTest(e,'rehearse').ok);
   assert.match(cmd(EDGE,'show startup-config | include ntp|logging'),/10\.42\.10\.10[\s\S]+logging trap notifications/);

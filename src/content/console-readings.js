@@ -68,6 +68,7 @@ function example(cmd,rows) {
 export function interpret(command,output) {
   const lines=output.filter(x=>typeof x==='string').flatMap(x=>x.split('\n')).filter(x=>x.trim());
   const cmd=command.trim().replace(/\s+/g,' ').toLowerCase().replace(/^sudo /,'').replace(/^do /,'');
+  if (cmd.endsWith('?')) return; // a list of words says nothing about the network
   const has=pattern=>lines.some(x=>pattern.test(x));
   const read=(title,filter,right,trap,reason,words='')=>{
     const evidence=quote(lines,filter);
@@ -136,19 +137,24 @@ export function interpret(command,output) {
       return read('A released lease',/Default Gateway|adapter .*:/i,
         'No IPv4 address is shown for this adapter after release.','The switch port must have lost carrier.',
         'Releasing a lease removes the settings at the client. A new discovery can still use a connected link.','DHCP DORA');
-    return read('Client settings',/IPv[46] Address|Subnet Mask|Default Gateway|DHCP Server|DNS Servers|DHCP Enabled|^\s{20,}\d+\.\d+\.\d+\.\d+\s*$/,
+    return read('Client settings',/IPv[46] Address|Subnet Mask|Default Gateway|DHCP Server|DNS Servers|DHCP Enabled|^\s{20,}(?:\d+\.\d+\.\d+\.\d+|fec0:\S+)\s*$/,
       'These are settings the client has now.','Every address shown has just passed a connectivity test.',
       'The mask helps decide what is local. The gateway carries remote traffic. The DHCP server issued the lease and can be elsewhere. A DNS server supplies names. Check each role against the plan.','IP DHCP DNS');
   }
   if (/^(?:nslookup|dig|host)\b/.test(cmd)) {
-    if(has(/NXDOMAIN|Non-existent domain|can't find .*: (?:server failed|No answer)/i))
-      return read('A negative answer',/NXDOMAIN|Non-existent domain|can't find |status: SERVFAIL/i,
+    if(has(/NXDOMAIN|Non-existent domain|can't find .*: (?:server failed|No answer)|records available for/i))
+      return read('A negative answer',/NXDOMAIN|Non-existent domain|can't find |records available for|status: SERVFAIL/i,
         'A resolver reported a name or answer problem.','The application refused a connection.',
         'Read the exact name, query type and server. A DNS error and a service connection error come from different stages.','DNS FQDN');
     if(has(/timed out|no servers could be reached/i) && !has(/^Name:\s+/i))
       return read('An unanswered query',/timed out|no servers could be reached|^Server:/i,
         'At least one name request did not get a timely reply.','The name is definitely absent from the zone.',
         'A timeout can reflect the server, transport or route. A negative DNS response would be evidence that a server actually answered.','DNS UDP');
+    // the server answered, and no line follows its own name and address
+    if(cmd.startsWith('nslookup') && lines.filter(l=>l.trim()).every(l=>/^(?:Server|Address):/.test(l)))
+      return read('No record of this type',/^(?:Server|Address):/,
+        'The resolver answered and listed no record of the type asked for.','The name does not exist.',
+        'Only the two lines about the resolver came back. A name can have an address and still lack an MX, TXT or CNAME record. A name that does not exist brings a Non-existent domain message.','DNS MX');
     return read('A direct lookup',/^Server:|^Name:|^Address(?:es)?:|^\S+\s+\d+\s+IN\s+|^[\da-f:.]+$/i,
       'This lookup checks the resolver separately from the application.','A web connection to the returned address succeeded.',
       'In nslookup the first address is usually the resolver. Look under the requested name for its answer. A records carry IPv4 addresses and AAAA records carry IPv6 addresses. A browser may still use an earlier answer.','DNS A FQDN');
@@ -162,6 +168,10 @@ export function interpret(command,output) {
       return read('Identity check',/^curl: \(60\)|subjectAltName|certificate verify/i,
         'The peer’s identity could not be verified for this request.','There was no network path to any server.',
         'Inspect the requested hostname, certificate names, trust and dates. A reachable listener can still fail this check.','TLS PKI');
+    if(has(/^curl: \(35\)/))
+      return read('TLS handshake',/^curl: \(35\)/,
+        'The connection opened and the TLS handshake failed.','The certificate was checked and refused.',
+        'Compare the scheme with the port. An https:// address sent to a port that speaks plain HTTP ends this way. A certificate that fails its check gives code 60.','TLS HTTPS TCP');
     if(has(/^curl: \((?:7|28)\)/))
       return read('No completed request',/^curl: \((?:7|28)\)|^\* (?:Trying|connect to)/i,
         'The connection failed or the request timed out.','The server returned an HTTP access denial.',
@@ -172,6 +182,8 @@ export function interpret(command,output) {
     const meaning={
       200:['This specific resource answered successfully.','Every backend and every address family is healthy.',
         'Read the path and the body. A health endpoint can succeed while the actual application fails. Another address family or worker needs its own test.'],
+      400:['The server received a request it could not read.','The server is offline.',
+        'Read the body for the reason. Plain http:// sent to a port that expects TLS is a common one. Compare the scheme with the port.'],
       401:['The service requires acceptable authentication.','The request never made it past the switch.',
         'The service responded. Check the identity or session before changing network access.'],
       403:['The service refused this request.','A router dropped every packet on this path.',
@@ -275,7 +287,7 @@ export function interpret(command,output) {
     return read('Configured time sources',/ref clock|^[ *]~|sys.peer/,
       'The star marks the selected peer.','A configured peer always answers.',
       'A tilde marks configuration. Compare reach and the selected peer with the approved address, then test a new event.','NTP');
-  if (has(/Trap logging: level/))
+  if (has(/Trap logging: level/) && has(/Logging to |%SYS-\d-TEST/)) // every device prints the level; only with a collector is there something to compare
     return read('Logging policy',/Trap logging: level|Logging to |%SYS-\d-TEST/,
       'The router can keep events that it does not forward.','Every event in the local buffer reached the collector.',
       'Lower severity numbers have higher priority. Check the threshold and destination here, then find the same marker in the server journal.','UDP');
@@ -338,7 +350,7 @@ export function interpret(command,output) {
       'Spanning tree can hold a connected port out of forwarding.','Every physically connected link should forward at once.',
       'Compare the VLAN, elected root, port roles and states. A blocked alternate can be a healthy spare. Test how long traffic takes to return after a change.','STP VLAN');
   if(has(/Interface\s+Admin\s+Oper\s+Power/))
-    return read('Power on a port',/Interface\s+Admin\s+Oper|^Gi\S+\s+(?:auto|off|never|static)|Available:/i,
+    return read('Power on a port',/Interface\s+Admin\s+Oper|^Gi\S+\s+(?:auto|off|static)|Available:/i,
       'Permission to draw power and actual allocation are separate.','A powered phone has completed a call.',
       'Read the configured mode, operating state and watts separately. Check the total budget, then test the phone service.','PoE');
   if(has(/Inside global\s+Inside local/i))

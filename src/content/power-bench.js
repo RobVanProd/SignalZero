@@ -59,7 +59,7 @@ export function observePower(eng,host,line,out){
   const rows=out.split('\n');
   const phone=rows.find(t=>t.startsWith(port+' '));
   if(!phone)return;
-  if(/^Gi\S+\s+(?:auto|never)\s+(?:on|off)\s+\d/.test(phone)){
+  if(/^Gi\S+\s+(?:auto|off)\s+(?:on|off)\s+\d/.test(phone)){
     eng.event({type:'inline',host,port,watts,cls,admin:phone.trim().split(/\s+/)[1]});
   }
   const members=Object.entries(powerPlan(eng.s.bench)).map(([id,{port}])=>{

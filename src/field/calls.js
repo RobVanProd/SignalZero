@@ -233,7 +233,7 @@ export const CALLS = [
     'The current status feed accompanies a restored legacy collection. Check the screen, the file replay and every replica before release.',
     'The public screen loads and both copies of the collection are accounted for.', [
       probe('F97', 'Request the feed', 'Use the proxy in the right direction. Keep direct access closed.'),
-      probe('F98', 'Replay an import', 'Make room for the control session as well as concurrent transfers.'),
+      probe('F98', 'Replay an import', 'Make room for the control session as well as every data connection.'),
       probe('F99', 'Measure the site copy', 'Meet the residency and tenancy rules within the link budget.'),
     ]),
   call('After synchronization', 'Controller operator · Dispatch',

@@ -107,7 +107,7 @@ What makes a good question:
 - The reason next to a wrong option says why it is wrong **here**, and if possible when it would be right. That is where most learning happens, so do not write "incorrect" or repeat the question.
 - `why` explains the right answer from its cause, in one or two sentences. It does not start with "Because" and does not repeat the option.
 - The right option does not echo the story. If only one option mentions the printer from the question, it gives itself away to someone who understands nothing.
-- The right option is not longer, more careful or more precise than the others. The lint counts this. Options have the same grammatical form and similar length.
+- The right option is not longer, more careful or more precise than the others. The lint counts this. Nor is it always the short one: on 28 December 2026 the longest option was right in only 11 % of the questions kept for papers, so striking it out helped. Options have the same grammatical form and similar length.
 - Numbers as options: pick values that come from real mistakes.
 - Do not test spelling, standards dates or vendor trivia.
 

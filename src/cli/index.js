@@ -18,7 +18,7 @@ export function createSession(eng, devId) {
 /** A session opened by SSH login: IOS vty at the user's privilege (admin is 15), or a user shell on a host. */
 function remoteSession(eng, o) {
   const d = eng.s.devices[o.target];
-  if (d.os === 'ios') return { ...iosSession(d), mode: 'exec', vty: true };
+  if (d.os === 'ios') return { ...iosSession(d), mode: 'exec', vty: true, user: o.user, from: o.from };
   if (d.os === 'windows') return winSession(d, { user: o.user });
   return linuxSession(d, { user: o.user });
 }
@@ -135,7 +135,7 @@ function readings(os,line,lines=[]) {
 
 function isUnknown(r) {
   const first = (r.lines || []).map(l => (typeof l === 'string' ? l : l.text)).join('\n');
-  return /not recognized as an internal|command not found|^Command '.*' not found|Invalid input detected|Unrecognized command|^% (Incomplete|Ambiguous|Unrecognized) command|^% Unknown command|^Unknown command verb|unrecognized or incomplete command line/m.test(first);
+  return /not recognized as an internal|command not found|^Command '.*' not found|Invalid input detected|Unrecognized command|^% (Incomplete|Ambiguous|Unrecognized) command|^% Unknown command|^Command rejected: Bad VLAN list|^Unknown command verb|unrecognized or incomplete command line/m.test(first);
 }
 
 export function complete(eng, sess, line) {

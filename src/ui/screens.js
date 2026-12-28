@@ -421,7 +421,7 @@ export function guide(app) {
         ['Does the name point to the right host?', 'nslookup / dig (ask DNS directly) · ipconfig /displaydns (client cache)'],
         ['Does the application work?', 'curl -v https://… (DNS → TCP → TLS → HTTP)'],
         ['Is a service running, and why did it stop?', 'systemctl status · journalctl -u <unit>'],
-        ['Which port is a MAC on? Is there a loop?', 'show mac address-table · show spanning-tree · show logging'],
+        ['Which port is a MAC on? Is there a loop?', 'show mac address-table dynamic · show spanning-tree · show logging'],
         ['Is something filtering?', 'show access-lists (watch the match counters)']].map(([q, a]) => h('tr', {}, h('td', {}, q), h('td', { class: 'mono' }, a))))),
     h('h4', {}, 'Trainer notes'),
     h('p', {}, 'Violet TRAINER notes explain what the output means. Real devices never print them. They are on in the campaign and off in Night Shift challenges; you can turn them off in Settings.'),

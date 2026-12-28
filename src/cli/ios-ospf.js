@@ -1,6 +1,6 @@
 // ---- ospf (Act II): IOS grammar, handlers and show renderers for OSPFv2, vty lines and the SSH client.
 // Output layouts follow IOS 15 captures (see docs/topics/ospf.md, "Output wording sources").
-import { caretLines, tokenize } from './parser.js';
+import { numFit } from './parser.js';
 import { fmtIp, wildcardMatch } from '../engine/ipv4.js';
 import { longIf, parentIf } from '../engine/model.js';
 import { l3Ifaces } from '../engine/routing.js';
@@ -25,20 +25,6 @@ export function fmtRouteAge(sec) {
 // ------------------------------------------------------------------ grammar
 
 export function addOspfGrammar(g) {
-  g.kwHelp({
-    ospf: 'OSPF information', neighbor: 'Neighbor list', database: 'Database summary', protocols: 'IP routing protocol process parameters and statistics',
-    router: 'Enable a routing process', 'router-id': 'router-id for this OSPF process', network: 'Enable routing on an IP network', area: 'Set the OSPF area ID',
-    'passive-interface': 'Suppress routing updates on an interface', 'auto-cost': 'Calculate OSPF interface cost according to bandwidth',
-    'reference-bandwidth': 'Use reference bandwidth method to assign OSPF cost', 'default-information': 'Control distribution of default information',
-    originate: 'Distribute a default route', always: 'Always advertise default route', 'log-adjacency-changes': 'Log changes in adjacency state', detail: 'Log all state changes',
-    'hello-interval': 'Time between HELLO packets', 'dead-interval': 'Interval after which a neighbor is declared dead', cost: 'Interface cost', priority: 'Router priority',
-    'point-to-point': 'Specify OSPF point-to-point network', broadcast: 'Specify OSPF broadcast multi-access network', 'mtu-ignore': 'Ignores the MTU in DBD packets',
-    mtu: 'Set IP Maximum Transmission Unit', bandwidth: 'Set bandwidth informational parameter', process: 'Reset OSPF process', debug: 'Debugging functions (see also \'undebug\')',
-    undebug: 'Disable debugging functions (see also \'debug\')', hello: 'OSPF hello events', adj: 'OSPF adjacency events', debugging: 'State of each debugging option',
-    ssh: 'Open a secure shell client connection', line: 'Configure a terminal line', vty: 'Virtual terminal', 'access-class': 'Filter connections based on an IP access list',
-    transport: 'Define transport protocols for line', input: 'Define which protocols to use when connecting to the terminal server', default: 'Set a command to its defaults',
-    authentication: 'Enable authentication', 'message-digest': 'Use message-digest authentication', redistribute: 'Redistribute information from another routing protocol',
-  });
   const ex = ['user', 'exec'];
   g.add(ex, 'show ip ospf', 'ospf-sh');
   g.add(ex, 'show ip ospf neighbor', 'ospf-sh-nbr');
@@ -62,9 +48,11 @@ export function addOspfGrammar(g) {
   g.add('exec', 'no debug all', 'ospf-undebug-all');
   g.add('exec', 'show debugging', 'sh-debug');
   // SSH client (user and privileged EXEC)
-  g.add(ex, 'ssh -l <WORD:user> <WORD:host>', 'ssh');
-  g.add(ex, 'ssh -v <NUM:ver> -l <WORD:user> <WORD:host>', 'ssh');
-  g.add(ex, 'ssh <WORD:host>', 'ssh-nouser');
+  const orders = (left, line = '') => [line, ...left.flatMap(o => orders(left.filter(x => x !== o), `${line} ${o}`))]; // the options come in any order
+  for (const opts of new Set([1, 2].flatMap(v => orders(['-l <WORD:user>', '-p <NUM:port>', `-v ${v}`])))) {
+    g.add(ex, `ssh${opts} <WORD:host>`, opts.includes('-l') ? 'ssh' : 'ssh-nouser');
+    for (const o of ['-c', '-m', '-o', '-vrf']) g.add(ex, `ssh${opts} ${o} <LINE:rest>`, 'unimpl');
+  }
   // global config
   const sub = ['config', 'router-ospf', 'line'];
   g.add([...sub, 'if'], 'router ospf <NUM:pid>', 'ospf-router');
@@ -74,9 +62,7 @@ export function addOspfGrammar(g) {
   g.add('router-ospf', 'do <LINE:cmd>', 'do');
   g.add('router-ospf', 'interface <IF>', 'interface');
   g.add('config', 'ip ssh version 2', 'noop');
-  g.add('config', 'ip domain name <WORD:dom>', 'noop');
-  g.add('config', 'ip domain-name <WORD:dom>', 'noop');
-  for (const t of ['name', 'name <WORD:dom>']) { g.add('config', `no ip domain ${t}`, 'noop'); g.add('config', `no ip domain-${t}`, 'noop'); }
+  g.add('config', 'no ip ssh version', 'unimpl', { why: 'The devices here keep SSH version 2.' });
   // router ospf
   const ro = 'router-ospf';
   g.add(ro, 'router-id <IP>', 'ospf-rid');
@@ -100,11 +86,12 @@ export function addOspfGrammar(g) {
   g.add(ro, 'log-adjacency-changes detail', 'ospf-logadj');
   g.add(ro, 'no log-adjacency-changes', 'ospf-logadj');
   g.add(ro, 'no log-adjacency-changes detail', 'ospf-logadj');
-  g.add(ro, 'area <AREA:area> authentication', 'unimpl', { alt: 'match area, hello/dead timers and subnet; OSPF authentication is not simulated in this image' });
-  g.add(ro, 'area <AREA:area> authentication message-digest', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
-  g.add(ro, 'redistribute static subnets', 'unimpl', { alt: 'default-information originate (only the default route can be injected here)' });
-  g.add(ro, 'redistribute connected subnets', 'unimpl', { alt: 'network ... area ... (advertise connected subnets with network statements)' });
-  g.add(ro, 'maximum-paths <NUM:n>', 'unimpl', { alt: 'equal-cost multipath is not simulated' });
+  g.add(ro, 'area <AREA:area> authentication', 'unimpl');
+  g.add(ro, 'area <AREA:area> authentication message-digest', 'unimpl');
+  g.add(ro, 'redistribute static subnets', 'unimpl', { why: 'Of the static routes only the default route can be passed on here, with: default-information originate' });
+  g.add(ro, 'redistribute connected', 'unimpl', { why: 'Without "subnets" a router takes only whole class A, B and C networks. Connected subnets are advertised here with: network ... area ...' });
+  g.add(ro, 'redistribute connected subnets', 'unimpl', { why: 'Connected subnets are advertised here with: network ... area ...' });
+  g.add(ro, 'maximum-paths <NUM:n>', 'unimpl');
   // interface
   const ifm = 'if';
   g.add(ifm, 'ip ospf cost <NUM:v>', 'ospf-if-cost');
@@ -127,19 +114,19 @@ export function addOspfGrammar(g) {
   for (const t of ['ip mtu', 'ip mtu <NUM:old>']) g.add(ifm, `no ${t}`, 'if-ipmtu');
   g.add(ifm, 'bandwidth <NUM:v>', 'if-bw');
   for (const t of ['bandwidth', 'bandwidth <NUM:old>']) g.add(ifm, `no ${t}`, 'if-bw');
-  g.add(ifm, 'ip ospf authentication', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
-  g.add(ifm, 'ip ospf authentication message-digest', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
-  g.add(ifm, 'ip ospf authentication-key <WORD:k>', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
-  g.add(ifm, 'ip ospf message-digest-key <NUM:id> md5 <WORD:k>', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
+  g.add(ifm, 'ip ospf authentication', 'unimpl');
+  g.add(ifm, 'ip ospf authentication message-digest', 'unimpl');
+  g.add(ifm, 'ip ospf authentication-key <LINE:k>', 'unimpl');
+  g.add(ifm, 'ip ospf message-digest-key <NUM:id> md5 <LINE:k>', 'unimpl');
   addLineGrammar(g);
   return g;
 }
 
-/** line con 0 / line vty 0 4 and what is typed below them: the same on routers and switches. */
+/** line console 0 / line vty 0 4 and what is typed below them: the same on routers and switches. */
 export function addLineGrammar(g) {
   const from = ['config', 'router-ospf', 'line', 'if'];
-  g.add(from, 'line vty <NUM:a> <NUM:b>', 'line');
-  g.add(from, 'line con 0', 'line');
+  for (const t of ['line vty <NUM:a>', 'line vty <NUM:a> <NUM:b>']) g.add(from, t, 'line');
+  g.add(from, 'line console 0', 'line');
   g.add('line', 'end', 'end');
   g.add('line', 'exit', 'sub-exit');
   g.add('line', 'do <LINE:cmd>', 'do');
@@ -147,10 +134,12 @@ export function addLineGrammar(g) {
   g.add('line', 'access-class <WORD:acl> in', 'vty-acl');
   g.add('line', 'no access-class <WORD:acl> in', 'vty-noacl');
   for (const tr of ['ssh', 'telnet', 'all', 'none', 'telnet ssh', 'ssh telnet']) g.add('line', `transport input ${tr}`, 'vty-transport');
-  g.add('line', 'login local', 'noop');
-  g.add('line', 'login', 'noop');
-  g.add('line', 'logging synchronous', 'noop');
-  g.add('line', 'exec-timeout <NUM:m> <NUM:s>', 'noop');
+  g.add('line', 'login local', 'line-login');
+  g.add('line', 'login', 'line-login');
+  g.add('line', 'logging synchronous', 'line-sync');
+  g.add('line', 'no logging synchronous', 'line-sync');
+  g.add('line', 'exec-timeout <NUM:m>', 'line-timeout');
+  g.add('line', 'exec-timeout <NUM:m> <NUM:s>', 'line-timeout');
   return g;
 }
 
@@ -166,11 +155,13 @@ function mut(ctx) {
   ctx.changed = true;
 }
 
-/** Caret under the token holding `value` (for out-of-range numbers). */
-function caretAt(ctx, value) {
-  const toks = tokenize(ctx.line);
-  const t = [...toks].reverse().find(x => x.v === String(value)) || toks[toks.length - 1];
-  return { lines: caretLines(ctx.prompt, ctx.line, t ? t.pos : 0) };
+/** A number outside its range: the ^ under the first digit with which it can no longer be one from lo to hi. */
+const outOfRange = (ctx, name, lo, hi) => ctx.caret(ctx.at[name] + numFit(String(ctx.args[name]), lo, hi));
+
+/** The settings of the line the prompt stands in. */
+function lineOf(dev, sess) {
+  if (sess.ctx.line === 'vty') return (dev.vty ||= { acl: null, transport: ['ssh'] });
+  return (dev.con ||= { sync: true });
 }
 
 function inRange(v, a, b) { return Number.isInteger(v) && v >= a && v <= b; }
@@ -178,9 +169,6 @@ function inRange(v, a, b) { return Number.isInteger(v) && v >= a && v <= b; }
 const newProcess = newOspfProcess;
 const wildBits = w => { let c = 0; for (let x = w >>> 0; x; x >>>= 1) c += x & 1; return c; };
 const sortNets = sortNetworks;
-
-/** Does interface `name` exist on this router (port or subinterface)? */
-function hasIf(dev, name) { return !!(dev.ports[name] && dev.ports[name].kind !== 'console') || !!dev.subifs?.[name]; }
 
 // ------------------------------------------------------------------ handlers
 
@@ -209,7 +197,7 @@ export function ospfHandle(handler, ctx) {
       dev.debug ||= {};
       const hello = /hello\s*$/i.test(ctx.line);
       dev.debug[hello ? 'ospfHello' : 'ospfAdj'] = true;
-      L.push(hello ? 'OSPF hello events debugging is on' : 'OSPF adjacency events debugging is on');
+      L.push(hello ? 'OSPF hello debugging is on' : 'OSPF adjacency debugging is on');
       note('trainer: debug output goes to the logging buffer in this image: read it with "show logging". Turn it off with "undebug all".');
       return done();
     }
@@ -217,25 +205,25 @@ export function ospfHandle(handler, ctx) {
       dev.debug ||= {};
       const hello = /hello\s*$/i.test(ctx.line);
       dev.debug[hello ? 'ospfHello' : 'ospfAdj'] = false;
-      L.push(hello ? 'OSPF hello events debugging is off' : 'OSPF adjacency events debugging is off');
+      L.push(hello ? 'OSPF hello debugging is off' : 'OSPF adjacency debugging is off');
       return done();
     }
     case 'ospf-undebug-all': dev.debug = {}; L.push('All possible debugging has been turned off'); return done();
     case 'sh-debug': {
-      const on = [dev.debug?.ospfHello && '  OSPF hello events debugging is on', dev.debug?.ospfAdj && '  OSPF adjacency events debugging is on'].filter(Boolean);
+      const on = [dev.debug?.ospfHello && '  OSPF hello debugging is on', dev.debug?.ospfAdj && '  OSPF adjacency debugging is on'].filter(Boolean);
       if (on.length) L.push('IP routing:', ...on);
       return done();
     }
     case 'ssh': {
-      if (args.ver !== undefined && args.ver !== 1 && args.ver !== 2) return caretAt(ctx, args.ver);
-      const r = sshConnect(eng, dev, { user: args.user, host: args.host, client: 'ios' });
+      if (args.port !== undefined && (args.port < 1 || args.port > 65535)) return outOfRange(ctx, 'port', 1, 65535);
+      const r = sshConnect(eng, dev, { user: args.user, host: args.host, port: args.port, client: 'ios' });
       return { lines: r.lines, changed: false, ...(r.ok ? { sshOpen: r.open } : {}) };
     }
-    case 'ssh-nouser': note('training image: give the username with -l, for example "ssh -l admin 172.16.42.2".'); return done();
+    case 'ssh-nouser': L.push('% No user specified nor available for SSH client'); note('trainer: give the user name with -l, for example "ssh -l admin 172.16.42.2".'); return done();
 
     // ---- global config
     case 'ospf-router': {
-      if (!inRange(args.pid, 1, 65535)) return caretAt(ctx, args.pid);
+      if (!inRange(args.pid, 1, 65535)) return outOfRange(ctx, 'pid', 1, 65535);
       if (o && o.pid !== args.pid) { note(`training image: one OSPF process per router is simulated; this router already runs "router ospf ${o.pid}".`); return done(); }
       if (!o) { dev.ospf = newProcess(args.pid); mut(ctx); }
       sess.mode = 'router-ospf';
@@ -250,8 +238,9 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'line': {
-      const con = /\bcon\b/i.test(ctx.line);
-      if (!con && (!inRange(args.a, 0, 15) || !inRange(args.b, args.a, 15))) return caretAt(ctx, !inRange(args.a, 0, 15) ? args.a : args.b);
+      const con = ctx.cmd.template === 'line console 0';
+      if (!con && !inRange(args.a, 0, 15)) return outOfRange(ctx, 'a', 0, 15);
+      if (args.b !== undefined && !inRange(args.b, args.a, 15)) return outOfRange(ctx, 'b', args.a, 15);
       sess.mode = 'line';
       sess.ctx = { line: con ? 'con' : 'vty' };
       return done();
@@ -269,6 +258,23 @@ export function ospfHandle(handler, ctx) {
       const w = ctx.line.split(/\s+/).slice(2).map(x => x.toLowerCase());
       dev.vty ||= { acl: null, transport: ['ssh'] };
       dev.vty.transport = w.includes('all') ? ['ssh', 'telnet'] : w.includes('none') ? [] : w;
+      dev.vty.all = w.includes('all');
+      mut(ctx);
+      return done();
+    }
+    case 'line-login': {
+      const local = /local\s*$/i.test(ctx.line), con = sess.ctx.line === 'con';
+      if (con && !local) L.push("% Login disabled on line 0, until 'password' is set");
+      if (con) note('training image: this console lets you in without a login, so the line is not stored.');
+      else if (!local) note("training image: the vty lines keep \"login local\". On a device, \"login\" asks for a password of the line, and IOS says for each line that login is disabled until 'password' is set.");
+      return done();
+    }
+    case 'line-sync': lineOf(dev, sess).sync = !/^no\s/i.test(ctx.line); mut(ctx); return done();
+    case 'line-timeout': {
+      if (args.m > 35791) return outOfRange(ctx, 'm', 0, 35791);
+      if (args.s > 2147483) return outOfRange(ctx, 's', 0, 2147483);
+      const [m, s] = [args.m, args.s ?? 0];
+      lineOf(dev, sess).timeout = m === 10 && !s ? undefined : `${m} ${s}`; // ten minutes is what every line has
       mut(ctx);
       return done();
     }
@@ -289,9 +295,10 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ospf-net': {
-      const wild = args.wild >>> 0;
+      const wild = wildcardMeant(args), masked = wild !== args.wild >>> 0;
       const addr = (args.addr & ~wild) >>> 0;
       const area = args.area;
+      if (masked) L.push(remark(`trainer: this command expects a wildcard mask, and you typed a subnet mask. IOS turns it around: stored as network ${fmtIp(addr)} ${fmtIp(wild)} area ${area.text}.`));
       const same = o.nets.find(n => n.addr === addr && n.wild === wild);
       // a statement that narrows an existing one into another area moves those interfaces (IOS logs AREACHG)
       const cover = sortNets([...o.nets]).filter(n => n !== same && wildcardMatch(addr, n.addr, n.wild) && wildBits(n.wild) >= wildBits(wild))[0];
@@ -305,7 +312,7 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ospf-nonet': {
-      const wild = args.wild >>> 0;
+      const wild = wildcardMeant(args);
       const addr = (args.addr & ~wild) >>> 0;
       const before = o.nets.length;
       o.nets = o.nets.filter(n => !(n.addr === addr && n.wild === wild && n.area === args.area.area));
@@ -313,7 +320,6 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ospf-passive': case 'ospf-nopassive': {
-      if (!hasIf(dev, args.if)) return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.toLowerCase().lastIndexOf(' ') + 1) };
       const passive = handler === 'ospf-passive';
       if (o.passiveDefault) o.active = passive ? o.active.filter(n => n !== args.if) : [...new Set([...o.active, args.if])];
       else o.passive = passive ? [...new Set([...o.passive, args.if])] : o.passive.filter(n => n !== args.if);
@@ -328,9 +334,9 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ospf-refbw': case 'ospf-norefbw': {
-      if (handler === 'ospf-refbw' && !inRange(args.ref, 1, 4294967)) return caretAt(ctx, args.ref);
+      if (handler === 'ospf-refbw' && !inRange(args.ref, 1, 4294967)) return outOfRange(ctx, 'ref', 1, 4294967);
       o.refBw = handler === 'ospf-refbw' ? args.ref : 100;
-      L.push('% OSPF: Reference bandwidth is changed.', '        Please ensure reference bandwidth is consistent across all routers');
+      L.push('% OSPF: Reference bandwidth is changed.', '        Please ensure reference bandwidth is consistent across all routers.');
       mut(ctx);
       return done();
     }
@@ -350,7 +356,7 @@ export function ospfHandle(handler, ctx) {
       const field = { 'ospf-if-cost': 'cost', 'ospf-if-hello': 'hello', 'ospf-if-dead': 'dead', 'ospf-if-pri': 'pri' }[handler];
       if (!no) {
         const [a, b] = field === 'pri' ? [0, 255] : [1, 65535];
-        if (!inRange(args.v, a, b)) return caretAt(ctx, args.v);
+        if (!inRange(args.v, a, b)) return outOfRange(ctx, 'v', a, b);
       }
       c.ospf ||= {};
       if (no) delete c.ospf[field];
@@ -367,7 +373,7 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ospf-if-area': {
-      if (!inRange(args.pid, 1, 65535)) return caretAt(ctx, args.pid);
+      if (!inRange(args.pid, 1, 65535)) return outOfRange(ctx, 'pid', 1, 65535);
       const c = ifCfg(dev, sess);
       c.ospf ||= {};
       c.ospf.area = { pid: args.pid, area: args.area.area, text: args.area.text };
@@ -384,20 +390,27 @@ export function ospfHandle(handler, ctx) {
     case 'ospf-if-mtuign': { const c = ifCfg(dev, sess); c.ospf ||= {}; c.ospf.mtuIgnore = !no; mut(ctx); return done(); }
     case 'if-ipmtu': {
       const c = ifCfg(dev, sess);
-      if (!no && !inRange(args.v, 68, 1500)) return caretAt(ctx, args.v);
+      if (!no && !inRange(args.v, 68, 1500)) return outOfRange(ctx, 'v', 68, 1500);
       if (no) delete c.mtu; else c.mtu = args.v;
       mut(ctx);
       return done();
     }
     case 'if-bw': {
       const c = ifCfg(dev, sess);
-      if (!no && !inRange(args.v, 1, 10000000)) return caretAt(ctx, args.v);
+      if (!no && !inRange(args.v, 1, 10000000)) return outOfRange(ctx, 'v', 1, 10000000);
       if (no) delete c.bw; else c.bw = args.v;
       mut(ctx);
       return done();
     }
     default: return null;
   }
+}
+
+/** The wildcard of a "network" line. IOS turns a subnet mask around, and reads 0.0.0.0 0.0.0.0 as every address. */
+function wildcardMeant({ addr, wild }) {
+  const m = wild >>> 0, inv = ~m >>> 0;
+  if (!m) return addr ? 0 : 0xffffffff;
+  return inv && !((inv & (inv + 1)) >>> 0) ? inv : m;
 }
 
 /** Answer to a pending [confirm]-style question (clear ip ospf process). */
@@ -451,9 +464,15 @@ export function routerOspfConfig(d) {
 }
 
 export function lineConfig(d) {
-  const v = d.vty || { acl: null, transport: ['ssh'] };
-  const tr = v.transport.length === 0 ? 'none' : v.transport.length > 1 ? 'all' : v.transport[0];
-  return ['line con 0', ' logging synchronous', 'line vty 0 4', ...(v.acl ? [` access-class ${v.acl} in`] : []), ' login local', ` transport input ${tr}`, '!'];
+  return ['line con 0', ...lineExtras(d.con || { sync: true }), ...vtyLines(d.vty || { acl: null, transport: ['ssh'] }), '!'];
+}
+
+const lineExtras = l => [...(l.timeout ? [` exec-timeout ${l.timeout}`] : []), ...(l.sync ? [' logging synchronous'] : [])];
+
+/** The vty section of the configuration. IOS writes telnet before ssh, and "all" only where "all" was typed. */
+export function vtyLines(v) {
+  const tr = !v.transport.length ? 'none' : v.all ? 'all' : v.transport.length > 1 ? 'telnet ssh' : v.transport[0];
+  return ['line vty 0 4', ...(v.acl ? [` access-class ${v.acl} in`] : []), ...lineExtras(v), ' login local', ` transport input ${tr}`];
 }
 
 // ------------------------------------------------------------------ show renderers
@@ -484,7 +503,7 @@ export function showIpOspfInterfaceBrief(eng, d) {
 function ifLineState(eng, d, name) {
   const cfg = d.ports[name] || d.subifs?.[name];
   const port = d.ports[parentIf(name)];
-  const admin = d.subifs?.[name] ? !cfg.adminUp : !port.adminUp;
+  const admin = !cfg.adminUp || !port.adminUp;
   const up = l3Ifaces(eng, d).find(i => i.name === name)?.up ?? eng.portUp(d.id, parentIf(name));
   return `${longIf(name)} is ${admin ? 'administratively down' : up ? 'up' : 'down'}, line protocol is ${!admin && up ? 'up' : 'down'}`;
 }
@@ -494,7 +513,6 @@ export function showIpOspfInterface(eng, d, only) {
   const rt = rtOf(eng, d);
   const ifs = ospfIfaces(eng, d);
   if (only) {
-    if (!d.ports[only] && !d.subifs?.[only]) return ['% Invalid input detected: no such interface'];
     if (!ifs.some(I => I.name === only)) return [`${ifLineState(eng, d, only)} `, '  OSPF not enabled on this interface'];
   }
   const L = [];
@@ -540,7 +558,7 @@ export function showIpOspf(eng, d) {
   const o = d.ospf;
   if (!o) return [];
   const rt = rtOf(eng, d);
-  if (!rt || rt.rid === null) return [` Routing Process "ospf ${o.pid}" with ID 0.0.0.0`, ' %OSPF: Router process is not running, router-id not configured'];
+  if (!rt || rt.rid === null) return [` %OSPF: Router process ${o.pid} is not running, please configure a router-id`];
   const ifs = ospfIfaces(eng, d);
   const areas = attachedAreas(ifs);
   const allAreas = [...new Set(ifs.map(I => I.area))].sort((a, b) => a - b);

@@ -14,7 +14,7 @@ import { Campaign, restoreShift } from './campaign.js';
 import { rehearse } from './relief.js';
 import { walkFindings } from './packet-walk.js';
 import { Coach } from './coach.js';
-import { execute, saveFile as cliSave, createSession } from '../cli/index.js';
+import { execute, saveFile as cliSave, createSession, activeSession } from '../cli/index.js';
 import { emptyProgress, recordMission, recordChallenge, recordTransfer, PROGRESS_KEY } from './progress.js';
 import { Store, PREFIX, SAVE_KEY, SETTINGS_KEY, LESSON_KEY, tabKey, isTabKey } from './store.js';
 import { EXAM_KEY, openRecord, standing, dueList, missedList } from './exam.js';
@@ -35,7 +35,7 @@ import { bank } from '../exam/index.js';
 import { LESSONS, lessonById } from '../content/lessons.js';
 import { lessonRecord, priorCase } from './lesson.js';
 import * as S from '../ui/screens.js';
-import { h, ask } from '../ui/dom.js';
+import { h, ask, saveFile } from '../ui/dom.js';
 import { payoff, Scene, Toll } from './payoff.js';
 
 export class App {
@@ -213,13 +213,7 @@ export class App {
 
   resetAll() { this.store.wipe(); location.reload(); }
 
-  exportTelemetry() {
-    const blob = new Blob([this.telemetry.export()], { type: 'application/json' });
-    const a = h('a', { href: URL.createObjectURL(blob), download: `signalzero-playtest-${new Date().toISOString().slice(0, 10)}.json` });
-    document.body.append(a);
-    a.click();
-    a.remove();
-  }
+  exportTelemetry() { saveFile(`signalzero-playtest-${new Date().toISOString().slice(0, 10)}.json`, this.telemetry.export()); }
 
   reportTransfer(id, note) { recordTransfer(this.progress, id, note); this.saveProgress(); }
 
@@ -598,7 +592,7 @@ export class App {
     this.campaign?.markBefore();
     this.challenge?.markBefore();
     let r;
-    const before = eng.s.changeSeq;
+    const before = eng.s.changeSeq, asked = activeSession(sess).confirm; // Enter alone can be an answer
     try { r = execute(eng, sess, line); } catch (e) { console.error(e); r = { lines: [`% internal simulator error: ${e.message}`] }; }
     const last = eng.s.events[eng.s.events.length - 1];
     const told = last?.type === 'command' ? last : {};
@@ -615,7 +609,7 @@ export class App {
     this.sound.key();
     this.evaluate('command');
     this.world.sync(eng, this.view());
-    if (line.trim()) this.touchedNetwork();
+    if (line.trim() || asked) this.touchedNetwork();
     return r;
   }
 

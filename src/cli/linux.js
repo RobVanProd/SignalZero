@@ -10,7 +10,7 @@ import { parseZone, checkzoneOutput } from '../engine/parsers/zone.js';
 import { parseNetplan, renderNetplan } from '../engine/parsers/netplan.js';
 import { pidOf, wallClock } from '../engine/engine.js';
 import { linuxInet6Lines, linuxRoute6, linuxNeigh6, LO_INET6 } from './host6.js';
-import { sshConnect, parseOpenSsh, OPENSSH_USAGE } from './ssh.js'; // ---- ospf (Act II)
+import { sshConnect, parseOpenSsh, sshVersion } from './ssh.js'; // ---- ospf (Act II)
 import { ipRoute, ipNeigh } from './iproute.js';
 import { cut, bashWords, takeRedirects, throughFilter, runChain, unixOptions } from './shell.js';
 import { pingLinux, traceLinux, tracepathLinux, digCmd, nslookupLinux, curlLinux, ssCmd, simNote, BIND } from './linux-net.js';
@@ -203,7 +203,7 @@ function ipCmd(eng, d, args0) {
   const devAt = rest.indexOf('dev');
   const only = devAt >= 0 ? rest[devAt + 1] : rest.find(x => !['up', 'primary', 'dynamic', 'permanent'].includes(x));
   if (only && only !== 'lo' && only !== d.nic) return [`Device "${only}" does not exist.`];
-  const flagsOf = `BROADCAST,MULTICAST,UP${up ? ',LOWER_UP' : ''}`;
+  const flagsOf = up ? 'BROADCAST,MULTICAST,UP,LOWER_UP' : 'NO-CARRIER,BROADCAST,MULTICAST,UP'; // iproute2 6.1 with the other end of the cable down
   const state = up ? 'UP' : 'DOWN';
   const v6 = fam !== 4 && hostV6Enabled(d);
   const v6Lines = v6 ? linuxInet6Lines(eng, d) : [];
@@ -624,8 +624,9 @@ function linuxCommand(eng, sess, cmd, args, input) {
     // ---- ospf (Act II): OpenSSH client
     case 'ssh': {
       const a = parseOpenSsh(args, sess.user || 'root');
-      if (a.usage || a.error) return out([...(a.error ? [`ssh: ${a.error}`] : []), ...OPENSSH_USAGE], 255);
-      const r = sshConnect(eng, d, { user: a.user, host: a.host, port: a.port, client: 'openssh' });
+      if (a.version) return out(sshVersion(d));
+      if (a.lines) return out(a.lines, 255);
+      const r = sshConnect(eng, d, { user: a.user, host: a.host, port: a.port, v6: a.v6, client: 'openssh' });
       return { lines: r.lines, code: r.ok ? 0 : 255, ...(r.ok ? { sshOpen: r.open } : {}) };
     }
     case 'pwd': return out([sess.cwd]);

@@ -8,7 +8,8 @@ import { objective } from '../../exam/syllabus.js';
 import { search } from '../../exam/search.js';
 import { standing, COURSE, ORDER, previewQuestion } from '../../game/exam.js';
 import { fieldFor } from '../../field/index.js';
-import { blocks } from './blocks.js';
+import { gloss, abbreviations } from '../../exam/gloss.js';
+import { blocks, table } from './blocks.js';
 import { manualGuide } from './section.js';
 import { TRAINING } from '../../content/training.js';
 import { practiceExperiment } from '../practice-experiment.js';
@@ -27,6 +28,15 @@ function contents(x, cur) {
     clear(hits).append(...(found.length ? found.map(f => h('button', { class: 'x-hit', type: 'button', onclick: () => x.show('manual', { objective: f.obj, section: f.id }) }, h('b', {}, `${f.obj} · ${f.title}`), h('small', {}, f.text))) : [h('p', { class: 'small muted' }, 'Nothing found.')]));
   } });
   return h('nav', { class: 'x-side scroll', 'aria-label': 'Contents of the manual' }, input, hits, list);
+}
+
+/** The same context for one section, in which every abbreviation can be asked once. */
+const asking = (ctx, id) => { const seen = new Set(); return { ...ctx, gloss: (text, whole) => gloss(id, text, seen, whole) }; };
+
+/** All abbreviations of the page in one list, closed until somebody wants it. */
+function letters(x, id, pages) {
+  const rows = abbreviations(id, pages.map(s => s.body)).map(w => [w.a, w.t, w.m]);
+  return h('details', { class: 'x-letters' }, h('summary', {}, `The ${rows.length} abbreviations on this page`), table({ table: { cols: ['Short', 'Long', 'What it is'], rows, cover: 1 } }, x.ctx));
 }
 
 export function manual(x, { objective: id = null, section = null, oneSection = x.oneSection } = {}) {
@@ -51,7 +61,7 @@ export function manual(x, { objective: id = null, section = null, oneSection = x
   const page = h('article', { class: 'x-page sheet holes', 'aria-label': `${id} ${o.title}` },
     h('header', {}, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), PLACE.org), h('span', {}, `Form ${FORMS.manual[0]} · Manual ${id}`)), h('h2', {}, o.title), h('p', { class: 'x-verb' }, VERB[o.verb])),
     topic && practiceExperiment(topic, () => x.host.field(topic.bench), { manual: true }),
-    pages.map(s => h('section', { id: `s-${s.id}`, tabindex: -1 }, h('h3', {}, s.title), blocks(s.body, x.ctx))), foot);
+    pages.map(s => h('section', { id: `s-${s.id}`, tabindex: -1 }, h('h3', {}, s.title), blocks(s.body, asking(x.ctx, id)))), letters(x, id, pages), foot);
   const marks = h('ul', { class: 'x-points' }, st.points.map(p => h('li', { class: p.state }, h('i', { 'aria-hidden': 'true' }), p.text, h('span', { class: 'vh' }, { held: ', held', once: ', right once', seen: ', missed or guessed', fading: ', fading', new: ', not asked yet' }[p.state]))));
   const margin = h('aside', { class: 'x-margin scroll' }, left ? h('button', { class: 'btn small', type: 'button', onclick: () => x.show(left.name, left.args) }, `Back to: ${left.view.title}`) : null, h('h4', { 'aria-level': 3 }, 'On this page'), h('div', { class: 'x-jump' }, pages.map(s => h('button', { class: 'linkish', type: 'button', onclick: () => jump(s.id) }, s.title))), h('button', { class: 'btn primary small', type: 'button', onclick: practice }, `Practice ${id}`, icon('go')),
     h('h4', { 'aria-level': 3 }, `${st.n.held} of ${st.total} held`), marks);

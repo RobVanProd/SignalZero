@@ -264,11 +264,41 @@ test('IOS running-config and show ipv6 route after the reference fix', () => {
   assert.match(text(run('EDGE-RTR', 'ping 2001:db8:abcd::1')), /% No valid route for destination\nSuccess rate is 0 percent \(0\/1\)/);
   run('EDGE-RTR', 'configure terminal', 'ipv6 route ::/0 2001:db8:ffff:1::1', 'end');
   // a link-local destination: IOS asks for the output interface
-  assert.equal(text(run('EDGE-RTR', 'ping fe80::1')), 'Output Interface: ');
-  assert.match(text(run('EDGE-RTR', 'g0/0')), /!!!!!/);
+  const ask = run('EDGE-RTR', 'ping fe80::1');
+  assert.deepEqual([text(ask), ask.prompt], ['', 'Output Interface: '], 'the question stands where the prompt was');
+  for (const wrong of ['foo', 'g0/0', 'GigabitEthernet 0/0', 'GigabitEthernet0/9']) {
+    const r = run('EDGE-RTR', wrong);
+    assert.deepEqual([text(r), r.prompt], ['% Invalid interface. Use full interface name without spaces (e.g. Serial0/1)', 'Output Interface: '], `${wrong}: refused and asked again`);
+  }
+  assert.match(text(run('EDGE-RTR', 'gigabitethernet0/0')), /timeout is 2 seconds:\nPacket sent with a source address of FE80::[0-9A-F:]+%GigabitEthernet0\/0\n!!!!!/);
+  run('EDGE-RTR', 'ping fe80::1');
+  assert.equal(run('EDGE-RTR', '').prompt, 'EDGE-RTR#', 'an empty line gives up');
 });
 
 // ------------------------------------------------------------------ hosts: Windows and Ubuntu output
+
+test('ipv6 address: eui-64 behind a long prefix, link-local without its keyword, an overlap, and addresses no interface can have', () => {
+  const { eng, run } = solved(), port = eng.s.devices['EDGE-RTR'].ports['Gi0/2'];
+  run('EDGE-RTR', 'enable', 'configure terminal', 'interface g0/2');
+  assert.equal(text(run('EDGE-RTR', 'ipv6 address 2001:db8:77::/96 eui-64')), '');
+  const iid = eui64(port.mac), mine = l3Ifaces6(eng, eng.s.devices['EDGE-RTR']).find(i => i.name === 'Gi0/2').addrs[0];
+  assert.deepEqual([mine.addr, mine.len], [`20010db8007700000000000 0${iid.slice(8)}`.replace(' ', ''), 96], 'the prefix wins, the last 32 bits are those of the interface ID');
+  assert.equal(text(run('EDGE-RTR', 'ipv6 address fe80::9/64')), '% Link local requires link-local keyword');
+  assert.equal(text(run('EDGE-RTR', 'ipv6 address 2001:db8:42:10::99/64')), '%GigabitEthernet0/2: Error: 2001:DB8:42:10::/64 is overlapping with 2001:DB8:42:10::/64 on GigabitEthernet0/1.10');
+  for (const line of ['ipv6 address ff02::1/64', 'ipv6 address ::1/128']) {
+    const r = run('EDGE-RTR', line);
+    assert.deepEqual([text(r).startsWith('simulator:'), r.lines[0].sim], [true, true], line);
+  }
+  assert.equal(port.ipv6.addrs.length, 1);
+});
+
+test('a game saved while the question for the output interface was still a line of its own goes on with it', () => {
+  const { eng } = solved(), sess = createSession(eng, 'EDGE-RTR');
+  execute(eng, sess, 'enable');
+  sess.pending = { kind: 'ping6-oif', line: 'ping fe80::1', dst: six('fe80::1') };
+  assert.match(text(execute(eng, sess, 'GigabitEthernet0/0')), /!!!!!/);
+  assert.equal(sess.pending, null);
+});
 
 test('Windows after SLAAC: IPv6, temporary and link-local addresses, IPv6 gateway first, DHCPv6 lines in /all', () => {
   const { run } = solved();
@@ -341,7 +371,7 @@ test('resolvers: Windows asks for AAAA only with a global IPv6 address; glibc al
   const c = text(run('DISPATCH-01', 'curl https://backup6.example.net/health'));
   assert.match(c, /^curl: \(6\) Could not resolve host: backup6\.example\.net/, 'Windows sent no AAAA query (link-local only)');
   assert.match(text(run('DISPATCH-01', 'nslookup backup6.example.net')), /Name: {4}backup6\.example\.net\nAddress: {2}2001:db8:203::20\n/);
-  assert.match(text(run('DISPATCH-01', 'nslookup -type=AAAA backup6.example.net')), /backup6\.example\.net\tAAAA IPv6 address = 2001:db8:203::20/);
+  assert.match(text(run('DISPATCH-01', 'nslookup -type=AAAA backup6.example.net')), /^Name: {4}backup6\.example\.net\nAddress: {2}2001:db8:203::20$/m);
   const v = text(run('CORE-SRV', 'curl -v https://backup6.example.net/health'));
   assert.match(v, /\* IPv6: 2001:db8:203::20\n\* IPv4: \(none\)\n\* {3}Trying \[2001:db8:203::20\]:443\.\.\.\n\* Immediate connect fail for 2001:db8:203::20: Network is unreachable\n\* Failed to connect to backup6\.example\.net port 443 after 0 ms: Couldn't connect to server\n\* Closing connection\ncurl: \(7\) Failed to connect to backup6\.example\.net port 443 after 0 ms: Couldn't connect to server/, 'glibc returned the AAAA; connect() fails at once');
   assert.match(text(run('CORE-SRV', 'ping -4 backup6.example.net')), /ping: backup6\.example\.net: No address associated with hostname/);
@@ -363,7 +393,7 @@ test('address selection and Happy Eyeballs: IPv6 preferred once usable; a broken
   const he = text(run('DISPATCH-01', 'curl -v https://portal.example.net/'));
   assert.match(he, /\* Host portal\.example\.net:443 was resolved\.\n\* IPv6: 2001:db8:203::80\n\* IPv4: 203\.0\.113\.80\n\* {3}Trying \[2001:db8:203::80\]:443\.\.\.\n\* {3}Trying 203\.0\.113\.80:443\.\.\.\n\* Connected to portal\.example\.net \(203\.0\.113\.80\) port 443/);
   assert.match(he, /Welcome to City Clinic guest Wi-Fi/);
-  assert.match(text(run('DISPATCH-01', 'curl -6 https://portal.example.net/')), /curl: \(28\) Failed to connect to portal\.example\.net port 443 after 21\d+ ms: Timed out/);
+  assert.match(text(run('DISPATCH-01', 'curl -6 https://portal.example.net/')), /curl: \(28\) Failed to connect to portal\.example\.net port 443 after 21\d+ ms: Could not connect to server/);
   assert.equal(httpOk(eng, 'CORE-SRV', 'https://backup6.example.net/health'), false, 'an IPv6-only name has nothing to fall back to');
 });
 

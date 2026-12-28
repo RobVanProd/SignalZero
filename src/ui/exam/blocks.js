@@ -6,12 +6,18 @@ import { icon } from '../icons.js';
 import { inline, marked, plain, unmarked } from '../../exam/markup.js';
 import { objective } from '../../exam/syllabus.js';
 
-/** Inline text to nodes. */
+/** An abbreviation that can be asked: a tap writes behind it what it stands for, another takes that away again. */
+function abbr(w) {
+  const long = h('span', { class: 'x-long hidden' }, ` (${w.t}: ${w.m})`);
+  return [h('abbr', { class: 'x-abbr', title: `${w.t}: ${w.m}`, onclick: () => long.classList.toggle('hidden') }, w.text), long];
+}
+
+/** Inline text to nodes. With `ctx.gloss` abbreviations say what they stand for (manual pages only). */
 export function rich(text, ctx = {}) {
-  return inline(text).map(x => {
+  return inline(text).flatMap(x => {
     if (x.t === 'b') return h('b', {}, x.v);
-    if (x.t === 'code') return h('code', {}, x.v.split(/((?<![^ ])-\S+)/).filter(Boolean).map(w => (/^-./.test(w) ? h('span', { class: 'nb' }, w) : w))); // "-ano" stays in one piece
-    if (x.t !== 'ref') return x.v;
+    if (x.t === 'code') return h('code', {}, x.v.split(/( )/).filter(Boolean).map(w => (/^-./.test(w) ? h('span', { class: 'nb' }, w) : w))); // "-ano" stays in one piece
+    if (x.t !== 'ref') return ctx.gloss ? ctx.gloss(x.v, plain(text)).flatMap(p => (typeof p === 'string' ? p : abbr(p))) : x.v;
     const o = objective(x.to);
     const label = x.v !== x.to ? x.v : o ? `${o.id} ${o.title}` : ctx.incident?.(x.to)?.name || x.to;
     if (ctx.quiet || (!o && !ctx.incident?.(x.to)?.go)) return label;

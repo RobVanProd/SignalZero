@@ -5,16 +5,16 @@ import { macWindows } from '../engine/model.js';
 import { band } from '../engine/wireless.js';
 import { carriesVPN, innerMtu } from '../engine/vpn.js';
 import { hostAddr } from '../engine/routing.js';
-import { dhcpClient, applyDhcpResult, dhcpRelease, resolveName, queryDns, reverseName, lastAsked, parseUrl, leaseTimes, resolveName6, lookupHost, asksAaaa } from '../engine/services.js';
+import { dhcpClient, applyDhcpResult, dhcpRelease, resolveName, queryDns, reverseName, lastAsked, parseUrl, leaseTimes, resolveName6, lookupHost, asksAaaa, ownAddresses } from '../engine/services.js';
 import { wallClock } from '../engine/engine.js';
 import { cut, winCommandWords, winOptions, throughFilter, runChain, recentTcp, remark } from './shell.js';
-import { curlRun, curlOutput, curlTimeout, curlNoAnswer, hostHeader, httpReason } from './curl.js';
+import { curlRun, curlOutput, curlTimeout, curlNoAnswer, curlVersion, hostHeader, httpHeaders, httpReason } from './curl.js';
 // ---- ipv6
 import { fmtIp6, parseIp6, parseIp6Zone, fmtAddr, isLinkLocal6, LOOPBACK6 } from '../engine/ipv6.js';
 import { hostAddr6, hostV6Enabled } from '../engine/net6.js';
 import { winIpconfig6, winRoutePrint6, winNetshNeighbors, winNetshAddresses, winIfIndex } from './host6.js';
 import { neighbors, flushNeigh } from '../engine/neighbor.js';
-import { sshConnect, parseOpenSsh, OPENSSH_USAGE } from './ssh.js'; // ---- ospf (Act II)
+import { sshConnect, parseOpenSsh, sshVersion } from './ssh.js'; // ---- ospf (Act II)
 
 /** opts.user: a session opened over SSH (Windows OpenSSH Server, default shell cmd.exe). */
 export function winSession(dev, opts = {}) {
@@ -28,7 +28,7 @@ const HELP = [
   'Supported commands on this training image:',
   '  ipconfig [/all | /release | /renew | /flushdns | /displaydns]',
   '  ping [-4|-6] [-n count] [-l size] [-f] [-i TTL] <host>',
-  '  tracert [-4|-6] [-d] [-h hops] <host>     pathping [-q queries] <host>',
+  '  tracert [-4|-6] [-d] [-h hops] <host>     pathping [-4|-6] [-q queries] <host>',
   '  nslookup [-type=A|AAAA|NS|SOA|MX|TXT|PTR] <name or address> [server]',
   '  curl [-4|-6] [-v] [-i] [-I] [-k] [-s] [-o file] [-w format] [-m seconds] <url>',
   '  arp -a     route print [-4|-6]     netstat -ano     hostname     getmac     cls',
@@ -38,6 +38,9 @@ const HELP = [
   '  Filters and chains:  ipconfig /all | findstr DNS     ipconfig /release && ipconfig /renew',
 ];
 
+// Without a DNS server, Windows with IPv6 falls back to three site-local addresses that were once reserved for this.
+const NO_DNS = [1, 2, 3].map(n => `fec0:0:0:ffff::${n}`);
+const NO_DNS_NOTE = 'trainer: the fec0 addresses are placeholders. Windows shows them when it has no DNS server.';
 function adapterTitle(d) { return d.nic === 'wlan0' ? 'Wireless LAN adapter Wi-Fi:' : 'Ethernet adapter Ethernet:'; }
 function adapterName(d) { return d.nic === 'wlan0' ? 'Wi-Fi' : 'Ethernet'; }
 /**
@@ -55,6 +58,14 @@ function fmtWinTime(t) {
   const w = wallClock(t);
   const h12 = w.hh % 12 === 0 ? 12 : w.hh % 12;
   return `${w.dow}, ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(w.mon)]} ${w.day}, ${w.year} ${h12}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')} ${w.hh < 12 ? 'AM' : 'PM'}`;
+}
+
+const IPCONFIG_USAGE = ['USAGE:', '    ipconfig [/allcompartments] [/? | /all | ', ...['/renew [adapter] | /release [adapter] |', '/renew6 [adapter] | /release6 [adapter] |', '/flushdns | /displaydns | /registerdns |', '/showclassid adapter |', '/setclassid adapter [classid] |', '/showclassid6 adapter |', '/setclassid6 adapter [classid] ]'].map(x => ' '.repeat(33) + x),
+  '', 'where', '    adapter             Connection name ', '                       (wildcard characters * and ? allowed, see examples)'];
+/** A pattern with * and ?, the way Windows tools take it, as a test for a whole text. */
+function wildcard(pattern) {
+  const re = new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`, 'i');
+  return text => re.test(text);
 }
 
 function ipconfig(eng, d, all) {
@@ -97,9 +108,9 @@ function ipconfig(eng, d, all) {
   if (all) {
     L.push(...v6.iaid); // ---- ipv6: DHCPv6 IAID / Client DUID
     const dns = a.dns || [];
-    L.push(`${dots('DNS Servers')}${dns.length ? fmtIp(dns[0]) : ''}`);
-    for (const x of dns.slice(1)) L.push(`${' '.repeat(39)}${fmtIp(x)}`);
-    L.push(`${dots('NetBIOS over Tcpip.')}Enabled`);
+    const shown = dns.length ? dns.map(fmtIp) : hostV6Enabled(d) ? NO_DNS.map(x => `${x}%1`) : [''];
+    L.push(`${dots('DNS Servers')}${shown[0]}`, ...shown.slice(1).map(x => `${' '.repeat(39)}${x}`), `${dots('NetBIOS over Tcpip.')}Enabled`);
+    if (/^fec0/.test(shown[0])) L.push({ t: 'note', text: NO_DNS_NOTE });
   }
   return L;
 }
@@ -118,6 +129,11 @@ function pickTarget(eng, d, target, fam) {
   if (/^localhost$/i.test(target)) { // answered by the PC itself, under its own name; ::1 comes first when IPv6 is on
     const v6 = fam !== 4 && hostV6Enabled(d);
     return { v6, res: { ok: true, addr: v6 ? LOOPBACK6 : parseIp('127.0.0.1'), name: d.hostname } };
+  }
+  const own = ownAddresses(eng, d, target);
+  if (own) {
+    const v6 = fam !== 4 && !!own.v6;
+    return fam === 6 && !v6 ? { res: { ok: false, error: 'family' } } : { v6, res: { ok: true, addr: v6 ? own.v6 : own.v4, ...(v6 && isLinkLocal6(own.v6) ? { zone: String(winIfIndex(d)) } : {}), name: d.hostname } };
   }
   const lit6 = parseIp6Zone(target);
   if (lit6) return fam === 4 ? { res: { ok: false, error: 'family' } } : { v6: true, res: { ok: true, addr: lit6.addr, zone: lit6.zone, literal: true, name: target } };
@@ -140,11 +156,16 @@ function idleOptions(tool, opt, letters) {
   return used.length ? [simNote(`${used.join(' and ')} ${used.length > 1 ? 'are real options' : 'is a real option'} of ${tool}, but ${used.length > 1 ? 'they have' : 'it has'} no effect here.`)] : [];
 }
 
+/** "/?" asks for help: the usage, without an error line. */
+const asksHelp = args => /^[-/]\?$/.test(args[0] ?? '');
+const shortHelp = simNote('the real help also explains each option.');
+
 const PING_USAGE = ['Usage: ping [-t] [-a] [-n count] [-l size] [-f] [-i TTL] [-v TOS]', '            [-r count] [-s count] [[-j host-list] | [-k host-list]]', '            [-w timeout] [-R] [-S srcaddr] [-c compartment] [-p]', '            [-4] [-6] target_name'];
 const PING_MAX = 50; // more echoes than anyone reads
 const MTU = 1500;
 
 function ping(eng, d, args) {
+  if (asksHelp(args)) return { lines: ['', ...PING_USAGE, shortHelp], code: 0 };
   const { opt, rest, bad, missing } = winOptions(args, { takes: 'nliwvrsSjkc', flags: 'taf46Rp' });
   if (bad) return { lines: [`Bad option ${bad}.`, '', ...PING_USAGE], code: 1 };
   if (missing) return { lines: [`Value must be supplied for option ${missing}.`, '', ...PING_USAGE], code: 1 };
@@ -153,6 +174,7 @@ function ping(eng, d, args) {
   }
   const target = rest[0];
   if (!target) return { lines: ['', ...PING_USAGE], code: 1 };
+  if (rest.length > 1) return { lines: [`Bad parameter ${rest[1]}.`, { t: 'note', text: 'trainer: nothing was sent. ping takes one target and no port, because ICMP has no ports. To test a TCP port, use curl.' }], code: 1 };
   const fam = opt['6'] ? 6 : opt['4'] ? 4 : null;
   const count = opt.t ? 8 : Math.min(PING_MAX, Number(opt.n ?? 4));
   const size = Number(opt.l ?? 32);
@@ -209,7 +231,7 @@ function ping(eng, d, args) {
     L.push(v6 ? `Reply from ${F(r.responderIp)}: time${ms < 1 ? '<1' : '='}${ms < 1 ? '' : ms}ms` : `Reply from ${fmtIp(r.responderIp)}: bytes=${size} time${ms < 1 ? '<1' : '='}${ms < 1 ? '' : ms}ms TTL=${r.ttl}`);
   }
   L.push('', `Ping statistics for ${F(ip)}:`, `    Packets: Sent = ${count}, Received = ${recv}, Lost = ${lost} (${Math.round((lost / count) * 100)}% loss),`);
-  if (rtts.length) L.push('Approximate round trip times in milli-seconds:', `    Minimum = ${Math.min(...rtts)}ms, Maximum = ${Math.max(...rtts)}ms, Average = ${Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length)}ms`);
+  if (rtts.length) L.push('Approximate round trip times in milli-seconds:', `    Minimum = ${Math.min(...rtts)}ms, Maximum = ${Math.max(...rtts)}ms, Average = ${Math.floor(rtts.reduce((a, b) => a + b, 0) / rtts.length)}ms`);
   if (opt.t) L.push('Control-C', '^C', simNote('ping -t keeps sending until you press Ctrl+C. The simulator stopped it after 8 echoes, as if you had. Use -n N to choose the count.'));
   else if (Number(opt.n) > PING_MAX) L.push(simNote(`stopped after ${PING_MAX} echoes.`));
   if (tooBig) L.push({ t: 'note', text: `trainer: -f forbids fragmentation, and ${size} bytes of data + 28 bytes of IP and ICMP headers do not fit in a ${limit}-byte packet. The largest size that fits is ${limit - 28}.` });
@@ -226,8 +248,12 @@ function ping(eng, d, args) {
 /** The heading of a trace: a name takes two lines and a colon, a bare address one line without. */
 const traceHead = (res, addr, max) => (res.literal ? [`Tracing route to ${addr} over a maximum of ${max} hops`] : [`Tracing route to ${res.name} [${addr}]`, `over a maximum of ${max} hops:`]);
 
+/** ping refuses a second target; what tracert and pathping really print is not known, so the game says what was left out. */
+const surplusWord = (tool, rest) => (rest.length > 1 ? [{ t: 'note', text: `trainer: only ${rest[0]} was traced, "${rest.slice(1).join(' ')}" was not used. ${tool} takes one target and no port, because it sends ICMP. To test a TCP port, use curl.` }] : []);
+
 function tracert(eng, d, args) {
   const USAGE = ['Usage: tracert [-d] [-h maximum_hops] [-j host-list] [-w timeout]', '               [-R] [-S srcaddr] [-4] [-6] target_name'];
+  if (asksHelp(args)) return { lines: ['', ...USAGE, shortHelp], code: 0 };
   const { opt, rest, bad, missing } = winOptions(args, { takes: 'hjwS', flags: 'dR46' });
   if (bad) return { lines: [`${bad} is not a valid command option.`, '', ...USAGE], code: 1 };
   if (missing) return { lines: [`A value must be supplied for option ${missing}.`, '', ...USAGE], code: 1 };
@@ -239,7 +265,7 @@ function tracert(eng, d, args) {
   const pick = pickTarget(eng, d, target, fam);
   const res = pick.res;
   const v6 = !!pick.v6;
-  const F = a => (typeof a === 'string' ? fmtIp6(a) : fmtIp(a));
+  const F = a => (typeof a === 'string' ? `${fmtIp6(a)}${res.zone && isLinkLocal6(a) ? `%${res.zone}` : ''}` : fmtIp(a));
   if (!res.ok) { eng.event({ type: 'trace', host: d.id, target, ok: false }); return { lines: [`Unable to resolve target system name ${target}.`], code: 1 }; }
   const ip = res.addr;
   const L = ['', ...traceHead(res, F(ip), max), ''];
@@ -272,38 +298,40 @@ function tracert(eng, d, args) {
     L.push(`${hop}${col()}${col()}${col()}  ${F(r.responderIp)}`);
     if (r.kind === 'reply') { reached = true; break; }
   }
-  L.push('', 'Trace complete.', ...idleOptions('tracert', opt, 'jSR'));
+  L.push('', 'Trace complete.', ...idleOptions('tracert', opt, 'jSR'), ...surplusWord('tracert', rest));
   eng.event({ type: 'trace', host: d.id, target, ip, ok: reached, ...(/unreachable$/.test(last?.kind) ? { stop: last.kind } : {}), ...(v6 ? { family: 6 } : {}) });
   return { lines: L, trace: last, code: 0 };
 }
 
 function pathping(eng, d, args) {
   const USAGE = ['Usage: pathping [-g host-list] [-h maximum_hops] [-i address] [-n]', '                [-p period] [-q num_queries] [-w timeout]', '                [-4] [-6] target_name'];
+  if (asksHelp(args)) return { lines: ['', ...USAGE, shortHelp], code: 0 };
   const { opt, rest, bad, missing } = winOptions(args, { takes: 'ghipqw', flags: 'n46' });
   if (bad || missing) return { lines: [bad ? `${bad} is not a valid command option.` : `A value must be supplied for option ${missing}.`, '', ...USAGE], code: 1 };
   const target = rest[0];
   if (!target) return { lines: ['', ...USAGE], code: 1 };
-  const res = resolveForTool(eng, d, target);
+  const { v6, res } = pickTarget(eng, d, target, opt['6'] ? 6 : opt['4'] ? 4 : null);
   if (!res.ok) return { lines: [`Unable to resolve target system name ${target}.`], code: 1 };
+  const F = a => (typeof a === 'string' ? `${fmtIp6(a)}${res.zone && isLinkLocal6(a) ? `%${res.zone}` : ''}` : fmtIp(a));
   const max = Math.max(1, Math.min(30, Number(opt.h) || 30));
   const queries = Math.max(1, Math.min(255, Number(opt.q) || 100));
   const period = Math.max(1, Number(opt.p) || 250);
   const ip = res.addr;
-  const me = hostAddr(eng, d);
-  const self = me.addr === null ? d.hostname : `${d.hostname} [${fmtIp(me.addr)}]`;
   const hops = [];
   let refused = null; // a router that answered "unreachable" instead of passing the packet on
-  let r;
+  let r, from = null; // from: the source address, read at the first hop, before a router can translate it
   for (let ttl = 1; ttl <= max; ttl++) {
     r = eng.probe({ from: d.id, dst: ip, proto: 'icmp', ttl, record: true });
+    from ??= r.fwd?.pkt.src ?? null;
     if (r.status !== 'ok') { hops.push(null); break; }
     if (/unreachable/.test(r.kind)) { refused = r; break; }
     hops.push(r);
     if (r.kind !== 'ttl-exceeded') break;
   }
-  const L = ['', ...traceHead(res, fmtIp(ip), max), `  0  ${self}`];
-  hops.forEach((h, i) => L.push(h ? `  ${i + 1}  ${fmtIp(h.responderIp)}` : `  ${i + 1}     *        *        *`));
-  if (refused) L.push(`  ${hops.length + 1}  ${fmtIp(refused.responderIp)}  reports: Destination ${refused.kind === 'net-unreachable' ? 'net' : 'host'} unreachable.`);
+  const self = from === null ? d.hostname : opt.n ? F(from) : `${d.hostname} [${F(from)}]`;
+  const L = ['', ...traceHead(res, F(ip), max), `  0  ${self}`];
+  hops.forEach((h, i) => L.push(h ? `  ${i + 1}  ${F(h.responderIp)}` : `  ${i + 1}     *        *        *`));
+  if (refused) L.push(`  ${hops.length + 1}  ${F(refused.responderIp)}  reports: Destination ${/^(net|scope)-/.test(refused.kind) ? 'net' : 'host'} unreachable.`);
   const cell = pct => `${String(Math.round((pct * queries) / 100)).padStart(3)}/${String(queries).padStart(4)} =${String(pct).padStart(3)}%`;
   L.push('', `Computing statistics for ${Math.max(1, Math.round((hops.length * queries * period) / 1000))} seconds...`, '            Source to Here   This Node/Link', 'Hop  RTT    Lost/Sent = Pct  Lost/Sent = Pct  Address', `  0                                           ${self}`);
   let prevLoss = 0;
@@ -311,17 +339,17 @@ function pathping(eng, d, args) {
     if (!h) { L.push(`  ${i + 1}  ---     ${cell(100)}   ${cell(100)}  *`); return; }
     const loss = Math.round((1 - (h.pass ?? 1)) * 100);
     const link = Math.max(0, loss - prevLoss);
-    L.push(`${' '.repeat(32)}${cell(link)}   |`);
-    L.push(`  ${String(i + 1).padStart(1)}  ${String(Math.round(h.rttMs + (h.jitter || 0))).padStart(4)}ms  ${cell(loss)}  ${cell(0)}  ${fmtIp(h.responderIp)}`);
+    L.push(`${' '.repeat(30)}${cell(link)}   |`);
+    L.push(`${String(i + 1).padStart(3)}${String(Math.round(h.rttMs + (h.jitter || 0))).padStart(5)}ms   ${cell(loss)}   ${cell(0)}  ${F(h.responderIp)}`);
     prevLoss = loss;
   });
-  L.push('', 'Trace complete.', ...idleOptions('pathping', opt, 'gi'));
+  L.push('', 'Trace complete.', ...idleOptions('pathping', opt, 'gi'), ...surplusWord('pathping', rest));
   // the result counts for the target only if the target itself answered
   const end = hops[hops.length - 1];
   const reached = !!end && end.kind === 'reply';
   eng.event({ type: 'pathping', host: d.id, target, ip, ok: reached,
     links: reached ? end.fwd.hops.filter(h=>h.kind==='l2').map(h=>h.link) : [],
-    loss: reached ? Math.round((1 - (end.pass ?? 1)) * 100) : 100 });
+    loss: reached ? Math.round((1 - (end.pass ?? 1)) * 100) : 100, ...(v6 ? { family: 6 } : {}) });
   return { lines: L, trace: r, code: 0 };
 }
 
@@ -330,7 +358,12 @@ function refusedNote(r) {
 }
 
 const NS_TYPES = ['A', 'AAAA', 'ANY', 'CNAME', 'MX', 'NS', 'PTR', 'SOA', 'TXT'];
-const span = s => (s % 86400 === 0 ? `${s / 86400} day${s === 86400 ? '' : 's'}` : s % 3600 === 0 ? `${s / 3600} hour${s === 3600 ? '' : 's'}` : s % 60 === 0 ? `${s / 60} min${s === 60 ? '' : 's'}` : `${s} sec${s === 1 ? '' : 's'}`);
+// record types that nslookup knows and this network has no use for
+const NS_OTHER = ['GID', 'HINFO', 'MB', 'MG', 'MINFO', 'MR', 'SRV', 'UID', 'UINFO', 'WKS'];
+const NS_USAGE = ['Usage:', '   nslookup [-opt ...]             # interactive mode using default server', "   nslookup [-opt ...] - server    # interactive mode using 'server'", "   nslookup [-opt ...] host        # just look up 'host' using default server", "   nslookup [-opt ...] host server # just look up 'host' using 'server'"];
+const NS_LATE = ['DNS request timed out.', '    timeout was 2 seconds.'];
+/** A span of seconds in every unit that is not zero: 2466 -> "41 mins 6 secs". */
+const span = s => [['day', Math.floor(s / 86400)], ['hour', Math.floor(s / 3600) % 24], ['min', Math.floor(s / 60) % 60], ['sec', s % 60]].filter(([u, n]) => n || (u === 'sec' && s === 0)).map(([u, n]) => `${n} ${u}${n === 1 ? '' : 's'}`).join(' ');
 /** One record the way Windows nslookup prints it. */
 function nsRecord(x) {
   switch (x.type) {
@@ -348,18 +381,37 @@ function nsRecord(x) {
 
 function nslookup(eng, d, args0) {
   // ---- ipv6: nslookup sends its own A and AAAA queries (it does not use the stub resolver's rules);
-  // -type=... asks for one record type and prints the detailed answer format.
-  const opts = args0.filter(x => /^-/.test(x));
-  const args = args0.filter(x => !/^-/.test(x));
+  // -type=... asks for one record type.
+  if (asksHelp(args0)) return { lines: NS_USAGE, code: 0 };
+  const opts = args0.filter(x => /^-./.test(x));
+  const args = args0.filter(x => !/^-./.test(x));
   const asked = opts.map(o => /^-(?:type|ty|q|query|querytype|qt)=(\S+)$/i.exec(o)?.[1]).find(Boolean) || '';
-  const qt = asked.toUpperCase();
-  if (qt && !NS_TYPES.includes(qt)) return { lines: [`unknown query type: ${asked}`, simNote(`nslookup knows more types; this one answers ${NS_TYPES.join(', ')}.`)] };
-  const name = args[0];
-  const serverArg = args[1] ? (parseIp(args[1]) ?? parseIp6(args[1]) ?? undefined) : undefined;
+  const qt = { 'A+AAAA': '', ALL: 'ANY' }[asked.toUpperCase()] ?? asked.toUpperCase();
+  if (NS_OTHER.includes(qt)) return { lines: [simNote(`nslookup knows the type ${qt}, but no name here has such a record. This one answers ${NS_TYPES.join(', ')}.`)] };
+  if (qt && !NS_TYPES.includes(qt)) return { lines: [`unknown query type: ${asked}`, simNote(`this nslookup answers ${NS_TYPES.join(', ')}.`)] };
+  const name = args[0] === '-' ? '' : args[0]; // "nslookup - server" is the interactive mode with that server
   const a = hostAddr(eng, d);
-  const srv = serverArg ?? (a.dns || [])[0];
-  if (srv === undefined) return { lines: ['*** Default servers are not available', `Server:  UnKnown`, 'Address:  127.0.0.1', '', `*** UnKnown can't find ${name || ''}: No response from server`] };
-  if (!name) return { lines: ['Default Server:  UnKnown', `Address:  ${fmtAddr(srv)}`, '', '> ', { t: 'note', text: 'trainer: interactive nslookup is not supported here; use "nslookup <name> [server]".' }] };
+  let srv = (a.dns || [])[0];
+  let label = 'UnKnown'; // the name of the server: nobody published reverse names here, so only one given by name has it
+  if (args[1]) {
+    srv = parseIp(args[1]) ?? parseIp6(args[1]) ?? null;
+    if (srv === null) {
+      const look = lookupHost(eng, d, args[1], {});
+      if (!look.ok) return { lines: [simNote(`the address of the DNS server "${args[1]}" could not be found, so nothing was asked. The real nslookup says so in its own words.`)], trace: look.r4 ? lastAsked(look.r4) : null, code: 1 };
+      srv = look.order[0].addr;
+      label = (look.r4?.answers || []).filter(x => x.type === 'CNAME').pop()?.target ?? look.qname;
+    }
+  }
+  const late = n => Array(n).fill(NS_LATE).flat();
+  const repeats = a.domain ? 4 : 2; // with a DNS suffix: the name with it and without it, each for A and AAAA
+  if (srv === undefined) {
+    if (!hostV6Enabled(d) || !eng.portUp(d.id, d.nic)) return { lines: ['*** Default servers are not available', 'Server:  UnKnown', 'Address:  127.0.0.1', '', ...(name ? [`*** UnKnown can't find ${name}: No response from server`] : [{ t: 'note', text: 'trainer: this PC has no DNS server.' }])], code: 1 };
+    const L = [...NS_LATE, `${name ? 'Server' : 'Default Server'}:  UnKnown`, `Address:  ${NO_DNS[0]}`, ''];
+    if (!name) return { lines: [...L, '> ', { t: 'note', text: NO_DNS_NOTE }] };
+    eng.event({ type: 'dns', host: d.id, name, ok: false, error: 'timeout' });
+    return { lines: [...L, ...late(repeats), '*** Request to UnKnown timed-out', { t: 'note', text: NO_DNS_NOTE }] };
+  }
+  if (!name) return { lines: [`Default Server:  ${label}`, `Address:  ${fmtAddr(srv)}`, '', '> ', { t: 'note', text: 'trainer: interactive nslookup is not supported here; use "nslookup <name> [server]".' }] };
   // an address asked for A or PTR (or without a type) is a reverse lookup: the PTR record of its in-addr.arpa name
   const addr = parseIp(name) ?? parseIp6(name);
   const reverse = addr !== null && addr !== undefined && ['', 'A', 'AAAA', 'PTR'].includes(qt);
@@ -369,16 +421,18 @@ function nslookup(eng, d, args0) {
   const L = [];
   const trace = lastAsked(r);
   if (r.error === 'timeout') {
-    L.push('DNS request timed out.', '    timeout was 2 seconds.', 'Server:  UnKnown', `Address:  ${fmtAddr(srv)}`, '', 'DNS request timed out.', '    timeout was 2 seconds.', 'DNS request timed out.', '    timeout was 2 seconds.', '*** Request to UnKnown timed-out');
+    // the first wait is for the name of a server that was given by its address
+    L.push(...(label === 'UnKnown' ? NS_LATE : []), `Server:  ${label}`, `Address:  ${fmtAddr(srv)}`, '', ...late(repeats), `*** Request to ${label} timed-out`);
     eng.event({ type: 'dns', host: d.id, name, ok: false, error: 'timeout' });
     return { lines: L, trace };
   }
-  L.push('Server:  UnKnown', `Address:  ${fmtAddr(srv)}`, '');
+  L.push(`Server:  ${label}`, `Address:  ${fmtAddr(srv)}`, '');
   if (r.error === 'refused') {
-    L.push(`*** UnKnown can't find ${name}: No response from server`, { t: 'note', text: refusedNote(r) });
+    L.push(`*** ${label} can't find ${name}: No response from server`, { t: 'note', text: refusedNote(r) });
     eng.event({ type: 'dns', host: d.id, name, ok: false, error: 'refused' });
     return { lines: L, trace };
   }
+  const noRecord = type => simNote(`${name} exists, but has no ${type} record. The real nslookup says so in its own words.`);
   const no = { NXDOMAIN: 'Non-existent domain', SERVFAIL: 'Server failed', REFUSED: 'Query refused' }[r.rcode];
   if (one) {
     const hit = (r.answers || []).filter(x => x.type === one || one === 'ANY' || x.type === 'CNAME');
@@ -389,9 +443,9 @@ function nslookup(eng, d, args0) {
       // the address of a name server or mail exchanger comes along when the server knows it
       for (const x of hit) if (x.type === 'NS' || x.type === 'MX') { const g = resolveName(eng, d, `${x.target}.`, { server: srv, record: false }); if (g.ok) L.push(`${x.target}\tinternet address = ${fmtIp(g.addr)}`); }
       L.push('');
-    } else if (no) L.push(`*** UnKnown can't find ${name}: ${no}`);
+    } else if (no) L.push(`*** ${label} can't find ${name}: ${no}`);
     else if (r.authority) L.push(...nsRecord(r.authority), ''); // the name exists without this type: the zone's SOA is all there is to show
-    else L.push(`*** UnKnown can't find ${name}: No answer`, '');
+    else L.push(noRecord(one));
     if (reverse && r.rcode === 'NXDOMAIN') L.push({ t: 'note', text: `trainer: this was a reverse lookup (the PTR record of ${reverseName(addr)}). Nobody published reverse names for this network. That is common, and no fault: it says nothing about whether ${name} works.` });
     eng.event({ type: 'dns', host: d.id, name, server: srv, ok: !!r.ok, rcode: r.rcode, aa: r.aa, qtype: one, addrs6: [] });
     return { lines: L, trace };
@@ -399,32 +453,23 @@ function nslookup(eng, d, args0) {
   // the AAAA query that accompanies the A query (only once a server answered)
   const r6 = !only6 && !qt && (r.ok || r.rcode === 'NOERROR') ? resolveName6(eng, d, name, { server: srv }) : null;
   const v6 = only6 ? (r.ok ? r.addrs : []) : r6?.ok ? r6.addrs : [];
-  if (qt === 'AAAA' || qt === 'A') {
-    if (r.ok) {
-      if (!r.aa) L.push('Non-authoritative answer:');
-      if (qt === 'AAAA') for (const x of v6) L.push(`${r.qname}\tAAAA IPv6 address = ${fmtIp6(x)}`);
-      else for (const x of r.addrs) L.push(`${r.qname}\tinternet address = ${fmtIp(x)}`);
-      L.push('');
-    } else if (no) L.push(`*** UnKnown can't find ${name}: ${no}`);
-    else L.push(`*** UnKnown can't find ${name}: No answer`, '');
-    eng.event({ type: 'dns', host: d.id, name, server: srv, ok: !!r.ok, addr: r.addr, rcode: r.rcode, aa: r.aa, qtype: qt, addrs6: v6 });
-    return { lines: L, trace };
-  }
   if (r.ok || v6.length) {
     const src = r.ok ? r : r6;
     if (!src.aa) L.push('Non-authoritative answer:');
     const cn = (src.answers || []).filter(x => x.type === 'CNAME');
-    const all = [...v6.map(fmtIp6), ...(r.ok ? r.addrs.map(fmtIp) : [])];
+    const all = [...v6.map(fmtIp6), ...(r.ok && !only6 ? r.addrs.map(fmtIp) : [])];
     L.push(`Name:    ${cn.length ? cn[cn.length - 1].target : src.qname}`);
     if (all.length > 1) L.push(`Addresses:  ${all[0]}`, ...all.slice(1).map(x => `          ${x}`));
     else L.push(`Address:  ${all[0]}`);
     if (cn.length) L.push(`Aliases:  ${cn[0].name}`);
     L.push('');
-  } else if (no) L.push(`*** UnKnown can't find ${name}: ${no}`);
+  } else if (no) L.push(`*** ${label} can't find ${name}: ${no}`);
+  else if (only6) L.push(`*** No IPv6 address (AAAA) records available for ${name}`, '');
+  else if (qt === 'A') L.push(noRecord('A'));
   else if (r.rcode === 'NOERROR') L.push(`Name:    ${r.qname}`, ''); // the name exists but has neither A nor AAAA
-  else L.push(`*** UnKnown can't find ${name}: No response from server`);
+  else L.push(`*** ${label} can't find ${name}: No response from server`);
   L.push({ t: 'note', text: 'trainer: nslookup asks the DNS server directly and bypasses this PC\'s resolver cache (ping/curl use the cache).' });
-  eng.event({ type: 'dns', host: d.id, name, server: srv, ok: !!r.ok || v6.length > 0, addr: r.addr, rcode: r.rcode, aa: r.aa, ...(v6.length ? { addrs6: v6 } : {}) });
+  eng.event({ type: 'dns', host: d.id, name, server: srv, ok: !!r.ok || v6.length > 0, addr: r.addr, rcode: r.rcode, aa: r.aa, ...(qt ? { qtype: qt } : {}), ...(v6.length || qt ? { addrs6: v6 } : {}) });
   return { lines: L, trace };
 }
 
@@ -434,32 +479,41 @@ function curl(eng, d, args) {
   const { o, url, r } = run;
   const u = parseUrl(url);
   const V = []; // -v: what curl says about the connection
+  const giveUp = r.stage === 'connect' && r.error.code === 28 ? curlTimeout(o, u) : null;
   if (o.v && r.ip !== undefined) {
     // ---- ipv6: curl's resolver summary and Happy Eyeballs attempts (lib/hostip.c, lib/cf-socket.c)
     const look = r.lookup;
-    if (!(look?.literal && typeof r.ip === 'string')) {
-      const v6 = (look?.v6 || []).map(fmtIp6);
-      const v4 = look ? look.v4.map(fmtIp) : [fmtIp(r.ip)];
-      V.push(`* Host ${u.host}:${u.port} was resolved.`, `* IPv6: ${v6.length ? v6.join(', ') : '(none)'}`, `* IPv4: ${v4.length ? v4.join(', ') : '(none)'}`);
-    }
-    for (const at of r.attempts || []) {
+    if (!look?.literal) V.push(`* Host ${u.typed}:${u.port} was resolved.`, `* IPv6: ${look.v6.length ? look.v6.map(fmtIp6).join(', ') : '(none)'}`, `* IPv4: ${look.v4.length ? look.v4.map(fmtIp).join(', ') : '(none)'}`);
+    // The other family starts 200 ms after the first one. A failure takes seconds, so it is reported after that start,
+    // and not at all when the other family connects meanwhile.
+    const late = [];
+    (r.attempts || []).forEach((at, i, all) => {
       V.push(`*   Trying ${at.family === 6 ? `[${fmtIp6(at.addr)}]` : fmtIp(at.addr)}:${u.port}...`);
-      if (!at.ok && at.probe.status === 'local-error' && r.attempts.length > 1) V.push(`* Immediate connect fail for ${fmtAddr(at.addr)}: Network unreachable`);
-    }
+      if (at.ok) return;
+      const p = at.probe;
+      if (p.status === 'local-error' && !['arp-fail', 'nd-fail'].includes(p.reason)) { V.push(`* Immediate connect fail for ${fmtAddr(at.addr)}: Network unreachable`); return; }
+      if (!giveUp) late.push(`* connect to ${fmtAddr(at.addr)} port ${u.port} from ${at.family === 6 ? '::' : '0.0.0.0'} port ${at.sport} failed: ${p.kind === 'rst' ? 'Connection refused' : 'Timed out'}`);
+      if (!all[i + 1] || all[i + 1].family === at.family) V.push(...late.splice(0));
+    });
     if (r.stage !== 'connect') {
-      V.push(`* Connected to ${u.host} (${fmtAddr(r.ip)}) port ${u.port}`);
-      if (u.scheme === 'https') V.push('* schannel: disabled automatic use of client certificate', '* ALPN: curl offers http/1.1', '* ALPN: server accepted http/1.1');
+      V.push(`* Connected to ${u.typed} (${fmtAddr(r.ip)}) port ${u.port}`);
+      if (u.scheme === 'https') V.push('* schannel: disabled automatic use of client certificate', '* ALPN: curl offers http/1.1');
+      if (u.scheme === 'https' && r.status) V.push('* ALPN: server accepted http/1.1');
     }
   }
+  const ask = () => { if (o.v) V.push(`> ${o.I ? 'HEAD' : 'GET'} ${u.path} HTTP/1.1`, `> Host: ${hostHeader(o, u)}`, `> User-Agent: ${o.A ?? `curl/${curlVersion(d)}`}`, '> Accept: */*', '>', '* Request completely sent off'); };
   const part = { head: [], body: null, err: [], code: 0 };
   const N = [];
   if (r.stage === 'parse') Object.assign(part, { err: ['curl: (3) URL rejected: Malformed input to a URL function'], code: 3 });
-  else if (r.stage === 'resolve') Object.assign(part, { err: [`curl: (6) Could not resolve host: ${u.host}`], code: 6 });
+  else if (r.stage === 'resolve') Object.assign(part, { err: [`curl: (6) Could not resolve host: ${u.typed}`], code: 6 });
   else if (r.stage === 'connect') {
     part.code = r.error.code;
-    if (r.error.code === 28) part.err = [curlTimeout(o, u) ?? `curl: (28) Failed to connect to ${u.host} port ${u.port} after 21${String(Math.floor(eng.rand() * 900)).padStart(3, '0')} ms: Timed out`];
-    else part.err = [`curl: (7) Failed to connect to ${u.host} port ${u.port} after ${r.error.refused ? 2020 + Math.round(3 * (r.connect?.rttMs || 1)) : 0} ms: Could not connect to server`]; // Windows knocks three times, so a refusal takes two seconds
+    // Windows gives up after 21 seconds, and knocks three times before it accepts a refusal, which takes two
+    const ms = r.error.code === 28 ? `21${String(Math.floor(eng.rand() * 900)).padStart(3, '0')}` : r.error.refused ? 2020 + Math.round(3 * (r.connect?.rttMs || 1)) : 0;
+    part.err = [giveUp ?? `curl: (${part.code}) Failed to connect to ${u.typed} port ${u.port} after ${ms} ms: Could not connect to server`];
     if (r.error.refused) N.push({ t: 'note', text: 'trainer: the host answered with a TCP reset: it is reachable, but nothing is listening on that port.' });
+    else if (['arp-fail', 'nd-fail'].includes(r.connect?.reason)) N.push({ t: 'note', text: `trainer: no answer at all (timeout): nobody on the local network answered the ${r.connect.reason === 'arp-fail' ? 'ARP request' : 'neighbor solicitation'} for ${fmtAddr(r.connect.fwd.nh ?? r.ip)}.` });
+    else if (r.error.unreachable) N.push({ t: 'note', text: `trainer: ${fmtAddr(r.connect.responderIp)} reported "${r.error.unreachable.replace('-', ' ')}", but Windows keeps trying until its time is up.` });
     else if (r.error.code === 28) N.push({ t: 'note', text: 'trainer: no answer at all (timeout) usually means a path, routing or filtering problem, not a stopped service.' });
   } else if (r.stage === 'tls') {
     const issue = r.error.problem === 'expired' ? 'SEC_E_CERT_EXPIRED - The received certificate has expired.' :
@@ -467,17 +521,23 @@ function curl(eng, d, args) {
         'SEC_E_WRONG_PRINCIPAL (0x80090322) - The target principal name is incorrect.';
     Object.assign(part, { err: ['curl: (60) schannel: SNI or certificate check failed: ' + issue, 'More details here: https://curl.se/docs/sslcerts.html', '', 'curl failed to verify the legitimacy of the server and therefore could not', 'establish a secure connection to it. To learn more about this situation and', 'how to fix it, please visit the webpage mentioned above.'], code: 60 });
   } else if (r.stage === 'http' && !r.status) {
+    if (u.scheme === 'http') ask();
     Object.assign(part, { err: [curlNoAnswer(r, u, true)], code: r.error.code });
-    if (r.error.code !== 56) N.push({ t: 'note', text: 'trainer: the connection was made, so the port is open. What listens there is not a web server.' });
+    if (r.error.talks === 'http') N.push({ t: 'note', text: `trainer: the connection was made, but the web server on port ${u.port} speaks plain HTTP, not TLS. Use http:// for this port.` });
+    else if (r.error.code !== 56) N.push({ t: 'note', text: 'trainer: the connection was made, so the port is open. What listens there is not a web server.' });
   } else {
-    const reason = httpReason(r.status);
-    if (o.v) V.push(`> ${o.I ? 'HEAD' : 'GET'} ${u.path} HTTP/1.1`, `> Host: ${hostHeader(o, u)}`, `> User-Agent: ${o.A ?? 'curl/8.9.1'}`, '> Accept: */*', '>', `< HTTP/1.1 ${r.status} ${reason}`, '< Server: nginx/1.24.0', `< Content-Type: ${r.type}`, '<');
-    if (o.i || o.I) part.head = [`HTTP/1.1 ${r.status} ${reason}`, 'Server: nginx/1.24.0', `Date: ${httpDate(eng)}`, `Content-Type: ${r.type}`, `Content-Length: ${r.body.length}`, 'Connection: keep-alive', ''];
+    const head = [`HTTP/1.1 ${r.status} ${httpReason(r.status)}`, ...httpHeaders(r, eng.s.t), ''];
+    ask();
+    if (o.v) V.push(...head.map(h => `< ${h}`.trimEnd()));
+    if (o.i || o.I) part.head = head;
     if (!o.I) part.body = r.body;
+    if (r.status === 400) N.push({ t: 'note', text: `trainer: port ${u.port} of this server expects TLS. Use https:// for it.` });
   }
+  // the reason of a failure, once more as a line of -v, and what becomes of the connection (8.9.1 has these words)
+  if (o.v && part.err.length && r.stage !== 'parse') V.push(`* ${part.err[0].replace(/^curl: \(\d+\) /, '')}`, `* ${r.stage === 'resolve' ? 'shutting down' : 'closing'} connection #0`);
   const out = curlOutput(o, r, part);
-  const L = [...V, ...out.lines, ...(o.v && part.body !== null ? [`* Connection #0 to host ${u.host} left intact`] : []), ...N];
-  if (r.stage === 'resolve' && r.resolve?.rcode === 'NOERROR' && !o['4'] && !o['6']) L.push({ t: 'note', text: `trainer: ${u.host} exists in DNS but has no A record. Windows only asks for the AAAA (IPv6) record when the PC has an IPv6 address other than link-local, and this PC has none.` });
+  const L = [...V, ...out.lines, ...(o.v && r.status ? [r.close ? '* shutting down connection #0' : `* Connection #0 to host ${u.typed} left intact`] : []), ...N];
+  if (r.stage === 'resolve' && r.resolve?.rcode === 'NOERROR' && !o['4'] && !o['6']) L.push({ t: 'note', text: `trainer: ${u.typed} exists in DNS but has no A record. Windows only asks for the AAAA (IPv6) record when the PC has an IPv6 address other than link-local, and this PC has none.` });
   eng.event({ type: 'http', host: d.id, ...(o.k ? {insecure:true} : {}), ...(r.access ? {access:r.access} : {}), ...(r.board ? {board:r.board} : {}), ...(r.intake ? {intake:r.intake} : {}), url: url.toLowerCase(), hostname: u?.host, ip: r.ip, ok: !!r.ok, status: r.status ?? null, stage: r.stage, code: r.error?.code ?? null, cache: !!r.resolve?.fromCache, ...(r.family === 6 ? { family: 6 } : {}),
     ...(r.board?.audio ? {transcript:!o.I && o.o===undefined && !o.O} : {}),
     ...(r.market ? {market:r.market,bulletin:!o.I && o.o===undefined && !o.O} : {}),
@@ -485,26 +545,23 @@ function curl(eng, d, args) {
   return { lines: L, trace: r.connect, code: out.code };
 }
 
-function httpDate(eng) {
-  const w = wallClock(eng.s.t);
-  return `${w.dow.slice(0, 3)}, ${w.day} ${w.mon} ${w.year} ${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')} GMT`;
-}
-
 function arp(eng, d, args) {
   if (!/^[-/]a$/i.test(args[0] || '') && !/^[-/]g$/i.test(args[0] || '')) {
     if (/^[-/]d$/i.test(args[0] || '')) {
-      if (!args[1] || args[1] === '*') { flushNeigh(d); return { lines: [] }; }
+      const done = { lines: [{ t: 'note', text: 'trainer: on a real PC this needs a Command Prompt that runs as administrator.' }] };
+      if (!args[1] || args[1] === '*') { flushNeigh(d); return done; }
       const ip = parseIp(args[1]);
       if (ip === null) return { lines: [`ARP: bad argument: ${args[1]}`], code: 1 };
       const k = Object.keys(d.neigh || {}).find(x => d.neigh[x].ip === ip);
       if (!k) return { lines: ['The ARP entry deletion failed: The parameter is incorrect.', ''], code: 1 };
       delete d.neigh[k];
-      return { lines: [] };
+      return done;
     }
-    return { lines: ['', 'Displays and modifies the IP-to-Physical address translation tables used by', 'address resolution protocol (ARP).', '', 'ARP -a [inet_addr]', 'ARP -d inet_addr'] };
+    if (/^[-/]s$/i.test(args[0] || '')) return { lines: [simNote('arp -s is real, but static entries are not simulated.')] };
+    return { lines: ['', 'Displays and modifies the IP-to-Physical address translation tables used by', 'address resolution protocol (ARP).', '', 'ARP -s inet_addr eth_addr [if_addr]', 'ARP -d inet_addr [if_addr]', 'ARP -a [inet_addr] [-N if_addr] [-v]'] };
   }
   const a = hostAddr(eng, d);
-  if (a.addr === null) return { lines: ['No ARP Entries Found.'] };
+  if (a.addr === null || !eng.portUp(d.id, d.nic)) return { lines: ['No ARP Entries Found.'] };
   const only = args[1] ? parseIp(args[1]) : null;
   if (only !== null) {
     const n = neighbors(eng, d).find(x => x.ip === only && x.mac);
@@ -513,33 +570,45 @@ function arp(eng, d, args) {
   }
   const L = ['', `Interface: ${fmtIp(a.addr)} --- 0x${d.nic === 'wlan0' ? '9' : '7'}`, '  Internet Address      Physical Address      Type'];
   // the same neighbour table as every other view (learned from traffic; see engine/neighbor.js)
-  for (const n of neighbors(eng, d)) {
-    if (!n.mac) continue;
-    L.push(`  ${fmtIp(n.ip).padEnd(22)}${macWindows(n.mac).toLowerCase().padEnd(22)}dynamic`);
-  }
-  L.push(`  ${fmtIp(broadcastOf(a.addr, a.len)).padEnd(22)}${'ff-ff-ff-ff-ff-ff'.padEnd(22)}static`, `  ${'224.0.0.22'.padEnd(22)}${'01-00-5e-00-00-16'.padEnd(22)}static`, `  ${'255.255.255.255'.padEnd(22)}${'ff-ff-ff-ff-ff-ff'.padEnd(22)}static`);
+  const rows = neighbors(eng, d).filter(n => n.mac).map(n => [n.ip, macWindows(n.mac).toLowerCase(), 'dynamic']);
+  rows.push([broadcastOf(a.addr, a.len), 'ff-ff-ff-ff-ff-ff', 'static'], [parseIp('224.0.0.22'), '01-00-5e-00-00-16', 'static'], [parseIp('255.255.255.255'), 'ff-ff-ff-ff-ff-ff', 'static']);
+  for (const [ip, mac, type] of rows.sort((x, y) => x[0] - y[0])) L.push(`  ${fmtIp(ip).padEnd(22)}${mac.padEnd(22)}${type}`);
   return { lines: L };
 }
 
-function routePrint(eng, d, which = 'both') {
+function routePrint(eng, d, which = 'both', pattern = null) {
   const a = hostAddr(eng, d);
-  const L = ['===========================================================================', 'Interface List', `  7...${macWindows(d.ports[d.nic].mac).replace(/-/g, ' ').toLowerCase()} ......${d.nic === 'wlan0' ? 'Intel(R) Wi-Fi 6E AX211 160MHz' : 'Intel(R) Ethernet Connection (17) I219-LM'}`, '  1...........................Software Loopback Interface 1', '===========================================================================', ''];
+  const RULE = '='.repeat(75);
+  const wanted = pattern === null ? () => true : wildcard(pattern);
+  const L = [RULE, 'Interface List', `${String(winIfIndex(d)).padStart(3)}...${macWindows(d.ports[d.nic].mac).replace(/-/g, ' ').toLowerCase()} ......${d.nic === 'wlan0' ? 'Intel(R) Wi-Fi 6E AX211 160MHz' : 'Intel(R) Ethernet Connection (17) I219-LM'}`, '  1...........................Software Loopback Interface 1', RULE, ''];
+  let hits = 0;
+  const up = a.addr !== null && eng.portUp(d.id, d.nic);
+  const hasGw = a.gw !== null && a.gw !== undefined;
   if (which !== '6') {
-    L.push('IPv4 Route Table', '===========================================================================', 'Active Routes:', 'Network Destination        Netmask          Gateway       Interface  Metric');
-    const row = (dst, mask, gw, ifc, m) => L.push(`${dst.padStart(17)}${mask.padStart(17)}${gw.padStart(17)}${ifc.padStart(17)}${String(m).padStart(6)}`);
-    if (a.addr !== null && eng.portUp(d.id, d.nic)) {
-      if (a.gw !== null && a.gw !== undefined) row('0.0.0.0', '0.0.0.0', fmtIp(a.gw), fmtIp(a.addr), 25);
-      row(fmtIp(networkOf(a.addr, a.len)), fmtMask(a.len), 'On-link', fmtIp(a.addr), 281);
-      row(fmtIp(a.addr), '255.255.255.255', 'On-link', fmtIp(a.addr), 281);
-      row(fmtIp(broadcastOf(a.addr, a.len)), '255.255.255.255', 'On-link', fmtIp(a.addr), 281);
+    L.push('IPv4 Route Table', RULE, 'Active Routes:');
+    const lo = parseIp('127.0.0.1'), ALL = 0xffffffff;
+    const rows = [[parseIp('127.0.0.0'), '255.0.0.0', null, lo, 331], [lo, '255.255.255.255', null, lo, 331], [parseIp('127.255.255.255'), '255.255.255.255', null, lo, 331], [parseIp('224.0.0.0'), '240.0.0.0', null, lo, 331], [ALL, '255.255.255.255', null, lo, 331]];
+    // a gateway from DHCP has the adapter's metric (25), one typed in by hand 256 on top of it
+    if (up) rows.push(...(hasGw ? [[0, '0.0.0.0', a.gw, a.addr, d.ipcfg.dhcp ? 25 : 281]] : []), [networkOf(a.addr, a.len), fmtMask(a.len), null, a.addr, 281], [a.addr, '255.255.255.255', null, a.addr, 281], [broadcastOf(a.addr, a.len), '255.255.255.255', null, a.addr, 281], [parseIp('224.0.0.0'), '240.0.0.0', null, a.addr, 281], [ALL, '255.255.255.255', null, a.addr, 281]);
+    for (const [dst, mask, gw, ifc, metric] of rows.sort((x, y) => x[0] - y[0])) {
+      if (!wanted(fmtIp(dst))) continue;
+      if (!hits++) L.push('Network Destination        Netmask          Gateway       Interface  Metric');
+      L.push(`${fmtIp(dst).padStart(17)}${mask.padStart(17)}${gw === null ? 'On-link'.padStart(16) + fmtIp(ifc).padStart(18) : fmtIp(gw).padStart(17) + fmtIp(ifc).padStart(17)}${String(metric).padStart(7)}`);
     }
-    row('127.0.0.0', '255.0.0.0', 'On-link', '127.0.0.1', 331);
-    row('127.0.0.1', '255.255.255.255', 'On-link', '127.0.0.1', 331);
-    L.push('===========================================================================', 'Persistent Routes:', '  None');
+    if (!hits) L.push('  None');
+    L.push(RULE, 'Persistent Routes:');
+    // Windows stores a gateway that was typed in by hand as a persistent route
+    if (!d.ipcfg.dhcp && hasGw && wanted('0.0.0.0')) L.push('  Network Address          Netmask  Gateway Address  Metric', `${'0.0.0.0'.padStart(17)}${'0.0.0.0'.padStart(17)}${fmtIp(a.gw).padStart(17)}  Default`, RULE);
+    else L.push('  None');
   }
-  if (which !== '4') { if (which === 'both') L.push(''); L.push(...winRoutePrint6(eng, d)); } // ---- ipv6
-  if (which !== '6' && a.addr !== null && (a.gw === null || a.gw === undefined)) L.push({ t: 'note', text: 'trainer: no 0.0.0.0 route means no default gateway: anything off-subnet is unreachable.' });
-  if (which === '6' && !hostAddr6(eng, d).routers.length) L.push({ t: 'note', text: 'trainer: no ::/0 route: this PC has not heard a Router Advertisement, so it has no IPv6 default router (only on-link and link-local destinations work).' });
+  if (which !== '4') { // ---- ipv6
+    const six = winRoutePrint6(eng, d, wanted);
+    hits += six.hits;
+    L.push(...(which === 'both' ? [''] : []), ...six.lines);
+  }
+  if (!hits) L.push(simNote(`no route matches "${pattern}".`));
+  if (which !== '6' && pattern === null && a.addr !== null && !hasGw) L.push({ t: 'note', text: 'trainer: no 0.0.0.0 route means no default gateway: anything off-subnet is unreachable.' });
+  if (which === '6' && pattern === null && !hostAddr6(eng, d).routers.length) L.push({ t: 'note', text: 'trainer: no ::/0 route: this PC has not heard a Router Advertisement, so it has no IPv6 default router (only on-link and link-local destinations work).' });
   return { lines: L };
 }
 
@@ -583,13 +652,18 @@ function wlanInterface(eng, d) {
   return { lines: [...lines, ''] };
 }
 
+const NETSH_CONTEXTS = ['advfirewall', 'branchcache', 'bridge', 'dhcpclient', 'dnsclient', 'firewall', 'http', 'interface', 'ipsec', 'lan', 'mbn', 'namespace', 'netio', 'nlm', 'ras', 'rpc', 'trace', 'wcn', 'wfp', 'winhttp', 'winsock', 'wlan'];
 // ---- ipv6: netsh interface ipv6 show neighbors | addresses | route (netsh accepts unique abbreviations)
 function netsh(eng, d, args) {
   const w = args.map(x => x.toLowerCase());
   if (/^wlan show interfaces?$/.test(w.join(' '))) return wlanInterface(eng, d);
   const is = (t, full, min = 2) => t !== undefined && t.length >= Math.min(min, full.length) && full.startsWith(t);
+  const context = NETSH_CONTEXTS.find(c => is(w[0], c)) ?? 'interface';
+  const real = { lines: [simNote(`"netsh ${context}" is real, but only "netsh interface ipv6 show neighbors | addresses | route" and "netsh wlan show interfaces" are simulated.`)] };
+  const unsimulated = { lines: [simNote('netsh is real, but only "netsh interface ipv6 show neighbors | addresses | route" and "netsh wlan show interfaces" are simulated.')] };
+  if (!w.length || ['?', '/?', '-?', 'help'].includes(w[0])) return unsimulated;
   if (!(is(w[0], 'interface', 3) || w[0] === 'int') || !(is(w[1], 'ipv6', 4)) || !is(w[2], 'show')) {
-    return { lines: ['', 'The following command was not found: ' + args.join(' ') + '.', { t: 'note', text: 'trainer: this image supports "netsh interface ipv6 show neighbors | addresses | route".' }] };
+    return NETSH_CONTEXTS.some(c => is(w[0], c)) || w[0] === 'int' ? real : /^(show|dump|add|delete|exec|set|-[acfrup])$/.test(w[0]) ? unsimulated : { lines: ['', `The following command was not found: ${args.join(' ')}.`], code: 1 };
   }
   if (is(w[3], 'neighbors', 3)) return { lines: winNetshNeighbors(eng, d) };
   if (is(w[3], 'addresses', 3)) return { lines: winNetshAddresses(eng, d) };
@@ -611,7 +685,7 @@ function netsh(eng, d, args) {
     row('System', 256, 'ff00::/8', 1, 'Loopback Pseudo-Interface 1');
     return { lines: L };
   }
-  return { lines: ['', `The following command was not found: ${args.join(' ')}.`] };
+  return real;
 }
 
 /** netstat: what the engine knows, which is the simulated services and the connections of the player's own commands. */
@@ -633,7 +707,8 @@ function netstat(eng, d, args) {
   }
   // the side that closes first keeps the connection in TIME_WAIT; curl does, for the Windows default of 2 minutes
   const addr = (ip, port) => (typeof ip === 'string' ? `[${fmtIp6(ip)}]:${port}` : `${fmtIp(ip)}:${port}`);
-  for (const c of recentTcp(eng, d, 120)) row('TCP', addr(c.src, c.sport), addr(c.dst, c.dport), 'TIME_WAIT', 0);
+  const named = f.includes('n') ? {} : { 22: 'ssh', 53: 'domain', 80: 'http', 443: 'https', 445: 'microsoft-ds' }; // -n leaves the numbers
+  for (const c of recentTcp(eng, d, 120)) row('TCP', addr(c.src, c.sport), addr(c.dst, named[c.dport] ?? c.dport), 'TIME_WAIT', 0);
   if (own !== null) L.push(simNote('only simulated services and the connections made by your own commands are listed. A real Windows 11 PC also listens on ports such as TCP 135 and 445.'));
   return { lines: L };
 }
@@ -697,22 +772,37 @@ function winCommand(eng, sess, line) {
     case 'help': case '?': return { lines: HELP };
     case 'echo': return { lines: [args.length ? line.replace(/^\S+\s/, '') : 'ECHO is on.'] };
     case 'cls': case 'clear': return { lines: [], clear: true };
-    case 'hostname': return { lines: [d.hostname] };
+    case 'hostname':
+      if (asksHelp(args)) return { lines: ['', 'Prints the name of the current host.', '', 'hostname'] };
+      return args.length ? { lines: ['sethostname: Use the Network Control Panel Applet to set hostname.', 'hostname -s is not supported.'], code: 1 } : { lines: [d.hostname] };
     case 'whoami': return { lines: [sess.user ? `${d.hostname.toLowerCase()}\\${sess.user}` : `clinic\\operator`] };
     // ---- ospf (Act II): OpenSSH client (built into Windows 11); `exit` ends a session opened over SSH
     case 'ssh': {
       const a = parseOpenSsh(args, 'operator');
-      if (a.usage || a.error) return { lines: [...(a.error ? [a.error] : []), ...OPENSSH_USAGE] };
-      const r = sshConnect(eng, d, { user: a.user, host: a.host, port: a.port, client: 'openssh' });
-      return { lines: r.lines, ...(r.ok ? { sshOpen: r.open } : {}) };
+      if (a.version) return { lines: sshVersion(d) };
+      if (a.lines) return { lines: a.lines, code: 255 };
+      const r = sshConnect(eng, d, { user: a.user, host: a.host, port: a.port, v6: a.v6, client: 'openssh' });
+      return { lines: r.lines, code: r.ok ? 0 : 255, ...(r.ok ? { sshOpen: r.open } : {}) };
     }
     case 'exit':
       if (sess.user) return { lines: [], logout: true };
       return { lines: [{ t: 'note', sim: true, text: 'simulator: "exit" would close this Command Prompt window. Close the console with Esc or ×.' }] };
-    case 'getmac': return { lines: ['', 'Physical Address    Transport Name', '=================== ==========================================================', `${macWindows(d.ports[d.nic].mac)}   \\Device\\Tcpip_{4D36E972-E325-11CE-BFC1-08002BE10318}`] };
+    case 'getmac':
+      if (asksHelp(args)) return { lines: ['', 'GETMAC [/S system [/U username [/P [password]]]] [/FO format] [/NH] [/V]', '', 'Description:', '    This tool enables an administrator to display the MAC address', '    for network adapters on a system.', simNote('the real help also explains each option.')] };
+      if (/^\/(v|nh|fo|s|u|p)$/.test(a1)) return { lines: [simNote(`getmac ${a1} is real, but only the plain list is simulated.`)] };
+      if (args.length) return { lines: [`ERROR: Invalid argument/option - '${args[0]}'.`, 'Type "GETMAC /?" for usage.'], code: 1 };
+      return { lines: ['', 'Physical Address    Transport Name', '=================== ==========================================================', `${macWindows(d.ports[d.nic].mac)}   ${eng.portUp(d.id, d.nic) ? '\\Device\\Tcpip_{4D36E972-E325-11CE-BFC1-08002BE10318}' : 'Media disconnected'}`] };
     case 'ipconfig': {
       // ---- ipv6: note when the player has looked at a global (SLAAC or static) IPv6 address
       const seen6 = () => { if (hostAddr6(eng, d).addrs.length && eng.portUp(d.id, d.nic)) eng.event({ type: 'ipconfig6', host: d.id }); };
+      if (a1 === '/allcompartments') { // one compartment here
+        const r = winCommand(eng, sess, `ipconfig ${args.slice(1).join(' ')}`);
+        return { ...r, lines: [...r.lines, simNote('the real /allcompartments also prints a heading for each network compartment. A PC normally has one.')] };
+      }
+      if (/^\/(renew|release)$/.test(a1) && args.length > 1 && !wildcard(args.slice(1).join(' '))(adapterName(d))) {
+        return { lines: ['', 'Windows IP Configuration', '', simNote(`no adapter of this PC has the name "${args.slice(1).join(' ')}", so nothing was changed. Its adapter is called "${adapterName(d)}".`)], code: 1 };
+      }
+      if (/^\/(show|set)classid6?$/.test(a1)) return { lines: [simNote(`ipconfig ${a1} is real, but DHCP class IDs are not simulated.`)] };
       if (!a1) { const L = ipconfig(eng, d, false); seen6(); return { lines: L }; }
       if (a1 === '/all') { eng.event({ type: 'ipconfig', host: d.id }); const L = ipconfig(eng, d, true); seen6(); return { lines: L }; }
       if (a1 === '/flushdns') { d.dnsCache = {}; eng.event({ type: 'flushdns', host: d.id }); return { lines: ['', 'Windows IP Configuration', '', 'Successfully flushed the DNS Resolver Cache.'] }; }
@@ -751,8 +841,8 @@ function winCommand(eng, sess, line) {
       // ---- ipv6: DHCPv6 is not used here (SLAAC, no M/O flags in the RAs)
       if (a1 === '/renew6' || a1 === '/release6') return { lines: ['', 'Windows IP Configuration', '', remark('training image: this network assigns IPv6 addresses with SLAAC from router advertisements, not DHCPv6, so ipconfig /renew6 and /release6 are not simulated. To pick up a new prefix, wait for the next router advertisement or reconnect the adapter.')] };
       if (a1 === '/registerdns') return { lines: [simNote('ipconfig /registerdns is real, but dynamic DNS registration is not simulated.')] };
-      if (a1 === '/?') return { lines: ['', 'USAGE:', '    ipconfig [/allcompartments] [/? | /all | /renew | /release | /flushdns | /displaydns]'] };
-      return { lines: ['', 'Error: unrecognized or incomplete command line.', '', 'USAGE:', '    ipconfig [/allcompartments] [/? | /all | /renew | /release | /flushdns | /displaydns]'], code: 1 };
+      if (a1 === '/?') return { lines: ['', ...IPCONFIG_USAGE, simNote('the real help also explains each option and gives examples.')] };
+      return { lines: ['', 'Error: unrecognized or incomplete command line.', '', ...IPCONFIG_USAGE], code: 1 };
     }
     case 'ping': return ping(eng, d, args);
     case 'tracert': return tracert(eng, d, args);
@@ -762,7 +852,7 @@ function winCommand(eng, sess, line) {
     case 'arp': return arp(eng, d, args);
     case 'route': {
       const w = args.map(x => x.toLowerCase());
-      if (w.includes('print')) return routePrint(eng, d, w.includes('-6') ? '6' : w.includes('-4') ? '4' : 'both');
+      if (w.includes('print')) return routePrint(eng, d, w.includes('-6') ? '6' : w.includes('-4') ? '4' : 'both', w.slice(w.indexOf('print') + 1).find(x => !/^[-/]/.test(x)) ?? null);
       if (['add', 'delete', 'change'].some(x => w.includes(x))) return { lines: [simNote('"route add", "delete" and "change" are real, but this PC takes its routes from DHCP and Router Advertisements only.')] };
       return { lines: ['', 'Manipulates network routing tables.', '', 'ROUTE [-f] [-p] [-4|-6] command [destination]', '                  [MASK netmask]  [gateway] [METRIC metric]  [IF interface]', '', 'route print [-4 | -6] shows the routing tables.'], code: 1 };
     }

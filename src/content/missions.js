@@ -609,7 +609,7 @@ export const MISSIONS = [
     },
     hints: [
       'At GUEST-KIOSK, "ipconfig /all". Look at "DHCP Server" and "Default Gateway". Do they belong to this network?',
-      'Something on the guest VLAN answers DHCP before our relay can. Find its port from the switch: "show mac address-table vlan 30" (or "interface g0/9", "g0/10"...). The rogue\'s MAC will be on a lobby jack, not on Gi0/1 or Gi0/6.',
+      'Something on the guest VLAN answers DHCP before our relay can. Find its port from the switch: "show mac address-table dynamic vlan 30" (or "interface g0/9", "g0/10"...). The rogue\'s MAC will be on a lobby jack, not on Gi0/1 or Gi0/6.',
       'Contain: shut that port, then "exit" (the next commands belong at the (config)# prompt). Prevent: DHCP snooping on ACCESS-SW: "ip dhcp snooping", "ip dhcp snooping vlan 30", "no ip dhcp snooping information option" (our server sits behind an IOS relay, EDGE-RTR; snooping inserts option 82 with giaddr 0, which that relay drops by default), then trust only the uplink where legitimate offers arrive: "interface g0/1", "ip dhcp snooping trust". Then "ipconfig /release" and "ipconfig /renew" on the kiosk.',
     ],
     debrief: {
@@ -686,7 +686,7 @@ export const MISSIONS = [
         'A LAN prefix other than /64: hosts cannot autoconfigure, because SLAAC adds a 64-bit interface ID.',
         'A link-local next hop without the exit interface: IOS rejects it ("Interface has to be specified for a link-local nexthop").',
         'Looking for IPv6 NAT: the delegated prefix is routed end to end, and the ISP\'s route points at the WAN address you configure.',
-        'Stopping here in production. Without NAT, every clinic host that has a global address can now be reached from the internet. That needs a stateful firewall, or at least an inbound IPv6 filter on the WAN interface that lets return traffic and Neighbor Discovery (nd-na, nd-ns) through.',
+        'Stopping here in production. Without NAT, every clinic host that has a global address can now be reached from the internet. That needs a stateful firewall, or at least an inbound IPv6 filter on the WAN interface that lets return traffic, Neighbor Discovery (nd-na, nd-ns) and Packet Too Big messages (packet-too-big) through. IPv6 routers never fragment, so without that message a large upload can hang on a path with a smaller MTU.',
         'IPv6 ACLs end with implicit permits for Neighbor Discovery before the implicit "deny ipv6 any any". An explicit "deny ipv6 any any" comes before them and blocks ND too.',
       ],
     },

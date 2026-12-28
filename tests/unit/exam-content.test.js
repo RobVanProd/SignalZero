@@ -2,6 +2,7 @@
 // of every kind: a check nobody has seen fail proves nothing. The chapters themselves: exam-chapters-*.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { bank, CONTENTS } from '../../src/exam/index.js';
 import { SYLLABUS } from '../../src/exam/syllabus.js';
 import { Bank } from '../../src/exam/bank.js';
@@ -22,6 +23,16 @@ test('every objective of the exam has a page, questions to practice and question
     const mine = [...bank.items.values()].filter(i => i.obj === id);
     assert.ok(bank.manual(id).length >= 5 && mine.some(i => i.exam) && mine.some(i => !i.exam), id);
     assert.ok([...bank.drills.values()].some(d => d.obj === id) && bank.practicalsOf(id).length, id);
+  }
+});
+
+test('no style of another screen reaches into a drawing', () => { // ".fd{width:100%}" of the day shift stretched label boxes over 34 of them
+  const sheet = name => readFileSync(new URL(`../../src/ui/${name}.css`, import.meta.url), 'utf8').replace(/\/\*.*?\*\//gs, '');
+  const selectors = css => [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap(m => m[1].split(',').map(s => s.trim()));
+  const drawn = new Set(selectors(sheet('exam/exam')).filter(s => s.startsWith('.xf ')).flatMap(s => s.slice(4).match(/(?<=\.)[\w-]+/g) || []));
+  assert.ok(drawn.has('fd') && drawn.has('k'), 'the classes of the drawings were found');
+  for (const file of ['styles', 'field', 'network-desk']) for (const s of selectors(sheet(file))) {
+    assert.ok(!s.split(/[\s>+~]+/).every(w => /^(\.[\w-]+)+$/.test(w) && w.slice(1).split('.').every(c => drawn.has(c))), `${file}.css: ${s}`);
   }
 });
 

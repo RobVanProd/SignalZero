@@ -235,7 +235,7 @@ export function treePath(core, root, rows, tree, delay, priority, floor, base, e
             'The other bridge wins. Give the nominated switch a lower base priority than its peer, at or above the minimum.', elected))];
 }
 
-export function addressPath(c, ra, addr, dhcp, slaac, correct, managed, policy) {
+export function addressPath(c, ra, addr, dhcp, slaac, correct, served, managed, policy) {
   return [path('Terminal',
     step('Discovery', 'fe80::1', 'Terminal', ra ? 'ICMPv6 · Router Advertisement' : 'No advertisement received',
       !c.nd ? 'Neighbor Discovery uses ICMPv6. The terminal cannot hear these advertisements with that traffic blocked.' :
@@ -246,11 +246,14 @@ export function addressPath(c, ra, addr, dhcp, slaac, correct, managed, policy) 
     step('Global address', dhcp && slaac ? 'Both' : dhcp ? 'DHCPv6' : 'SLAAC', 'Terminal', addr,
       dhcp || slaac ? 'A global address alone cannot deliver traffic to another link. The terminal also needs a router.' :
         'No address source succeeded. Check the advertised /64 for SLAAC or whether the site supplies a managed address.', dhcp || slaac),
-    step('Remote service', 'Terminal', 'Records', correct ? 'AAAA → HTTPS 200' : 'Site prefix mismatch',
-      correct ? 'The site accepts this prefix and the host can send the packet to its default router.' :
-        'The advertised network does not match the routed site prefix. The service check requires both to agree.', correct),
+    step('Remote service', 'Terminal', 'Records', served ? 'AAAA → HTTPS 200' : 'Site prefix mismatch',
+      served ? 'The site routes this address, and the host can send the packet to its default router.' :
+        'The terminal built an address from a prefix that the site does not route. Replies to that address go elsewhere.', served),
     step('Address policy', 'Site order', managed ? 'DHCPv6 only' : 'SLAAC only', 'A=' + Number(c.auto) + ' · M=' + Number(c.managed),
       policy ? 'The flags match the one address source the site requested.' :
         managed ? 'Both services can assign an address here. The tracking policy requires the managed address alone. Clear the autonomous flag.' :
-          'SLAAC works, but clients are also directed to a managed service this site does not supply. Clear the managed flag.', policy))];
+          'SLAAC works, but clients are also directed to a managed service this site does not supply. Clear the managed flag.', policy),
+    step('On-link prefix', 'fe80::1', 'Terminal', c.subnet,
+      correct ? 'The terminal treats addresses in this prefix as local and sends everything else to its default router.' :
+        'The DHCPv6 address and the default router still carry the request. This prefix is wrong all the same. The terminal looks for its addresses on the local link.', correct))];
 }

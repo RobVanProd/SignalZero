@@ -62,10 +62,11 @@ function proxy(n) {
   const port = 8100+n;
   const frontend = outside ? 'Reverse proxy' : 'Forward proxy';
   return {
-    ticket: 'The digital signs must load one public information feed. Keep the unencrypted HTTP feed inside its isolated test network. Route the request through the approved intermediary and publish only that listener through the lab firewall.',
+    ticket: 'The digital signs must load one public information feed. Keep the unencrypted HTTP feed inside its isolated test network. Route the request through the approved intermediary and open only that listener in the lab firewall.',
     facts: [['Requester', outside ? 'The external signs address a published service. The application servers must remain hidden.' :
       'These employee signs use a configured intermediary for outbound requests. The destination is a supplier feed.'],
-      ['Service', target + ' uses HTTP on its standard TCP port at the proxy. The internal adapter behind it listens on TCP ' + port + '.'],
+      ['Service', outside ? target + ' uses HTTP on its standard TCP port at the proxy. The internal adapter behind it listens on TCP ' + port + '.' :
+        'The signs send HTTP requests to the proxy on its standard TCP port. They ask for http://' + target + ':' + port + ', the adapter of the supplier.'],
       ['Boundary', 'Block a direct request to the adapter. Other listeners are outside this order. No private information is carried.']],
     fields: [
       pick('role','Intermediary',['Forward proxy','Reverse proxy','Plain router'],'Plain router',frontend),
@@ -113,7 +114,7 @@ function exchange(n) {
   return {
     ticket: 'Replay a retired file import in the isolated archive. Login reaches the server, but the data connection fails. Rebuild the translation and firewall plan from a saved, anonymous trace. The files are test patterns.',
     facts: [['Analyzer', 'The saved packet details include the transfer mode. This legacy server uses TCP 20 as the source of active data. Passive mode uses a separately announced high port.'],
-      ['PAT capacity', 'The private client shares ' + translated + '. Keep a control mapping and ' + streams + ' data mappings at once. Reserve only the required slots.'],
+      ['PAT capacity', 'The private client shares ' + translated + '. One control session fetches ' + streams + ' files in turn. A finished data mapping stays until its timeout, so all ' + streams + ' and the control mapping exist together. Reserve only the required slots.'],
       ['Provider', 'A managed helper has already created any needed active-mode return mapping. Select the direction and destination allowed for data. All other sessions stay closed.']],
     fields: [
       pick('control','Control destination',[20,21,22],21,21),
@@ -135,7 +136,7 @@ function exchange(n) {
                 active?'Here the server initiated data from port 20 to the recorded client mapping. Distinguish that source from the destination.':'Here the client opened data to a separate server port named in the passive reply. The original control connection stayed open.'),
               [1,c.direction,'TCP '+c.dest,'Use the recorded direction and negotiated destination together. A control-channel success cannot establish which side initiated data.']],
             ['Translations',
-              [2,translated,c.slots+' slots','Each simultaneous connection consumes a separate translation. Keep the control session in the total.',
+              [2,translated,c.slots+' slots','Each connection takes its own translation, and a closed one keeps it until the timeout. Keep the control session in the total.',
                 '1 control + '+streams+' data = '+(streams+1)],
               [3,'Archive','File blocks','Check every block in the replay. An undersized translation pool can allow login and some data while losing the last transfers.']]
           );
@@ -152,7 +153,7 @@ function exchange(n) {
         tests: [
           check('FTP control', ready, 'TCP ' + c.control + (ready ? ' · login reached' : ' · no control session'), 'Inspect the control session. The well-known control destination is TCP 21.'),
           check('First data flow', pair, c.direction + ' · TCP ' + c.dest + (pair ? ' matches capture' : ' blocked'), 'Read the direction of the first data packet and its destination. The server’s active source port is not the destination.'),
-          check('PAT reservation', amount, c.slots + ' slots for ' + (streams+1) + ' mappings', 'Use a different translation for every concurrent session and one for control. Reserve the contracted count.'),
+          check('PAT reservation', amount, c.slots + ' slots for ' + (streams+1) + ' mappings', 'Count one translation for every data connection and one for control. Reserve the contracted count.'),
           check('Import', count === streams, count + ' of ' + streams + ' blocks received', 'Verify both TCP sessions and translation capacity. Control alone cannot move a file.'),
         ],
       };

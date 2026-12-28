@@ -89,7 +89,7 @@ function reveal(site,fault) {
   return reasons[fault]+' On R1 use enable and show access-lists. '+
     (fault==='boot-only'?'Leave the live settings in place. ':'Use configure terminal, line vty 0 4, '+
       (['old-list','both-desks'].includes(fault)?'access-class '+approved+' in':'transport input ssh')+' and end. ')+
-    'Read show running-config | section line vty. Check both desks and the page. Use copy running-config startup-config and show startup-config | section line vty. '+verification(site);
+    'Read show running-config | section line vty. Check both desks and the page. Use copy running-config startup-config, press Enter at the file name, then use show startup-config | section line vty. '+verification(site);
 }
 function makeTransfer(site,fault) {
   return {
@@ -185,7 +185,7 @@ export const CHANGE_LESSON={
     },
     {
       id:'commit',kind:'task',title:'Save the tested change',support:'guided',
-      body:['Copying the running configuration replaces the whole startup file. Confirm that your changes are within scope first. Read back the saved section and repeat the rehearsal.'],
+      body:['Copying the running configuration replaces the whole startup file. The copy asks for a file name. Press Enter to take startup-config. Confirm that your changes are within scope first. Read back the saved section and repeat the rehearsal.'],
       commands:[save,saved],goal:'Save on R1. Check the new startup section, then rehearse it on a copy in Change window.',
       done:c=>read(c,'saved') && windowReport(c.eng).liveOK && windowReport(c.eng).bootOK && action(c,'boot')?.ok,
       learned:['The saved file names list 36. A fresh test using that policy agrees with the live desk calls. The handover can go ahead.'],

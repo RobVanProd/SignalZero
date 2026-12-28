@@ -9,7 +9,7 @@ const show=(cmd,detail)=>line('R1','show '+cmd,[cmd,detail]);
 const ntp=show('ntp status','Look for synchronized and the address of the time source. An unsynchronized clock can still print a plausible time.');
 const peers=show('ntp associations','A star marks the selected peer. A tilde marks a configured peer. Reach is recent response history in octal.');
 const logs=show('logging','Find Trap logging and Logging to. The local buffer can include events the router never forwarded.');
-const journal=line('SRV','journalctl -u rsyslog',['journalctl','Read the service journal on the receiver.'],['-u rsyslog','Show only the log collector. Find the new Desk ID and its severity suffix.']);
+const journal=line('SRV','journalctl -u rsyslog',['journalctl','Read the service journal on the receiver.'],['-u rsyslog','Show only the log collector. Here it also keeps the messages it receives. Find the new Desk ID and its severity suffix.']);
 const load=show('interfaces Gi0/1','Compare the five-minute input and output rates. Direction is relative to R1. Values are in bits per second.');
 const report=(c,what)=>current(c,'report-read',e=>e.what===what);
 const test=(c,key)=>current(c,'ops-test',e=>e.test===key);
@@ -83,7 +83,7 @@ export const MONITOR_LESSON={
     '3.4':'Synchronize time and identify the selected source','5.3':'Distinguish routing from collection failures',
     '5.4':'Measure utilization against the rated circuit','5.5':'Compare router output, collector journal and manager',
   },
-  scope:'R1 uses a preconfigured managed SNMPv3 profile. This exercise tests UDP paths, counter choice and alert policy. NTP synchronization and loss of sync happen immediately. Only the approved server offers time. A poll uses a 60-second copy of the live counter at steady load. The alert here concerns utilization. It does not imply packet loss.',
+  scope:'R1 uses a preconfigured managed SNMPv3 profile. This exercise tests UDP paths, counter choice and alert policy. NTP synchronization and loss of sync happen immediately. Only the approved server offers time. The collector copies received messages into its journal. A real rsyslog server usually writes them to a file such as /var/log/syslog. A poll uses a 60-second copy of the live counter at steady load. The alert here concerns utilization. It does not imply packet loss.',
   plan,consoles:['R1','R2'],kit:monitorKit,read:monitorRead,...finals,
   steps:[
     {

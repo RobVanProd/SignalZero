@@ -141,7 +141,7 @@ export function hostNextHop(a, dst) {
 
 // ---------------------------------------------------------------- ACLs
 
-const PROTO_NUM = { icmp: 1, igmp: 2, ipinip: 4, tcp: 6, udp: 17, gre: 47, esp: 50, ahp: 51, eigrp: 88, ospf: 89, pim: 103 };
+export const PROTO_NUM = { icmp: 1, igmp: 2, ipinip: 4, tcp: 6, udp: 17, gre: 47, esp: 50, ahp: 51, eigrp: 88, ospf: 89, pim: 103 };
 
 function portMatch(spec, port) {
   if (!spec) return true;
@@ -179,8 +179,8 @@ export function aceMatches(acl, e, pkt) {
 }
 
 /**
- * Evaluate an ACL. An ACL that is referenced but not defined permits everything (IOS behaviour).
- * Returns { permit, entry, implicit, undefinedAcl }.
+ * Evaluate an ACL. An ACL that is referenced but not defined, or has no line yet, permits everything (IOS behaviour): the
+ * implicit deny begins with its first line. Returns { permit, entry, implicit, empty, undefinedAcl }.
  */
 export function evalAcl(d, name, pkt, record = true) {
   const acl = d.acls[name];
@@ -192,6 +192,7 @@ export function evalAcl(d, name, pkt, record = true) {
       return { permit: e.action === 'permit', entry: e };
     }
   }
+  if (!entries.some(e => !e.remark)) return { permit: true, empty: true };
   return { permit: false, implicit: true };
 }
 
@@ -203,7 +204,7 @@ export function natOutbound(d, ingress, egress, pkt) {
   for (const rule of d.nat) {
     if (rule.iface !== egress.name) continue;
     const r = evalAcl(d, rule.acl, { ...pkt }, false);
-    if (rule.acl && d.acls[rule.acl] && r.permit) return { outside: egress.addr, rule };
+    if (rule.acl && d.acls[rule.acl] && r.permit && !r.empty) return { outside: egress.addr, rule };
   }
   return null;
 }

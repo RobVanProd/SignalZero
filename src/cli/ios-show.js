@@ -25,6 +25,7 @@ const PORT_WORDS = {
   },
 };
 export const portNumber = (proto, word) => PORT_WORDS[proto]?.[word.toLowerCase()] ?? null;
+export const portWords = proto => Object.keys(PORT_WORDS[proto] || {});
 export const portName = (proto, n) => Object.keys(PORT_WORDS[proto] || {}).find(w => PORT_WORDS[proto][w] === n) ?? String(n);
 /** Names that people try because the service is called so, with the number IOS wants instead. */
 const PORT_NOT_A_WORD = { http: 'www (or 80)', https: '443', ssh: '22', dns: 'domain (or 53)', rdp: '3389', dhcp: 'bootps (67, server) or bootpc (68, client)', ldap: '389', ldaps: '636', smb: '445', sip: '5060', imap: '143', sftp: '22', 'snmp-trap': 'snmptrap (or 162)' };
@@ -49,7 +50,7 @@ export function aceText(acl, e) {
   const log = e.log ? ' log' : '';
   if (acl.kind === 'standard') {
     if (e.src.any) return `${e.action} any${log}`;
-    if (e.src.wild === 0) return `${e.action} host ${fmtIp(e.src.addr)}${log}`;
+    if (e.src.wild === 0) return `${e.action} ${fmtIp(e.src.addr)}${log}`; // IOS drops the word host in a standard list
     return `${e.action} ${fmtIp(e.src.addr)} ${fmtIp(e.src.wild)}${log}`;
   }
   let t = `${e.action} ${e.proto} ${describeAddr(e.src, fmtIp)}${portOpText(e.proto, e.sop)} ${describeAddr(e.dst, fmtIp)}${portOpText(e.proto, e.dop)}`;
@@ -68,6 +69,9 @@ function aceShow(acl, e) {
   }
   return aceText(acl, e);
 }
+
+/** How a switch port tags as a trunk. Trunks without the field (the supplied ones, older saves) are 802.1Q; every other port negotiates. */
+export const encapOf = p => p.encap || (p.mode === 'trunk' ? 'dot1q' : 'negotiate');
 
 // ------------------------------------------------------------------ running-config
 
@@ -98,9 +102,11 @@ export function interfaceConfig(d, name) {
   if (d.kind === 'switch' && p.kind === 'eth') {
     // the lines of the other mode stay in the configuration: they apply again when the mode changes back
     if (p.accessVlan !== 1) body.push(` switchport access vlan ${p.accessVlan}`);
+    if (encapOf(p) !== 'negotiate') body.push(` switchport trunk encapsulation ${encapOf(p)}`);
     if (p.native !== 1) body.push(` switchport trunk native vlan ${p.native}`);
     if (p.allowed !== 'all') body.push(` switchport trunk allowed vlan ${p.allowed.length ? fmtRangeList(p.allowed) : 'none'}`);
     body.push(` switchport mode ${p.mode === 'trunk' ? 'trunk' : 'access'}`);
+    if (p.nonegotiate) body.push(' switchport nonegotiate');
     if (p.speed !== 'auto') body.push(` speed ${p.speed}`);
     if (p.duplex !== 'auto') body.push(` duplex ${p.duplex}`);
     if (p.poeOff) body.push(' power inline never');
@@ -128,10 +134,12 @@ export function interfaceConfig(d, name) {
   return body;
 }
 
+/** Its own VLAN interface is there on every switch, and off: these have no address of their own. */
+const MANAGEMENT_VLAN = ['interface Vlan1', ' no ip address', ' shutdown'];
+
 /** show running-config interface <if> */
 export function runningConfigInterface(eng, d, name) {
-  if (!d.ports[name] && !d.subifs?.[name]) return [`% Invalid input detected: no such interface`];
-  const body = ['!', ...interfaceConfig(d, name), 'end'];
+  const body = ['!', ...(name === 'Vl1' ? MANAGEMENT_VLAN : interfaceConfig(d, name)), 'end'];
   return ['Building configuration...', '', `Current configuration : ${body.join('\n').length} bytes`, ...body];
 }
 
@@ -147,59 +155,66 @@ export function startupConfig(eng, d) {
   return [`Using ${/\d+/.exec(first)[0]} out of ${d.kind === 'router' ? 262136 : 524288} bytes`, ...rest];
 }
 
+/** Every device here was set up with the domain of the plant. null: "no ip domain name". */
+export const domainOf = d => (d.domain === undefined ? 'ops.example' : d.domain);
+
+/** A switch prints its configuration in this order. The hash of the local account is a placeholder (type 5 is MD5). */
+function switchConfig(d) {
+  const L = [
+    'version 15.0', 'no service pad', 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', 'boot-start-marker', 'boot-end-marker', '!',
+    'username admin privilege 15 secret 5 $1$bac9$6e2qOIAhVE8NdotO4CZIW1', 'no aaa new-model', 'system mtu routing 1500', 'vtp mode transparent',
+  ];
+  if (d.snoop.vlans.length) L.push(`ip dhcp snooping vlan ${fmtRangeList(d.snoop.vlans)}`);
+  if (d.snoop.opt82 === false) L.push('no ip dhcp snooping information option');
+  if (d.snoop.enabled) L.push('ip dhcp snooping');
+  L.push(...(d.lookup ? [] : ['no ip domain-lookup']), ...(domainOf(d) ? [`ip domain-name ${domainOf(d)}`] : []), '!', `spanning-tree mode ${d.stp.mode}`, 'spanning-tree extend system-id');
+  for (const [a, b] of d.stp.disabled || []) L.push(`no spanning-tree vlan ${a === b ? a : `${a}-${b}`}`);
+  for (const [v, pr] of Object.entries(d.stp.priority || {})) L.push(`spanning-tree vlan ${v} priority ${pr}`);
+  L.push('!', 'vlan internal allocation policy ascending', ...(d.lldp ? ['lldp run'] : []), '!');
+  for (const [v, name] of Object.entries(d.vlans)) if (v !== '1') L.push(`vlan ${v}`, ...(name === `VLAN${v.padStart(4, '0')}` ? [] : [` name ${name}`]), '!'); // the default name shows only in "show vlan"
+  L.push('ip ssh version 2', '!');
+  for (const p of Object.values(d.ports)) if (p.kind !== 'console') L.push(...interfaceConfig(d, p.name), '!');
+  return [...L, ...MANAGEMENT_VLAN, '!', 'no ip http server', 'no ip http secure-server', '!', ...lineConfig(d), 'end'];
+}
+
 export function runningConfig(eng, d) {
   const L = [];
   const w = wallClock(d.cfgAt ?? eng.s.savedAt ?? eng.s.t);
   L.push('Building configuration...', '');
   const body = [];
   body.push('!', `! Last configuration change at ${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')} UTC ${w.dow.slice(0, 3)} ${w.mon} ${w.day} ${w.year}`, '!');
-  const [version, lookup, domain] = d.kind === 'router' ? ['15.7', 'no ip domain lookup', 'ip domain name ops.example'] : ['15.0', 'no ip domain-lookup', 'ip domain-name ops.example'];
-  body.push(`version ${version}`, 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', lookup, domain);
+  if (d.kind === 'switch') {
+    body.push(...switchConfig(d));
+    return [...L, `Current configuration : ${body.join('\n').length} bytes`, ...body];
+  }
+  body.push('version 15.7', 'service timestamps debug datetime msec', 'service timestamps log datetime msec', 'no service password-encryption', '!', `hostname ${d.hostname}`, '!', ...(d.lookup ? [] : ['no ip domain lookup']), ...(domainOf(d) ? [`ip domain name ${domainOf(d)}`] : []));
   if (d.ipv6Routing) body.push('ipv6 unicast-routing'); // ---- ipv6
   body.push('!');
-  // ---- ospf (Act II): the local account and SSH server the vty lines rely on (placeholder hashes: type 9 = scrypt, type 5 = MD5 on the older switch image)
-  body.push(`username admin privilege 15 secret ${d.kind === 'router' ? '9 $9$nhEmQVczB7dqsO$X.HsgL6x1il0RxkOSSvyQYwucySCt7qFm4v7pqCxkKM' : '5 $1$bac996e2$qOIAhVE8NdotO4CZIWy151'}`, '!', 'ip ssh version 2', '!');
+  // ---- ospf (Act II): the local account and SSH server the vty lines rely on (the hash is a placeholder, type 9 = scrypt)
+  body.push('username admin privilege 15 secret 9 $9$nhEmQVczB7dqsO$X.HsgL6x1il0RxkOSSvyQYwucySCt7qFm4v7pqCxkKM', '!', 'ip ssh version 2', '!');
   if (d.relayTrustAll) body.push('ip dhcp relay information trust-all', '!');
   if (d.lldp) body.push('lldp run', '!');
   if (d.ops) body.push(...managementLines(d.ops), '!');
-  if (d.kind === 'switch') {
-    if (d.snoop.vlans.length) body.push(`ip dhcp snooping vlan ${fmtRangeList(d.snoop.vlans)}`);
-    if (d.snoop.opt82 === false) body.push('no ip dhcp snooping information option');
-    if (d.snoop.enabled) body.push('ip dhcp snooping');
-    body.push('vtp mode transparent', '!', `spanning-tree mode ${d.stp.mode}`, 'spanning-tree extend system-id');
-    for (const [a, b] of d.stp.disabled || []) body.push(`no spanning-tree vlan ${a === b ? a : `${a}-${b}`}`);
-    for (const [v, pr] of Object.entries(d.stp.priority || {})) body.push(`spanning-tree vlan ${v} priority ${pr}`);
-    body.push('!');
-    for (const [v, name] of Object.entries(d.vlans)) {
-      if (v === '1') continue;
-      body.push(`vlan ${v}`, ` name ${name}`, '!');
-    }
-  }
   for (const p of Object.values(d.ports)) {
     if (p.kind === 'console') continue;
     body.push(...interfaceConfig(d, p.name), '!');
-    if (d.kind === 'router') {
-      for (const s of Object.values(d.subifs).filter(x => x.parent === p.name).sort((a, b) => a.vlan - b.vlan)) body.push(...interfaceConfig(d, s.name), '!');
-    }
+    for (const s of Object.values(d.subifs).filter(x => x.parent === p.name).sort((a, b) => a.vlan - b.vlan)) body.push(...interfaceConfig(d, s.name), '!');
   }
-  if (d.kind === 'switch') body.push('interface Vlan1', ' no ip address', ' shutdown', '!');
-  if (d.kind === 'router') {
-    body.push(...routerOspfConfig(d)); // ---- ospf (Act II)
-    for (const r of d.nat) body.push(`ip nat inside source list ${r.acl} interface ${longIf(r.iface)}${r.overload ? ' overload' : ''}`);
-    for (const r of d.routes) body.push(`ip route ${fmtIp(r.net)} ${fmtMask(r.len)} ${r.iface ? longIf(r.iface) + (r.nh !== null && r.nh !== undefined ? ' ' + fmtIp(r.nh) : '') : fmtIp(r.nh)}${r.ad && r.ad !== 1 ? ' ' + r.ad : ''}${r.name ? ` name ${r.name}` : ''}`);
+  body.push(...routerOspfConfig(d)); // ---- ospf (Act II)
+  for (const r of d.nat) body.push(`ip nat inside source list ${r.acl} interface ${longIf(r.iface)}${r.overload ? ' overload' : ''}`);
+  for (const r of d.routes) body.push(`ip route ${fmtIp(r.net)} ${fmtMask(r.len)} ${r.iface ? longIf(r.iface) + (r.nh !== null && r.nh !== undefined ? ' ' + fmtIp(r.nh) : '') : fmtIp(r.nh)}${r.ad && r.ad !== 1 ? ' ' + r.ad : ''}${r.name ? ` name ${r.name}` : ''}`);
+  body.push('!');
+  body.push(...routesConfig6(d)); // ---- ipv6: ipv6 route lines
+  for (const [name, acl] of Object.entries(d.acls)) {
+    if (/^\d+$/.test(name)) {
+      for (const e of acl.entries) body.push(`access-list ${name} ${aceText(acl, e)}`);
+    } else {
+      body.push(`ip access-list ${acl.kind} ${name}`);
+      for (const e of [...acl.entries].sort((a, b) => a.seq - b.seq)) body.push(` ${aceText(acl, e)}`);
+    }
     body.push('!');
-    body.push(...routesConfig6(d)); // ---- ipv6: ipv6 route lines
-    for (const [name, acl] of Object.entries(d.acls)) {
-      if (/^\d+$/.test(name)) {
-        for (const e of acl.entries) body.push(`access-list ${name} ${aceText(acl, e)}`);
-      } else {
-        body.push(`ip access-list ${acl.kind} ${name}`);
-        for (const e of [...acl.entries].sort((a, b) => a.seq - b.seq)) body.push(` ${aceText(acl, e)}`);
-      }
-      body.push('!');
-    }
-    body.push(...aclsConfig6(d)); // ---- ipv6: ipv6 access-lists
   }
+  body.push(...aclsConfig6(d)); // ---- ipv6: ipv6 access-lists
   body.push(...lineConfig(d), 'end');
   const bytes = body.join('\n').length;
   L.push(`Current configuration : ${bytes} bytes`, ...body);
@@ -219,6 +234,9 @@ function ifStatus(eng, d, p) {
   return { status: d.kind === 'switch' && p.mode === 'access' && !knowsVlan(d, p.accessVlan) ? 'inactive' : 'connected', up: true, line: 'up', speed: ls.speed, duplex: ls['duplex' + side], ls };
 }
 
+/** A subinterface goes down with its port: shutting the port makes both administratively down. */
+export const subShut = (d, s) => !s.adminUp || !d.ports[s.parent].adminUp;
+
 export function showIpIntBrief(eng, d) {
   const L = [`${pad('Interface', 23)}${pad('IP-Address', 16)}OK? Method Status                Protocol`];
   const row = (name, ipText, status, proto) => L.push(`${pad(longIf(name), 23)}${pad(ipText, 16)}YES ${pad(ipText === 'unassigned' ? 'unset' : 'NVRAM', 7)}${pad(status, 22)}${proto}`);
@@ -229,7 +247,7 @@ export function showIpIntBrief(eng, d) {
     row(p.name, p.ip ? fmtIp(p.ip.addr) : 'unassigned', status, st.up ? 'up' : 'down');
     if (d.kind === 'router') {
       for (const s of Object.values(d.subifs).filter(x => x.parent === p.name).sort((a, b) => a.vlan - b.vlan)) {
-        const sstatus = !s.adminUp ? 'administratively down' : st.up ? 'up' : 'down';
+        const sstatus = subShut(d, s) ? 'administratively down' : st.up ? 'up' : 'down';
         row(s.name, s.ip ? fmtIp(s.ip.addr) : 'unassigned', sstatus, s.adminUp && st.up ? 'up' : 'down');
       }
     }
@@ -243,7 +261,7 @@ export function showIntStatus(eng, d) {
   for (const p of Object.values(d.ports)) {
     if (p.kind === 'console') continue;
     const st = ifStatus(eng, d, p);
-    const vlan = p.mode === 'trunk' ? 'trunk' : String(p.accessVlan);
+    const vlan = p.mode === 'trunk' && st.up ? 'trunk' : String(p.accessVlan); // a trunk without link shows its access VLAN
     let dup = p.duplex === 'auto' ? 'auto' : p.duplex;
     let spd = p.speed === 'auto' ? 'auto' : String(p.speed);
     if (st.up) {
@@ -263,7 +281,7 @@ export function showInterface(eng, d, name) {
     const parent = d.ports[sub.parent];
     const st = ifStatus(eng, d, parent);
     return [
-      `${longIf(name)} is ${!sub.adminUp ? 'administratively down' : st.up ? 'up' : 'down'}, line protocol is ${sub.adminUp && st.up ? 'up' : 'down'}`,
+      `${longIf(name)} is ${subShut(d, sub) ? 'administratively down' : st.up ? 'up' : 'down'}, line protocol is ${sub.adminUp && st.up ? 'up' : 'down'}`,
       `  Hardware is Gigabit Ethernet, address is ${macCisco(parent.mac)} (bia ${macCisco(parent.mac)})`,
       sub.description ? `  Description: ${sub.description}` : null,
       sub.ip ? `  Internet address is ${fmtIp(sub.ip.addr)}/${sub.ip.len}` : '  Internet address is unassigned',
@@ -289,7 +307,7 @@ export function showInterface(eng, d, name) {
   if (st.up) {
     const dup = st.duplex === 'full' ? 'Full-duplex' : 'Half-duplex';
     L.push(`  ${dup}, ${st.speed}Mb/s, media type is 10/100/1000BaseTX`);
-  } else L.push('  Auto-duplex, Auto-speed, media type is 10/100/1000BaseTX');
+  } else L.push(`  ${{ auto: 'Auto', full: 'Full', half: 'Half' }[p.duplex]}-duplex, ${p.speed === 'auto' ? 'Auto-speed' : `${p.speed}Mb/s`}, media type is 10/100/1000BaseTX`); // fixed values show even without a link
   const bytes = k => {
     const key = k === 'inPkts' ? 'inOctets' : 'outOctets';
     if (c[key] !== undefined) return n(key) - (c.clearedBytes?.[key] || 0);
@@ -298,9 +316,11 @@ export function showInterface(eng, d, name) {
   L.push(
     '  input flow-control is off, output flow-control is unsupported',
     '  ARP type: ARPA, ARP Timeout 04:00:00',
+    `  ${lastSeen(eng, d, p, st.up)}, output hang never`,
     `  Last clearing of "show interface" counters ${c.cleared !== undefined ? fmtAgo(eng.s.t - c.cleared) : 'never'}`,
     '  Input queue: 0/75/0/0 (size/max/drops/flushes); Total output drops: 0',
     '  Queueing strategy: fifo',
+    '  Output queue: 0/40 (size/max)',
     ...['input', 'output'].map(x => {
       const avg = x === 'output' && p.outLoad ? p.outLoad : load;
       return `  5 minute ${x} rate ${Math.round(avg.bps / 1000) * 1000} bits/sec, ${Math.round(avg.pps)} packets/sec`;
@@ -309,7 +329,8 @@ export function showInterface(eng, d, name) {
     `     Received ${n('bcast')} broadcasts (${Math.floor(n('bcast') * 0.3)} multicasts)`,
     `     ${n('runts')} runts, 0 giants, 0 throttles`,
     `     ${n('inErr')} input errors, ${n('crc')} CRC, 0 frame, 0 overrun, 0 ignored`,
-    '     0 watchdog, 0 multicast, 0 pause input',
+    `     0 watchdog, ${Math.floor(n('bcast') * 0.3)} multicast, 0 pause input`,
+    '     0 input packets with dribble condition detected',
     `     ${n('outPkts')} packets output, ${bytes('outPkts')} bytes, 0 underruns`,
     `     ${n('outErr')} output errors, ${n('collisions')} collisions, 1 interface resets`,
     '     0 unknown protocol drops',
@@ -329,8 +350,21 @@ function metrics({ bw, dly }, load) {
   return [`  MTU 1500 bytes, BW ${bw} Kbit/sec, DLY ${dly} usec,`, `     reliability 255/255, txload ${part}/255, rxload ${part}/255`];
 }
 
+/**
+ * "Last input" counts what the device itself received: a switch hears it only from another Cisco device (CDP, BPDUs), not from a
+ * PC whose frames it merely forwards. The seconds are plausible, not measured. Without a link the last output is when it went down.
+ */
+function lastSeen(eng, d, p, up) {
+  const l = eng.linkAt(d.id, p.name), far = l && eng.s.devices[(l.a.dev === d.id && l.a.port === p.name ? l.b : l.a).dev];
+  const down = p.lastUp ?? (p.counters?.outPkts ? 0 : null); // saves from before the field: down since the shift began
+  const ago = sec => (down === null && !up ? 'never' : fmtAgo(up ? (Math.floor(eng.s.t) + p.name.length + d.index) % sec : eng.s.t - down));
+  return `Last input ${d.kind === 'router' || far?.os === 'ios' ? ago(3) : 'never'}, output ${ago(2)}`;
+}
+
 function fmtAgo(sec) {
-  const s = Math.max(0, Math.floor(sec));
+  const s = Math.max(0, Math.floor(sec)), days = Math.floor(s / 86400);
+  if (days >= 7) return `${Math.floor(days / 7)}w${days % 7}d`;
+  if (days) return `${days}d${String(Math.floor((s % 86400) / 3600)).padStart(2, '0')}h`;
   return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
@@ -338,8 +372,9 @@ function fmtAgo(sec) {
 export function showIntTrunk(eng, d, only) {
   const trunk = p => p.mode === 'trunk';
   const up = Object.values(d.ports).filter(p => p.kind === 'eth' && (only ? p.name === only : trunk(p) && ifStatus(eng, d, p).up));
+  if (!up.length && !only) return ['', { t: 'note', text: 'trainer: no port of this switch is up as a trunk, so there is nothing to list. show running-config says which ports are meant to be trunks.' }];
   const L = ['', `${pad('Port', 12)}${pad('Mode', 13)}${pad('Encapsulation', 15)}${pad('Status', 14)}Native vlan`];
-  for (const p of up) L.push(`${pad(p.name, 12)}${pad(trunk(p) ? 'on' : 'off', 13)}${pad('802.1q', 15)}${pad(trunk(p) && ifStatus(eng, d, p).up ? 'trunking' : 'not-trunking', 14)}${p.native}`);
+  for (const p of up) L.push(`${pad(p.name, 12)}${pad(trunk(p) ? 'on' : 'off', 13)}${pad(encapOf(p) === 'dot1q' ? '802.1q' : 'negotiate', 15)}${pad(trunk(p) && ifStatus(eng, d, p).up ? 'trunking' : 'not-trunking', 14)}${p.native}`);
   L.push('', `${pad('Port', 12)}Vlans allowed on trunk`);
   for (const p of up) L.push(`${pad(p.name, 12)}${!trunk(p) ? p.accessVlan : p.allowed === 'all' ? '1-4094' : fmtRangeList(p.allowed) || 'none'}`);
   L.push('', `${pad('Port', 12)}Vlans allowed and active in management domain`);
@@ -355,22 +390,40 @@ export function showIntTrunk(eng, d, only) {
   return L;
 }
 
+export const RESERVED_VLANS = { 1002: ['fddi-default', 'fddi'], 1003: ['token-ring-default', 'tr'], 1004: ['fddinet-default', 'fdnet', 'ieee'], 1005: ['trnet-default', 'trnet', 'ibm'] };
+
+/** Also lists a trunk without link: only a trunk that is up belongs to no single VLAN. */
 export function showVlanBrief(eng, d) {
   const L = [`${pad('VLAN', 5)}${pad('Name', 33)}${pad('Status', 10)}Ports`, '---- -------------------------------- --------- -------------------------------'];
   for (const [v, name] of Object.entries(d.vlans)) {
-    const ports = Object.values(d.ports).filter(p => p.kind === 'eth' && p.mode === 'access' && p.accessVlan === Number(v)).map(p => p.name);
+    const ports = Object.values(d.ports).filter(p => p.kind === 'eth' && p.accessVlan === Number(v) && !(p.mode === 'trunk' && ifStatus(eng, d, p).up)).map(p => p.name);
     const chunks = [];
     for (let i = 0; i < ports.length; i += 4) chunks.push(ports.slice(i, i + 4).join(', '));
     L.push(`${pad(v, 5)}${pad(name, 33)}${pad('active', 10)}${chunks[0] || ''}`);
     for (const c of chunks.slice(1)) L.push(`${' '.repeat(48)}${c}`);
   }
   const orphan = Object.values(d.ports).filter(p => p.kind === 'eth' && p.mode === 'access' && !knowsVlan(d, p.accessVlan));
-  for (const id of [1002, 1003, 1004, 1005]) L.push(`${pad(id, 5)}${pad({ 1002: 'fddi-default', 1003: 'token-ring-default', 1004: 'fddinet-default', 1005: 'trnet-default' }[id], 33)}act/unsup`);
+  for (const [id, [name]] of Object.entries(RESERVED_VLANS)) L.push(`${pad(id, 5)}${pad(name, 33)}act/unsup`);
   if (orphan.length) L.push({ t: 'note', text: `trainer: ${orphan.map(p => `${p.name} (VLAN ${p.accessVlan})`).join(', ')} ${orphan.length === 1 ? 'is' : 'are'} missing here because the VLAN is not in the database. Such a port passes no traffic; "show interfaces status" calls it inactive.` });
   return L;
 }
 
+/** show vlan: the brief table, then the type of each VLAN. The heading is repeated before the four reserved ones, as printed on a 2960. */
+export function showVlan(eng, d) {
+  const brief = showVlanBrief(eng, d), notes = brief.filter(l => typeof l !== 'string');
+  const head = ['', 'VLAN Type  SAID       MTU   Parent RingNo BridgeNo Stp  BrdgMode Trans1 Trans2', '---- ----- ---------- ----- ------ ------ -------- ---- -------- ------ ------'];
+  const row = (id, type, stp = '-') => `${pad(id, 5)}${pad(type, 6)}${pad(100000 + Number(id), 11)}1500  -      -      -        ${pad(stp, 5)}-        0      0`;
+  return [
+    ...brief.filter(l => typeof l === 'string'), ...head, ...Object.keys(d.vlans).map(v => row(v, 'enet')),
+    ...head, ...Object.entries(RESERVED_VLANS).map(([id, [, type, stp]]) => row(id, type, stp)),
+    '', 'Remote SPAN VLANs', '-'.repeat(78), '', 'Primary Secondary Type              Ports', '------- --------- ----------------- ------------------------------------------', ...notes,
+  ];
+}
+
 // ------------------------------------------------------------------ spanning tree
+
+/** The ports that run spanning tree in a VLAN. None: this switch has no instance for it. */
+const stpPorts = (eng, d, v) => (!knowsVlan(d, v) || stpDisabled(d, v) ? [] : Object.values(d.ports).filter(p => stpRecord(eng, d.id, v, p.name)));
 
 export function showSpanningTree(eng, d, vlan) {
   eng.ensure();
@@ -378,9 +431,7 @@ export function showSpanningTree(eng, d, vlan) {
   const L = [];
   let any = false;
   for (const v of vlans) {
-    if (!knowsVlan(d, v)) { if (vlan) L.push(`Spanning tree instance(s) for vlan ${v} does not exist.`); continue; }
-    if (stpDisabled(d, v)) { if (vlan) L.push(`Spanning tree instance(s) for vlan ${v} does not exist.`); continue; }
-    const ports = Object.values(d.ports).filter(p => stpRecord(eng, d.id, v, p.name));
+    const ports = stpPorts(eng, d, v);
     if (!ports.length) { if (vlan) L.push(`Spanning tree instance(s) for vlan ${v} does not exist.`); continue; }
     any = true;
     const info = eng.stpInfo?.[v] || {};
@@ -406,12 +457,42 @@ export function showSpanningTree(eng, d, vlan) {
       const c = portCost(l ? eng.linkStatus(l.id).speed : 1000);
       // RSTP has no listening state: discarding. A PVID-inconsistent port is "broken": BKN* and *PVID_Inc.
       const sts = r.inc ? 'BKN*' : (r.st === 'blocking' || r.st === 'listening') && d.stp.mode === 'rapid-pvst' ? 'BLK' : stCode[r.st];
-      const type = `${r.p2p === false ? 'Shr' : 'P2p'}${r.edge ? ' Edge' : ''}${d.stp.mode === 'rapid-pvst' && r.peer === 'pvst' ? ' Peer(STP)' : ''}${r.inc ? ` *${r.inc}_Inc` : ''}`;
+      const type = `${ifStatus(eng, d, p).duplex === 'half' ? 'Shr' : 'P2p'}${r.edge ? ' Edge' : ''}${d.stp.mode === 'rapid-pvst' && r.peer === 'pvst' ? ' Peer(STP)' : ''}${r.inc ? ` *${r.inc}_Inc` : ''}`;
       L.push(`${pad(p.name, 20)}${pad(roleCode[r.role] || 'Desg', 5)}${pad(sts, 4)}${pad(c, 10)}${pad(`128.${Object.keys(d.ports).indexOf(p.name) + 1}`, 9)}${type}`);
     }
     L.push('');
   }
   if (!any && !vlan) L.push('No spanning tree instance exists.');
+  return L;
+}
+
+/** show spanning-tree summary: who is root where, the global settings, and how many ports of each VLAN stand in which state. */
+export function showStpSummary(eng, d) {
+  eng.ensure();
+  const name = v => `VLAN${String(v).padStart(4, '0')}`, rapid = d.stp.mode === 'rapid-pvst';
+  const vlans = Object.keys(d.vlans).map(Number).filter(v => stpPorts(eng, d, v).length);
+  const roots = vlans.filter(v => (eng.stpInfo?.[v]?.rootOf?.[d.id] ?? d.id) === d.id);
+  const ranges = roots.filter(v => !roots.includes(v - 1)).map(a => { let b = a; while (roots.includes(b + 1)) b++; return a === b ? name(a) : `${name(a)}-${name(b)}`; });
+  const setting = (what, on) => `${pad(what, 28)} is ${on ? 'enabled' : 'disabled'}`;
+  const rule = '---------------------- -------- --------- -------- ---------- ----------';
+  const row = (what, n) => `${pad(what, 22)} ${lpad(n[0], 7)} ${lpad(n[1], 9)} ${lpad(n[2], 8)} ${lpad(n[3], 10)} ${lpad(n[4], 10)}`;
+  const counts = vlans.map(v => {
+    const n = [0, 0, 0, 0, 0];
+    for (const p of stpPorts(eng, d, v)) {
+      const { st, inc } = stpRecord(eng, d.id, v, p.name);
+      n[inc || st === 'blocking' || (rapid && st === 'listening') ? 0 : st === 'listening' ? 1 : st === 'learning' ? 2 : 3]++; // RSTP has no listening state: discarding
+      n[4]++;
+    }
+    return n;
+  });
+  const L = [
+    `Switch is in ${d.stp.mode} mode`, `Root bridge for: ${ranges.join(', ') || 'none'}`,
+    setting('Extended system ID', true), setting('Portfast Default'), setting('PortFast BPDU Guard Default'), setting('Portfast BPDU Filter Default'), setting('Loopguard Default'),
+    setting('EtherChannel misconfig guard', true), setting('UplinkFast'), setting('BackboneFast'), 'Configured Pathcost method used is short', '',
+    'Name                   Blocking Listening Learning Forwarding STP Active', rule, ...vlans.map((v, i) => row(name(v), counts[i])),
+  ];
+  if (vlans.length) L.push(rule, row(`${vlans.length} vlan${vlans.length === 1 ? '' : 's'}`, counts.reduce((a, b) => a.map((x, i) => x + b[i]))));
+  else L.push({ t: 'note', text: `trainer: the table is empty because no VLAN has a running spanning tree here. ${(d.stp.disabled || []).length ? 'The running configuration says where it was switched off: show running-config | include spanning-tree' : 'It needs at least one port that is up.'}` });
   return L;
 }
 
@@ -460,14 +541,20 @@ export function macTable(eng, sw) {
   return rows;
 }
 
-export function showMacTable(eng, sw, filter = {}) {
+/** Addresses the switch keeps for itself: CDP and VTP, PVST+, the reserved block of IEEE 802.1D, broadcast. They go to its own CPU. */
+const OWN_MACS = ['01000ccccccc', '01000ccccccd', ...Array.from({ length: 17 }, (_, i) => `0180c20000${i.toString(16).padStart(2, '0')}`), 'ffffffffffff'];
+
+/** The plain form and "vlan N" begin with the switch's own addresses; "dynamic", "interface" and "address" leave them out. */
+export function showMacTable(eng, sw, filter = {}, dynamic = false) {
+  const own = dynamic || filter.mac || filter.port || (filter.vlan && !knowsVlan(sw, filter.vlan)) ? [] : OWN_MACS;
   let rows = macTable(eng, sw);
   if (filter.mac) rows = rows.filter(r => r.mac === filter.mac);
   if (filter.port) rows = rows.filter(r => r.port === filter.port);
   if (filter.vlan) rows = rows.filter(r => r.vlan === filter.vlan);
   const L = ['          Mac Address Table', '-------------------------------------------', '', 'Vlan    Mac Address       Type        Ports', '----    -----------       --------    -----'];
+  for (const mac of own) L.push(`${lpad(filter.vlan ?? 'All', 4)}    ${macCisco(mac)}    STATIC      CPU`);
   for (const r of rows) L.push(`${lpad(r.vlan, 4)}    ${macCisco(r.mac)}    DYNAMIC     ${r.port}`);
-  L.push(`Total Mac Addresses for this criterion: ${rows.length}`);
+  L.push(`Total Mac Addresses for this criterion: ${own.length + rows.length}`);
   return L;
 }
 
@@ -488,21 +575,63 @@ export function showArp(eng, d, only = null) {
   return only === null ? L : [L[0], ...L.slice(1).filter(x => x.includes(` ${fmtIp(only)} `))];
 }
 
-/** Real hardware with this port layout: ISR G2 routers with four and three onboard ports, a Catalyst 3560G. Trimmed output. */
+/**
+ * Real hardware with this port layout: ISR G2 routers with four and three onboard ports, a Catalyst 3560G. Versions, build
+ * dates and memory are those of published printouts (docs/SIMULATION_MODEL.md, "Output wording sources"); the serial numbers
+ * are made up, no Cisco number begins with HMN.
+ */
 const HARDWARE = {
-  'CISCO3925-CHASSIS': { ios: 'C3900e Software (C3900e-UNIVERSALK9-M), Version 15.7(3)M8, RELEASE SOFTWARE (fc2)', cpu: 'Cisco CISCO3925-CHASSIS (revision 1.0) with C3900-SPE200/K9', reg: '0x2102' },
-  'CISCO2911/K9': { ios: 'C2900 Software (C2900-UNIVERSALK9-M), Version 15.7(3)M8, RELEASE SOFTWARE (fc2)', cpu: 'Cisco CISCO2911/K9 (revision 1.0)', reg: '0x2102' },
-  'WS-C3560G-24PS': { ios: 'C3560 Software (C3560-IPSERVICESK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)', cpu: 'cisco WS-C3560G-24PS (PowerPC405) processor', reg: '0xF' },
+  'CISCO3925-CHASSIS': {
+    ios: 'C3900e Software (C3900e-UNIVERSALK9-M), Version 15.7(3)M8, RELEASE SOFTWARE (fc1)', year: 2021, built: 'Tue 02-Mar-21 07:51', module: 'c3900e',
+    rom: 'System Bootstrap, Version 15.1(1r)T4, RELEASE SOFTWARE (fc1)', image: 'flash0:c3900e-universalk9-mz.SPA.157-3.M8.bin',
+    cpu: 'Cisco CISCO3925-CHASSIS (revision 1.0) with C3900-SPE200/K9 with 689152K/293888K bytes of memory.', pid: 'C3900-SPE200/K9', serial: 'HMN1612A0E1',
+    dram: 'DRAM configuration is 72 bits wide with parity enabled.', nvram: '256K', card: '255744K', reg: '0x2102',
+  },
+  'CISCO2911/K9': {
+    ios: 'C2900 Software (C2900-UNIVERSALK9-M), Version 15.7(3)M8, RELEASE SOFTWARE (fc1)', year: 2021, built: 'Tue 02-Mar-21 07:51', module: 'c2900',
+    rom: 'System Bootstrap, Version 15.0(1r)M16, RELEASE SOFTWARE (fc1)', image: 'flash0:c2900-universalk9-mz.SPA.157-3.M8.bin',
+    cpu: 'Cisco CISCO2911/K9 (revision 1.0) with 483328K/40960K bytes of memory.', pid: 'CISCO2911/K9', serial: 'HMN1612A0B1',
+    dram: 'DRAM configuration is 64 bits wide with parity enabled.', nvram: '255K', card: '250880K', reg: '0x2102',
+  },
+  'WS-C3560G-24PS': {
+    ios: 'C3560 Software (C3560-IPSERVICESK9-M), Version 15.0(2)SE11, RELEASE SOFTWARE (fc3)', year: 2017, built: 'Sat 19-Aug-17 09:21',
+    rom: 'Bootstrap program is C3560 boot loader\nBOOTLDR: C3560 Boot Loader (C3560-HBOOT-M) Version 12.2(25r)SEE4, RELEASE SOFTWARE (fc1)',
+    image: 'flash:c3560-ipservicesk9-mz.150-2.SE11.bin', cpu: 'cisco WS-C3560G-24PS (PowerPC405) processor (revision K0) with 131072K bytes of memory.', reg: '0xF',
+  },
 };
 
+/** The four lines with which IOS introduces itself: at the head of `show version`, and to a neighbor over CDP. */
+const banner = hw => [
+  `Cisco IOS Software, ${hw.ios}`, 'Technical Support: http://www.cisco.com/techsupport',
+  `Copyright (c) 1986-${hw.year} by Cisco Systems, Inc.`, `Compiled ${hw.built} by prod_rel_team`,
+];
+
+/** The whole printout except the notice about export law and the license suites; nothing in the game asks for those. */
 export function showVersion(eng, d) {
-  const hw = HARDWARE[d.model] ?? { ios: 'Software', cpu: `cisco ${d.model}`, reg: '0x2102' };
+  const hw = HARDWARE[d.model], count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
   const up = 41 * 7 * 1440 + 3 * 1440 + 2 * 60 + 17 + Math.floor(eng.s.t / 60);
-  const part = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const parts = [[Math.floor(up / 10080), 'week'], [Math.floor(up / 1440) % 7, 'day'], [Math.floor(up / 60) % 24, 'hour'], [up % 60, 'minute']];
+  const ports = count(Object.values(d.ports).filter(p => p.kind === 'eth').length, 'Gigabit Ethernet interface');
+  const head = [
+    ...banner(hw), '', ...`ROM: ${hw.rom}`.split('\n'), '',
+    `${d.hostname} uptime is ${parts.filter(([n, one]) => n || one === 'minute').map(x => count(...x)).join(', ')}`, 'System returned to ROM by power-on', `System image file is "${hw.image}"`, '', hw.cpu,
+  ];
+  if (d.kind === 'switch') {
+    const [, image, version] = /\((\S+)\), Version (\S+),/.exec(hw.ios), serial = `HMN1612A0S${d.index}`;
+    return [
+      ...head, `Processor board ID ${serial}`, 'Last reset from power-on', '1 Virtual Ethernet interface', ports, 'The password-recovery mechanism is enabled.', '',
+      '512K bytes of flash-simulated non-volatile configuration memory.',
+      `${pad('Base ethernet MAC Address', 32)}: ${d.mac.toUpperCase().match(/../g).join(':')}`, `${pad('Model number', 32)}: ${d.model}-S`, `${pad('System serial number', 32)}: ${serial}`, '', '',
+      `Switch Ports ${pad('Model', 19)}${pad('SW Version', 22)}SW Image`, `------ ----- ${pad('-----', 19)}${pad('----------', 22)}----------`,
+      `*    1 ${pad(ports.split(' ')[0], 6)}${pad(d.model, 19)}${pad(version, 22)}${image}`, '', '', `Configuration register is ${hw.reg}`,
+    ];
+  }
+  const row = (a, b, c, e) => `${pad(a, 14)}${pad(b, 14)}${pad(c, 15)}${e}`, line = '-'.repeat(49), wide = '-'.repeat(72);
   return [
-    `Cisco IOS Software, ${hw.ios}`, '',
-    `${d.hostname} uptime is ${part(Math.floor(up / 10080), 'week')}, ${part(Math.floor(up / 1440) % 7, 'day')}, ${part(Math.floor(up / 60) % 24, 'hour')}, ${part(up % 60, 'minute')}`, '',
-    hw.cpu, `${Object.values(d.ports).filter(p => p.kind === 'eth').length} Gigabit Ethernet interfaces`, `Configuration register is ${hw.reg}`,
+    ...head, `Processor board ID ${hw.serial}`, ports, hw.dram, `${hw.nvram} bytes of non-volatile configuration memory.`, `${hw.card} bytes of ATA System CompactFlash 0 (Read/Write)`, '', '',
+    'License Info:', '', 'License UDI:', '', line, `${pad('Device#', 10)}${pad('PID', 22)}SN`, line, `${pad('*1', 10)}${pad(hw.pid, 22)}${hw.serial}`, '', '',
+    `Technology Package License Information for Module:'${hw.module}'`, '', wide, `${pad('Technology', 14)}${pad('Technology-package', 29)}Technology-package`, row('', 'Current', 'Type', 'Next reboot'), wide,
+    row('ipbase', 'ipbasek9', 'Permanent', 'ipbasek9'), ...['security', 'uc', 'data'].map(x => row(x, 'None', 'None', 'None')), '', `Configuration register is ${hw.reg}`,
   ];
 }
 
@@ -537,9 +666,9 @@ export function showCdp(eng, d, only = null) {
   ];
   const found = cdpNeighbors(eng, d, only);
   for (const { p, od, peer } of found) {
-    L.push(`${pad(od.hostname, 17)}${pad(cdpIf(p.name), 18)}${pad(cdpHold(od), 11)}${pad(od.kind === 'router' ? 'R B S I' : 'S I', 12)}${pad(od.model.slice(0, 9), 10)}${cdpIf(peer.port)}`);
+    L.push(`${pad(od.hostname, 17)}${pad(cdpIf(p.name), 18)}${pad(cdpHold(od), 11)}${pad(lpad(od.kind === 'router' ? 'R B S I' : 'S I', 9), 12)}${pad(od.model.slice(0, 9), 10)}${cdpIf(peer.port)}`);
   }
-  L.push('', `Total cdp entries displayed : ${found.length}`);
+  if (d.kind === 'router') L.push('', `Total cdp entries displayed : ${found.length}`); // the older image of the switches prints no total
   return L;
 }
 
@@ -553,11 +682,11 @@ export function showCdpDetail(eng, d, only = null, name = null) {
     L.push('-------------------------', `Device ID: ${od.hostname}`, 'Entry address(es): ', ...addr,
       `Platform: ${router ? 'Cisco' : 'cisco'} ${od.model},  Capabilities: ${router ? 'Router Source-Route-Bridge Switch IGMP' : 'Switch IGMP'} `,
       `Interface: ${longIf(p.name)},  Port ID (outgoing port): ${longIf(peer.port)}`, `Holdtime : ${cdpHold(od)} sec`, '',
-      'Version :', `Cisco IOS Software, ${HARDWARE[od.model]?.ios ?? 'Software'}`, '', 'advertisement version: 2',
-      ...(router ? [] : ["VTP Management Domain: ''", `Native VLAN: ${op.mode === 'trunk' ? op.native : op.accessVlan}`]),
+      'Version :', ...banner(HARDWARE[od.model]), '', 'advertisement version: 2',
+      ...(router ? [] : [`Protocol Hello:  OUI=0x00000C, Protocol ID=0x0112; payload len=27, value=00000000FFFFFFFF010221FF000000000000${od.mac.toUpperCase()}FF0000`, "VTP Management Domain: ''", `Native VLAN: ${op.mode === 'trunk' ? op.native : op.accessVlan}`]),
       `Duplex: ${ifStatus(eng, od, op).duplex ?? 'full'}`, 'Management address(es): ', ...addr, '');
   }
-  L.push('', `Total cdp entries displayed : ${found.length}`);
+  if (d.kind === 'router') L.push('', `Total cdp entries displayed : ${found.length}`);
   return L;
 }
 
@@ -585,7 +714,7 @@ export function showPowerInline(eng, d) {
     if (p.kind !== 'eth') continue;
     const cls = inlineClass(eng,d,p);
     if (cls) used += POE[cls];
-    rows.push(`${pad(p.name, 10)}${pad(p.poeOff ? 'never' : 'auto', 7)}${pad(cls ? 'on' : 'off', 11)}${pad(w(cls ? POE[cls] : 0), 8)}${pad(cls ? 'Ieee PD' : 'n/a', 20)}${pad(cls || 'n/a', 6)}${w(POE[3])}`);
+    rows.push(`${pad(p.name, 10)}${pad(p.poeOff ? 'off' : 'auto', 7)}${pad(cls ? 'on' : 'off', 11)}${pad(w(cls ? POE[cls] : 0), 8)}${pad(cls ? 'Ieee PD' : 'n/a', 20)}${pad(cls || 'n/a', 6)}${w(POE[3])}`);
   }
   return ['', `Available:${w(POE_ALL)}(w)  Used:${w(used)}(w)  Remaining:${w(POE_ALL - used)}(w)`, '', 'Interface Admin  Oper       Power   Device              Class Max', `${' '.repeat(28)}(Watts)`,
     '--------- ------ ---------- ------- ------------------- ----- ----', ...rows, ''];
@@ -614,14 +743,28 @@ export function showLldpNeighbors(eng, d) {
     `${pad('Device ID', 20)}${pad('Local Intf', 15)}${pad('Hold-time', 11)}${pad('Capability', 16)}Port ID`, ...rows, '', `Total entries displayed: ${rows.length}`, ''];
 }
 
+/** The switch keeps its VLANs to itself (transparent), so its revision stays 0. The digest is made up. */
+export function showVtp(eng, d) {
+  return [
+    'VTP Version capable             : 1 to 3', 'VTP version running             : 1', 'VTP Domain Name                 : ', 'VTP Pruning Mode                : Disabled', 'VTP Traps Generation            : Disabled',
+    `Device ID                       : ${macCisco(d.mac)}`, 'Configuration last modified by 0.0.0.0 at 0-0-00 00:00:00', '', 'Feature VLAN:', '--------------',
+    'VTP Operating Mode                : Transparent', 'Maximum VLANs supported locally   : 1005', `Number of existing VLANs          : ${Object.keys(d.vlans).length + 4}`, 'Configuration Revision            : 0',
+    'MD5 digest                        : 0x37 0x67 0xB2 0x89 0xD5 0xBF 0x20 0x9C', `${' '.repeat(36)}0x0D 0xFE 0x01 0x28 0x16 0x42 0x8D 0x98`,
+  ];
+}
+
 export function showLogging(eng, d) {
+  const n = (d.logging || []).length, trap = d.ops?.level ?? 6; // informational is what IOS sends when nobody has set a level
+  const sent = (d.logging || []).filter(e => Number(/%\w+-(\d)-/.exec(e.text)?.[1] ?? 7) <= trap).length;
   const L = [
     'Syslog logging: enabled (0 messages dropped, 0 flushes, 0 overruns)',
-    '    Console logging: level debugging',
-    '    Buffer logging:  level debugging',
-    ...(d.ops ? ['    Trap logging: level ' + LEVELS[d.ops.level],
-      ...d.ops.hosts.map(ip => '        Logging to ' + fmtIp(ip) + ' (udp port 514)')] : []),
-    '', `Log Buffer (8192 bytes):`,
+    `    Console logging: level debugging, ${n} messages logged`,
+    '    Monitor logging: level debugging, 0 messages logged',
+    `    Buffer logging: level debugging, ${n} messages logged`,
+    '    File logging: disabled',
+    `    Trap logging: level ${LEVELS[trap]}, ${sent} message lines logged`,
+    ...(d.ops?.hosts || []).map(ip => '        Logging to ' + fmtIp(ip) + ' (udp port 514)'),
+    '', 'Log Buffer (4096 bytes):', '',
   ];
   for (const e of d.logging || []) L.push(e.text);
   return L;
@@ -715,7 +858,7 @@ export function showIpInterface(eng, d, name) {
     const c = d.ports[n] || d.subifs?.[n];
     if (!c) return ['% Invalid input detected: no such interface'];
     const st = ifStatus(eng, d, d.ports[c.parent || n]);
-    const admin = c.parent ? !c.adminUp : st.admin; // same rule as "show ip interface brief"
+    const admin = c.parent ? subShut(d, c) : st.admin; // same rule as "show ip interface brief"
     L.push(`${longIf(n)} is ${admin ? 'administratively down' : st.up ? 'up' : 'down'}, line protocol is ${!admin && st.up ? 'up' : 'down'}`);
     if (!c.ip) { L.push('  Internet protocol processing disabled'); continue; }
     const helpers = c.helpers || [];
@@ -732,7 +875,7 @@ export function showIpInterface(eng, d, name) {
   return L;
 }
 
-/** show interfaces <if> switchport (private-VLAN and capture lines trimmed). */
+/** show interfaces <if> switchport */
 export function showSwitchport(eng, d, name) {
   const p = d.ports[name];
   if (!p || p.kind !== 'eth') return ['% Invalid input detected: no such interface'];
@@ -743,14 +886,17 @@ export function showSwitchport(eng, d, name) {
     `Name: ${p.name}`, 'Switchport: Enabled',
     `Administrative Mode: ${trunk ? 'trunk' : 'static access'}`,
     `Operational Mode: ${!st.up ? 'down' : trunk ? 'trunk' : 'static access'}`,
-    'Administrative Trunking Encapsulation: dot1q',
-    ...(trunk && st.up ? ['Operational Trunking Encapsulation: dot1q'] : []),
-    `Negotiation of Trunking: ${trunk ? 'On' : 'Off'}`,
+    `Administrative Trunking Encapsulation: ${encapOf(p)}`,
+    ...(st.up ? [`Operational Trunking Encapsulation: ${trunk ? 'dot1q' : 'native'}`] : []),
+    `Negotiation of Trunking: ${trunk && !p.nonegotiate ? 'On' : 'Off'}`,
     `Access Mode VLAN: ${p.accessVlan} (${vname(p.accessVlan)})`,
     `Trunking Native Mode VLAN: ${p.native} (${vname(p.native)})`,
     'Administrative Native VLAN tagging: enabled', 'Voice VLAN: none',
+    'Administrative private-vlan host-association: none', 'Administrative private-vlan mapping: none', 'Administrative private-vlan trunk native VLAN: none',
+    'Administrative private-vlan trunk Native VLAN tagging: enabled', 'Administrative private-vlan trunk encapsulation: dot1q',
+    'Administrative private-vlan trunk normal VLANs: none', 'Administrative private-vlan trunk private VLANs: none', 'Operational private-vlan: none',
     `Trunking VLANs Enabled: ${p.allowed === 'all' ? 'ALL' : fmtRangeList(p.allowed) || 'NONE'}`,
-    'Pruning VLANs Enabled: 2-1001', '', 'Protected: false', 'Unknown unicast blocked: disabled', 'Unknown multicast blocked: disabled', 'Appliance trust: none',
+    'Pruning VLANs Enabled: 2-1001', 'Capture Mode Disabled', 'Capture VLANs Allowed: ALL', '', 'Protected: false', 'Unknown unicast blocked: disabled', 'Unknown multicast blocked: disabled', 'Appliance trust: none',
   ];
 }
 
@@ -777,21 +923,45 @@ export function showNat(eng, d) {
 }
 
 export function showSnooping(eng, d) {
-  const L = [`Switch DHCP snooping is ${d.snoop.enabled ? 'enabled' : 'disabled'}`, 'Switch DHCP gleaning is disabled', 'DHCP snooping is configured on following VLANs:', d.snoop.vlans.length ? fmtRangeList(d.snoop.vlans) : 'none', 'DHCP snooping is operational on following VLANs:', d.snoop.enabled && d.snoop.vlans.length ? fmtRangeList(d.snoop.vlans) : 'none', `Insertion of option 82 is ${d.snoop.opt82 === false ? 'disabled' : 'enabled'}`, '   circuit-id default format: vlan-mod-port', '   remote-id: ' + macCisco(d.mac) + ' (MAC)', 'Option 82 on untrusted port is not allowed', 'Verification of hwaddr field is enabled', 'Verification of giaddr field is enabled', 'DHCP snooping trust/rate is configured on the following Interfaces:', '', `${pad('Interface', 27)}${pad('Trusted', 11)}${pad('Allow option', 16)}Rate limit (pps)`, '-----------------------    -------    ------------    ----------------'];
-  for (const p of Object.values(d.ports)) if (p.snoopTrust) L.push(`${pad(longIf(p.name), 27)}${pad('yes', 11)}${pad('yes', 16)}unlimited`);
+  const L = [`Switch DHCP snooping is ${d.snoop.enabled ? 'enabled' : 'disabled'}`, 'DHCP snooping is configured on following VLANs:', d.snoop.vlans.length ? fmtRangeList(d.snoop.vlans) : 'none', 'DHCP snooping is operational on following VLANs:', d.snoop.enabled && d.snoop.vlans.length ? fmtRangeList(d.snoop.vlans) : 'none', 'DHCP snooping is configured on the following L3 Interfaces:', `Insertion of option 82 is ${d.snoop.opt82 === false ? 'disabled' : 'enabled'}`, '   circuit-id default format: vlan-mod-port', '   remote-id: ' + macCisco(d.mac) + ' (MAC)', 'Option 82 on untrusted port is not allowed', 'Verification of hwaddr field is enabled', 'Verification of giaddr field is enabled', 'DHCP snooping trust/rate is configured on the following Interfaces:', '', `${pad('Interface', 27)}${pad('Trusted', 11)}${pad('Allow option', 16)}Rate limit (pps)`, '-----------------------    -------    ------------    ----------------'];
+  for (const p of Object.values(d.ports)) if (p.snoopTrust) L.push(`${pad(longIf(p.name), 27)}${pad('yes', 11)}${pad('yes', 16)}unlimited`, '  Custom circuit-ids:');
   return L;
 }
 
+/**
+ * The mix is this game's: a loop floods the CPU with broadcasts, and ARP Input is where they arrive. The process names are real,
+ * and those of the switch exist only there (the LEDs of the front panel, its forwarding tables, its ports).
+ */
+const CPU_LOAD = {
+  switch: {
+    storm: [
+      [192, 8812441, 4410221, 'ARP Input', 43.27, 42.61, 39.80], [148, 1520118, 1210442, 'HLFM address lea', 8.46, 8.31, 7.72], [131, 911207, 702114, 'hpm counter proc', 5.12, 5.04, 4.77],
+      [95, 604410, 660218, 'IP Input', 2.71, 2.66, 2.38], [93, 212044, 1902117, 'Hulc LED Process', 0.79, 0.74, 0.70], [61, 120443, 999121, 'Spanning Tree', 0.65, 0.61, 0.57],
+    ],
+    rest: [
+      [131, 61204, 202114, 'hpm counter proc', 1.43, 1.12, 1.09], [93, 28812, 145120, 'Hulc LED Process', 0.79, 0.71, 0.70], [95, 12014, 88231, 'IP Input', 0.31, 0.22, 0.20],
+      [192, 9840, 77120, 'ARP Input', 0.31, 0.20, 0.18], [61, 2412, 30111, 'Spanning Tree', 0.16, 0.05, 0.05],
+    ],
+  },
+  router: {
+    storm: [
+      [12, 6120331, 4012208, 'ARP Input', 46.31, 45.90, 42.85], [95, 903341, 811052, 'IP Input', 6.23, 6.02, 5.61], [3, 60218, 410220, 'Net Background', 0.46, 0.41, 0.39],
+    ],
+    rest: [
+      [95, 12014, 88231, 'IP Input', 1.27, 1.12, 1.09], [12, 6310, 60114, 'ARP Input', 0.39, 0.35, 0.34], [3, 4120, 44019, 'Net Background', 0.23, 0.31, 0.30], [48, 2204, 28110, 'CDP Protocol', 0.11, 0.22, 0.27],
+    ],
+  },
+};
+
 export function showCpu(eng, d) {
   const storm = [...eng.storms().entries()].some(([, links]) => [...links].some(id => { const l = eng.s.links[id]; return l.a.dev === d.id || l.b.dev === d.id; }));
-  const a = storm ? 99 : 3;
-  const b = storm ? 96 : 0;
+  // [PID, runtime, invoked, process, 5 s, 1 min, 5 min]: the rows add up to what the interrupts leave of the total.
+  const rows = CPU_LOAD[d.kind][storm ? 'storm' : 'rest'], sum = i => rows.reduce((n, r) => n + r[4 + i], 0);
+  const total = storm ? [99, 98, 91] : [0, 1, 2].map(i => Math.round(sum(i)));
   return [
-    `CPU utilization for five seconds: ${a}%/${b}%; one minute: ${storm ? 98 : 2}%; five minutes: ${storm ? 91 : 2}%`,
+    `CPU utilization for five seconds: ${total[0]}%/${total[0] - Math.round(sum(0))}%; one minute: ${total[1]}%; five minutes: ${total[2]}%`,
     ' PID Runtime(ms)     Invoked      uSecs   5Sec   1Min   5Min TTY Process',
-    storm ? ' 192     8812441     4410221       1998 61.43% 60.11% 55.80%   0 ARP Input' : '  95       12014       88231        136  0.31%  0.22%  0.20%   0 IP Input',
-    storm ? '  93     3412220     1902117       1793 23.11% 22.84% 21.02%   0 Hulc LED Process' : '  93        8812       45120        195  0.23%  0.21%  0.21%   0 Hulc LED Process',
-    storm ? '  61     2210443      999121       2212 11.02% 10.85% 10.11%   0 Spanning Tree' : '  61        2412       30111         80  0.07%  0.05%  0.05%   0 Spanning Tree',
+    ...rows.map(([pid, ms, calls, name, ...load]) => `${lpad(pid, 4)}${lpad(ms, 12)}${lpad(calls, 12)}${lpad(Math.floor(ms * 1000 / calls), 11)}${load.map(x => lpad(`${x.toFixed(2)}%`, 7)).join('')}   0 ${name}`),
   ];
 }
 
@@ -801,23 +971,23 @@ export function measureTdr(eng, d, name) {
   const l = eng.linkAt(d.id, name);
   const perm = p.permLength ?? (l ? l.lengthM : 2);
   let status = 'Open';
-  let len = perm;
+  let len = perm, speed = null;
   if (l) {
     const ls = eng.linkStatus(l.id);
-    if (ls.up) { status = 'Normal'; len = l.lengthM; }
+    if (ls.up) { status = 'Normal'; len = l.lengthM; speed = ls.speed; }
     else if (l.cut) { status = 'Open'; len = Math.max(1, Math.round(l.lengthM * 0.6)); }
     else status = 'Normal';
   }
-  return { at: eng.s.t, change: eng.s.changeSeq, status, len };
+  return { at: eng.s.t, change: eng.s.changeSeq, status, len, speed };
 }
 
 export function showTdr(eng, d, name, sample = measureTdr(eng, d, name)) {
   if (!sample) return ['% Invalid interface'];
-  const { status, len } = sample;
+  const { status, len, speed } = sample;
   const w = wallClock(sample.at);
   const L = [`TDR test last run on: ${w.mon} ${w.day} ${String(w.hh).padStart(2, '0')}:${String(w.mm).padStart(2, '0')}:${String(w.ss).padStart(2, '0')}`, '', 'Interface Speed Local pair Pair length        Remote pair Pair status', '--------- ----- ---------- ------------------ ----------- --------------------'];
   ['A', 'B', 'C', 'D'].forEach((pair, i) => {
-    L.push(`${pad(i === 0 ? name : '', 10)}${pad(i === 0 ? 'auto' : '', 6)}${pad(`Pair ${pair}`, 11)}${pad(`${pad(len, 4)} +/- 4  meters`, 19)}${pad(status === 'Normal' ? `Pair ${pair}` : 'N/A', 12)}${status}`);
+    L.push(`${pad(i === 0 ? name : '', 10)}${pad(i > 0 ? '' : speed ? `${speed}M` : 'auto', 6)}${pad(`Pair ${pair}`, 11)}${pad(`${pad(len, 4)} +/- ${speed === 1000 ? 10 : '4 '} meters`, 19)}${pad(status === 'Normal' ? `Pair ${pair}` : 'N/A', 12)}${status}`);
   });
   return L;
 }

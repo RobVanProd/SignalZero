@@ -141,7 +141,8 @@ test('a reply lost on R2 and an ICMP error look different in the packet view', (
   const trace = t.run('PC-A','tracert -d ' + A.SRV).frames;
   const messages = trace.filter(f => f.kind === 'reply-home').map(f => f.label);
   assert.ok(messages[0].includes('Time Exceeded'));
-  assert.ok(messages[1].includes('Network Unreachable'));
+  assert.ok(messages[1].includes('Host Unreachable'), 'IOS sends code 1 when it has no route');
+  assert.ok(t.run('PC-A','ping -n 1 ' + A.SRV).lines.includes('Reply from ' + A['R1-lan'] + ': Destination host unreachable.'));
 });
 
 test('the uplink carries only the correct 802.1Q tag in each direction, including ARP replies', () => {

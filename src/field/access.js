@@ -177,7 +177,7 @@ function offers(n) {
       pick('cut', 'Quarantine access port', ['None', ...ports], 'None', ports[rogue]),
       toggle('guard', 'DHCP snooping', false, true),
       pick('trust', 'Trusted server-facing port', ports, ports[printer], ports[legit]),
-      toggle('renew', 'Renew affected lease', false, true),
+      toggle('renew', 'Release and renew affected lease', false, true),
     ],
     read(c) {
       const up = i => ports[i] !== c.cut;
@@ -193,7 +193,7 @@ function offers(n) {
                 'Look at the recorded ingress ports. Filtering an offer can protect the client while leaving the unwanted source connected.'),
               [0,'Cable',c.cut,'Trace the unwanted reply to the physical lead. Disconnecting the authorized service would also affect other users.'],
               [1,c.trust,'Server replies','Snooping admits server messages only through the selected trusted path. Client requests need no trusted port.'],
-              [2,'Affected desk',c.renew?'New request':'Old lease','Filtering changes future replies. The desk keeps its previous gateway until it gets a new lease.']],
+              [2,'Affected desk',c.renew?'New request':'Old lease','Filtering changes future replies. The desk keeps its previous gateway until it gets a new lease. Releasing the old one makes it start again with a broadcast.']],
             ['Neighbors',
               note('Isolation','Selected port',c.cut,'Check the cable register','One switch supports several services. Isolating the wrong port can stop a symptom by removing a legitimate user.'),
               [3,'Other jacks','Users','Keep the printer, uplink and admissions lead in service as independent controls.']]
@@ -206,7 +206,7 @@ function offers(n) {
           check('Trusted path', c.guard && authorized && !wrong, !c.guard ? 'Protection off' : !authorized ? 'Approved reply blocked' : 'Approved uplink only',
             'Trust the port that receives replies from the authorized server. Keep client ports untrusted.'),
           check('Affected desk', lease === server, 'Current lease · ' + lease,
-            'Existing leases can outlive the source. Renew after containment and confirm the assigned server and gateway.'),
+            'Existing leases can outlive the source. A plain renewal goes straight to the server that gave the lease and gets no answer once that source is cut off. Release first, then renew, and confirm the assigned server and gateway.'),
           check('Other users', peers, peers ? 'Printer, uplink and admissions up' : 'Legitimate port isolated', 'Check the incident log before taking a port offline. Protect unaffected services.'),
         ],
       };
@@ -221,7 +221,8 @@ function management(n) {
     ticket: 'A routing change can cut the operations team off. Build an independent, restricted management path that can reach the edge console during a production outage.',
     facts: [['Jump host', jump + ' · SSH · network operators with MFA. Audit users have read-only reports and no console rights.'],
       ['Console server', 'Edge router on serial line ' + serial + '. Other lines belong to different equipment.'],
-      ['Physical survey', alternate + ' has a separate path and backup power. The other carrier shares the production duct.'],
+      ['Physical survey', alternate + ' has a separate path and backup power. ' +
+        (n % 2 ? 'The fiber shares the production duct.' : 'The LTE mast gets its own line through the production duct.')],
       ['Drill', 'Disconnect production and its duct. Require the same restricted access before and during the cut.']],
     fields: [
       pick('path', 'Management circuit', ['Production', 'Fiber', 'LTE'], 'Production', alternate),
@@ -290,7 +291,7 @@ export const ACCESS = [
     id: 'F29', title: 'Two offers, one desk', district: 'security', tool: 'DHCP incident log', practical: 'evidence-desk',
     on: ['4.2.rdhcp', '4.3.trust', '3.2.pcap', '5.5.analyzer', '5.3.gw', '5.1.gather', '5.1.verify'],
     lesson: 'More than one server can answer a DHCP broadcast. Compare the replies with the approved inventory before isolating a device. DHCP snooping lets the switch limit which ports can supply server replies.',
-    experiment: 'Leave containment in place and turn off lease renewal. The switch now protects future exchanges. Check which lease the existing desk still uses.',
+    experiment: 'Leave containment in place and turn off the release and renewal. The switch now protects future exchanges. Check which lease the existing desk still uses.',
     takeaway: 'Contain the unauthorized device, protect future exchanges and repair client state already affected. Check that neighboring services survived.',
     make: offers,
   },

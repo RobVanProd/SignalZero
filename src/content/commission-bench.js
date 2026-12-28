@@ -70,7 +70,7 @@ export function gatewayReady(eng,staff) {
 export function policyReady(eng) {
   const {bench,devices:{R1:r}}=eng.s,f=FLOORS[bench];
   const dns=ip(BENCH[bench].SRV),name=interfaceFor(eng,false)?.aclIn,acl=r.acls[name];
-  if(name!=='VISITORS' || acl?.kind!=='extended')return false;
+  if(name!=='VISITORS' || acl?.kind!=='extended' || !acl.entries.some(e=>!e.remark))return false; // a list without lines filters nothing
   for (const e of acl.entries) {
     if(e.remark || e.action!=='permit')continue;
     if(!['tcp','udp'].includes(e.proto) || e.sop || e.established || e.dst.addr!==dns || e.dst.wild!==0 ||

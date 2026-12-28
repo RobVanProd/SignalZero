@@ -2,7 +2,7 @@
 // Everything shown is read from the one bench engine the lesson runtime owns (src/game/lesson.js): the diagram's
 // addresses, routes and ARP tables, the frames (derived from the probes the last command really sent) and the
 // step's completion (a live check of the network, re-checked before any "done" is shown).
-import { h, addChildren, clear, overlay, ask, outLine, cmdLine, Transcript } from './dom.js';
+import { h, addChildren, clear, overlay, ask, outLine, cmdLine, noteLine, Transcript } from './dom.js';
 import { icon } from './icons.js';
 import { sheet, lightMark } from './forms.js';
 import { fmtIp, parseIp, networkOf } from '../engine/ipv4.js';
@@ -11,7 +11,7 @@ import { V6_FLOORS, v6Summary } from '../content/dual-bench.js';
 import { hostAddr } from '../engine/routing.js';
 import { neighbors } from '../engine/neighbor.js';
 import { macLinux } from '../engine/model.js';
-import { prompt as promptOf } from '../cli/index.js';
+import { activeSession, prompt as promptOf } from '../cli/index.js';
 import { MISCONCEPTIONS, LESSONS } from '../content/lessons.js';
 import { FLOORS, TRANSIT } from '../content/network-bench.js';
 import { PANELS } from '../content/copper-bench.js';
@@ -984,7 +984,7 @@ export class BenchScreen {
   buildTerm(c) {
     this.termDev = this.dev;
     this.reader=new ReadOutput();
-    this.log = new Transcript('os-' + this.run.eng.s.devices[this.dev].os + ' bn-out', l => (l.t === 'cmd' ? cmdLine(l) : l.t === 'note' ? h('span', { class: `note ${l.sim ? 'sim' : ''} ${l.lesson ? 'lesson' : ''}` }, l.text) : outLine(l.text)), 300);
+    this.log = new Transcript('os-' + this.run.eng.s.devices[this.dev].os + ' bn-out', l => (l.t === 'cmd' ? cmdLine(l) : l.t === 'note' ? noteLine(l) : outLine(l.text)), 300);
     this.log.show(c.lines); // before it is on the page: what was printed earlier is not announced again
     this.guide = new PromptGuide();
     this.input = h('input', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', 'aria-label': `command on ${this.dev}`, placeholder: 'type a command' });
@@ -1037,7 +1037,7 @@ export class BenchScreen {
     const c = run.console(this.dev);
     c.lines.push({ t: 'cmd', prompt: promptOf(run.eng, c.sess), text: line });
     if (line.trim()) c.hist.push(line);
-    if (!line.trim()) { this.renderTerm(); this.input.focus(); return; }
+    if (!line.trim() && !activeSession(c.sess).confirm) { this.renderTerm(); this.input.focus(); return; } // at a question Enter is an answer
     const r = run.run(this.dev, line);
     this.card.querySelector('.bn-resume')?.remove();
     this.remember();

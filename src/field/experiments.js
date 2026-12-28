@@ -13,7 +13,7 @@ const experiments = {
   ],
   F02: [
     [{ bits: 24 }, 3, 'Widen this /26 to /24. Can the desk still fetch the remote chart?',
-      'A /26 puts .4 and .61 in the first 64 addresses. The server at .67 needs the router. With /24 the desk asks for .67 on this wire and nobody answers.'],
+      'A /26 puts .4 and .61 in the first 64 addresses. The server at .67 needs the router. With /24 the desk asks for .67 on this wire. Nobody answers, because this router has proxy ARP off.'],
     [{ gateway: '10.60.8.2' }, 1, 'Keep /26 and point the gateway at an empty address. Will the desk still print directly?',
       'The printer at .61 shares the local /26. The desk asks for its hardware address with ARP. Only the remote chart needs the gateway.'],
   ],
@@ -175,7 +175,7 @@ const experiments = {
   ],
   F29: [
     [{ renew: false }, 2, 'Contain the unwanted DHCP server but leave the old lease in place. Is the affected desk fixed?',
-      'Filtering future offers cannot rewrite the current lease. Request a new lease and check which gateway the desk actually received.'],
+      'Filtering future offers cannot rewrite the current lease. Release it, renew, and check which gateway the desk actually received.'],
     [{ guard: false }, 0, 'Disconnect the unapproved server but turn off DHCP snooping. Is the original source still isolated?',
       'Unplugging it contains this incident. Another untrusted port could still offer a lease. The trusted-path test checks prevention separately.'],
   ],

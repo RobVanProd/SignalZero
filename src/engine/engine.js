@@ -370,6 +370,7 @@ export class Engine {
       for (const [side, dup] of [['a', ls.duplexA], ['b', ls.duplexB]]) {
         const end = l[side];
         const p = s.devices[end.dev].ports[end.port];
+        if (ls.up) p.lastUp = s.t; // "show interfaces" tells how long a dead link has been silent
         if (s.ops?.phase >= 2 && l.id === managementSite(this).link && end.dev === managementSite(this).edge && ls.up) {
           advanceWanCounters(p,s.ops,dt);
           continue;

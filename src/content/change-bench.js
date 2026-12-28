@@ -28,7 +28,14 @@ export const WINDOW_FAULTS = {
 
 // Compare the entire rendered router configuration outside the approved
 // VTY block. Ignore the generated timestamp and byte count.
-const scope = lines => JSON.stringify(lines.filter(l => !/^(Current configuration|! Last configuration| access-class | transport input )/.test(l)));
+const scope = lines => {
+  const i=lines.indexOf('line vty 0 4'),n=vtyBlock(lines).length;
+  return JSON.stringify(lines.filter((l,k)=>(k<i || k>=i+n) && !/^(Current configuration|! Last configuration)/.test(l))
+    .map(l=>l.replace(/^( |access-list \d+ )(permit|deny) host (\S+)$/,'$1$2 $3')));
+};
+// A lesson saved by an earlier version holds the VTY lines in its baseline and
+// the word host in its standard lists. Read it the way a new one is written.
+const inBaseline = (lines,order) => scope(lines)===scope(JSON.parse(order.baseline));
 const live = eng => runningConfig(eng,eng.s.devices.R1).slice(2);
 export const vtyBlock = lines => {
   const i = lines.indexOf('line vty 0 4');
@@ -38,10 +45,12 @@ export const vtyBlock = lines => {
 };
 function readBlock(lines) {
   const vty=vtyBlock(lines);
-  const transport=vty.find(l=>l.startsWith(' transport input '))?.trim().split(' ')[2];
+  const transport=vty.find(l=>l.startsWith(' transport input '))?.trim().split(' ').slice(2);
   const acl=vty.find(l=>l.startsWith(' access-class '))?.trim().split(' ')[1] || null;
   if (!transport) return null;
-  return {acl,transport:transport==='none'?[]:transport==='all'?['ssh','telnet']:[transport]};
+  const all=transport[0]==='all',timeout=vty.find(l=>l.startsWith(' exec-timeout '))?.trim().slice(13);
+  return {acl,transport:transport[0]==='none'?[]:all?['ssh','telnet']:transport,
+    ...(all && {all}),...(timeout && {timeout}),...(vty.includes(' logging synchronous') && {sync:true})};
 }
 const config = (acl,transport=['ssh'])=>({acl,transport});
 const approved = (vty,acl) => vty?.acl===acl && vty.transport.length===1 && vty.transport[0]==='ssh';
@@ -66,7 +75,7 @@ export function windowReport(eng) {
   const a=live(eng), b=eng.s.devices.R1.startup;
   const p=changePlan(eng.s.bench), order=eng.s.changeOrder;
   const now=readBlock(a), boot=readBlock(b);
-  const inScope=scope(a)===order.baseline, savedScope=scope(b)===order.baseline;
+  const inScope=inBaseline(a,order), savedScope=inBaseline(b,order);
   return {
     running:vtyBlock(a),saved:vtyBlock(b),inScope,savedScope,
     liveOK:inScope && approved(now,p.approved), bootOK:savedScope && approved(boot,p.approved),

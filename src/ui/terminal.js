@@ -3,11 +3,11 @@
 import { engineerButton } from './challenge-help.js';
 import { ReadOutput } from './read-output.js';
 import { PromptGuide } from './prompt-guide.js';
-import { h, clear, overlay, tabBar, outLine, cmdLine, Transcript, focusSoon } from './dom.js';
+import { h, clear, overlay, tabBar, outLine, cmdLine, noteLine, Transcript, focusSoon } from './dom.js';
 import { icon } from './icons.js';
 import { tick } from './hud.js';
 import { commandNote } from '../content/command-notes.js';
-import { createSession, execute, complete, prompt as promptOf } from '../cli/index.js';
+import { activeSession, createSession, execute, complete, prompt as promptOf } from '../cli/index.js';
 import { renderCapture } from './capture.js';
 import { fmtIp } from '../engine/ipv4.js';
 import { hostAddr } from '../engine/routing.js';
@@ -16,7 +16,7 @@ import { fmtIp6 } from '../engine/ipv6.js';
 
 const QUICK = {
   ios: { router: ['enable', 'show ip interface brief', 'show ip route', 'show running-config', 'show access-lists', 'show ip nat translations', 'show interfaces g0/1', 'show logging', 'show cdp neighbors', 'configure terminal'],
-    switch: ['enable', 'show interfaces status', 'show vlan brief', 'show interfaces trunk', 'show spanning-tree', 'show mac address-table', 'show logging', 'show ip dhcp snooping', 'show processes cpu sorted', 'configure terminal'] },
+    switch: ['enable', 'show interfaces status', 'show vlan brief', 'show interfaces trunk', 'show spanning-tree', 'show mac address-table dynamic', 'show logging', 'show ip dhcp snooping', 'show processes cpu sorted', 'configure terminal'] },
   windows: ['ipconfig /all', 'ipconfig /renew', 'ipconfig /flushdns', 'ipconfig /displaydns', 'ping ', 'tracert ', 'pathping ', 'nslookup ', 'curl -v https://', 'arp -a', 'route print'],
   linux: ['systemctl status isc-dhcp-server', 'journalctl -u isc-dhcp-server', 'systemctl status named', 'cat /etc/dhcp/dhcpd.conf', 'nano /etc/dhcp/dhcpd.conf', 'dhcpd -t -cf /etc/dhcp/dhcpd.conf', 'cat /etc/bind/db.ops.example', 'nano /etc/bind/db.ops.example', 'named-checkzone ops.example /etc/bind/db.ops.example', 'rndc reload', 'dhcp-lease-list', 'ip a', 'ss -tulpn', 'systemctl status nginx', 'cat /etc/netplan/01-netcfg.yaml'],
 };
@@ -109,7 +109,7 @@ export class TerminalWindow {
     if (l.t !== 'note') return outLine(l.text);
     // simulator notes (a real command that is not modelled, a disclosed simplification) always show
     const shown = l.sim || (l.coach ? this.app.coach.active : this.app.trainerNotes);
-    return shown ? h('span', { class: `note${l.coach ? ' coach' : ''}${l.sim ? ' sim' : ''}` }, l.text) : null;
+    return shown ? noteLine(l) : null;
   }
 
   render() {
@@ -175,7 +175,16 @@ export class TerminalWindow {
       this.submit(this.input.value + '?');
       return;
     }
-    if (e.key === 'c' && e.ctrlKey) { e.preventDefault(); c.lines.push({ t: 'cmd', prompt: promptOf(app.eng, c.sess), text: this.input.value + '^C' }); this.input.value = ''; this.render(); return; }
+    if (e.key === 'c' && e.ctrlKey) {
+      if (!getSelection().isCollapsed) return; // output is selected: the browser copies it
+      e.preventDefault();
+      c.lines.push({ t: 'cmd', prompt: promptOf(app.eng, c.sess), text: this.input.value + '^C' });
+      const s = activeSession(c.sess);
+      if (s.confirm) s.confirm = null; // a question of the console is given up as well
+      this.input.value = '';
+      this.render();
+      return;
+    }
     if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); c.lines = []; this.render(); return; }
     if (e.key === 'z' && e.ctrlKey && c.sess.os === 'ios') { e.preventDefault(); this.submit('end'); }
   }

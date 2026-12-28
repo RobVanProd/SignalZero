@@ -240,7 +240,7 @@ export const CALLS = [
   {
     id: "C37", title: "Old address, new circuit",
     brief: "An archive operator sees a retired web page. The upload queue still stands at zero.",
-    lesson: "A good answer for the wrong name and a route pointing at the wrong next hop both look plausible. Check the destination and the family independently.",
+    lesson: "An old address for the right name and a route pointing at the wrong next hop both look plausible. Check the destination and the family independently.",
     faults: ["dns-stale","ipv6-default-route"], seeds: [27055,28249,28413],
   },
   {
@@ -276,7 +276,7 @@ export const CALLS = [
   {
     id: "C43", title: "Before morning rounds",
     brief: "The nursing desk, staff laptop and overnight copy each need a signed handover. Record what each caller can and cannot reach.",
-    lesson: "Treat the cable, a lease option and a router advertisement separately. A green record screen on one desk proves only that desk’s path.",
+    lesson: "Treat the switch port, a lease option and a router advertisement separately. A green record screen on one desk proves only that desk’s path.",
     faults: ["port-shut","dhcp-bad-router","ra-suppressed"], seeds: [31431,32636,35682],
   },
   {

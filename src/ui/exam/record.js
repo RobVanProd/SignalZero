@@ -104,6 +104,7 @@ export function record(x) {
     h('h3', { class: 'x-h' }, 'The course, in the order that makes sense'),
     x.host.field && h('div', { class: 'x-play' }, h('button', { class: 'chip', type: 'button', onclick: () => x.host.field() }, 'Day shift · Field missions'), h('small', {}, 'Work on a different site after each lesson. The manual links to relevant jobs.')),
     course,
+    h('p', { class: 'x-plan' }, h('b', {}, 'Before you set a date: '), `CompTIA estimates that ${EXAM.code} retires in ${EXAM.retires}. A draft for the exam after it, ${EXAM.next}, is out, and this course does not teach what is new there. Check on CompTIA's site which of the two you can book.`),
     h('p', { class: 'x-legal' }, `Unofficial. Not affiliated with or endorsed by CompTIA. The structure follows the published ${EXAM.code} objectives (${EXAM.source.toLowerCase()}, checked ${EXAM.checked}); every text, question and practical is our own, and none of them comes from the real exam.`),
     h('p', { class: 'x-legal' }, 'Found a mistake? A question shows its number once it is answered. Send us the number and what is wrong: ', h('a', { href: ISSUES, target: '_blank', rel: 'noopener' }, ISSUES.replace('https://', '')), '.'));
 }

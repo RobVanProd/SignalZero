@@ -1,12 +1,13 @@
 // The mock exam: a paper with the real one's shape and clock. Nothing is marked before it is handed in. A paper that is
 // interrupted (closed tab, reload) goes on where it stopped, and the report says so.
 import { fieldPractice } from './field-practice.js';
-import { h, clear, ask, segments, keepScroll, fmtDuration } from '../dom.js';
+import { h, clear, ask, segments, keepScroll, fmtDuration, saveFile } from '../dom.js';
 import { icon } from '../icons.js';
 import { paperMark, stamp, formName } from '../forms.js';
 import { PLACE } from '../../brand/halden.js';
 import { DOMAINS, EXAM } from '../../exam/syllabus.js';
 import { afterPaper, dropPaper, PAPERS, RULES, buildPaper, markPaper, recordPaper, recordJob, isNew, paperPasses, checkExposure } from '../../game/exam.js';
+import { resultFile, seenBefore } from '../../game/exam-result.js';
 import { mark, answered, present } from '../../exam/items.js';
 import { rngOf } from '../../exam/rng.js';
 import { Attempt } from '../../exam/practical.js';
@@ -32,7 +33,7 @@ function intro(x) {
   say();
   const lost = x.st.lost;
   delete x.st.lost;
-  const begin = () => { x.st.running = { paper: buildPaper(x.st, x.bank, { kind, seed: x.now() % 1e9, now: x.now() }), answers: {}, flags: [], times: {}, used: 0, breaks: 0, i: 0 }; x.log('exam-paper-start', { kind }); x.save(); x.show('paper', { run: true }); };
+  const begin = () => { x.st.running = { paper: buildPaper(x.st, x.bank, { kind, seed: x.now() % 1e9, now: x.now() }), answers: {}, flags: [], times: {}, used: 0, breaks: 0, i: 0, before: seenBefore(x.st) }; x.log('exam-paper-start', { kind }); x.save(); x.show('paper', { run: true }); };
   return h('div', { class: 'x-setup' }, h('section', { class: 'card sheet holes' }, h('div', { class: 'hd' }, h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18), PLACE.org), h('span', {}, formName('paper'))), h('h2', {}, run ? 'A mock exam is waiting' : 'Mock exam')),
     h('div', { class: 'bd' }, lost ? h('p', {}, h('b', {}, 'The mock exam you started cannot be continued.'), ' An update of the game has changed some of its questions. It was not graded.') : null, run ? h('p', {}, `${PAPERS[run.paper.kind].name}, question ${run.i + 1} of ${run.paper.list.length}, ${clock(run.paper.minutes * 60 - run.used)} left on the clock.`) : [
       h('div', { class: 'form' }, h('div', { class: 'lab' }, 'Length'), seg), about,
@@ -129,7 +130,7 @@ function sit(x) {
     checkExposure(x.st, x.bank, R.paper, now);
     const res = markPaper(R.paper, results);
     if (recordPaper(x.st, x.bank, R.paper, results, res, { now, secs: R.used, finished: true })) list.forEach((q, i) => { if (q.job) recordJob(x.st, q.job, { seed: q.seed, score: results[i], aided: false, now, secs: R.times[i] || 0 }); });
-    x.st.last = { t: now, paper: R.paper, answers: R.answers, goals, results, empty, times: R.times, used: R.used, breaks: R.breaks, byHand: by };
+    x.st.last = { t: now, paper: R.paper, answers: R.answers, goals, results, empty, times: R.times, used: R.used, breaks: R.breaks, byHand: by, before: R.before };
     x.st.running = null;
     x.minutes(R.used / 60);
     x.log('exam-paper', { kind: R.paper.kind, score: Math.round(res.score * 100), unseen: Math.round(res.unseen * 100), secs: R.used });
@@ -198,7 +199,7 @@ function report(x) {
       h('p', { class: 'small muted' }, `Every domain needs ${pct(RULES.paper.domain)}.`, h('span', { class: 'x-dnote' }, ' The mark in the bars shows where that is.')),
       fieldPractice(x,wrong.map(({q})=>q.job?x.bank.practical(q.job):{points:x.bank.pointsOf(q.id)})),
       wrong.length ? [h('h4', { 'aria-level': 3 }, `What went wrong (${wrong.length})`), unread ? h('p', { class: 'small muted' }, `${unread === wrong.length ? 'All of it belongs' : `${unread} of these ${unread === 1 ? 'belongs' : 'belong'}`} to pages of the manual you have not opened yet. Read those first: "Where I stand" leads you to the next one.`) : null, ...revs] : h('p', {}, 'Nothing went wrong.')),
-    h('div', { class: 'ft' }, h('button', { class: `btn ${again.length ? '' : 'primary'}`, type: 'button', onclick: () => x.show('record') }, 'Where I stand'), again.length ? h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { ids: again, start: true }) }, 'Practice what went wrong', icon('go')) : null)));
+    h('div', { class: 'ft' }, h('button', { class: 'btn ghost', type: 'button', title: 'Questions, answers and times, without a name. Nothing is sent.', onclick: () => saveFile(`signalzero-mock-exam-${new Date(L.t).toISOString().slice(0, 10)}.json`, JSON.stringify(resultFile(x.st, x.bank), null, 1)) }, 'Save as a file'), h('button', { class: `btn ${again.length ? '' : 'primary'}`, type: 'button', onclick: () => x.show('record') }, 'Where I stand'), again.length ? h('button', { class: 'btn primary', type: 'button', onclick: () => x.show('practice', { ids: again, start: true }) }, 'Practice what went wrong', icon('go')) : null)));
   return { el, title: 'Examination report', leave: () => { for (const p of panes) p.dispose(); } };
 }
 

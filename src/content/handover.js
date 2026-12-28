@@ -66,15 +66,15 @@ export const HANDOVER = [
   {
     id: 'M17', title: 'ONE PUBLIC ADDRESS', code: 'ROUTING · PAT', station: 'router',
     faults: ['nat-inside-missing'], checks: [['DISPATCH-01', 'https://backup.example.net/health']],
-    brief: 'Dispatch cannot read the legacy IPv4 backup status page after a router template change. The IPv6 upload job still runs. The old endpoint is read-only.',
-    radioWin: 'The archive status is visible. Uploads are still going over IPv6.',
+    brief: 'Dispatch cannot read the legacy IPv4 backup status page after a router template change. Names outside the clinic no longer resolve, so the IPv6 upload job waits too. The old endpoint is read-only.',
+    radioWin: 'The archive status is visible. Uploads are going over IPv6 again.',
     probes: [
       [edge, 'show ip route', 'Find the way out', 'A gateway of last resort gives the router a path out. How will the provider return traffic to a private 10.42 address?'],
       [edge, 'show running-config interface g0/1.10', 'Check the inside boundary', 'Look for ip nat inside on the clinic subinterface. Overload needs an inside and an outside to translate this flow.'],
     ],
     repair: [edge, 'interface g0/1.10 · ip nat inside · end', 'Mark the private side'],
     why: 'Port address translation lets many clients share 198.51.100.2. The router tracks ports to deliver each reply to the correct private socket.',
-    pitfall: 'A working IPv6 backup proves little about IPv4 translation. Inspect show ip nat translations after generating IPv4 traffic.',
+    pitfall: 'A working IPv6 path proves little about IPv4 translation. Inspect show ip nat translations after generating IPv4 traffic.',
   },
   {
     id: 'M18', title: 'RETURN TO SENDER', code: 'ROUTING · RETURN PATH', station: 'server',

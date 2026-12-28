@@ -40,7 +40,7 @@ async function build() {
     entryPoints: [join(root, 'src/main.js')],
     bundle: true,
     format: 'iife',
-    target: ['es2022'],
+    target: ['es2022', 'safari15.4'], // Three.js is written for Safari 16.4 and later: an iPhone that stopped at iOS 15 would not even read the script
     minify: !dev,
     sourcemap: false,
     write: false,

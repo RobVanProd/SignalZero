@@ -80,7 +80,7 @@ export const RESPONSES = [
     probes: [[dist, 'show interfaces g0/6', 'Read the phone port counters', 'Gi0/6 connects to a negotiating phone. A forced 100/full switch leaves that peer in half duplex. Errors persist in the counters after repair.']],
     fixes: [[dist, 'interface g0/6 · speed auto · duplex auto · end', 'Restore negotiation']],
     check: 'Dispatch line reaches MOS 4.0', tests: [phone],
-    why: 'A priority queue can protect a call during contention. It cannot undo link errors already introduced by a duplex mismatch.',
+    why: 'A priority queue can protect a call during contention. It cannot undo link errors already introduced by a duplex mismatch. This site marks calls with DSCP 32. The usual mark for voice is 46, called EF.',
     win: 'Dispatch hears every word. Images and charts are still moving.',
   },
   {
@@ -214,7 +214,7 @@ export function responseMission(ticket) {
       probes.at(-1)[3] + ' ' + spec.takeaway, [action + '.', ticket.wait, 'Remote site · ' + ticket.label + ' · ' + example].filter(Boolean).join(' '),
     ],
     debrief: { failure: issue, evidence: probes.map(p => p[3]).join(' '), fix: action + '. ' + spec.takeaway, why,
-      real: probes.map(([dev, line]) => dev + ' — ' + line), pitfalls: ['Testing the local path alone leaves the remote site unverified. ' + spec.lesson] },
+      real: probes.map(([dev, line]) => dev + ' — ' + line), pitfalls: ['Testing the local path alone leaves the remote site unverified. ' + (job.lesson || spec.lesson)] },
     reference(eng) {
       for (const [dev, lines] of fixes) {
         const init = eng.s.devices[dev].os === 'ios' ? ['enable', 'configure terminal'] : [];

@@ -44,7 +44,7 @@ const onPort = (d, k) => (k === 'phone' ? `An IP phone, with the PC of ${d.h.des
 const vlanName = (d, k) => `${d.v[k]} ${k}`;
 const wantPort = (d, k) => (k === 'phone' ? ['access', 'STAFF', setOf([d.v.VOICE])] : k === 'edge' ? ['access', EDGE[d.edge][0], TAGS_NONE] : k === 'many' ? ['trunk', 'MGMT', setOf(d.inner)] : ['trunk', 'PARKING', d.up]);
 function coreConfig(d) {
-  const allowed = d.up.replace(/ /g, ''), port = (n, bad) => [`interface GigabitEthernet1/0/${n}`, ` description to ${d.h.sw}, ${n === 1 ? 'first' : 'second'} cable`,
+  const allowed = d.up.replace(/ /g, ''), port = (n, bad) => [`interface GigabitEthernet1/0/${n}`, ` description to ${d.h.sw}, ${n === 1 ? 'first' : 'second'} cable`, ' switchport trunk encapsulation dot1q',
     ` switchport trunk native vlan ${bad === 'native' ? d.other : d.v.PARKING}`, ` switchport trunk allowed vlan ${bad === 'allowed' ? d.up.split(', ').filter(x => x !== d.lost).join(',') : allowed}`, ' switchport mode trunk', ...(bad === 'speed' ? [' speed 100'] : []), ` channel-group ${bad === 'group' ? d.group + 1 : d.group} mode ${d.lacp}`];
   return [...port(1), '!', ...port(2, d.fault)].join('\n');
 }
@@ -245,7 +245,7 @@ export default [
         R1: { router: { 'Gi0/1': { desc: 'to SW1' }, [`Gi0/1.${d.x}`]: { vlan: d.x, ip: `10.${d.net}.${d.x}.1/24` }, [`Gi0/1.${d.y}`]: { vlan: d.y, ip: `10.${d.net}.${d.y}.1/24` } } },
         'PC-A': { pc: 'windows', ip: `10.${d.net}.${d.x}.20/24`, gw: `10.${d.net}.${d.x}.1` }, 'PC-B': { pc: 'windows', ip: `10.${d.net}.${d.y}.20/24`, gw: `10.${d.net}.${d.y}.1` }, 'PC-C': { pc: 'windows', ip: `10.${d.net}.${d.y}.30/24`, gw: `10.${d.net}.${d.y}.1` },
       }, ['R1 Gi0/1 - SW1 Gi0/1', 'SW1 Gi0/24 - SW2 Gi0/24', `PC-A - SW2 Gi0/${d.pa}`, `PC-B - SW2 Gi0/${d.pb}`, `PC-C - SW1 Gi0/${d.pc}`]);
-      if (d.kind === 'mode') { Object.assign(e.s.devices[d.sw].ports['Gi0/24'], { mode: 'access', accessVlan: d.x }); e.converge(); }
+      if (d.kind === 'mode') { Object.assign(e.s.devices[d.sw].ports['Gi0/24'], { mode: 'access', accessVlan: d.x, encap: 'dot1q' }); e.converge(); }
       return e;
     },
     brief: d => {

@@ -7,6 +7,8 @@ const IF_TYPES = [
   { long: 'TenGigabitEthernet', short: 'Te' },
   { long: 'Vlan', short: 'Vl' },
   { long: 'Loopback', short: 'Lo' },
+  { long: 'Tunnel', short: 'Tu' },
+  { long: 'Port-channel', short: 'Po' },
 ];
 
 /**
@@ -14,11 +16,11 @@ const IF_TYPES = [
  * Returns null when the type word is unknown or ambiguous.
  */
 export function canonIf(text) {
-  const m = /^([a-z]+)\s*(\d+(?:\/\d+)*(?:\.\d+)?)$/i.exec(String(text).trim());
+  const m = /^([a-z]+(?:-[a-z]*)?)\s*(\d+(?:\/\d+)*(?:\.\d+)?)$/i.exec(String(text).trim());
   if (!m) return null;
   const word = m[1].toLowerCase();
   const hits = IF_TYPES.filter(t => t.long.toLowerCase().startsWith(word) || t.short.toLowerCase() === word);
-  // "g" and "gi" both resolve to GigabitEthernet; "t"/"te" to TenGigabitEthernet.
+  // "g" and "gi" both resolve to GigabitEthernet; "te" to TenGigabitEthernet.
   if (hits.length !== 1) return null;
   return hits[0].short + m[2];
 }

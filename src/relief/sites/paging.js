@@ -21,7 +21,7 @@ export function paging(n) {
       {
         title:'The boot trace',points:'1.4.dhcp 1.4.tftp 1.4.udp 1.4.broadcast 1.7.apipa',
         caller:'A desk phone cannot finish its boot. Replay the address and provisioning exchange, then attach the correct voice network.',
-        contract:`The boot relay carries voice VLAN ${voice}. Test the missing ${trace[0]} exchange. Approved services are DHCP and a local read-only TFTP provisioning service. The relay supplies the boot server address.`,
+        contract:`The boot relay carries voice VLAN ${voice}. Test the missing ${trace[0]} exchange. Approved services are DHCP and a local read-only TFTP provisioning service. The DHCP server supplies the boot server address.`,
         idea:'A fresh DHCP client broadcasts from UDP 68 to server port 67. An offer goes back to client port 68. A TFTP client begins at UDP 69, then the server uses its chosen transfer port. This desk allows that return flow separately.',
         walk:'Read the stopped packet and its direction. Restore only that exchange. A 169.254 address on the Windows test set means the normal lease was missing. Recheck the relay VLAN separately.',
         fields:[['boot','Exchange allowed at the failed stage',trace[1],pick(wires,1),wires],['vid','Relay input VLAN',voice,voice+30,1,4094]],

@@ -105,7 +105,7 @@ function preferences(n) {
 }
 
 function carriage(n) {
-  const size = 1320 + n * 16, cost = 78 + 4 * (n % 3), limit = size + cost;
+  const size = 1320 + n * 16, cost = 80 + 4 * (n % 3), limit = size + cost;
   const peer = '198.51.100.' + (11 + n);
   return {
     ticket: 'Carry a branch IPv6 service across an IPv4-only carrier. Use the commissioned GRE transport inside the approved IPsec service. Meet the privacy requirement and the exact packet-size reservation.',

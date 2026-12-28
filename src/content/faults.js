@@ -144,7 +144,7 @@ export const FAULTS = [
   {
     id: 'named-stopped', title: 'DNS service down', objectives: ['3.4', '5.3'],
     hint: 'Separate the name from the path: does the same test work with the address instead of the name? If it does, look at the service that resolves names.',
-    inject(eng) { eng.s.devices['CORE-SRV'].services.named.active = false; eng.journal(eng.s.devices['CORE-SRV'], 'systemd', 'named.service: Main process exited, code=killed, status=9/KILL'); eng.mutated('named killed (OOM)', 'incident'); for (const h of ['DISPATCH-01', 'NURSE-STATION', 'STAFF-LAPTOP', 'GUEST-KIOSK']) eng.s.devices[h].dnsCache = {}; return { change: 'none recorded' }; },
+    inject(eng) { eng.s.devices['CORE-SRV'].services.named.active = false; eng.s.devices['CORE-SRV'].services.named.since = eng.s.t; eng.journal(eng.s.devices['CORE-SRV'], 'systemd', 'named.service: Deactivated successfully.'); eng.mutated('named stopped', 'incident'); for (const h of ['DISPATCH-01', 'NURSE-STATION', 'STAFF-LAPTOP', 'GUEST-KIOSK']) eng.s.devices[h].dnsCache = {}; return { change: 'none recorded' }; },
     fix(eng) { cli(eng)('CORE-SRV', 'systemctl start named'); },
   },
   {
@@ -185,7 +185,7 @@ export const FAULTS = [
   },
   {
     id: 'nginx-stopped', title: 'Web service stopped', objectives: ['5.3', '1.4', '5.5'],
-    inject(eng) { eng.s.devices['CLINIC-APP'].services.nginx.active = false; eng.journal(eng.s.devices['CLINIC-APP'], 'systemd', 'nginx.service: Deactivated successfully.'); eng.mutated('nginx stopped', 'incident'); return { change: 'CLINIC-APP: certificate renewal script ran' }; },
+    inject(eng) { eng.s.devices['CLINIC-APP'].services.nginx.active = false; eng.s.devices['CLINIC-APP'].services.nginx.since = eng.s.t; eng.journal(eng.s.devices['CLINIC-APP'], 'systemd', 'nginx.service: Deactivated successfully.'); eng.mutated('nginx stopped', 'incident'); return { change: 'CLINIC-APP: certificate renewal script ran' }; },
     fix(eng) { cli(eng)('CLINIC-APP', 'systemctl start nginx'); },
   },
   {
@@ -229,7 +229,7 @@ export const FAULTS = [
     hint: 'Read the counters of the IPv6 access lists (show ipv6 access-list) while repeating the failing test. An IPv6 link does not work without ICMPv6: which types must still get through?',
     // An explicit "deny ipv6 any any" comes before IOS's implicit nd-na / nd-ns permits.
     inject(eng) {
-      cli(eng)('EDGE-RTR', 'enable', 'configure terminal', 'ipv6 access-list WAN6-IN', 'permit tcp any any established', 'permit icmp any any echo-reply', 'permit icmp any any unreachable', 'permit icmp any any time-exceeded', 'deny ipv6 any any log', 'exit', 'interface g0/0', 'ipv6 traffic-filter WAN6-IN in', 'end');
+      cli(eng)('EDGE-RTR', 'enable', 'configure terminal', 'ipv6 access-list WAN6-IN', 'permit tcp any any established', 'permit icmp any any echo-reply', 'permit icmp any any unreachable', 'permit icmp any any time-exceeded', 'permit icmp any any packet-too-big', 'deny ipv6 any any log', 'exit', 'interface g0/0', 'ipv6 traffic-filter WAN6-IN in', 'end');
       watchInbound6(eng);
       return { change: 'EDGE-RTR: IPv6 edge filter added (security review SR-118: nobody on the internet may open a connection to our servers)' };
     },

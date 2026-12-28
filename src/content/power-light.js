@@ -72,7 +72,7 @@ export const POWER_LIGHT = [
     task:'Restore power on DIST-SW-B Gi0/6. Check how much the switch allocates and make a call.',
     prompt:'The data port is enabled. Which reading distinguishes a cable fault from a switch that was told never to supply power?',
     inspect:[sw,inline,'Read the inline power table'],
-    observation:'The Admin column said never. The switch had watts to spare but never offered power on Gi0/6.',
+    observation:'The Admin column said off. The switch had watts to spare but never offered power on Gi0/6.',
     problem:'An old port policy disabled power to the desk phone.',
     why:'With Power over Ethernet (PoE), the switch detects a compatible powered device before supplying power. The switch reserves 7 W for this class 2 phone. That figure includes cable allowance and can differ from the power the phone draws.',
     adjust:'At DIST-SW-B use enable, configure terminal, interface g0/6, power inline auto and end.',

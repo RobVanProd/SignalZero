@@ -256,7 +256,7 @@ function junction(n) {
           read('Root port','RSTP costs · both candidate links','Preferred cost below 20',c=>[c.cost<20,
             `${first} ${c.cost} · ${spare} 20\n${c.cost===20?'Tie, compare bridge IDs':primary(c)+' root / forwarding on intended pair'}`,
             'The design requires an unambiguous cost winner. A tie can use a different tiebreaker.']),
-          read('Pull test','Lift the designated primary','Alternate becomes root / forwarding',c=>[c.alt===spare,
+          read('Pull test','Lift the primary uplink','Alternate becomes root / forwarding',c=>[c.alt===spare,
             `${c.alt} · ${c.alt===stub?'desk edge, no BPDU':c.alt===first?'same circuit as primary':c.cost<20?'alternate / discarding → root / forwarding':'already lowest or tied → root / forwarding'}\nAfter cut · ${c.alt===spare?'root reachable':'no independent path'}`,
             'A spare cable counts only if it reaches the root through another circuit. Check the settled state after the cut.']),
         ],
@@ -284,7 +284,7 @@ function paging(n) {
       {
         title:'The boot trace',points:'1.4.dhcp 1.4.tftp 1.4.udp 1.4.broadcast 1.7.apipa',
         caller:'A desk phone cannot finish its boot. Replay the address and provisioning exchange, then attach the correct voice network.',
-        contract:`The boot relay carries voice VLAN ${voice}. Test the missing ${trace[0]} exchange. Approved services are DHCP and a local read-only TFTP provisioning service. The relay supplies the boot server address.`,
+        contract:`The boot relay carries voice VLAN ${voice}. Test the missing ${trace[0]} exchange. Approved services are DHCP and a local read-only TFTP provisioning service. The DHCP server supplies the boot server address.`,
         idea:'A fresh DHCP client broadcasts from UDP 68 to server port 67. An offer goes back to client port 68. A TFTP client begins at UDP 69, then the server uses its chosen transfer port. This desk allows that return flow separately.',
         walk:'Read the stopped packet and its direction. Restore only that exchange. A 169.254 address on the Windows test set means the normal lease was missing. Recheck the relay VLAN separately.',
         fields:[['boot','Exchange allowed at the failed stage',trace[1],pick(wires,1),wires],['vid','Relay input VLAN',voice,voice+30,1,4094]],
@@ -1699,7 +1699,7 @@ function riser(n) {
           'The switch is the power sourcing equipment (PSE). The stated demand includes cable loss. Compare power on the same side.');
       }),meter('Load test','Panel meters · continuous draw','All three panels stay within their ratings',c=>{
         const w=power(c);
-        return show(feeds.every(f=>w.draw(f)<=rating(f)),feeds.map(f=>f+' · '+w.draw(f)+' of '+rating(f)+' W').join('\n'),'Separate the recorder from the panel with less spare capacity. The port setting controls startup, not the steady camera load.');
+        return show(feeds.every(f=>w.draw(f)<=rating(f)),feeds.map(f=>f+' · '+w.draw(f)+' of '+rating(f)+' W').join('\n'),'Separate the recorder from the panel with less spare capacity. Each port limit applies at startup and in steady use. This meter only adds up the panel load.');
       })]),
     job('When a fan stops','2.4 3.2 5.4','Both fans spin now. One has to come out for a bearing change.',
       'Every watt of electrical heat needs an exit. Blank panels limit hot air returning to the rack inlet. More airflow cools the rack but costs energy.',
@@ -1736,7 +1736,7 @@ function v6ward(n) {
     [`${prefix}::/64 on VLAN ${vlan}. ${client} ${slaac?'form their own addresses from the prefix. Ask DHCPv6 only for DNS options.':'must use a DHCPv6 address. Disable autonomous address creation.'}`,
      `R1 advertises every ${reserve} s. Keep the default for two to three intervals, even if one announcement is missed. Inventory · ${router} R1, ${cart} cart, ${sign} sign, ${phone} phone.`,
      `Permit router advertisements only from R1. Relay DHCPv6 using the client VLAN. The server checks both link and client type. Test at the relay with the recorded client request.`,
-     `The new clinic host is ${address(endpoint)}. The old one ends in ::${old}. Our resolver last cached the old AAAA record before cutover. Complete the change by +${ttl} s. New answers must be cached at least 30 s.`],
+     `The new clinic host is ${address(endpoint)}. The old one ends in ::${old}. A cart on the floor last cached the old AAAA record before cutover. The resolver holds no old copy. Complete the change by +${ttl} s. New answers must be cached at least 30 s.`],
     ['Cart',`VLAN ${vlan}`,'R1','Clinic DNS'],
     [
     job('Who gives the cart a router?','1.8 3.4 5.3','A technician assumes that receiving an address also gives the cart its default route. Check both against the plan.',
@@ -1773,7 +1773,7 @@ function v6ward(n) {
           'A DHCPv6 response does not supply this cart’s IPv6 default gateway. Inspect the router advertisement for that.'))]),
     job('Yesterday’s prescription server','1.4 3.4 5.3','A newly imaged cart and a cart that was already on the floor must agree by the end of the move.',
       'DNS publishes an AAAA record for IPv6. A cache can keep a previously valid address until its time to live (TTL) elapses. Editing a new record cannot shorten a TTL that was already issued.',
-      `Set the last group of the new address. On this rehearsal copy you can go back before the cutover. Set the old TTL there and run the move again. A fresh cart uses the published record immediately.`,
+      `Set the last group of the new address. On this rehearsal copy you can go back before the cutover. Set the old TTL there and run the move again. A fresh cart has no old copy and neither has its resolver, so it uses the published record immediately.`,
       [num('record','AAAA suffix · digits as printed',endpoint,n%3===1?endpoint:old,1,99),num('cache','Planned TTL before and after move',ttl,n%3===2?ttl:ttl*3,0,900,'s')],
       [meter('Authoritative zone',`DNS · ${name} AAAA`,`${address(endpoint)} · TTL at least 30 s`,c=>
         show(c.record===endpoint&&c.cache>=30,`${name}\nAAAA ${address(c.record)} · TTL ${c.cache} s`,

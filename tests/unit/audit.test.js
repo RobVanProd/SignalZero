@@ -9,6 +9,7 @@ import { FAULTS, ChallengeRun, buildHealthy, generateChallenge, healthReport, ra
 import { Campaign } from '../../src/game/campaign.js';
 import { Coach } from '../../src/game/coach.js';
 import { createSession, execute, prompt, saveFile } from '../../src/cli/index.js';
+import { lineFor } from '../support/ios-lines.js';
 import { NOT_SIMULATED } from '../../src/cli/ios.js';
 import { hostAddr } from '../../src/engine/routing.js';
 import { hostAddr6 } from '../../src/engine/net6.js';
@@ -166,7 +167,7 @@ test('DNS: a reverse lookup asks for a PTR record, and the record type is honour
   const mx = on('DISPATCH-01', 'nslookup -type=MX ops.example');
   assert.match(mx, /primary name server = core-srv\.ops\.example/);
   assert.doesNotMatch(mx, /10\.42\.10\.20/);
-  assert.match(on('DISPATCH-01', 'nslookup -type=AAAA backup6.example.net'), /AAAA IPv6 address = 2001:db8:203::20/);
+  assert.match(on('DISPATCH-01', 'nslookup -type=AAAA backup6.example.net'), /^Address: {2}2001:db8:203::20$/m);
   assert.match(on('CORE-SRV', 'dig -x 10.42.10.20'), /status: NXDOMAIN/);
 });
 
@@ -183,21 +184,21 @@ test('plain PortFast does nothing on a trunk; "portfast trunk" does, and the por
 });
 
 test('a real IOS command is never called a mistake: more than 400 of them get a labelled note, a made-up one does not', () => {
-  const sample = t => t.replace(/<IF>/g, 'g0/2').replace(/<MASK>/g, '255.255.255.0').replace(/<NH>/g, '10.42.10.9').replace(/<AREA(:\w+)?>/g, '1').replace(/<IP(:\w+)?>/g, '10.0.0.1').replace(/<(NUM|VLAN|VLIST)(:\w+)?>/g, '10').replace(/<WORD(:\w+)?>/g, 'x1').replace(/<LINE(:\w+)?>/g, 'x y');
   const eng = at(12, true);
   let n = 0;
   for (const [kind, dev] of [['switch', 'ACCESS-SW'], ['router', 'EDGE-RTR']]) {
     const on = consoles(eng);
     const noted = line => { n++; assert.match(on(dev, line), /is valid IOS but is not simulated here/, `${dev}: ${line}`); };
     on(dev, 'enable');
+    const own = kind === 'switch' ? ['aaa new-model', 'ip http server', 'ip http secure-server'] : []; // their "no" forms stand in the switch's own configuration: accepted without a word
     for (const set of [NOT_SIMULATED.both, NOT_SIMULATED[kind]]) {
       on(dev, 'end');
-      for (const t of set.show) noted(`show ${sample(t)}`);
-      for (const t of set.exec) noted(sample(t));
+      for (const t of set.show) noted(lineFor(kind, 'show', t));
+      for (const t of set.exec) noted(lineFor(kind, 'exec', t));
       for (const [mode, enter] of [['config', ['configure terminal']], ['if', ['interface g0/2']], ['line', ['line vty 0 4']], ['ospf', ['router ospf 1']]]) {
         if (!set[mode]) continue;
         on(dev, ...enter);
-        for (const t of set[mode]) { noted(sample(t)); if (!t.startsWith('no ')) noted(`no ${sample(t)}`); }
+        for (const t of set[mode]) { const line = lineFor(kind, mode, t); noted(line); if (!t.startsWith('no ') && !own.includes(t)) noted(`no ${line}`); }
       }
     }
     on(dev, 'end');
@@ -452,4 +453,297 @@ test('Night Shift: a ticket closes on a test where the service is used, not on a
   assert.equal(type('DISPATCH-01', 'ping 127.0.0.1'), 'verify', 'nor does a PC talking to itself');
   assert.equal(type('DISPATCH-01', `ping ${net(eng.s.params, 'clinic', 100)}`), 'verify');
   assert.equal(type('DISPATCH-01', 'curl https://clinic.ops.example/health'), 'won');
+});
+
+// ------------------------------------------------------------------ Windows, curl and ssh against the real programs
+
+const WEB = '10.42.10.20';
+const unplug = (eng, dev) => {
+  delete eng.s.links[Object.values(eng.s.links).find(l => l.a.dev === dev || l.b.dev === dev).id];
+  eng.reindex();
+  eng.changed();
+};
+
+test('ssh and curl say what the system says when nobody answers: Windows waits, Linux names the reason', () => {
+  const eng = at(12, true), on = consoles(eng);
+  const win = on('DISPATCH-01', 'ssh admin@10.42.10.77');
+  assert.match(win, /^ssh: connect to host 10\.42\.10\.77 port 22: Connection timed out\ntrainer: nobody on the local network answered the ARP request for 10\.42\.10\.77\.$/);
+  assert.match(on('CORE-SRV', 'ssh admin@10.42.10.77'), /^ssh: connect to host 10\.42\.10\.77 port 22: No route to host\ntrainer: nobody on the local network/);
+  assert.match(on('DISPATCH-01', 'ssh admin@192.0.2.1'), /port 22: Connection timed out\ntrainer: 198\.51\.100\.1 reported "host unreachable"\.$/);
+  assert.match(on('CORE-SRV', 'ssh admin@192.0.2.1'), /port 22: No route to host\n/);
+  for (const to of ['10.42.10.77', '192.0.2.1']) {
+    assert.match(on('DISPATCH-01', `curl http://${to}/`), /^curl: \(28\) Failed to connect to \S+ port 80 after 21\d{3} ms: Could not connect to server$/m, to);
+    const ev = eng.s.events.filter(e => e.type === 'http').at(-1);
+    assert.equal(ev.code, 28, 'the evidence carries the code that was shown');
+    assert.match(on('CORE-SRV', `curl http://${to}/`), /^curl: \(7\) /, `Linux, ${to}`);
+  }
+  // a missing route is the one case that fails at once
+  const none = consoles(at(1));
+  assert.match(none('DISPATCH-01', 'ssh admin@10.42.10.10'), /^ssh: connect to host 10\.42\.10\.10 port 22: Unknown error\ntrainer: DISPATCH-01 has no route to 10\.42\.10\.10\.$/);
+  assert.match(none('DISPATCH-01', 'curl http://10.42.10.10/'), /^curl: \(7\) Failed to connect to 10\.42\.10\.10 port 80 after 0 ms: Could not connect to server/);
+});
+
+test('ssh -p really tries that port, and a port with another service is not called a login', () => {
+  const eng = at(12, true), on = consoles(eng);
+  assert.match(on('DISPATCH-01', 'ssh -p 2222 admin@10.42.10.10'), /port 2222: Connection refused\ntrainer: .* no SSH server listens on port 2222\.$/);
+  assert.match(on('DISPATCH-01', `ssh -p 443 admin@${WEB}`), /^simulator: TCP port 443 on 10\.42\.10\.20 is open, but what listens there is not an SSH server/);
+  assert.match(on('CORE-SRV', `ssh -p 443 admin@${WEB}`), /^Connection closed by 10\.42\.10\.20 port 443\ntrainer: port 443 is open, but a web server/);
+  assert.equal(on.raw('DISPATCH-01', `ssh -p 443 admin@${WEB}`).sshOpen, undefined);
+  assert.match(on('DISPATCH-01', 'ssh -p 22 admin@10.42.10.10'), /password:|^$/);
+  // an sshd on another port: login, and the session stays alive on the port it was opened on
+  const other = at(12, true);
+  Object.values(other.s.devices['CLINIC-APP'].services).find(x => x.kind === 'ssh').listen[0].port = 2222;
+  const o = consoles(other);
+  assert.match(o('DISPATCH-01', `ssh admin@${WEB}`), /port 22: Connection refused/);
+  o('DISPATCH-01', `ssh -p 2222 admin@${WEB}`);
+  assert.match(o('DISPATCH-01', 'nightshift', 'hostname'), /^clinic-app$/i);
+});
+
+test('ssh to an IPv6 address says that only IPv4 is simulated, and ssh -V gives the version', () => {
+  const on = consoles(at(12, true));
+  for (const line of ['ssh admin@2001:db8:42:10::20', 'ssh -6 admin@core-srv', 'ssh admin@fe80::1%7']) assert.match(on('DISPATCH-01', line), /^simulator: ssh works over IPv6 as well, but here only over IPv4/, line);
+  assert.match(on('DISPATCH-01', 'ssh -V'), /^OpenSSH_for_Windows_8\.6p1, LibreSSL 3\.4\.3$/m);
+  assert.equal(on('CORE-SRV', 'ssh -V'), 'OpenSSH_9.6p1 Ubuntu-3ubuntu13.5, OpenSSL 3.0.13 30 Jan 2024');
+});
+
+test('a Windows PC knows its own name without DNS', () => {
+  const eng = at(12, true), on = consoles(eng);
+  const me = /IPv4 Address[ .]*: (\S+)/.exec(on('DISPATCH-01', 'ipconfig'))[1].replace(/\./g, '\\.');
+  assert.match(on('DISPATCH-01', 'ping dispatch-01'), /^Pinging DISPATCH-01 \[fe80::[\da-f:]+%7\] with 32 bytes of data:\nReply from fe80::/m);
+  assert.match(on('DISPATCH-01', 'ping -4 Dispatch-01.ops.example'), new RegExp(`^Pinging DISPATCH-01 \\[${me}\\]`, 'm'));
+  assert.match(on('DISPATCH-01', 'tracert -4 dispatch-01'), new RegExp(`^Tracing route to DISPATCH-01 \\[${me}\\]`, 'm'));
+  assert.match(on('DISPATCH-01', 'ssh admin@dispatch-01'), /host dispatch-01 port 22: Connection refused/);
+  assert.match(on('DISPATCH-01', 'curl http://dispatch-01/'), /^curl: \(7\) Failed to connect to dispatch-01 port 80/m);
+  assert.match(on('DISPATCH-01', 'nslookup dispatch-01'), /can't find dispatch-01: Non-existent domain/, 'the DNS server still does not know it');
+  assert.match(consoles(at(1))('DISPATCH-01', 'ping dispatch-01'), /Received = 4/, 'without a lease as well');
+});
+
+test('http and https to the wrong port: the real web server answers 400, and a plain port breaks TLS', () => {
+  const on = consoles(at(12, true));
+  for (const dev of ['DISPATCH-01', 'CORE-SRV']) {
+    const page = on(dev, `curl -i http://${WEB}:443/`);
+    assert.match(page, /^HTTP\/1\.1 400 Bad Request\nServer: nginx\/1\.24\.0 \(Ubuntu\)\n[\s\S]*^Content-Length: 264\nConnection: close\n\n<html>\n<head><title>400 The plain HTTP request was sent to HTTPS port<\/title>/m, dev);
+    assert.match(on(dev, `curl -s -o /dev/null -w "%{http_code} %{size_download}" http://${WEB}:443/`), /^400 264$/m);
+    assert.match(on(dev, `curl -s -w "%{http_code}" http://${WEB}:443/`), /<\/html>\n400/, 'the page ends its last line');
+  }
+  assert.match(on('DISPATCH-01', `curl https://${WEB}:80/`), /^curl: \(35\) schannel: next InitializeSecurityContext failed: SEC_E_INVALID_TOKEN .*\ntrainer: .*speaks plain HTTP, not TLS\. Use http:\/\/ for this port\.$/);
+  assert.match(on('CORE-SRV', `curl https://${WEB}:80/`), /^curl: \(35\) OpenSSL\/3\.0\.13: error:0A00010B:SSL routines::wrong version number$/m);
+});
+
+test('curl -v on Windows: no resolver lines for an address, the reason of a failure, the name as it was typed', () => {
+  const on = consoles(at(12, true));
+  const v = on('DISPATCH-01', 'curl -v http://10.42.10.10/');
+  assert.match(v, /^\* {3}Trying 10\.42\.10\.10:80\.\.\.\n\* connect to 10\.42\.10\.10 port 80 from 0\.0\.0\.0 port \d+ failed: Connection refused\n\* Failed to connect to 10\.42\.10\.10 port 80 after \d+ ms: Could not connect to server\n\* closing connection #0\ncurl: \(7\)/);
+  assert.match(on('DISPATCH-01', 'curl -v http://10.42.10.77/'), /from 0\.0\.0\.0 port \d+ failed: Timed out\n/);
+  const named = on('DISPATCH-01', 'curl -v http://Clinic.OPS.example/');
+  assert.match(named, /^\* Host Clinic\.OPS\.example:80 was resolved\.$/m);
+  assert.match(named, /^> Host: Clinic\.OPS\.example$/m);
+  assert.match(named, /^>\n\* Request completely sent off\n< HTTP\/1\.1 200 OK$/m);
+  for (const dev of ['DISPATCH-01', 'CORE-SRV']) {
+    assert.match(on(dev, 'curl http://NoSuch.OPS.example/'), /^curl: \(6\) Could not resolve host: NoSuch\.OPS\.example$/m);
+    assert.match(on(dev, 'curl http://[2001:db8:42:10::1]:81/'), /Failed to connect to 2001:db8:42:10::1 port 81 /, 'no brackets, as in curl');
+  }
+  assert.match(on('CORE-SRV', 'curl -v http://10.42.10.77/'), /^\* connect to 10\.42\.10\.77 port 80 from 10\.42\.10\.10 port \d+ failed: No route to host$/m);
+});
+
+test('curl --version and --help answer like the program', () => {
+  const on = consoles(at(12, true));
+  assert.match(on('DISPATCH-01', 'curl --version'), /^curl 8\.9\.1 \(Windows\) libcurl\/8\.9\.1 Schannel\nsimulator: /);
+  assert.match(on('CORE-SRV', 'curl -V'), /^curl 8\.5\.0 \(x86_64-pc-linux-gnu\) libcurl\/8\.5\.0 OpenSSL\/3\.0\.13\nsimulator: /);
+  assert.match(on('DISPATCH-01', 'curl -v http://clinic.ops.example/'), /^> User-Agent: curl\/8\.9\.1$/m, 'the same version');
+  for (const dev of ['DISPATCH-01', 'CORE-SRV']) assert.match(on(dev, 'curl --help'), /^Usage: curl \[options\.\.\.\] <url>\n -d, --data <data> +HTTP POST data\n/, dev);
+});
+
+test('ping takes no port: a second word is a bad parameter and nothing is sent', () => {
+  const eng = at(12, true), on = consoles(eng);
+  const n = eng.s.events.filter(e => e.type === 'ping').length;
+  const r = on.raw('DISPATCH-01', 'ping clinic.ops.example 443');
+  assert.match(textOf(r), /^Bad parameter 443\.\ntrainer: nothing was sent\. /);
+  assert.equal(r.code, 1);
+  assert.equal(eng.s.events.filter(e => e.type === 'ping').length, n);
+});
+
+test('Windows nslookup: a server given by name, a record type, a missing record and a time-out', () => {
+  const eng = at(12, true), on = consoles(eng);
+  assert.match(on('DISPATCH-01', 'nslookup clinic.ops.example core-srv'), /^Server: {2}core-srv\.ops\.example\nAddress: {2}10\.42\.10\.10\n\nName: {4}clinic\.ops\.example\n/);
+  assert.match(on('DISPATCH-01', 'nslookup nope.ops.example core-srv'), /^\*\*\* core-srv\.ops\.example can't find nope\.ops\.example: Non-existent domain$/m);
+  const before = eng.s.events.length;
+  assert.match(on('DISPATCH-01', 'nslookup clinic.ops.example nosuch'), /^simulator: the address of the DNS server "nosuch" could not be found/);
+  assert.equal(eng.s.events.slice(before).filter(e => e.type === 'dns').length, 0, 'no question was asked');
+  assert.match(on('DISPATCH-01', 'nslookup -type=A clinic.ops.example'), /^Name: {4}clinic\.ops\.example\nAddress: {2}10\.42\.10\.20$/m);
+  assert.match(on('DISPATCH-01', 'nslookup -type=AAAA backup.example.net'), /^\*\*\* No IPv6 address \(AAAA\) records available for backup\.example\.net$/m);
+  assert.match(on('DISPATCH-01', 'nslookup -type=A backup6.example.net'), /^simulator: backup6\.example\.net exists, but has no A record/m);
+  assert.match(on('DISPATCH-01', 'nslookup -type=SRV clinic.ops.example'), /^simulator: nslookup knows the type SRV/);
+  assert.match(on('DISPATCH-01', 'nslookup -type=NONSENSE clinic.ops.example'), /^unknown query type: NONSENSE$/m);
+  assert.match(on('DISPATCH-01', 'nslookup -type=SOA ops.example'), /^\trefresh = 3600 \(1 hour\)$/m);
+  // the PC has a DNS suffix, so Windows asks four times: with it and without it, for A and for AAAA
+  const waits = on('DISPATCH-01', 'nslookup clinic.ops.example 10.42.10.77');
+  assert.equal(waits.match(/DNS request timed out\./g).length, 5, 'one for the name of the server, four for the question');
+  assert.match(waits, /\*\*\* Request to UnKnown timed-out$/m);
+});
+
+test('without a DNS server Windows shows three placeholders, and nslookup waits for the first', () => {
+  const eng = at(1), on = consoles(eng);
+  const all = on('DISPATCH-01', 'ipconfig /all');
+  assert.match(all, /^ {3}DNS Servers[ .]*: fec0:0:0:ffff::1%1\n {39}fec0:0:0:ffff::2%1\n {39}fec0:0:0:ffff::3%1\n {3}NetBIOS/m);
+  assert.match(all, /^trainer: the fec0 addresses are placeholders\. Windows shows them when it has no DNS server\.$/m);
+  const ns = on('DISPATCH-01', 'nslookup clinic.ops.example');
+  assert.match(ns, /^DNS request timed out\.\n {4}timeout was 2 seconds\.\nServer: {2}UnKnown\nAddress: {2}fec0:0:0:ffff::1\n/);
+  assert.deepEqual(eng.s.events.filter(e => e.type === 'dns').map(e => [e.ok, e.error]).at(-1), [false, 'timeout']);
+  assert.match(on('DISPATCH-01', 'nslookup'), /^Default Server: {2}UnKnown\nAddress: {2}fec0:0:0:ffff::1$/m);
+  assert.doesNotMatch(consoles(at(12, true))('DISPATCH-01', 'ipconfig /all'), /fec0/);
+  // without a link there is nothing to wait for
+  const off = at(1), away = consoles(off);
+  unplug(off, 'DISPATCH-01');
+  assert.doesNotMatch(away('DISPATCH-01', 'ipconfig /all'), /fec0/);
+  assert.match(away('DISPATCH-01', 'nslookup clinic.ops.example'), /^\*\*\* Default servers are not available$/m);
+  assert.doesNotMatch(away('DISPATCH-01', 'nslookup'), /can't find/, 'no name, no failed search');
+  assert.match(away('DISPATCH-01', 'getmac'), /^02-42-[\dA-F-]+ {3}Media disconnected$/m);
+});
+
+test('ipconfig /release and /renew take the name of an adapter, with wildcards', () => {
+  const eng = at(12, true), on = consoles(eng);
+  const lease = () => eng.s.devices['DISPATCH-01'].lease;
+  assert.match(on('DISPATCH-01', 'ipconfig /release Wi*'), /^simulator: no adapter of this PC has the name "Wi\*", so nothing was changed\. Its adapter is called "Ethernet"\.$/m);
+  assert.ok(lease());
+  on('DISPATCH-01', 'ipconfig /release eth*');
+  assert.equal(lease(), null);
+  on('DISPATCH-01', 'ipconfig /renew "Ethernet"');
+  assert.ok(lease());
+  assert.match(on('DISPATCH-01', 'ipconfig /allcompartments /all'), /Host Name[\s\S]*\nsimulator: .*a heading for each network compartment/);
+  assert.match(on('DISPATCH-01', 'ipconfig /showclassid *'), /^simulator: /);
+  assert.match(on('DISPATCH-01', 'ipconfig /nonsense'), /^ {33}\/renew \[adapter\] \| \/release \[adapter\] \|$/m);
+});
+
+test('/? is help and no mistake, and hostname and getmac refuse what they do not know', () => {
+  const on = consoles(at(12, true));
+  for (const [cmd, first] of [['ping', 'Usage: ping'], ['tracert', 'Usage: tracert'], ['pathping', 'Usage: pathping'], ['getmac', 'GETMAC [/S'], ['hostname', 'Prints the name'], ['nslookup', '   nslookup [-opt ...]']]) {
+    for (const ask of ['/?', '-?']) {
+      const r = on.raw('DISPATCH-01', `${cmd} ${ask}`);
+      assert.ok(printed(r).includes(first), `${cmd} ${ask}`);
+      assert.doesNotMatch(printed(r), /Bad option|not a valid/);
+      assert.equal(r.code ?? 0, 0);
+    }
+  }
+  assert.match(on('DISPATCH-01', 'hostname x'), /^sethostname: Use the Network Control Panel Applet to set hostname\.\nhostname -s is not supported\.$/);
+  assert.match(on('DISPATCH-01', 'getmac -help'), /^ERROR: Invalid argument\/option - '-help'\.$/m);
+});
+
+test('netsh: a real context is not called unknown', () => {
+  const on = consoles(at(12, true));
+  for (const line of ['netsh', 'netsh winsock reset', 'netsh advfirewall show allprofiles', 'netsh int ip show config', 'netsh interface ipv6 show interfaces']) {
+    assert.match(on('DISPATCH-01', line), /^simulator: .*is real/, line);
+    assert.doesNotMatch(on('DISPATCH-01', line), /not found/);
+  }
+  assert.match(on('DISPATCH-01', 'netsh frobnicate'), /^The following command was not found: frobnicate\.$/m);
+});
+
+test('route print lists what Windows lists, in order, and filters by destination', () => {
+  const eng = at(12, true), on = consoles(eng);
+  const active = t => t.split('Persistent Routes:')[0].split('\n').filter(l => /^ +\d+\.\d+\.\d+\.\d+ /.test(l));
+  const rows = active(on('DISPATCH-01', 'route print -4'));
+  const dst = rows.map(l => l.trim().split(/ +/)[0]);
+  assert.deepEqual(dst.filter((x, i) => x !== dst[i - 1]).slice(-5), ['127.0.0.0', '127.0.0.1', '127.255.255.255', '224.0.0.0', '255.255.255.255']);
+  assert.equal(dst.filter(x => x === '224.0.0.0').length, 2, 'loopback and adapter');
+  assert.equal(dst[0], '0.0.0.0');
+  assert.ok(rows.includes('        127.0.0.0        255.0.0.0         On-link         127.0.0.1    331'));
+  const some = on('DISPATCH-01', 'route print 10.*');
+  assert.ok(active(some).length && active(some).every(l => l.trim().startsWith('10.')));
+  assert.match(on('DISPATCH-01', 'route print 99*'), /^simulator: no route matches "99\*"\.$/m);
+  assert.match(on('DISPATCH-01', 'route print -6 fe80*'), /^ +7 +281 fe80::\/64/m);
+  assert.match(on('DISPATCH-01', 'route print'), /^ {2}None$/m);
+  // a gateway typed in by hand: metric 281, and stored as a persistent route
+  const d = eng.s.devices['DISPATCH-01'], a = hostAddr(eng, d);
+  d.ipcfg = { ...d.ipcfg, dhcp: false, static: { addr: a.addr, len: a.len, gw: a.gw, dns: a.dns } };
+  const fixed = on('DISPATCH-01', 'route print -4');
+  assert.match(fixed, /^ {10}0\.0\.0\.0 {10}0\.0\.0\.0 {7}10\.42\.10\.1 +\S+ +281$/m);
+  assert.match(fixed, /^Persistent Routes:\n {2}Network Address {10}Netmask {2}Gateway Address {2}Metric\n {10}0\.0\.0\.0 {10}0\.0\.0\.0 {7}10\.42\.10\.1 {2}Default\n={75}$/m);
+});
+
+test('pathping: columns of the real table, -n without names, and IPv6', () => {
+  const on = consoles(at(12, true));
+  const p = on('DISPATCH-01', 'pathping -n clinic.ops.example');
+  assert.match(p, /^ {2}0 {2}10\.42\.10\.\d+$/m, '-n: no host name');
+  assert.match(p, /^ {30} +\d+\/ *100 = +\d+% {3}\|$/m);
+  assert.match(p, /^ {2}1 +\d+ms +0\/ 100 = +0% +0\/ 100 = +0% {2}10\.42\.10\.20$/m);
+  const six = on('DISPATCH-01', 'pathping -6 dispatch-01');
+  assert.match(six, /^Tracing route to DISPATCH-01 \[fe80::/m);
+  assert.match(on('DISPATCH-01', 'pathping 2001:db8:42:10::1'), /^ {2}1 {2}2001:db8:42:10::1$/m);
+});
+
+test('arp, getmac and netstat in the details', () => {
+  const eng = at(12, true), on = consoles(eng);
+  on('DISPATCH-01', 'ping 10.42.10.20', 'ping 10.42.10.10', 'curl http://clinic.ops.example/');
+  const ips = [...on('DISPATCH-01', 'arp -a').matchAll(/^ {2}(\d+)\.(\d+)\.(\d+)\.(\d+) /gm)].map(m => m.slice(1).reduce((n, x) => n * 256 + Number(x), 0));
+  assert.ok(ips.length > 4);
+  assert.deepEqual(ips, [...ips].sort((x, y) => x - y));
+  assert.match(on('DISPATCH-01', 'arp -s 10.42.10.9 00-00-00-00-00-01'), /^simulator: arp -s is real/);
+  assert.match(on('DISPATCH-01', 'arp -d'), /^trainer: .*administrator\.$/);
+  assert.match(on('DISPATCH-01', 'netstat'), /10\.42\.10\.20:http +TIME_WAIT/);
+  assert.match(on('DISPATCH-01', 'netstat -n'), /10\.42\.10\.20:80 +TIME_WAIT/);
+  assert.match(on('DISPATCH-01', 'getmac'), /\\Device\\Tcpip_/);
+});
+
+test('ssh reads its options as the real program does: values attached, no usage for a bad port', () => {
+  const on = consoles(at(12, true));
+  for (const dev of ['DISPATCH-01', 'CORE-SRV']) {
+    assert.match(on(dev, 'ssh -p2222 admin@10.42.10.20'), /port 2222: Connection refused/, dev);
+    assert.match(on(dev, 'ssh -oStrictHostKeyChecking=no -vp 2222 -ladmin 10.42.10.20'), /port 2222: Connection refused/, dev);
+    assert.equal(on(dev, 'ssh -p 0 admin@10.42.10.20'), "Bad port '0'", dev);
+    assert.match(on(dev, 'ssh -p'), /^option requires an argument -- p\nusage: ssh [\s\S]*\n {7}ssh \[-Q query_option\]$/, dev);
+    assert.match(on(dev, 'ssh -Z a@b'), /^unknown option -- Z\nusage: ssh /, dev);
+    assert.match(on(dev, 'ssh -L 8080:10.42.10.20:80 admin@10.42.10.10'), /^simulator: ssh -L is real/, dev);
+    assert.match(on(dev, 'ssh -p 2222 admin@10.42.10.20 ls -Z'), /port 2222: Connection refused/, `${dev}: the words after the host are the command`);
+  }
+});
+
+test('beyond the NAT router a tool still names the address of the PC itself', () => {
+  const on = consoles(at(12, true));
+  assert.match(on('DISPATCH-01', 'pathping backup.example.net'), /^ {2}0 {2}DISPATCH-01 \[10\.42\.10\.\d+\]$/m);
+  assert.match(on('DISPATCH-01', 'pathping -n 192.0.2.1'), /^ {2}0 {2}10\.42\.10\.\d+$/m);
+  assert.match(on('CORE-SRV', 'curl -v http://203.0.113.20:81/'), /^\* connect to 203\.0\.113\.20 port 81 from 10\.42\.10\.10 port \d+ failed: Connection refused$/m);
+});
+
+test('Windows curl names the router that reported a target unreachable, and arp -a is empty without a link', () => {
+  const eng = at(12, true), on = consoles(eng);
+  const t = on('DISPATCH-01', 'curl http://192.0.2.1/');
+  assert.match(t, /^trainer: 198\.51\.100\.1 reported "host unreachable", but Windows keeps trying until its time is up\.$/m);
+  assert.doesNotMatch(t, /no answer at all/);
+  assert.match(on('DISPATCH-01', 'curl --manual'), /^simulator: curl --manual/);
+  unplug(eng, 'DISPATCH-01');
+  assert.equal(on('DISPATCH-01', 'arp -a'), 'No ARP Entries Found.');
+});
+
+test('Windows ping cuts the average down, and route print numbers a Wi-Fi adapter like arp -a', () => {
+  const on = consoles(at(9)); // incident 9: the round trips vary
+  let halves = 0;
+  for (let i = 0; i < 12; i++) {
+    const t = on('DISPATCH-01', 'ping backup.example.net');
+    const ms = [...t.matchAll(/ time=(\d+)ms/g)].map(m => Number(m[1])), mean = ms.reduce((a, b) => a + b, 0) / ms.length;
+    assert.equal(Number(/Average = (\d+)ms/.exec(t)[1]), Math.floor(mean));
+    halves += mean % 1 >= 0.5;
+  }
+  assert.ok(halves, 'at least one mean that rounding would have raised');
+  assert.match(on('GUEST-KIOSK', 'route print'), /^ {2}9\.\.\./m);
+  assert.match(on('GUEST-KIOSK', 'arp -a'), /--- 0x9$/m);
+});
+
+test('nslookup writes a time in every unit that is not zero', () => {
+  const eng = at(12, true), on = consoles(eng);
+  eng.s.devices['CORE-SRV'].services.named.loaded['ops.example'].soa.refresh = 2466;
+  assert.match(on('DISPATCH-01', 'nslookup -type=SOA ops.example'), /= 2466 \(41 mins 6 secs\)$/m);
+});
+
+test('tracert and pathping say that a port behind the target was not used, and an empty route table says None', () => {
+  const on = consoles(at(12, true));
+  for (const tool of ['tracert', 'pathping -q 4']) {
+    assert.match(on('DISPATCH-01', `${tool} 10.42.10.20 443`), /Trace complete\.\ntrainer: only 10\.42\.10\.20 was traced, "443" was not used\./);
+    assert.doesNotMatch(on('DISPATCH-01', `${tool} 10.42.10.20`), /was not used/);
+  }
+  const none = on('DISPATCH-01', 'route print 169*');
+  assert.equal(none.match(/^Active Routes:\n {2}None$/gm).length, 2, 'both tables');
+  assert.doesNotMatch(none, /Network Destination/);
+  assert.match(on('DISPATCH-01', 'route print -4 10.42*'), /^Active Routes:\nNetwork Destination .*\n +10\.42\.10\.0 /m);
+  for (const c of ['show helper', 'dump', '-c interface']) assert.match(on('DISPATCH-01', `netsh ${c}`), /^simulator: netsh is real/);
+  assert.match(on('DISPATCH-01', 'netsh foo'), /The following command was not found: foo\./);
 });

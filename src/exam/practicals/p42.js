@@ -69,7 +69,7 @@ const REPORTS = {
     body: e => {
       const rows = e.invented.map(m => macRow(e.vlan, m, `Gi0/${e.port}`));
       [`Gi0/1`, `Gi0/${e.a}`, `Gi0/${e.b}`].forEach((p, i) => rows.splice(e.at[i], 0, macRow(e.vlan, e.known[i], p)));
-      return ['PCs receive frames that are meant for others, and the network is slow. Gi0/1 leads to the router. Each of the other ports leads to a wall jack with one PC.', { term: macTable('SW1#show mac address-table', rows, ' --More--'), title: 'SW1', note: `The list continues like this for ${e.pages} pages.` }];
+      return ['PCs receive frames that are meant for others, and the network is slow. Gi0/1 leads to the router. Each of the other ports leads to a wall jack with one PC.', { term: macTable('SW1#show mac address-table dynamic', rows, ' --More--'), title: 'SW1', note: `The list continues like this for ${e.pages} pages.` }];
     },
     mark: e => ({ label: 'Which port does the attack come from?', pick: ['Gi0/1', `Gi0/${e.a}`, `Gi0/${e.b}`, `Gi0/${e.port}`].sort(byNumber), key: `Gi0/${e.port}`, why: `The other ports have one MAC address each. Behind Gi0/${e.port} there is a new one in every line.` }),
     stop: { label: 'Which switch feature prevents this from now on?', of: ['Limit of two MAC addresses per port', 'Dynamic ARP inspection', 'Longer aging time for MAC addresses', 'DHCP snooping with a trusted uplink'], why: 'This is port security. A third address is a violation, long before the table is full. A longer aging time would only keep the invented ones.' },
@@ -151,7 +151,7 @@ const REPORTS = {
     body: e => [
       'The SSID of your own Wi-Fi is TEAM-WIFI. The scan in the hallway shows two other networks that nobody in the network office recognizes.',
       { table: { title: 'Wi-Fi scan in the hallway', cols: ['SSID', 'BSSID', 'Signal'], mono: [1], rows: e.rows } },
-      { term: macTable('SW1#show mac address-table', e.table.map(([m, p]) => macRow(e.vlan, m, `Gi0/${p}`)), 'Total Mac Addresses for this criterion: 4'), title: 'SW1', note: 'On many access points, the MAC addresses of the Ethernet port and the radio differ only in the last digit.' },
+      { term: macTable('SW1#show mac address-table dynamic', e.table.map(([m, p]) => macRow(e.vlan, m, `Gi0/${p}`)), 'Total Mac Addresses for this criterion: 4'), title: 'SW1', note: 'On many access points, the MAC addresses of the Ethernet port and the radio differ only in the last digit.' },
     ],
     mark: e => ({ label: 'Which port is the access point connected to?', pick: e.ports.map(p => `Gi0/${p}`).sort(byNumber), key: `Gi0/${e.port}`, why: `Except for the last digit, the MAC address on Gi0/${e.port} is the BSSID of "${e.ssid}". "${e.cafe}" is behind none of your ports, so it is a neighbor.` }),
     stop: { label: 'What should you do first?', of: ['Shut down the port and remove the device', 'Change the password of TEAM-WIFI', 'Increase the transmit power of our access points', 'Block its SSID on the DNS server'], why: 'It is a door into your network, so close it. It has a password of its own, and an SSID has nothing to do with DNS.' },

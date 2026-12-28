@@ -60,7 +60,7 @@ export function riser(n) {
           'The switch is the power sourcing equipment (PSE). The stated demand includes cable loss. Compare power on the same side.');
       }),meter('Load test','Panel meters · continuous draw','All three panels stay within their ratings',c=>{
         const w=power(c);
-        return show(feeds.every(f=>w.draw(f)<=rating(f)),feeds.map(f=>f+' · '+w.draw(f)+' of '+rating(f)+' W').join('\n'),'Separate the recorder from the panel with less spare capacity. The port setting controls startup, not the steady camera load.');
+        return show(feeds.every(f=>w.draw(f)<=rating(f)),feeds.map(f=>f+' · '+w.draw(f)+' of '+rating(f)+' W').join('\n'),'Separate the recorder from the panel with less spare capacity. Each port limit applies at startup and in steady use. This meter only adds up the panel load.');
       })]),
     job('When a fan stops','2.4 3.2 5.4','Both fans spin now. One has to come out for a bearing change.',
       'Every watt of electrical heat needs an exit. Blank panels limit hot air returning to the rack inlet. More airflow cools the rack but costs energy.',
