@@ -155,6 +155,37 @@ What the figures are worth: the judge was an agent of the same kind as the autho
 
 Expected are 95 % or more together, and 80 % or more from the page directly. Two more things are measured without a mark, because nobody knows what is normal. How many of the questions could the pages of before the repair already answer? And how many ask for something that our page says, but that none of our questions ever asks? Whoever only answers our questions would never have been tested on that.
 
+### The second set: what came out
+
+28 December 2026. 1,016 questions by 13 publishers: AMAADOR Academy, Ascert, Blackbat, CertSafari, Enterprise Techie, it-learn.io, IT Practice Exams, IT Support Group, rlwilliamson.dev, SMEnode Labs, StudyPDF, TechExam.Pro and Valley 4 Techs. Six are faulty and none asks for anything off the list, so 1,010 count.
+
+| Domain | Questions | The page answers it | The page, and one step of thinking | Together | Not on the page | The page leads elsewhere |
+|---|---|---|---|---|---|---|
+| 1 Concepts | 314 | 226 | 76 | 96 % | 9 | 3 |
+| 2 Implementation | 166 | 128 | 26 | 93 % | 12 | 0 |
+| 3 and 4 Operations, Security | 304 | 242 | 48 | 95 % | 12 | 2 |
+| 5 Troubleshooting | 226 | 169 | 41 | 93 % | 16 | 0 |
+| All | 1,010 | 765 (75.7 %) | 191 | 94.7 % | 49 | 5 |
+
+**By the rule above this is passed:** the interval goes from 93.1 to 95.9 %, and the mark was 92. **Both expectations were missed:** 94.7 % together instead of 95, and 75.7 % from the page directly instead of 80.
+
+The rule is also kinder than it should be. It takes 1,010 questions as independent, and questions by one publisher are not.
+
+- If whole publishers are drawn instead of single questions, the interval goes from 90.4 to 99.1 %. That does not lie above 92 %.
+- The pages answer all 250 questions of TechExam.Pro. Without them it is 92.9 % of 760, with an interval from 90.8 to 94.5 %. By the same rule that would be *open*.
+- Publishers differ more than domains do. Nine of the 13 are at 95 % or more. rlwilliamson.dev, which often asks for the reason behind a thing, is at 89.4 % of 339 questions. Valley 4 Techs, with open questions about first ideas, is at 71.9 % of 32.
+
+**Five faults, in four places.** Here a careful reader of our pages picks a wrong option:
+
+- *What does a cable category promise?* Our page says "speed and length". It is a tested bandwidth in megahertz. Speed and length follow from it together with the Ethernet standard.
+- *How many hops from leaf to leaf?* (two questions) Our list of words counts every switch in a fabric. Leaf, spine, leaf then makes three. Usually it is called two.
+- *Which field is an inventory missing most often when something breaks?* Our page stresses the serial number, the question the owner. That is a matter of opinion, and theirs is at least as good.
+- *Which device decides in 802.1X whether the port lets anything through?* Our page says that the switch does not decide and the authentication server does. That is right about the person signing in (RFC 3748, section 2.3). The port itself is controlled by the switch, and our page should say both.
+
+**What was missing.** In the first set most gaps were terms that no page explained. Here that is about a third of the 54, such as the smart jack (three questions), the two types of hypervisor or spear phishing. The others ask what happens and why: TCP slows down after a loss, an average hides short peaks, entries in a MAC address table expire (three questions each), a static route with a distance of 255 is never used.
+
+What the figures are worth: as in the first round the judges are agents of the same kind as the authors. The two who judged alone agreed in 99.1 % of all cases on whether the page answers a question. That shows that they read alike, not that they are right. Some of the free sets look machine-written too. About twenty groups of questions ask the same thing twice or more. And a page that answers a question is not yet a person who does.
+
 ### Our own questions, attacked
 
 The same agents turned on our own questions.
