@@ -132,3 +132,8 @@
   .dk-key .dk-tag{width:26px}
   .dk-slot .dk-links,.dk-slot .dk-survey{padding:0 3px;min-width:46px}
 }
+
+/* The last rule, for every screen: Safari on an iPhone zooms in when somebody taps a field with letters below 16 px. */
+@media (pointer:coarse){
+  #ui :is(input,select,textarea):not(.x-type .field){font-size:16px}
+}

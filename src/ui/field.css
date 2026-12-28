@@ -60,7 +60,7 @@
 .fd-entry em.due{color:var(--sodium)}
 .fd-desk{display:grid;grid-template-columns:minmax(330px, .91fr) minmax(0,1.28fr);align-items:start;gap:22px}
 .fd-ticket>p:first-of-type{font-size:17px}
-.fd-ticket aside{padding:13px 15px;background:var(--panel2);border-left:4px solid var(--sodium);margin-top:16px;font-size:15px}
+.fd-ticket aside{padding:13px 15px;background:var(--panel2);border-left:4px solid var(--sodium);margin-top:16px;font-size:15px;overflow-wrap:anywhere}
 .fd-ticket aside .fd-tag{margin-bottom:4px}
 .fd-ticket aside p:first-of-type{margin-top:0}
 .fd-ticket aside .btn{border-color:var(--rule2)}

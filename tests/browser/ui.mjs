@@ -76,6 +76,8 @@ const typed = async (p, sel, line) => { await p.fill(sel, line); await p.press(s
 const wide = p => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 /** Elements that a user could not hit: something else lies over their centre. */
 const covered = (p, sel) => p.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).filter(e => { e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(top && (e === top || e.contains(top) || top.contains(e))); }).map(e => e.textContent.trim().slice(0, 40)), sel);
+/** Runs in the page: a field to type or choose in that makes Safari on an iPhone zoom in when it is tapped. */
+const SMALL = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && !/^(checkbox|radio|range|button|submit|file)$/.test(e.type) && parseFloat(getComputedStyle(e).fontSize) < 16;
 /** Controls without a name for a screen reader. */
 const nameless = (p, sel) => p.evaluate(s => [...document.querySelectorAll(`${s} button, ${s} input, ${s} select, ${s} textarea, ${s} [role=button]`)].filter(e => e.getClientRects().length && !(e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') || e.textContent.trim() || e.labels?.length || e.title)).map(e => e.outerHTML.slice(0, 80)), sel);
 /**
@@ -3040,6 +3042,98 @@ const GROUPS = {
     return u.errors;
   },
 
+  /** Everything outside the course, on the narrowest phone. */
+  async screens(check) {
+    const u = await player({ width: 320, height: 568 }, { isMobile: true, hasTouch: true });
+    const p = await u.tab('&desk');
+    await p.evaluate(() => {
+      document.head.append(Object.assign(document.createElement('style'), { textContent: '*,*:before,*:after{animation:none!important;transition:none!important}' }));
+      window.__SZ__.app.settings.unlockAll = true;
+      window.bare = () => document.querySelectorAll('#ui > .overlay').forEach(o => o.remove());
+      window.unfold = () => document.querySelectorAll('#ui details').forEach(d => { d.open = true; });
+      window.shift = i => { const a = window.__SZ__.app; a.clearDesk(); a.replayMission(i); };
+      const wide = '.tabs,.map-svg,.bn-labels,.fd-grid,.term,.capture'; // tabs, drawings, tables and printouts: they are meant to slide
+      window.look = at => {
+        const bad = [], known = new Map();
+        const slides = e => { if (!e || e.id === 'ui') return false; if (!known.has(e)) known.set(e, (/auto|scroll/.test(getComputedStyle(e).overflowX) && e.matches(wide)) || slides(e.parentElement)); return known.get(e); };
+        for (const e of document.querySelectorAll('#ui *')) {
+          if (e.ownerSVGElement || e.tagName === 'OPTION' || e.closest('.logo')) continue; // the lines of the name run out of the picture
+          const r = e.getBoundingClientRect();
+          if (!r.width || !r.height || getComputedStyle(e).visibility === 'hidden') continue;
+          const add = what => bad.push(`${at}: ${what} ${e.tagName.toLowerCase()}.${e.getAttribute('class') || ''} "${e.textContent.trim().slice(0, 40)}"`);
+          if (e.clientWidth && e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !slides(e)) add('slides sideways:');
+          else if ((r.right > innerWidth + 1 || r.left < -1) && !slides(e.parentElement)) add('outside:');
+          if (window.small(e)) add('letters below 16 px:');
+        }
+        return bad;
+      };
+    });
+    await p.evaluate(`window.small = ${SMALL}`);
+    let seen = 0;
+    /** Opens one place after the other: `one` runs in the page and says what it saw there. */
+    const all = async (list, one) => {
+      const bad = [];
+      for (let i = 0; i < list.length; i += 8) {
+        const got = await p.evaluate(`(list => { let n = 0; const look = at => { n++; return window.look(at); }, a = window.__SZ__.app; return { bad: list.flatMap(${one}), n }; })(${JSON.stringify(list.slice(i, i + 8))})`);
+        bad.push(...got.bad); seen += got.n;
+      }
+      return bad;
+    };
+    const incidents = MISSIONS.map((m, i) => i);
+    await check('a narrow phone: menus, briefings, desk and map of every incident fit', async () => {
+      assert.deepEqual(await all(['openMissionSelect', 'openChallengeSetup', 'openSkills', 'openSettings', 'openAbout', 'openGuide', 'openCallDesk'], card => { a.quitToTitle(); window.bare(); a.hideTitle(); a[card](); window.unfold(); return look(card); }), []);
+      assert.deepEqual(await all(incidents, i => {
+        window.shift(i); window.unfold();
+        const bad = look(`briefing ${i + 1}`);
+        window.bare();
+        for (const b of document.querySelectorAll('.dk-tabs button')) { b.click(); bad.push(...look(`incident ${i + 1}, ${b.textContent}`)); }
+        a.openMenu(); bad.push(...look(`menu ${i + 1}`)); a.clearDesk();
+        a.openMap(); bad.push(...look(`map ${i + 1}`));
+        return bad;
+      }), []);
+      // the check sees a fault when there is one
+      const found = await p.evaluate(() => { window.bare(); const page = document.createElement('div'); page.style.cssText = 'width:300px;overflow:auto'; page.innerHTML = `<p>${'x'.repeat(200)}</p><p style="width:400px">x</p>`; document.querySelector('#ui').append(page); const n = window.look('test').length; page.remove(); return n; });
+      assert.equal(found, 2, 'a page that slides sideways and a line that stands outside are noticed');
+    });
+    await check('a narrow phone: every console, panel and service page fits', async () => {
+      for (const i of [3, 13, 25, 33, 38, 45, 52, 58, 63, 69]) {
+        const stations = await p.evaluate(k => { window.shift(k); window.bare(); return [...new Set([...document.querySelectorAll('[data-station]')].map(e => e.dataset.station))]; }, i);
+        assert.ok(stations.length > 10, `${stations.length} stations`);
+        assert.deepEqual(await all(stations.map(s => [i, s]), ([k, s]) => {
+          window.shift(k); window.bare(); window.__SZ__.open(s);
+          const bad = look(`incident ${k + 1}, ${s}`);
+          for (const b of document.querySelectorAll('#ui > .overlay [role=tab]')) { b.click(); bad.push(...look(`incident ${k + 1}, ${s}, ${b.textContent}`)); }
+          return bad;
+        }), []);
+      }
+    });
+    await check('a narrow phone: every call and every step of the lessons fits', async () => {
+      const calls = await p.evaluate(() => { const a = window.__SZ__.app, out = []; a.quitToTitle(); for (let f = 0; f < 7; f++) { window.bare(); a.hideTitle(); a.openCallDesk(); document.querySelectorAll('.seg[aria-label="Call desk folders"] button')[f].click(); for (const e of document.querySelectorAll('.mtile[data-case]')) out.push([f, e.dataset.case]); } return out; });
+      assert.equal(calls.length, 48);
+      assert.deepEqual(await all(calls, ([f, id]) => { window.bare(); a.hideTitle(); a.openCallDesk(); document.querySelectorAll('.seg[aria-label="Call desk folders"] button')[f].click(); document.querySelector(`.mtile[data-case="${id}"]`).click(); window.unfold(); return look(id); }), []);
+      for (const { id } of LESSONS) {
+        const steps = await p.evaluate(l => { window.bare(); window.__SZ__.app.openLesson(l, { restart: true }); return window.__SZ__.bench().lesson.steps.length; }, id);
+        assert.deepEqual(await all(Array.from({ length: steps + 1 }, (_, k) => [id, k]), ([l, k]) => { const b = window.__SZ__.bench(); b.run.enter(k); b.renderAll(); window.unfold(); return look(`${l} step ${k + 1}`); }), []);
+      }
+    });
+    await check('a narrow phone: every field job, practice plan and practice set fits', async () => {
+      await p.evaluate(() => { const a = window.__SZ__.app; a.quitToTitle(); window.bare(); a.openField(); });
+      const jobs = await p.evaluate(() => { const out = []; for (const b of document.querySelectorAll('.fd-rail button')) { b.click(); for (const e of document.querySelectorAll('.fd-entry')) out.push(e.dataset.field); } return [...new Set(out)]; });
+      assert.ok(jobs.length > 100, `${jobs.length} jobs`);
+      const topics = [...new Set(course.all().map(i => course.objectiveOf(i)))];
+      assert.deepEqual(await all([...jobs, 'route', 'plan', ...topics.map(o => 'plan-' + o)], id => {
+        a.fieldDesk?.exit(); a.openField(id); window.unfold();
+        const bad = look(id);
+        if (a.fieldDesk.m) { a.fieldDesk.start(false); window.unfold(); bad.push(...look(`${id}, at work`)); }
+        return bad;
+      }), []);
+      await p.evaluate(() => window.__SZ__.app.fieldDesk?.exit());
+      assert.deepEqual(await all(topics, o => { window.bare(); a.hideTitle(); a.openPracticeSet(o); window.unfold(); return look(`practice set ${o}`); }), []);
+      assert.ok(seen > 1500, `${seen} screens looked at`);
+    });
+    return u.errors;
+  },
+
   async fit(check) {
     const errors = [];
     // Runs in the page: every element of the course that stands outside the screen or is cut off, and every page that
@@ -3059,6 +3153,7 @@ const GROUPS = {
         if (!r.width || !r.height || slides(e.parentElement)) continue;
         if (r.right > innerWidth + 1 || r.left < -1) add('outside:', e);
         else if (/hidden|clip/.test(getComputedStyle(e).overflowX) && e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1) add('cut off:', e);
+        if (window.small(e)) add('letters below 16 px:', e);
       }
       return bad;
     };
@@ -3066,7 +3161,7 @@ const GROUPS = {
       const u = await player({ width, height }, { isMobile: true, hasTouch: true });
       const p = await u.tab();
       await p.tap('text=Open the course');
-      await p.evaluate(`window.look = ${look}`);
+      await p.evaluate(`window.look = ${look}; window.small = ${SMALL}`);
       const all = async (list, one) => { const bad = []; for (let i = 0; i < list.length; i += 100) bad.push(...await p.evaluate(`(list => list.flatMap(${one}))(${JSON.stringify(list.slice(i, i + 100))})`)); return bad; };
       await check(`${what}: everything the course can show fits the screen: all pages, questions, answers, drills and exercises`, async () => {
         await p.evaluate(() => { window.show = (v, a) => { const e = window.__SZ__.exam(); e.drop(); e.open(v, a); return e.view; }; });

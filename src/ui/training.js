@@ -137,7 +137,7 @@ export function trainingRoute(app, request = null) {
     ov.remove();
     app.openExam(manual ? 'manual' : 'practical', manual ? { objective: topic.id } : { id: exercise }, { practiceSet: topic.id });
   };
-  const picker = h('select', { 'aria-label': 'Network+ objective', style: { width: '100%', padding: '8px', font: 'inherit',
+  const picker = h('select', { 'aria-label': 'Network+ objective', style: { width: '100%', padding: '8px',
     background: 'var(--panel2)', color: 'var(--paper)', border: '1.5px solid var(--rule2)' },
     onchange: e => change(e.target.value) },
     rows.map(r => h('option', { value: r.topic.id, selected: r === row },
