@@ -4,12 +4,12 @@
 // ipv6 access-list NAME (config-ipv6-acl: [sequence N] permit|deny ...) · show ipv6 interface [brief|IF] ·
 // show ipv6 route [static|connected|local|ADDR] · show ipv6 neighbors · show ipv6 access-list [NAME] ·
 // ping / traceroute to IPv6 addresses (a link-local destination prompts for the output interface, as IOS does).
-import { caretLines, tokenize, sameAce } from './parser.js';
+import { tokenize, sameAce } from './parser.js';
 import * as S6 from './ios-show6.js';
 import { remark } from './shell.js';
-import { portNumber, portHint } from './ios-show.js';
+import { portNumber, portWords } from './ios-show.js';
 import { parseIp6, parseCidr6, fmtIp6Ios, isLinkLocal6, prefix6, overlaps6, fmtCidr6Ios } from '../engine/ipv6.js';
-import { canonIf, longIf, parentIf } from '../engine/model.js';
+import { canonIf, longIf } from '../engine/model.js';
 import { l3Ifaces6, ICMP6_NAMES, routerOwns6 } from '../engine/net6.js';
 
 const U = fmtIp6Ios;
@@ -108,11 +108,11 @@ function parseAddr6(toks, i) {
   if (t === 'any') return { spec: { any: true }, next: i + 1 };
   if (t === 'host') {
     const a = parseIp6(toks[i + 1] || '');
-    if (a === null) return { err: i + 1 };
+    if (a === null) return { err: i + 1, want: ['IP6'] };
     return { spec: { addr: a, len: 128 }, next: i + 2 };
   }
   const c = parseCidr6(toks[i] || '');
-  if (!c) return { err: i };
+  if (!c) return { err: i, want: ['any', 'host', 'IP6'] };
   return { spec: { addr: prefix6(c.addr, c.len), len: c.len }, next: i + 1 };
 }
 
@@ -122,37 +122,39 @@ function portNum(proto, t) {
   return portNumber(proto, t);
 }
 
+const PORT_OPS = ['eq', 'neq', 'lt', 'gt', 'range'];
+
 function parsePort(proto, toks, i) {
-  const op = toks[i]?.toLowerCase();
-  if (!['eq', 'neq', 'lt', 'gt', 'range'].includes(op)) return { spec: null, next: i };
+  const op = toks[i]?.toLowerCase(), want = ['NUM', ...portWords(proto)];
+  if (!PORT_OPS.includes(op)) return { spec: null, next: i };
   if (op === 'range') {
     const a = portNum(proto, toks[i + 1]);
     const b = portNum(proto, toks[i + 2]);
-    if (a === null) return { err: i + 1 };
-    if (b === null) return { err: i + 2 };
+    if (a === null) return { err: i + 1, want };
+    if (b === null) return { err: i + 2, want };
     return { spec: { op, ports: [a, b] }, next: i + 3 };
   }
   const p = portNum(proto, toks[i + 1]);
-  if (p === null) return { err: i + 1 };
+  if (p === null) return { err: i + 1, want };
   return { spec: { op, ports: [p] }, next: i + 2 };
 }
 
-/** Parse "permit tcp 2001:DB8:42:30::/64 any eq 443 log" (IOS IPv6 ACL entry). Returns { ace } or { errTok }. */
+/** Parse "permit tcp 2001:DB8:42:30::/64 any eq 443 log" (IOS IPv6 ACL entry). Returns { ace } or { errTok, want }. */
 export function parseAce6(toks) {
   const action = toks[0]?.toLowerCase();
-  if (!['permit', 'deny'].includes(action)) return { errTok: 0 };
+  if (!['permit', 'deny'].includes(action)) return { errTok: 0, want: ['permit', 'deny'] };
   const proto = toks[1]?.toLowerCase();
-  if (!['ipv6', 'tcp', 'udp', 'icmp'].includes(proto)) return { errTok: 1 };
+  if (!['ipv6', 'tcp', 'udp', 'icmp'].includes(proto)) return { errTok: 1, want: ['ipv6', 'tcp', 'udp', 'icmp'] };
   const s = parseAddr6(toks, 2);
-  if (s.err !== undefined) return { errTok: s.err };
+  if (s.err !== undefined) return { errTok: s.err, want: s.want };
   let i = s.next;
   let sop = null;
   let dop = null;
-  if (proto === 'tcp' || proto === 'udp') { const sp = parsePort(proto, toks, i); if (sp.err !== undefined) return { errTok: sp.err }; sop = sp.spec; i = sp.next; }
+  if (proto === 'tcp' || proto === 'udp') { const sp = parsePort(proto, toks, i); if (sp.err !== undefined) return { errTok: sp.err, want: sp.want }; sop = sp.spec; i = sp.next; }
   const d = parseAddr6(toks, i);
-  if (d.err !== undefined) return { errTok: d.err };
+  if (d.err !== undefined) return { errTok: d.err, want: d.err === i && sop === null && ['tcp', 'udp'].includes(proto) ? [...d.want, ...PORT_OPS] : d.want };
   i = d.next;
-  if (proto === 'tcp' || proto === 'udp') { const dp = parsePort(proto, toks, i); if (dp.err !== undefined) return { errTok: dp.err }; dop = dp.spec; i = dp.next; }
+  if (proto === 'tcp' || proto === 'udp') { const dp = parsePort(proto, toks, i); if (dp.err !== undefined) return { errTok: dp.err, want: dp.want }; dop = dp.spec; i = dp.next; }
   let icmpType = null;
   if (proto === 'icmp' && toks[i] && ICMP6_NAMES.includes(toks[i].toLowerCase())) { icmpType = toks[i].toLowerCase(); i++; }
   let log = false;
@@ -161,7 +163,7 @@ export function parseAce6(toks) {
     const t = toks[i].toLowerCase();
     if (t === 'log' && !log) log = true;
     else if (t === 'established' && proto === 'tcp' && !established) established = true;
-    else return { errTok: i };
+    else return { errTok: i, want: ['log', ...(proto === 'tcp' ? ['established'] : []), ...(proto === 'icmp' && !icmpType ? ICMP6_NAMES : []), ...(['tcp', 'udp'].includes(proto) && dop === null ? PORT_OPS : [])] };
   }
   return { ace: { action, proto, src: s.spec, sop, dst: d.spec, dop, icmpType, log, ...(established ? { established } : {}) } };
 }
@@ -212,7 +214,6 @@ export function runIpv6(handler, ctx, api) {
       let iface = null;
       let nh = null;
       if (args.oif) { iface = args.oif; nh = args.nh; } else if (typeof args.nh === 'string' && args.nh.length === 32 && !/[^0-9a-f]/.test(args.nh)) nh = args.nh; else iface = args.nh;
-      if (iface && !dev.ports[parentIf(iface)]) return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.toLowerCase().indexOf(String(iface).toLowerCase().slice(0, 2))) };
       if (nh && isLinkLocal6(nh) && !iface) { L.push('% Interface has to be specified for a link-local nexthop'); return done(); }
       if (nh && routerOwns6(eng, dev, nh)) { L.push('%Invalid next hop address (it\'s this router)'); return done(); }
       const r = { net, len: pfx.len, nh, iface, ad: args.ad ?? 1 };
@@ -250,14 +251,12 @@ export function runIpv6(handler, ctx, api) {
       const acl = list6();
       let text = ctx.line;
       let seq = null;
-      const sm = /^sequence\s+(\d+)\s+(.*)$/i.exec(ctx.line);
-      if (sm) { seq = Number(sm[1]); text = sm[2]; }
+      if (args.seq !== undefined) { seq = args.seq; text = args.rest; }
       const toks = tokenize(text).map(t => t.v);
       const r = parseAce6(toks);
       if (r.errTok !== undefined) {
         if (r.errTok >= toks.length) return { lines: ['% Incomplete command.', ''] };
-        const base = ctx.line.length - text.length;
-        return { lines: [...caretLines(ctx.prompt, ctx.line, base + tokenize(text)[r.errTok].pos), ...portHint(toks[r.errTok])] };
+        return ctx.badAce(ctx.line.length - text.length, text, r);
       }
       if (acl.entries.some(e => !e.remark && sameAce(e, r.ace))) return done();
       seq ??= nextSeq(acl);
@@ -271,8 +270,10 @@ export function runIpv6(handler, ctx, api) {
     case 'v6-ace-del': { const acl = list6(); const n = acl.entries.length; acl.entries = acl.entries.filter(e => e.seq !== args.seq); if (n !== acl.entries.length) mut(); return done(); }
     case 'v6-ace-no': {
       const acl = list6();
-      const r = parseAce6(tokenize(ctx.line.replace(/^no\s+/i, '')).map(t => t.v));
-      if (!r.ace) return { lines: ['% Invalid access list entry'] };
+      const text = ctx.line.replace(/^no\s+/i, ''), toks = tokenize(text).map(t => t.v);
+      const r = parseAce6(toks);
+      if (r.errTok >= toks.length) return { lines: ['% Incomplete command.', ''] };
+      if (!r.ace) return ctx.badAce(ctx.line.length - text.length, text, r);
       const n = acl.entries.length;
       acl.entries = acl.entries.filter(e => e.remark || !sameAce(e, r.ace));
       if (n !== acl.entries.length) mut();
@@ -360,26 +361,27 @@ function ping6(ctx, L, note, done) {
   const dst = args.ip6;
   const s = srcFor(eng, dev, args.src);
   if (!s.ok) { L.push(s.msg); return done(); }
-  if (isLinkLocal6(dst) && !ctx.oif) {
-    // IOS asks which interface a link-local destination is on.
-    sess.pending = { kind: 'ping6-oif', line: ctx.line, dst, src: args.src };
-    L.push('Output Interface: ');
-    return done();
-  }
-  return runPing6(eng, dev, dst, s.srcIp, ctx.oif ?? null, L, done);
+  if (isLinkLocal6(dst)) { sess.confirm = { kind: 'ping6-oif', prompt: OIF_PROMPT, dst, src: args.src }; return done(); }
+  return runPing6(eng, dev, dst, s.srcIp, null, L, done);
 }
 
-/** The answer to IOS's "Output Interface:" prompt. */
-export function answerPending(eng, dev, sess, line) {
-  const p = sess.pending;
-  sess.pending = null;
-  const L = [];
+/** IOS asks which interface a link-local destination is on. */
+export const OIF_PROMPT = 'Output Interface: ';
+
+/** The answer: the whole name in one word. Anything else is refused and asked again; an empty line gives up. */
+export function answerPing6(eng, dev, sess, line) {
+  const q = sess.confirm, L = [];
   const done = (extra = {}) => ({ lines: L, ...extra });
-  const oif = canonIf(line.trim());
+  sess.confirm = null;
+  if (!line.trim()) return done();
+  const oif = /^[a-z]*ethernet\d\S*$/i.test(line.trim()) ? canonIf(line) : null;
   const ifc = oif && l3Ifaces6(eng, dev).find(i => i.name === oif && i.up);
-  if (!ifc) { L.push('% Invalid interface. Use full interface name without spaces (e.g. Serial0/1)'); return done(); }
-  const s = srcFor(eng, dev, p.src);
-  return runPing6(eng, dev, p.dst, s.srcIp, oif, L, done);
+  if (!ifc || longIf(oif).toLowerCase() !== line.trim().toLowerCase()) {
+    sess.confirm = q;
+    L.push('% Invalid interface. Use full interface name without spaces (e.g. Serial0/1)');
+    return done();
+  }
+  return runPing6(eng, dev, q.dst, srcFor(eng, dev, q.src).srcIp ?? ifc.ll, oif, L, done);
 }
 
 function runPing6(eng, dev, dst, srcIp, oif, L, done) {

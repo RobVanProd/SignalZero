@@ -25,6 +25,7 @@ const PORT_WORDS = {
   },
 };
 export const portNumber = (proto, word) => PORT_WORDS[proto]?.[word.toLowerCase()] ?? null;
+export const portWords = proto => Object.keys(PORT_WORDS[proto] || {});
 export const portName = (proto, n) => Object.keys(PORT_WORDS[proto] || {}).find(w => PORT_WORDS[proto][w] === n) ?? String(n);
 /** Names that people try because the service is called so, with the number IOS wants instead. */
 const PORT_NOT_A_WORD = { http: 'www (or 80)', https: '443', ssh: '22', dns: 'domain (or 53)', rdp: '3389', dhcp: 'bootps (67, server) or bootpc (68, client)', ldap: '389', ldaps: '636', smb: '445', sip: '5060', imap: '143', sftp: '22', 'snmp-trap': 'snmptrap (or 162)' };

@@ -1,13 +1,13 @@
 // Cisco IOS-like CLI for routers and switches. A subset, but with real syntax, modes, abbreviations,
 // "?" help, caret errors, running-config, and behaviour driven by the engine.
-import { Grammar, caretLines, tokenize, sameAce } from './parser.js';
+import { Grammar, caretLines, tokenize, sameAce, common, numFit, wordFit } from './parser.js';
 import * as S from './ios-show.js';
 import { LEVELS } from '../engine/operations.js';
 import { fmtIp, parseIp, maskToPrefix, networkOf, overlaps, fmtMask, inSubnet } from '../engine/ipv4.js';
 import { longIf, canonIf, parentIf, portDefaults } from '../engine/model.js';
 import { initialTtl } from '../engine/trace.js';
 import { l3Ifaces } from '../engine/routing.js';
-import { addIpv6Grammar, runIpv6, answerPending } from './ios-ipv6.js'; // ---- ipv6
+import { addIpv6Grammar, runIpv6, answerPing6, OIF_PROMPT } from './ios-ipv6.js'; // ---- ipv6
 import { NOT_SIMULATED } from './ios-known.js';
 import { remark } from './shell.js';
 import { showIpv6AccessList } from './ios-show6.js';
@@ -15,7 +15,7 @@ import { addOspfGrammar, addLineGrammar, ospfHandle, confirmAnswer } from './ios
 
 function promptFor(dev, sess) {
   const h = dev.hostname;
-  if (sess.confirm) return sess.confirm.prompt; // ---- ospf (Act II): pending "[no]:" question
+  if (openQuestion(sess)) return sess.confirm.prompt;
   switch (sess.mode) {
     case 'user': return `${h}>`;
     case 'exec': return `${h}#`;
@@ -38,13 +38,13 @@ function parseAddrSpec(toks, i) {
   if (t === 'any') return { spec: { any: true }, next: i + 1 };
   if (t === 'host') {
     const ip = parseIp(toks[i + 1] || '');
-    if (ip === null) return { err: i + 1 };
+    if (ip === null) return { err: i + 1, want: ['IP'] };
     return { spec: { addr: ip, wild: 0 }, next: i + 2 };
   }
   const ip = parseIp(toks[i] || '');
-  if (ip === null) return { err: i };
+  if (ip === null) return { err: i, want: ['any', 'host', 'IP'] };
   const w = parseIp(toks[i + 1] || '');
-  if (w === null) return { err: i + 1 };
+  if (w === null) return { err: i + 1, want: ['IP'] };
   return { spec: { addr: (ip & ~w) >>> 0, wild: w }, next: i + 2 };
 }
 
@@ -54,20 +54,22 @@ function parsePortNum(proto, t) {
   return S.portNumber(proto, t);
 }
 
+const PORT_OPS = ['eq', 'neq', 'lt', 'gt', 'range'];
+
 function parsePortSpec(proto, toks, i) {
-  const op = toks[i]?.toLowerCase();
-  if (!['eq', 'neq', 'lt', 'gt', 'range'].includes(op)) return { spec: null, next: i };
+  const op = toks[i]?.toLowerCase(), want = ['NUM', ...S.portWords(proto)];
+  if (!PORT_OPS.includes(op)) return { spec: null, next: i };
   if (op === 'range') {
     const a = parsePortNum(proto, toks[i + 1]);
     const b = parsePortNum(proto, toks[i + 2]);
-    if (a === null) return { err: i + 1 };
-    if (b === null) return { err: i + 2 };
+    if (a === null) return { err: i + 1, want };
+    if (b === null) return { err: i + 2, want };
     return { spec: { op, ports: [a, b] }, next: i + 3 };
   }
   const ports = [];
   let j = i + 1;
   while (j < toks.length && parsePortNum(proto, toks[j]) !== null && (op === 'eq' || ports.length === 0)) { ports.push(parsePortNum(proto, toks[j])); j++; }
-  if (!ports.length) return { err: i + 1 };
+  if (!ports.length) return { err: i + 1, want };
   return { spec: { op, ports }, next: j };
 }
 
@@ -75,40 +77,40 @@ const ICMP_NAMES = ['echo', 'echo-reply', 'unreachable', 'net-unreachable', 'hos
 const ICMP_TYPES = { 0: 'echo-reply', 3: 'unreachable', 5: 'redirect', 8: 'echo', 11: 'time-exceeded', 30: 'traceroute' }; // typed as a number, shown as a word
 const PROTOCOLS = ['ip', 'tcp', 'udp', 'icmp', 'ospf', 'eigrp', 'gre', 'esp', 'ahp', 'igmp', 'ipinip', 'pim'];
 
-/** Parse "permit tcp any host 1.2.3.4 eq 443" etc. Returns { ace } or { errTok } (token index). */
+/** Parse "permit tcp any host 1.2.3.4 eq 443" etc. Returns { ace } or { errTok, want }: the word that does not fit and what may stand there. */
 export function parseAce(kind, toks) {
   const action = toks[0]?.toLowerCase();
-  if (!['permit', 'deny'].includes(action)) return { errTok: 0 };
+  if (!['permit', 'deny'].includes(action)) return { errTok: 0, want: ['permit', 'deny'] };
   if (kind === 'standard') {
     const a = parseAddrSpec(toks, 1);
     if (a.err !== undefined) {
       // "permit 10.0.0.0" without wildcard means host in a standard ACL
       const ip = parseIp(toks[1] || '');
       if (ip !== null && toks.length === 2) return { ace: { action, src: { addr: ip, wild: 0 } } };
-      return { errTok: a.err };
+      return { errTok: a.err, want: a.want };
     }
     const log = toks[a.next]?.toLowerCase() === 'log';
-    if (a.next + (log ? 1 : 0) < toks.length) return { errTok: a.next + (log ? 1 : 0) };
+    if (a.next + (log ? 1 : 0) < toks.length) return { errTok: a.next + (log ? 1 : 0), want: log ? [] : ['log'] };
     return { ace: { action, src: a.spec, ...(log ? { log } : {}) } };
   }
   const proto = toks[1]?.toLowerCase();
-  if (!PROTOCOLS.includes(proto)) return { errTok: 1 };
+  if (!PROTOCOLS.includes(proto)) return { errTok: 1, want: PROTOCOLS };
   const s = parseAddrSpec(toks, 2);
-  if (s.err !== undefined) return { errTok: s.err };
+  if (s.err !== undefined) return { errTok: s.err, want: s.want };
   let i = s.next;
   let sop = null;
   let dop = null;
   if (proto === 'tcp' || proto === 'udp') {
     const sp = parsePortSpec(proto, toks, i);
-    if (sp.err !== undefined) return { errTok: sp.err };
+    if (sp.err !== undefined) return { errTok: sp.err, want: sp.want };
     sop = sp.spec; i = sp.next;
   }
   const d = parseAddrSpec(toks, i);
-  if (d.err !== undefined) return { errTok: d.err };
+  if (d.err !== undefined) return { errTok: d.err, want: d.err === i && sop === null && ['tcp', 'udp'].includes(proto) ? [...d.want, ...PORT_OPS] : d.want };
   i = d.next;
   if (proto === 'tcp' || proto === 'udp') {
     const dp = parsePortSpec(proto, toks, i);
-    if (dp.err !== undefined) return { errTok: dp.err };
+    if (dp.err !== undefined) return { errTok: dp.err, want: dp.want };
     dop = dp.spec; i = dp.next;
   }
   let icmpType = null;
@@ -123,7 +125,7 @@ export function parseAce(kind, toks) {
     const t = toks[i].toLowerCase();
     if (t === 'log' && !log) log = true;
     else if (t === 'established' && proto === 'tcp' && !established) established = true;
-    else return { errTok: i };
+    else return { errTok: i, want: ['log', ...(proto === 'tcp' ? ['established'] : []), ...(proto === 'icmp' && !icmpType ? ICMP_NAMES : []), ...(['tcp', 'udp'].includes(proto) && dop === null ? PORT_OPS : [])] };
   }
   return { ace: { action, proto, src: s.spec, sop, dst: d.spec, dop, icmpType, log, ...(established ? { established } : {}) } };
 }
@@ -497,9 +499,26 @@ function applyPipe(all, pipe, bad) {
   return [...out, ...all.filter(l => typeof l !== 'string')];
 }
 
-function normaliseIfSpacing(line) {
-  return line.replace(/\b(gigabitethernet|gigabit|giga|gig|gi|g|fastethernet|fa|f|tengigabitethernet|te)\s+(\d+\/)/gi, '$1$2');
+const IF_SPACE = /\b(gigabitethernet|gigabit|giga|gig|gi|g|fastethernet|fa|f|tengigabitethernet|te)\s+(?=\d+\/)/gi;
+
+function normaliseIfSpacing(line) { return line.replace(IF_SPACE, '$1'); }
+
+/** The typed line without its first blanks and without the one in "gi 0/1", and col(): where a letter of it stands in what was typed. */
+function tidy(raw) {
+  const text = raw.replace(/\t/g, ' '), lead = /^ */.exec(text)[0].length, cuts = [];
+  let gone = 0;
+  const line = text.slice(lead).replace(IF_SPACE, (all, type, at) => { cuts.push([at + type.length - gone, all.length - type.length]); gone += all.length - type.length; return type; });
+  return { line, col: pos => cuts.reduce((n, [at, k]) => n + (pos >= at ? k : 0), lead + pos) };
 }
+
+/** How far a typed port name agrees with the ports this device has: "g0/27" with 26 ports up to the 2. */
+function portFit(dev, typed) {
+  const word = /^[a-z]*/i.exec(typed)[0], name = canonIf(typed) || '', short = /^[A-Za-z]*/.exec(name)[0];
+  const have = [...Object.values(dev.ports).filter(p => p.kind !== 'console').map(p => p.name), ...Object.keys(dev.subifs || {})].filter(n => n.startsWith(short));
+  return short && have.length ? word.length + Math.max(...have.map(n => common(n.slice(short.length), name.slice(short.length)))) : common(word.toLowerCase(), 'gigabitethernet');
+}
+
+const hasPort = (dev, name) => !!dev.subifs?.[name] || (!!dev.ports[name] && dev.ports[name].kind !== 'console');
 
 // A read-only question for the prompt guide. Only the grammar is inspected.
 // Never run a rejected command a second time to find out where it belongs.
@@ -531,16 +550,35 @@ export function sameIosLine(dev, mode, actual, example) {
   return !!(a.ok && b.ok && a.cmd === b.cmd && JSON.stringify(a.args) === JSON.stringify(b.args));
 }
 
-/** Execute one line. Returns { lines, prompt, changed, clear } */
-export function iosExecute(eng, sess, raw) {
+/** A question the console has asked: its text stands where the prompt was, and the next line is the answer. */
+function openQuestion(sess) {
+  if (sess.pending) { sess.confirm = { ...sess.pending, prompt: OIF_PROMPT }; sess.pending = null; } // a game saved while "Output Interface:" was a line of its own
+  return sess.confirm;
+}
+
+const NO_SUCH_PORT = { t: 'note', text: 'trainer: this device has no such interface. show ip interface brief lists the ones it has.' };
+
+/** A port in an otherwise valid line that this device does not have: for IOS a mistake in the line like any other. */
+function wrongPort(dev, m) {
+  if (['interface', 'no-interface'].includes(m.cmd.handler)) return null; // they say more, or make the subinterface
+  if (dev.kind === 'switch' && /^Vl/.test(m.args.if)) { m.cmd = { ...m.cmd, handler: 'unimpl' }; return null; } // it has VLAN interfaces; this image does not model them
+  const name = Object.keys(m.args).find(k => m.cmd.spec.some(s => s.name === k && /^(IF|NH6?)$/.test(s.arg)) && /^[A-Z]/.test(m.args[k]) && !hasPort(dev, m.args[k]));
+  return name ? { at: m.at[name] } : null;
+}
+
+/** Execute one line. Returns { lines, prompt, changed, clear }. `before`: columns taken by what stands in front of `raw` when it follows "do". */
+export function iosExecute(eng, sess, raw, before = null) {
   const dev = eng.s.devices[sess.dev];
   const g = GRAMMARS[dev.kind === 'router' ? 'router' : 'switch'];
-  if (sess.confirm) { const r = confirmAnswer(eng, dev, sess, raw); return { ...r, prompt: promptFor(dev, sess) }; } // ---- ospf (Act II)
+  if (openQuestion(sess)) {
+    const r = sess.confirm.kind === 'ping6-oif' ? answerPing6(eng, dev, sess, raw) : confirmAnswer(eng, dev, sess, raw);
+    return { ...r, prompt: promptFor(dev, sess) };
+  }
   const prompt = promptFor(dev, sess);
-  if (sess.pending) return { ...answerPending(eng, dev, sess, raw), prompt }; // ---- ipv6: "Output Interface:" prompt
-  let line = normaliseIfSpacing(raw.replace(/\t/g, ' '));
+  let { line, col } = tidy(raw);
   if (!line.trim()) return { lines: [], prompt };
-  if (line.trim().startsWith('!')) return { lines: [], prompt };
+  if (line.startsWith('!')) return { lines: [], prompt };
+  const caret = pos => caretLines((before ?? prompt.length) + col(pos));
   // What this prompt stands in may have been removed on another console: then the line is read as global configuration.
   if ((sess.ctx.sub && !dev.subifs[sess.ctx.sub]) || (sess.mode === 'router-ospf' && !dev.ospf)) { sess.mode = 'config'; sess.ctx = {}; }
   if (line.endsWith('?')) {
@@ -551,27 +589,40 @@ export function iosExecute(eng, sess, raw) {
   }
   let pipe = null;
   const bar = line.indexOf('|');
-  if (bar >= 0 && /^\s*(sh|show|do)/i.test(line)) { pipe = line.slice(bar + 1); line = line.slice(0, bar); }
-  const badFilter = at => caretLines(prompt, `${line}|${pipe}`, bar + 1 + at);
+  if (bar >= 0 && /^(sh|show|do)/i.test(line)) { pipe = line.slice(bar + 1); line = line.slice(0, bar); }
+  const badFilter = at => caret(bar + 1 + at);
   let m = g.match(sess.mode, line);
   // IOS falls back to global configuration when a sub-mode does not know the command (that is how a pasted config works).
   if (m.error === 'invalid' && !['user', 'exec', 'config'].includes(sess.mode)) {
     const up = g.match('config', line);
     if (!up.error) { m = up; sess.mode = 'config'; sess.ctx = {}; }
+    else if (up.error !== 'invalid' || up.pos > m.pos) m = up; // the line got further there
   }
+  const badPort = (pos, say = NO_SUCH_PORT) => {
+    const typed = /^\S*/.exec(line.slice(pos))[0], n = portFit(dev, typed);
+    return { lines: n === typed.length ? ['% Incomplete command.', ''] : [...caret(pos + n), say] }; // "gig0": the rest of the number is missing
+  };
+  const outside = m.ok && wrongPort(dev, m);
+  if (outside) return { ...badPort(outside.at), prompt };
   if (m.error) {
     if (m.error === 'ambiguous') return { lines: [`% Ambiguous command:  "${line.trim()}"`], prompt };
     const exam = EXAM_SPELLING.find(([re]) => re.test(line));
     const say = exam ? [{ t: 'note', text: `trainer: the exam's list writes it like this. On a Cisco ${exam[1]} the command is: ${exam[2]}` }] : [];
     if (m.error === 'incomplete') return { lines: ['% Incomplete command.', '', ...say], prompt };
-    if (sess.mode === 'user' && /^\s*(conf|sh\w*\s+(run|start|conf|cable|log)|wr|test\s|cl)/i.test(line)) return { lines: [...caretLines(prompt, line, m.pos), '(Hint: privileged commands need "enable" first.)'].map((x, i) => (i === 2 ? { t: 'note', text: x } : x)), prompt };
+    if (sess.mode === 'user' && /^(conf|sh\w*\s+(run|start|conf|cable|log)|wr|test\s|cl)/i.test(line)) return { lines: [...caret(m.pos), { t: 'note', text: '(Hint: privileged commands need "enable" first.)' }], prompt };
     // Once for each console: what the mark means, and that a refused command can still be a real one.
     if (!sess.caret && !exam) { sess.caret = true; say.push({ t: 'note', text: 'trainer: the ^ stands under the first character the device could not use. Type ? to see what fits there. This image knows only a part of IOS.' }); }
-    return { lines: [...caretLines(prompt, line, m.pos), ...say], prompt };
+    return { lines: [...caret(m.pos), ...say], prompt };
   }
-  const ctx = { eng, dev, sess, args: m.args, line: line.trim(), raw, prompt, cmd: m.cmd };
+  const ctx = {
+    eng, dev, sess, args: m.args, at: m.at, line: line.trim(), cmd: m.cmd,
+    caret: pos => ({ lines: caret(pos) }), // the answer to an argument the device cannot take
+    badPort,
+    after: pos => [raw.replace(/\t/g, ' ').slice(col(pos)), (before ?? prompt.length) + col(pos)], // what stands behind "do", its filter included
+  };
+  ctx.badAce = (from, text, r) => badAce(ctx, from, text, r);
   const out = run(m.cmd.handler, ctx);
-  const lines = pipe === null ? out.lines || [] : applyPipe(out.lines || [], pipe, badFilter);
+  const lines = pipe === null || m.cmd.handler === 'do' ? out.lines || [] : applyPipe(out.lines || [], pipe, badFilter);
   if (eng.s.patch?.rack === 'PRACTICE' && ['sh-int','sh-int-status','sh-int-all'].includes(m.cmd.handler)) {
     for (const p of Object.values(dev.ports)) {
       if (p.kind !== 'eth' || (ctx.args.if && ctx.args.if !== p.name)) continue;
@@ -614,7 +665,7 @@ function run(handler, ctx) {
     case 'do': {
       const saved = sess.mode;
       sess.mode = 'exec';
-      const r = iosExecute(eng, sess, args.cmd);
+      const r = iosExecute(eng, sess, ...ctx.after(ctx.at.cmd));
       sess.mode = saved;
       return { ...r, changed: r.changed };
     }
@@ -787,9 +838,9 @@ function run(handler, ctx) {
       const name = args.if;
       const parent = parentIf(name);
       if (/^(Vl|Lo)/.test(name) && !dev.ports[parent]) return ghostInterface(ctx, note, done);
-      if (!dev.ports[parent] || dev.ports[parent].kind === 'console') return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.toLowerCase().indexOf(' ') + 1) };
+      if (!dev.ports[parent] || dev.ports[parent].kind === 'console') return ctx.badPort(ctx.at.if);
       if (name !== parent) {
-        if (dev.kind !== 'router') return { lines: ['% Subinterfaces are not supported on this switch port.'] };
+        if (dev.kind !== 'router') return ctx.badPort(ctx.at.if, { t: 'note', text: 'trainer: a port of this switch takes no subinterfaces. They exist on routers.' });
         if (!dev.subifs[name]) {
           dev.subifs[name] = { name, parent, vlan: null, native: false, adminUp: true, ip: null, helpers: [], aclIn: null, aclOut: null, nat: null, proxyArp: true, unreachables: true, description: '' };
           mut(ctx, `create ${name}`);
@@ -807,7 +858,7 @@ function run(handler, ctx) {
       const name = args.if;
       if (!name || !dev.ports[parentIf(name)]) { note(`training image: "${ctx.line}" is valid IOS. Vlan and Loopback interfaces are not simulated here, so nothing has changed.`); return done(); }
       if (name === parentIf(name)) { L.push('% Removal of physical interfaces is not permitted.'); return done(); }
-      if (!dev.subifs[name]) return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.toLowerCase().lastIndexOf(' ') + 1) };
+      if (!dev.subifs[name]) return ctx.badPort(ctx.at.if);
       delete dev.subifs[name];
       if (sess.ctx.sub === name) { sess.mode = 'config'; sess.ctx = {}; }
       L.push('% Not all config may be removed and may reappear after reactivating the logical-interface/sub-interfaces');
@@ -816,7 +867,7 @@ function run(handler, ctx) {
     }
     case 'if-range': {
       const { names, bad } = portRange(dev, args.range);
-      if (bad !== undefined) return { lines: [...caretLines(ctx.prompt, ctx.raw, Math.max(0, ctx.raw.indexOf(bad))), { t: 'note', text: 'trainer: write a range as "interface range g0/10 - 20", or several with commas: "g0/1 - 4 , g0/9".' }] };
+      if (bad !== undefined) return { lines: [...ctx.caret(ctx.at.range + bad).lines, { t: 'note', text: 'trainer: write a range as "interface range g0/10 - 20", or several with commas: "g0/1 - 4 , g0/9".' }] };
       sess.mode = 'if';
       sess.ctx = { range: names };
       return done();
@@ -896,10 +947,9 @@ function run(handler, ctx) {
     case 'route-ifnh': {
       if (networkOf(args.net, args.mask) !== args.net) { L.push('%Inconsistent address and mask'); return done(); }
       const nh = args.nh;
-      if (args.ad !== undefined && (args.ad < 1 || args.ad > 255)) return { lines: caretLines(ctx.prompt, ctx.line, tokenize(ctx.line).find((t, i) => i > 4 && t.v === String(args.ad))?.pos ?? 0) }; // distance <1-255>
+      if (args.ad !== undefined && (args.ad < 1 || args.ad > 255)) return ctx.caret(ctx.at.ad + numFit(String(args.ad), 1, 255)); // distance <1-255>
       const r = { net: args.net, len: args.mask, nh: typeof nh === 'number' ? nh : null, iface: typeof nh === 'string' ? nh : null, ad: args.ad ?? 1 };
       if (handler === 'route-ifnh') { r.iface = args.if; r.nh = args.nh; }
-      if (r.iface && !dev.ports[parentIf(r.iface)]) return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.lastIndexOf(' ') + 1) };
       if (r.nh !== null && l3Owns(dev, r.nh)) { L.push(`%Invalid next hop address (it's this router)`); return done(); }
       const exists = dev.routes.find(x => x.net === r.net && x.len === r.len && (x.nh ?? null) === r.nh && (x.iface ?? null) === r.iface);
       if (args.label) r.name = args.label;
@@ -944,7 +994,7 @@ function run(handler, ctx) {
     case 'acl-num': {
       const n = args.num;
       const kind = (n >= 1 && n <= 99) || (n >= 1300 && n <= 1999) ? 'standard' : (n >= 100 && n <= 199) || (n >= 2000 && n <= 2699) ? 'extended' : null;
-      if (!kind) return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.indexOf(String(n))) };
+      if (!kind) { const t = String(n); return ctx.caret(ctx.at.num + Math.max(numFit(t, 1, 199), numFit(t, 1300, 2699))); }
       const toks = tokenize(args.rest).map(t => t.v);
       if (toks[0]?.toLowerCase() === 'remark') {
         const acl = (dev.acls[String(n)] ||= { kind, entries: [] });
@@ -954,7 +1004,7 @@ function run(handler, ctx) {
       }
       const r = parseAce(kind, toks);
       if (r.errTok >= toks.length) return { lines: ['% Incomplete command.', ''] };
-      if (r.errTok !== undefined) return { lines: [...caretLines(ctx.prompt, ctx.line, ctx.line.indexOf(args.rest) + tokenize(args.rest)[r.errTok].pos), ...S.portHint(toks[r.errTok])] };
+      if (r.errTok !== undefined) return badAce(ctx, ctx.at.rest, args.rest, r);
       const acl = (dev.acls[String(n)] ||= { kind, entries: [] });
       if (acl.entries.some(e => sameAce(e, r.ace))) return done();
       acl.entries.push({ seq: nextSeq(acl), ...r.ace });
@@ -979,10 +1029,8 @@ function run(handler, ctx) {
       }
       const r = parseAce(acl.kind, toks);
       if (r.errTok !== undefined) {
-        const base = ctx.line.indexOf(text);
-        const tk = tokenize(text)[Math.min(r.errTok, toks.length - 1)];
         if (r.errTok >= toks.length) return { lines: ['% Incomplete command.', ''] };
-        return { lines: [...caretLines(ctx.prompt, ctx.line, base + (tk ? tk.pos : 0)), ...S.portHint(tk?.v)] };
+        return badAce(ctx, handler === 'ace' ? 0 : ctx.at.rest, text, r);
       }
       if (acl.entries.some(e => !e.remark && sameAce(e, r.ace))) return done();
       const seq = handler === 'ace-seq' ? args.seq : nextSeq(acl);
@@ -1002,9 +1050,10 @@ function run(handler, ctx) {
     }
     case 'ace-no': {
       const acl = openAcl(dev, sess);
-      const toks = tokenize(ctx.line.replace(/^no\s+/i, '')).map(t => t.v);
+      const text = ctx.line.replace(/^no\s+/i, ''), toks = tokenize(text).map(t => t.v);
       const r = parseAce(acl.kind, toks);
-      if (!r.ace) return { lines: ['% Invalid access list entry'] };
+      if (r.errTok >= toks.length) return { lines: ['% Incomplete command.', ''] };
+      if (!r.ace) return badAce(ctx, ctx.line.length - text.length, text, r);
       const before = acl.entries.length;
       acl.entries = acl.entries.filter(e => e.remark || !sameAce(e, r.ace));
       if (before !== acl.entries.length) mut(ctx);
@@ -1028,13 +1077,13 @@ function run(handler, ctx) {
     case 'nodesc': for (const p of ifTargets(ctx)) p.description = ''; mut(ctx); return done();
     case 'speed': case 'speed-auto': {
       const v = handler === 'speed-auto' ? 'auto' : ctx.line.split(/\s+/)[1];
-      for (const p of ifTargets(ctx)) { if (sess.ctx.sub) return { lines: ['% Invalid input: speed applies to physical interfaces'] }; p.speed = v === 'auto' ? 'auto' : Number(v); }
+      for (const p of ifTargets(ctx)) { if (sess.ctx.sub) return portOnly(ctx, 'speed'); p.speed = v === 'auto' ? 'auto' : Number(v); }
       mut(ctx);
       return done();
     }
     case 'duplex': case 'duplex-auto': {
       const v = handler === 'duplex-auto' ? 'auto' : ctx.line.split(/\s+/)[1].toLowerCase();
-      for (const p of ifTargets(ctx)) { if (sess.ctx.sub) return { lines: ['% Invalid input: duplex applies to physical interfaces'] }; p.duplex = v; }
+      for (const p of ifTargets(ctx)) { if (sess.ctx.sub) return portOnly(ctx, 'duplex'); p.duplex = v; }
       mut(ctx);
       return done();
     }
@@ -1114,7 +1163,7 @@ function run(handler, ctx) {
     case 'nat-if': for (const p of ifTargets(ctx)) p.nat = /outside/i.test(ctx.line) ? 'outside' : 'inside'; mut(ctx); return done();
     case 'no-nat-if': for (const p of ifTargets(ctx)) p.nat = null; mut(ctx); return done();
     case 'encap': {
-      if (!sess.ctx.sub) return { lines: ['% Configure encapsulation on a subinterface (e.g. interface g0/1.10)'] };
+      if (!sess.ctx.sub) return { lines: [...ctx.caret(2).lines, { t: 'note', text: 'trainer: the VLAN ID belongs to a subinterface. Open one first, for example: interface g0/1.10' }] };
       const s = dev.subifs[sess.ctx.sub];
       const clash = Object.values(dev.subifs).find(x => x !== s && x.parent === s.parent && x.vlan === args.vlan);
       if (clash) { L.push(`% Configuration of multiple subinterfaces of the same main`, `% interface with the same VID (${args.vlan}) is not permitted.`, `% This VID is already configured on ${longIf(clash.name)}.`); return done(); }
@@ -1157,19 +1206,30 @@ function ghostInterface(ctx, note, done) {
   return done();
 }
 
-/** Ports named by `interface range`: "g0/9 - 12 , g0/20". Returns { names } or the part that names no port: { bad }. */
+/** The ^ under the word of an access list entry that does not fit. `from`: where the entry begins in the line. */
+function badAce(ctx, from, text, { errTok, want }) {
+  const tok = tokenize(text)[errTok];
+  return { lines: [...ctx.caret(from + tok.pos + wordFit(tok.v, want)).lines, ...S.portHint(tok.v)] };
+}
+
+/** `speed` and `duplex` under a subinterface: IOS does not offer them there. Their first letter begins other commands of it. */
+const portOnly = (ctx, word) => ({ lines: [...ctx.caret(ctx.line.toLowerCase().search(/(?<=^(no\s+)?\S)/)).lines, { t: 'note', text: `trainer: ${word} belongs to the physical port, not to a subinterface. Open the port, for example: interface g0/1` }] });
+
+/** Ports named by `interface range`: "g0/9 - 12 , g0/20". Returns { names } or where the text stops naming ports: { bad }. */
 function portRange(dev, text) {
   const names = [];
+  let at = 0;
   for (const part of text.split(',')) {
-    const m = /^\s*([a-z-]+)\s*(\d+)\/(\d+)(?:\s*-\s*(?:[a-z-]+\s*\d+\/|\d+\/)?(\d+))?\s*$/i.exec(part);
-    const first = m && canonIf(`${m[1]}${m[2]}/${m[3]}`);
-    if (!first) return { bad: part.trim() || ',' };
-    const stem = first.replace(/\d+$/, '');
-    for (let i = Number(m[3]); i <= Number(m[4] ?? m[3]); i++) {
-      if (!dev.ports[`${stem}${i}`]) return { bad: part.trim() };
-      if (!names.includes(`${stem}${i}`)) names.push(`${stem}${i}`);
-    }
-    if (Number(m[4] ?? m[3]) < Number(m[3])) return { bad: part.trim() };
+    const begin = at + /^\s*/.exec(part)[0].length;
+    const m = /^(\s*)([a-z-]+)(\s*)(\d+)\/(\d+)(?:(\s*-\s*(?:[a-z-]+\s*\d+\/|\d+\/)?)(\d+))?\s*$/i.exec(part);
+    const first = m && canonIf(`${m[2]}${m[4]}/${m[5]}`);
+    if (!first) { const dash = part.indexOf('-'); return { bad: dash > 0 ? at + part.trimEnd().length : begin }; }
+    if (!dev.ports[first]) return { bad: begin + portFit(dev, `${m[2]}${m[4]}/${m[5]}`) + m[3].length };
+    const stem = first.replace(/\d+$/, ''), from = Number(m[5]), to = Number(m[7] ?? m[5]);
+    const last = Math.max(...Object.keys(dev.ports).filter(n => n.startsWith(stem)).map(n => Number(n.slice(stem.length))));
+    if (to < from || to > last) return { bad: at + part.trimEnd().length - m[7].length + numFit(m[7], from, last) };
+    for (let i = from; i <= to; i++) if (dev.ports[`${stem}${i}`] && !names.includes(`${stem}${i}`)) names.push(`${stem}${i}`);
+    at += part.length + 1;
   }
   return { names };
 }

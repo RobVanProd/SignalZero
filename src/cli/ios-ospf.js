@@ -1,6 +1,6 @@
 // ---- ospf (Act II): IOS grammar, handlers and show renderers for OSPFv2, vty lines and the SSH client.
 // Output layouts follow IOS 15 captures (see docs/topics/ospf.md, "Output wording sources").
-import { caretLines, tokenize } from './parser.js';
+import { numFit } from './parser.js';
 import { fmtIp, wildcardMatch } from '../engine/ipv4.js';
 import { longIf, parentIf } from '../engine/model.js';
 import { l3Ifaces } from '../engine/routing.js';
@@ -166,21 +166,14 @@ function mut(ctx) {
   ctx.changed = true;
 }
 
-/** Caret under the token holding `value` (for out-of-range numbers). */
-function caretAt(ctx, value) {
-  const toks = tokenize(ctx.line);
-  const t = [...toks].reverse().find(x => x.v === String(value)) || toks[toks.length - 1];
-  return { lines: caretLines(ctx.prompt, ctx.line, t ? t.pos : 0) };
-}
+/** A number outside its range: the ^ under the first digit with which it can no longer be one from lo to hi. */
+const outOfRange = (ctx, name, lo, hi) => ctx.caret(ctx.at[name] + numFit(String(ctx.args[name]), lo, hi));
 
 function inRange(v, a, b) { return Number.isInteger(v) && v >= a && v <= b; }
 
 const newProcess = newOspfProcess;
 const wildBits = w => { let c = 0; for (let x = w >>> 0; x; x >>>= 1) c += x & 1; return c; };
 const sortNets = sortNetworks;
-
-/** Does interface `name` exist on this router (port or subinterface)? */
-function hasIf(dev, name) { return !!(dev.ports[name] && dev.ports[name].kind !== 'console') || !!dev.subifs?.[name]; }
 
 // ------------------------------------------------------------------ handlers
 
@@ -227,7 +220,7 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ssh': {
-      if (args.ver !== undefined && args.ver !== 1 && args.ver !== 2) return caretAt(ctx, args.ver);
+      if (args.ver !== undefined && args.ver !== 1 && args.ver !== 2) return outOfRange(ctx, 'ver', 1, 2);
       const r = sshConnect(eng, dev, { user: args.user, host: args.host, client: 'ios' });
       return { lines: r.lines, changed: false, ...(r.ok ? { sshOpen: r.open } : {}) };
     }
@@ -235,7 +228,7 @@ export function ospfHandle(handler, ctx) {
 
     // ---- global config
     case 'ospf-router': {
-      if (!inRange(args.pid, 1, 65535)) return caretAt(ctx, args.pid);
+      if (!inRange(args.pid, 1, 65535)) return outOfRange(ctx, 'pid', 1, 65535);
       if (o && o.pid !== args.pid) { note(`training image: one OSPF process per router is simulated; this router already runs "router ospf ${o.pid}".`); return done(); }
       if (!o) { dev.ospf = newProcess(args.pid); mut(ctx); }
       sess.mode = 'router-ospf';
@@ -251,7 +244,7 @@ export function ospfHandle(handler, ctx) {
     }
     case 'line': {
       const con = /\bcon\b/i.test(ctx.line);
-      if (!con && (!inRange(args.a, 0, 15) || !inRange(args.b, args.a, 15))) return caretAt(ctx, !inRange(args.a, 0, 15) ? args.a : args.b);
+      if (!con && (!inRange(args.a, 0, 15) || !inRange(args.b, args.a, 15))) return !inRange(args.a, 0, 15) ? outOfRange(ctx, 'a', 0, 15) : outOfRange(ctx, 'b', args.a, 15);
       sess.mode = 'line';
       sess.ctx = { line: con ? 'con' : 'vty' };
       return done();
@@ -313,7 +306,6 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ospf-passive': case 'ospf-nopassive': {
-      if (!hasIf(dev, args.if)) return { lines: caretLines(ctx.prompt, ctx.line, ctx.line.toLowerCase().lastIndexOf(' ') + 1) };
       const passive = handler === 'ospf-passive';
       if (o.passiveDefault) o.active = passive ? o.active.filter(n => n !== args.if) : [...new Set([...o.active, args.if])];
       else o.passive = passive ? [...new Set([...o.passive, args.if])] : o.passive.filter(n => n !== args.if);
@@ -328,7 +320,7 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ospf-refbw': case 'ospf-norefbw': {
-      if (handler === 'ospf-refbw' && !inRange(args.ref, 1, 4294967)) return caretAt(ctx, args.ref);
+      if (handler === 'ospf-refbw' && !inRange(args.ref, 1, 4294967)) return outOfRange(ctx, 'ref', 1, 4294967);
       o.refBw = handler === 'ospf-refbw' ? args.ref : 100;
       L.push('% OSPF: Reference bandwidth is changed.', '        Please ensure reference bandwidth is consistent across all routers');
       mut(ctx);
@@ -350,7 +342,7 @@ export function ospfHandle(handler, ctx) {
       const field = { 'ospf-if-cost': 'cost', 'ospf-if-hello': 'hello', 'ospf-if-dead': 'dead', 'ospf-if-pri': 'pri' }[handler];
       if (!no) {
         const [a, b] = field === 'pri' ? [0, 255] : [1, 65535];
-        if (!inRange(args.v, a, b)) return caretAt(ctx, args.v);
+        if (!inRange(args.v, a, b)) return outOfRange(ctx, 'v', a, b);
       }
       c.ospf ||= {};
       if (no) delete c.ospf[field];
@@ -367,7 +359,7 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ospf-if-area': {
-      if (!inRange(args.pid, 1, 65535)) return caretAt(ctx, args.pid);
+      if (!inRange(args.pid, 1, 65535)) return outOfRange(ctx, 'pid', 1, 65535);
       const c = ifCfg(dev, sess);
       c.ospf ||= {};
       c.ospf.area = { pid: args.pid, area: args.area.area, text: args.area.text };
@@ -384,14 +376,14 @@ export function ospfHandle(handler, ctx) {
     case 'ospf-if-mtuign': { const c = ifCfg(dev, sess); c.ospf ||= {}; c.ospf.mtuIgnore = !no; mut(ctx); return done(); }
     case 'if-ipmtu': {
       const c = ifCfg(dev, sess);
-      if (!no && !inRange(args.v, 68, 1500)) return caretAt(ctx, args.v);
+      if (!no && !inRange(args.v, 68, 1500)) return outOfRange(ctx, 'v', 68, 1500);
       if (no) delete c.mtu; else c.mtu = args.v;
       mut(ctx);
       return done();
     }
     case 'if-bw': {
       const c = ifCfg(dev, sess);
-      if (!no && !inRange(args.v, 1, 10000000)) return caretAt(ctx, args.v);
+      if (!no && !inRange(args.v, 1, 10000000)) return outOfRange(ctx, 'v', 1, 10000000);
       if (no) delete c.bw; else c.bw = args.v;
       mut(ctx);
       return done();
@@ -494,7 +486,6 @@ export function showIpOspfInterface(eng, d, only) {
   const rt = rtOf(eng, d);
   const ifs = ospfIfaces(eng, d);
   if (only) {
-    if (!d.ports[only] && !d.subifs?.[only]) return ['% Invalid input detected: no such interface'];
     if (!ifs.some(I => I.name === only)) return [`${ifLineState(eng, d, only)} `, '  OSPF not enabled on this interface'];
   }
   const L = [];

@@ -103,7 +103,6 @@ export function showIpv6IntBrief(eng, d) {
 
 export function showIpv6Interface(eng, d, name) {
   const rows = ifRows(d).filter(r => !name || r.name === name);
-  if (name && !rows.length) return ['% Invalid input detected: no such interface'];
   const ifs = l3Ifaces6(eng, d);
   const L = [];
   for (const row of rows) {

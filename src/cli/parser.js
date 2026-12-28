@@ -5,23 +5,39 @@ import { parseIp, maskToPrefix, parseRangeList } from '../engine/ipv4.js';
 import { canonIf } from '../engine/model.js';
 import { parseIp6, parseCidr6 } from '../engine/ipv6.js';
 
+// How far a refused word still agrees with what its place takes: the ^ stands under the first letter that does not.
+/** How many letters two words have in common at their beginning. */
+export const common = (a, b) => { let n = 0; while (n < a.length && a[n] === b[n]) n++; return n; };
+/** The longest beginning of `t` that `ok` takes for the beginning of something valid. */
+const longest = (t, ok) => { let n = t.length; while (n && !ok(t.slice(0, n))) n--; return n; };
+/** Digits that can still become a number from lo to hi: 26 ports, so 0/2 can be one and 0/27 cannot. */
+export const numFit = (t, lo, hi) => longest(t, x => {
+  if (!/^\d+$/.test(x)) return false;
+  for (let a = Number(x), b = a; a <= hi; a *= 10, b = b * 10 + 9) { if (b >= lo) return true; if (!a) return false; }
+  return false;
+});
+export const ipFit = t => longest(t, x => x.split('.').length <= 4 && x.split('.').every((o, i, all) => (o === '' ? i > 0 && i === all.length - 1 : /^\d+$/.test(o) && Number(o) <= 255)));
+export const ip6Fit = t => /^[\da-f:]*/i.exec(t)[0].length;
+const ifFit = t => { const word = /^[a-z]*/i.exec(t)[0].toLowerCase(), n = common(word, 'gigabitethernet'); return n < word.length ? n : n + /^\d*(\/\d*)?(\.\d*)?/.exec(t.slice(n))[0].length; };
+
 export const ARG_TYPES = {
-  IP: { help: 'A.B.C.D', parse: t => parseIp(t) },
-  MASK: { help: 'A.B.C.D  Mask', parse: t => (maskToPrefix(t) === null ? null : maskToPrefix(t)) },
-  WILD: { help: 'A.B.C.D  Wildcard bits', parse: t => parseIp(t) },
-  IF: { help: 'Interface name (e.g. GigabitEthernet0/1, g0/1, Gi0/1.10)', parse: t => canonIf(t) },
-  NUM: { help: '<0-4294967295>', parse: t => (/^\d+$/.test(t) ? Number(t) : null) },
-  VLAN: { help: '<1-4094>  VLAN ID', parse: t => (/^\d+$/.test(t) && +t >= 1 && +t <= 4094 ? Number(t) : null) },
-  VLIST: { help: 'WORD  VLAN IDs, e.g. 10,20-25', parse: t => parseRangeList(t) },
+  IP: { help: 'A.B.C.D', parse: t => parseIp(t), fit: ipFit },
+  MASK: { help: 'A.B.C.D  Mask', parse: t => (maskToPrefix(t) === null ? null : maskToPrefix(t)), fit: ipFit },
+  SUBNET: { help: 'A.B.C.D  IP subnet mask', parse: t => parseIp(t), fit: ipFit }, // any address: the command itself says what is wrong with it as a mask
+  WILD: { help: 'A.B.C.D  Wildcard bits', parse: t => parseIp(t), fit: ipFit },
+  IF: { help: 'Interface name (e.g. GigabitEthernet0/1, g0/1, Gi0/1.10)', parse: t => canonIf(t), fit: ifFit },
+  NUM: { help: '<0-4294967295>', parse: t => (/^\d+$/.test(t) ? Number(t) : null), fit: t => /^\d*/.exec(t)[0].length },
+  VLAN: { help: '<1-4094>  VLAN ID', parse: t => (/^\d+$/.test(t) && +t >= 1 && +t <= 4094 ? Number(t) : null), fit: t => numFit(t, 1, 4094) },
+  VLIST: { help: 'WORD  VLAN IDs, e.g. 10,20-25', parse: t => parseRangeList(t), fit: t => /^[\d,-]*/.exec(t)[0].length },
   WORD: { help: 'WORD', parse: t => t },
   LINE: { help: 'LINE  Up to 240 characters', parse: t => t, rest: true },
-  NH: { help: 'A.B.C.D  Forwarding router\'s address | Interface', parse: t => parseIp(t) ?? canonIf(t) },
+  NH: { help: 'A.B.C.D  Forwarding router\'s address | Interface', parse: t => parseIp(t) ?? canonIf(t), fit: t => Math.max(ipFit(t), ifFit(t)) },
   // ---- ipv6
-  IP6: { help: 'X:X:X:X::X  IPv6 address', parse: t => (t.includes(':') ? parseIp6(t) : null) },
-  PFX6: { help: 'X:X:X:X::X/<0-128>  IPv6 prefix', parse: t => (t.includes(':') ? parseCidr6(t) : null) },
-  NH6: { help: 'X:X:X:X::X  IPv6 address of next-hop | Interface', parse: t => (t.includes(':') ? parseIp6(t) : canonIf(t)) },
+  IP6: { help: 'X:X:X:X::X  IPv6 address', parse: t => (t.includes(':') ? parseIp6(t) : null), fit: ip6Fit },
+  PFX6: { help: 'X:X:X:X::X/<0-128>  IPv6 prefix', parse: t => (t.includes(':') ? parseCidr6(t) : null), fit: ip6Fit },
+  NH6: { help: 'X:X:X:X::X  IPv6 address of next-hop | Interface', parse: t => (t.includes(':') ? parseIp6(t) : canonIf(t)), fit: t => Math.max(ip6Fit(t), ifFit(t)) },
   // ---- ospf (Act II): OSPF area ID, decimal or dotted; the text is kept because IOS shows it as entered
-  AREA: { help: '<0-4294967295>  OSPF area ID as a decimal value | A.B.C.D  OSPF area ID in IP address format', parse: t => (/^\d+$/.test(t) && Number(t) <= 4294967295 ? { area: Number(t), text: String(Number(t)) } : parseIp(t) !== null ? { area: parseIp(t), text: t } : null) },
+  AREA: { help: '<0-4294967295>  OSPF area ID as a decimal value | A.B.C.D  OSPF area ID in IP address format', parse: t => (/^\d+$/.test(t) && Number(t) <= 4294967295 ? { area: Number(t), text: String(Number(t)) } : parseIp(t) !== null ? { area: parseIp(t), text: t } : null), fit: ipFit },
 };
 
 export function tokenize(line) {
@@ -53,11 +69,12 @@ export class Grammar {
 
   /**
    * Match a command line. Returns one of:
-   *  { ok: true, cmd, args }  { error: 'ambiguous'|'incomplete'|'invalid', pos }
+   *  { ok: true, cmd, args, at }  { error: 'ambiguous'|'incomplete'|'invalid', pos }
+   * at: where each argument stands in the line. pos of an invalid line: the first letter that no command can continue with.
    */
   match(mode, line) {
     const toks = tokenize(line);
-    let alive = (this.cmds[mode] || []).map(c => ({ c, args: {}, done: false }));
+    let alive = (this.cmds[mode] || []).map(c => ({ c, args: {}, at: {}, done: false }));
     for (let i = 0; i < toks.length; i++) {
       const tok = toks[i];
       const low = tok.v.toLowerCase();
@@ -75,24 +92,30 @@ export class Grammar {
             prefix.get(spec.kw).push(cand);
           }
         } else if (spec.type.rest) {
-          argm.push({ ...cand, args: { ...cand.args, [spec.name]: line.slice(tok.pos).trim() }, done: true });
+          argm.push({ ...cand, args: { ...cand.args, [spec.name]: line.slice(tok.pos).trim() }, at: { ...cand.at, [spec.name]: tok.pos }, done: true });
         } else {
           const v = spec.type.parse(tok.v);
-          if (v !== null && v !== undefined) argm.push({ ...cand, args: { ...cand.args, [spec.name]: v } });
+          if (v !== null && v !== undefined) argm.push({ ...cand, args: { ...cand.args, [spec.name]: v }, at: { ...cand.at, [spec.name]: tok.pos } });
         }
       }
       if (exact.length) alive = exact;
       else if (prefix.size > 1) return { error: 'ambiguous', pos: tok.pos, token: tok.v };
       else if (prefix.size === 1) alive = [...prefix.values()][0];
       else if (argm.length) alive = argm;
-      else return { error: 'invalid', pos: tok.pos, token: tok.v };
+      else {
+        const here = alive.map(c => c.c.spec[i]).filter(Boolean);
+        const n = Math.max(0, ...here.map(x => (x.kw ? common(low, x.kw) : x.type.fit(tok.v))));
+        if (n < tok.v.length || !here.some(x => x.arg === 'IF')) return { error: 'invalid', pos: tok.pos + (n < tok.v.length ? n : 0), token: tok.v };
+        // "interface g" is right as far as it goes: the number of the port is still missing
+        return i === toks.length - 1 ? { error: 'incomplete' } : { error: 'invalid', pos: toks[i + 1].pos, token: toks[i + 1].v };
+      }
       if (alive.some(a => a.done)) {
         const d = alive.find(a => a.done);
-        return { ok: true, cmd: d.c, args: d.args };
+        return { ok: true, cmd: d.c, args: d.args, at: d.at };
       }
     }
     const complete = alive.filter(a => a.c.spec.length === toks.length);
-    if (complete.length) return { ok: true, cmd: complete[0].c, args: complete[0].args };
+    if (complete.length) return { ok: true, cmd: complete[0].c, args: complete[0].args, at: complete[0].at };
     return { error: 'incomplete' };
   }
 
@@ -147,9 +170,14 @@ export class Grammar {
   }
 }
 
-export function caretLines(prompt, line, pos) {
-  return [' '.repeat(prompt.length + pos) + '^', "% Invalid input detected at '^' marker."];
+/** The answer to a line the device cannot read. `col`: columns in front of the ^, those of the prompt included. */
+export function caretLines(col) {
+  return [' '.repeat(col) + '^', "% Invalid input detected at '^' marker.", ''];
 }
+
+/** How far a word of an access list entry agrees with one of those its place takes; IP and IP6 stand for any address, NUM for a number. */
+const FIT = { IP: ipFit, IP6: ip6Fit, NUM: t => numFit(t, 0, 65535) };
+export const wordFit = (t, want) => { const n = Math.max(0, ...want.map(w => (FIT[w] ? FIT[w](t) : common(t.toLowerCase(), w)))); return n < t.length ? n : 0; };
 
 /** Two access-list entries (IPv4 or IPv6) are the same rule, whatever its sequence number and hit counter. */
 export function sameAce(a, b) {

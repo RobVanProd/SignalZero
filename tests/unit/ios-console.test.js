@@ -251,3 +251,74 @@ test('show arp on a switch without an address is empty, and says who has the ans
   assert.match(text(r), /^Protocol +Address[^\n]*Interface$/);
   assert.match(notes(r), /router/);
 });
+
+/** The letter of the typed line the ^ stands under, as the player sees both lines on the screen. */
+function pointed(c, line) {
+  const before = c.run('').prompt, r = c.run(line), at = r.lines.findIndex(l => typeof l === 'string' && /^ *\^$/.test(l));
+  assert.ok(at >= 0, `${line}: ${text(r)}`);
+  assert.deepEqual(r.lines.slice(at + 1, at + 3), ["% Invalid input detected at '^' marker.", ''], 'an empty line follows the message');
+  return `${before}${line}`.slice(r.lines[at].indexOf('^'));
+}
+
+test('the ^ stands under the first letter with which no command can go on, wherever the line was typed', () => {
+  const c = consoleOn('EDGE-RTR'), at = (line, rest) => assert.equal(pointed(c, line), rest, line);
+  c.run('enable');
+  at('show ipx', 'x');
+  at('   show ipx', 'x');
+  at('show running-config interface gig 0/9', '9');
+  at('show interfaces g0/1.99', '99');
+  c.run('configure terminal');
+  at('sh run', 'h run');
+  at('do show ipx route', 'x route');
+  at('do  ping 10.42.10.1 foo', 'foo');
+  at('do show version | foo x', 'foo x');
+  at('do show ipx | include x', 'x | include x');
+  at('access-list 500 permit any', '0 permit any');
+  at('passive-interface g0/9', 'assive-interface g0/9');
+  c.run('router ospf 1');
+  at('passive-interface g0/9', '9');
+  at('auto-cost reference-bandwidth 4294968', '8');
+  c.run('interface g0/2');
+  at('ip adress 10.1.1.1 255.255.255.0', 'ress 10.1.1.1 255.255.255.0');
+  at('no shutdwn', 'wn');
+  at('ip address 10.1.1.300 255.255.255.0', '0 255.255.255.0');
+  at('ip ospf cost 70000', '0');
+  at('interface gigabitethernet 0/9', '9');
+  c.run('ip access-list extended X');
+  at('permit tpc any any', 'pc any any');
+  at('no permit tcp any any eq foo', 'oo');
+  c.run('ipv6 access-list X6');
+  at('sequence 10 permit tcp any anny', 'ny');
+  const sw = consoleOn('ACCESS-SW');
+  sw.run('enable', 'configure terminal');
+  assert.equal(pointed(sw, 'interface range g0/22 - 30'), '30');
+  assert.equal(pointed(sw, 'interface range gi 0/1 , g0/99'), '9');
+  sw.run('interface g0/11');
+  assert.equal(pointed(sw, 'switchport access vlan 5000'), '0');
+});
+
+test('a line that is right as far as it goes is incomplete, also when only the number of the port is missing', () => {
+  const { run } = consoleOn('EDGE-RTR');
+  run('enable', 'configure terminal');
+  for (const line of ['interface', 'interface g', 'interface gig0']) assert.deepEqual(run(line).lines, ['% Incomplete command.', ''], line);
+  run('interface g0/2');
+  assert.deepEqual(run('router').lines, ['% Incomplete command.', ''], 'global configuration knows the word');
+});
+
+test('IOS has one sentence for a port, a subinterface or a command that is not there; why, the trainer says', () => {
+  const rtr = consoleOn('EDGE-RTR'), sw = consoleOn('ACCESS-SW');
+  const refused = (c, line, why) => { const r = c.run(line); assert.match(text(r), /^ *\^\n% Invalid input detected at '\^' marker\.\n$/, line); assert.match(notes(r), why, line); };
+  for (const c of [rtr, sw]) c.run('enable');
+  for (const line of ['show interfaces g0/9', 'show ip interface g0/9', 'show running-config interface g0/9', 'show ip ospf interface g0/9', 'show ipv6 interface g0/9']) refused(rtr, line, /no such interface/);
+  refused(sw, 'show interfaces g0/99', /no such interface/);
+  assert.match(notes(sw.run('show interfaces Vlan1')), /not simulated here/, 'a switch has this one');
+  for (const c of [rtr, sw]) c.run('configure terminal');
+  refused(sw, 'interface g0/11.10', /no subinterfaces/);
+  rtr.run('interface g0/1');
+  refused(rtr, 'encapsulation dot1q 10', /subinterface/);
+  rtr.run('interface g0/1.10');
+  refused(rtr, 'speed 100', /physical port/);
+  refused(rtr, 'no duplex', /physical port/);
+  rtr.run('ip access-list extended GUEST-IN');
+  refused(rtr, 'no permit tcp any any eq https', /eq 443/);
+});

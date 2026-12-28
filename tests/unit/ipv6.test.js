@@ -264,11 +264,26 @@ test('IOS running-config and show ipv6 route after the reference fix', () => {
   assert.match(text(run('EDGE-RTR', 'ping 2001:db8:abcd::1')), /% No valid route for destination\nSuccess rate is 0 percent \(0\/1\)/);
   run('EDGE-RTR', 'configure terminal', 'ipv6 route ::/0 2001:db8:ffff:1::1', 'end');
   // a link-local destination: IOS asks for the output interface
-  assert.equal(text(run('EDGE-RTR', 'ping fe80::1')), 'Output Interface: ');
-  assert.match(text(run('EDGE-RTR', 'g0/0')), /!!!!!/);
+  const ask = run('EDGE-RTR', 'ping fe80::1');
+  assert.deepEqual([text(ask), ask.prompt], ['', 'Output Interface: '], 'the question stands where the prompt was');
+  for (const wrong of ['foo', 'g0/0', 'GigabitEthernet 0/0', 'GigabitEthernet0/9']) {
+    const r = run('EDGE-RTR', wrong);
+    assert.deepEqual([text(r), r.prompt], ['% Invalid interface. Use full interface name without spaces (e.g. Serial0/1)', 'Output Interface: '], `${wrong}: refused and asked again`);
+  }
+  assert.match(text(run('EDGE-RTR', 'gigabitethernet0/0')), /timeout is 2 seconds:\nPacket sent with a source address of FE80::[0-9A-F:]+%GigabitEthernet0\/0\n!!!!!/);
+  run('EDGE-RTR', 'ping fe80::1');
+  assert.equal(run('EDGE-RTR', '').prompt, 'EDGE-RTR#', 'an empty line gives up');
 });
 
 // ------------------------------------------------------------------ hosts: Windows and Ubuntu output
+
+test('a game saved while the question for the output interface was still a line of its own goes on with it', () => {
+  const { eng } = solved(), sess = createSession(eng, 'EDGE-RTR');
+  execute(eng, sess, 'enable');
+  sess.pending = { kind: 'ping6-oif', line: 'ping fe80::1', dst: six('fe80::1') };
+  assert.match(text(execute(eng, sess, 'GigabitEthernet0/0')), /!!!!!/);
+  assert.equal(sess.pending, null);
+});
 
 test('Windows after SLAAC: IPv6, temporary and link-local addresses, IPv6 gateway first, DHCPv6 lines in /all', () => {
   const { run } = solved();
