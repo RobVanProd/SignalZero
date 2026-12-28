@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { launchBrowser } from './portable.mjs';
 import { finishRelease } from '../upgrade-shift.mjs';
 import { MISSIONS } from '../../src/content/missions.js';
+import { firstOrder } from './first-order.mjs';
 
 const artifact = 'dist/signal-zero.html';
 const root = new URL('../../', import.meta.url);
@@ -101,6 +102,17 @@ const completed = count => async (p, upgrade) => {
       await click(p, /read the shift report/i);
       await p.locator('.overlay table tbody').waitFor();
       assert.equal(await p.locator('.overlay table tbody tr').count(), count);
+      const focus = p.locator('[data-shift-practice="hints"]');
+      assert.match(await focus.innerText(), /M01/);
+      if (!visit) {
+        await focus.locator('[data-follow-up="R01-guide"]').click();
+        const field = p.frameLocator('dialog[aria-label="Relief shift"] iframe');
+        await firstOrder(field);
+        await field.getByRole('button', { name: 'Compare with M01' }).click();
+        assert.ok(await focus.locator('details').evaluate(d => d.open));
+      }
+      await focus.getByText('Compare the two repairs').waitFor();
+      assert.ok(await focus.locator('[data-follow-up="R01-solo"]').isVisible());
     }
     const live = await p.evaluate(() => {
       const a = window.SZ;

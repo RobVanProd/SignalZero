@@ -137,6 +137,8 @@ In [**Platform Voices**](docs/topics/platform-voices.md) (M61–M65), open **M �
 
 In [**Morning Market**](docs/topics/market.md) (M66–M70), open **M → Market**. Plan three networks for the stalls. The gateway you choose in M66 comes back when you trace a missing order in M67. Match leases with the inventory, keep neighboring stalls private and get all 29 receipts through when a shared duct goes down.
 
+The final report suggests one repair to try next. Rechecks due after a day come first. Otherwise the report looks for an incident where you used hints, then a recent one you can revisit independently. Open the related site with or without help and compare your results without changing the completed campaign.
+
 Completed shifts from the 12-, 20-, 30-, 35-, 40-, 45-, 50-, 55-, 60- and 65-incident builds continue at the next call. Open the game in the same browser profile and origin to use the existing save.
 
 </details>

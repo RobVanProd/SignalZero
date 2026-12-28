@@ -11,7 +11,7 @@ import { CALLS } from '../../src/content/callouts.js';
 import { FAULTS } from '../../src/content/challenges.js';
 import { SYLLABUS } from '../../src/exam/syllabus.js';
 import { bank } from '../../src/exam/index.js';
-import { routeProgress, suggestTopic, trainingSummary } from '../../src/game/training.js';
+import { afterShift, routeProgress, suggestTopic, trainingSummary } from '../../src/game/training.js';
 import { reliefEngine } from '../../src/relief/engine.js';
 
 test('Practice sets · every topic links to two real tasks and a course practical on the same objective', () => {
@@ -88,6 +88,34 @@ test('Practice sets · a guided closure alone cannot finish a topic or supply co
   assert.deepEqual(changed.done, [true, true, false]);
   assert.equal(changed.job.state, 'new');
   assert.ok(!changed.due);
+});
+
+test('The final report recommends a fresh repair from the shift and respects the day between solo attempts', () => {
+  const now = 3 * 86400000;
+  const played = [{ id: 'M01', hints: 2 }, { id: 'M02', hints: 1 }, { id: 'M70', hints: 0 }];
+  const book = [1, {}];
+  const record = (i, first, later = 0) => {
+    const order = FOLLOW_UP[played[i].id].order;
+    const n = later ? 2 : 1;
+    book[1][Number(order.slice(1)) - 1] = [n, first ? 0 : 1, first ? n : 0, first ? [1, 0, first, []] : null, later, null, null, 1, []];
+  };
+  const pick = () => afterShift(played, {}, book, now);
+  assert.equal(afterShift([], {}, null, now), null);
+  assert.deepEqual(pick(), { result: played[0], reason: 'hints' });
+  record(0, now - 86400000 + 1);
+  assert.deepEqual(pick(), { result: played[1], reason: 'hints' });
+  record(1, now);
+  assert.deepEqual(pick(), { result: played[2], reason: 'fresh' });
+  record(2, 0);
+  assert.deepEqual(pick(), { result: played[2], reason: 'guided' });
+  record(0, now - 86400000);
+  assert.equal(pick().reason, 'due');
+  record(2, now - 2 * 86400000);
+  assert.equal(pick().result, played[2], 'oldest pending repeat comes first');
+  record(2, now - 2 * 86400000, now);
+  assert.equal(pick().result, played[0]);
+  record(0, now - 86400000, now);
+  assert.equal(pick(), null, 'skip credited rechecks and avoid a premature solo repeat');
 });
 
 test('Skill evidence · a repair counts once even when several topics use it', () => {

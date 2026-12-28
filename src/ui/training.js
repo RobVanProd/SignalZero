@@ -4,7 +4,7 @@ import { compareReasoning, practiceExperiment } from './practice-experiment.js';
 import { CALLS } from '../content/callouts.js';
 import { nextCallSite } from '../game/callouts.js';
 import { FOLLOW_UP } from '../content/training.js';
-import { routeProgress, suggestTopic, trainingSummary, trainingReceipt } from '../game/training.js';
+import { afterShift, routeProgress, suggestTopic, trainingSummary, trainingReceipt } from '../game/training.js';
 
 function readField() {
   let receipts = null, warning = '';
@@ -36,7 +36,22 @@ function openFieldOrder(order, independent, after, note, returnTo) {
   if (document.dispatchEvent(ev)) note.textContent = 'This copy lacks the workbench. Open the combined game to start ' + (order || 'Relief shift') + '.';
 }
 
-export function incidentPractice(app, mission) {
+export function shiftPractice(app, results) {
+  if (!app.courseOn) return null;
+  const choice = afterShift(results, app.progress, readField().receipts);
+  if (!choice) return null;
+  const { result, reason } = choice;
+  const { order } = FOLLOW_UP[result.id];
+  const prompt = {
+    due: 'Your first solo repair of ' + order + ' was at least a day ago. Try a fresh layout without the coach.',
+    hints: 'You used hints here. Try the related job solo, then compare your evidence. Guided help is available.',
+    guided: 'You finished the related job with help. Try it on your own at another site.',
+    fresh: 'Use what you learned here on a different site. Gather evidence before making your first change.',
+  }[reason];
+  return incidentPractice(app, result, { prompt, reason });
+}
+
+export function incidentPractice(app, mission, recommendation = null) {
   const exercise = FOLLOW_UP[mission.id];
   if (!app.courseOn || !exercise) return null;
   const { order, title, ask, compare } = exercise;
@@ -46,7 +61,8 @@ export function incidentPractice(app, mission) {
     const { receipts, warning } = readField();
     const receipt = trainingReceipt(order, app.progress, receipts);
     const state = receipt?.later ? 'Repeated independently after a day.' : receipt?.first ? 'Independent repair on file.' :
-      receipt?.closed ? 'Repaired. Try another layout solo.' : 'Return to this report whenever you like. Your shift stays paused.';
+      receipt?.closed ? 'Repaired. Try another layout solo.' : recommendation ? 'The completed shift stays on file.' :
+        'Return to this report whenever you like. Your shift stays paused.';
     note.textContent = warning ? state + ' ' + warning : state;
     review.hidden = !receipt?.closed;
     if (compareNow && !review.hidden) {
@@ -59,10 +75,14 @@ export function incidentPractice(app, mission) {
     type: 'button', class: 'btn small', 'data-follow-up': order + (solo ? '-solo' : '-guide'),
     onclick: () => openFieldOrder(order, solo, refresh, note, 'Compare with ' + mission.id),
   }, (solo ? 'Solo' : 'Guided') + ' · ' + order);
-  return h('div', { class: 'sideblock', style: { margin: '12px 0' } },
-    h('h4', {}, 'Try it at another site · ' + title),
+  return h('div', { class: 'sideblock', style: { margin: '12px 0' },
+    ...(recommendation && { 'data-shift-practice': recommendation.reason }) },
+    h('h4', {}, recommendation ? 'Practice after ' + mission.id + ' · ' + mission.title : 'Try it at another site · ' + title),
+    recommendation && h('p', {}, recommendation.prompt),
+    recommendation && h('b', {}, order + ' · ' + title),
     h('p', {}, ask),
-    h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } }, start(false), start(true)),
+    h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
+      recommendation ? [start(true), start(false)] : [start(false), start(true)]),
     note, review);
 }
 

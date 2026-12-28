@@ -1,7 +1,7 @@
 // Menus and cards: title, work order, incident report, record of practice, archive, Night Shift, field guide,
 // settings, about, pause, and the in-world dialogs (phone, CCTV, rogue device).
 // Forms (sheet) carry what people wrote; panels (glass) are the game's own controls and what devices say.
-import { incidentPractice, trainingOverview } from './training.js';
+import { incidentPractice, shiftPractice, trainingOverview } from './training.js';
 import { engineerButton } from './challenge-help.js';
 import { h, clear, overlay, ask, fmtDuration, segments } from './dom.js';
 import { icon } from './icons.js';
@@ -203,8 +203,9 @@ export function shiftComplete(app, results) {
     form: 'shift', eyebrow: `SHIFT COMPLETE · ${t}`, title: 'The city is back online', side: skyline(districtStates(app.eng.s)), stamp: stamp('SHIFT END', `${t} · DISTRICT 04`),
     info: [['Incidents', String(results.length)], ['Reputation', String(total)], ['Hints', String(results.reduce((a, r) => a + r.hints, 0))]],
   }, [
-    h('p', {}, `${plural(results.length, 'incident')} resolved. That is guided practice: the incidents were scripted and hints were available.`),
-    h('p', {}, 'The next step is the one that matters for real skill: Night Shift challenges reshuffle the addressing plan, inject faults you have not seen in that combination, and remove the trainer notes. Come back tomorrow for the delayed-recall evidence.'),
+    h('p', {}, `${plural(results.length, 'incident')} resolved. The campaign gave you scripted incidents and optional hints.`),
+    shiftPractice(app, results),
+    h('p', {}, 'Night Shift challenges change the addressing plan and mix faults without trainer notes. Come back tomorrow to try another site from memory.'),
     app.courseOn && h('p', {}, h('button', { class: 'linkish', onclick: () => app.openField() }, 'Day shift · Field missions'), '  /  Take on wireless, cloud and recovery jobs across Halden.'),
     app.courseOn ? h('p', {}, 'Preparing for Network+? A shift cannot show you everything the exam asks for. The exam course goes through its whole list of objectives.') : null,
     h('table', { class: 'table' }, h('thead', {}, h('tr', {}, ['Incident', 'Time', 'Hints', 'Changes'].map(x => h('th', {}, x)))), h('tbody', {}, results.map(r => h('tr', {}, h('td', {}, r.title), h('td', { class: 'mono' }, fmtDuration(r.simSeconds)), h('td', { class: 'mono' }, r.hints), h('td', { class: 'mono' }, r.changes))))),

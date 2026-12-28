@@ -96,6 +96,8 @@ Start with **Lesson 1** if the player does not yet know how to read an address a
 
 ## Continue a campaign incident
 
+The final shift report suggests one of the follow-ups above. It offers the oldest solo repair due for a repeat first. Otherwise it picks the incident with the most hints whose follow-up still needs an independent repair. Ties go to the later incident. With no such hint history it offers the most recent outstanding job. It skips work already repeated independently after a day and waits until a day has elapsed before suggesting a solo repeat.
+
 Choose **Try it at another site** on the incident report. The shift stays paused while you work. On your return, **Compare the two repairs** opens after you have closed the field order. You can also take any of these orders from Relief shift. They count toward the same 120 work orders.
 
 | Original incident | Follow-up | Question to answer using the instruments |
