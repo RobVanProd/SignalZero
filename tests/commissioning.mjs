@@ -12,7 +12,7 @@ export function build(site) {
   const rack=[
     ['panel',p.router,p.switch],
     cfg('SW1','vlan '+f.guest,'name VISITORS','vlan '+f.staff,'name STAFF',
-      'int '+p.uplink,'switchport mode trunk','switchport trunk allowed vlan '+f.guest+','+f.staff,
+      'int '+p.uplink,'switchport trunk encapsulation dot1q','switchport mode trunk','switchport trunk allowed vlan '+f.guest+','+f.staff,
       'int g0/2','switchport access vlan '+f.guest,'int g0/1','switchport access vlan '+f.staff),
     ['SW1','show vlan brief','show interfaces trunk'],
   ];

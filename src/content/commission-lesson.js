@@ -58,6 +58,7 @@ function access(site){
 function trunk(site){
   const {staff,guest}=FLOORS[site];
   return [port('SW1',PANELS[site].uplink,'Shared link to the router.'),
+    sw('switchport trunk encapsulation dot1q','dot1q','Tag frames with IEEE 802.1Q, as R1 expects. This switch also knows an older tag and refuses trunk mode until one is chosen.'),
     sw('switchport mode trunk','trunk','Carry multiple VLANs across a shared link.'),
     sw('switchport trunk allowed vlan '+staff+','+guest,'allowed','Replace the allowed list with just the two approved tags. Leave the native VLAN at 1.')];
 }
