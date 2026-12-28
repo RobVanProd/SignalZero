@@ -179,6 +179,19 @@ function wallAct(orders, work) {
           await p.setViewportSize({width,height:740});
           await still(p);
           assert.deepEqual(await covered(p,'.fd-live button,.fd-live select,.fd-live input'),[],'controls at '+width);
+          if (key==='market' && [0,4].includes(t.phase)) {
+            const fits=await panel.locator('.mk-axis').evaluate(axis=>{
+              const box=axis.getBoundingClientRect();
+              let x=box.left;
+              return [...axis.children].every(mark=>{
+                const r=mark.getBoundingClientRect();
+                const clear=r.left>=x-1 && r.right<=box.right+1 && r.bottom<=box.bottom+1;
+                x=r.right;
+                return clear;
+              });
+            });
+            assert.ok(fits,'Each subnet ruler label stays on its own tick at '+width);
+          }
           assert.equal(await wide(p),0);
           assert.equal(await panel.locator('.fd-scroll').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
         }
@@ -563,6 +576,8 @@ const GROUPS = {
       assert.match(await report(),/No entry/);
       await preview(2);
       assert.match(await report(),/East only/);
+      assert.match(await report(),/16 s · 3 \/ 5 clear/);
+      assert.match(await panel.locator('.fd-status').innerText(),/First failing check.*95 s · 0 \/ 6 clear/);
       assert.deepEqual(await state(),before,'a preview does not record proof or alter the plant');
       await deploy({querier:'VLAN 42'});
       await press('age');

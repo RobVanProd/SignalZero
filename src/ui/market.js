@@ -64,7 +64,7 @@ function ribbon(r) {
   }
   return h('div',{class:'mk-ruler','aria-hidden':'true'},
     h('div',{class:'mk-ranges'},pieces),
-    h('div',{class:'mk-axis'},[0,1,2,3,4].map(n=>h('span',{style:{left:n*25+'%'}},'.'+(offset+(n===4?size-1:n*size/4))))));
+    h('div',{class:'mk-axis'},[0,1,2,3,4].map(n=>h('span',{style:n===4?{right:0}:{left:n*25+'%'}},'.'+(offset+(n===4?size-1:n*size/4))))));
 }
 
 function register(panel,plan) {

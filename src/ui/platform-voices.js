@@ -113,7 +113,9 @@ function monitor(panel) {
     }
     if (site.phase===1) report.append(readout('West trunk','Tagged '+c.westTags),
       readout('Caption strip',r.captions?'Updating':'No signal',r.captions));
-    if (site.phase===2) report.append(readout('Last general report',r.member.last+' s · expires at '+(r.member.last+AGE)+' s'),
+    if (site.phase===2) report.append(
+      readout('Preview time',at+' s · '+r.total+' / '+r.wanted+' clear'),
+      readout('Last general report',r.member.last+' s · expires at '+(r.member.last+AGE)+' s'),
       readout('Group uplinks',c.forward==='Flood'?'Flooding':!r.member.active?'No entry':r.member.pruned?'East only':'East + West'));
     if (site.phase===4) {
       if (view) {
@@ -176,6 +178,6 @@ export class AudioPanel extends IncidentPanel {
 
   live() {
     const f=this.app.eng.s.flowState.announcements;
-    return {text:'Platform voices  /  '+f.detail,up:f.ok};
+    return {text:(f.ok?'Audio ready':'First failing check')+'  /  '+f.detail,up:f.ok};
   }
 }

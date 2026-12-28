@@ -982,9 +982,8 @@
 .mk-register .overlap {background:repeating-linear-gradient(135deg,var(--fault) 0 5px,var(--bg) 5px 7px)}
 .mk-axis,.mk-legend,.mk-advice {font-size:12px}
 .mk-axis {position:relative;height:17px;margin-top:3px;color:var(--muted)}
-.mk-axis span {position:absolute;top:0;transform:translateX(-50%)}
-.mk-axis span:first-child {transform:none}
-.mk-axis span:last-child {transform:translateX(-100%)}
+.mk-axis span {position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.mk-axis span:first-child,.mk-axis span:last-child {transform:none}
 .mk-key {justify-content:flex-start}
 .mk-network {margin-top:10px;padding-bottom:9px;border-bottom:1px dashed var(--rule2)}
 .mk-network strong {font-size:16px;font-weight:600;color:var(--paper)}
