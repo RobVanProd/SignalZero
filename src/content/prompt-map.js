@@ -65,7 +65,7 @@ function lastRejection(lines, label) {
   const i = lines.findLastIndex(l=>l.t==='cmd');
   if (i < 0 || lines[i].prompt !== label || !lines[i].text?.trim()) return;
   const output = lines.slice(i+1).filter(l=>l.t==='out').map(l=>l.text).join('\n');
-  if (!/^% (?:Ambiguous command|Invalid input detected|Unrecognized command|Incomplete command)|not recognized as an internal|command not found|^Command '.*' not found|^Object ".*" is unknown/m.test(output)) return;
+  if (!/^% (?:Ambiguous command|Invalid input detected|Unrecognized command|Incomplete command|Unknown command or computer name)|not recognized as an internal|command not found|^Command '.*' not found|^Object ".*" is unknown/m.test(output)) return;
   return { line:lines[i].text.trim(), output };
 }
 
@@ -92,6 +92,7 @@ function wrongMode(d,s,line,output) {
   if (choices.length && choices.every(m=>m.startsWith('acl'))) return ['Select an access list', first + ' Check the list name and address family, then enter the matching list before editing a rule.'];
   if (/^(?:ipconfig|tracert|netsh)\b/i.test(line)) return ['Windows command', 'Open the Windows desk console for this command. On this device, type ? to see the IOS choices.'];
   if (/^(?:systemctl|journalctl|ip neigh|ip -4 addr)\b/i.test(line)) return ['Linux command', 'Use the Linux host console. This prompt belongs to an IOS device.'];
+  if (/^% Unknown command or computer name/m.test(output)) return ['Check the spelling', 'The device knows no command with this name. It took the word for the name of a computer and found none. Type ? to see the commands at this prompt.'];
   return ['Read the caret', 'The ^ marks where the device stopped parsing. Use ? to see the words available on this device at this prompt. The simulator implements a subset of IOS.'];
 }
 

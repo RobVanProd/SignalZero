@@ -72,8 +72,7 @@ export function sshConnect(eng, dev, { user, host, client, port = 22 }) {
     }
     ip = r.addr;
   }
-  if (port !== 22) return { ok: false, stage: 'connect', lines: [ios ? '% Connection refused by remote host' : openSshError(host, 'Connection refused')] };
-  const p = eng.probe({ from: dev.id, dst: ip, proto: 'tcp', dport: 22, sport: 40000 + Math.floor(eng.rand() * 20000), record: true });
+  const p = eng.probe({ from: dev.id, dst: ip, proto: 'tcp', dport: port, sport: 40000 + Math.floor(eng.rand() * 20000), record: true });
   const fail = (stage, iosText, osText, note) => {
     eng.event({ type: 'ssh', host: dev.id, ip, ok: false, stage });
     const lines = [ios ? iosText : openSshError(host, osText)];
@@ -86,9 +85,9 @@ export function sshConnect(eng, dev, { user, host, client, port = 22 }) {
     return fail('connect', '% Connection timed out; remote host not responding', 'Connection timed out', why);
   }
   if (p.kind === 'net-unreachable' || p.kind === 'host-unreachable') return fail('connect', '% Destination unreachable; gateway or host down', p.kind === 'host-unreachable' ? 'No route to host' : 'Network is unreachable', `${fmtIp(p.responderIp)} reported "${p.kind === 'host-unreachable' ? 'host' : 'network'} unreachable".`);
-  if (p.kind !== 'syn-ack') return fail('refused', '% Connection refused by remote host', 'Connection refused', 'the host answered with a TCP reset: it is up, but no SSH server listens on port 22.');
+  if (p.kind !== 'syn-ack') return fail('refused', '% Connection refused by remote host', 'Connection refused', `the host answered with a TCP reset: it is up, but no SSH server listens on port ${port}.`);
   const target = eng.s.devices[p.fwd.at];
-  const server = sshServerKind(target);
+  const server = port === 22 && sshServerKind(target); // no server here listens for SSH on another port
   if (!server) return fail('refused', '% Connection refused by remote host', 'Connection refused');
   // IOS vty access-class: checked against the source address the router sees (after any NAT on the way).
   if (server === 'ios' && target.vty?.acl) {

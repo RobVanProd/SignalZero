@@ -62,9 +62,15 @@ export function addOspfGrammar(g) {
   g.add('exec', 'no debug all', 'ospf-undebug-all');
   g.add('exec', 'show debugging', 'sh-debug');
   // SSH client (user and privileged EXEC)
-  g.add(ex, 'ssh -l <WORD:user> <WORD:host>', 'ssh');
-  g.add(ex, 'ssh -v <NUM:ver> -l <WORD:user> <WORD:host>', 'ssh');
-  g.add(ex, 'ssh <WORD:host>', 'ssh-nouser');
+  g.kwHelp({
+    '-c': 'Select encryption algorithm', '-l': 'Log in using this user name', '-m': 'Select HMAC algorithm', '-o': 'Specify options', '-p': 'Connect to this port', '-v': 'Specify SSH Protocol Version',
+    '-vrf': 'Specify vrf name', '-v 1': 'Protocol Version 1', '-v 2': 'Protocol Version 2',
+  });
+  const orders = (left, line = '') => [line, ...left.flatMap(o => orders(left.filter(x => x !== o), `${line} ${o}`))]; // the options come in any order
+  for (const opts of new Set([1, 2].flatMap(v => orders(['-l <WORD:user>', '-p <NUM:port>', `-v ${v}`])))) {
+    g.add(ex, `ssh${opts} <WORD:host>`, opts.includes('-l') ? 'ssh' : 'ssh-nouser');
+    for (const o of ['-c', '-m', '-o', '-vrf']) g.add(ex, `ssh${opts} ${o} <LINE:rest>`, 'unimpl');
+  }
   // global config
   const sub = ['config', 'router-ospf', 'line'];
   g.add([...sub, 'if'], 'router ospf <NUM:pid>', 'ospf-router');
@@ -220,11 +226,11 @@ export function ospfHandle(handler, ctx) {
       return done();
     }
     case 'ssh': {
-      if (args.ver !== undefined && args.ver !== 1 && args.ver !== 2) return outOfRange(ctx, 'ver', 1, 2);
-      const r = sshConnect(eng, dev, { user: args.user, host: args.host, client: 'ios' });
+      if (args.port !== undefined && (args.port < 1 || args.port > 65535)) return outOfRange(ctx, 'port', 1, 65535);
+      const r = sshConnect(eng, dev, { user: args.user, host: args.host, port: args.port, client: 'ios' });
       return { lines: r.lines, changed: false, ...(r.ok ? { sshOpen: r.open } : {}) };
     }
-    case 'ssh-nouser': note('training image: give the username with -l, for example "ssh -l admin 172.16.42.2".'); return done();
+    case 'ssh-nouser': L.push('% No user specified nor available for SSH client'); note('trainer: give the user name with -l, for example "ssh -l admin 172.16.42.2".'); return done();
 
     // ---- global config
     case 'ospf-router': {

@@ -89,3 +89,12 @@ test('saving is ticked off when the file is written, not while the console still
   assert.equal(r1('').prompt,'R1#');
   assert.equal(ticked(),true);
 });
+
+test('one unknown word at an EXEC prompt is explained as a name the device could not find', () => {
+  const lab = new LessonRun(lessonById('L05'),{startAt:'allow'});
+  if (lab.phase==='predict') lab.predict(0);
+  const sw = line=>send(lab,'SW1',line);
+  sw('enable');
+  assert.equal(sw('shwo').issue[0],'Check the spelling');
+  assert.match(sw('shutdown').issue.join(' '),/Interface/,'a command of another mode is still told apart');
+});

@@ -448,3 +448,31 @@ test('a port without a link logs that it was shut and that it was opened', () =>
   run('interface g0/0');
   assert.deepEqual(said('shutdown').map(l => l.split(':')[0]).slice(0, 2), ['%LINK-5-CHANGED', '%LINEPROTO-5-UPDOWN'], 'with a link: the pair, once');
 });
+
+test('one unknown word at an EXEC prompt is taken for the name of a computer; the ^ stays for longer lines and for configuration', () => {
+  const { run } = consoleOn('EDGE-RTR'), unknown = '% Unknown command or computer name, or unable to find computer address';
+  assert.equal(text(run('foo')), unknown);
+  assert.deepEqual([text(run('conf')), notes(run('conf'))], [unknown, '(Hint: privileged commands need "enable" first.)']);
+  assert.equal(text(run('enable', 'shwo')), unknown);
+  assert.match(text(run('foo bar')), /\^\n% Invalid input detected/);
+  const r = run('10.42.10.1');
+  assert.deepEqual([text(r), /Telnet/.test(notes(r))], ['', true]);
+  assert.match(text(run('configure terminal', 'foo')), /\^\n% Invalid input detected/);
+  assert.equal(text(run('do ping clinic-app')), '% Unrecognized host or address, or protocol not running.', 'no Translating line with "no ip domain lookup"');
+});
+
+test('ssh takes -p and -v in any order, lists its options, and says when the user is missing', () => {
+  const { eng, sess, run } = consoleOn('EDGE-RTR', 11);
+  run('enable');
+  const help = text(run('ssh ?'));
+  for (const o of ['-c', '-l', '-m', '-o', '-p', '-v', '-vrf']) assert.match(help, new RegExp(`^ {2}${o} +[A-Z]`, 'm'));
+  assert.match(text(run('ssh -v ?')), /^ {2}1 +Protocol Version 1\n {2}2 +Protocol Version 2$/m);
+  assert.equal(text(run('ssh 172.16.42.2')), '% No user specified nor available for SSH client');
+  assert.equal(text(run('ssh -l admin -p 2222 172.16.42.2')), '% Connection refused by remote host');
+  assert.equal(text(run('ssh -p 2222 -v 2 -l admin 10.99.99.99')), '% Destination unreachable; gateway or host down', 'the way there is tried on every port');
+  assert.match(notes(run('ssh -l admin -c aes256-cbc 172.16.42.2')), /not simulated here/);
+  assert.match(text(run('ssh -v 3 -l admin 172.16.42.2')), /\^\n/);
+  assert.equal(run('ssh -v 2 -p 22 -l admin 172.16.42.2').secret, true);
+  assert.equal(sess.ssh.user, 'admin');
+  assert.ok(eng);
+});

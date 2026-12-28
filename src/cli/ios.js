@@ -651,10 +651,15 @@ export function iosExecute(eng, sess, raw, before = null) {
     const exam = EXAM_SPELLING.find(([re]) => re.test(line));
     const say = exam ? [{ t: 'note', text: `trainer: the exam's list writes it like this. On a Cisco ${exam[1]} the command is: ${exam[2]}` }] : [];
     if (m.error === 'incomplete') return { lines: ['% Incomplete command.', '', ...say], prompt };
-    if (sess.mode === 'user' && /^(conf|sh\w*\s+(run|start|conf|cable|log)|wr|test\s|cl)/i.test(line)) return { lines: [...caret(m.pos), { t: 'note', text: '(Hint: privileged commands need "enable" first.)' }], prompt };
+    // One unknown word at an EXEC prompt is the name of a computer to connect to, not a mistake.
+    const word = before === null && ['user', 'exec'].includes(sess.mode) && /^\S+$/.test(line.trim()) && line.trim();
+    if (word && parseIp(word) !== null) return { lines: [remark('training image: an address on its own opens a Telnet session to it. That is valid IOS but is not simulated here.')], prompt };
+    const answer = word ? ['% Unknown command or computer name, or unable to find computer address'] : caret(m.pos);
+    if (sess.mode === 'user' && /^(conf|sh\w*\s+(run|start|conf|cable|log)|wr|test\s|cl)/i.test(line)) return { lines: [...answer, { t: 'note', text: '(Hint: privileged commands need "enable" first.)' }], prompt };
+    if (word && !sess.host && !exam) { sess.host = true; say.push(remark('trainer: the device knows no such command, so it took the word for the name of a computer to connect to. Check the spelling, or type ? for the list of commands.')); }
     // Once for each console: what the mark means, and that a refused command can still be a real one.
-    if (!sess.caret && !exam) { sess.caret = true; say.push({ t: 'note', text: 'trainer: the ^ stands under the first character the device could not use. Type ? to see what fits there. This image knows only a part of IOS.' }); }
-    return { lines: [...caret(m.pos), ...say], prompt };
+    if (!word && !sess.caret && !exam) { sess.caret = true; say.push({ t: 'note', text: 'trainer: the ^ stands under the first character the device could not use. Type ? to see what fits there. This image knows only a part of IOS.' }); }
+    return { lines: [...answer, ...say], prompt };
   }
   const ctx = {
     eng, dev, sess, args: m.args, at: m.at, line: line.trim(), cmd: m.cmd,
@@ -802,8 +807,8 @@ function run(handler, ctx) {
     }
     case 'clear-acl': for (const [n, acl] of [...Object.entries(dev.acls || {}), ...Object.entries(dev.acls6 || {})]) if (!args.name || n === args.name) for (const e of acl.entries) delete e.matches; return done();
     case 'no-name': {
-      L.push(`Translating "${args.name}"`, '', '% Unrecognized host or address, or protocol not running.');
-      note(`trainer: no name server is set on this ${dev.kind}, so it knows no names. Give the IP address.`);
+      L.push('% Unrecognized host or address, or protocol not running.');
+      note(`trainer: no name server is set on this ${dev.kind} ("no ip domain lookup"), so it knows no names. Give the IP address.`);
       return done();
     }
     case 'sh-cpu': L.push(...S.showCpu(eng, dev)); return done();

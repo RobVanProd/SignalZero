@@ -39,7 +39,7 @@ Follows RFC 2328 (section numbers in the code comments). One process per router,
 
 ## SSH in-band management — `src/cli/ssh.js`, `src/cli/index.js`
 
-- **Clients:** IOS `ssh -l <user> <ip>` (also `ssh -v 2 -l …`), Windows 11 and Ubuntu `ssh user@host` / `ssh -l user host` (OpenSSH). The connection is a real TCP 22 probe through the simulated network, so routing, PAT, inbound ACLs and the return path all matter. Timeouts, resets and unreachable networks print the client's own wording (table below).
+- **Clients:** IOS `ssh -l <user> <ip>` (also with `-v 1|2` and `-p <port>`, in any order), Windows 11 and Ubuntu `ssh user@host` / `ssh -l user host` (OpenSSH). The connection is a real TCP 22 probe through the simulated network, so routing, PAT, inbound ACLs and the return path all matter. Timeouts, resets and unreachable networks print the client's own wording (table below).
 - **Servers:** IOS routers whose vty lines allow SSH (`transport input ssh`), with `access-class` checked against the source address the router sees after NAT (the branch refuses the internet: PAT makes a NOC session arrive as 198.51.100.2); Ubuntu hosts running `ssh`; BRANCH-PC (Windows OpenSSH Server). Lab credential `admin` / `nightshift` (privilege 15 on IOS, so the session starts at `#`).
 - **Nested sessions:** the console's session object carries the connection (`sess.ssh = { …, sess: <remote session> }`), possibly several hops deep (Windows → Ubuntu → BRANCH-RTR → EDGE-RTR works). Commands run on the innermost device and are logged with that device as `host` (and `via` the console). `exit`/`logout` on the remote side returns to the previous hop with the client's closing message. The password line is masked in the event log, and `execute()` returns `secret: true` while a password prompt is pending.
 - **Lost paths:** before each command the path of every hop is probed again; if a change on the far end cut it (for example `passive-interface g0/0` on BRANCH-RTR over a session that relies on OSPF), the session drops with a trainer note.
@@ -62,7 +62,7 @@ Follows RFC 2328 (section numbers in the code comments). One process per router,
 - The carrier is a single transparent bridge: cutting the carrier tail (`carrier-b`) brings BRANCH-RTR's port down while EDGE-RTR keeps link to the NTE (no link-loss forwarding), which is the realistic asymmetric case; CDP does not cross the carrier.
 - Debug output appears only in the logging buffer, not asynchronously on the console.
 - SSH: no key exchange or algorithm negotiation (real IOS 15 images offer only `ssh-rsa` host keys, which OpenSSH 8.8+ refuses by default — a real-world pitfall not shown here), no first-connection host-key prompt (known_hosts assumed populated), no session timeouts. A session whose path breaks drops at the next command; real clients freeze until TCP gives up. On Ubuntu SSH sessions the privilege model is not simulated (commands behave as for root). OpenSSH options are a subset (`-l`, `-p`, `-o`, flags ignored). The password is visible in the terminal unless the UI masks input while `secret` is true.
-- `ssh <host>` without `-l` on IOS answers with a labelled note instead of guessing the IOS behaviour.
+- `ssh <host>` without `-l` on IOS answers `% No user specified nor available for SSH client` (known from search extracts). The options `-c`, `-m`, `-o` and `-vrf` are answered with a labelled note.
 
 ## Output wording sources
 
