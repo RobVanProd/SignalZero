@@ -123,7 +123,7 @@ At the desk, read **Work order** first. Select the highlighted station or the bu
 
 For radio surveys choose **Survey** at the wall or the dispatch desk. Check the receiver location. Select **Take sample here** after the repair and repeat at the other stop. Moving the receiver alone records no evidence.
 
-Open **Compare a working line** on a coached briefing. Each of the 60 calls offers three measurements. Compare an example repair with a snapshot of the caller’s network. Try a prediction or use **Show me**. Read the three results together, then take the suggested test into the room. On M01, for instance, the same server can reach its neighbor and lose contact with the router. Only one of those pings needs the uplink. On M52, reception and ward staff need different results for the same web request. The comparisons stay off the shift clock, service record and exam record.
+Open **Compare a working line** on a coached briefing. Each of the 65 calls offers three measurements. Compare an example repair with a snapshot of the caller’s network. Try a prediction or use **Show me**. Read the three results together, then take the suggested test into the room. On M01, for instance, the same server can reach its neighbor and lose contact with the router. Only one of those pings needs the uplink. On M52, reception and ward staff need different results for the same web request. The comparisons stay off the shift clock, service record and exam record.
 
 Use the brief radio exchange to predict an observation before opening a console. Choose either reply to see the reasoning and a check to perform in the room. Both replies are available without penalty. The coach explains what each proposed command measures or changes. No prediction, hint or filled prompt is evidence of a repair. The original `?playtest` flow omits the added radio exchange.
 
@@ -135,7 +135,7 @@ The optional **Call from relief** uses the actual repaired network. The operator
 
 The comparison stays in the latest report, even if the shift goes on. You can predict again or see the measurements immediately. This is a chance to learn what each test proves. It gives no exam points or unguided credit.
 
-All 60 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
+All 65 incidents have an optional step-by-step coach. Act III brings faults from the randomized ticket library into guided practice on the persistent network. Act IV adds a second installation to each ticket. Use the service wall or **M → Remote site**. Its readings depend on the deployed configuration. The site test also needs a working path across the district. Verify both ends after the repairs.
 
 In Act V, **M → Wireless** controls the actual simulated access point. Compare the draft with the live status before applying a change. The receipt for M34 and M35 requires measurements from both physical stops, a fresh adapter reading and a successful guest portal request.
 
@@ -148,6 +148,8 @@ In Act VIII, open **M → Operations**. Correlate timestamps before comparing th
 In Act IX, open **M → Access**. Compare an HTTP denial with a sign-in failure and an unavailable identity service. Check that an allowed action still works after you remove excessive privileges. Match the radio address to the crew’s wired address before disabling the port. Test the certificate against the name customers actually use.
 
 In Act X, open **M → Cloud**. Test the same public address with two different paths. Trace the departure feed to its vendor and catalog before checking each zone under load. Choose a standby, copy schedule and DNS plan for two separate recovery targets. Rehearse a regional outage and watch each client refresh its own cached answer.
+
+In [Act XI](topics/platform-voices.md), open **M → Audio**. Try F43 first to hear how one sender reaches several listeners. Trace the group, VLAN and UDP port at each speaker, then check a desk that should stay quiet. Watch a receiver leave the group and compare the next call. Keep the recording moving without making announcements or captions late. Rehearse both a lost heartbeat and a sustained failure.
 
 | # | Incident | Fault | What a correct fix requires | N10-009 |
 |---|---|---|---|---|
@@ -211,6 +213,11 @@ In Act X, open **M → Cloud**. Test the same public address with two different 
 | M58 | Across the Peer | Incorrect private and return routes, stateless reply blocked | Route both worker subnets, admit replies and exclude the adjacent subnet | 1.3, 1.7, 2.1, 4.3, 5.3, 5.1 |
 | M59 | A Hall Goes Dark | Uneven placement across two zones | Keep peak capacity in either zone alone within the combined budget | 1.3, 1.6, 3.3, 5.4, 5.1 |
 | M60 | The First Train | Slow recovery with old data and an unchanged AAAA record | Meet time and data targets, test both DNS moves and verify both live clients | 1.3, 1.8, 3.3, 3.4, 5.5, 5.1 |
+| M61 | Six Speakers, One Line | A shared line cannot carry six individual copies | Select a multicast group and media port, then test every listener and an excluded desk | 1.4, 1.7, 5.4, 5.1 |
+| M62 | The West Hall | A missing trunk tag and a misplaced receiver | Trace the affected hall and port, carry both required VLANs and keep the unrelated tag out | 2.2, 5.3, 5.1 |
+| M63 | After the Chime | Receivers fall silent after membership ages out | Keep membership fresh and preserve the other listeners when one receiver leaves | 1.4, 3.2, 5.3, 5.1 |
+| M64 | Every Word Counts | An archive burst disrupts audio and captions | Shape the upload and prioritize timely delivery while meeting the archive target | 1.2, 3.2, 5.4, 5.1 |
+| M65 | One Voice on Track Three | The reserve encoder can interrupt or duplicate a call | Rehearse a missed heartbeat and sustained loss, then prove only one source serves audio and captions | 1.6, 2.2, 3.3, 5.4, 5.1 |
 
 ## Field missions
 

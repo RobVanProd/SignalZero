@@ -117,6 +117,11 @@ Choose **Try it at another site** on the incident report. The shift stays paused
 | M58 · ACROSS THE PEER | R34 · The first request works | Why might the first reply get through while later connections fail under the same rule? |
 | M59 · A HALL GOES DARK | R79 · The burst that stayed all night | The service handled the rush. How many workers can the clinic hold without taking the neighboring tenant’s reserve? |
 | M60 · THE FIRST TRAIN | R119 · The rollback clock | When is the last safe moment to abandon a release and still be ready before the next train? |
+| M61 · SIX SPEAKERS, ONE LINE | R57 · Only the subscribed desks | How can the station send one copy to the desks that subscribed and leave the other desks quiet? |
+| M62 · THE WEST HALL | R27 · Same tenant, different color | The station uses a different local tag in the annex. Which identifier needs to agree between the two tunnel endpoints? |
+| M63 · AFTER THE CHIME | R58 · Nearest by policy | If several sites advertise one service address, will a single packet reach every site like a multicast announcement? |
+| M64 · EVERY WORD COUNTS | R76 · A home for the firewall | The branch can host a virtual firewall. Can it forward the whole busy minute without delaying the call? |
+| M65 · ONE VOICE ON TRACK THREE | R04 · A pair that never forms | A standby protects the program source. Would either physical member of the uplink carry the service on its own? |
 
 ## Where to find a particular skill
 

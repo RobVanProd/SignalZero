@@ -162,6 +162,12 @@ The tenant is an application model. It calculates the source seen by a vendor, t
 
 Zone and region tests operate on copies. In the regional exercise the previous DNS lifetime has already elapsed. The test refreshes the last old A and AAAA answers immediately before the move, checks the cached addresses one second before expiry and tries both families at expiry. The time budget includes detection, promotion and a full prepared TTL. This is the stipulated caching scenario. Actual clients, resolvers and replication delays can vary. The data loss bound assumes each scheduled copy completes on time.
 
+## Station announcements
+
+M61–M65 share a [station audio model](topics/platform-voices.md) with six receivers, caption strips, ticket desks and a recording archive. The service wall follows a frame through the trunk, membership table and receiver before checking the media port. A receiver can see packets and still play nothing. The model samples queue delay and counts late packets separately from drops and data held at the sender.
+
+The wall runs departures, congestion and encoder failures on copies. The district network carries the passenger transcript request. A successful transcript shows what happened during one normal call. The other conditions require separate measurements. A configuration edit invalidates those readings. The model uses fixed timing and delivery rules for the exercise and does not generate real audio or multicast traffic.
+
 ## Night Shift generator
 
 The title screen can draw from 42 fault types. Only one assignment at a time uses the physical plant, operations, access or cloud desk. A second fault can affect another part of the same path. The engine tests each fault on its own, checks that a reference repair restores the combination and then asks for fresh evidence after the player's last change. A successful ticket records the recovery and verification. It cannot establish why the player chose the fix. The bare-seed API still uses the original 24-type pool for historical replay. Use `topic: 'any'` to include the new assignments.

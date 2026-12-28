@@ -693,4 +693,29 @@ export const FOLLOW_UP = {
     ask: "When is the last safe moment to abandon a release and still be ready before the next train?",
     compare: "A recovery deadline includes the time needed to reverse a failed change. Reserve that time before scheduling the trial. Check the client transaction and isolation results before approving the wider rollout.",
   },
+  M61: {
+    order: "R57", title: "Only the subscribed desks",
+    ask: "How can the station send one copy to the desks that subscribed and leave the other desks quiet?",
+    compare: "Unicast targets a single destination. A local broadcast reaches the whole broadcast domain. Use the multicast group for the subscribers, then check delivery to a member and silence at a nonmember.",
+  },
+  M62: {
+    order: "R27", title: "Same tenant, different color",
+    ask: "The station uses a different local tag in the annex. Which identifier needs to agree between the two tunnel endpoints?",
+    compare: "On one trunk the VLAN tags must match. Across a VXLAN tunnel the endpoints map their own local tags to a common virtual network identifier. Test the intended tenant and the unrelated tenant.",
+  },
+  M63: {
+    order: "R58", title: "Nearest by policy",
+    ask: "If several sites advertise one service address, will a single packet reach every site like a multicast announcement?",
+    compare: "Group membership determines who receives a multicast stream. With anycast, the routing table selects one destination site for a given path. Read the preferred route before predicting which site will answer.",
+  },
+  M64: {
+    order: "R76", title: "A home for the firewall",
+    ask: "The branch can host a virtual firewall. Can it forward the whole busy minute without delaying the call?",
+    compare: "Prioritizing audio protected the platform when two services competed. A new forwarding device still needs capacity for the combined demand. Check available hosting resources and peak traffic as separate constraints.",
+  },
+  M65: {
+    order: "R04", title: "A pair that never forms",
+    ask: "A standby protects the program source. Would either physical member of the uplink carry the service on its own?",
+    compare: "Redundancy has to work along the whole path. Verify partner identity and an active negotiator for the bundle, then check that both members carry the required VLANs before trusting the spare.",
+  },
 };
