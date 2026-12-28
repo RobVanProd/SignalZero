@@ -1512,7 +1512,7 @@ function badAce(ctx, from, text, { errTok, want }) {
 }
 
 /** `speed` and `duplex` under a subinterface: IOS does not offer them there. Their first letter begins other commands of it. */
-const portOnly = (ctx, word) => ({ lines: [...ctx.caret(ctx.line.toLowerCase().search(/(?<=^(no\s+)?\S)/)).lines, { t: 'note', text: `trainer: ${word} belongs to the physical port, not to a subinterface. Open the port, for example: interface g0/1` }] });
+const portOnly = (ctx, word) => ({ lines: [...ctx.caret(ctx.line.match(/^(no\s+)?\S/i)[0].length).lines, { t: 'note', text: `trainer: ${word} belongs to the physical port, not to a subinterface. Open the port, for example: interface g0/1` }] });
 
 /** Ports named by `interface range`: "g0/9 - 12 , g0/20". Returns { names } or where the text stops naming ports: { bad }. */
 function portRange(dev, text) {

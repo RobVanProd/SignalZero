@@ -125,6 +125,19 @@ test('the curriculum lists every incident with its objectives, and every fault',
   }
 });
 
+test('the script stays readable for an iPhone that stopped at iOS 15', () => {
+  assert.match(read('scripts/build.mjs'), /target: \[[^\]]*'safari15\.4'/, 'the bundler translates what this Safari cannot read');
+  // it cannot translate a regular expression that looks behind: that one stops the whole script, before the title appears
+  const scripts = fs.readdirSync(path.join(ROOT, 'src'), { recursive: true }).filter(f => f.endsWith('.js')).map(f => path.join('src', f));
+  assert.ok(scripts.length > 100);
+  assert.deepEqual(scripts.filter(f => /\(\?<[=!]/.test(read(f))), []);
+  // nor can it mix colors: a shape whose only fill is a mixed one turns black, and what is written on it is gone
+  const css = read('src/ui/exam/exam.css'), plain = css.match(/@supports not \(color:color-mix[^{]*\{([\s\S]*?)\n\}/)[1];
+  const mixed = [...css.matchAll(/^\.xf \.(\w+)[^{\n]*\{[^}\n]*fill:color-mix/gm)].map(m => m[1]);
+  assert.equal(mixed.length, 7);
+  assert.deepEqual(mixed.filter(c => !new RegExp(`\\.${c}\\b`).test(plain)), []);
+});
+
 test('every link from one document to another leads somewhere', () => {
   const bad = [];
   for (const f of ['README.md', ...files('docs')]) {

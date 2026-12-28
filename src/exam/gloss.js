@@ -13,8 +13,8 @@ const HERE = {
   '2.1': { SPF: { t: 'Shortest Path First', m: 'the calculation by which OSPF finds the best path; in DNS the same letters mean something else' } },
 };
 
-/** Whole words, capitals as they are, a plural s allowed. "A" alone is an article. */
-const FIND = new RegExp(`(?<![A-Za-z0-9/.-])(${[...BY.keys()].filter(a => a.length > 1 && !a.includes('(')).sort((a, b) => b.length - a.length).map(a => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(s?)(?![A-Za-z0-9-])`, 'g');
+/** Whole words, capitals as they are, a plural s allowed: what stands before one, the word, the s. "A" alone is an article. */
+const FIND = new RegExp(`(^|[^A-Za-z0-9/.-])(${[...BY.keys()].filter(a => a.length > 1 && !a.includes('(')).sort((a, b) => b.length - a.length).map(a => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(s?)(?![A-Za-z0-9-])`, 'g');
 
 const flat = s => s.toLowerCase().replace(/[-–]/g, ' ');
 
@@ -28,14 +28,14 @@ export const meaning = (id, a) => { const w = HERE[id]?.[a] || BY.get(a); return
 export function gloss(id, text, seen, whole = text) {
   const out = [];
   let at = 0;
-  for (const m of text.matchAll(FIND)) {
-    if (seen.has(m[1])) continue;
-    seen.add(m[1]);
-    const w = meaning(id, m[1]);
+  for (const { index, 0: all, 1: before, 2: a, 3: s } of text.matchAll(FIND)) {
+    if (seen.has(a)) continue;
+    seen.add(a);
+    const w = meaning(id, a), from = index + before.length;
     if (flat(whole).includes(flat(w.t))) continue;
-    if (m.index > at) out.push(text.slice(at, m.index));
-    out.push({ text: m[0], ...w });
-    at = m.index + m[0].length;
+    if (from > at) out.push(text.slice(at, from));
+    out.push({ text: a + s, ...w });
+    at = index + all.length;
   }
   if (at < text.length) out.push(text.slice(at));
   return out;
@@ -44,6 +44,6 @@ export function gloss(id, text, seen, whole = text) {
 /** @returns {{a:string, t:string, m:string}[]} the abbreviations in the blocks of a page, in the order of the alphabet */
 export function abbreviations(id, body) {
   const found = new Set();
-  for (const { v } of texts(body)) for (const m of plain(v).matchAll(FIND)) found.add(m[1]);
+  for (const { v } of texts(body)) for (const m of plain(v).matchAll(FIND)) found.add(m[2]);
   return [...found].sort((a, b) => a.localeCompare(b, 'en')).map(a => meaning(id, a));
 }

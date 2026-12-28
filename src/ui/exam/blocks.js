@@ -16,7 +16,7 @@ function abbr(w) {
 export function rich(text, ctx = {}) {
   return inline(text).flatMap(x => {
     if (x.t === 'b') return h('b', {}, x.v);
-    if (x.t === 'code') return h('code', {}, x.v.split(/((?<![^ ])-\S+)/).filter(Boolean).map(w => (/^-./.test(w) ? h('span', { class: 'nb' }, w) : w))); // "-ano" stays in one piece
+    if (x.t === 'code') return h('code', {}, x.v.split(/( )/).filter(Boolean).map(w => (/^-./.test(w) ? h('span', { class: 'nb' }, w) : w))); // "-ano" stays in one piece
     if (x.t !== 'ref') return ctx.gloss ? ctx.gloss(x.v, plain(text)).flatMap(p => (typeof p === 'string' ? p : abbr(p))) : x.v;
     const o = objective(x.to);
     const label = x.v !== x.to ? x.v : o ? `${o.id} ${o.title}` : ctx.incident?.(x.to)?.name || x.to;

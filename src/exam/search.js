@@ -14,8 +14,9 @@ function source(word, stem) {
 export function search(bank, query, max = 14, stem = false) {
   const typed = query.toLowerCase().split(/\s+/).filter(w => w.length > 1).map(w => source(w, stem));
   if (!typed.length) return [];
-  const words = typed.map(w => ({ some: new RegExp(`(?<![a-z0-9])${w}`, 'gi'), whole: new RegExp(`(?<![a-z0-9])${w}s?(?![a-z0-9])`, 'gi') }));
-  const phrase = { some: new RegExp(`(?<![a-z0-9])${typed.join('[\\s-]+')}`, 'gi') };
+  const start = '(?:^|[^a-z0-9])'; // the character before a word belongs to the match: Safari before 16.4 cannot look behind
+  const words = typed.map(w => ({ some: new RegExp(`${start}${w}`, 'gi'), whole: new RegExp(`${start}${w}s?(?![a-z0-9])`, 'gi') }));
+  const phrase = { some: new RegExp(`${start}${typed.join('[\\s-]+')}`, 'gi') };
   const n = (text, re) => (text.match(re) || []).length;
   // a whole word says more than the beginning of a longer one: "nat" means NAT before it means native
   const count = (text, w) => n(text, w.some) + 4 * n(text, w.whole);
@@ -27,7 +28,7 @@ export function search(bank, query, max = 14, stem = false) {
       const hay = `${s.title} ${all.join(' ')}`;
       if (!words.every(w => n(hay, w.some))) continue;
       const line = all.reduce((best, t) => (worth(t) > worth(best) ? t : best), '');
-      const at = Math.max(0, line.search(n(line, phrase.some) ? phrase.some : words[0].some) - 40);
+      const at = Math.max(0, line.search(n(line, phrase.some) ? phrase.some : words[0].some) - 39);
       out.push({ obj: o.id, id: s.id, title: s.title, score: 40 * worth(s.title) + worth(hay), text: `${at ? '…' : ''}${line.slice(at, at + 110)}…` });
     }
   }

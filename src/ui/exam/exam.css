@@ -212,6 +212,12 @@ td.x-cov{padding:3px 8px 3px 0!important}
 .xf .dv>rect:first-child,.xf .dv>circle:first-child{fill:var(--panel)}
 .xf .dv>circle.a{fill:var(--sodium);stroke:none}
 .xf .dv.on>rect:first-child,.xf .dv.on>circle:first-child{fill:color-mix(in srgb,var(--sodium) 26%,var(--panel))}
+/* Safari before 16.2 cannot mix colors, and a drawing without a fill of its own is black. */
+@supports not (color:color-mix(in srgb,red,red)){
+  .xf .z{fill:none}
+  .xf :is(.fa,.fd,.fg,.fr,.fv),.xf .dv.on>:is(rect,circle):first-child{fill:var(--panel2)}
+  .x-seg .once,.x-points .once i{background:var(--sodium);opacity:.42}
+}
 .xf .dv.off>*{stroke:var(--rule2)}
 .xf .dv>.fr{stroke:var(--fault)}
 

@@ -576,6 +576,7 @@ test('IOS has one sentence for a port, a subinterface or a command that is not t
   rtr.run('interface g0/1.10');
   refused(rtr, 'speed 100', /physical port/);
   refused(rtr, 'no duplex', /physical port/);
+  for (const [line, at] of [['speed 100', 'peed'], ['no speed', 'peed'], ['no duplex', 'uplex']]) assert.equal(text(rtr.run(line)).split('\n')[0].indexOf('^'), `EDGE-RTR(config-subif)#${line}`.indexOf(at), `${line}: the ^ stands under the letter with which no other command goes on`);
   rtr.run('ip access-list extended GUEST-IN');
   refused(rtr, 'no permit tcp any any eq https', /eq 443/);
 });
