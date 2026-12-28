@@ -208,7 +208,7 @@ function buildGrammar(kind) {
     g.add(ex, 'show interfaces status', 'sh-int-status');
     g.add(ex, 'show interfaces trunk', 'sh-int-trunk');
     g.add(ex, 'show vlan brief', 'sh-vlan');
-    g.add(ex, 'show vlan', 'sh-vlan');
+    g.add(ex, 'show vlan', 'sh-vlan', { full: true });
     g.add(ex, 'show spanning-tree', 'sh-stp');
     g.add(ex, 'show spanning-tree vlan <VLAN>', 'sh-stp');
     g.add(ex, 'show spanning-tree summary', 'sh-stp-sum');
@@ -216,10 +216,10 @@ function buildGrammar(kind) {
     g.add(ex, 'show mac address-table interface <IF>', 'sh-mac');
     g.add(ex, 'show mac address-table vlan <VLAN>', 'sh-mac');
     g.add(ex, 'show mac address-table address <WORD:mac>', 'sh-mac');
-    g.add(ex, 'show mac address-table dynamic', 'sh-mac');
-    g.add(ex, 'show mac address-table dynamic interface <IF>', 'sh-mac');
-    g.add(ex, 'show mac address-table dynamic vlan <VLAN>', 'sh-mac');
-    g.add(ex, 'show mac address-table dynamic address <WORD:mac>', 'sh-mac');
+    g.add(ex, 'show mac address-table dynamic', 'sh-mac', { dynamic: true });
+    g.add(ex, 'show mac address-table dynamic interface <IF>', 'sh-mac', { dynamic: true });
+    g.add(ex, 'show mac address-table dynamic vlan <VLAN>', 'sh-mac', { dynamic: true });
+    g.add(ex, 'show mac address-table dynamic address <WORD:mac>', 'sh-mac', { dynamic: true });
     g.add(ex, 'show interfaces <IF> switchport', 'sh-int-sw');
     g.add(ex, 'show interfaces <IF> status', 'sh-int-status');
     g.add(ex, 'show interfaces <IF> trunk', 'sh-int-trunk');
@@ -231,7 +231,7 @@ function buildGrammar(kind) {
     unimpl(ex, 'show ip dhcp snooping binding', 'show ip dhcp snooping');
     unimpl(ex, 'show vlan id <VLAN>', 'show vlan brief');
     for (const t of ['show interfaces switchport', 'show mac address-table count', 'show mac address-table aging-time', 'show port-security', 'show etherchannel summary', 'show storm-control']) unimpl(ex, t);
-    unimpl('exec', 'clear mac address-table dynamic', 'show mac address-table');
+    unimpl('exec', 'clear mac address-table dynamic', 'show mac address-table dynamic');
     for (const t of ['ip default-gateway <IP>', 'errdisable recovery cause <LINE:rest>', 'spanning-tree portfast default', 'mac address-table aging-time <NUM:s>']) known('config', t);
     for (const t of ['switchport port-security', 'switchport port-security <LINE:rest>', 'switchport voice vlan <VLAN>', 'channel-group <LINE:rest>', 'storm-control <LINE:rest>', 'ip dhcp snooping limit rate <NUM:pps>']) known('if', t);
     unimpl(ex, 'show errdisable recovery', 'show interfaces status err-disabled');
@@ -672,22 +672,16 @@ function run(handler, ctx) {
     case 'sh-int-all': for (const p of Object.values(dev.ports)) if (p.kind === 'eth') L.push(...S.showInterface(eng, dev, p.name)); return done();
     case 'sh-int-status': { const t = S.showIntStatus(eng, dev); L.push(...(args.if ? [t[0], ...t.slice(1).filter(l => l.startsWith(`${args.if} `))] : t)); return done(); }
     case 'sh-int-trunk': L.push(...S.showIntTrunk(eng, dev, args.if)); return done();
-    case 'sh-vlan': L.push(...S.showVlanBrief(eng, dev)); return done();
+    case 'sh-vlan': L.push(...(ctx.cmd.full ? S.showVlan : S.showVlanBrief)(eng, dev)); return done();
     case 'sh-stp': L.push(...S.showSpanningTree(eng, dev, args.vlan)); eng.event({ type: 'show', host: dev.id, what: 'stp' }); return done();
     case 'sh-stp-pf': L.push(...S.showPortfast(eng, dev, args.if)); return done();
-    case 'sh-stp-sum': {
-      L.push(`Switch is in ${dev.stp.mode} mode`, `Root bridge for: ${Object.keys(dev.vlans).filter(v => eng.stpInfo?.[v]?.rootOf?.[dev.id] === dev.id).map(v => 'VLAN' + String(v).padStart(4, '0')).join(', ') || 'none'}`);
-      const dis = (dev.stp.disabled || []).map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(',');
-      if (dis) L.push(`Spanning tree disabled for VLANs: ${dis}`);
-      L.push('EtherChannel misconfig guard            is enabled', 'Portfast Default                        is disabled', 'PortFast BPDU Guard Default             is disabled');
-      return done();
-    }
+    case 'sh-stp-sum': L.push(...S.showStpSummary(eng, dev)); return done();
     case 'sh-mac': {
       const f = {};
       if (args.if) f.port = args.if;
       if (args.vlan) f.vlan = args.vlan;
       if (args.mac) f.mac = args.mac.toLowerCase().replace(/[.:-]/g, '');
-      L.push(...S.showMacTable(eng, dev, f));
+      L.push(...S.showMacTable(eng, dev, f, ctx.cmd.dynamic));
       eng.event({ type: 'show', host: dev.id, what: 'mac', filter: f });
       return done();
     }
@@ -730,8 +724,10 @@ function run(handler, ctx) {
     case 'sh-acl-all': L.push(...S.showAccessLists(eng, dev, args.name), ...showIpv6AccessList(eng, dev, args.name)); return done(); // "show access-lists" lists every protocol's
     case 'sh-nat': L.push(...S.showNat(eng, dev)); return done();
     case 'sh-snoop': L.push(...S.showSnooping(eng, dev)); return done();
-    case 'sh-vtp': L.push('VTP Version capable             : 1 to 3', 'VTP version running             : 1', 'VTP Domain Name                 : ', 'VTP Operating Mode              : Transparent', `Number of existing VLANs        : ${Object.keys(dev.vlans).length + 4}`); return done();
+    case 'sh-vtp': L.push(...S.showVtp(eng, dev)); return done();
     case 'tdr-run': {
+      const now = S.ifStatus(eng, dev, dev.ports[args.if] || {});
+      if (now.speed === 10 || now.speed === 100) L.push(`TDR test on ${args.if} will affect link state and traffic`);
       L.push(`TDR test started on interface ${args.if}`, 'A TDR test can take a few seconds to run on an interface', "Use 'show cable-diagnostics tdr' to read the TDR results.");
       dev.tdrRun = dev.tdrRun || {};
       // show reports the last measurement, even if the cord has since moved.
@@ -1102,6 +1098,11 @@ function run(handler, ctx) {
       const trunkForm = /\bt\w*\s*$/i.test(ctx.line);
       for (const p of ifTargets(ctx)) p.portfast = trunkForm ? 'trunk' : true;
       L.push('%Warning: portfast should only be enabled on ports connected to a single', ' host. Connecting hubs, concentrators, switches, bridges, etc... to this', ' interface  when portfast is enabled, can cause temporary bridging loops.', ' Use with CAUTION');
+      if (!trunkForm) { // why the plain form does nothing on a trunk
+        const n = ifTargets(ctx).length;
+        if (n > 1) L.push('', `%Portfast will be configured in ${n} interfaces due to the range command`, ' but will only have effect when the interfaces are in a non-trunking mode.');
+        else L.push('', `%Portfast has been configured on ${longIf(ifTargets(ctx)[0].name)} but will only`, ' have effect when the interface is in a non-trunking mode.');
+      }
       mut(ctx);
       return done();
     }

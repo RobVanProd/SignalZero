@@ -90,7 +90,7 @@ function radios(eng,act) {
       h('div',{},h('samp',{},'Radio   ' + row.bssid),h('samp',{},'Wired   ' + row.uplink)),
       button('Collect ' + row.tag,()=>act('collect',row.tag),'small',{'data-pl':row.tag,disabled:!row.air}))),
     note(state.isolated ? 'The spare’s switch port is disabled. Check the air again.' :
-      'Match the tag to the Ethernet address. Use show mac address-table vlan ' + eng.s.params.vlans.guest + ' at ACCESS-SW to find its port.'),
+      'Match the tag to the Ethernet address. Use show mac address-table dynamic vlan ' + eng.s.params.vlans.guest + ' at ACCESS-SW to find its port.'),
   ];
 }
 

@@ -16,7 +16,7 @@ import { fmtIp6 } from '../engine/ipv6.js';
 
 const QUICK = {
   ios: { router: ['enable', 'show ip interface brief', 'show ip route', 'show running-config', 'show access-lists', 'show ip nat translations', 'show interfaces g0/1', 'show logging', 'show cdp neighbors', 'configure terminal'],
-    switch: ['enable', 'show interfaces status', 'show vlan brief', 'show interfaces trunk', 'show spanning-tree', 'show mac address-table', 'show logging', 'show ip dhcp snooping', 'show processes cpu sorted', 'configure terminal'] },
+    switch: ['enable', 'show interfaces status', 'show vlan brief', 'show interfaces trunk', 'show spanning-tree', 'show mac address-table dynamic', 'show logging', 'show ip dhcp snooping', 'show processes cpu sorted', 'configure terminal'] },
   windows: ['ipconfig /all', 'ipconfig /renew', 'ipconfig /flushdns', 'ipconfig /displaydns', 'ping ', 'tracert ', 'pathping ', 'nslookup ', 'curl -v https://', 'arp -a', 'route print'],
   linux: ['systemctl status isc-dhcp-server', 'journalctl -u isc-dhcp-server', 'systemctl status named', 'cat /etc/dhcp/dhcpd.conf', 'nano /etc/dhcp/dhcpd.conf', 'dhcpd -t -cf /etc/dhcp/dhcpd.conf', 'cat /etc/bind/db.ops.example', 'nano /etc/bind/db.ops.example', 'named-checkzone ops.example /etc/bind/db.ops.example', 'rndc reload', 'dhcp-lease-list', 'ip a', 'ss -tulpn', 'systemctl status nginx', 'cat /etc/netplan/01-netcfg.yaml'],
 };

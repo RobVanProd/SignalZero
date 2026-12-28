@@ -159,7 +159,7 @@ export const OFFERS_LESSON={
       id:'locate',kind:'task',title:'Trace the source to a jack',support:'guided',focus:'SW1',
       body:['Find the Ethernet source of the selected ACK in the last capture. Use the switch’s MAC address table to map that source to a port. Compare it with the site plan.'],
       goal:'Read the MAC address table and the current DHCP snooping settings on SW1.',
-      commands:[sw('show mac address-table',['mac address-table','Find 0200.0000.0a12, the source of the selected ACK. Read across to the port.']),trust],
+      commands:[sw('show mac address-table dynamic',['mac address-table dynamic','Learned addresses only. Find 0200.0000.0a12, the source of the selected ACK. Read across to the port.']),trust],
       done:c=>seen(c,'mac') && seen(c,'inspection'),
       learned:['The source was on Gi0/2, where PC-B is connected. The switch knew its VLAN and relay port but DHCP snooping was disabled globally.'],
     },

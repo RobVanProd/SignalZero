@@ -609,7 +609,7 @@ export const MISSIONS = [
     },
     hints: [
       'At GUEST-KIOSK, "ipconfig /all". Look at "DHCP Server" and "Default Gateway". Do they belong to this network?',
-      'Something on the guest VLAN answers DHCP before our relay can. Find its port from the switch: "show mac address-table vlan 30" (or "interface g0/9", "g0/10"...). The rogue\'s MAC will be on a lobby jack, not on Gi0/1 or Gi0/6.',
+      'Something on the guest VLAN answers DHCP before our relay can. Find its port from the switch: "show mac address-table dynamic vlan 30" (or "interface g0/9", "g0/10"...). The rogue\'s MAC will be on a lobby jack, not on Gi0/1 or Gi0/6.',
       'Contain: shut that port, then "exit" (the next commands belong at the (config)# prompt). Prevent: DHCP snooping on ACCESS-SW: "ip dhcp snooping", "ip dhcp snooping vlan 30", "no ip dhcp snooping information option" (our server sits behind an IOS relay, EDGE-RTR; snooping inserts option 82 with giaddr 0, which that relay drops by default), then trust only the uplink where legitimate offers arrive: "interface g0/1", "ip dhcp snooping trust". Then "ipconfig /release" and "ipconfig /renew" on the kiosk.',
     ],
     debrief: {

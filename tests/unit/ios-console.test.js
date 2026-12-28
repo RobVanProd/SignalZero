@@ -320,6 +320,82 @@ test('no trunk is up: "show interfaces trunk" is empty, and the trainer says why
   assert.match(notes(r), /no port of this switch is up as a trunk/);
 });
 
+test('a trunk without link shows its access VLAN in the status and in show vlan; a trunk that is up is in no VLAN', () => {
+  const { eng, run } = consoleOn('ACCESS-SW', 11);
+  run('enable');
+  assert.match(text(run('show interfaces status')), /^Gi0\/23 .* connected +trunk /m);
+  assert.doesNotMatch(text(run('show vlan brief')), /Gi0\/23/);
+  eng.s.devices['ACCESS-SW'].ports['Gi0/23'].adminUp = false;
+  eng.mutated('test');
+  assert.match(text(run('show interfaces status')), /^Gi0\/23 .* disabled +1 /m);
+  assert.match(text(run('show vlan brief')).split('\n10 ')[0], /Gi0\/23/, 'in the row of VLAN 1');
+});
+
+test('show interfaces: a dead port shows its fixed duplex and speed, and when it was last heard', () => {
+  const { eng, run } = consoleOn('ACCESS-SW', 11);
+  run('enable', 'configure terminal', 'interface g0/12', 'speed 10', 'duplex half', 'end');
+  assert.match(text(run('show interfaces g0/12')), /^  Half-duplex, 10Mb\/s, media type/m);
+  assert.match(text(run('show interfaces g0/13')), /^  Auto-duplex, Auto-speed, media type/m);
+  assert.match(text(run('show interfaces g0/13')), /^  Last input never, output never, output hang never$/m);
+  assert.match(text(run('show interfaces g0/2')), /^  Last input never, output 00:00:0\d, /m, 'a switch forwards the frames of a PC, it does not receive them itself');
+  const up = text(run('show interfaces g0/23'));
+  assert.match(up, /^  Last input 00:00:0\d, output 00:00:0\d, /m, 'another Cisco device sends CDP and BPDUs');
+  assert.match(up, /fifo\n  Output queue: 0\/40 \(size\/max\)\n/);
+  assert.equal(/\((\d+) multicasts\)/.exec(up)[1], /watchdog, (\d+) multicast/.exec(up)[1]);
+  assert.match(up, /pause input\n     0 input packets with dribble condition detected\n/);
+  eng.s.devices['ACCESS-SW'].ports['Gi0/2'].adminUp = false;
+  eng.mutated('test');
+  eng.advance(600);
+  assert.match(text(run('show interfaces g0/2')), /^  Last input never, output 00:10:0\d, /m, 'silent since the link went down');
+});
+
+test('show spanning-tree: Shr on a half-duplex port; the summary counts port states and names the root as ranges', () => {
+  const { eng, run } = consoleOn('ACCESS-SW');
+  run('enable', 'configure terminal', 'interface g0/2', 'speed 100', 'duplex half', 'end');
+  eng.advance(60);
+  assert.match(text(run('show spanning-tree vlan 10')), /^Gi0\/2 .* Shr/m);
+  assert.match(text(run('show spanning-tree vlan 10')), /^Gi0\/3 .* P2p/m);
+  const sum = text(run('show spanning-tree summary')).split('\n');
+  assert.match(sum[1], /^Root bridge for: VLAN0010, VLAN0020, VLAN0030, VLAN0040-VLAN0041$/);
+  assert.ok(sum.includes('EtherChannel misconfig guard is enabled') && sum.includes('UplinkFast                   is disabled'));
+  const head = sum.find(l => l.startsWith('Name ')), row = sum.find(l => l.startsWith('VLAN0010 ')), total = sum.at(-1);
+  assert.equal(row.length, head.length, 'the numbers end where their headings end');
+  const active = (text(run('show spanning-tree vlan 10')).match(/^Gi\S+ .*FWD/gm)).length;
+  assert.deepEqual(row.trim().split(/\s+/).slice(1).map(Number), [0, 0, 0, active, active]);
+  assert.match(total, /^5 vlans /);
+  run('configure terminal', 'no spanning-tree vlan 1-4094', 'end');
+  const none = run('show spanning-tree summary');
+  assert.match(text(none), /^Root bridge for: none$/m);
+  assert.doesNotMatch(text(none), /VLAN00|disabled for VLANs/);
+  assert.match(notes(none), /no VLAN has a running spanning tree/);
+});
+
+test('show spanning-tree summary: under Rapid PVST+ a port that is not yet learning counts as blocking', () => {
+  const { eng, run } = consoleOn('ACCESS-SW', 11);
+  run('enable', 'configure terminal', 'interface g0/23', 'shutdown', 'no shutdown', 'end');
+  const dev = eng.s.devices['ACCESS-SW'];
+  assert.equal(dev.stp.mode, 'rapid-pvst');
+  const cols = () => text(run('show spanning-tree summary')).split('\n').at(-1).trim().split(/\s+/).slice(2).map(Number);
+  assert.equal(cols()[1], 0, 'no port is "listening"');
+  assert.equal(cols().slice(0, 4).reduce((a, b) => a + b), cols()[4]);
+});
+
+test('cable test: the pair table names the speed of the link that was measured, also from a sample of an older save', () => {
+  const { eng, run } = consoleOn('ACCESS-SW');
+  const table = port => text(run(`show cable-diagnostics tdr interface ${port}`));
+  assert.doesNotMatch(text(run('enable', 'test cable-diagnostics tdr interface g0/5')), /will affect/);
+  run('test cable-diagnostics tdr interface g0/12');
+  eng.advance(10);
+  assert.match(table('g0/5'), /^Gi0\/5 +1000M Pair A +3 +\+\/- 10 meters Pair A +Normal$/m);
+  assert.match(table('g0/12'), /^Gi0\/12 +auto +Pair A +\d+ +\+\/- 4  meters /m);
+  for (const s of Object.values(eng.s.devices['ACCESS-SW'].tdrRun)) delete (s.sample || s).speed;
+  assert.match(table('g0/5'), /^Gi0\/5 +auto +Pair A/m);
+  run('configure terminal', 'interface g0/5', 'speed 100', 'end');
+  assert.match(text(run('test cable-diagnostics tdr interface g0/5')), /^TDR test on Gi0\/5 will affect link state and traffic\nTDR test started/);
+  eng.advance(10);
+  assert.match(table('g0/5'), /^Gi0\/5 +100M +Pair A +3 +\+\/- 4  meters /m);
+});
+
 test('leaving configuration mode is logged, with the user and address of a remote session; exec mode logs nothing', () => {
   const { eng, run } = consoleOn('ACCESS-SW', 11);
   const log = eng.s.devices['ACCESS-SW'].logging, since = log.length;
@@ -345,6 +421,53 @@ test('show logging: the head of the printout, and how many messages each target 
   assert.equal(out.length, 9 + n);
 });
 
+test('show processes cpu: the rows add up to what the interrupts leave of the total; a router has no processes of a switch', () => {
+  for (const [dev, mission] of [['ACCESS-SW', 0], ['EDGE-RTR', 0], ['ACCESS-SW', 5]]) {
+    const { run } = consoleOn(dev, mission, mission === 0);
+    const out = text(run('enable', 'show processes cpu'));
+    const [, total, irq] = /five seconds: (\d+)%\/(\d+)%/.exec(out).map(Number);
+    const rows = [...out.matchAll(/^ *\d+ +\d+ +\d+ +\d+ +([\d.]+)% /gm)].reduce((n, m) => n + Number(m[1]), 0);
+    assert.ok(Math.abs(total - irq - rows) < 0.6, `${dev}: ${total}% / ${irq}%, rows ${rows}`);
+    if (mission) { assert.equal(total, 99); assert.match(out.split('\n')[2], /ARP Input$/); }
+    assert.equal(/Hulc|HLFM|hpm|Spanning/.test(out), dev !== 'EDGE-RTR');
+  }
+});
+
+test('PortFast says where it has an effect: one port by name, a range by number, the trunk form not at all', () => {
+  const { run } = consoleOn('ACCESS-SW');
+  run('enable', 'configure terminal', 'interface g0/14');
+  assert.match(text(run('spanning-tree portfast')), /CAUTION\n\n%Portfast has been configured on GigabitEthernet0\/14 but will only\n have effect when the interface is in a non-trunking mode\.$/);
+  assert.match(text(run('spanning-tree portfast trunk')), /CAUTION$/);
+  assert.match(text(run('interface range g0/14 - 16', 'spanning-tree portfast')), /\n\n%Portfast will be configured in 3 interfaces due to the range command\n but will only have effect when the interfaces are in a non-trunking mode\.$/);
+});
+
+test('show mac address-table begins with the 20 addresses of the switch itself; "dynamic" leaves them out', () => {
+  const { run } = consoleOn('ACCESS-SW');
+  run('enable');
+  const own = line => (text(run(line)).match(/STATIC +CPU$/gm) || []).length, total = line => Number(/criterion: (\d+)/.exec(text(run(line)))[1]);
+  assert.equal(own('show mac address-table'), 20);
+  assert.match(text(run('show mac address-table')), /^ All    0100\.0ccc\.cccc    STATIC      CPU$/m);
+  assert.match(text(run('show mac address-table vlan 10')), /^  10    ffff\.ffff\.ffff    STATIC      CPU$/m);
+  for (const filter of ['dynamic', 'interface g0/2', 'address 0242.1a00.0901', 'dynamic vlan 10']) assert.equal(own(`show mac address-table ${filter}`), 0, filter);
+  assert.equal(total('show mac address-table'), total('show mac address-table dynamic') + 20);
+});
+
+test('show vlan adds the type table to the brief one; the reserved VLANs and VLAN 1 keep their names', () => {
+  const { run } = consoleOn('ACCESS-SW');
+  const long = text(run('enable', 'show vlan'));
+  assert.ok(long.startsWith(text(run('show vlan brief'))));
+  assert.match(long, /^10   enet  100010     1500  -      -      -        -    -        0      0$/m);
+  assert.match(long, /^1004 fdnet 101004     1500  -      -      -        ieee -        0      0$/m);
+  assert.match(long, /\nRemote SPAN VLANs\n-{78}\n\nPrimary Secondary Type +Ports\n/);
+  run('configure terminal', 'vlan 1002');
+  assert.match(notes(run('name OURS')), /VLAN 1002 keeps its name/);
+  assert.equal(text(run('no vlan 1002')), '%Default VLAN 1002 may not be deleted.');
+  assert.match(notes(run('vlan 1', 'name OURS')), /VLAN 1 keeps its name/);
+  const brief = text(run('do show vlan brief'));
+  assert.equal(brief.match(/^1002 /gm).length, 1);
+  assert.match(brief, /^1    default /m);
+});
+
 test('a VLAN with its default name has no name line in the configuration', () => {
   const { run } = consoleOn('ACCESS-SW');
   const conf = text(run('enable', 'configure terminal', 'vlan 60', 'end', 'show running-config'));
@@ -360,4 +483,22 @@ test('a switch prints its configuration in the order of a Catalyst', () => {
   assert.ok(!order.includes(-1), String(order));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.match(conf.join('\n'), /secret 5 \$1\$\w{4}\$[./\w]{22}\n/, 'the shape of a type 5 hash');
+});
+
+test('neighbors by CDP: the letters stand at the right edge of their column, a switch prints no total and a router does', () => {
+  const { run } = consoleOn('ACCESS-SW', 11);
+  const out = text(run('enable', 'show cdp neighbors')), detail = text(run('show cdp neighbors detail'));
+  assert.match(out, /^DIST-SW-B +Gig 0\/23 +\d+ +S I   WS-C3560G Gig 0\/23$/m);
+  assert.doesNotMatch(out + detail, /Total cdp/);
+  assert.match(detail, /advertisement version: 2\nProtocol Hello:  OUI=0x00000C, Protocol ID=0x0112; payload len=27, value=0{8}F{8}010221FF0{12}[\dA-F]{12}FF0000\nVTP/);
+  assert.match(text(consoleOn('EDGE-RTR').run('enable', 'show cdp neighbors')), /\n\nTotal cdp entries displayed : 1$/);
+});
+
+test('show vtp status and show ip dhcp snooping: the lines of a Catalyst', () => {
+  const { run } = consoleOn('ACCESS-SW', 11);
+  const vtp = text(run('enable', 'show vtp status'));
+  assert.match(vtp, /\n\nFeature VLAN:\n-{14}\nVTP Operating Mode {16}: Transparent\nMaximum VLANs supported locally   : 1005\nNumber of existing VLANs          : \d+\nConfiguration Revision            : 0\n/);
+  const snoop = text(run('show ip dhcp snooping'));
+  assert.doesNotMatch(snoop, /gleaning/);
+  assert.match(snoop, /\nDHCP snooping is configured on the following L3 Interfaces:\nInsertion of option 82/);
 });

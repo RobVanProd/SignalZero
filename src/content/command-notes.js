@@ -15,7 +15,7 @@ const notes = {
   'curl -4 -i https://board.example.net/departures': 'Use IPv4 and show the response status. Look for a serving zone and actual departures.',
   'curl -6 -i https://board.example.net/departures': 'Use only the IPv6 path and show the response status. Check the two lines returned by the service.',
   'show power inline': 'Read the power policy and actual allocation separately. A class 2 phone can reserve 7 W at the switch.',
-  'show mac address-table vlan 30': 'Match the Ethernet MAC from the facilities record to the port where the switch learned it.',
+  'show mac address-table dynamic vlan 30': 'Match the Ethernet MAC from the facilities record to the port where the switch learned it.',
   'curl -i https://clinic.ops.example/rota': 'Print the status and body from the rota. A 401 means this gateway needs a valid session. A 503 can mean the identity service is unavailable.',
   'curl -i https://clinic.ops.example/rounds': 'Read the status at the current desk. The ward needs a 200. Reception should receive a deliberate 403.',
   'show ntp associations': 'Find configured peers. A star beside a peer marks the selected reference. Zero reach means none of the last polls succeeded.',
