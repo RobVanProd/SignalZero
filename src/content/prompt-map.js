@@ -14,6 +14,10 @@ const areas = {
   acl6: ['IPv6 access list', 'Select a named IPv6 list to edit its entries. Check which address family you are testing.'],
 };
 
+// A section with a prompt of its own that the console opens and does not simulate, such as a DHCP pool on a router.
+const outside = ['Unsupported section', 'This part of the configuration is outside the simulator. Correct lines are accepted here and change nothing.'];
+const areaOf = mode => areas[mode] || (mode.startsWith('section-') ? outside : undefined);
+
 function selection(s) {
   const ctx = s.ctx;
   if (ctx.range) return ctx.range.join(', ');
@@ -30,8 +34,8 @@ function iosMap(d,s) {
     ['exec', base + '#', 'Privileged EXEC', 'Read the running configuration here. Use configure terminal to edit live settings or disable to return to >.'],
     ['config', base + '(config)#', 'Global configuration', 'Changes take effect on the running device. Choose a specific interface or section. Use end to return to #.'],
   ];
-  if (areas[s.mode]) {
-    const [name,tip] = areas[s.mode];
+  if (areaOf(s.mode)) {
+    const [name,tip] = areaOf(s.mode);
     const target = selection(s);
     const suffix = s.ctx.sub ? 'subif' : s.ctx.range ? 'if-range' : 'if';
     rows.push([s.mode, null, name + (target ? ' · ' + target : ''),

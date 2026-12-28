@@ -8,7 +8,7 @@ import { longIf, canonIf, parentIf, portDefaults } from '../engine/model.js';
 import { initialTtl } from '../engine/trace.js';
 import { l3Ifaces } from '../engine/routing.js';
 import { addIpv6Grammar, runIpv6, answerPing6, OIF_PROMPT } from './ios-ipv6.js'; // ---- ipv6
-import { NOT_SIMULATED } from './ios-known.js';
+import { NOT_SIMULATED, SECTIONS, sectionOf } from './ios-known.js';
 import { remark } from './shell.js';
 import { showIpv6AccessList } from './ios-show6.js';
 import { addOspfGrammar, addLineGrammar, ospfHandle, confirmAnswer } from './ios-ospf.js'; // ---- ospf (Act II)
@@ -28,9 +28,12 @@ function promptFor(dev, sess) {
     case 'acl6': return `${h}(config-ipv6-acl)#`; // ---- ipv6
     case 'router-ospf': return `${h}(config-router)#`;
     case 'line': return `${h}(config-line)#`;
-    default: return `${h}#`;
+    default: { const s = SECTIONS[sess.mode.slice(SECTION.length)]; return s ? `${h}(${s[0]})#` : `${h}#`; }
   }
 }
+
+/** The mode of a section that is not simulated is this and its key in SECTIONS. */
+const SECTION = 'section-';
 
 // ------------------------------------------------------------------ ACE parsing
 function parseAddrSpec(toks, i) {
@@ -205,7 +208,20 @@ function buildGrammar(kind) {
   for (const t of ['show interfaces description', 'show protocols', 'show users', 'show privilege', 'show history', 'show inventory', 'show line', 'show ip ssh', 'terminal monitor']) unimpl(ex, t);
   for (const t of ['show memory', 'reload', 'debug ip <LINE:rest>', 'telnet <LINE:rest>', 'clear arp-cache']) unimpl('exec', t);
   for (const t of ['username <LINE:rest>', 'enable secret <LINE:rest>', 'banner motd <LINE:rest>', 'service password-encryption', 'logging buffered <LINE:rest>', 'snmp-server <LINE:rest>', 'ip name-server <LINE:rest>']) known('config', t);
-  for (const t of ['interface loopback <NUM:n>', 'interface vlan <VLAN>']) g.add(['config', 'if', 'if-ghost'], t, 'if-ghost');
+  const ghosts = ['loopback <NUM:n>', 'vlan <VLAN>', kind === 'switch' ? 'port-channel <NUM:n>' : 'tunnel <NUM:n>'];
+  for (const t of ghosts) { g.add(['config', 'if', 'if-ghost'], `interface ${t}`, 'if-ghost'); g.add(['config', 'if', 'if-ghost'], `no interface ${t}`, 'no-interface'); }
+  for (const [key, [, lines]] of Object.entries(SECTIONS)) {
+    const m = SECTION + key;
+    g.add(m, 'exit', 'sub-exit');
+    g.add(m, 'end', 'end');
+    g.add(m, 'do <LINE:cmd>', 'do');
+    for (const t of lines.split(', ')) {
+      const [line, opens] = t.split(/>(?=[a-z]+$)/), full = line.replace('*', '<LINE:rest>');
+      g.add(m, full, 'unimpl', { opens });
+      if (!line.startsWith('no ')) g.add(m, `no ${full}`, 'unimpl');
+      if (/ \*$/.test(line)) g.add(m, `no ${line.slice(0, -2)}`, 'unimpl');
+    }
+  }
   if (kind === 'switch') {
     g.add(ex, 'show interfaces status', 'sh-int-status');
     g.add(ex, 'show interfaces trunk', 'sh-int-trunk');
@@ -282,8 +298,6 @@ function buildGrammar(kind) {
   g.add(cfg, 'no hostname', 'hostname');
   g.add(cfg, 'no hostname <WORD:old>', 'hostname');
   g.add([cfg, 'if', 'if-ghost'], 'no interface <IF>', 'no-interface');
-  g.add([cfg, 'if', 'if-ghost'], 'no interface vlan <VLAN>', 'no-interface');
-  g.add([cfg, 'if', 'if-ghost'], 'no interface loopback <NUM:n>', 'no-interface');
   g.add(cfg, 'lldp run', 'lldp');
   g.add(cfg, 'no lldp run', 'lldp');
   g.add(['config', 'if', 'acl-ext', 'acl-std', 'vlan'], 'interface <IF>', 'interface');
@@ -556,12 +570,17 @@ function openQuestion(sess) {
   return sess.confirm;
 }
 
+const PORT_LINES = /^(no )?(switchport|spanning-tree|speed|duplex|power|channel-|media-type|storm-control|encapsulation|lacp|udld|dot1x|mab|mdix|flowcontrol|srr-queue|negotiation|lldp|cdp)/;
+
+/** Interfaces that exist in software only: real, not modelled. */
+const NOT_MODELLED = { switch: /^(Vl|Lo|Po)/, router: /^(Vl|Lo|Tu)/ };
+
 const NO_SUCH_PORT = { t: 'note', text: 'trainer: this device has no such interface. show ip interface brief lists the ones it has.' };
 
 /** A port in an otherwise valid line that this device does not have: for IOS a mistake in the line like any other. */
 function wrongPort(dev, m) {
   if (['interface', 'no-interface'].includes(m.cmd.handler)) return null; // they say more, or make the subinterface
-  if (dev.kind === 'switch' && /^Vl/.test(m.args.if)) { m.cmd = { ...m.cmd, handler: 'unimpl' }; return null; } // it has VLAN interfaces; this image does not model them
+  if (NOT_MODELLED[dev.kind].test(m.args.if) && !/^Lo/.test(m.args.if)) { m.cmd = { ...m.cmd, handler: 'unimpl' }; return null; }
   const name = Object.keys(m.args).find(k => m.cmd.spec.some(s => s.name === k && /^(IF|NH6?)$/.test(s.arg)) && /^[A-Z]/.test(m.args[k]) && !hasPort(dev, m.args[k]));
   return name ? { at: m.at[name] } : null;
 }
@@ -584,7 +603,8 @@ export function iosExecute(eng, sess, raw, before = null) {
   if (line.endsWith('?')) {
     const word = /^\s*(?:sh|show|do)\b.*\|\s*(\S*)\?$/i.exec(line);
     if (word) return { lines: Object.entries(FILTERS).filter(([k]) => k.startsWith(word[1].toLowerCase())).map(([k, v]) => `  ${k.padEnd(9)} ${v}`), prompt, keep: line.slice(0, -1) };
-    const h = g.helpFor(sess.mode, line.slice(0, -1));
+    let h = g.helpFor(sess.mode, line.slice(0, -1));
+    if (sess.mode.startsWith(SECTION) && h.length) h = [...h.map(l => (/^ {2}(do|end|exit|no) /.test(l) ? l : l.replace(/^( {2}\S+).*/, '$1'))), remark('training image: this section is not simulated. The list may be incomplete.')];
     return { lines: h.length ? h : ['% Unrecognized command'], prompt, keep: line.slice(0, -1) };
   }
   let pipe = null;
@@ -594,9 +614,15 @@ export function iosExecute(eng, sess, raw, before = null) {
   let m = g.match(sess.mode, line);
   // IOS falls back to global configuration when a sub-mode does not know the command (that is how a pasted config works).
   if (m.error === 'invalid' && !['user', 'exec', 'config'].includes(sess.mode)) {
-    const up = g.match('config', line);
-    if (!up.error) { m = up; sess.mode = 'config'; sess.ctx = {}; }
-    else if (up.error !== 'invalid' || up.pos > m.pos) m = up; // the line got further there
+    const from = sess.mode, port = sess.ctx.ghost;
+    for (const mode of SECTIONS[from.slice(SECTION.length)]?.[2] ? [sess.ctx.from, 'config'] : ['config']) {
+      const up = g.match(mode, line);
+      if (!up.error) { m = up; sess.mode = mode; sess.ctx = {}; break; }
+      if (up.error !== 'invalid' || up.pos > m.pos) m = up; // the line got further there
+    }
+    // On an interface that is not modelled every line of an interface is taken and changes nothing, except those that only a port has.
+    const own = m.error && from === 'if-ghost' ? g.match('if', line) : m;
+    if (own.ok && m.error && (port === 'port-channel' || !PORT_LINES.test(own.cmd.template))) m = own.cmd.handler === 'unimpl' ? own : { ...own, cmd: { ...own.cmd, handler: 'noop' } };
   }
   const badPort = (pos, say = NO_SUCH_PORT) => {
     const typed = /^\S*/.exec(line.slice(pos))[0], n = portFit(dev, typed);
@@ -661,7 +687,7 @@ function run(handler, ctx) {
     case 'conf-ask': sess.confirm = { kind: 'configure', prompt: 'Configuring from terminal, memory, or network [terminal]? ' }; return done();
     case 'end': sess.mode = 'exec'; sess.ctx = {}; return done();
     case 'cfg-exit': sess.mode = 'exec'; sess.ctx = {}; return done();
-    case 'sub-exit': sess.mode = 'config'; sess.ctx = {}; return done();
+    case 'sub-exit': sess.mode = SECTIONS[sess.mode.slice(SECTION.length)]?.[2] ? sess.ctx.from : 'config'; sess.ctx = {}; return done();
     case 'do': {
       const saved = sess.mode;
       sess.mode = 'exec';
@@ -682,7 +708,12 @@ function run(handler, ctx) {
     }
     case 'sh-ipint': L.push(...S.showIpInterface(eng, dev, args.if)); return done();
     case 'sh-route-entry': L.push(...S.showIpRouteEntry(eng, dev, args.ip)); eng.event({ type: 'show', host: dev.id, what: 'route' }); return done();
-    case 'unimpl': note(`training image: "${ctx.line}" is valid IOS but is not simulated here.${ctx.cmd.alt ? ` Try: ${ctx.cmd.alt}` : ''}`); return done();
+    case 'unimpl': {
+      const to = /^no\s/i.test(ctx.line) ? null : ctx.cmd.opens ?? sectionOf(ctx.cmd.template, args.rest);
+      if (to) { sess.ctx = { from: sess.mode }; sess.mode = SECTION + to; }
+      note(`training image: "${ctx.line}" is valid IOS but is not simulated here.${ctx.cmd.alt ? ` Try: ${ctx.cmd.alt}` : to ? ' Lines typed in this section change nothing. exit leaves it.' : ''}`);
+      return done();
+    }
     case 'sh-start': {
       eng.event({type:'show',host:dev.id,what:'startup'});
       L.push(...S.startupConfig(eng, dev));
@@ -837,7 +868,7 @@ function run(handler, ctx) {
     case 'interface': {
       const name = args.if;
       const parent = parentIf(name);
-      if (/^(Vl|Lo)/.test(name) && !dev.ports[parent]) return ghostInterface(ctx, note, done);
+      if (NOT_MODELLED[dev.kind].test(name) && !dev.ports[parent]) return ghostInterface(ctx, note, done);
       if (!dev.ports[parent] || dev.ports[parent].kind === 'console') return ctx.badPort(ctx.at.if);
       if (name !== parent) {
         if (dev.kind !== 'router') return ctx.badPort(ctx.at.if, { t: 'note', text: 'trainer: a port of this switch takes no subinterfaces. They exist on routers.' });
@@ -856,7 +887,7 @@ function run(handler, ctx) {
     case 'if-ghost': return ghostInterface(ctx, note, done);
     case 'no-interface': {
       const name = args.if;
-      if (!name || !dev.ports[parentIf(name)]) { note(`training image: "${ctx.line}" is valid IOS. Vlan and Loopback interfaces are not simulated here, so nothing has changed.`); return done(); }
+      if (!name || !dev.ports[parentIf(name)]) { note(`training image: "${ctx.line}" is valid IOS. Such interfaces are not simulated here, so nothing has changed.`); return done(); }
       if (name === parentIf(name)) { L.push('% Removal of physical interfaces is not permitted.'); return done(); }
       if (!dev.subifs[name]) return ctx.badPort(ctx.at.if);
       delete dev.subifs[name];
@@ -1201,7 +1232,7 @@ function run(handler, ctx) {
 /** `interface Vlan1`: a real interface this image does not model. Leaves the previous interface, so its lines cannot land there. */
 function ghostInterface(ctx, note, done) {
   ctx.sess.mode = 'if-ghost';
-  ctx.sess.ctx = {};
+  ctx.sess.ctx = { ghost: /^Po/.test(ctx.args.if) || ctx.cmd.spec[1].kw === 'port-channel' ? 'port-channel' : 'other' };
   note(`training image: "${ctx.line}" is valid IOS but is not simulated here. Lines typed for it are accepted and change nothing.`);
   return done();
 }

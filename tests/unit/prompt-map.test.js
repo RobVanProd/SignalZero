@@ -59,3 +59,16 @@ test('the guide reports the active operating system and ignores failed probes, n
   assert.equal(promptMap(lab.eng,sess).id,'SRV');
   assert.ok(promptMap(lab.eng,sess).remote);
 });
+
+test('a section that is not simulated is named as one, and its correct lines are not called mistakes', () => {
+  const lab = new LessonRun(lessonById('L05'),{startAt:'allow'});
+  if (lab.phase==='predict') lab.predict(0);
+  const sw = line=>send(lab,'SW1',line);
+  sw('enable'); sw('configure terminal');
+  const there = sw('mac access-list extended M1');
+  assert.equal(there.current,'Unsupported section');
+  assert.equal(there.rows.filter(r=>r.here).length,1);
+  assert.equal(sw('permit any any').issue,undefined);
+  assert.ok(sw('prmit any any').issue);
+  assert.equal(sw('exit').current,'Global configuration');
+});

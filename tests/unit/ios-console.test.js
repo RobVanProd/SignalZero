@@ -322,3 +322,34 @@ test('IOS has one sentence for a port, a subinterface or a command that is not t
   rtr.run('ip access-list extended GUEST-IN');
   refused(rtr, 'no permit tcp any any eq https', /eq 443/);
 });
+
+test('a section that is not simulated still opens its prompt: correct lines get the note, mistyped ones the ^, exit leads back', () => {
+  const c = consoleOn('EDGE-RTR'), { sess, run } = c, sw = consoleOn('ACCESS-SW');
+  const noted = (on, line, prompt) => { const r = on.run(line); assert.equal(text(r), '', line); assert.match(notes(r), /is valid IOS but is not simulated here/, line); if (prompt) assert.equal(r.prompt, prompt, line); };
+  run('enable', 'configure terminal');
+  noted(c, 'ip dhcp pool STAFF', 'EDGE-RTR(dhcp-config)#');
+  for (const line of ['network 10.42.99.0 255.255.255.0', 'default-router 10.42.99.1', 'dns-server 10.42.10.10', 'no default-router', 'lease 0 8']) noted(c, line, 'EDGE-RTR(dhcp-config)#');
+  assert.equal(pointed(c, 'netwrok 10.42.99.0 255.255.255.0'), 'rok 10.42.99.0 255.255.255.0');
+  assert.match(text(run('?')), /^ {2}default-router$/m);
+  assert.equal(run('exit').prompt, 'EDGE-RTR(config)#');
+  noted(c, 'no ip dhcp pool STAFF', 'EDGE-RTR(config)#');
+  for (const [line, mode] of [['router rip', 'config-router'], ['network 10.0.0.0', 'config-router'], ['router bgp 65000', 'config-router'], ['neighbor 172.16.42.2 remote-as 65001', 'config-router'], ['ip sla 1', 'config-ip-sla'], ['icmp-echo 10.42.10.1', 'config-ip-sla-echo'],
+    ['route-map NAT permit 10', 'config-route-map'], ['match ip address 1', 'config-route-map'], ['class-map match-any VOICE', 'config-cmap'], ['policy-map WAN', 'config-pmap'], ['class VOICE', 'config-pmap-c'], ['priority percent 20', 'config-pmap-c'],
+    ['crypto isakmp policy 10', 'config-isakmp'], ['encryption aes 256', 'config-isakmp'], ['crypto isakmp key X address 10.0.0.1', 'config'], ['key chain K', 'config-keychain'], ['key 1', 'config-keychain-key'], ['ipv6 router ospf 1', 'config-rtr'], ['line aux 0', 'config-line']]) noted(c, line, `EDGE-RTR(${mode})#`);
+  run('policy-map WAN', 'class VOICE');
+  assert.equal(run('exit').prompt, 'EDGE-RTR(config-pmap)#', 'a class lies inside its policy');
+  assert.equal(run('hostname R1').prompt, 'R1(config)#', 'what global configuration knows is taken there');
+  assert.equal(run('router rip', 'end').prompt, 'R1#');
+  assert.equal(run('configure terminal', 'interface Tunnel0').prompt, 'R1(config-if)#');
+  noted(c, 'tunnel source g0/0');
+  assert.equal(text(run('ip ospf cost 10')), '', 'a line for an interface that is not modelled');
+  assert.equal(sess.ctx.iface, undefined);
+  sw.run('enable', 'configure terminal');
+  noted(sw, 'interface port-channel 1', 'ACCESS-SW(config-if)#');
+  assert.deepEqual(sw.run('switchport mode trunk').lines, []);
+  sw.run('exit', 'interface vlan 10');
+  assert.equal(pointed(sw, 'switchport mode access'), 'witchport mode access', 'a VLAN interface is no port');
+  noted(sw, 'ip access-list extended A', 'ACCESS-SW(config-ext-nacl)#');
+  noted(sw, '10 permit ip any any', 'ACCESS-SW(config-ext-nacl)#');
+  assert.equal(sw.run('exit', 'vlan 77').prompt, 'ACCESS-SW(config-vlan)#');
+});
