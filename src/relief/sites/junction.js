@@ -81,7 +81,7 @@ export function junction(n) {
           read('Root port','RSTP costs · both candidate links','Preferred cost below 20',c=>[c.cost<20,
             `${first} ${c.cost} · ${spare} 20\n${c.cost===20?'Tie, compare bridge IDs':primary(c)+' root / forwarding on intended pair'}`,
             'The design requires an unambiguous cost winner. A tie can use a different tiebreaker.']),
-          read('Pull test','Lift the designated primary','Alternate becomes root / forwarding',c=>[c.alt===spare,
+          read('Pull test','Lift the primary uplink','Alternate becomes root / forwarding',c=>[c.alt===spare,
             `${c.alt} · ${c.alt===stub?'desk edge, no BPDU':c.alt===first?'same circuit as primary':c.cost<20?'alternate / discarding → root / forwarding':'already lowest or tied → root / forwarding'}\nAfter cut · ${c.alt===spare?'root reachable':'no independent path'}`,
             'A spare cable counts only if it reaches the root through another circuit. Check the settled state after the cut.']),
         ],

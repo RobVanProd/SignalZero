@@ -471,7 +471,7 @@ function branchCalls(k, fault) {
         fix: [ssh(edge, remote), configure(remote), area(remote),
           type(remote, 'no network 172.16.42.0 0.0.0.3 area 1', 'Withdraw the wrong assignment',
             'Remove the rule for the shared /30. Check that the prompt belongs to BRANCH-RTR.',
-            'The wildcard 0.0.0.3 selects the last two address bits on this /30. The LAN statement is untouched.'),
+            'The wildcard 0.0.0.3 ignores the last two address bits, so it covers this /30. The LAN statement is untouched.'),
           type(remote, 'network 172.16.42.0 0.0.0.3 area 0', 'Join the backbone area',
             'Put the carrier interface in the same area as the other end.',
             'The WAN can now form a neighbor relationship in area 0. Wait for route exchange.'),
