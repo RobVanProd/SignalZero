@@ -43,7 +43,7 @@ export const LOGBOOK = [
     tryIt:'Read the host and Trap logging rows. Try the three markers at 4, 5 and 6. A correct receiver keeps 4 and 5.',
     goals:[{label:'One approved collector receives precisely levels 0 through 5',check:e => e.s.flowState.ops.ok}],
     tests:[meter('series','Send three markers','Look for 4 and 5 at CORE-SRV. Level 6 must stay local.'),
-      {where:CORE,cmd:'journalctl -u rsyslog -n 6',how:'Read the most recent collector records. Find both suffixes, -4 and -5, for the series you sent.',
+      {where:CORE,cmd:'journalctl -u rsyslog -n 6',how:'Read the most recent collector records. Find both suffixes, -4 and -5, for the series you sent. This collector copies received messages into its journal. Many others write them to a file such as /var/log/syslog.',
         match:e => e.type === 'journal' && e.host === CORE && e.unit === 'rsyslog' && e.sawBoth}],
     real:'Use an approved test event. Check the destination and threshold, then the timestamp and priority in the receiving journal.',
     win:'The receiver has both records. Routine information stays in the router buffer.',

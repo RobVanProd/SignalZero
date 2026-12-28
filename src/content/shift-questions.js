@@ -172,7 +172,7 @@ function plantQuestion(eng,id) {
       'Both modules here have the same suffix. A U module sends at 1310 nm and receives at 1490 nm. A D module reverses those roles. Each transmitter must match the other receiver.'];
     case 'handset': {
       if(port.adminUp)return [
-        'The port is enabled, but inline power is set to never.',
+        'The port is enabled, but inline power is administratively off.',
         'The data interface is administratively shut down.',
         'The phone draws zero watts. Read the power policy first. An unpowered endpoint can leave the link down even with the data interface enabled.'];
       if(!port.poeOff)return [
@@ -182,7 +182,7 @@ function plantQuestion(eng,id) {
       return [
         'Both inline power and the data interface are disabled.',
         'Enabling only the data interface will power the phone.',
-        '“never” disables inline power. The interface is also administratively down. A phone without a separate supply needs both settings restored.'];
+        '“off” in the Admin column means inline power is disabled. The interface is also administratively down. A phone without a separate supply needs both settings restored.'];
     }
     case 'reserve-load': {
       const r=batteryReport(eng,outlets);

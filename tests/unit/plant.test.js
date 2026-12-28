@@ -96,7 +96,7 @@ test('802.3af power, switch configuration, administrative state and data carrier
   const cmd = (...lines) => lines.map(text => execute(e,sess,text).lines.join('\n')).join('\n');
   assert.equal(e.linkStatus('swb-phone').fault,'power');
   assert.ok(phone.adminUp && phone.poeOff);
-  assert.match(cmd('en','sh power inline'),/Gi0\/6 +never +off +0.0/);
+  assert.match(cmd('en','sh power inline'),/Gi0\/6 +off +off +0.0/);
   assert.match(cmd('show running-config interface g0/6'),/power inline never/);
   cmd('conf t','int g0/6','no shut','end');
   assert.ok(!e.linkStatus('swb-phone').up);

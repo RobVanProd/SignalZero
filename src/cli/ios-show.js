@@ -627,7 +627,7 @@ export function showPowerInline(eng, d) {
     if (p.kind !== 'eth') continue;
     const cls = inlineClass(eng,d,p);
     if (cls) used += POE[cls];
-    rows.push(`${pad(p.name, 10)}${pad(p.poeOff ? 'never' : 'auto', 7)}${pad(cls ? 'on' : 'off', 11)}${pad(w(cls ? POE[cls] : 0), 8)}${pad(cls ? 'Ieee PD' : 'n/a', 20)}${pad(cls || 'n/a', 6)}${w(POE[3])}`);
+    rows.push(`${pad(p.name, 10)}${pad(p.poeOff ? 'off' : 'auto', 7)}${pad(cls ? 'on' : 'off', 11)}${pad(w(cls ? POE[cls] : 0), 8)}${pad(cls ? 'Ieee PD' : 'n/a', 20)}${pad(cls || 'n/a', 6)}${w(POE[3])}`);
   }
   return ['', `Available:${w(POE_ALL)}(w)  Used:${w(used)}(w)  Remaining:${w(POE_ALL - used)}(w)`, '', 'Interface Admin  Oper       Power   Device              Class Max', `${' '.repeat(28)}(Watts)`,
     '--------- ------ ---------- ------- ------------------- ----- ----', ...rows, ''];

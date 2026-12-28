@@ -338,7 +338,7 @@ export function interpret(command,output) {
       'Spanning tree can hold a connected port out of forwarding.','Every physically connected link should forward at once.',
       'Compare the VLAN, elected root, port roles and states. A blocked alternate can be a healthy spare. Test how long traffic takes to return after a change.','STP VLAN');
   if(has(/Interface\s+Admin\s+Oper\s+Power/))
-    return read('Power on a port',/Interface\s+Admin\s+Oper|^Gi\S+\s+(?:auto|off|never|static)|Available:/i,
+    return read('Power on a port',/Interface\s+Admin\s+Oper|^Gi\S+\s+(?:auto|off|static)|Available:/i,
       'Permission to draw power and actual allocation are separate.','A powered phone has completed a call.',
       'Read the configured mode, operating state and watts separately. Check the total budget, then test the phone service.','PoE');
   if(has(/Inside global\s+Inside local/i))

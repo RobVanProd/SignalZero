@@ -70,7 +70,7 @@ export const MORNING_MARKET=[
     why:'These clients take the first permitted offer. Check server identifiers against the approved inventory before trusting a port. A reservation follows a client identity. A switch filter protects future exchanges, so inspect the addresses already in use and request a fresh lease.',
     fixTitle:'Reconcile the two replies',
     walkthrough:'Compare both offer timelines with the inventory. Leave client traffic on edge ports. Match the scale’s label to the hardware address on its offer. Apply the settings, then request fresh leases.',
-    adjust:'Keep U1 as Server and set U2 and U3 to Edge. Bind the reservation to Scale S7, apply, then press Renew both devices.',
+    adjust:'Keep U1 as Server and set U2 and U3 to Edge. Bind the reservation to Scale S7, apply, then press Release and renew both. A renewal alone would ask the old server again.',
     tryIt:'Compare the winner at 3 ms with the one at 4 ms. A faster reply can come from the wrong source. Check the current leases after changing the switch.',
     real:'Use the service inventory and approved switch records. Protect client ports, reconcile reservations, then verify renewed addresses and neighboring equipment.',
     goals:[local('One approved source, the reserved scale and a working printer'),posted],

@@ -170,7 +170,7 @@ The wall runs departures, congestion and encoder failures on copies. The distric
 
 ## Market commissioning
 
-[M66–M70](topics/market.md) carry one installation through five incidents. A learner can choose among several valid address plans. A later client must use the actual gateway recorded for that subnet. Clients retain leases when a switch policy changes. Renewing the lease starts a new race between the admitted offers. Direct frames between local ports and traffic routed to shared services follow separate rules.
+[M66–M70](topics/market.md) carry one installation through five incidents. A learner can choose among several valid address plans. A later client must use the actual gateway recorded for that subnet. Clients retain leases when a switch policy changes. “Release and renew both” drops the leases and starts a new race between the admitted offers. Direct frames between local ports and traffic routed to shared services follow separate rules.
 
 The preview simulates one second of transactions at the chosen load. Removing a duct disables every route that runs through it. The acceptance checks always use the full population and require a fresh reading of the public bulletin. The game generates these requests within its simulated district.
 

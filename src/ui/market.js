@@ -218,7 +218,7 @@ export class MarketPanel extends IncidentPanel {
       h('div',{class:'mk-editor'},body),
       buttons(button('Apply settings',()=>this.act('apply'),'primary small',{'data-pl':'apply'}),
         button('Reset form',()=>this.paint(),'small ghost',{'data-pl':'reset'}),
-        phase===2 && button('Renew both devices',()=>this.act('renew'),'small',{'data-pl':'renew'})),
+        phase===2 && button('Release and renew both',()=>this.act('renew'),'small',{'data-pl':'renew'})),
     ];
   }
 

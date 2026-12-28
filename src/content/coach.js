@@ -317,7 +317,7 @@ COACH.M11 = [
     id: 'slaac', title: 'Look at the PC again', where: 'DISPATCH-01', cmd: { dev: 'DISPATCH-01', text: 'ipconfig' },
     how: 'At DISPATCH-01 type ipconfig.',
     done: c => c.ev(e => e.type === 'ipconfig6' && e.host === 'DISPATCH-01'),
-    learned: 'Now there is an "IPv6 Address" (2001:db8:42:10:… with a random-looking interface ID that Windows keeps), a "Temporary IPv6 Address" that Windows prefers for outgoing connections (privacy, RFC 4941), and a Default Gateway fe80::…%7 listed before the IPv4 gateway.',
+    learned: 'Now there is an "IPv6 Address" (2001:db8:42:10:… with a random-looking interface ID that Windows keeps), a "Temporary IPv6 Address" that Windows prefers for outgoing connections (privacy, RFC 8981), and a Default Gateway fe80::…%7 listed before the IPv4 gateway.',
   },
   {
     id: 'verify', title: 'Run the backup check over IPv6', where: 'CORE-SRV', cmd: { dev: 'CORE-SRV', text: 'curl -6 https://backup6.example.net/health' },
