@@ -141,7 +141,7 @@ export function hostNextHop(a, dst) {
 
 // ---------------------------------------------------------------- ACLs
 
-const PROTO_NUM = { icmp: 1, igmp: 2, ipinip: 4, tcp: 6, udp: 17, gre: 47, esp: 50, ahp: 51, eigrp: 88, ospf: 89, pim: 103 };
+export const PROTO_NUM = { icmp: 1, igmp: 2, ipinip: 4, tcp: 6, udp: 17, gre: 47, esp: 50, ahp: 51, eigrp: 88, ospf: 89, pim: 103 };
 
 function portMatch(spec, port) {
   if (!spec) return true;

@@ -1,12 +1,12 @@
 // Cisco IOS-like CLI for routers and switches. A subset, but with real syntax, modes, abbreviations,
 // "?" help, caret errors, running-config, and behaviour driven by the engine.
-import { Grammar, caretLines, tokenize, sameAce, common, numFit, wordFit, helpScreen } from './parser.js';
+import { Grammar, caretLines, tokenize, sameAce, common, numFit, wordFit, helpScreen, protocolOf } from './parser.js';
 import * as S from './ios-show.js';
 import { LEVELS } from '../engine/operations.js';
 import { fmtIp, parseIp, maskToPrefix, networkOf, overlaps, fmtMask, inSubnet, wildcardMatch, broadcastOf } from '../engine/ipv4.js';
 import { longIf, canonIf, parentIf, portDefaults } from '../engine/model.js';
 import { initialTtl } from '../engine/trace.js';
-import { l3Ifaces } from '../engine/routing.js';
+import { l3Ifaces, PROTO_NUM } from '../engine/routing.js';
 import { addIpv6Grammar, runIpv6, answerPing6, parseAce6, OIF_PROMPT } from './ios-ipv6.js'; // ---- ipv6
 import { NOT_SIMULATED, SECTIONS, sectionOf } from './ios-known.js';
 import { helpText, helpArgs, helpRest, HEADINGS, ENTRY, unlisted } from './ios-help.js';
@@ -82,6 +82,7 @@ function parsePortSpec(proto, toks, i) {
 const ICMP_NAMES = ['echo', 'echo-reply', 'unreachable', 'net-unreachable', 'host-unreachable', 'port-unreachable', 'administratively-prohibited', 'packet-too-big', 'redirect', 'time-exceeded', 'ttl-exceeded', 'traceroute'];
 const ICMP_TYPES = { 0: 'echo-reply', 3: 'unreachable', 5: 'redirect', 8: 'echo', 11: 'time-exceeded', 30: 'traceroute' }; // typed as a number, shown as a word
 const PROTOCOLS = ['ip', 'tcp', 'udp', 'icmp', 'ospf', 'eigrp', 'gre', 'esp', 'ahp', 'igmp', 'ipinip', 'pim'];
+const PROTOCOL_NUMBERS = { 0: 'ip', ...Object.fromEntries(Object.entries(PROTO_NUM).map(([name, n]) => [n, name])) }; // typed as a number, shown as a word where IOS has one
 
 /** Parse "permit tcp any host 1.2.3.4 eq 443" etc. Returns { ace } or { errTok, want }: the word that does not fit and what may stand there. */
 export function parseAce(kind, toks) {
@@ -99,8 +100,8 @@ export function parseAce(kind, toks) {
     if (a.next + (log ? 1 : 0) < toks.length) return { errTok: a.next + (log ? 1 : 0), want: log ? [] : ['log'] };
     return { ace: { action, src: a.spec, ...(log ? { log } : {}) } };
   }
-  const proto = toks[1]?.toLowerCase();
-  if (!PROTOCOLS.includes(proto)) return { errTok: 1, want: PROTOCOLS };
+  const proto = protocolOf(toks[1], PROTOCOLS, PROTOCOL_NUMBERS);
+  if (proto === null) return { errTok: 1, want: ['PROTO', ...PROTOCOLS] };
   const s = parseAddrSpec(toks, 2);
   if (s.err !== undefined) return { errTok: s.err, want: s.want };
   let i = s.next;

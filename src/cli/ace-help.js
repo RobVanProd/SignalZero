@@ -80,5 +80,5 @@ export function aceHelp(parse, kind, toks) {
     if (can.includes('NUM')) return PORT_TEXT[proto]?.[w];
     return ACTIONS[w] ?? REST[w] ?? (said.length > 1 && proto === 'icmp' ? (v6 ? ICMP6 : ICMP)[w] : PROTOCOLS[w]);
   };
-  return { rows: can.map(w => (w === 'NUM' ? ['<0-65535>', 'Port number'] : w === 'IP' || w === 'IP6' ? address() : [w, text(w)])), cr: !!parse(said).ace };
+  return { rows: can.map(w => (w === 'NUM' ? ['<0-65535>', 'Port number'] : w === 'PROTO' ? ['<0-255>', v6 ? 'An IPv6 protocol number' : 'An IP protocol number'] : w === 'IP' || w === 'IP6' ? address() : [w, text(w)])), cr: !!parse(said).ace };
 }

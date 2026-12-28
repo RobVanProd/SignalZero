@@ -8,6 +8,7 @@ import { MISSIONS, buildMissionStart } from '../../src/content/missions.js';
 import { iosPlaces, iosSession, iosExecute, iosComplete } from '../../src/cli/ios.js';
 import { HELP, ARGS, placeOf, helpText } from '../../src/cli/ios-help.js';
 import { PORT_TEXT } from '../../src/cli/ace-help.js';
+import { aceMatches } from '../../src/engine/routing.js';
 import { portNumber, portWords } from '../../src/cli/ios-show.js';
 import { interpret } from '../../src/content/console-readings.js';
 import { sameIosLine } from '../../src/cli/ios.js';
@@ -55,7 +56,7 @@ test('an argument is shown the way IOS writes it, with its range', () => {
 
 // Printed by a Cisco 2611 (IOS 12.2) and by a switch, read on 28 December 2026; the sources stand in docs/SIMULATION_MODEL.md.
 const DEVICE = {
-  'permit ?': { icmp: 'Internet Control Message Protocol', ip: 'Any Internet Protocol', tcp: 'Transmission Control Protocol', udp: 'User Datagram Protocol', ospf: 'OSPF routing protocol' },
+  'permit ?': { '<0-255>': 'An IP protocol number', icmp: 'Internet Control Message Protocol', ip: 'Any Internet Protocol', tcp: 'Transmission Control Protocol', udp: 'User Datagram Protocol', ospf: 'OSPF routing protocol' },
   'permit tcp ?': { 'A.B.C.D': 'Source address', any: 'Any source host', host: 'A single source host' },
   'permit tcp any ?': { 'A.B.C.D': 'Destination address', any: 'Any destination host', eq: 'Match only packets on a given port number', host: 'A single destination host', range: 'Match only packets in the range of port numbers' },
   'permit tcp any 192.168.168.0 ?': { 'A.B.C.D': 'Destination wildcard bits' },
@@ -97,6 +98,17 @@ test('IPv6 entries explain themselves too', () => {
   assert.equal(row(at('EDGE-RTR', ...open, 'permit tcp any host ?'), 'X:X:X:X::X'), 'IPv6 destination address x:x::y');
   assert.equal(row(at('EDGE-RTR', ...open, 'permit icmp any any ?'), 'nd-ns'), 'Neighbor discovery neighbor solicitations');
   assert.ok(row(at('EDGE-RTR', ...open, 'permit icmp any any ?'), 'destination-unreachable'), "Cisco's word; address-unreachable is not one");
+});
+
+test('a protocol may be given as a number and is kept as the word IOS has for it', () => {
+  const open = 'ip access-list extended NUMBERS', acl = () => eng.s.devices['EDGE-RTR'].acls.NUMBERS;
+  at('EDGE-RTR', open, 'permit 50 any any', 'permit 51 any any', 'permit 47 any any', 'permit 89 any any', 'permit 6 any any eq 443', 'permit 17 any any eq domain', 'deny 132 any any', 'permit 0 any any');
+  assert.deepEqual(acl().entries.map(e => e.proto), ['esp', 'ahp', 'gre', 'ospf', 'tcp', 'udp', '132', 'ip']);
+  assert.match(at('EDGE-RTR', 'do show ip access-lists NUMBERS').text, /10 permit esp any any\n[\s\S]*deny 132 any any/);
+  assert.match(at('EDGE-RTR', open, 'permit 256 any any').text, /\^/); assert.equal(acl().entries.length, 8);
+  const pkt = { proto: 'tcp', src: 1, dst: 2, sport: 1, dport: 443 }; assert.ok(!aceMatches(acl(), acl().entries[6], pkt)); assert.ok(aceMatches(acl(), acl().entries[4], pkt));
+  at('EDGE-RTR', 'ipv6 access-list NUMBERS6', 'permit 58 any any', 'permit 50 any any'); assert.deepEqual(eng.s.devices['EDGE-RTR'].acls6.NUMBERS6.entries.map(e => e.proto), ['icmp', '50']);
+  assert.equal(row(at('EDGE-RTR', 'ipv6 access-list NUMBERS6', 'permit ?'), '<0-255>'), 'An IPv6 protocol number');
 });
 
 test('words of an entry may be shortened, as everywhere in IOS', () => {

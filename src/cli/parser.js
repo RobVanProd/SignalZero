@@ -194,8 +194,14 @@ export function caretLines(col) {
 }
 
 /** How far a word of an access list entry agrees with one of those its place takes; IP and IP6 stand for any address, NUM for a number. */
-const FIT = { IP: ipFit, IP6: ip6Fit, NUM: t => numFit(t, 0, 65535) };
+const FIT = { IP: ipFit, IP6: ip6Fit, NUM: t => numFit(t, 0, 65535), PROTO: t => numFit(t, 0, 255) };
 export const wordFit = (t, want) => { const n = Math.max(0, ...want.map(w => (FIT[w] ? FIT[w](t) : common(t.toLowerCase(), w)))); return n < t.length ? n : 0; };
+
+/** The protocol in an access-list entry: a word that is known, or a number up to 255, which becomes a word where IOS has one. Else null. */
+export function protocolOf(t = '', words, numbers) {
+  if (/^\d+$/.test(t)) return Number(t) <= 255 ? numbers[Number(t)] ?? String(Number(t)) : null;
+  return words.includes(t.toLowerCase()) ? t.toLowerCase() : null;
+}
 
 /** Two access-list entries (IPv4 or IPv6) are the same rule, whatever its sequence number and hit counter. */
 export function sameAce(a, b) {

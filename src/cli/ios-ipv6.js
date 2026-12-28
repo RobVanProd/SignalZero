@@ -4,7 +4,7 @@
 // ipv6 access-list NAME (config-ipv6-acl: [sequence N] permit|deny ...) · show ipv6 interface [brief|IF] ·
 // show ipv6 route [static|connected|local|ADDR] · show ipv6 neighbors · show ipv6 access-list [NAME] ·
 // ping / traceroute to IPv6 addresses (a link-local destination prompts for the output interface, as IOS does).
-import { tokenize, sameAce } from './parser.js';
+import { tokenize, sameAce, protocolOf } from './parser.js';
 import * as S6 from './ios-show6.js';
 import { spellOut } from './ace-help.js';
 import { remark } from './shell.js';
@@ -132,12 +132,14 @@ function parsePort(proto, toks, i) {
   return { spec: { op, ports: [p] }, next: i + 2 };
 }
 
+const PROTOCOLS6 = ['ipv6', 'tcp', 'udp', 'icmp'];
+
 /** Parse "permit tcp 2001:DB8:42:30::/64 any eq 443 log" (IOS IPv6 ACL entry). Returns { ace } or { errTok, want }. */
 export function parseAce6(toks) {
   const action = toks[0]?.toLowerCase();
   if (!['permit', 'deny'].includes(action)) return { errTok: 0, want: ['permit', 'deny'] };
-  const proto = toks[1]?.toLowerCase();
-  if (!['ipv6', 'tcp', 'udp', 'icmp'].includes(proto)) return { errTok: 1, want: ['ipv6', 'tcp', 'udp', 'icmp'] };
+  const proto = protocolOf(toks[1], PROTOCOLS6, { 6: 'tcp', 17: 'udp', 58: 'icmp' });
+  if (proto === null) return { errTok: 1, want: ['PROTO', ...PROTOCOLS6] };
   const s = parseAddr6(toks, 2);
   if (s.err !== undefined) return { errTok: s.err, want: s.want };
   let i = s.next;
