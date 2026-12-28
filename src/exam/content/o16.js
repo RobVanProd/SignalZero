@@ -92,7 +92,7 @@ export default {
         { table: { title: 'What the topologies cost', cols: ['Topology', 'Links for n sites', 'For 6 sites', 'Links that can fail'], rows: [['star, hub and spoke', 'n - 1', '5', 'none'], ['partial mesh with two hubs', '2(n - 2) + 1', '9', 'any 1'], ['full mesh', 'n(n - 1) / 2', '15', 'any n - 2']], cover: 1, note: 'The last column says how many links can fail at the same time without cutting off a site.' } },
         'Where does the formula n(n - 1) / 2 come from? Each of the n sites has a link to the n - 1 others. Counted that way, every link appears twice, once from each end, so you halve it.',
         { ask: 'The waterworks began with 4 stations in a full mesh: 6 links. Then two more stations were added. How many links does it have now?', a: '15. Six stations times five others is 30, and half of that is 15. Two more stations, nine more links. That is why full meshes stay small.' },
-        'Older books add the **ring** and the **bus**. On a bus all devices share one cable with two open ends. A **terminator** at each end absorbs the signal. Without it the signal is reflected there, runs back and interferes with the next one. So one missing terminator or one cut stopped everybody. In buildings the star has replaced both.',
+        'Older books add the **ring** and the **bus**. On a bus all devices share one cable with two open ends. A **terminator** at each end absorbs the signal. Without it the signal is reflected there, runs back and interferes with the next one. So one missing terminator or one cut stops everybody. In buildings the star has replaced both.',
       ],
     },
     {
