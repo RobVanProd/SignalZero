@@ -313,6 +313,7 @@ export function ospfHandle(handler, ctx) {
       const wild = wildcardMeant(args), masked = wild !== args.wild >>> 0;
       const addr = (args.addr & ~wild) >>> 0;
       const area = args.area;
+      if (masked) L.push(remark(`trainer: this command expects a wildcard mask, and you typed a subnet mask. IOS turns it around: stored as network ${fmtIp(addr)} ${fmtIp(wild)} area ${area.text}.`));
       const same = o.nets.find(n => n.addr === addr && n.wild === wild);
       // a statement that narrows an existing one into another area moves those interfaces (IOS logs AREACHG)
       const cover = sortNets([...o.nets]).filter(n => n !== same && wildcardMatch(addr, n.addr, n.wild) && wildBits(n.wild) >= wildBits(wild))[0];
@@ -322,7 +323,6 @@ export function ospfHandle(handler, ctx) {
       else o.nets.push({ addr, wild, area: area.area, text: area.text });
       sortNets(o.nets);
       if (old && old.area !== area.area) eng.syslog(dev, '%OSPF-6-AREACHG', `${fmtIp(addr)} ${fmtIp(~wild >>> 0)} changed from area ${old.text} to area ${area.text}`);
-      if (masked) L.push(remark(`trainer: this command expects a wildcard mask, and you typed a subnet mask. IOS turns it around: stored as network ${fmtIp(addr)} ${fmtIp(wild)} area ${area.text}.`));
       mut(ctx);
       return done();
     }

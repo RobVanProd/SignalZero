@@ -582,6 +582,7 @@ test('a subnet mask typed into a network statement is turned into its wildcard, 
   const r = run('R1', 'network 10.1.1.0 255.255.255.0 area 0');
   assert.match(r.lines.find(l => l.t === 'note').text, /wildcard mask[\s\S]*stored as network 10\.1\.1\.0 0\.0\.0\.255 area 0/);
   assert.deepEqual(nets(), ['10.1.1.0 0.0.0.255 0']);
+  assert.equal(run('R1', 'network 10.1.1.0 255.255.255.0 area 0').lines.length, 1, 'the note comes also when the line was there already');
   assert.deepEqual(ospfIfaces(eng, eng.s.devices.R1).map(i => i.name), ['Gi0/1']);
   run('R1', 'no network 10.1.1.0 255.255.255.0 area 0', 'network 0.0.0.0 0.0.0.0 area 0');
   assert.deepEqual(nets(), ['0.0.0.0 255.255.255.255 0']);
