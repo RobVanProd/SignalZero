@@ -1,6 +1,7 @@
 // Repair a copy of a working instrument. Neither the prediction nor the
 // copy can write to a field order, a campaign save or an exam record.
 import { h, clear } from './dom.js';
+import { followPanel } from './field-signals.js';
 import { fieldMission } from '../field/index.js';
 import { experiment, trialsFor } from '../field/experiments.js';
 import { settings, display, configure, healthy } from '../field/instruments.js';
@@ -31,6 +32,7 @@ export function practiceExperiment(topic, guided) {
     const answer = (guess, label) => button(label, () => run(index, guess), 'small', { 'data-predict': String(guess) });
     show(tag('Working copy  /  ' + (index + 1) + ' of ' + trials.length),
       h('p', {}, 'All ' + before.tests.length + ' checks pass. ', h('b', {}, target.label + ' · '), target.reading),
+      followPanel(before.follow, {}),
       h('p', {}, h('strong', {}, 'Predict  /  '), trial[2]),
       buttons(answer(true, 'Yes'), answer(false, 'No'), answer(null, 'Show me')),
       h('p', { class: 'small muted' }, 'Try the change, then restore service on this copy. This exercise is unscored.'));
@@ -38,6 +40,10 @@ export function practiceExperiment(topic, guided) {
   function run(index, guess) {
     const trial = trials[index];
     const { config, observed, report, why } = experiment(job, trial);
+    // Keep the chosen path and step in view when the learner fixes the copy.
+    // A correct prediction about one service can still leave a different path broken.
+    const cursor = { path: report.follow.findIndex(path => !path.steps.at(-1).ok) };
+    const trace = h('div', {}, followPanel(report.follow, cursor, before.follow, true));
     const fields = job.fields.filter(f => Object.hasOwn(trial[0], f.id));
     const draft = { ...config };
     let applied = config;
@@ -64,6 +70,8 @@ export function practiceExperiment(topic, guided) {
       }
       applied = checked.config;
       const updated = job.read(applied);
+      cursor.open = trace.firstElementChild.open;
+      clear(trace).append(followPanel(updated.follow, cursor, report.follow, false));
       clear(live).append(readings(updated, report, true));
       if (!healthy(updated)) {
         const failed = updated.tests.find(t => !t.ok);
@@ -72,14 +80,14 @@ export function practiceExperiment(topic, guided) {
       }
       show(tag('Restored  /  All ' + updated.tests.length + ' checks pass'),
         h('p', {}, h('strong', {}, 'Before the next repair  /  '), topic.ask),
-        live,
+        trace, live,
         buttons(button('Start guided · ' + topic.focus, guided, 'small primary'),
           button(index + 1 < trials.length ? 'Try a second change' : 'Repeat the first change', next, 'small'),
           button('Back to the set', () => { panel.open = false; panel.querySelector('summary').focus(); }, 'small ghost')));
     }
     const prediction = guess == null ? 'Observed' : guess === observed.ok ? 'As predicted' : 'Different result';
     show(tag(prediction + '  /  ' + (observed.ok ? 'Pass' : 'Fail') + ' · ' + observed.label),
-      h('p', {}, observed.reading, '. ', why),
+      h('p', {}, observed.reading, '. ', why), trace,
       h('p', {}, h('b', {}, 'Repair the copy  /  '), 'Bring all checks back into service. Only the changed controls are shown.'),
       editor.el, buttons(test, again), note, key, live);
   }

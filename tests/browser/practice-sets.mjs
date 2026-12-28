@@ -45,11 +45,20 @@ try {
     await fits();
     for (const [i, trial] of trialsFor(m.id).entries()) {
       const result = experiment(job, trial);
+      const trace = lab.locator('.fd-follow');
+      await trace.locator('summary').click();
+      assert.equal(await trace.locator('.blocked').count(), 0, 'Working path should start healthy');
+      await fits();
       const correct = i === 1;
       const guess = correct ? result.observed.ok : !result.observed.ok;
       await lab.locator('[data-predict="' + guess + '"]').click();
       assert.match(await lab.innerText(), correct ? /as predicted/i : /different result/i);
       assert.ok((await lab.textContent()).includes(result.why));
+      const broken = result.report.follow.find(path => !path.steps.at(-1).ok).steps.at(-1);
+      await trace.locator('summary').click();
+      await trace.getByRole('button', { name: 'First stop' }).click();
+      assert.equal(await trace.locator('.fd-stage.blocked samp').textContent(), broken.detail);
+      assert.match(await trace.locator('.fd-earlier').innerText(), /working example/i);
       await fits();
       // A prediction alone leaves real faults in the copy.
       await lab.locator('[data-apply-example]').click();
@@ -69,6 +78,10 @@ try {
       assert.match(await lab.innerText(), /restored/i);
       assert.equal(await lab.locator('.pass').count(), result.report.tests.length);
       assert.equal(await lab.locator('.miss').count(), 0);
+      assert.equal(await trace.locator('.blocked').count(), 0);
+      assert.ok(await trace.locator('.fd-stage').isVisible());
+      assert.ok((await trace.locator('.fd-earlier').innerText()).includes(broken.detail),
+        'Same step should show the old fault after the repair');
       await fits();
       if (!i) await button('Try a second change').click();
       else await button('Back to the set').click();

@@ -46,10 +46,10 @@ export const stamp = (text, sub, bad) => h('div', { class: `stamp ${bad ? 'bad' 
 
 /**
  * One printed form: { form: key of FORMS, tone: '' | 'canary' | 'pink', eyebrow, title, info: field pairs,
- * side: element at the right of the head, stamp, width }, then the body and the buttons.
+ * side: element at the right of the head, stamp, width, compact: condense navigation on phones }, then the body and the buttons.
  */
-export function sheet({ form, tone = '', eyebrow, title, info, side, stamp: st, width }, body, foot) {
-  return h('div', { class: `card sheet holes ${tone}`, style: width ? { width: `min(${width}px,96vw)` } : null },
+export function sheet({ form, tone = '', eyebrow, title, info, side, stamp: st, width, compact = false }, body, foot) {
+  return h('div', { class: `card sheet holes ${tone}${compact ? ' compact' : ''}`, style: width ? { width: `min(${width}px,96vw)` } : null },
     h('div', { class: 'hd' },
       h('div', { class: 'fh' }, h('span', { class: 'org' }, paperMark(18, st ? 1 : 0), PLACE.org), h('span', {}, formName(form))),
       st || null,

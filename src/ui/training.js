@@ -153,7 +153,7 @@ export function trainingRoute(app, request = null) {
       () => openStudy(false, j.id), 'small', { 'data-lab': j.id })));
   const counts = rows.filter(r => r.complete).length;
   const extra = row.complete ? rows.slice(index + 1).find(r => !r.complete) || rows.find(r => !r.complete) : null;
-  const card = sheet({ form: 'practice', width: 920, eyebrow: 'Practice sets · Network+ ' + topic.id, title: topic.title,
+  const card = sheet({ compact: true, form: 'practice', width: 920, eyebrow: 'Practice sets · Network+ ' + topic.id, title: topic.title,
     info: [['Topic', (index + 1) + ' / ' + rows.length], ['Tasks here', done.filter(Boolean).length + ' / 3'], ['Sets done', counts + ' / ' + rows.length]] }, [
     picker, h('p', {}, topic.lesson),
     practiceExperiment(topic, () => launch(topic.focus, false)),

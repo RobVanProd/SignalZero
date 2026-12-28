@@ -56,7 +56,7 @@ export function callDesk(app, at = null) {
     h('div', { class: 'mgrid' }, CALLS.slice(from, to).map(tile)),
     h('p', { class: 'small muted' }, 'Each case has three layouts. Only completed work and attempt counts are saved. The campaign, random Night Shift tickets and exam record stay separate.'),
   ];
-  const card = sheet({ form: 'archive', width: 920, eyebrow: 'Night shift · console practice', title: 'Call desk',
+  const card = sheet({ compact: true, form: 'archive', width: 920, eyebrow: 'Night shift · console practice', title: 'Call desk',
     info: [['Closed', count('closed') + ' / ' + CALLS.length], ['Solo', count('firstSolo')], ['Another day', count('later')]] },
     sheetBody, [btn('Title screen', home), btn('Recommended · ' + suggested.id, () => select(suggested), 'primary')]);
   app.hideTitle();
@@ -71,7 +71,7 @@ function previewCall(app, call, topic = null) {
     ov.remove();
     app.startChallenge({ seed, faults: call.faults.length, call, guided, topic });
   };
-  const card = sheet({ form: 'request', eyebrow: 'Call desk · ' + call.id, title: call.title,
+  const card = sheet({ compact: true, form: 'request', eyebrow: 'Call desk · ' + call.id, title: call.title,
     info: [['Layout', String(call.seeds.indexOf(seed) + 1) + ' of 3'], ['Faults', String(call.faults.length)],
       ['Closed', String(log?.closed || 0)], ['Solo', log?.firstSolo ? 'On file' : 'Open']] }, [
     h('p', {}, call.brief),
@@ -104,7 +104,7 @@ export function takeCallout(app) {
     app.evaluate('action');
   };
   const remote = call.faults.some(id => id.startsWith('ospf-'));
-  const card = sheet({ form: 'ticket', tone: 'pink', eyebrow: call.id + ' · ' + (run.guided ? 'Guided' : 'Solo'), title: call.title,
+  const card = sheet({ compact: true, form: 'ticket', tone: 'pink', eyebrow: call.id + ' · ' + (run.guided ? 'Guided' : 'Solo'), title: call.title,
     info: [['Site', String(ch.params.site)], ['Findings', String(plan.findings.length)], ['Proofs', String(plan.proofs.length)]] }, [
     h('p', {}, call.brief),
     h('h4', {}, 'What users see'), list(ch.ticket),
@@ -126,7 +126,7 @@ function callReport(app, result, row) {
   const next = CALLS[CALLS.findIndex(c => c.id === call.id) + 1];
   const pages = ch.objectives.slice().sort().map(id => h('button', { class: 'linkish', type: 'button',
     onclick: () => app.openExam('manual', { objective: id }) }, id));
-  const card = sheet({ form: 'closure', eyebrow: call.id + ' · ticket closed', title: call.title,
+  const card = sheet({ compact: true, form: 'closure', eyebrow: call.id + ' · ticket closed', title: call.title,
     info: [['Proofs', run.plan.proofs.length], ['Changes', result.changes], ['Other outages', result.collateral],
       ['Record', result.independent ? 'Solo' : result.guided ? 'Guided' : result.hints ? 'Assisted' : 'Practice']] }, [
     h('h4', {}, 'What happened'),

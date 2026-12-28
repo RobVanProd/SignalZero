@@ -508,6 +508,25 @@ details summary{cursor:pointer;margin-top:12px;color:var(--muted)}
 .mtile .c{font:600 10.5px var(--mono);color:var(--sodium);letter-spacing:.06em}
 .mtile .t{font:900 21px/1 var(--display);text-transform:uppercase}
 .mtile .s{font:12.5px/1.35 var(--sans);color:var(--muted);margin-top:auto;display:flex;align-items:center;gap:5px}
+/* Leave room for the instrument between the letterhead and the actions. */
+@media(max-width:740px),(max-height:580px){
+  .card.compact>.hd{padding:10px 14px}
+  .card.compact .fr{margin-top:8px}
+  .card.compact h2{font-size:clamp(25px,7vw,30px)}
+  .card.compact .fields>div{padding:3px 7px}
+  .card.compact>.ft{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(104px,100%),1fr));gap:8px;padding:9px 14px 12px}
+  .card.compact>.ft:before{display:none}
+  .card.compact>.ft .btn{font-size:12px;letter-spacing:.02em;min-width:0;padding:5px 3px;line-height:1.2;min-height:44px;white-space:normal}
+}
+@media(max-width:360px),(max-height:740px){
+  .card.compact .fh{display:none}
+}
+@media(max-height:480px){
+  .card.compact .fr,.card.compact .eyebrow{display:none}
+  .card.compact h2{margin:0;font-size:23px}
+  .card.compact>.hd{padding-block:8px}
+  .card.compact>.ft{padding-block:6px 9px}
+}
 .set-example{border-block:1.5px dashed var(--rule2);padding:7px 0;margin:8px 0}
 .set-example>summary{margin-top:0}
 .set-example summary{cursor:pointer;font-weight:600;color:var(--sodium)}
@@ -521,6 +540,14 @@ details summary{cursor:pointer;margin-top:12px;color:var(--muted)}
 .set-lab .pass{--signal:var(--phos)}
 .set-lab .fd-readings :is(del,div){overflow-wrap:anywhere;min-width:0}
 .set-lab .fd-readings li{grid-template-columns:minmax(0,35%) minmax(0,1fr)}
+.set-lab .fd-follow{
+  --panel:var(--night);--paper:var(--lamp);--paper2:var(--lamp2);--muted:var(--lamp2);--rule2:var(--line);
+  --sodium:var(--amber);--fault:var(--red);--data:var(--blue);--active:var(--data);
+  margin:10px 0;padding:10px 12px;background:var(--night);color:var(--paper);font-size:15px}
+.set-lab .fd-follow summary{line-height:1.3}
+.set-lab .fd-follow .fd-stage p{color:var(--lamp2);margin-bottom:6px}
+.set-lab .fd-follow .fd-stages{flex-wrap:wrap}
+.set-lab .fd-follow .fd-stages button{min-width:32px;height:40px}
 .set-key,.set-result:not(:empty){margin-top:10px}
 .set-result{font-weight:600}
 .set-task{font:600 15px/1.25 var(--sans)}
