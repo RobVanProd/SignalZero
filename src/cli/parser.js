@@ -20,24 +20,27 @@ export const ipFit = t => longest(t, x => x.split('.').length <= 4 && x.split('.
 export const ip6Fit = t => /^[\da-f:]*/i.exec(t)[0].length;
 const ifFit = t => { const word = /^[a-z]*/i.exec(t)[0].toLowerCase(), n = common(word, 'gigabitethernet'); return n < word.length ? n : n + /^\d*(\/\d*)?(\.\d*)?/.exec(t.slice(n))[0].length; };
 
+const PORT = ['GigabitEthernet', 'GigabitEthernet IEEE 802.3z'];
+
+/** help: what "?" prints for the argument, where ios-help.js knows nothing better. */
 export const ARG_TYPES = {
-  IP: { help: 'A.B.C.D', parse: t => parseIp(t), fit: ipFit },
-  MASK: { help: 'A.B.C.D  Mask', parse: t => (maskToPrefix(t) === null ? null : maskToPrefix(t)), fit: ipFit },
-  SUBNET: { help: 'A.B.C.D  IP subnet mask', parse: t => parseIp(t), fit: ipFit }, // any address: the command itself says what is wrong with it as a mask
-  WILD: { help: 'A.B.C.D  Wildcard bits', parse: t => parseIp(t), fit: ipFit },
-  IF: { help: 'Interface name (e.g. GigabitEthernet0/1, g0/1, Gi0/1.10)', parse: t => canonIf(t), fit: ifFit },
-  NUM: { help: '<0-4294967295>', parse: t => (/^\d+$/.test(t) ? Number(t) : null), fit: t => /^\d*/.exec(t)[0].length },
-  VLAN: { help: '<1-4094>  VLAN ID', parse: t => (/^\d+$/.test(t) && +t >= 1 && +t <= 4094 ? Number(t) : null), fit: t => numFit(t, 1, 4094) },
-  VLIST: { help: 'WORD  VLAN IDs, e.g. 10,20-25', parse: t => parseRangeList(t), fit: t => /^[\d,-]*/.exec(t)[0].length },
-  WORD: { help: 'WORD', parse: t => t },
-  LINE: { help: 'LINE  Up to 240 characters', parse: t => t, rest: true },
-  NH: { help: 'A.B.C.D  Forwarding router\'s address | Interface', parse: t => parseIp(t) ?? canonIf(t), fit: t => Math.max(ipFit(t), ifFit(t)) },
+  IP: { help: [['A.B.C.D', 'IP address']], parse: t => parseIp(t), fit: ipFit },
+  MASK: { help: [['A.B.C.D', 'IP subnet mask']], parse: t => (maskToPrefix(t) === null ? null : maskToPrefix(t)), fit: ipFit },
+  SUBNET: { help: [['A.B.C.D', 'IP subnet mask']], parse: t => parseIp(t), fit: ipFit }, // any address: the command itself says what is wrong with it as a mask
+  WILD: { help: [['A.B.C.D', 'Wildcard bits']], parse: t => parseIp(t), fit: ipFit },
+  IF: { help: [PORT], parse: t => canonIf(t), fit: ifFit },
+  NUM: { help: [['<0-4294967295>', '']], parse: t => (/^\d+$/.test(t) ? Number(t) : null), fit: t => /^\d*/.exec(t)[0].length },
+  VLAN: { help: [['<1-4094>', 'VLAN ID']], parse: t => (/^\d+$/.test(t) && +t >= 1 && +t <= 4094 ? Number(t) : null), fit: t => numFit(t, 1, 4094) },
+  VLIST: { help: [['WORD', 'VLAN IDs, for example 10,20-25']], parse: t => parseRangeList(t), fit: t => /^[\d,-]*/.exec(t)[0].length },
+  WORD: { help: [['WORD', '']], parse: t => t },
+  LINE: { help: [['LINE', '']], parse: t => t, rest: true },
+  NH: { help: [['A.B.C.D', "Forwarding router's address"], PORT], parse: t => parseIp(t) ?? canonIf(t), fit: t => Math.max(ipFit(t), ifFit(t)) },
   // ---- ipv6
-  IP6: { help: 'X:X:X:X::X  IPv6 address', parse: t => (t.includes(':') ? parseIp6(t) : null), fit: ip6Fit },
-  PFX6: { help: 'X:X:X:X::X/<0-128>  IPv6 prefix', parse: t => (t.includes(':') ? parseCidr6(t) : null), fit: ip6Fit },
-  NH6: { help: 'X:X:X:X::X  IPv6 address of next-hop | Interface', parse: t => (t.includes(':') ? parseIp6(t) : canonIf(t)), fit: t => Math.max(ip6Fit(t), ifFit(t)) },
+  IP6: { help: [['X:X:X:X::X', 'IPv6 address']], parse: t => (t.includes(':') ? parseIp6(t) : null), fit: ip6Fit },
+  PFX6: { help: [['X:X:X:X::X/<0-128>', 'IPv6 prefix']], parse: t => (t.includes(':') ? parseCidr6(t) : null), fit: ip6Fit },
+  NH6: { help: [['X:X:X:X::X', 'IPv6 address of next-hop'], PORT], parse: t => (t.includes(':') ? parseIp6(t) : canonIf(t)), fit: t => Math.max(ip6Fit(t), ifFit(t)) },
   // ---- ospf (Act II): OSPF area ID, decimal or dotted; the text is kept because IOS shows it as entered
-  AREA: { help: '<0-4294967295>  OSPF area ID as a decimal value | A.B.C.D  OSPF area ID in IP address format', parse: t => (/^\d+$/.test(t) && Number(t) <= 4294967295 ? { area: Number(t), text: String(Number(t)) } : parseIp(t) !== null ? { area: parseIp(t), text: t } : null), fit: ipFit },
+  AREA: { help: [['<0-4294967295>', 'OSPF area ID as a decimal value'], ['A.B.C.D', 'OSPF area ID in IP address format']], parse: t => (/^\d+$/.test(t) && Number(t) <= 4294967295 ? { area: Number(t), text: String(Number(t)) } : parseIp(t) !== null ? { area: parseIp(t), text: t } : null), fit: ipFit },
 };
 
 export function tokenize(line) {
@@ -52,20 +55,28 @@ function compile(template) {
   return template.split(/\s+/).map(w => {
     const m = /^<([A-Z][A-Z0-9]*)(?::([a-z0-9]+))?>$/.exec(w);
     if (m) return { arg: m[1], name: m[2] || m[1].toLowerCase(), type: ARG_TYPES[m[1]] };
-    return { kw: w.toLowerCase() };
+    return { kw: w.toLowerCase(), as: w }; // as: how the device writes it
   });
 }
 
+/** The screen that "?" prints: capitals and numbers first, the text two blanks behind the longest word. */
+export function helpScreen(rows, cr = false) {
+  const wide = Math.max(0, ...rows.map(([w]) => w.length)) + 2, order = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  const end = cr || rows.some(([w]) => w === '<cr>');
+  return rows.filter(([w]) => w !== '<cr>').sort(order).map(([w, text]) => `  ${w.padEnd(wide)}${text ?? ''}`.trimEnd()).concat(end ? ['  <cr>'] : []);
+}
+
+const wordsOf = c => c.spec.map(s => s.kw || `<${s.arg}>`);
+
 export class Grammar {
-  constructor() { this.cmds = {}; this.help = {}; }
+  /** What "?" prints: word(mode, words before, word), args(mode, words before, argument, command), rest(...) behind an argument that takes the whole line. */
+  constructor(texts = {}) { this.cmds = {}; this.texts = { word: () => '', args: (mode, before, { type }) => type.help, rest: () => [['<cr>']], ...texts }; }
 
   add(mode, template, handler, opts = {}) {
     const modes = Array.isArray(mode) ? mode : [mode];
     for (const m of modes) (this.cmds[m] ||= []).push({ spec: compile(template), template, handler, ...opts });
     return this;
   }
-
-  kwHelp(map) { Object.assign(this.help, map); return this; }
 
   /**
    * Match a command line. Returns one of:
@@ -120,34 +131,41 @@ export class Grammar {
     return { error: 'incomplete' };
   }
 
-  /** Context help for a line ending in '?'. */
-  helpFor(mode, line) {
+  /** Context help for a line ending in '?': its lines, or null if a word before it is ambiguous. skip: first words that the device does not name in its list. */
+  helpFor(mode, line, skip = []) {
     const partial = !/\s$/.test(line) && line.length > 0;
     const toks = tokenize(line);
     const fixed = partial ? toks.slice(0, -1) : toks;
     const frag = partial ? toks[toks.length - 1].v.toLowerCase() : '';
-    let alive = this.cmds[mode] || [];
+    let alive = (this.cmds[mode] || []).filter(c => !skip.includes(c.spec[0].kw));
     for (let i = 0; i < fixed.length; i++) {
-      const low = fixed[i].v.toLowerCase();
+      const low = fixed[i].v.toLowerCase(), from = alive;
       const ex = alive.filter(c => c.spec[i]?.kw === low);
       const pre = alive.filter(c => c.spec[i]?.kw && c.spec[i].kw.startsWith(low));
-      const ar = alive.filter(c => c.spec[i]?.arg && (c.spec[i].type.rest || c.spec[i].type.parse(fixed[i].v) !== null));
-      alive = ex.length ? ex : new Set(pre.map(c => c.spec[i].kw)).size === 1 ? pre : ar;
-      if (alive.some(c => c.spec[i]?.type?.rest)) return [];
+      const ar = alive.filter(c => c.spec[i]?.arg && (c.spec[i].type.rest || c.spec[i].type.parse(fixed[i].v) !== null)), words = new Set(pre.map(c => c.spec[i].kw)).size;
+      if (!ex.length && words > 1) return null;
+      alive = ex.length ? ex : words ? pre : ar;
+      const rest = alive.find(c => c.spec[i]?.type?.rest);
+      if (rest) { const r = this.texts.rest(mode, wordsOf(rest).slice(0, i), rest); return Array.isArray(r) ? helpScreen(r) : [r]; }
+      // "interface gigabitEthernet ?": the kind of port is there, its number is not
+      if (!alive.length && !partial && i === fixed.length - 1 && 'gigabitethernet'.startsWith(low) && from.some(c => ['IF', 'NH', 'NH6'].includes(c.spec[i]?.arg))) return helpScreen([['<0-9>', 'GigabitEthernet interface number']]);
     }
     const i = fixed.length;
     const out = new Map();
-    let cr = false;
+    let cr = false, note = null;
     for (const c of alive) {
-      const spec = c.spec[i];
-      if (!spec) { if (!partial) cr = true; continue; }
-      if (spec.kw) { if (spec.kw.startsWith(frag)) out.set(spec.kw, this.help[`${c.spec[i - 1]?.kw} ${spec.kw}`] ?? this.help[spec.kw] ?? ''); }
-      else if (!partial) out.set(`<${spec.arg}>`, spec.type.help);
+      const spec = c.spec[i], before = wordsOf(c).slice(0, i);
+      if (!spec) { cr = true; continue; }
+      if (spec.kw) { if (spec.kw.startsWith(frag)) out.set(spec.as, this.texts.word(mode, before, spec.kw) ?? ''); }
+      else if (!partial) { const r = this.texts.args(mode, before, spec, c); if (Array.isArray(r)) r.forEach(([sign, text]) => out.set(sign, text)); else note = r; }
     }
-    const lines = [...out.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, h]) => (partial ? k : `  ${k.padEnd(18)} ${h}`));
-    if (partial) return [lines.join('  ')];
-    if (cr) lines.push('  <cr>');
-    return lines;
+    if (partial) return out.size ? [[...out.keys()].sort().join('  ')] : [];
+    return [...helpScreen([...out], cr && !out.has('<cr>')), ...(note ? [note] : [])];
+  }
+
+  /** Every place where "?" can print a word: [mode, words before, word]. */
+  places() {
+    return Object.entries(this.cmds).flatMap(([mode, cmds]) => cmds.flatMap(c => c.spec.flatMap((s, i) => (s.kw ? [[mode, wordsOf(c).slice(0, i), s.kw]] : []))));
   }
 
   /** Tab completion: returns completed line or null. */
@@ -155,7 +173,6 @@ export class Grammar {
     const toks = tokenize(line);
     if (!toks.length || /\s$/.test(line)) return null;
     const frag = toks[toks.length - 1].v.toLowerCase();
-    const before = line.slice(0, toks[toks.length - 1].pos);
     const i = toks.length - 1;
     let alive = this.cmds[mode] || [];
     for (let k = 0; k < i; k++) {
@@ -165,9 +182,9 @@ export class Grammar {
       const ar = alive.filter(c => c.spec[k]?.arg && (c.spec[k].type.rest || c.spec[k].type.parse(toks[k].v) !== null));
       alive = ex.length ? ex : new Set(pre.map(c => c.spec[k].kw)).size === 1 ? pre : ar;
     }
-    const kws = [...new Set(alive.map(c => c.spec[i]?.kw).filter(k => k && k.startsWith(frag)))];
-    if (kws.length !== 1) return null;
-    return before + kws[0] + ' ';
+    const words = [...new Set(alive.map(c => c.spec[i]).flatMap(s => (s?.kw ? [s.as] : ['IF', 'NH', 'NH6'].includes(s?.arg) ? ['GigabitEthernet'] : [])).filter(w => w.toLowerCase().startsWith(frag)))];
+    if (words.length !== 1) return null;
+    return line + words[0].slice(frag.length) + ' '; // what was typed stays as it was typed: "int gi" becomes "int gigabitEthernet"
   }
 }
 

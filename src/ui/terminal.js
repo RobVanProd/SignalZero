@@ -3,7 +3,7 @@
 import { engineerButton } from './challenge-help.js';
 import { ReadOutput } from './read-output.js';
 import { PromptGuide } from './prompt-guide.js';
-import { h, clear, overlay, tabBar, outLine, cmdLine, Transcript, focusSoon } from './dom.js';
+import { h, clear, overlay, tabBar, outLine, cmdLine, noteLine, Transcript, focusSoon } from './dom.js';
 import { icon } from './icons.js';
 import { tick } from './hud.js';
 import { commandNote } from '../content/command-notes.js';
@@ -109,7 +109,7 @@ export class TerminalWindow {
     if (l.t !== 'note') return outLine(l.text);
     // simulator notes (a real command that is not modelled, a disclosed simplification) always show
     const shown = l.sim || (l.coach ? this.app.coach.active : this.app.trainerNotes);
-    return shown ? h('span', { class: `note${l.coach ? ' coach' : ''}${l.sim ? ' sim' : ''}` }, l.text) : null;
+    return shown ? noteLine(l) : null;
   }
 
   render() {

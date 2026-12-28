@@ -6,6 +6,7 @@
 // ping / traceroute to IPv6 addresses (a link-local destination prompts for the output interface, as IOS does).
 import { tokenize, sameAce } from './parser.js';
 import * as S6 from './ios-show6.js';
+import { spellOut } from './ace-help.js';
 import { remark } from './shell.js';
 import { portNumber, portWords } from './ios-show.js';
 import { parseIp6, parseCidr6, fmtIp6Ios, isLinkLocal6, prefix6, overlaps6, fmtCidr6Ios, LOOPBACK6 } from '../engine/ipv6.js';
@@ -15,14 +16,6 @@ import { l3Ifaces6, ICMP6_NAMES, routerOwns6 } from '../engine/net6.js';
 const U = fmtIp6Ios;
 
 export function addIpv6Grammar(g) {
-  // "?" help is one string per keyword in this parser: add IPv6 keywords without changing existing IPv4 help.
-  const help = {
-    ipv6: 'IPv6 configuration commands', 'unicast-routing': 'Enable unicast routing', 'eui-64': 'Use eui-64 interface identifier', 'link-local': 'Use link-local address',
-    nd: 'IPv6 interface Neighbor Discovery subcommands', ra: 'Router Advertisement control', suppress: 'Suppress IPv6 Router Advertisements', all: 'Suppress all IPv6 RA',
-    'traffic-filter': 'Access control list for packets', sequence: 'Sequence number for this entry', cef: 'Cisco Express Forwarding for IPv6',
-    local: 'Local routes', connected: 'Connected', static: 'Static routes', dns: 'Set DNS server for RA', traffic: 'IPv6 traffic statistics',
-  };
-  for (const [k, v] of Object.entries(help)) if (!(k in g.help)) g.help[k] = v;
   const ex = ['user', 'exec'];
   g.add(ex, 'show ipv6 interface brief', 'v6-sh-ib');
   g.add(ex, 'show ipv6 interface', 'v6-sh-int');
@@ -252,7 +245,7 @@ export function runIpv6(handler, ctx, api) {
       let text = ctx.line;
       let seq = null;
       if (args.seq !== undefined) { seq = args.seq; text = args.rest; }
-      const toks = tokenize(text).map(t => t.v);
+      const toks = spellOut(parseAce6, tokenize(text).map(t => t.v));
       const r = parseAce6(toks);
       if (r.errTok !== undefined) {
         if (r.errTok >= toks.length) return { lines: ['% Incomplete command.', ''] };
@@ -270,7 +263,7 @@ export function runIpv6(handler, ctx, api) {
     case 'v6-ace-del': { const acl = list6(); const n = acl.entries.length; acl.entries = acl.entries.filter(e => e.seq !== args.seq); if (n !== acl.entries.length) mut(); return done(); }
     case 'v6-ace-no': {
       const acl = list6();
-      const text = ctx.line.replace(/^no\s+/i, ''), toks = tokenize(text).map(t => t.v);
+      const text = ctx.line.replace(/^no\s+/i, ''), toks = spellOut(parseAce6, tokenize(text).map(t => t.v));
       const r = parseAce6(toks);
       if (r.errTok >= toks.length) return { lines: ['% Incomplete command.', ''] };
       if (!r.ace) return ctx.badAce(ctx.line.length - text.length, text, r);

@@ -1,14 +1,16 @@
 // Cisco IOS-like CLI for routers and switches. A subset, but with real syntax, modes, abbreviations,
 // "?" help, caret errors, running-config, and behaviour driven by the engine.
-import { Grammar, caretLines, tokenize, sameAce, common, numFit, wordFit } from './parser.js';
+import { Grammar, caretLines, tokenize, sameAce, common, numFit, wordFit, helpScreen } from './parser.js';
 import * as S from './ios-show.js';
 import { LEVELS } from '../engine/operations.js';
 import { fmtIp, parseIp, maskToPrefix, networkOf, overlaps, fmtMask, inSubnet, wildcardMatch, broadcastOf } from '../engine/ipv4.js';
 import { longIf, canonIf, parentIf, portDefaults } from '../engine/model.js';
 import { initialTtl } from '../engine/trace.js';
 import { l3Ifaces } from '../engine/routing.js';
-import { addIpv6Grammar, runIpv6, answerPing6, OIF_PROMPT } from './ios-ipv6.js'; // ---- ipv6
+import { addIpv6Grammar, runIpv6, answerPing6, parseAce6, OIF_PROMPT } from './ios-ipv6.js'; // ---- ipv6
 import { NOT_SIMULATED, SECTIONS, sectionOf } from './ios-known.js';
+import { helpText, helpArgs, helpRest, HEADINGS, ENTRY, unlisted } from './ios-help.js';
+import { aceHelp, spellOut } from './ace-help.js';
 import { remark } from './shell.js';
 import { natRows } from '../engine/nat.js';
 import { showIpv6AccessList } from './ios-show6.js';
@@ -89,9 +91,9 @@ export function parseAce(kind, toks) {
     const a = parseAddrSpec(toks, 1);
     if (a.err !== undefined) {
       // "permit 10.0.0.0" without wildcard means host in a standard ACL
-      const ip = parseIp(toks[1] || '');
-      if (ip !== null && toks.length === 2) return { ace: { action, src: { addr: ip, wild: 0 } } };
-      return { errTok: a.err, want: a.want };
+      const ip = parseIp(toks[1] || ''), log = toks[2]?.toLowerCase() === 'log';
+      if (ip !== null && (toks.length === 2 || (log && toks.length === 3))) return { ace: { action, src: { addr: ip, wild: 0 }, ...(log ? { log } : {}) } };
+      return { errTok: a.err, want: ip !== null && a.err === 2 ? [...a.want, 'log'] : a.want };
     }
     const log = toks[a.next]?.toLowerCase() === 'log';
     if (a.next + (log ? 1 : 0) < toks.length) return { errTok: a.next + (log ? 1 : 0), want: log ? [] : ['log'] };
@@ -137,24 +139,7 @@ export function parseAce(kind, toks) {
 // ------------------------------------------------------------------ grammar
 
 function buildGrammar(kind) {
-  const g = new Grammar();
-  g.kwHelp({
-    show: 'Show running system information', enable: 'Turn on privileged commands', configure: 'Enter configuration mode', terminal: 'Configure from the terminal',
-    interface: 'Select an interface to configure', ip: 'Global IP configuration subcommands', route: 'Establish static routes', 'running-config': 'Current operating configuration', configuration: 'Contents of Non-Volatile memory',
-    shutdown: 'Shutdown the selected interface', no: 'Negate a command or set its defaults', description: 'Interface specific description', exit: 'Exit from configure mode',
-    end: 'Exit from configure mode', switchport: 'Set switching mode characteristics', vlan: 'VLAN commands', 'spanning-tree': 'Spanning Tree Subsystem', ping: 'Send echo messages',
-    traceroute: 'Trace route to destination', brief: 'Brief summary of IP status and configuration', interfaces: 'Interface status and configuration', status: 'Show interface line status',
-    trunk: 'Show interface trunk information', access: 'Set access mode characteristics of the interface', mode: 'Set trunking mode of the interface', allowed: 'Set allowed VLAN characteristics when interface is in trunking mode',
-    native: 'Set trunking native characteristics when interface is in trunking mode', speed: 'Configure speed operation.', duplex: 'Configure duplex operation.', address: 'Set the IP address of an interface',
-    'helper-address': 'Specify a destination address for UDP broadcasts', 'access-group': 'Specify access control for packets', 'access-list': 'Named access-list', 'access-lists': 'List access lists',
-    encapsulation: 'Set encapsulation type for an interface', nat: 'NAT configuration commands', dhcp: 'Configure DHCP server and relay parameters', snooping: 'DHCP Snooping', trust: 'DHCP Snooping trust config',
-    portfast: 'Spanning tree portfast options', bpduguard: "Don't accept BPDUs on this interface", mac: 'MAC configuration', 'address-table': 'MAC forwarding table', cdp: 'CDP information', neighbors: 'CDP neighbor entries',
-    logging: 'Show the contents of logging buffers', clear: 'Reset functions', counters: 'Clear counters on one or all interfaces', write: 'Write running configuration to memory', copy: 'Copy from one file to another',
-    hostname: 'Set system\'s network name', arp: 'ARP table', processes: 'Active process statistics', cpu: 'Show CPU usage information', test: 'Test subsystems', 'cable-diagnostics': 'Cable diagnostics', tdr: 'Time Domain Reflectometer',
-    do: 'To run exec commands in config mode', version: 'System hardware and software status', range: 'interface range command', name: 'Ascii name of the VLAN', priority: 'Set the bridge priority for the spanning tree',
-    extended: 'Extended Access List', standard: 'Standard Access List', permit: 'Specify packets to forward', deny: 'Specify packets to reject', remark: 'Access list entry comment', inside: 'Inside interface for address translation', outside: 'Outside interface for address translation',
-    'proxy-arp': 'Enable proxy ARP', unreachables: 'Enable sending ICMP Unreachable messages', disable: 'Turn off privileged commands', clock: 'Display the system clock', vtp: 'VTP information', translations: 'Translation entries', summary: 'Summary of port states',
-  });
+  const g = new Grammar({ word: (...place) => helpText(kind, ...place), args: helpArgs, rest: helpRest });
   const ex = ['user', 'exec'];
   // exec
   g.add(['user', 'exec'], 'enable', 'enable');
@@ -209,7 +194,7 @@ function buildGrammar(kind) {
   for (const t of ['show interfaces description', 'show protocols', 'show users', 'show privilege', 'show history', 'show inventory', 'show line', 'show ip ssh', 'terminal monitor']) unimpl(ex, t);
   for (const t of ['show memory', 'reload', 'debug ip <LINE:rest>', 'telnet <LINE:rest>', 'clear arp-cache']) unimpl('exec', t);
   for (const t of ['username <LINE:rest>', 'enable secret <LINE:rest>', 'banner motd <LINE:rest>', 'service password-encryption', 'logging buffered <LINE:rest>', 'snmp-server <LINE:rest>', 'ip name-server <LINE:rest>']) known('config', t);
-  const ghosts = ['loopback <NUM:n>', 'vlan <VLAN>', kind === 'switch' ? 'port-channel <NUM:n>' : 'tunnel <NUM:n>'];
+  const ghosts = ['Loopback <NUM:n>', 'Vlan <VLAN>', kind === 'switch' ? 'Port-channel <NUM:n>' : 'Tunnel <NUM:n>'];
   for (const t of ghosts) { g.add(['config', 'if', 'if-ghost'], `interface ${t}`, 'if-ghost'); g.add(['config', 'if', 'if-ghost'], `no interface ${t}`, 'no-interface'); }
   for (const [key, [, lines]] of Object.entries(SECTIONS)) {
     const m = SECTION + key;
@@ -252,7 +237,9 @@ function buildGrammar(kind) {
     for (const t of ['show interfaces switchport', 'show mac address-table count', 'show mac address-table aging-time', 'show port-security', 'show etherchannel summary', 'show storm-control']) unimpl(ex, t);
     unimpl('exec', 'clear mac address-table dynamic', 'show mac address-table dynamic');
     for (const t of ['ip default-gateway <IP>', 'errdisable recovery cause <LINE:rest>', 'spanning-tree portfast default', 'mac address-table aging-time <NUM:s>']) known('config', t);
-    for (const t of ['switchport port-security', 'switchport port-security <LINE:rest>', 'switchport voice vlan <VLAN>', 'channel-group <LINE:rest>', 'storm-control <LINE:rest>', 'ip dhcp snooping limit rate <NUM:pps>']) known('if', t);
+    for (const t of ['switchport port-security', 'switchport port-security <LINE:rest>', 'switchport voice vlan <VLAN>', 'ip dhcp snooping limit rate <NUM:pps>',
+      ...['active', 'passive', 'on', 'auto', 'auto non-silent', 'desirable', 'desirable non-silent'].map(m => `channel-group <NUM:n> mode ${m}`), 'no channel-group', 'no channel-group <LINE:rest>',
+      ...['broadcast', 'multicast', 'unicast'].map(k => `storm-control ${k} level <LINE:rest>`), 'storm-control action shutdown', 'storm-control action trap']) known('if', t);
     unimpl(ex, 'show errdisable recovery', 'show interfaces status err-disabled');
     g.add(ex, 'show ip dhcp snooping', 'sh-snoop');
     g.add(ex, 'show vtp status', 'sh-vtp');
@@ -412,11 +399,6 @@ function buildGrammar(kind) {
     for (const v of ['', ' dot1q', ' isl', ' negotiate']) g.add(ifm, `no switchport trunk encapsulation${v}`, 'sw-encap', { how: 'negotiate' });
     g.add(ifm, 'switchport nonegotiate', 'sw-nonegotiate');
     g.add(ifm, 'no switchport nonegotiate', 'sw-nonegotiate');
-    g.kwHelp({
-      'trunk encapsulation': 'Set trunking encapsulation when interface is in trunking mode', 'encapsulation dot1q': 'Interface uses only 802.1q trunking encapsulation when trunking',
-      'encapsulation isl': 'Interface uses only ISL trunking encapsulation when trunking', 'encapsulation negotiate': 'Device will negotiate trunking encapsulation with peer on interface',
-      'switchport nonegotiate': 'Device will not engage in negotiation protocol on this interface',
-    });
     g.add(ifm, 'spanning-tree portfast', 'portfast');
     g.add(ifm, 'spanning-tree portfast trunk', 'portfast');
     for (const v of ['', ' trunk', ' disable']) g.add(ifm, `${v === ' disable' ? '' : 'no '}spanning-tree portfast${v}`, 'no-portfast');
@@ -454,7 +436,6 @@ function buildGrammar(kind) {
     addOspfGrammar(g); // ---- ospf (Act II): router ospf, ip ospf ..., show ip ospf ..., line vty, ssh
   } else addLineGrammar(g);
   // Last, because the first match wins: a command that this image does simulate is never hidden by its note.
-  g.kwHelp(NOT_SIMULATED.help);
   for (const set of [NOT_SIMULATED.both, NOT_SIMULATED[kind]]) {
     for (const t of set.show) unimpl(t.startsWith('running-config') ? 'exec' : ex, `show ${t}`); // user EXEC may not read the configuration
     for (const t of set.exec) unimpl('exec', t);
@@ -466,6 +447,8 @@ function buildGrammar(kind) {
 }
 
 const GRAMMARS = { router: buildGrammar('router'), switch: buildGrammar('switch') };
+/** Every place where "?" can print a word, for the test that each has its text. */
+export const iosPlaces = kind => GRAMMARS[kind].places();
 
 export function iosSession(dev) {
   return { dev: dev.id, os: 'ios', mode: 'user', ctx: {}, history: [] };
@@ -565,6 +548,8 @@ export function sameIosLine(dev, mode, actual, example) {
     mode = 'exec';
     line = line.replace(/^do\s+/i, '');
   }
+  const [x, y] = [line, target].map(l => { const e = entryAt(dev, { mode }, l); return e && [/\d+/.exec(l.slice(0, e.at))?.[0], /^\s*no\b/i.test(l), e.parse(spellOut(e.parse, tokenize(l.slice(e.at)).map(t => t.v))).ace]; });
+  if (x?.[2] && y?.[2]) return JSON.stringify(x) === JSON.stringify(y); // an entry of an access list, however short its words are
   const a = g.match(mode,line), b = g.match(mode,target);
   return !!(a.ok && b.ok && a.cmd === b.cmd && JSON.stringify(a.args) === JSON.stringify(b.args));
 }
@@ -672,10 +657,16 @@ export function iosExecute(eng, sess, raw, before = null) {
   if ((sess.ctx.sub && !dev.subifs[sess.ctx.sub]) || (sess.mode === 'router-ospf' && !dev.ospf)) { sess.mode = 'config'; sess.ctx = {}; }
   if (line.endsWith('?')) {
     const word = /^\s*(?:sh|show|do)\b.*\|\s*(\S*)\?$/i.exec(line);
-    if (word) return { lines: Object.entries(FILTERS).filter(([k]) => k.startsWith(word[1].toLowerCase())).map(([k, v]) => `  ${k.padEnd(9)} ${v}`), prompt, keep: line.slice(0, -1) };
+    if (word) return { lines: helpScreen(Object.entries(FILTERS).filter(([k]) => k.startsWith(word[1].toLowerCase()))), prompt, keep: line.slice(0, -1) };
+    const entry = entryAt(dev, sess, line.slice(0, -1));
+    if (entry) return { lines: entryHelp(entry, line.slice(entry.at, -1)), prompt, keep: line.slice(0, -1) };
     const under = afterDo(sess, line);
-    let h = under ? g.helpFor('exec', line.slice(under, -1)) : g.helpFor(sess.mode, line.slice(0, -1));
-    if (sess.mode.startsWith(SECTION) && h.length && !under) h = [...h.map(l => (/^ {2}(do|end|exit|no) /.test(l) ? l : l.replace(/^( {2}\S+).*/, '$1'))), remark('training image: this section is not simulated. The list may be incomplete.')];
+    const mode = under ? 'exec' : sess.mode, typed = line.slice(under, -1), bare = !typed.trim(), sub = bare && !['user', 'exec', 'config'].includes(mode);
+    let h = g.helpFor(mode, typed, sub ? unlisted(mode) : []);
+    if (!h) return { lines: [`% Ambiguous command:  "${line.slice(0, -1)}"`], prompt, keep: line.slice(0, -1) };
+    if (bare && HEADINGS[mode]) h.unshift(HEADINGS[mode]);
+    if (sess.mode.startsWith(SECTION) && h.length && !under) h.push(remark('training image: this section is not simulated. The list may be incomplete.'));
+    if (sub && !sess.subHelp) { sess.subHelp = true; h.push({ t: 'note', text: 'trainer: a device does not name them here, but the commands of global configuration, such as interface, work at this prompt too, and so do "do show ..." and "end".' }); }
     return { lines: h.length ? h : ['% Unrecognized command'], prompt, keep: line.slice(0, -1) };
   }
   let pipe = null;
@@ -795,7 +786,7 @@ function run(handler, ctx) {
     case 'unimpl': {
       const to = /^no\s/i.test(ctx.line) ? null : ctx.cmd.opens ?? sectionOf(ctx.cmd.template, args.rest);
       if (to) { sess.ctx = { from: sess.mode }; sess.mode = SECTION + to; }
-      note(`training image: "${ctx.line}" is valid IOS but is not simulated here.${ctx.cmd.alt ? ` Try: ${ctx.cmd.alt}` : to ? ' Lines typed in this section change nothing. exit leaves it.' : ''}`);
+      note(`training image: "${ctx.line}" is valid IOS but is not simulated here.${ctx.cmd.alt ? ` Try: ${ctx.cmd.alt}` : ctx.cmd.why ? ` ${ctx.cmd.why}` : to ? ' Lines typed in this section change nothing. exit leaves it.' : ''}`);
       return done();
     }
     case 'sh-start': {
@@ -1099,9 +1090,9 @@ function run(handler, ctx) {
     }
     case 'acl-num': {
       const n = args.num;
-      const kind = (n >= 1 && n <= 99) || (n >= 1300 && n <= 1999) ? 'standard' : (n >= 100 && n <= 199) || (n >= 2000 && n <= 2699) ? 'extended' : null;
+      const kind = listKind(n);
       if (!kind) { const t = String(n); return ctx.caret(ctx.at.num + Math.max(numFit(t, 1, 199), numFit(t, 1300, 2699))); }
-      const toks = tokenize(args.rest).map(t => t.v);
+      const toks = aceWords(kind, args.rest);
       if (toks[0]?.toLowerCase() === 'remark') {
         const acl = (dev.acls[String(n)] ||= { kind, entries: [] });
         acl.entries.push({ seq: nextSeq(acl), remark: toks.slice(1).join(' ') });
@@ -1129,7 +1120,7 @@ function run(handler, ctx) {
     case 'ace-seq': {
       const acl = openAcl(dev, sess);
       const text = handler === 'ace' ? ctx.line : args.rest;
-      const toks = tokenize(text).map(t => t.v);
+      const toks = aceWords(acl.kind, text);
       if (handler === 'ace-seq' && toks[0]?.toLowerCase() === 'remark') {
         acl.entries.push({ seq: args.seq, remark: toks.slice(1).join(' ') });
         mut(ctx);
@@ -1160,7 +1151,7 @@ function run(handler, ctx) {
     }
     case 'ace-no': {
       const acl = openAcl(dev, sess);
-      const text = ctx.line.replace(/^no\s+/i, ''), toks = tokenize(text).map(t => t.v);
+      const text = ctx.line.replace(/^no\s+/i, ''), toks = aceWords(acl.kind, text);
       const r = parseAce(acl.kind, toks);
       if (r.errTok >= toks.length) return { lines: ['% Incomplete command.', ''] };
       if (!r.ace) return badAce(ctx, ctx.line.length - text.length, text, r);
@@ -1375,6 +1366,39 @@ function ghostInterface(ctx, note, done) {
   return done();
 }
 
+/** The words of an entry, spelled out: "per tcp an an eq dom". "remark" is the third word that can begin one. */
+function aceWords(kind, text) {
+  const toks = tokenize(text).map(t => t.v);
+  return toks[0] && 'remark'.startsWith(toks[0].toLowerCase()) ? ['remark', ...toks.slice(1)] : spellOut(t => parseAce(kind, t), toks);
+}
+
+/** The words that can follow in an entry; behind a part of a word (part) those that begin with it. */
+function entryWords({ kind, parse }, text) {
+  const toks = tokenize(text).map(t => t.v), part = /\S$/.test(text) ? toks.pop().toLowerCase() : null, h = toks.length ? aceHelp(parse, kind, toks) : { rows: ENTRY };
+  return { part, cr: !!h?.cr && part === null, rows: h?.rows.filter(([w]) => part === null || w.startsWith(part)) || [] };
+}
+
+/** "?" inside an entry. */
+function entryHelp(entry, text) {
+  const { part, cr, rows } = entryWords(entry, text);
+  if (!rows.length && !cr) return ['% Unrecognized command'];
+  return part === null ? helpScreen(rows, cr) : [rows.map(([w]) => w).join('  ')];
+}
+
+/** Where in this line the entry of an access list begins, and how it is read: { at, kind, parse }, or null. */
+function entryAt(dev, sess, line) {
+  let kind = { 'acl-ext': 'extended', 'acl-std': 'standard', acl6: 'v6' }[sess.mode], m = kind && /^\s*(?:no\s+)?(?:(?:s\w*\s+)?\d+\s+)?/i.exec(line);
+  const numbered = /^\s*(?:no\s+)?(acc\S*)\s+(\d+)\s+/i.exec(line);
+  if (numbered && 'access-list'.startsWith(numbered[1].toLowerCase()) && !['user', 'exec'].includes(sess.mode)) { m = numbered; kind = listKind(Number(m[2])); }
+  if (!m || !kind) return null;
+  const rest = line.slice(m[0].length), word = /^\S*/.exec(rest)[0].toLowerCase(), open = !/\s/.test(rest); // open: its first word is not finished
+  const begins = word && ['permit', 'deny', ...(open ? ['remark'] : [])].some(w => w.startsWith(word));
+  if (!begins || (m !== numbered && (open || word === 'd'))) return null; // in a named list "d" can also be "do", and the list of commands knows the first word
+  return { at: m[0].length, kind, parse: kind === 'v6' ? parseAce6 : t => parseAce(kind, t) };
+}
+
+const listKind = n => ((n >= 1 && n <= 99) || (n >= 1300 && n <= 1999) ? 'standard' : (n >= 100 && n <= 199) || (n >= 2000 && n <= 2699) ? 'extended' : null);
+
 /** The ^ under the word of an access list entry that does not fit. `from`: where the entry begins in the line. */
 function badAce(ctx, from, text, { errTok, want }) {
   const tok = tokenize(text)[errTok];
@@ -1475,7 +1499,11 @@ export function iosComplete(eng, sess, line) {
   const dev = eng.s.devices[sess.dev];
   const g = GRAMMARS[dev.kind === 'router' ? 'router' : 'switch'];
   if (openQuestion(sess)) return null;
-  const text = normaliseIfSpacing(line), at = afterDo(sess, text);
+  const text = normaliseIfSpacing(line), at = afterDo(sess, text), entry = entryAt(dev, sess, text);
+  if (entry) {
+    const { part, rows } = entryWords(entry, text.slice(entry.at));
+    return part && rows.length === 1 && /^[a-z]/.test(rows[0][0]) ? text + rows[0][0].slice(part.length) + ' ' : null;
+  }
   const done = g.complete(at ? 'exec' : sess.mode, text.slice(at));
   return done && text.slice(0, at) + done;
 }

@@ -25,20 +25,6 @@ export function fmtRouteAge(sec) {
 // ------------------------------------------------------------------ grammar
 
 export function addOspfGrammar(g) {
-  g.kwHelp({
-    ospf: 'OSPF information', neighbor: 'Neighbor list', database: 'Database summary', protocols: 'IP routing protocol process parameters and statistics',
-    router: 'Enable a routing process', 'router-id': 'router-id for this OSPF process', network: 'Enable routing on an IP network', area: 'Set the OSPF area ID',
-    'passive-interface': 'Suppress routing updates on an interface', 'auto-cost': 'Calculate OSPF interface cost according to bandwidth',
-    'reference-bandwidth': 'Use reference bandwidth method to assign OSPF cost', 'default-information': 'Control distribution of default information',
-    originate: 'Distribute a default route', always: 'Always advertise default route', 'log-adjacency-changes': 'Log changes in adjacency state', detail: 'Log all state changes',
-    'hello-interval': 'Time between HELLO packets', 'dead-interval': 'Interval after which a neighbor is declared dead', cost: 'Interface cost', priority: 'Router priority',
-    'point-to-point': 'Specify OSPF point-to-point network', broadcast: 'Specify OSPF broadcast multi-access network', 'mtu-ignore': 'Ignores the MTU in DBD packets',
-    mtu: 'Set IP Maximum Transmission Unit', bandwidth: 'Set bandwidth informational parameter', process: 'Reset OSPF process', debug: 'Debugging functions (see also \'undebug\')',
-    undebug: 'Disable debugging functions (see also \'debug\')', hello: 'OSPF hello events', adj: 'OSPF adjacency events', debugging: 'State of each debugging option',
-    ssh: 'Open a secure shell client connection', line: 'Configure a terminal line', vty: 'Virtual terminal', 'access-class': 'Filter connections based on an IP access list',
-    transport: 'Define transport protocols for line', input: 'Define which protocols to use when connecting to the terminal server', default: 'Set a command to its defaults',
-    authentication: 'Enable authentication', 'message-digest': 'Use message-digest authentication', redistribute: 'Redistribute information from another routing protocol',
-  });
   const ex = ['user', 'exec'];
   g.add(ex, 'show ip ospf', 'ospf-sh');
   g.add(ex, 'show ip ospf neighbor', 'ospf-sh-nbr');
@@ -62,10 +48,6 @@ export function addOspfGrammar(g) {
   g.add('exec', 'no debug all', 'ospf-undebug-all');
   g.add('exec', 'show debugging', 'sh-debug');
   // SSH client (user and privileged EXEC)
-  g.kwHelp({
-    '-c': 'Select encryption algorithm', '-l': 'Log in using this user name', '-m': 'Select HMAC algorithm', '-o': 'Specify options', '-p': 'Connect to this port', '-v': 'Specify SSH Protocol Version',
-    '-vrf': 'Specify vrf name', '-v 1': 'Protocol Version 1', '-v 2': 'Protocol Version 2',
-  });
   const orders = (left, line = '') => [line, ...left.flatMap(o => orders(left.filter(x => x !== o), `${line} ${o}`))]; // the options come in any order
   for (const opts of new Set([1, 2].flatMap(v => orders(['-l <WORD:user>', '-p <NUM:port>', `-v ${v}`])))) {
     g.add(ex, `ssh${opts} <WORD:host>`, opts.includes('-l') ? 'ssh' : 'ssh-nouser');
@@ -103,11 +85,11 @@ export function addOspfGrammar(g) {
   g.add(ro, 'log-adjacency-changes detail', 'ospf-logadj');
   g.add(ro, 'no log-adjacency-changes', 'ospf-logadj');
   g.add(ro, 'no log-adjacency-changes detail', 'ospf-logadj');
-  g.add(ro, 'area <AREA:area> authentication', 'unimpl', { alt: 'match area, hello/dead timers and subnet; OSPF authentication is not simulated in this image' });
-  g.add(ro, 'area <AREA:area> authentication message-digest', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
-  g.add(ro, 'redistribute static subnets', 'unimpl', { alt: 'default-information originate (only the default route can be injected here)' });
-  g.add(ro, 'redistribute connected subnets', 'unimpl', { alt: 'network ... area ... (advertise connected subnets with network statements)' });
-  g.add(ro, 'maximum-paths <NUM:n>', 'unimpl', { alt: 'equal-cost multipath is not simulated' });
+  g.add(ro, 'area <AREA:area> authentication', 'unimpl');
+  g.add(ro, 'area <AREA:area> authentication message-digest', 'unimpl');
+  g.add(ro, 'redistribute static subnets', 'unimpl', { why: 'Of the static routes only the default route can be passed on here, with: default-information originate' });
+  g.add(ro, 'redistribute connected subnets', 'unimpl', { why: 'Connected subnets are advertised here with: network ... area ...' });
+  g.add(ro, 'maximum-paths <NUM:n>', 'unimpl');
   // interface
   const ifm = 'if';
   g.add(ifm, 'ip ospf cost <NUM:v>', 'ospf-if-cost');
@@ -130,10 +112,10 @@ export function addOspfGrammar(g) {
   for (const t of ['ip mtu', 'ip mtu <NUM:old>']) g.add(ifm, `no ${t}`, 'if-ipmtu');
   g.add(ifm, 'bandwidth <NUM:v>', 'if-bw');
   for (const t of ['bandwidth', 'bandwidth <NUM:old>']) g.add(ifm, `no ${t}`, 'if-bw');
-  g.add(ifm, 'ip ospf authentication', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
-  g.add(ifm, 'ip ospf authentication message-digest', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
-  g.add(ifm, 'ip ospf authentication-key <WORD:k>', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
-  g.add(ifm, 'ip ospf message-digest-key <NUM:id> md5 <WORD:k>', 'unimpl', { alt: 'OSPF authentication is not simulated in this image' });
+  g.add(ifm, 'ip ospf authentication', 'unimpl');
+  g.add(ifm, 'ip ospf authentication message-digest', 'unimpl');
+  g.add(ifm, 'ip ospf authentication-key <LINE:k>', 'unimpl');
+  g.add(ifm, 'ip ospf message-digest-key <NUM:id> md5 <LINE:k>', 'unimpl');
   addLineGrammar(g);
   return g;
 }

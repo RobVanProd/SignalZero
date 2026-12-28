@@ -150,6 +150,8 @@ export class Transcript {
 
 /** The line a command was typed on. */
 export const cmdLine = l => h('div', { class: 'ln cmd' }, h('span', { class: 'pr' }, `${l.prompt} `), l.text);
+/** A note beside a console's output. The label in front of it says who speaks, so the text does not say it a second time. */
+export const noteLine = l => h('span', { class: ['note', ...['coach', 'sim', 'lesson'].filter(k => l[k])].join(' ') }, l.text.replace(/^(?:trainer|simulator|training image): +(.)/, (all, c) => c.toUpperCase()));
 
 /**
  * What is taken off the page forgets how far it was scrolled. Remember it for `root` and everything in it that scrolls;

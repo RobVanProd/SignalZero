@@ -68,6 +68,7 @@ function example(cmd,rows) {
 export function interpret(command,output) {
   const lines=output.filter(x=>typeof x==='string').flatMap(x=>x.split('\n')).filter(x=>x.trim());
   const cmd=command.trim().replace(/\s+/g,' ').toLowerCase().replace(/^sudo /,'').replace(/^do /,'');
+  if (cmd.endsWith('?')) return; // a list of words says nothing about the network
   const has=pattern=>lines.some(x=>pattern.test(x));
   const read=(title,filter,right,trap,reason,words='')=>{
     const evidence=quote(lines,filter);

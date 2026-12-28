@@ -1,5 +1,5 @@
 // Consoles inside a practical: the same shells as in the game, on a network of their own.
-import { h, clear, outLine, cmdLine, Transcript } from '../dom.js';
+import { h, clear, outLine, cmdLine, noteLine, Transcript } from '../dom.js';
 import { createSession, execute, complete, saveFile, prompt as promptOf } from '../../cli/index.js';
 import { openEditor } from '../editor.js';
 
@@ -30,7 +30,7 @@ export class ConsolePane {
 
   build(c) {
     this.shown = this.dev;
-    this.log = new Transcript(`os-${this.eng.s.devices[this.dev].os}`, l => (l.t === 'cmd' ? cmdLine(l) : l.t === 'note' ? h('span', { class: `note ${l.sim ? 'sim' : ''}` }, l.text) : outLine(l.text)), 300);
+    this.log = new Transcript(`os-${this.eng.s.devices[this.dev].os}`, l => (l.t === 'cmd' ? cmdLine(l) : l.t === 'note' ? noteLine(l) : outLine(l.text)), 300);
     this.log.el.tabIndex = 0;
     this.log.show(c.lines); // before it is on the page: what was printed earlier is not announced again
     this.promptEl = h('span', { class: 'pr' });
@@ -48,7 +48,7 @@ export class ConsolePane {
     let r;
     try { r = execute(this.eng, c.sess, line); } catch (e) { console.error(e); r = { lines: [`% internal simulator error: ${e.message}`] }; }
     if (r.clear) c.lines = [];
-    for (const l of r.lines || []) c.lines.push(typeof l === 'string' ? { t: 'out', text: l } : { t: 'note', text: l.text, sim: true });
+    for (const l of r.lines || []) c.lines.push(typeof l === 'string' ? { t: 'out', text: l } : { t: 'note', text: l.text, sim: !!l.sim });
     this.render(true);
     if (r.keep) this.input.value = r.keep;
     if (r.editor) openEditor({ saveFile: (dev, path, text) => { saveFile(this.eng, dev, path, text); this.onRun(dev, 'edit', r); }, focusTerminal: () => this.input.focus() }, r.editor, () => this.render(true));

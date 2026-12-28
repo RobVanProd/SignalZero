@@ -245,7 +245,7 @@ export function lookup6(table, addr) {
 const ICMP6_MATCH = {
   'echo-request': ['echo'], 'echo-reply': ['echo-reply'],
   unreachable: ['net-unreachable', 'addr-unreachable', 'port-unreachable', 'scope-unreachable'],
-  'no-route': ['net-unreachable'], 'address-unreachable': ['addr-unreachable'], 'port-unreachable': ['port-unreachable'],
+  'no-route': ['net-unreachable'], 'destination-unreachable': ['addr-unreachable'], 'port-unreachable': ['port-unreachable'],
   'beyond-scope': ['scope-unreachable'], 'time-exceeded': ['ttl-exceeded'], 'hop-limit': ['ttl-exceeded'],
   'packet-too-big': ['packet-too-big'], 'parameter-problem': ['parameter-problem'],
   'nd-na': ['nd-na'], 'nd-ns': ['nd-ns'], 'router-advertisement': ['router-advertisement'], 'router-solicitation': ['router-solicitation'],
