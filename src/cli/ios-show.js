@@ -485,7 +485,7 @@ export function showStpSummary(eng, d) {
   const ranges = roots.filter(v => !roots.includes(v - 1)).map(a => { let b = a; while (roots.includes(b + 1)) b++; return a === b ? name(a) : `${name(a)}-${name(b)}`; });
   const setting = (what, on) => `${pad(what, 28)} is ${on ? 'enabled' : 'disabled'}`;
   const rule = '---------------------- -------- --------- -------- ---------- ----------';
-  const row = (what, n) => `${pad(what, 22)} ${lpad(n[0], 8)} ${lpad(n[1], 9)} ${lpad(n[2], 8)} ${lpad(n[3], 10)} ${lpad(n[4], 10)}`;
+  const row = (what, n) => `${pad(what, 22)} ${lpad(n[0], 7)} ${lpad(n[1], 9)} ${lpad(n[2], 8)} ${lpad(n[3], 10)} ${lpad(n[4], 10)}`;
   const counts = vlans.map(v => {
     const n = [0, 0, 0, 0, 0];
     for (const p of stpPorts(eng, d, v)) {

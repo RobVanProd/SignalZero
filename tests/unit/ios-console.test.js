@@ -359,7 +359,7 @@ test('show spanning-tree: Shr on a half-duplex port; the summary counts port sta
   assert.match(sum[1], /^Root bridge for: VLAN0010, VLAN0020, VLAN0030, VLAN0040-VLAN0041$/);
   assert.ok(sum.includes('EtherChannel misconfig guard is enabled') && sum.includes('UplinkFast                   is disabled'));
   const head = sum.find(l => l.startsWith('Name ')), row = sum.find(l => l.startsWith('VLAN0010 ')), total = sum.at(-1);
-  assert.equal(row.length, head.length, 'the numbers end where their headings end');
+  assert.equal(row.length, head.length - 1, 'the numbers end one column before their headings, as printed on a 2960');
   const active = (text(run('show spanning-tree vlan 10')).match(/^Gi\S+ .*FWD/gm)).length;
   assert.deepEqual(row.trim().split(/\s+/).slice(1).map(Number), [0, 0, 0, active, active]);
   assert.match(total, /^5 vlans /);
@@ -453,7 +453,7 @@ test('show mac address-table begins with the 20 addresses of the switch itself; 
 });
 
 test('show vlan adds the type table to the brief one; the reserved VLANs and VLAN 1 keep their names', () => {
-  const { run } = consoleOn('ACCESS-SW');
+  const { eng, run } = consoleOn('ACCESS-SW');
   const long = text(run('enable', 'show vlan'));
   assert.ok(long.startsWith(text(run('show vlan brief'))));
   assert.match(long, /^10   enet  100010     1500  -      -      -        -    -        0      0$/m);
@@ -466,6 +466,11 @@ test('show vlan adds the type table to the brief one; the reserved VLANs and VLA
   const brief = text(run('do show vlan brief'));
   assert.equal(brief.match(/^1002 /gm).length, 1);
   assert.match(brief, /^1    default /m);
+  assert.match(notes(run('interface g0/12', 'switchport access vlan 1003')), /VLAN 1003 is reserved/);
+  assert.equal(text(run('do show vlan brief')).match(/^1003 /gm).length, 1, 'an access port does not create it a second time');
+  assert.match(text(run('switchport access vlan 1006', 'do show interfaces g0/12 switchport')), /Access Mode VLAN: 1006 /);
+  eng.s.devices['ACCESS-SW'].vlans[1002] = 'VLAN1002';
+  assert.equal(text(run('exit', 'no vlan 1002', 'do show vlan brief')).match(/^1002 /gm).length, 1, 'the second VLAN 1002 of an older save can be deleted');
 });
 
 test('a VLAN with its default name has no name line in the configuration', () => {

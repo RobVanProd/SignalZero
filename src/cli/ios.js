@@ -843,7 +843,7 @@ function run(handler, ctx) {
       return done();
     }
     case 'no-vlan': {
-      const fixed = args.vlist.find(v => v === 1 || S.RESERVED_VLANS[v]);
+      const fixed = args.vlist.find(v => v === 1 || (S.RESERVED_VLANS[v] && !dev.vlans[v])); // an older save can hold a second VLAN 1002: that one may go
       if (fixed) { L.push(`%Default VLAN ${fixed} may not be deleted.`); return done(); }
       const gone = args.vlist.filter(v => dev.vlans[v]);
       for (const v of gone) delete dev.vlans[v];
@@ -1075,6 +1075,7 @@ function run(handler, ctx) {
     case 'sw-nonegotiate': for (const p of ifTargets(ctx)) p.nonegotiate = !/^no\s/i.test(ctx.line); mut(ctx); return done();
     case 'sw-mode-default': note(`training image: "${ctx.line}" is valid IOS: the port would negotiate its mode again (dynamic auto). This image knows only access and trunk, so nothing has changed.`); return done();
     case 'sw-access': {
+      if (S.RESERVED_VLANS[args.vlan]) { note(`training image: VLAN ${args.vlan} is reserved for older kinds of networks (FDDI and Token Ring) and carries no Ethernet port here, so nothing has changed.`); return done(); }
       if (!dev.vlans[args.vlan]) { dev.vlans[args.vlan] = vlanName(args.vlan); L.push('% Access VLAN does not exist. Creating vlan ' + args.vlan); }
       for (const p of ifTargets(ctx)) p.accessVlan = args.vlan;
       mut(ctx);
