@@ -898,6 +898,18 @@ export function asksAaaa(eng, client, r4) {
 }
 
 /**
+ * The addresses a Windows PC gives for its own name, without asking DNS: its link-local IPv6 address and its IPv4
+ * address, or the loopback ones while the adapter has none. null for any other name, and for other systems.
+ */
+export function ownAddresses(eng, client, name) {
+  if (client.os !== 'windows') return null;
+  const a = hostAddr(eng, client), host = client.hostname.toLowerCase(), q = name.toLowerCase().replace(/\.$/, '');
+  if (q !== host && !(a.domain && q === `${host}.${a.domain.toLowerCase()}`)) return null;
+  const up = eng.portUp(client.id, client.nic), six = hostV6Enabled(client);
+  return { v4: up && a.addr !== null ? a.addr : LOOPBACK, v6: !six ? null : up ? hostAddr6(eng, client).ll : LOOPBACK6 };
+}
+
+/**
  * getaddrinfo() for a client: A and (when the OS asks) AAAA answers, sorted the RFC 6724 way (simplified):
  * IPv6 first only when the host has a global IPv6 source address and a route to the destination (rule 1 "avoid
  * unusable destinations", rule 2 "prefer matching scope"); otherwise IPv4 first.
@@ -914,6 +926,12 @@ export function lookupHost(eng, client, name, opts = {}) {
     const ok = !fam || order[0].family === fam;
     return { ok, literal: true, qname: bare, order: ok ? order : [], v4: lit4 !== null ? [lit4] : [], v6: lit6 !== null ? [lit6] : [], error: ok ? null : 'family' };
   }
+  const own = ownAddresses(eng, client, bare);
+  if (own) {
+    const v4 = fam === 6 ? [] : [own.v4], v6 = fam === 4 || !own.v6 ? [] : [own.v6];
+    const order = [...v6.map(addr => ({ family: 6, addr })), ...v4.map(addr => ({ family: 4, addr }))];
+    return { ok: order.length > 0, qname: client.hostname, order, v4, v6, r4: v4.length ? { ok: true, addr: own.v4, addrs: v4, qname: client.hostname } : null, r6: v6.length ? { ok: true, addrs: v6, qname: client.hostname } : null, error: order.length ? null : 'family' };
+  }
   const r4 = fam === 6 ? null : resolveName(eng, client, name, { useCache: opts.useCache, record: opts.record });
   const r6 = fam === 4 ? null : (fam === 6 || asksAaaa(eng, client, r4)) ? resolveName6(eng, client, name, { useCache: opts.useCache, record: opts.record }) : null;
   const v4 = r4?.ok ? r4.addrs : [];
@@ -928,18 +946,28 @@ export function lookupHost(eng, client, name, opts = {}) {
 
 // ------------------------------------------------------------------ HTTP(S)
 
+/** typed: the host as it was written, which is how curl names it in its messages. */
 export function parseUrl(url) {
   const m = /^(https?):\/\/(\[[0-9a-fA-F:.]+\]|[^/:\s[\]]+)(?::(\d+))?(\/[^\s]*)?$/i.exec(url.trim());
   if (!m) return null;
   const scheme = m[1].toLowerCase();
   // ---- ipv6: a literal address in a URL is written in brackets (RFC 3986 3.2.2)
   if (m[2].startsWith('[') && parseIp6(m[2]) === null) return null;
-  return { scheme, host: m[2].toLowerCase(), port: m[3] ? Number(m[3]) : scheme === 'https' ? 443 : 80, path: m[4] || '/' };
+  return { scheme, host: m[2].toLowerCase(), typed: m[2].replace(/^\[|\]$/g, ''), port: m[3] ? Number(m[3]) : scheme === 'https' ? 443 : 80, path: m[4] || '/' };
 }
+
+// The ports where a web server of this game speaks TLS (`listen 443 ssl;`); on every other one it speaks plain HTTP.
+const TLS_PORTS = [443, 8443];
+// What nginx 1.24.0 on Ubuntu sends when plain HTTP arrives there. It ends its lines with CR LF, which makes 264 bytes.
+const PLAIN_TO_TLS = { status: 400, type: 'text/html', size: 264, close: true,
+  body: '<html>\n<head><title>400 The plain HTTP request was sent to HTTPS port</title></head>\n<body>\n<center><h1>400 Bad Request</h1></center>\n<center>The plain HTTP request was sent to HTTPS port</center>\n<hr><center>nginx/1.24.0 (Ubuntu)</center>\n</body>\n</html>\n' };
+
+/** Did a connection fail before anything left the client, or was it only never answered? */
+const unanswered = p => p.status === 'local-error' && ['arp-fail', 'nd-fail'].includes(p.reason);
 
 /**
  * Perform an HTTP(S) request from a client.
- * Returns { stage, ok, status, headers, body, error:{code,msg}, ip, family, resolve, connect, tls, attempts }
+ * Returns { stage, ok, status, headers, body, size?, close?, error:{code,msg}, ip, family, resolve, connect, tls, attempts }
  * stage: 'resolve' | 'connect' | 'tls' | 'http'
  * Dual stack (curl's "Happy Eyeballs", RFC 8305): the first address family in getaddrinfo order is tried first; if that
  * connection fails (at once or after curl's 200 ms head start) the other family is tried, then the further addresses of
@@ -977,6 +1005,9 @@ export function httpRequest(eng, client, url, opts = {}) {
   if (!win) {
     // all eyeballers failed: curl reports the first family's error
     const fp = first.probe;
+    // Windows does not listen to ICMP errors while it connects, and a dead neighbor is a time-out too. Only a missing
+    // route ends the attempt at once.
+    if (client.os === 'windows' && (unanswered(fp) || (fp.status === 'ok' && fp.kind !== 'rst'))) return { ...base, stage: 'connect', ok: false, error: { code: 28, msg: 'Timed out', ...(fp.kind ? { unreachable: fp.kind } : { local: fp.reason }) } };
     if (fp.status === 'local-error') return { ...base, stage: 'connect', ok: false, error: { code: 7, msg: 'Failed to connect', local: fp.reason } };
     if (fp.status === 'timeout') return { ...base, stage: 'connect', ok: false, error: { code: 28, msg: 'Timed out' } };
     if (fp.kind === 'rst') return { ...base, stage: 'connect', ok: false, error: { code: 7, msg: 'Could not connect to server', refused: true } };
@@ -994,6 +1025,9 @@ export function httpRequest(eng, client, url, opts = {}) {
     const code = u.scheme === 'https' ? 35 : talks === 'ssh' ? 1 : 52;
     return { ...base, stage: 'http', ok: false, error: { code, talks, msg: code === 1 ? 'Received HTTP/0.9 when not allowed' : code === 52 ? 'Empty reply from server' : 'SSL connect error' } };
   }
+  const tls = TLS_PORTS.includes(u.port);
+  if (u.scheme === 'https' && !tls) return { ...base, stage: 'http', ok: false, server, error: { code: 35, talks: 'http', msg: 'SSL connect error' } };
+  if (u.scheme === 'http' && tls) return { ...base, ...PLAIN_TO_TLS, stage: 'http', ok: false, server, rttMs: p.rttMs };
   const host = (opts.host?.toLowerCase().replace(/:\d+$/, '') || u.host).replace(/^\[|\]$/g, '');
   const site = web.sites.find(s => s.names.includes(host) && famOk(s)) || web.sites.find(s => s.default && famOk(s)) || web.sites.find(famOk) || web.sites[0];
   if (u.scheme === 'https') {
