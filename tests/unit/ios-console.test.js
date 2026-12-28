@@ -41,8 +41,8 @@ test('a switch port keeps the lines of its other mode in the configuration', () 
   run('enable', 'configure terminal', 'interface gi0/9', 'switchport trunk allowed vlan 10,20', 'switchport trunk native vlan 99', 'switchport access vlan 20', 'switchport mode access', 'end');
   const said = () => text(run('show running-config interface gi0/9')).split('\n').filter(l => /switchport/.test(l)).map(l => l.trim());
   assert.deepEqual(said(), ['switchport access vlan 20', 'switchport trunk native vlan 99', 'switchport trunk allowed vlan 10,20', 'switchport mode access']);
-  run('configure terminal', 'interface gi0/9', 'switchport mode trunk', 'no switchport trunk native vlan', 'end');
-  assert.deepEqual(said(), ['switchport access vlan 20', 'switchport trunk allowed vlan 10,20', 'switchport mode trunk']);
+  run('configure terminal', 'interface gi0/9', 'switchport trunk encapsulation dot1q', 'switchport mode trunk', 'no switchport trunk native vlan', 'end');
+  assert.deepEqual(said(), ['switchport access vlan 20', 'switchport trunk encapsulation dot1q', 'switchport trunk allowed vlan 10,20', 'switchport mode trunk']);
 });
 
 test('output filters are case-sensitive, abbreviate, count, and say so when only the case differs', () => {
@@ -127,7 +127,7 @@ test('show interfaces: the status heading as a Catalyst prints it, and the trunk
   const one = text(run('show interfaces g0/1 trunk'));
   assert.match(one, /^Gi0\/1 +on +802\.1q +trunking +1$/m);
   assert.equal(one.match(/^Gi/gm).length, 4, 'its four tables, and no other port');
-  assert.match(text(run('show interfaces g0/6 trunk')), /^Gi0\/6 +off +802\.1q +not-trunking +1\n\nPort +Vlans allowed on trunk\nGi0\/6 +10$/m, 'an access port: its own VLAN');
+  assert.match(text(run('show interfaces g0/6 trunk')), /^Gi0\/6 +off +negotiate +not-trunking +1\n\nPort +Vlans allowed on trunk\nGi0\/6 +10$/m, 'an access port: its own VLAN');
 });
 
 test('a switch that loses a link reports the line protocol first, then the link; on the way up it is the other way round', () => {
@@ -250,4 +250,72 @@ test('show arp on a switch without an address is empty, and says who has the ans
   const r = consoleOn('ACCESS-SW').run('show arp');
   assert.match(text(r), /^Protocol +Address[^\n]*Interface$/);
   assert.match(notes(r), /router/);
+});
+
+test('trunk encapsulation: a 3560 wants to hear 802.1Q before it accepts trunk mode, and a trunk cannot go back to negotiating it', () => {
+  const { eng, run } = consoleOn('ACCESS-SW');
+  const conf = () => text(run('do show running-config interface g0/14')), port = eng.s.devices['ACCESS-SW'].ports['Gi0/14'];
+  run('enable', 'configure terminal', 'interface g0/14');
+  const no = run('switchport mode trunk');
+  assert.equal(text(no), 'Command rejected: An interface whose trunk encapsulation is "Auto" can not be configured to "trunk" mode.');
+  assert.match(notes(no), /switchport trunk encapsulation dot1q/);
+  assert.equal(port.mode, 'access', 'the refused command changes nothing');
+  assert.equal(text(run('interface range g0/14 - 15', 'switchport mode trunk')).match(/Command rejected/g).length, 2, 'once per port');
+  assert.match(notes(run('interface g0/14', 'switchport trunk encapsulation isl')), /only 802\.1Q is simulated/);
+  assert.equal(text(run('switchport trunk encapsulation dot1q')), '');
+  assert.equal(text(run('switchport mode tr')), '', 'an abbreviation is a trunk too');
+  assert.match(conf(), /\n switchport trunk encapsulation dot1q\n switchport mode trunk\n/);
+  for (const line of ['no switchport trunk encapsulation', 'switchport trunk encapsulation negotiate']) assert.match(text(run(line)), /^Command rejected: A port which is configured to "trunk" mode/);
+  run('switchport mode access');
+  assert.match(conf(), /encapsulation dot1q/, 'the line stays when the mode changes');
+  run('no switchport trunk encapsulation');
+  assert.doesNotMatch(conf(), /encapsulation/);
+  assert.match(text(run('do show interfaces g0/14 switchport')), /Administrative Trunking Encapsulation: negotiate/);
+});
+
+test('an old save has no encapsulation field: its trunks are 802.1Q trunks all the same, also after they became access ports', () => {
+  const { eng, run } = consoleOn('ACCESS-SW', 11);
+  assert.ok(!('encap' in eng.s.devices['ACCESS-SW'].ports['Gi0/23']));
+  run('enable');
+  assert.match(text(run('show running-config interface g0/23')), /encapsulation dot1q/);
+  assert.match(text(run('configure terminal', 'interface g0/23', 'switchport mode access', 'do show running-config interface g0/23')), /encapsulation dot1q/);
+  assert.equal(text(run('switchport mode trunk')), '');
+});
+
+test('switchport nonegotiate is kept, printed and shown', () => {
+  const { run } = consoleOn('ACCESS-SW', 11);
+  run('enable', 'configure terminal', 'interface g0/6');
+  assert.match(text(run('do show interfaces g0/6 switchport')), /^Negotiation of Trunking: Off$/m, 'an access port does not negotiate');
+  run('interface g0/23');
+  assert.match(text(run('do show interfaces g0/23 switchport')), /^Negotiation of Trunking: On$/m);
+  run('switchport nonegotiate');
+  assert.match(text(run('do show interfaces g0/23 switchport')), /^Negotiation of Trunking: Off$/m);
+  assert.match(text(run('do show running-config interface g0/23')), /\n switchport nonegotiate\n/);
+  run('no switchport nonegotiate');
+  assert.doesNotMatch(text(run('do show running-config interface g0/23')), /nonegotiate/);
+});
+
+test('gigabit and half duplex exclude each other on a switch; the refusal is the simulator\'s, not an invented IOS line', () => {
+  const { eng, run } = consoleOn('ACCESS-SW');
+  const port = eng.s.devices['ACCESS-SW'].ports['Gi0/12'];
+  run('enable', 'configure terminal', 'interface g0/12', 'speed 1000');
+  const no = run('duplex half');
+  assert.equal(text(no), '');
+  assert.match(notes(no), /^simulator: "duplex half" was not applied to Gi0\/12/);
+  assert.equal(port.duplex, 'auto');
+  run('speed 100', 'duplex h');
+  assert.equal(port.duplex, 'half');
+  assert.match(notes(run('speed 1000')), /was not applied/);
+  assert.equal(port.speed, 100);
+  run('speed a');
+  assert.equal(port.speed, 'auto');
+});
+
+test('no trunk is up: "show interfaces trunk" is empty, and the trainer says why', () => {
+  const { eng, run } = consoleOn('ACCESS-SW');
+  for (const p of Object.values(eng.s.devices['ACCESS-SW'].ports)) if (p.mode === 'trunk') p.adminUp = false;
+  eng.mutated('test');
+  const r = run('enable', 'show interfaces trunk');
+  assert.equal(text(r), '');
+  assert.match(notes(r), /no port of this switch is up as a trunk/);
 });

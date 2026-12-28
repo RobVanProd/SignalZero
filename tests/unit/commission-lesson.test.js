@@ -44,10 +44,10 @@ casesAtSites(lab,(r,id)=>{
   assert.equal(r.isDone(),!['exit','staff','visitors'].includes(id),'save exact device changes');
   work(r,save);
   assert.ok(r.isDone());
-  config(r,'SW1','int g0/2','switchport mode trunk');
+  config(r,'SW1','int g0/2','switchport trunk encapsulation dot1q','switchport mode trunk');
   assert.equal(r.isDone(),false);
   assert.equal(matchesStartup(r.eng,'SW1'),false);
-  config(r,'SW1','int g0/2','switchport mode access');
+  config(r,'SW1','int g0/2','switchport mode access','no switchport trunk encapsulation');
   assert.equal(matchesStartup(r.eng,'SW1'),true);
   work(r,verify.slice(0,-1));
   cli(r,'R2','show ip route connected');

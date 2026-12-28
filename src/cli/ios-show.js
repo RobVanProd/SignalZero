@@ -69,6 +69,9 @@ function aceShow(acl, e) {
   return aceText(acl, e);
 }
 
+/** How a switch port tags as a trunk. Trunks without the field (the supplied ones, older saves) are 802.1Q; every other port negotiates. */
+export const encapOf = p => p.encap || (p.mode === 'trunk' ? 'dot1q' : 'negotiate');
+
 // ------------------------------------------------------------------ running-config
 
 /** One interface's running-config block (no trailing "!"). */
@@ -98,9 +101,11 @@ export function interfaceConfig(d, name) {
   if (d.kind === 'switch' && p.kind === 'eth') {
     // the lines of the other mode stay in the configuration: they apply again when the mode changes back
     if (p.accessVlan !== 1) body.push(` switchport access vlan ${p.accessVlan}`);
+    if (encapOf(p) !== 'negotiate') body.push(` switchport trunk encapsulation ${encapOf(p)}`);
     if (p.native !== 1) body.push(` switchport trunk native vlan ${p.native}`);
     if (p.allowed !== 'all') body.push(` switchport trunk allowed vlan ${p.allowed.length ? fmtRangeList(p.allowed) : 'none'}`);
     body.push(` switchport mode ${p.mode === 'trunk' ? 'trunk' : 'access'}`);
+    if (p.nonegotiate) body.push(' switchport nonegotiate');
     if (p.speed !== 'auto') body.push(` speed ${p.speed}`);
     if (p.duplex !== 'auto') body.push(` duplex ${p.duplex}`);
     if (p.poeOff) body.push(' power inline never');
@@ -338,8 +343,9 @@ function fmtAgo(sec) {
 export function showIntTrunk(eng, d, only) {
   const trunk = p => p.mode === 'trunk';
   const up = Object.values(d.ports).filter(p => p.kind === 'eth' && (only ? p.name === only : trunk(p) && ifStatus(eng, d, p).up));
+  if (!up.length && !only) return ['', { t: 'note', text: 'trainer: no port of this switch is up as a trunk, so there is nothing to list. show running-config says which ports are meant to be trunks.' }];
   const L = ['', `${pad('Port', 12)}${pad('Mode', 13)}${pad('Encapsulation', 15)}${pad('Status', 14)}Native vlan`];
-  for (const p of up) L.push(`${pad(p.name, 12)}${pad(trunk(p) ? 'on' : 'off', 13)}${pad('802.1q', 15)}${pad(trunk(p) && ifStatus(eng, d, p).up ? 'trunking' : 'not-trunking', 14)}${p.native}`);
+  for (const p of up) L.push(`${pad(p.name, 12)}${pad(trunk(p) ? 'on' : 'off', 13)}${pad(encapOf(p) === 'dot1q' ? '802.1q' : 'negotiate', 15)}${pad(trunk(p) && ifStatus(eng, d, p).up ? 'trunking' : 'not-trunking', 14)}${p.native}`);
   L.push('', `${pad('Port', 12)}Vlans allowed on trunk`);
   for (const p of up) L.push(`${pad(p.name, 12)}${!trunk(p) ? p.accessVlan : p.allowed === 'all' ? '1-4094' : fmtRangeList(p.allowed) || 'none'}`);
   L.push('', `${pad('Port', 12)}Vlans allowed and active in management domain`);
@@ -774,7 +780,7 @@ export function showIpInterface(eng, d, name) {
   return L;
 }
 
-/** show interfaces <if> switchport (private-VLAN and capture lines trimmed). */
+/** show interfaces <if> switchport */
 export function showSwitchport(eng, d, name) {
   const p = d.ports[name];
   if (!p || p.kind !== 'eth') return ['% Invalid input detected: no such interface'];
@@ -785,14 +791,17 @@ export function showSwitchport(eng, d, name) {
     `Name: ${p.name}`, 'Switchport: Enabled',
     `Administrative Mode: ${trunk ? 'trunk' : 'static access'}`,
     `Operational Mode: ${!st.up ? 'down' : trunk ? 'trunk' : 'static access'}`,
-    'Administrative Trunking Encapsulation: dot1q',
-    ...(trunk && st.up ? ['Operational Trunking Encapsulation: dot1q'] : []),
-    `Negotiation of Trunking: ${trunk ? 'On' : 'Off'}`,
+    `Administrative Trunking Encapsulation: ${encapOf(p)}`,
+    ...(st.up ? [`Operational Trunking Encapsulation: ${trunk ? 'dot1q' : 'native'}`] : []),
+    `Negotiation of Trunking: ${trunk && !p.nonegotiate ? 'On' : 'Off'}`,
     `Access Mode VLAN: ${p.accessVlan} (${vname(p.accessVlan)})`,
     `Trunking Native Mode VLAN: ${p.native} (${vname(p.native)})`,
     'Administrative Native VLAN tagging: enabled', 'Voice VLAN: none',
+    'Administrative private-vlan host-association: none', 'Administrative private-vlan mapping: none', 'Administrative private-vlan trunk native VLAN: none',
+    'Administrative private-vlan trunk Native VLAN tagging: enabled', 'Administrative private-vlan trunk encapsulation: dot1q',
+    'Administrative private-vlan trunk normal VLANs: none', 'Administrative private-vlan trunk private VLANs: none', 'Operational private-vlan: none',
     `Trunking VLANs Enabled: ${p.allowed === 'all' ? 'ALL' : fmtRangeList(p.allowed) || 'NONE'}`,
-    'Pruning VLANs Enabled: 2-1001', '', 'Protected: false', 'Unknown unicast blocked: disabled', 'Unknown multicast blocked: disabled', 'Appliance trust: none',
+    'Pruning VLANs Enabled: 2-1001', 'Capture Mode Disabled', 'Capture VLANs Allowed: ALL', '', 'Protected: false', 'Unknown unicast blocked: disabled', 'Unknown multicast blocked: disabled', 'Appliance trust: none',
   ];
 }
 

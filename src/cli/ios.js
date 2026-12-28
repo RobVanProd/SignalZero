@@ -391,11 +391,15 @@ function buildGrammar(kind) {
     g.add(ifm, 'no switchport trunk native vlan <VLAN>', 'sw-native-default');
     g.add(ifm, 'no switchport trunk allowed vlan', 'sw-allowed-all');
     g.add(ifm, 'no switchport trunk allowed vlan <VLIST>', 'sw-allowed-all');
-    g.add(ifm, 'no switchport nonegotiate', 'noop');
-    g.add(ifm, 'switchport trunk encapsulation dot1q', 'noop');
-    g.add(ifm, 'no switchport trunk encapsulation', 'noop');
-    g.add(ifm, 'no switchport trunk encapsulation dot1q', 'noop');
-    g.add(ifm, 'switchport nonegotiate', 'noop');
+    for (const how of ['dot1q', 'isl', 'negotiate']) g.add(ifm, `switchport trunk encapsulation ${how}`, 'sw-encap', { how });
+    for (const v of ['', ' dot1q', ' isl', ' negotiate']) g.add(ifm, `no switchport trunk encapsulation${v}`, 'sw-encap', { how: 'negotiate' });
+    g.add(ifm, 'switchport nonegotiate', 'sw-nonegotiate');
+    g.add(ifm, 'no switchport nonegotiate', 'sw-nonegotiate');
+    g.kwHelp({
+      'trunk encapsulation': 'Set trunking encapsulation when interface is in trunking mode', 'encapsulation dot1q': 'Interface uses only 802.1q trunking encapsulation when trunking',
+      'encapsulation isl': 'Interface uses only ISL trunking encapsulation when trunking', 'encapsulation negotiate': 'Device will negotiate trunking encapsulation with peer on interface',
+      'switchport nonegotiate': 'Device will not engage in negotiation protocol on this interface',
+    });
     g.add(ifm, 'spanning-tree portfast', 'portfast');
     g.add(ifm, 'spanning-tree portfast trunk', 'portfast');
     for (const v of ['', ' trunk', ' disable']) g.add(ifm, `${v === ' disable' ? '' : 'no '}spanning-tree portfast${v}`, 'no-portfast');
@@ -1027,18 +1031,46 @@ function run(handler, ctx) {
     case 'desc': for (const p of ifTargets(ctx)) p.description = args.text; mut(ctx); return done();
     case 'nodesc': for (const p of ifTargets(ctx)) p.description = ''; mut(ctx); return done();
     case 'speed': case 'speed-auto': {
-      const v = handler === 'speed-auto' ? 'auto' : ctx.line.split(/\s+/)[1];
-      for (const p of ifTargets(ctx)) { if (sess.ctx.sub) return { lines: ['% Invalid input: speed applies to physical interfaces'] }; p.speed = v === 'auto' ? 'auto' : Number(v); }
-      mut(ctx);
+      const word = ctx.line.split(/\s+/)[1], v = handler === 'speed-auto' || /^a/i.test(word) ? 'auto' : Number(word);
+      if (sess.ctx.sub) return { lines: ['% Invalid input: speed applies to physical interfaces'] };
+      const stuck = v === 1000 && dev.kind === 'switch' ? ifTargets(ctx).filter(p => p.duplex === 'half') : [];
+      if (stuck.length) note(noHalfGigabit(stuck, 'speed 1000', 'duplex auto'));
+      const set = ifTargets(ctx).filter(p => !stuck.includes(p));
+      for (const p of set) p.speed = v;
+      if (set.length) mut(ctx);
       return done();
     }
     case 'duplex': case 'duplex-auto': {
-      const v = handler === 'duplex-auto' ? 'auto' : ctx.line.split(/\s+/)[1].toLowerCase();
-      for (const p of ifTargets(ctx)) { if (sess.ctx.sub) return { lines: ['% Invalid input: duplex applies to physical interfaces'] }; p.duplex = v; }
-      mut(ctx);
+      const v = handler === 'duplex-auto' ? 'auto' : ['auto', 'full', 'half'].find(x => x.startsWith(ctx.line.split(/\s+/)[1].toLowerCase()));
+      if (sess.ctx.sub) return { lines: ['% Invalid input: duplex applies to physical interfaces'] };
+      const stuck = v === 'half' && dev.kind === 'switch' ? ifTargets(ctx).filter(p => p.speed === 1000) : [];
+      if (stuck.length) note(noHalfGigabit(stuck, 'duplex half', 'speed 100'));
+      const set = ifTargets(ctx).filter(p => !stuck.includes(p));
+      for (const p of set) p.duplex = v;
+      if (set.length) mut(ctx);
       return done();
     }
-    case 'sw-mode': for (const p of ifTargets(ctx)) { p.mode = /trunk/i.test(ctx.line) ? 'trunk' : 'access'; } mut(ctx); return done();
+    case 'sw-mode': {
+      const trunk = /\bt\w*\s*$/i.test(ctx.line); // also abbreviated
+      const refused = trunk ? ifTargets(ctx).filter(p => S.encapOf(p) === 'negotiate') : [];
+      const set = ifTargets(ctx).filter(p => !refused.includes(p));
+      for (const p of set) { keepEncap(p); p.mode = trunk ? 'trunk' : 'access'; }
+      for (const _ of refused) L.push('Command rejected: An interface whose trunk encapsulation is "Auto" can not be configured to "trunk" mode.');
+      if (refused.length) note('trainer: this switch also knows ISL, an older way to tag frames, so it wants to hear which one to use. Type first: switchport trunk encapsulation dot1q. A switch that knows only 802.1Q, such as a Catalyst 2960, does not have that command.');
+      if (set.length) mut(ctx);
+      return done();
+    }
+    case 'sw-encap': {
+      const { how } = ctx.cmd;
+      if (how === 'isl') { note(`training image: "${ctx.line}" is valid IOS on this switch, but only 802.1Q is simulated here, so nothing has changed.`); return done(); }
+      const refused = how === 'negotiate' ? ifTargets(ctx).filter(p => p.mode === 'trunk') : [];
+      const set = ifTargets(ctx).filter(p => !refused.includes(p));
+      for (const p of set) if (how === 'dot1q') p.encap = 'dot1q'; else delete p.encap;
+      for (const _ of refused) L.push('Command rejected: A port which is configured to "trunk" mode can not be configured to negotiate the encapsulation');
+      if (set.length) mut(ctx);
+      return done();
+    }
+    case 'sw-nonegotiate': for (const p of ifTargets(ctx)) p.nonegotiate = !/^no\s/i.test(ctx.line); mut(ctx); return done();
     case 'sw-mode-default': note(`training image: "${ctx.line}" is valid IOS: the port would negotiate its mode again (dynamic auto). This image knows only access and trunk, so nothing has changed.`); return done();
     case 'sw-access': {
       if (!dev.vlans[args.vlan]) { dev.vlans[args.vlan] = vlanName(args.vlan); L.push('% Access VLAN does not exist. Creating vlan ' + args.vlan); }
@@ -1061,7 +1093,7 @@ function run(handler, ctx) {
     case 'sw-native': for (const p of ifTargets(ctx)) p.native = args.vlan; mut(ctx); return done();
     case 'sw-native-default': for (const p of ifTargets(ctx)) p.native = 1; mut(ctx); return done();
     case 'portfast': {
-      const trunkForm = /\btr\w*\s*$/i.test(ctx.line);
+      const trunkForm = /\bt\w*\s*$/i.test(ctx.line);
       for (const p of ifTargets(ctx)) p.portfast = trunkForm ? 'trunk' : true;
       L.push('%Warning: portfast should only be enabled on ports connected to a single', ' host. Connecting hubs, concentrators, switches, bridges, etc... to this', ' interface  when portfast is enabled, can cause temporary bridging loops.', ' Use with CAUTION');
       mut(ctx);
@@ -1148,6 +1180,12 @@ function run(handler, ctx) {
     }
   }
 }
+
+/** A trunk from before the encapsulation was stored: once it is no longer a trunk, only the field says that it was 802.1Q. */
+function keepEncap(p) { if (S.encapOf(p) === 'dot1q') p.encap = 'dot1q'; }
+
+/** Gigabit has no half duplex, so a switch refuses the pair. Its words for that are not known: only the simulator speaks here. */
+const noHalfGigabit = (ports, line, first) => `simulator: "${line}" was not applied to ${ports.map(p => p.name).join(', ')}, because a port at 1000 Mb/s has no half duplex. Type "${first}" first. How the real switch words this refusal is not known here.`;
 
 /** `interface Vlan1`: a real interface this image does not model. Leaves the previous interface, so its lines cannot land there. */
 function ghostInterface(ctx, note, done) {
