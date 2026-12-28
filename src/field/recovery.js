@@ -4,17 +4,20 @@ import { walk, note } from './signals.js';
 import { address, bars, check, number, path, pick, round, table, time, toggle } from './instruments.js';
 
 function continuity(n) {
+  // Type, minutes until ready, cost, recovery time objective. A cold site has to be equipped first.
   // Recovery teams always need ten more minutes for validation.
-  const sites = [['Cold', 180, 12], ['Warm', 45, 40], ['Hot', 4, 95]];
+  const sites = [['Cold', 7200, 12, 10080], ['Warm', 480, 40, 720], ['Hot', 4, 95, 19]];
+  const span = t => [[Math.floor(t / 1440), ' days'], [Math.floor(t % 1440 / 60), ' h'], [t % 60, ' min']]
+    .filter(([v]) => v).map(([v, unit]) => v + unit).join(' ');
   const sync = [[60, 1], [30, 2], [15, 4], [5, 12]];
   const site = sites[n % 3], interval = sync[(n + 2) % 4];
-  const rto = site[1] + 15, rpo = interval[0], budget = site[2] + interval[1];
+  const rto = site[3], rpo = interval[0], budget = site[2] + interval[1];
   return {
     ticket: 'The planning team needs a recovery contract. Meet both service targets with a remote site and a copy schedule. Prove the plan with a real restore in an isolated exercise.',
-    facts: [['Limits', 'At most ' + time(rpo) + ' of records lost. Users need service back within ' + time(rto) + '. Budget ' + budget + ' credits.'],
-      ['Site · ready time / cost', sites.map(([type, t, price]) => type + ' ' + t + ' min / ' + price).join(' · ')],
+    facts: [['Limits', 'At most ' + span(rpo) + ' of records lost. Users need service back within ' + span(rto) + '. Budget ' + budget + ' credits.'],
+      ['Site · ready time / cost', sites.map(([type, t, price]) => type + ' ' + span(t) + ' / ' + price).join(' · ')],
       ['Copies · interval / cost', sync.map(([t, price]) => t + ' min / ' + price).join(' · ')],
-      ['Assumptions', 'Completed remote copies exactly one interval apart. Failure just before the next copy. Site activation includes loading data. Allow 10 more minutes to validate the app.']],
+      ['Assumptions', 'Completed remote copies exactly one interval apart. Failure just before the next copy. Site activation includes buying missing equipment and loading data. Allow 10 more minutes to validate the app.']],
     fields: [
       pick('site', 'Alternate facility', sites.map(s => s[0]), 'Cold', site[0]),
       pick('interval', 'Remote copy interval', sync.map(([t]) => [t, t + ' min']), 60, interval[0]),
@@ -28,9 +31,9 @@ function continuity(n) {
         get follow() {
           return walk(this.tests,
             ['Service targets',
-              [0,'Last good copy','RPO '+time(rpo),'If the site fails just before the next copy, almost the entire interval can be lost. The recovery point objective limits that gap.'],
-              [1,c.site,'RTO '+time(rto),'Boot time ends when the standby starts. The recovery time objective ends when staff can actually use the service.',
-                boot+' + 10 = '+ready+' min']],
+              [0,'Last good copy','RPO '+span(rpo),'If the site fails just before the next copy, almost the entire interval can be lost. The recovery point objective limits that gap.'],
+              [1,c.site,'RTO '+span(rto),'Boot time ends when the standby starts. The recovery time objective ends when staff can actually use the service.',
+                span(boot)+' + 10 min = '+span(ready)]],
             ['Acceptance',
               [2,c.site,'Copy schedule','Budget for two separate resources. Faster startup and more frequent copies address different risks.',
                 cost+' + '+(total-cost)+' = '+total+' credits'],
@@ -39,8 +42,8 @@ function continuity(n) {
         },
         diagram: bars('min', [['Data age', c.interval, rpo], ['Service return', ready, rto]]),
         tests: [
-          check('Recovery point', c.interval <= rpo, time(c.interval) + ' at risk', 'The recovery point objective (RPO) limits the age of recoverable data. Consider a failure just before a copy completes.'),
-          check('Recovery time', ready <= rto, time(ready) + ' to usable service', 'The recovery time objective (RTO) includes activation and validation. A hotter site has more already running.'),
+          check('Recovery point', c.interval <= rpo, span(c.interval) + ' at risk', 'The recovery point objective (RPO) limits the age of recoverable data. Consider a failure just before a copy completes.'),
+          check('Recovery time', ready <= rto, span(ready) + ' to usable service', 'The recovery time objective (RTO) includes activation and validation. A hotter site has more already running.'),
           check('Contract cost', total <= budget, total + ' / ' + budget + ' credits', 'Add the two prices. Choose the least expensive facility and copy schedule that still meet both limits.'),
           check('Restore proof', drill, drill ? 'Sample transaction replayed' : 'Discussion only', 'A tabletop checks roles and decisions. A restore exercise measures whether data loads and service actually returns.'),
         ],
@@ -52,7 +55,7 @@ function continuity(n) {
 function chain(n) {
   const full = 100 + 20 * n, changed = 15 + n * 5, count = 2 + n % 4;
   const bad = n % 2 !== 0;
-  const speed = 5 + n, diff = changed * count + 30;
+  const speed = 5 + n, diff = changed * count - 5; // Data changed twice is stored once.
   const target = bad ? diff : changed * count;
   const limit = Math.ceil((full + target) / speed) + 6;
   const date = k => String(k * 2).padStart(2, '0') + ':00';
@@ -60,7 +63,7 @@ function chain(n) {
     ticket: 'Recover the patient index to its last valid state before the failure. Restore a full backup and the required changes in order. Validate the result before releasing the service.',
     facts: [['Full backup', '00:00 · ' + full + ' GB · taken before any changes. Link restores ' + speed + ' GB/min.'],
       ['Incrementals', count + ' files, one every 2 hours from 02:00 through ' + date(count) + '. Each holds ' + changed + ' GB since its predecessor. ' + (bad ? 'The 02:00 file fails integrity checks.' : 'All passed integrity checks.')],
-      ['Differential', 'One complete set of changes since 00:00, taken at ' + date(count) + ' · ' + diff + ' GB · verified.'],
+      ['Differential', 'One complete set of changes since 00:00, taken at ' + date(count) + ' · ' + diff + ' GB · ' + (bad ? 'verified.' : 'fails integrity checks.')],
       ['Failure', date(count).replace(':00', ':15') + ' · RPO 15 min · RTO ' + limit + ' min including 5 min to test a chart. Read one file at a time.']],
     fields: [
       toggle('full', 'Load full backup first', false, true),
@@ -71,7 +74,7 @@ function chain(n) {
     read(c) {
       const chain = c.type === 'Incremental chain', useDiff = c.type === 'Differential';
       const files = chain ? c.through : 0;
-      const corrupted = bad && files > 0;
+      const corrupted = bad ? files > 0 : useDiff;
       const loaded = c.full && !corrupted;
       const last = useDiff ? count : files;
       const age = (count - last) * 120 + 15;
@@ -94,12 +97,12 @@ function chain(n) {
         diagram: path(['Base', c.full ? '00:00' : 'Missing', c.full], ['Changes', corrupted ? 'Unreadable' : useDiff ? 'Since full' : files + ' files', loaded && last === count],
           ['Restored', loaded ? date(last) : 'Failed', loaded && age <= 15], ['User test', c.test && loaded ? 'Chart OK' : 'Pending', c.test && loaded]),
         tests: [
-          check('Restore chain', loaded, !c.full ? 'No base image' : corrupted ? 'Broken incremental chain' : gb + ' GB to read',
-            'Start from the full copy. Every incremental through the target time must be readable. A differential can replace the whole chain after the full backup.'),
+          check('Restore chain', loaded, !c.full ? 'No base image' : corrupted ? (useDiff ? 'Differential unreadable' : 'Broken incremental chain') : gb + ' GB to read',
+            'Start from the full copy. Every incremental through the target time must be readable. A readable differential can replace the whole chain after the full backup.'),
           check('Last valid record', loaded && age <= 15, loaded ? time(age) + ' lost' : 'No valid data set',
             'Work backward from the time of failure. Restore changes through the final pre-failure copy.'),
           check('Validated service', loaded && c.test && duration <= limit, !loaded ? 'Restore failed' : !c.test ? 'No user test' : time(duration) + ' of ' + limit + ' min',
-            'Divide the total GB by the restore rate. Include a validation transaction in elapsed time. Compare the sizes of valid recovery sets.'),
+            'Divide the total GB by the restore rate. Include a validation transaction in elapsed time. Count the full backup and every change file you load.'),
         ],
       };
     },
@@ -260,7 +263,7 @@ export const RECOVERY = [
     id: 'F37', title: 'The missing hours', district: 'clinic', tool: 'Restore sequence', practical: 'dr-plan',
     on: ['3.1.backup', '3.3.rpo', '3.3.rto', '3.3.valid', '4.1.cia'],
     lesson: 'A full backup is a base image. An incremental contains changes since the prior backup. A differential contains all changes since the full backup. Both approaches need a valid base, enough time to load the data and an application check.',
-    experiment: 'Leave off the final incremental. Compare data loss with time saved. Try the differential instead and check the restore deadline.',
+    experiment: 'Leave off the final incremental. Compare data loss with time saved. Try the differential instead and check whether it can be read.',
     takeaway: 'A missing incremental breaks that chain. Compare the latest valid recovery point and the time each usable restore path takes.',
     make: chain,
   },

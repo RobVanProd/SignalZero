@@ -18,7 +18,7 @@ function desks(n) {
   const other = routers[(active + 1) % 3];
   return {
     ticket: 'Two carts lost records access. One DHCP reservation was disabled and a different cart kept a static address from another ward. The third cart must stay on its fixed address. Use its ARP cache to select the gateway for the two leases.',
-    facts: [['Ward', subnet + '0/24. Only the assigned router forwards traffic to records.'],
+    facts: [['Ward', subnet + '0/24. The DHCP server has no open pool. It leases only to carts with an active reservation. Only the assigned router forwards traffic to records.'],
       ['Route label', 'Router MAC ' + mac(active) + '. The other two neighbors are local appliances.'],
       ['Shift log', 'Original client snapshots survive deployment. The live test pings 10.42.10.20 from each cart.']],
     fields: [
@@ -75,7 +75,7 @@ function hop(n) {
     ticket: 'On a dual-stack path, one destination stops replying. Both traces show a silent intermediate hop. Find the family with a real end-to-end failure. Float its backup route behind OSPF and keep it useful during a cut.',
     facts: [['Endpoint', dest.join('  /  ') + '. The two protocol families use separate tables.'],
       ['Primary', 'Both families learn the same destination prefixes via OSPF at distance 110 on Gi0/0.'],
-      ['Reserve', 'Standby circuit ' + reserve + '. Use administrative distance above 110 and below 255. Do not edit the other family.']],
+      ['Reserve', 'Standby circuit ' + reserve + '. ' + dead + ' is up, but its circuit no longer reaches the destination. Use administrative distance above 110 and below 255. Do not edit the other family.']],
     fields: [pick('family','Table to edit',families, path === 'IPv4' ? 'IPv6' : 'IPv4',path),
       pick('port','Standby circuit',ports,dead,reserve),
       number('ad','Static route distance',1,255,1,200)],
@@ -308,7 +308,7 @@ export const TEST_KIT = [
     notes: ['ICMP OSPF', 'The brackets in the table show administrative distance and metric. OSPF has distance 110 here. A static route with a higher usable distance waits behind an OSPF route to the same prefix.'],
     trials: [
       [{ad:255},2,'Set the static distance to 255. Does a route remain after the primary fails?', 'A distance of 255 makes the route unusable even when no better route exists.'],
-      [{port:'Gi0/1'},1,'Point the standby at the disconnected circuit. Does OSPF still carry normal traffic?', 'The static route has higher distance. The primary remains selected until the cut.'],
+      [{port:'Gi0/1'},1,'Point the standby at the circuit that leads nowhere. Does OSPF still carry normal traffic?', 'The static route has higher distance. The primary remains selected until the cut.'],
     ],
     make: hop,
   },

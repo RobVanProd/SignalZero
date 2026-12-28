@@ -110,7 +110,8 @@ function queue(n) {
   return {
     ticket: 'The noon copy coincides with reports of poor voice quality. Classify trusted voice traffic and shape the copy at the fastest sustainable rate. Preserve the full chart workload.',
     facts: [['WAN', rate(link) + ' usable · three flows only · rates already include headers'],
-      ['Flow report', 'Voice ' + voice + ' Mb/s marked DSCP ' + mark + ' · charts ' + charts + ' Mb/s · copy requests ' + link + ' Mb/s. Other traffic is unmarked.'],
+      ['Flow report', 'Voice ' + voice + ' Mb/s marked DSCP ' + mark + ' · charts ' + charts + ' Mb/s · copy requests ' + link + ' Mb/s. Other traffic is unmarked.' +
+        (mark === 46 ? '' : ' The usual voice mark is 46. This site uses ' + mark + '.')],
       ['Scheduler', 'Priority policer drops voice above its reservation. Best effort shares leftover bandwidth in proportion to demand.'],
       ['Policy', 'Reserve exactly the contracted voice rate. During the burst test unclassified calls exceed 20 ms jitter. Keep all three streams within link capacity.']],
     fields: [
@@ -130,7 +131,7 @@ function queue(n) {
           return walk(this.tests,
             ['Speech',
               note('Classify','DSCP '+mark,'Match '+c.match,match?'Voice selected':'Voice outside priority',
-                'The trusted flow report gives the code point for this site. Classification selects a queue. It does not increase link capacity.'),
+                'The trusted flow report gives the code point for this site. Most networks mark voice with 46, called EF. Classification selects a queue. It does not increase link capacity.'),
               [0,c.reserve+' Mb/s reserved',voice+' Mb/s required','A priority policer discards excess traffic. Reserve the contracted call rate so speech stays out of the competing queue.']],
             ['Background',
               [1,'Charts','Best effort','Once priority traffic is served, the other flows share the remaining link. The chart service must keep its whole rate.',

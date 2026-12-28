@@ -219,3 +219,22 @@ test('alternate configurations work, broad near-misses fail and a carrier alone 
   assert.deepEqual(fails('F38', { when: 'On failure' }), ['Worst client']);
   assert.deepEqual(fails('F39', { preempt: false }), ['Return to East']);
 });
+
+test('readings and sizes stay possible at every site', () => {
+  for (let n = 0; n < 8; n++) {
+    // RFC 4303 2.4: ESP pads to four bytes, so the whole outer IPv4 packet is a multiple of four.
+    assert.equal(ref(fieldMission('F78').make(n)).mtu % 4, 0);
+    // A differential holds no block that is missing from every incremental.
+    const facts = Object.fromEntries(fieldMission('F37').make(n).facts);
+    const [, count] = facts.Incrementals.match(/^(\d+) files/), [, each] = facts.Incrementals.match(/holds (\d+) GB/);
+    assert.ok(+facts.Differential.match(/(\d+) GB/)[1] <= count * each);
+    // An address from DHCPv6 works with a wrong on-link prefix (RFC 5942). One built from that prefix does not.
+    assert.deepEqual(fails('F10', { subnet: '2001:db8:1:1::/64' }, n),
+      n % 2 ? ['On-link network'] : ['On-link network', 'Retrieve records over IPv6']);
+    // One MAC address in one VLAN sits on an edge port of one switch only.
+    const views = review('F66', {}, n).diagram.pages.map(p => p[1]);
+    assert.equal(views.filter(v => /9900  DYNAMIC  Gi0\/24/.test(v)).length, 1);
+  }
+  assert.deepEqual(fails('F37', { type: 'Differential' }), ['Restore chain', 'Last valid record', 'Validated service']);
+  assert.deepEqual(fails('F69', { speed: 'Force one end' }), ['Damaged frames', 'Short frames']);
+});

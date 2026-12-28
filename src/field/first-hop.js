@@ -57,7 +57,7 @@ function gateway(n) {
   return {
     ticket: 'A desk image came from another floor. Make local printing and off-subnet chart retrieval work with the assigned network. This desk uses only a connected route and a default route.',
     facts: [['Your desk', fmtIp(pc) + ' on ' + fmtIp(net) + '/' + len], ['Printer', fmtIp(printer) + ' on this Ethernet segment'],
-      ['Router LAN port', fmtIp(router)], ['Records server', fmtIp(remote) + ' beyond the router']],
+      ['Router LAN port', fmtIp(router) + ' · proxy ARP off, so it answers only for its own address'], ['Records server', fmtIp(remote) + ' beyond the router']],
     fields: [
       number('bits', 'Prefix length', 16, 30, n % 2 ? 29 : 24, len, 'bits'),
       address('gateway', 'Default gateway', bad, fmtIp(router)),
@@ -133,7 +133,7 @@ function names(n) {
       const cached = c.flush === 'Keep cached answer', target = cached ? retired : reply;
       return {
         follow: namePaths(domain, live, retired, c.a, c.serial, oldSerial, changed, reply, seconds, cached, target),
-        diagram: table(['Lookup', 'Address', 'Source'], [['Authoritative', c.a, 'Primary'], ['nslookup', reply, 'Secondary'], ['Browser', target, cached ? 'Cache' : 'Fresh query']]),
+        diagram: table(['Lookup', 'Address', 'Source'], [['Zone file', c.a, 'Primary'], ['nslookup', reply, 'Secondary'], ['Browser', target, cached ? 'Cache' : 'Fresh query']]),
         tests: [
           check('Zone transfer', changed, changed ? 'Serial ' + c.serial + ' loaded' : 'Still serving ' + oldSerial, 'Secondaries compare the SOA serial before requesting newer zone data. Increment the published value.'),
           check('Direct DNS query', reply === live, domain + ' → ' + reply, 'An A record maps a name to an IPv4 address. Use the live server address on the primary.'),
@@ -191,7 +191,7 @@ export const FIRST_HOP = [
     on: ['1.1.l2', '1.1.l3', '1.7.cidr', '5.3.gw', '5.3.mask', '5.5.arp'],
     lesson: 'A prefix sets the boundary of a local network. A desk asks for a local device’s Ethernet address with ARP. To reach a distant IP address it asks for its gateway’s Ethernet address instead. The final IP destination stays the same.',
     experiment: 'Shorten the prefix to /24. Look at the ARP target for the distant server. Then lengthen it to /29 and try the printer.',
-    takeaway: 'If a host wrongly treats a distant address as local, even a perfect default gateway will sit idle.',
+    takeaway: 'If a host wrongly treats a distant address as local, even a perfect default gateway will sit idle. A router with proxy ARP on can answer in its place and hide the mistake.',
     make: gateway,
   },
   {

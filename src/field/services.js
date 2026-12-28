@@ -64,7 +64,7 @@ function distribution(n) {
   return {
     ticket: 'Put public timetables near the station while keeping passenger account pages private. Two caches can advertise the shared service address. The fast site may fail. Keep both round trips below 40 ms.',
     facts: [['Network map', edges.map((e,i) => e + ' · ' + cost(i) + ' ms · path cost ' + cost(i)).join(' / ')],
-      ['Anycast', 'Advertise from two distinct edges. The router prefers the lowest advertised path cost. The drill withdraws that path. The origin is 95 ms away.'],
+      ['Anycast', 'Advertise from two distinct edges. The router prefers the lowest advertised path cost. The drill withdraws that path. The origin is 95 ms away and announces the address as the last resort.'],
       ['Schedule', 'Publish one common timetable, at most ' + age + ' s stale. Each active cache sees a continuous stream for 120 s, starting empty.'],
       ['Budget', 'During a 120 s interval with no failures, allow at most ' + budget + ' origin timetable fetches from the selected cache. Never share account responses.']],
     fields: [

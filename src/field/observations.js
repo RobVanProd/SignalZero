@@ -15,7 +15,7 @@ function findPort(n) {
     const active = dev === rack;
     return [dev, 'show mac address-table   (VLAN 12)',
       '  12  ' + mac + '  DYNAMIC  Gi0/' + (active ? jack : 24),
-      '  12  0211.22aa.9900  DYNAMIC  Gi0/' + alternate,
+      '  12  0211.22aa.9900  DYNAMIC  Gi0/' + (active ? 24 : alternate),
       'show lldp neighbors',
       '  Gi0/24  CORE  uplink',
       '  Gi0/' + (active ? jack : alternate) + '   PHONE-' + (active ? serial : serial + 8),
@@ -179,7 +179,8 @@ function errors(n) {
       pick('mtu', 'Switch IP MTU', [1280,1500,9000], 1280, required),
       toggle('retain', 'Archive original counts', false, true)],
     read(c) {
-      const crc = c.wire === patch ? 0 : 14, runts = c.speed === 'Auto on both' ? 0 : 9;
+      // Frames cut off by the half-duplex peer count as runts and as CRC errors on this full-duplex port.
+      const runts = c.speed === 'Auto on both' ? 0 : 9, crc = (c.wire === patch ? 0 : 14) + runts;
       const large = c.mtu < required ? 91 : 0;
       return {
         get follow() {
@@ -187,7 +188,7 @@ function errors(n) {
             ['Under load',
               note('Counter sample',port,'60 seconds',old+' → '+(old+crc)+' CRC',
                 'Old errors remain in a cumulative counter after a repair. Subtract readings taken over the same load window.'),
-              [0,c.wire,'CRC change','Damaged frames have several possible causes. Here the independent cable test points to a specific intermittent termination.',
+              [0,c.wire,'CRC change','Damaged frames have several possible causes. Here the cable test found an intermittent termination, and a duplex mismatch damages frames as well.',
                 (old+crc)+' − '+old+' = '+crc],
               [1,c.speed,'Runts','A runt is shorter than a valid Ethernet frame. Check duplex negotiation at both ends alongside the collision evidence.',
                 (32+runts)+' − 32 = '+runts]],
@@ -200,7 +201,7 @@ function errors(n) {
         diagram: table(['Counter', 'Start', 'After 60 s', 'Increase'], [['CRC',old,crc],['Runts',32,runts],['Oversize drops',11,large]]
           .map(([name,v,delta]) => [name,v,v+delta,'+'+delta])),
         tests: [
-          check('Damaged frames', !crc, '+' + crc + ' CRC', 'CRC errors can have many causes. Here the independent cable test isolates a bad termination. Replace that lead and retest.'),
+          check('Damaged frames', !crc, '+' + crc + ' CRC', 'CRC errors can have many causes. Here a bad termination and the duplex mismatch both add to them. Replace the lead, set both ends to auto and retest.'),
           check('Short frames', !runts, '+' + runts + ' runts', 'A runt is shorter than the Ethernet minimum. Check collisions and duplex agreement. Use the test notes to distinguish the known mismatch.'),
           check('Export', c.mtu === required, large ? large + ' oversize drops' : 'MTU ' + c.mtu + ' · no drops', 'Match the specified IP MTU on the path. Old oversize counts remain visible on a working port.'),
           check('Before and after', c.retain, c.retain ? 'Baseline filed' : 'Record missing', 'Preserve the initial values so the new trial can be evaluated as a difference.'),
@@ -294,7 +295,7 @@ export const OBSERVATIONS = [
     lesson: 'A counter is a total. Compare snapshots over the same interval. Runts are undersized Ethernet frames. A failed frame check and an oversize drop are different observations and can require separate repairs.',
     experiment: 'Force only one end of the link. Compare new runts with old and new CRC errors.',
     takeaway: 'Keep the original counters and record the interval. A clean trial leaves old errors on the display. Check new errors and the actual user transfer.',
-    notes: ['CRC MTU NIC', 'Ordinary Ethernet expects at least 64 bytes from the destination address through the frame check sequence. Duplex disagreement can produce short collision fragments. The trial separately counts damaged frames and oversized packets.'],
+    notes: ['CRC MTU NIC', 'Ordinary Ethernet expects at least 64 bytes from the destination address through the frame check sequence. Duplex disagreement can leave short fragments and CRC errors at the full-duplex end. The trial separately counts damaged frames and oversized packets.'],
     trials: [
       [{ speed: 'Force one end' }, 1, 'Force one side back to the mismatched setting. Do the short-frame counts stay flat?', 'The trial adds nine runts. The total includes 32 from before the observation window.'],
       [{ mtu: 1280 }, 0, 'Reduce the path limit. Does the repaired cable still produce zero new CRC errors?', 'Correctly formed packets can exceed a configured size limit. The oversize counter increases independently of CRC.'],
