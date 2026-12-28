@@ -256,7 +256,7 @@ function junction(n) {
           read('Root port','RSTP costs · both candidate links','Preferred cost below 20',c=>[c.cost<20,
             `${first} ${c.cost} · ${spare} 20\n${c.cost===20?'Tie, compare bridge IDs':primary(c)+' root / forwarding on intended pair'}`,
             'The design requires an unambiguous cost winner. A tie can use a different tiebreaker.']),
-          read('Pull test','Lift the designated primary','Alternate becomes root / forwarding',c=>[c.alt===spare,
+          read('Pull test','Lift the primary uplink','Alternate becomes root / forwarding',c=>[c.alt===spare,
             `${c.alt} · ${c.alt===stub?'desk edge, no BPDU':c.alt===first?'same circuit as primary':c.cost<20?'alternate / discarding → root / forwarding':'already lowest or tied → root / forwarding'}\nAfter cut · ${c.alt===spare?'root reachable':'no independent path'}`,
             'A spare cable counts only if it reaches the root through another circuit. Check the settled state after the cut.']),
         ],
@@ -284,7 +284,7 @@ function paging(n) {
       {
         title:'The boot trace',points:'1.4.dhcp 1.4.tftp 1.4.udp 1.4.broadcast 1.7.apipa',
         caller:'A desk phone cannot finish its boot. Replay the address and provisioning exchange, then attach the correct voice network.',
-        contract:`The boot relay carries voice VLAN ${voice}. Test the missing ${trace[0]} exchange. Approved services are DHCP and a local read-only TFTP provisioning service. The relay supplies the boot server address.`,
+        contract:`The boot relay carries voice VLAN ${voice}. Test the missing ${trace[0]} exchange. Approved services are DHCP and a local read-only TFTP provisioning service. The DHCP server supplies the boot server address.`,
         idea:'A fresh DHCP client broadcasts from UDP 68 to server port 67. An offer goes back to client port 68. A TFTP client begins at UDP 69, then the server uses its chosen transfer port. This desk allows that return flow separately.',
         walk:'Read the stopped packet and its direction. Restore only that exchange. A 169.254 address on the Windows test set means the normal lease was missing. Recheck the relay VLAN separately.',
         fields:[['boot','Exchange allowed at the failed stage',trace[1],pick(wires,1),wires],['vid','Relay input VLAN',voice,voice+30,1,4094]],
