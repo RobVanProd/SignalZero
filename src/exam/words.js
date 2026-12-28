@@ -96,6 +96,8 @@ export const WORDS = [
   { g: 'cable', a: 'LC', t: 'Local Connector', m: 'the small fiber connector with a clip, two of which fit an SFP' },
   { g: 'cable', a: 'SC', t: 'Subscriber Connector', m: 'the larger, square fiber connector that you push in' },
   { g: 'cable', a: 'ST', t: 'Straight Tip', m: 'the round fiber connector that you push and twist' },
+  { g: 'cable', a: 'APC', t: 'Angled Physical Contact', m: 'a fiber connector whose end is cut at an angle, usually green; never join it to a UPC one' },
+  { g: 'cable', a: 'UPC', t: 'Ultra Physical Contact', m: 'a fiber connector whose end is not cut at an angle, blue on single-mode fiber' },
   { g: 'cable', a: 'MPO', t: 'Multifiber Push On', m: 'one wide connector for many fibers at once, usually 8, 12, 16 or 24' },
   { g: 'cable', a: 'MDIX', t: 'Medium Dependent Interface Crossover', m: 'a port with send and receive swapped, as on a switch; most ports today swap by themselves when it is needed' },
   { g: 'cable', a: 'SFP', t: 'Small Form-factor Pluggable', m: 'the small module with one lane that gives a port its connector, for fiber or copper' },
